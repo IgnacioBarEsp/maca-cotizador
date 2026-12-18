@@ -1,3 +1,5 @@
+import { readBooking117 } from '../../shared/src/domain/booking-fields117';
+import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/booking117';
 import {
   ORDERS_CAPABILITY,
   PROTOCOL_VERSION,
@@ -402,6 +404,8 @@ async function planOperation(
             return invalid(op, 'bad_fields:draft117:datos', current);
           }
           if (before.sent117 != null || merged.sent117 != null) {
+            const linkedOrder = await env.DB.prepare('SELECT 1 AS ok FROM order_quote WHERE quote_id = ?').bind(op.entityId).first();
+            if (linkedOrder) return invalid(op, 'bad_fields:sent117:datos', current);
             const opKeys = Object.keys(op.fields);
             const mergedKeys = Object.keys(merged);
             if (
@@ -507,7 +511,7 @@ async function planOperation(
           applied,
           env.DB.prepare(
             `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
-             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED}`,
+             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
           ).bind(
             JSON.stringify(merged),
             // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
@@ -613,6 +617,7 @@ async function prepareOrder(
   log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
 ): Promise<{ fields: Fields; extra: D1PreparedStatement[]; quoteWrites: D1PreparedStatement[]; quoteRevision: number } | OpResult> {
   const { quoteId, folio: requested, state, origin } = op.fields;
+  const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
   if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
@@ -631,7 +636,16 @@ async function prepareOrder(
   }
   const quote = await readRow(env, 'quote', quoteId);
   const before = quote && !quote.deleted_at ? parseFields(quote) : null;
-  if (quote?.deleted_at || before?.status === 'aceptada') {
+  if (op.fields.booking117 != null && (before == null || quote?.deleted_at)) {
+    return invalid(op, 'bad_fields:booking117:datos', null);
+  }
+  if (before?.draft117 != null) {
+    const workshop = env.isolatedWorkshop?.id;
+    if (typeof workshop !== 'string' || !readSentFields117(before, { workshop, proposal: quoteId, session: 'server' })) {
+      return invalid(op, 'bad_fields:booking117:datos', null);
+    }
+  }
+  if (quote?.deleted_at || before?.status === 'aceptada' || before?.draft117 != null || incomingBookingRaw != null) {
     // The reservation is never released, even when one of the two records was deleted.
     const winner = await env.DB.prepare(
       "SELECT r.* FROM order_quote q JOIN records r ON r.entity = 'order' AND r.id = q.order_id WHERE q.quote_id = ?",
@@ -639,6 +653,12 @@ async function prepareOrder(
     if (winner) return conflict(op, winner, 'order_exists');
   }
   if (quote?.deleted_at) return gone(op, null);
+  const bookingFlow = before?.draft117 != null || incomingBookingRaw != null;
+  const incomingBooking = incomingBookingRaw != null ? readBooking117(incomingBookingRaw) : null;
+  if (bookingFlow && (before?.draft117 == null || incomingBookingRaw == null || incomingBooking == null)) {
+    return invalid(op, 'bad_fields:booking117:datos', null);
+  }
+  if (bookingFlow && op.counterQuote) return invalid(op, 'bad_fields:draft117:datos', null);
   let accepted = before;
   let quoteRevision = quote?.revision ?? 0;
   const quoteWrites: D1PreparedStatement[] = [];
@@ -683,17 +703,83 @@ async function prepareOrder(
     quoteRevision += 1;
   }
   if (!accepted) return invalid(op, 'unknown_quote', null);
-  if (accepted.status !== 'aceptada') return invalid(op, 'quote_not_accepted', null);
+  if (!bookingFlow && accepted.status !== 'aceptada') return invalid(op, 'quote_not_accepted', null);
   if ((accepted.entry === 'mostrador') !== (origin === 'mostrador')) return invalid(op, 'bad_quote_origin', null);
-  const snapshot = orderQuoteSnapshot(accepted);
+  let agreed: ReturnType<typeof agreedOrder117> = null;
+  if (bookingFlow) {
+    if (incomingBooking == null || before?.draft117 == null) return invalid(op, 'bad_fields:booking117:datos', null);
+    if (state !== 'confirmado') return invalid(op, 'bad_state_transition', null);
+    const workshop = env.isolatedWorkshop?.id;
+    if (typeof workshop !== 'string') return invalid(op, 'bad_fields:booking117:datos', null);
+    agreed = agreedOrder117(accepted, { workshop, proposal: quoteId, session: 'server' });
+    if (agreed == null || !matchesAgreed117(op.fields, agreed)) return invalid(op, 'bad_fields:booking117:datos', null);
+    const orderRaw = op.fields as Record<string, unknown>;
+    const total = Number(orderRaw.itemsCents ?? 0) + Number(orderRaw.shippingCents ?? 0);
+    let receivedCents = 0;
+    if (incomingBooking.paidAt != null) {
+      if (op.initialPayment == null) return invalid(op, 'bad_initial_payment', null);
+      const paidMs = Date.parse(incomingBooking.paidAt);
+      if (!Number.isFinite(paidMs) || paidMs > now) return invalid(op, 'bad_initial_payment', null);
+      const paymentFields = op.initialPayment.fields as Record<string, unknown>;
+      if (paymentFields.effectiveDate !== localDate(new Date(paidMs))) return invalid(op, 'bad_initial_payment', null);
+      receivedCents = Number(paymentFields.amountCents);
+      if (!Number.isFinite(total) || !Number.isFinite(receivedCents) || receivedCents <= 0 || receivedCents > total) {
+        return invalid(op, 'bad_initial_payment', null);
+      }
+    } else if (op.initialPayment != null) {
+      return invalid(op, 'bad_initial_payment', null);
+    }
+    if (Number.isFinite(total)) {
+      const suggested = (BigInt(total) * BigInt(agreed.percent) + BigInt(50)) / BigInt(100);
+      if (BigInt(receivedCents) < suggested && !hasAdvanceOverride([], overridesOf(op.fields))) {
+        return invalid(op, 'advance_reason_required', null);
+      }
+    }
+    const shipping = orderRaw.modality;
+    if (shipping === 'envio') {
+      const recipient = orderRaw.recipientName;
+      if (!incomingBooking.zone || !incomingBooking.shift || typeof recipient !== 'string' || recipient.trim().length === 0) {
+        return invalid(op, 'bad_fields:booking117:datos', null);
+      }
+    } else if (shipping === 'recoleccion') {
+      const pickup = orderRaw.deliveryTime;
+      if (typeof pickup !== 'string' || pickup.trim().length === 0 || Number(orderRaw.shippingCents) !== 0) {
+        return invalid(op, 'bad_fields:booking117:datos', null);
+      }
+    } else {
+      return invalid(op, 'bad_fields:booking117:datos', null);
+    }
+  }
+  const snapshot = agreed ? agreed.snapshot : orderQuoteSnapshot(accepted);
   const { imageNotes, ...orderFields } = op.fields;
   const mismatch = Object.keys(snapshot).find((key) => key !== 'imageNotes' && (orderFields[key] ?? null) !== snapshot[key]);
   if (mismatch) return invalid(op, `quote_snapshot:${mismatch}`, null);
   if (imageNotes !== undefined && imageNotes !== (snapshot.imageNotes ?? null)) {
     return invalid(op, 'quote_snapshot:imageNotes', null);
   }
+  if (agreed?.folio != null) {
+    const reservedFolio = agreed.folio;
+    if (typeof requested !== 'string' || requested !== reservedFolio || !FOLIO_PATTERN.test(reservedFolio)) {
+      return invalid(op, 'bad_folio', null);
+    }
+    const reservationId = `quote117:${JSON.stringify([quoteId, agreed.version])}`;
+    const reservation = await env.DB.prepare('SELECT 1 AS ok FROM folios WHERE folio = ? AND order_id = ?')
+      .bind(reservedFolio, reservationId)
+      .first();
+    if (!reservation) return invalid(op, 'bad_folio', null);
+    return {
+      fields: { ...orderFields, ...snapshot, folio: reservedFolio, folioReview: false },
+      quoteRevision,
+      quoteWrites,
+      extra: [
+        env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
+        env.DB.prepare('UPDATE folios SET order_id = ? WHERE folio = ? AND order_id = ?').bind(op.entityId, reservedFolio, reservationId),
+        env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0'),
+      ],
+    };
+  }
   const n = typeof requested === 'string' ? folioNumber(requested) : null;
-  if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || !requested.startsWith(`${device.code}-`)) {
+  if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || (bookingFlow && n <= 0) || !requested.startsWith(`${device.code}-`)) {
     return invalid(op, 'bad_folio', null);
   }
   // The folio is for display: a repeated one is accepted with a suffix and flagged for review.
@@ -814,7 +900,7 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
 }
 
 async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
-  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes'];
+  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
   const previousHistory = historyOf(before);

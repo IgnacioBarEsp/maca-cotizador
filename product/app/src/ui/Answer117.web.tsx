@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReviewProps117 } from './reviewProps117';
 import { useAnswer117 } from './useAnswer117';
 import { money117 } from '../quote/publicCard117';
 import { ReviewQuote117 } from './ReviewQuote117';
 import { answerStyle117 } from './answerStyle117';
+import { Booking117 } from './Booking117.web';
 
 function IconBack() {
   return (
@@ -39,6 +40,55 @@ export function Answer117(props: ReviewProps117) {
   const h = useAnswer117(props);
   const [showing, setShowing] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const initialAccepted = h.view?.answer?.kind === 'accepted';
+  const [checking, setChecking] = useState(initialAccepted);
+  const [existingBooked, setExistingBooked] = useState(false);
+  const bookDraft = useRef<NonNullable<ReviewProps117['bookDraft']>['current']>(null);
+
+  useEffect(() => {
+    if (!initialAccepted) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const records = await props.port.deps.store.listRecords();
+        if (!alive || !props.current()) return;
+        if (!Array.isArray(records)) {
+          props.close('answered');
+          return;
+        }
+        const linked = records.some((record) => {
+          if (!record || record.deleted || record.entity !== 'order') return false;
+          const fields = record.fields;
+          if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return false;
+          return fields.quoteId === props.proposal;
+        });
+        if (linked) {
+          setExistingBooked(true);
+          h.setBooking(true);
+        }
+        setChecking(false);
+      } catch {
+        if (alive && props.current()) props.close('answered');
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  if (h.booking) {
+    return (
+      <Booking117
+        {...props}
+        base={h.base}
+        bookDraft={bookDraft}
+        back={() => {
+          if (existingBooked) props.close('answered');
+          else h.setBooking(false);
+        }}
+      />
+    );
+  }
+
+  if (checking) return null;
 
   if (showing) {
     return (
@@ -281,9 +331,18 @@ export function Answer117(props: ReviewProps117) {
               className="btn"
               type="button"
               disabled={h.busy}
-              onClick={() => { if (!h.busy) props.close('answered'); }}
+              data-testid={acceptedAnswer ? 'book-continue' : undefined}
+              onClick={() => {
+                if (h.busy) return;
+                if (acceptedAnswer) h.setBooking(true);
+                else props.close('answered');
+              }}
             >
-              Ver cotizaciones
+              {acceptedAnswer
+                ? view.parts.length === 2
+                  ? `Continuar con ${acceptedLabel}`
+                  : 'Continuar apartado'
+                : 'Ver cotizaciones'}
             </button>
           )}
         </div>

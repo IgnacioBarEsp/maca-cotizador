@@ -2,10 +2,12 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { pairedFields117, readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { anonymizeFields } from '../../shared/src/domain/dictionary';
-import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
+import { localDate } from '../../shared/src/domain/quote'; import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { answerFields117, confirmFields117, undoFields117 } from '../../shared/src/domain/sent-fields117';
 import type { Confirmation117 } from '../../shared/src/domain/confirmation117';
+import { agreedOrder117 } from '../../shared/src/domain/booking117';
+import { encodeBooking117 } from '../../shared/src/domain/booking-fields117';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
 import { retentionPage,retentionCutoffs } from '../src/retention';
@@ -394,6 +396,233 @@ describe('paired quote 117', () => {
     if (reusedNewFolio === null) throw new Error('expected reused new folio fields');
     expect(await send(scoped, device, operation(device, proposal, 'update', reusedNewFolio, 3))).toBe('invalid');
     expect((await readStored(proposal)).revision).toBe(3);
+  });
+
+  it.each([true, false])('orders accepted paired quotes with booking, payment and folio guards %s', async (reserved) => {
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const header = makeHeader(device.uid, createdAt);
+
+    const pair = makePair(proposal);
+    const keys = pair.parts.map((_, index) => (index + 1).toString(16).padStart(32, '0'));
+    const activePair: Pair117 = {
+      ...pair,
+      scope: { ...pair.scope, option: 'a' },
+    };
+    const attached = {
+      ...activePair,
+      parts: activePair.parts.map((part, index) => ({ ...part, photoKey: keys[index]! })),
+    };
+    const draft = pairedFields117(attached, attached.scope, header, {
+      job: 'Synthetic',
+      channel: 'Instagram',
+      names: [{ option: 'a', name: 'A' }, { option: 'b', name: 'B' }],
+    })!;
+    expect(await send(scoped, device, operation(device, proposal, 'create', draft, 0))).toBe('applied');
+
+    const now = Date.now();
+    const sentAt = new Date(now).toISOString();
+    const validUntil = new Date(now + 7 * 86_400_000).toISOString().slice(0, 10);
+    const folio = `${device.code}-0017`;
+    const confirmation: Confirmation117 = {
+      version: 'v1',
+      percent: 50,
+      terms: 'Synthetic terms',
+      how: 'En el mensaje',
+      folio: reserved ? folio : null,
+      options: [
+        { option: 'a', size: '', source: 'chosen', key: 'c'.repeat(32) },
+        { option: 'b', size: '', source: 'chosen', key: 'd'.repeat(32) },
+      ],
+    };
+    const confirmed = confirmFields117(draft, origin(proposal), confirmation, sentAt, validUntil);
+    if (confirmed === null) throw new Error('expected confirmed fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', confirmed, 1))).toBe('applied');
+
+    const r1 = await readStored(proposal);
+    const atB = new Date(now + 1000).toISOString();
+    const acceptedB = answerFields117(r1.fields, origin(proposal), {
+      kind: 'accepted',
+      option: 'b',
+      at: atB,
+      version: 'v1',
+    });
+    if (acceptedB === null) throw new Error('expected accepted b');
+    expect(await send(scoped, device, operation(device, proposal, 'update', acceptedB, 2))).toBe('applied');
+
+    const r2 = await readStored(proposal);
+    const agreed = agreedOrder117(r2.fields, origin(proposal));
+    if (agreed === null) throw new Error('expected agreed order');
+    expect(agreed.option).toBe('b');
+    expect(agreed.folio).toBe(confirmation.folio);
+    const agreedItemsCents = Number(agreed.snapshot.itemsCents);
+    expect(agreedItemsCents).not.toBe(Number(confirmed.finalPriceCents));
+    expect(agreed.snapshot.imageKeys).toBe(JSON.stringify([keys[1]]));
+    expect(agreedItemsCents).toBeGreaterThan(0);
+    expect(agreed.snapshot).toHaveProperty('itemsCents');
+    expect(agreed.snapshot).toHaveProperty('lines');
+    expect(agreed.snapshot).toHaveProperty('description');
+    expect(agreed.snapshot).toHaveProperty('clientId');
+    expect(agreed.snapshot).toHaveProperty('variantId');
+    expect(agreed.snapshot).toHaveProperty('modelId');
+    expect(agreed.snapshot).toHaveProperty('imageKeys');
+    expect(agreed.snapshot).toHaveProperty('imageNotes');
+
+    const orderNow = new Date(now + 2000).toISOString();
+    const deliveryDate = new Date(now + 86_400_000).toISOString().slice(0, 10);
+    const totalCents = agreedItemsCents;
+    const booking = {
+      version: agreed.version,
+      option: agreed.option,
+      answeredAt: agreed.answeredAt,
+      job: 'Synthetic',
+      buyer: agreed.name.trim() || 'Synthetic Buyer',
+      channel: 'Instagram' as const,
+      zone: '',
+      shift: '',
+      driver: '',
+      surprise: false,
+      paidAt: sentAt,
+      reason: 'Synthetic',
+    };
+    const booking117 = encodeBooking117(booking);
+    if (booking117 === null) throw new Error('expected booking');
+    const tamperedBooking = encodeBooking117({ ...booking, option: 'a' });
+    if (tamperedBooking === null) throw new Error('expected tampered booking');
+    const futurePaidAt = new Date(Date.now() + 86_400_000).toISOString();
+    const futureBooking = encodeBooking117({ ...booking, paidAt: futurePaidAt });
+    if (futureBooking === null) throw new Error('expected future booking');
+
+    const orderFieldsFor = (
+      bookingValue = booking117,
+      folioValue = folio,
+      overrides: Partial<Fields> = {},
+    ): Fields => ({
+      ...agreed.snapshot,
+      createdAt: orderNow,
+      createdBy: device.uid,
+      quoteId: proposal,
+      origin: 'propio',
+      folio: folioValue,
+      booking117: bookingValue,
+      shippingCents: 0,
+      totalCents,
+      modality: 'recoleccion',
+      deliveryDate,
+      deliveryTime: '12:00',
+      state: 'confirmado',
+      stateHistory: '[]',
+      ruleOverrides: JSON.stringify([{rule:'anticipo',reason:'Synthetic',at:orderNow,by:device.uid}]),
+      ...overrides,
+    });
+    const paymentEffectiveDate = localDate(new Date(sentAt));
+    const earlierPaymentDate = (() => {
+      const date = new Date(sentAt);
+      date.setDate(date.getDate() - 1);
+      return localDate(date);
+    })();
+    const paymentFor = (
+      id: string,
+      payId: string,
+      amountCents = 1,
+      effectiveDate = paymentEffectiveDate,
+    ): NonNullable<Operation['initialPayment']> => ({
+      id: payId,
+      fields: {
+        orderId: id,
+        amountCents,
+        method: 'efectivo',
+        effectiveDate,
+        createdBy: device.uid,
+        createdAt: orderNow,
+        reverses: null,
+        note: null,
+      },
+    });
+    const orderOperation = (
+      id: string,
+      fields: Fields,
+      initialPayment: NonNullable<Operation['initialPayment']>,
+    ): Operation => ({
+      opId: crypto.randomUUID(),
+      deviceId: device.id,
+      entity: 'order',
+      entityId: id,
+      kind: 'create',
+      fields,
+      baseRevision: 0,
+      prevOpId: null,
+      protocolVersion: PROTOCOL_VERSION,
+      initialPayment,
+    });
+    const linkedOrder = () =>
+      env.DB.prepare('SELECT order_id FROM order_quote WHERE quote_id = ?').bind(proposal).first<{ order_id: string }>();
+    const folioRow = () =>
+      env.DB.prepare('SELECT order_id FROM folios WHERE folio = ?').bind(folio).first<{ order_id: string }>();
+
+    const orderId = crypto.randomUUID();
+    const paymentId = crypto.randomUUID();
+    const orderFields = orderFieldsFor();
+    const orderPayment = paymentFor(orderId, paymentId);
+    const wrongScope = { ...env, isolatedWorkshop: { id: 'w-other' } };
+
+    expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(booking117, folio, {
+      itemsCents: agreedItemsCents + 1,
+      totalCents: totalCents + 1,
+    }), orderPayment))).toBe('invalid');
+    expect(await send(scoped, device, orderOperation(orderId, orderFields, paymentFor(orderId, paymentId, 1, earlierPaymentDate)))).toBe('invalid');
+    expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(futureBooking), orderPayment))).toBe('invalid');
+    expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(tamperedBooking), orderPayment))).toBe('invalid');
+    if (reserved) {
+      expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(booking117, `${device.code}-9999`), orderPayment))).toBe('invalid');
+    }
+
+    expect(await send(scoped, device, orderOperation(orderId, orderFields, paymentFor(orderId, paymentId, totalCents + 1)))).toBe('invalid');
+    expect(await send(wrongScope, device, orderOperation(orderId, orderFields, orderPayment))).toBe('invalid');
+    expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(booking117, folio, {
+      shippingCents: 1,
+      totalCents: totalCents + 1,
+    }), orderPayment))).toBe('invalid');
+
+    expect(await serverRecord('order', orderId)).toBeNull();
+    expect(await serverRecord('payment', paymentId)).toBeNull();
+    expect(await linkedOrder()).toBeNull();
+    expect((await folioRow())?.order_id ?? null).toBe(reserved ? 'quote117:' + JSON.stringify([proposal, confirmation.version]) : null);
+    expect((await readStored(proposal)).revision).toBe(3);
+
+    const validOp = orderOperation(orderId, orderFields, orderPayment);
+    expect(await send(scoped, device, validOp)).toBe('applied');
+    expect(await send(scoped, device, validOp)).toBe('duplicate');
+    expect(await serverRecord('order', orderId)).not.toBeNull();
+    expect(await serverRecord('payment', paymentId)).not.toBeNull();
+    expect((await linkedOrder())?.order_id).toBe(orderId);
+    expect((await folioRow())?.order_id).toBe(orderId);
+
+    const linkedQuote = await readStored(proposal);
+    const cleared = answerFields117(acceptedB, origin(proposal), null);
+    if (cleared === null) throw new Error('expected cleared answer');
+    expect(await send(scoped, device, operation(device, proposal, 'update', cleared, linkedQuote.revision))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(linkedQuote.revision);
+
+    const wrongOrderId = crypto.randomUUID();
+    const wrongPaymentId = crypto.randomUUID();
+    expect(await send(wrongScope, device, orderOperation(wrongOrderId, orderFieldsFor(), paymentFor(wrongOrderId, wrongPaymentId)))).toBe('invalid');
+    expect(await serverRecord('order', wrongOrderId)).toBeNull();
+    expect(await serverRecord('payment', wrongPaymentId)).toBeNull();
+    expect((await linkedOrder())?.order_id).toBe(orderId);
+    expect((await folioRow())?.order_id).toBe(orderId);
+
+    const secondOrderId = crypto.randomUUID();
+    const secondPaymentId = crypto.randomUUID();
+    expect(await send(scoped, device, orderOperation(secondOrderId, orderFieldsFor(), paymentFor(secondOrderId, secondPaymentId)))).toBe('conflict');
+    expect(await serverRecord('order', secondOrderId)).toBeNull();
+    expect(await serverRecord('payment', secondPaymentId)).toBeNull();
+    expect(await serverRecord('payment', paymentId)).not.toBeNull();
+    expect((await linkedOrder())?.order_id).toBe(orderId);
+    expect((await folioRow())?.order_id).toBe(orderId);
   });
 
   it('answers paired confirmations privately and enforces transitions', async () => {

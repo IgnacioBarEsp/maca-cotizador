@@ -14,6 +14,7 @@ export type DraftRow117 = {
   day: string;
   sent?: true;
   answer?: 'accepted' | 'declined';
+  booked?: boolean;
 };
 
 type PairName117 = { option: string; name: string };
@@ -296,9 +297,13 @@ export function selectDrafts117(
       (category === 0 ||
         (category === 1 && row.sent !== true) ||
         (category === 2 && row.sent === true && row.answer === undefined) ||
-        ((category === 3 || category === 5) &&
+        (category === 3 &&
           row.sent === true &&
           row.answer === 'accepted') ||
+        (category === 5 &&
+          row.sent === true &&
+          row.answer === 'accepted' &&
+          row.booked !== true) ||
         (category === 4 && row.sent === true && row.answer === 'declined'))
     ) {
       matched.push(row);
@@ -336,6 +341,16 @@ export async function listDrafts117(
 
     const today = localDate117(new Date()).day;
     const entries: DraftEntry117[] = [];
+    const linkedQuoteIds = new Set<string>();
+
+    for (const record of records) {
+      if (!record || record.deleted) continue;
+      if (record.entity !== 'order') continue;
+      const fields = record.fields;
+      if (!isRecord117(fields)) continue;
+      const quoteId = fields.quoteId;
+      if (typeof quoteId === 'string' && quoteId.trim() !== '') linkedQuoteIds.add(quoteId);
+    }
 
     for (const record of records) {
       if (!record || record.deleted) continue;
@@ -422,6 +437,7 @@ export async function listDrafts117(
           day: date.day,
           ...(sent ? { sent: true as const } : {}),
           ...(sentData?.answer ? { answer: sentData.answer.kind } : {}),
+          ...(linkedQuoteIds.has(id) ? { booked: true as const } : {}),
         },
         time: created.getTime(),
       });

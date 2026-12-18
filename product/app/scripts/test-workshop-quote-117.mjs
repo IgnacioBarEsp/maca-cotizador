@@ -231,6 +231,7 @@ async function seedStorage(page, entryFiles) {
         uid: 'synthetic-author',
         deviceId: 'test-device-520',
         deviceCode: 'D42',
+        ordersCapability: 'orders-v1',
         credential: 'synthetic-only',
       });
     } finally {
@@ -849,10 +850,140 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'answer-option-1').click();
     await testId(page, 'answer-accept').click();
     const agreement = testId(page, 'answer-agreement');
+    await testId(page, 'book-page').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#bookTotal').innerText(), /\$15\.60/, 'accepting should show booking total of $15.60');
+    await testId(page, 'book-back').click();
     await agreement.filter({ hasText: '$15.60' }).waitFor({ state: 'visible' });
     assert.match(await agreement.innerText(), /\$15\.60/);
     assert.equal(await page.locator('[data-testid^="order-"]').count(), 0, 'accepting an answer should not create an order');
     await capture(page, captureDir, `${target.key}-agreement`);
+    if (process.env.MACA_BOOKING_TEST === '1') {
+      await testId(page, 'book-continue').click();
+      await testId(page, 'book-page').waitFor({ state: 'visible' });
+      const hasHorizontalOverflow = await page.evaluate(() => {
+        const root = document.documentElement;
+        const body = document.body;
+        return root.scrollWidth > root.clientWidth + 1 || body.scrollWidth > body.clientWidth + 1;
+      });
+      assert.equal(hasHorizontalOverflow, false, 'booking page should not have horizontal overflow');
+      await capture(page, captureDir, `${target.key}-booking-form-top`);
+      await page.locator('[id="b.buyer"]').fill('Prueba local');
+      assert.equal(await page.locator('[id="b.pickup"]').inputValue(), '12:00');
+      const isDelivery = target.key === 'webkit';
+      const expectedTotal = isDelivery ? '$16.61' : '$15.60';
+      const totalPattern = isDelivery ? /\$16\.61/ : /\$15\.60/;
+      if (isDelivery) {
+        await page.getByRole('button', { name: 'A domicilio', exact: true }).click();
+        const shiftInput = page.locator('[id="b.shift"]');
+        await shiftInput.scrollIntoViewIfNeeded();
+        await shiftInput.click();
+        await shiftInput.selectText();
+        await shiftInput.press('Backspace');
+        await shiftInput.pressSequentially('Turno prueba');
+        await shiftInput.blur();
+        assert.equal(await shiftInput.inputValue(), 'Turno prueba', 'delivery shift should stay Turno prueba after blur');
+        const zoneInput = page.locator('[id="b.zone"]');
+        await zoneInput.click();
+        await zoneInput.selectText();
+        await zoneInput.press('Backspace');
+        await zoneInput.pressSequentially('Zona prueba');
+        await zoneInput.blur();
+        assert.equal(await zoneInput.inputValue(), 'Zona prueba', 'delivery zone should stay Zona prueba after blur');
+        await page.locator('[id="b.addr"]').fill('Calle Prueba 123');
+        await page.locator('[id="b.dest"]').fill('Destino prueba');
+        await page.locator('[id="b.fee"]').fill('1.01');
+      }
+      assert.match(await page.locator('#bookTotal').innerText(), totalPattern);
+      const advanceButton = page.locator('button.advanceBtn');
+      const advancePercentMatch = (await advanceButton.innerText()).match(/(\d+(?:\.\d+)?)\s*%/);
+      const advancePercent = advancePercentMatch ? Number(advancePercentMatch[1]) : 50;
+      await advanceButton.click();
+      const amountValue = await page.locator('[id="b.amt"]').inputValue();
+      const totalCents = isDelivery ? 1661 : 1560;
+      const expectedAmountCents = Math.round((totalCents * advancePercent) / 100);
+      assert.equal(Number(amountValue), expectedAmountCents / 100, 'advance amount should be computed and numeric');
+      if (isDelivery) {
+        assert.equal(await page.locator('[id="b.shift"]').inputValue(), 'Turno prueba', 'delivery shift should stay Turno prueba after amount');
+        assert.equal(await page.locator('[id="b.zone"]').inputValue(), 'Zona prueba', 'delivery zone should stay Zona prueba after amount');
+      }
+      const reasonInput = page.locator('[id="b.reason"]');
+      if ((await reasonInput.count()) > 0 && (await reasonInput.isVisible())) {
+        await reasonInput.fill('Prueba de entrega');
+      }
+      const draftRowsBeforeBack = await page.locator('[data-testid^="draft-row-"]').count();
+      const buyerBeforeBack = await page.locator('[id="b.buyer"]').inputValue();
+      await testId(page, 'book-back').click();
+      await testId(page, 'book-continue').click();
+      await page.waitForLoadState('networkidle');
+      await testId(page, 'book-confirm').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('[id="b.buyer"]').inputValue(), buyerBeforeBack, 'back/continue should keep the buyer entered');
+      assert.equal(await page.locator('[id="b.amt"]').inputValue(), amountValue, 'back/continue should keep the amount entered');
+      if (isDelivery) {
+        assert.equal(await page.locator('[id="b.shift"]').inputValue(), 'Turno prueba', 'back/continue should keep the delivery shift');
+      }
+      assert.equal(await page.locator('[data-testid^="draft-row-"]').count(), draftRowsBeforeBack, 'back/continue should not add extra operations');
+      assert.equal(await testId(page, 'book-saved').count(), 0, 'back/continue should not save an extra operation');
+      await capture(page, captureDir, `${target.key}-booking-form`);
+      await testId(page, 'book-confirm').click();
+      const savedReceipt = testId(page, 'book-saved');
+      await savedReceipt.waitFor({ state: 'visible' });
+      let receiptText = (await savedReceipt.innerText()).replace(/\s+/g, ' ');
+      assert.ok(receiptText.includes(selectedFolio), 'saved receipt should show the selected folio');
+      assert.match(receiptText, totalPattern, 'saved receipt should show the booking total');
+      assert.ok(receiptText.includes('Prueba local'), 'saved receipt should show the buyer');
+      if (isDelivery) {
+        assert.ok(receiptText.includes('Turno prueba'), 'saved receipt should show the delivery shift');
+      } else {
+        assert.ok(receiptText.includes('12:00'), 'saved receipt should show the pickup time');
+      }
+      const paidDollars = (expectedAmountCents / 100).toFixed(2);
+      const balanceDollars = ((totalCents - expectedAmountCents) / 100).toFixed(2);
+      assert.match(receiptText, new RegExp('Pagado\\s+\\$' + paidDollars.replace('.', '\\.')), 'saved receipt should show the exact paid amount');
+      assert.match(receiptText, new RegExp('Saldo\\s+\\$' + balanceDollars.replace('.', '\\.')), 'saved receipt should show the exact balance');
+      await capture(page, captureDir, `${target.key}-booking-saved`);
+      await savedReceipt.getByRole('button', { name: 'Ver cotizaciones' }).click();
+      const quoteRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB });
+      await quoteRow.first().waitFor({ state: 'visible' });
+      let orderRow = quoteRow.first();
+      const rowText = await orderRow.innerText();
+      assert.match(rowText, /Con pedido/, 'saved booking should mark the quote as having an order');
+      assert.doesNotMatch(rowText, /Falta apartar/, 'saved booking should not still require picking');
+      if (target.key === 'edge') {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const edgePassword = page.locator('input[type=password]').first();
+        await edgePassword.waitFor({ state: 'visible' });
+        assert.equal(await testId(page, 'home-start').count(), 0, 'Edge lock still exposed home-start after reload');
+        assert.equal((await page.locator('body').innerText()).includes(QUOTE_JOB), false, 'Edge lock exposed QUOTE_JOB after reload');
+        await edgePassword.fill(edgeSecret);
+        await edgePassword.press('Enter');
+        await testId(page, 'home-start').waitFor({ state: 'visible' });
+        await clickQuotes(page);
+        await quoteRow.first().waitFor({ state: 'visible' });
+        assert.match(await quoteRow.first().innerText(), /Con pedido/);
+        orderRow = quoteRow.first();
+      }
+      await orderRow.click();
+      await savedReceipt.waitFor({ state: 'visible' });
+      receiptText = (await savedReceipt.innerText()).replace(/\s+/g, ' ');
+      assert.ok(receiptText.includes(selectedFolio), 'reopened saved receipt should show the same folio');
+      assert.match(receiptText, totalPattern, 'reopened saved receipt should show the same total');
+      assert.match(receiptText, new RegExp('Pagado\\s+\\$' + paidDollars.replace('.', '\\.')), 'reopened saved receipt should show the exact positive paid amount');
+      await savedReceipt.getByRole('button', { name: 'Deshacer pago', exact: true }).click();
+      await savedReceipt.getByRole('button', { name: 'Sí, deshacer pago', exact: true }).click();
+      await savedReceipt.locator('b').filter({ hasText: /^\$0$/ }).waitFor({ state: 'visible' });
+      receiptText = await savedReceipt.innerText();
+      assert.match((await savedReceipt.innerText()).replace(/\s+/g, ' '), /Pagado \$0 Saldo/, 'undoing payment should leave zero paid');
+      assert.equal(await savedReceipt.getByRole('button', { name: 'Deshacer pago', exact: true }).count(), 0, 'undo payment action should disappear after reversal');
+      assert.match(receiptText, new RegExp('Saldo\\s+\\' + expectedTotal.replace('.', '\\.')), 'undoing payment should restore the full balance');
+      assert.match(receiptText, totalPattern, 'undoing payment should keep the same total');
+      await savedReceipt.getByRole('button', { name: 'Ver cotizaciones' }).click();
+      await quoteRow.first().waitFor({ state: 'visible' });
+      assert.equal(await quoteRow.count(), 1, 'saved booking should not duplicate quote rows');
+      assert.match(await quoteRow.first().innerText(), /Con pedido/);
+      assert.equal(pageErrors.length, 0, 'page errors occurred');
+      assert.equal(consoleErrors.length, 0, 'console errors occurred');
+      return;
+    }
     await testId(page, 'answer-back').click();
     const acceptedDraftRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB }).first();
     await acceptedDraftRow.waitFor({ state: 'visible' });

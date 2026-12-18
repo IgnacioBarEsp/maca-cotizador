@@ -191,7 +191,7 @@ export function DraftRows117(props: {
             key={row.id}
             testID={`draft-row-${row.id}`}
             accessibilityRole="button"
-            accessibilityLabel={`${row.answer === 'accepted' ? 'Falta apartar' : row.answer === 'declined' ? 'No le interesó' : row.sent ? 'Por responder' : 'Borrador'}. ${row.title}. ${row.detail} · ${row.when}`}
+            accessibilityLabel={`${row.answer === 'accepted' ? (row.booked ? 'Con pedido' : 'Falta apartar') : row.answer === 'declined' ? 'No le interesó' : row.sent ? 'Por responder' : 'Borrador'}. ${row.title}. ${row.detail} · ${row.when}`}
             focusable
             onPress={() => onPick(row.id)}
             onFocus={() => setFocused(key)}
@@ -219,7 +219,7 @@ export function DraftRows117(props: {
               style={[styles.trailing, enlarged && styles.trailingStacked]}
             >
               <Text allowFontScaling={allowFontScaling} style={statusStyle}>
-                {row.answer === 'accepted' ? 'Falta apartar' : row.answer === 'declined' ? 'No le interesó' : row.sent ? 'Por responder' : 'Borrador'}
+                {row.answer === 'accepted' ? (row.booked ? 'Con pedido' : 'Falta apartar') : row.answer === 'declined' ? 'No le interesó' : row.sent ? 'Por responder' : 'Borrador'}
               </Text>
             </View>
             {showFocus(key)}

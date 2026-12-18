@@ -1,0 +1,5 @@
+# Base de trabajo
+
+La ficha de #527 guarda una respuesta previa a la reserva. El motor de pedidos ya une cotización, pedido, folio y pago inicial para los recorridos anteriores. El servidor exige aceptación comercial y la proyección de la opción activa de la ficha anterior. El HTML permite elegir otra opción, recuperar el ramo acordado, completar la entrega y anotar un anticipo. La web debe poder hacer esa operación sin confundir la elección con el ramo visible ni registrar un pago sin pedido.
+
+[Answer117.web.tsx](../../../../product/app/src/ui/Answer117.web.tsx), [QuoteDesk117.tsx](../../../../product/app/src/ui/QuoteDesk117.tsx), [repository.ts](../../../../product/app/src/order/repository.ts), [advance.ts](../../../../product/app/src/order/advance.ts), [order.ts](../../../../product/shared/src/domain/order.ts), [sent-fields117.ts](../../../../product/shared/src/domain/sent-fields117.ts), [engine.ts](../../../../product/shared/src/protocol/engine.ts), [sync.ts](../../../../product/server/src/sync.ts).

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "book-agreed-order-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Conserva el acuerdo en los pedidos web, preserva el contrato anterior, acredita integridad transaccional y limita a la sesión el formulario de apartado."
+}
