@@ -64,7 +64,7 @@ describe('entrada aislada: respaldo diario', () => {
   });
 
   it('el Workflow de la entrada aislada copia con el env marcado', async () => {
-    const workflow = new ObservedBackupWorkflow(createExecutionContext(), { ...env, WORKSHOP_ID: WORKSHOP });
+    const workflow = new ObservedBackupWorkflow(createExecutionContext(), { ...env, WORKSHOP_ID: WORKSHOP } as IsolatedEnv);
     expect(await workflow.run(eventFor('2026-12-22'), step)).toBe('ok');
     expect(workflow.seenEnv.isolatedWorkshop).toEqual({ id: WORKSHOP });
     const status = JSON.parse((await env.KV.get(STATUS_KEY)) ?? '{}') as { estado?: string; id?: string };
@@ -73,7 +73,7 @@ describe('entrada aislada: respaldo diario', () => {
 
   it('sin WORKSHOP_ID el Workflow falla antes de leer o escribir nada', async () => {
     const before = await env.KV.get(STATUS_KEY);
-    const workflow = new ObservedBackupWorkflow(createExecutionContext(), { ...env, WORKSHOP_ID: undefined });
+    const workflow = new ObservedBackupWorkflow(createExecutionContext(), { ...env, WORKSHOP_ID: undefined } as IsolatedEnv);
     await expect(workflow.run(eventFor('2026-12-23'), step)).rejects.toThrow('respaldo_sin_taller');
     expect(workflow.seenEnv.isolatedWorkshop).toBeUndefined();
     expect(await env.KV.get(STATUS_KEY)).toBe(before);
