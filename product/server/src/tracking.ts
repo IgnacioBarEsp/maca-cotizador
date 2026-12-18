@@ -67,6 +67,14 @@ function json(status: number, body: unknown): Response {
 /** The one answer for every request that does not open: unknown folio, wrong code, off, expired, removed or broken. */
 export const notFound = (): Response => json(404, { error: 'not_found' });
 const tooMany = (): Response => json(429, { error: 'rate_limited', message: 'Demasiados intentos; espera un momento.' });
+/** Seconds the page waits before asking again when D1 cannot answer. */
+export const TRACK_RETRY_AFTER_SECONDS = 60;
+/** D1 failed or migration 0009 is missing: not a limit, so not 429. Says nothing about the folio. */
+const unavailable = (): Response => {
+  const response = json(503, { error: 'unavailable', message: 'Intenta más tarde.' });
+  response.headers.set('retry-after', String(TRACK_RETRY_AFTER_SECONDS));
+  return response;
+};
 
 const parseObject = (text: unknown): Record<string, unknown> | null => {
   if (typeof text !== 'string') return null;
@@ -259,15 +267,20 @@ export async function publicTrack(request: Request, env: TrackEnv, url: URL, now
   try {
     opened = await openFromBody(request, env, now);
   } catch {
-    // D1 failed, or migration 0009 is missing: closed, as the limiter fails closed.
-    return tooMany();
+    // D1 failed, or migration 0009 is missing: 503 with Retry-After. 429 stays for the real limits only.
+    return unavailable();
   }
   if (opened.kind === 'limited') return tooMany();
   if (opened.kind === 'closed') return notFound();
 
   const { order, setting } = opened;
   const chosen = trackPhotoKey117(order.fields);
-  const references = await readReferenceKeys(env.DB, chosen ? [chosen] : []);
+  let references: Set<string>;
+  try {
+    references = await readReferenceKeys(env.DB, chosen ? [chosen] : []);
+  } catch {
+    return unavailable();
+  }
 
   if (url.pathname === TRACK_PATH) {
     try {
@@ -279,7 +292,12 @@ export async function publicTrack(request: Request, env: TrackEnv, url: URL, now
 
   const key = trackPhotoKey117(order.fields, references);
   if (key === null || !IMAGE_KEY.test(key)) return notFound();
-  const found = await env.KV.getWithMetadata<{ type?: string }>(`img:${key}`, 'arrayBuffer');
+  let found: KVNamespaceGetWithMetadataResult<ArrayBuffer, { type?: string }>;
+  try {
+    found = await env.KV.getWithMetadata<{ type?: string }>(`img:${key}`, 'arrayBuffer');
+  } catch {
+    return unavailable();
+  }
   if (found.value === null) return notFound();
   const type = found.metadata?.type;
   return new Response(found.value, {

@@ -168,7 +168,7 @@ Va después del límite general por dirección y de `guardIsolatedWorkshop`, as�
 +    },
 +    {
 +      "name": "TRACK_RATE_LIMITER",
-+      "namespace_id": "<otro entero libre de la cuenta>",
++      "namespace_id": "2473",
 +      "simple": { "limit": 10, "period": 60 }
 +    }
    ],
@@ -176,7 +176,7 @@ Va después del límite general por dirección y de `guardIsolatedWorkshop`, as�
 +    "PUBLIC_TRACK": "1",
 ```
 
-Sin `TRACK_RATE_LIMITER` la ruta responde 429 a todo (falla cerrada, como `RATE_LIMITER`). Pruebas: `tracking.test.ts` ya cubre el limitador que dice que no, el que falla y la ruta apagada; `wrangler-app.test.ts` agrega que el binding existe con 10 por minuto.
+2470 es `RATE_LIMITER`; #575 usa 2471 (`PUBLIC_RATE_LIMITER`) y 2472 (`PUBLIC_IMAGE_RATE_LIMITER`), así que Seguimiento toma 2473 (asignado por el orquestador el 18 de diciembre). Sin `TRACK_RATE_LIMITER` la ruta responde 429 a todo (falla cerrada, como `RATE_LIMITER`). Pruebas: `tracking.test.ts` ya cubre el limitador que dice que no, el que falla y la ruta apagada; `wrangler-app.test.ts` agrega que el binding existe con 10 por minuto.
 
 ## Notas para la revisión
 
@@ -184,4 +184,4 @@ Sin `TRACK_RATE_LIMITER` la ruta responde 429 a todo (falla cerrada, como `RATE_
 - Caducidad: `endedAt` toma la fecha del teléfono o el instante en que el servidor la recibió, la más tardía, como la retención. Sin un instante legible, o sin `retentionRecipientDays`, un pedido entregado o cancelado no abre: más estricto que la retención, que usa la última escritura.
 - Un folio mal escrito (que no puede existir) no llega a D1 ni cuenta contra ningún folio; sí cuenta contra la dirección. Un folio bien escrito sin código cuenta como intento fallido.
 - La foto se pide con `POST /api/v1/public/track/photo` y el mismo cuerpo, no con una URL, para que el código nunca quede en registros. Responde `no-store`.
-- Si D1 falla o falta la migración 0009, la ruta responde 429, como el limitador.
+- Si D1 o KV fallan, o falta la migración 0009, la ruta responde 503 con `Retry-After: 60` y «Intenta más tarde.». El 429 queda solo para los límites reales: la dirección, el folio y el limitador que falla o falta (falla cerrada, como `RATE_LIMITER`).

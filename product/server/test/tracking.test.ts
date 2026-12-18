@@ -9,6 +9,7 @@ import {
   TRACK_FAILURES_SQL,
   TRACK_PATH,
   TRACK_PHOTO_PATH,
+  TRACK_RETRY_AFTER_SECONDS,
   endedAt,
   folioFailures,
   prepareTrackWrite,
@@ -221,6 +222,47 @@ describe('limits', () => {
   it('looks the folio up through its index', async () => {
     const plan = await env.DB.prepare("EXPLAIN QUERY PLAN SELECT id FROM records WHERE entity = 'order' AND json_extract(fields, '$.folio') = ?").bind('D3-0142').all<{ detail: string }>();
     expect(plan.results.map((row) => row.detail).join(' ')).toContain('records_order_folio');
+  });
+});
+
+describe('storage failures', () => {
+  async function expectUnavailable(response: Response): Promise<void> {
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe(String(TRACK_RETRY_AFTER_SECONDS));
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ error: 'unavailable', message: 'Intenta más tarde.' });
+  }
+
+  /** A D1 whose every statement fails, as when the database is down. */
+  const brokenDb = { prepare: () => { throw new Error('D1 caído'); }, batch: async () => { throw new Error('D1 caído'); } } as unknown as D1Database;
+
+  it('answers 503, not 429, when migration 0009 is missing', async () => {
+    await put('order', 'seg-1', orderFields());
+    await env.DB.prepare('DROP TABLE track_failures').run();
+    try {
+      await expectUnavailable(await call({ folio: 'D3-0142', code: CODE }));
+      await expectUnavailable(await call({ folio: 'D3-9999', code: CODE }));
+    } finally {
+      for (const statement of TRACK_FAILURES_SQL.split(';').map((s) => s.trim()).filter(Boolean)) await env.DB.prepare(statement).run();
+    }
+    expect((await call({ folio: 'D3-0142', code: CODE })).status).toBe(200);
+  });
+
+  it('answers 503 when D1 is down, for the tracking and its photo', async () => {
+    await expectUnavailable(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ DB: brokenDb }) }));
+    await expectUnavailable(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ DB: brokenDb }), path: TRACK_PHOTO_PATH }));
+  });
+
+  it('answers 503 when KV fails while serving the photo', async () => {
+    await put('order', 'seg-1', orderFields());
+    const brokenKv = { getWithMetadata: async () => { throw new Error('KV caído'); } } as unknown as KVNamespace;
+    await expectUnavailable(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ KV: brokenKv }), path: TRACK_PHOTO_PATH }));
+  });
+
+  it('keeps 404 and 429 apart from 503', async () => {
+    await expectNotFound(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ DB: brokenDb, PUBLIC_TRACK: undefined }) }));
+    const refuse = { limit: async () => ({ success: false }) } as unknown as RateLimit;
+    expect((await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ DB: brokenDb, TRACK_RATE_LIMITER: refuse }) })).status).toBe(429);
   });
 });
 
