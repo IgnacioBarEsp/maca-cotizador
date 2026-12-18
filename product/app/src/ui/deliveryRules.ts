@@ -262,8 +262,14 @@ export function questionText(conflict: DeliveryConflict): { text: string; theirs
   }
   const theirs = conflict.theirs as ShiftHours;
   const mine = conflict.mine as ShiftHours;
-  const named = theirs.label === conflict.label ? conflict.label : `${conflict.label} como ${theirs.label}`;
   const mineNamed = mine.label === theirs.label ? hoursText(mine.start, mine.end) : `${mine.label} en ${hoursText(mine.start, mine.end)}`;
+  if (conflict.theirsOff) {
+    return {
+      text: `${sentence(`En el otro teléfono apagaron ${conflict.label}`)} ${sentence(`Tú pusiste ${mineNamed}`)}`,
+      theirs: 'Conservar la otra', mine: 'Usar la mía',
+    };
+  }
+  const named = theirs.label === conflict.label ? conflict.label : `${conflict.label} como ${theirs.label}`;
   return {
     text: `${sentence(`En el otro teléfono dejaron ${named} en ${hoursText(theirs.start, theirs.end)}`)} ${sentence(`Tú pusiste ${mineNamed}`)}`,
     theirs: 'Conservar la otra', mine: 'Usar la mía',

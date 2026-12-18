@@ -46,6 +46,7 @@ export const FLOWS: FlowRegistry = {
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
     Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
+    Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
   },
   flows: [
     {
@@ -404,6 +405,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'El filtro y los faltantes marcados mientras la pantalla está abierta; el total registrado se conserva',
       exit: '‹ Atrás; se puede deshacer el total registrado',
       endState: 'La florista ve los faltantes y el desglose, y dejó registrado el total de la compra con su deducción',
+    },
+    {
+      id: 'F-22', name: 'Reglas y precios', tab: 'ajustes',
+      trigger: 'Más › «Reglas y precios»',
+      steps: [
+        { screen: 'Rules117', action: 'Más › «Reglas y precios»: abrir la pantalla', result: 'El ejemplo con un ramo del taller, los valores guardados y las reglas del taller', place: 'pantalla' },
+        { screen: 'Rules117', action: 'Editar anticipo, turnos, zonas y referencias', result: 'Los campos validados en su lugar, con el ejemplo de precio actualizado', place: 'dato' },
+        { screen: 'Rules117', action: '«Guardar reglas»', result: 'Las reglas y precios guardados sobre la revisión leída, con operaciones de fila por id en turnos y zonas', place: 'dato' },
+        { screen: 'Rules117', action: '«Descartar cambios» y confirmar', result: 'Los campos vuelven a la última revisión leída sin escribir nada', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'Los valores escritos hasta «Guardar reglas»; el plazo más corto pide confirmación',
+      exit: '«Volver» regresa a Más; con cambios sin guardar pide confirmar; «Descartar cambios» pide confirmar en un diálogo y «Volver» conserva lo escrito',
+      endState: 'Las reglas y los precios de referencia guardados en el taller',
     }
   ],
   guarded: [
@@ -474,5 +489,9 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
     { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45). En la receta del editor de cotización, el − desde un paso quita la flor y el aviso ofrece «Deshacer» 5 s (P-50)' },
+    { label: 'Descartar cambios', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre un diálogo que pide confirmar; «Volver» lo cierra sin descartar y nada se guarda', issue: 549 },
+    { label: 'Quitar turno', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la fila del formulario; nada se guarda hasta «Guardar reglas» y un turno con pedidos se apaga al guardar', issue: 549 },
+    { label: 'Quitar zona', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la fila del formulario; nada se guarda hasta «Guardar reglas» y «Descartar cambios» la recupera', issue: 549 },
+    { label: 'Liquidar antes de entregar', file: 'src/ui/Rules117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El interruptor se vuelve a apagar; cambiarlo no cobra ni mueve dinero', issue: 549 },
   ],
 };

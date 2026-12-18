@@ -241,7 +241,7 @@ export async function saveDeliveryOps(
   if (at !== undefined && conflicts.length) throw new DeliveryLockMovedError();
   const full = conflicts.find((conflict) => conflict.kind === 'full');
   if (full) throw new DeliveryRefusedError('La lista ya está llena: quita una fila para agregar otra.');
-  if (conflicts.length) throw new DeliveryRefusedError('Esto cambió en el otro teléfono mientras lo editabas. Ábrelo de nuevo para ver lo que quedó.');
+  if (conflicts.length) throw new DeliveryRefusedError('Otra persona cambió esta fila. Elige cuál queda.');
   const patch = changedFields(existing.fields, deliveryFields(rules, today));
   if (Object.keys(patch).length === 0) return { op: null, rules };
   const problem = validateRecord('setting', { ...existing.fields, ...patch });

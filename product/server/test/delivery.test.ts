@@ -578,6 +578,41 @@ describe('re-revisión 4 en la nube de #95: la lista que se mueve bajo el candad
   });
 });
 
+describe('#549: escalares y filas como dos escrituras sobre la revisión leída', () => {
+  it('si la escritura escalar entra y la de filas choca, el estado intermedio vale y la pregunta es solo para la fila', async () => {
+    const first = await seededDevice();
+    const second = await device();
+    const before = (await readLocal(first))!;
+    const currentDeposit = typeof before.fields.depositPercent === 'number' ? before.fields.depositPercent : 50;
+    const mineDeposit = currentDeposit === 60 ? 61 : 60;
+
+    await first.engine.update('setting', SETTING_ID, { depositPercent: mineDeposit });
+    expect(await first.engine.sync()).toMatchObject({ state: 'synced', pending: 0 });
+    expect((await readLocal(first))?.fields.depositPercent).toBe(mineDeposit);
+    expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ end: '18:00' });
+
+    await saveDeliveryOps(second, await endOfTurno2(second, '19:00'), today);
+    expect(await syncAndRebase(second)).toMatchObject({ rebase: { rebased: 1, questions: 0 } });
+    expect((await rulesOf(second)).shifts.find(({ id }) => id === 't2')).toMatchObject({ end: '19:00' });
+
+    // La primera escritura ya quedó; esta segunda se planeó sobre la fila anterior y choca al llegar.
+    await saveDeliveryOps(first, await endOfTurno2(first, '20:00'), today);
+    const { report, rebase } = await syncAndRebase(first);
+    expect(report.conflicts).toBe(1);
+    expect(rebase).toEqual({ rebased: 0, questions: 1 });
+
+    const server = await serverRecord('setting', SETTING_ID);
+    const fields = JSON.parse(server!.fields) as Record<string, unknown>;
+    expect(fields.depositPercent).toBe(mineDeposit);
+    expect(readDeliveryRules(fields).shifts.find(({ id }) => id === 't2')).toMatchObject({ end: '19:00' });
+    const questions = await readDeliveryQuestions(first.store);
+    expect(questions).toHaveLength(1);
+    expect(questions[0]?.conflict).toMatchObject({
+      kind: 'changed', id: 't2', theirs: { end: '19:00' }, mine: { end: '20:00' },
+    });
+  });
+});
+
 describe('archivo de #95: un guardado que espera al motor no pierde sus operaciones (Q-N1, D-059)', () => {
   /** An engine whose `update` waits for `open` before taking the lock, as when a sync holds it. */
   function waitingEngine(client: TestClient) {
