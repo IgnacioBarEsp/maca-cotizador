@@ -922,26 +922,48 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         assert.equal(await page.locator('[id="b.shift"]').inputValue(), 'Turno prueba', 'back/continue should keep the delivery shift');
       }
       assert.equal(await page.locator('[data-testid^="draft-row-"]').count(), draftRowsBeforeBack, 'back/continue should not add extra operations');
-      assert.equal(await testId(page, 'book-saved').count(), 0, 'back/continue should not save an extra operation');
+      assert.equal(await testId(page, 'order-detail').count(), 0, 'back/continue should not save an extra order before confirming');
       await capture(page, captureDir, `${target.key}-booking-form`);
       await testId(page, 'book-confirm').click();
-      const savedReceipt = testId(page, 'book-saved');
-      await savedReceipt.waitFor({ state: 'visible' });
-      let receiptText = (await savedReceipt.innerText()).replace(/\s+/g, ' ');
-      assert.ok(receiptText.includes(selectedFolio), 'saved receipt should show the selected folio');
-      assert.match(receiptText, totalPattern, 'saved receipt should show the booking total');
-      assert.ok(receiptText.includes('Prueba local'), 'saved receipt should show the buyer');
-      if (isDelivery) {
-        assert.ok(receiptText.includes('Turno prueba'), 'saved receipt should show the delivery shift');
-      } else {
-        assert.ok(receiptText.includes('12:00'), 'saved receipt should show the pickup time');
-      }
+      const orderDetail = testId(page, 'order-detail');
+      await orderDetail.waitFor({ state: 'visible' });
+      const folioNumber = selectedFolio.replace(/^Folio /, '');
       const paidDollars = (expectedAmountCents / 100).toFixed(2);
       const balanceDollars = ((totalCents - expectedAmountCents) / 100).toFixed(2);
-      assert.match(receiptText, new RegExp('Pagado\\s+\\$' + paidDollars.replace('.', '\\.')), 'saved receipt should show the exact paid amount');
-      assert.match(receiptText, new RegExp('Saldo\\s+\\$' + balanceDollars.replace('.', '\\.')), 'saved receipt should show the exact balance');
-      await capture(page, captureDir, `${target.key}-booking-saved`);
-      await savedReceipt.getByRole('button', { name: 'Ver cotizaciones' }).click();
+      const orderDetailText = (await orderDetail.innerText()).replace(/\s+/g, ' ');
+      assert.ok(orderDetailText.includes(folioNumber), 'order-detail should show the folio number');
+      assert.ok(orderDetailText.includes('Prueba local'), 'order-detail should show the buyer');
+      if (isDelivery) {
+        assert.ok(orderDetailText.includes('Turno prueba'), 'order-detail should show the delivery shift');
+      } else {
+        assert.ok(orderDetailText.includes('12:00'), 'order-detail should show the pickup time');
+      }
+      if (isDelivery) {
+        const checklistChecks = orderDetail.locator('input[type="checkbox"]');
+        await checklistChecks.nth(0).check();
+        await checklistChecks.nth(1).check();
+        assert.ok(await checklistChecks.nth(0).isChecked(), 'first checklist checkbox should be checked');
+        assert.ok(await checklistChecks.nth(1).isChecked(), 'second checklist checkbox should be checked');
+      }
+      assert.match(orderDetailText, totalPattern, 'order-detail should show the total');
+      const totalSpread = orderDetail.locator('.spread').filter({ hasText: /Total/ });
+      const paidSpread = orderDetail.locator('.spread').filter({ hasText: /Recibido/ });
+      const restSpread = orderDetail.locator('.spread').filter({ hasText: /Resta/ });
+      const paidRegex = new RegExp('Recibido\\s*\\$' + paidDollars.replace('.', '\\.'));
+      const restRegex = new RegExp('Resta\\s*\\$' + balanceDollars.replace('.', '\\.'));
+      await totalSpread.filter({ hasText: totalPattern }).waitFor({ state: 'visible' });
+      await paidSpread.filter({ hasText: paidRegex }).waitFor({ state: 'visible' });
+      await restSpread.filter({ hasText: restRegex }).waitFor({ state: 'visible' });
+      const paidRowText = (await paidSpread.first().innerText()).replace(/\s+/g, ' ');
+      const restRowText = (await restSpread.first().innerText()).replace(/\s+/g, ' ');
+      assert.match(paidRowText, paidRegex, 'order-detail Recibido row should show the paid amount');
+      assert.doesNotMatch(paidRowText, /Resta/, 'Recibido should be in its own spread row');
+      assert.match(restRowText, restRegex, 'order-detail Resta row should show the balance');
+      assert.doesNotMatch(restRowText, /Recibido/, 'Resta should be in its own spread row');
+      await capture(page, captureDir, `${target.key}-order-detail`);
+      await testId(page, 'tab-home').click();
+      await testId(page, 'home-start').waitFor({ state: 'visible' });
+      await clickQuotes(page);
       const quoteRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB });
       await quoteRow.first().waitFor({ state: 'visible' });
       let orderRow = quoteRow.first();
@@ -963,22 +985,101 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         orderRow = quoteRow.first();
       }
       await orderRow.click();
-      await savedReceipt.waitFor({ state: 'visible' });
-      receiptText = (await savedReceipt.innerText()).replace(/\s+/g, ' ');
-      assert.ok(receiptText.includes(selectedFolio), 'reopened saved receipt should show the same folio');
-      assert.match(receiptText, totalPattern, 'reopened saved receipt should show the same total');
-      assert.match(receiptText, new RegExp('Pagado\\s+\\$' + paidDollars.replace('.', '\\.')), 'reopened saved receipt should show the exact positive paid amount');
-      await savedReceipt.getByRole('button', { name: 'Deshacer pago', exact: true }).click();
-      await savedReceipt.getByRole('button', { name: 'Sí, deshacer pago', exact: true }).click();
-      await savedReceipt.locator('b').filter({ hasText: /^\$0$/ }).waitFor({ state: 'visible' });
-      receiptText = await savedReceipt.innerText();
-      assert.match((await savedReceipt.innerText()).replace(/\s+/g, ' '), /Pagado \$0 Saldo/, 'undoing payment should leave zero paid');
-      assert.equal(await savedReceipt.getByRole('button', { name: 'Deshacer pago', exact: true }).count(), 0, 'undo payment action should disappear after reversal');
-      assert.match(receiptText, new RegExp('Saldo\\s+\\' + expectedTotal.replace('.', '\\.')), 'undoing payment should restore the full balance');
-      assert.match(receiptText, totalPattern, 'undoing payment should keep the same total');
-      await savedReceipt.getByRole('button', { name: 'Ver cotizaciones' }).click();
+      await orderDetail.waitFor({ state: 'visible' });
+      assert.ok((await orderDetail.innerText()).replace(/\s+/g, ' ').includes(folioNumber), 'reopened order-detail should show the same folio');
+      const paymentSummary = orderDetail.locator('details > summary').filter({ hasText: /\$/ });
+      await paymentSummary.first().waitFor({ state: 'visible' });
+      assert.match((await paymentSummary.first().innerText()).replace(/\s+/g, ' '), new RegExp('\\$' + paidDollars.replace('.', '\\.')), 'payment summary should show its amount');
+      await paymentSummary.first().click();
+      const voidPayment = orderDetail.getByRole('button', { name: /^Anular pago de/ });
+      await voidPayment.waitFor({ state: 'visible' });
+      await voidPayment.click();
+      await page.getByRole('button', { name: 'Confirmar anulación', exact: true }).click();
+      const zeroPaidSpread = orderDetail.locator('.spread').filter({ hasText: /Recibido\s*\$0(?![.\d])/ });
+      await zeroPaidSpread.waitFor({ state: 'visible' });
+      const fullBalanceRegex = new RegExp('Resta\\s*\\$' + expectedTotal.replace('$', '').replace('.', '\\.'));
+      await orderDetail.locator('.spread').filter({ hasText: fullBalanceRegex }).waitFor({ state: 'visible' });
+      assert.match((await orderDetail.locator('.spread').filter({ hasText: fullBalanceRegex }).innerText()).replace(/\s+/g, ' '), totalPattern, 'undoing payment should restore the full balance');
+      assert.equal(await orderDetail.getByRole('button', { name: /^Anular pago de/ }).count(), 0, 'voided payment should not expose Anular pago');
+      await testId(page, 'order-agenda').click();
+      await testId(page, 'ag-period-3').click();
+      const agSearch = testId(page, 'ag-search');
+      if (!(await agSearch.isVisible())) {
+        await page.locator('.agLens').click();
+      }
+      await agSearch.waitFor({ state: 'visible' });
+      await agSearch.fill(folioNumber);
+      const agOrder = testId(page, 'ag-order');
+      await agOrder.first().waitFor({ state: 'visible' });
+      assert.equal(await agOrder.count(), 1, 'agenda search should show exactly one order for the folio');
+      assert.ok(!(await agOrder.first().innerText()).includes('Calle Prueba 123'), 'agenda row should not show Calle Prueba 123');
+      await capture(page, captureDir, `${target.key}-order-agenda`);
+      await agOrder.first().click();
+      await orderDetail.waitFor({ state: 'visible' });
+      await testId(page, 'order-pay').click();
+      const orderAmount = testId(page, 'order-amount');
+      await orderAmount.waitFor({ state: 'visible' });
+      const fullAmountNumber = totalCents / 100;
+      await page.waitForFunction(({ selector, amount }) => {
+        const el = document.querySelector(selector);
+        if (!el) return false;
+        const raw = 'value' in el ? el.value : el.textContent;
+        return Number(String(raw).replace(/[^\d.]/g, '')) === amount;
+      }, { selector: '[data-testid="order-amount"]', amount: fullAmountNumber });
+      const invalidAmount = (fullAmountNumber + 1).toFixed(2);
+      await orderAmount.fill(invalidAmount);
+      await testId(page, 'order-payment-confirm').click();
+      await orderAmount.waitFor({ state: 'visible' });
+      assert.equal(await orderAmount.inputValue(), invalidAmount, 'over-balance amount should stay in the payment modal');
+      await zeroPaidSpread.waitFor({ state: 'visible' });
+      await orderAmount.fill(fullAmountNumber.toFixed(2));
+      await capture(page, captureDir, `${target.key}-order-payment-modal`);
+      await testId(page, 'order-payment-confirm').click();
+      const zeroRestSpread = orderDetail.locator('.spread').filter({ hasText: /Resta\s*\$0(?![.\d])/ });
+      await zeroRestSpread.waitFor({ state: 'visible' });
+      const orderNext = testId(page, 'order-next');
+      const nextLabels = ['Empezar a preparar', 'Marcar listo'];
+      if (isDelivery) nextLabels.push('Salir a ruta');
+      nextLabels.push(isDelivery ? 'Confirmar entrega' : 'Confirmar recolección');
+      for (const label of nextLabels) {
+        await orderNext.waitFor({ state: 'visible' });
+        await page.getByRole('button', { name: label, exact: true }).click();
+      }
+      if (isDelivery) {
+        await testId(page, 'delivery-name').waitFor({ state: 'visible' });
+        await testId(page, 'delivery-relation').waitFor({ state: 'visible' });
+        await testId(page, 'delivery-name').fill('Prueba local');
+        await testId(page, 'delivery-relation').fill('Cliente');
+      }
+      if (isDelivery) {
+        const dayField = page.locator('input[name="day"]');
+        const initialDay = await dayField.inputValue();
+        const futureDay = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+        await dayField.fill(futureDay);
+        await testId(page, 'delivery-confirm').click();
+        await page.locator('dialog[open]').waitFor({ state: 'visible' });
+        await dayField.fill(initialDay);
+      }
+      await testId(page, 'delivery-confirm').click();
+      await orderNext.waitFor({ state: 'hidden' });
+      await orderDetail.filter({ hasText: /Entregado/ }).waitFor({ state: 'visible' });
+      await testId(page, 'order-receipt').click();
+      const orderPaper = testId(page, 'order-paper');
+      await orderPaper.waitFor({ state: 'visible' });
+      const paperText = (await orderPaper.innerText()).replace(/\s+/g, ' ');
+      assert.ok(paperText.includes(folioNumber), 'order receipt should show the folio');
+      assert.ok(paperText.includes('Pago completo'), 'order receipt should show Pago completo');
+      assert.match(paperText, totalPattern, 'order receipt should show the exact total');
+      assert.ok(!paperText.includes('Prueba local'), 'order receipt should not show the buyer');
+      assert.ok(!paperText.includes(QUOTE_JOB), 'order receipt should not show the quote job');
+      assert.ok(!paperText.includes('Calle Prueba 123'), 'order receipt should not show the private address');
+      await capture(page, captureDir, `${target.key}-order-receipt`);
+      await testId(page, 'receipt-close').click();
+      await testId(page, 'tab-home').click();
+      await testId(page, 'home-start').waitFor({ state: 'visible' });
+      await clickQuotes(page);
       await quoteRow.first().waitFor({ state: 'visible' });
-      assert.equal(await quoteRow.count(), 1, 'saved booking should not duplicate quote rows');
+      assert.equal(await quoteRow.count(), 1, 'completed order should not duplicate quote rows');
       assert.match(await quoteRow.first().innerText(), /Con pedido/);
       assert.equal(pageErrors.length, 0, 'page errors occurred');
       assert.equal(consoleErrors.length, 0, 'console errors occurred');

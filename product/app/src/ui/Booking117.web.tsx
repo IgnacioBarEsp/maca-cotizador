@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ReviewProps117 } from './reviewProps117';
 import { answerStyle117 } from './answerStyle117';
@@ -179,6 +179,12 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
     error,
     busy,
   } = h;
+
+  useEffect(() => {
+    if (saved && props.onOrder && props.current()) props.onOrder(saved.id);
+  }, [saved, props.onOrder, props.current]);
+
+  if (saved && props.onOrder) return null;
 
   if (saved) {
     const handleReverse = () => {

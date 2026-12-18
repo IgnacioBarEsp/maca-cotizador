@@ -13,6 +13,7 @@ export function reviewFactory117(
   port: Port117,
   ctx: Catalog117,
   canStart: () => boolean,
+  onOrder?: (id: string) => void,
 ): ReviewFactory117 {
   const session = api.session;
   return (proposal: string, base: Fields, active: () => boolean, close: ReviewProps117['close']) => {
@@ -81,6 +82,6 @@ export function reviewFactory117(
             .map((person) => (person.name ?? '').trim())
             .filter((name) => name.length > 0),
         ]));
-    return { port, ctx, proposal, base, photos, night: false, big: false, current, reserve, mutate, write, close, recorder, receivers };
+    return { port, ctx, proposal, base, photos, night: false, big: false, current, reserve, mutate, write, close, recorder, receivers, ...(onOrder ? { onOrder } : {}) };
   };
 }

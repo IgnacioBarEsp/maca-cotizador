@@ -387,7 +387,7 @@ export class SyncEngine {
     });
   }
 
-  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>): Promise<Operation> {
+  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
@@ -411,6 +411,7 @@ export class SyncEngine {
         && (await this.store.listRecords()).some((entry) => entry.entity === 'order' && entry.fields.quoteId === id)) {
         throw new Error('Esta cotización ya tiene un pedido y no se puede editar.');
       }
+      if (beforeCommit) await beforeCommit();
       checkCurrent?.(existing, op.prevOpId ?? null);
       await this.store.saveLocalMutation(next, op, meta);
       return op;

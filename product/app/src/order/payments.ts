@@ -66,7 +66,7 @@ export function paymentFields(input: PaymentInput, orderId: string, author: stri
 
 export const CANCELLED_TAKES_NO_PAYMENT = 'El pedido está cancelado. No se anota otro pago.';
 
-async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, id: string, reverses: string | null = null, reviewedBalance?: bigint) {
+async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, id: string, reverses: string | null = null, reviewedBalance?: bigint, beforeCommit?: () => Promise<void>) {
   const fields = paymentFields(input, orderId, deps.author, deps.now(), reverses);
   await deps.engine.appendPayment(id, fields, async () => {
     const order = await deps.store.getRecord('order', orderId);
@@ -82,19 +82,20 @@ async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, i
         throw new Error('El saldo cambió. Revisa el importe antes de guardar.');
       }
     }
+    if (beforeCommit) await beforeCommit();
   });
   return true;
 }
 
-export function savePayment(deps: CatalogDeps, orderId: string, input: PaymentInput, id = deps.newId(), reviewedBalance?: bigint) {
-  return append(deps, orderId, input, id, null, reviewedBalance);
+export function savePayment(deps: CatalogDeps, orderId: string, input: PaymentInput, id = deps.newId(), reviewedBalance?: bigint, beforeCommit?: () => Promise<void>) {
+  return append(deps, orderId, input, id, null, reviewedBalance, beforeCommit);
 }
 
-export function reversePayment(deps: CatalogDeps, payment: Payment) {
+export function reversePayment(deps: CatalogDeps, payment: Payment, beforeCommit?: () => Promise<void>) {
   if (payment.amountCents <= 0 || payment.reverses) throw new Error('Elige el pago original.');
   return append(deps, payment.orderId, {
     amountCents: -payment.amountCents, method: payment.method, effectiveDate: localDate(new Date(deps.now())),
-  }, deps.newId(), payment.id);
+  }, deps.newId(), payment.id, undefined, beforeCommit);
 }
 
 /**
