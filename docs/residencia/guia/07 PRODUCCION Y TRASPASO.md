@@ -11,6 +11,8 @@ Los secretos aparecen solo por nombre. No ejecuta el traspaso: lo describe.
 
 **Revisión final del 14 de diciembre:** `sdd/prepare-production-deployment` integró `origin/main` en `db411fc4` (fusión `c3798a73`). La migración 0005 incorpora las cuentas con rol y sustituye el procedimiento de alta y baja de la segunda revisión (§3.5, §7 y §11).
 
+**Actualización del 18 de diciembre ([D-063](../03-decisions.md#producción-del-taller-18-de-diciembre-de-2026)):** el entorno «qa» es la producción del taller y se publica a mano con «Publicar taller (producción)» (antes «Desplegar QA»). Lo que esta guía describe para «Desplegar producción», «Publicar APK de producción», los secretos `PROD_*` y `PRODUCCION_ACTIVA` queda de reserva para un segundo entorno. El vigilante del respaldo lee «qa» con `QA_CLOUDFLARE_API_TOKEN_LECTURA_KV` y `QA_BACKUP_PUBLIC_JWK`, y se enciende con `RESPALDO_TALLER_ACTIVO`.
+
 **Fuentes en main:** [`deploy-qa.yml`](../../../.github/workflows/deploy-qa.yml), [`release-apk.yml`](../../../.github/workflows/release-apk.yml), [`wrangler.jsonc`](../../../product/server/wrangler.jsonc), [`wrangler.app.jsonc`](../../../product/server/wrangler.app.jsonc), [`backup.ts`](../../../product/server/src/backup.ts), [`env.ts`](../../../product/server/src/env.ts), [`respaldo.mjs`](../../../product/server/scripts/respaldo.mjs), [06 Respaldo y restauración](06%20RESPALDO%20Y%20RESTAURACION.md), [Activar el despliegue y las Releases](../../engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md), [README de la landing](../../../landing/README.md), [ADR-001 §13](../08-architecture-decision.md), [decisiones](../03-decisions.md) D-019, D-023, D-036, D-039, D-041 y D-051, issues #65 y #234.
 
 **Marcas:**

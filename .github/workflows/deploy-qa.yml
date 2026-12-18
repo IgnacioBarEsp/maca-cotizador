@@ -1,14 +1,17 @@
-name: Desplegar QA
+name: Publicar taller (producción)
 
-# QA despliega la entrada aislada (decisión A1 de #65) con su propio QA_WORKSHOP_ID. Si faltan los demás secretos
+# D-063 (#65): el entorno «qa» es la producción del taller. Solo se publica a mano (Actions → «Publicar taller
+# (producción)» → Run workflow, desde main); un push a main ya no publica nada. Los secretos siguen llamándose QA_*
+# y el entorno sigue siendo «qa»: solo cambió para qué se usa. Las pruebas van al laboratorio local, nunca aquí.
+# Las sondas y el rollback son los mismos de antes. deploy-produccion.yml y apk-produccion.yml quedan de reserva
+# para un segundo entorno.
+#
+# Publica la entrada aislada (decisión A1 de #65) con su propio QA_WORKSHOP_ID. Si faltan los demás secretos
 # es SKIP, como siempre; si solo falta QA_WORKSHOP_ID, o no tiene la forma de un ID de taller, es ERROR: publicar
 # sin él dejaría /api/v1 respondiendo server_error. Debe coincidir con las marcas workshop_id de meta (D1) y de KV
 # de QA (E-443).
 
 on:
-  push:
-    branches: [main]
-    paths: ['product/**']
   workflow_dispatch:
 
 permissions:

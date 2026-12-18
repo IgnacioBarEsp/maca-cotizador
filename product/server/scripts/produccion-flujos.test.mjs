@@ -78,12 +78,12 @@ describe('Despliegue de producción', () => {
   });
 });
 
-describe('Vigilar respaldo de producción', () => {
+describe('Vigilar respaldo del taller', () => {
   const text = flow('vigilar-respaldo-produccion.yml');
 
   it('usa un token que solo lee KV y una configuración mínima', () => {
-    assert.ok(!/secrets\.PROD_CLOUDFLARE_API_TOKEN \}\}/.test(text), 'no usa el token de despliegue');
-    assert.match(text, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV \}\}/);
+    assert.ok(!/secrets\.(PROD_)?CLOUDFLARE_API_TOKEN \}\}/.test(text), 'no usa el token de despliegue');
+    assert.match(text, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.QA_CLOUDFLARE_API_TOKEN_LECTURA_KV \}\}/);
     assert.match(text, /produccion\.mjs configurar-lectura/);
     assert.match(text, /produccion\.mjs revisar-configuracion/);
     assert.ok(!/produccion\.mjs configurar --salida/.test(text));
@@ -116,8 +116,8 @@ describe('Entrada aislada con WORKSHOP_ID (A1)', () => {
     assert.equal(uses.length, 2, 'validar configuración y configurar, migrar y publicar');
   });
 
-  it('el vigilante revisa la configuración con PROD_WORKSHOP_ID', () => {
-    assert.match(flow('vigilar-respaldo-produccion.yml'), /PROD_WORKSHOP_ID: \$\{\{ secrets\.PROD_WORKSHOP_ID \}\}/);
+  it('el vigilante revisa la configuración con el taller del entorno (QA_WORKSHOP_ID, D-063)', () => {
+    assert.match(flow('vigilar-respaldo-produccion.yml'), /PROD_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
   });
 
   it('QA exige QA_WORKSHOP_ID como error, no como SKIP, y lo pone en la copia de despliegue', () => {
@@ -257,5 +257,75 @@ describe('Sonda de la página de QA con el paquete nuevo', () => {
     assert.match(deploy, /--header 'Cache-Control: no-cache' --output "\$output" --write-out '%\{http_code\}' "\$qa_origin\$path"/);
     const check = deploy.indexOf('&& grep -qF "$bundle" "$temporary/page"');
     assert.ok(check > 0 && check < deploy.indexOf('wrangler rollback "$previous"'), 'un paquete viejo llega al rollback');
+  });
+});
+
+// D-063 (#65): el entorno «qa» es la producción del taller. Se publica solo a mano, el APK de QA no cambia,
+// el vigilante lee «qa» con sus secretos QA_* y los flujos de producción quedan de reserva sin borrarse.
+describe('QA es la producción del taller (D-063)', () => {
+  /** The `on:` block of a workflow, up to the next top-level key. */
+  const triggers = (text) => {
+    const start = text.search(/^on:\s*$/m);
+    assert.ok(start >= 0, 'falta el bloque on:');
+    const rest = text.slice(start + 3);
+    const next = rest.search(/^\S/m);
+    return next < 0 ? text.slice(start) : text.slice(start, start + 3 + next);
+  };
+
+  it('deploy-qa no corre en push: solo workflow_dispatch, desde main', () => {
+    const text = flow('deploy-qa.yml');
+    const on = triggers(text);
+    assert.match(on, /^ {2}workflow_dispatch:/m);
+    assert.ok(!/^ {2}(push|pull_request|pull_request_target|schedule|workflow_run|release):/m.test(on), 'ningún disparador automático');
+    assert.ok(!/branches:/.test(on) && !/paths:/.test(on), 'sin filtros de push');
+    assert.match(job(text, 'configuration'), /if: github\.ref == 'refs\/heads\/main'/);
+    assert.match(job(text, 'deploy'), /if: github\.ref == 'refs\/heads\/main' && needs\.configuration\.outputs\.ready == 'true'/);
+  });
+
+  it('el nombre visible es «Publicar taller (producción)» y los secretos siguen siendo QA_*', () => {
+    const text = flow('deploy-qa.yml');
+    assert.match(text, /^name: Publicar taller \(producción\)$/m);
+    assert.ok(!/secrets\.PROD_/.test(text), 'no usa secretos de la producción de reserva');
+    assert.match(job(text, 'deploy'), /environment: qa/);
+    assert.match(job(text, 'deploy'), /QA_WORKER_NAME: \$\{\{ secrets\.QA_WORKER_NAME \}\}/);
+  });
+
+  it('las sondas y el rollback siguen en la publicación', () => {
+    const deploy = job(flow('deploy-qa.yml'), 'deploy');
+    assert.match(deploy, /probe_api "\$temporary\/api"/);
+    assert.match(deploy, /wrangler rollback "\$previous" --yes/);
+  });
+
+  it('el APK de QA sigue sin cambios: mismo nombre, disparadores, variante y sin el taller', () => {
+    const text = flow('release-apk.yml');
+    assert.match(text, /^name: Publicar APK de vista previa/m);
+    assert.match(text, /APP_VARIANT: qa/);
+    assert.ok(!/WORKSHOP|D-063|Publicar taller/.test(text), 'release-apk.yml no cambia con D-063');
+  });
+
+  it('el vigilante lee el entorno «qa» con secretos QA_* y su propia variable', () => {
+    const text = flow('vigilar-respaldo-produccion.yml');
+    const check = job(text, 'check');
+    assert.match(check, /environment: qa/);
+    assert.match(check, /if: vars\.RESPALDO_TALLER_ACTIVO == 'true' && !inputs\.probar_aviso/);
+    assert.ok(!/secrets\.PROD_/.test(check), 'sin secretos PROD_*');
+    for (const [name, secret] of [
+      ['PROD_WORKER_NAME', 'QA_WORKER_NAME'],
+      ['PROD_KV_NAMESPACE_ID', 'QA_KV_NAMESPACE_ID'],
+      ['PROD_FIREBASE_PROJECT_ID', 'QA_FIREBASE_PROJECT_ID'],
+      ['PROD_BACKUP_PUBLIC_JWK', 'QA_BACKUP_PUBLIC_JWK'],
+      ['PROD_WORKSHOP_ID', 'QA_WORKSHOP_ID'],
+    ]) {
+      assert.match(check, new RegExp(`${name}: \\$\\{\\{ secrets\\.${secret} \\}\\}`));
+    }
+  });
+
+  it('los flujos de producción se conservan como reserva', () => {
+    for (const name of ['deploy-produccion.yml', 'apk-produccion.yml']) {
+      const text = flow(name);
+      assert.match(text, /# RESERVA \(D-063, #65\)/, `${name} anota la reserva`);
+      assert.match(triggers(text), /workflow_dispatch:/);
+      assert.match(text, /inputs\.confirmar == 'produccion'/);
+    }
   });
 });
