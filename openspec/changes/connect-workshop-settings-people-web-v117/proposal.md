@@ -7,7 +7,7 @@ Más enumera Ajustes del taller y Personas del taller sin destino conectado en l
 - Abrir Ajustes del taller desde Más con las secciones de v1.17 en orden: «Apariencia», «Acceso», «Datos del taller», «Compras» y las filas de Reglas y precios y Preferencias. «Acceso» y «Datos del taller» solo para administradoras.
 - «Datos del taller» mueve en lote a la Papelera de #555 todos los ramos, insumos o clientes tras escribir BORRAR, y recupera el último lote tras escribir RECUPERAR, con un id de lote junto a `binnedAt117`.
 - «Compras» elige «Descontar flores y insumos» sobre el modo con vigencia de `shelf117`.
-- Abrir Personas del taller solo para administradoras con «Por aprobar», «Con acceso» y «Sin acceso», el detalle de permisos y las acciones Aprobar acceso, Guardar permisos, Rechazar solicitud, Quitar acceso y Devolver acceso. Las cuentas quitadas se conservan en `sin_acceso` para poder devolverles el acceso.
+- Abrir Personas del taller solo para administradoras con «Por aprobar», «Con acceso» y «Sin acceso», el detalle de permisos y las acciones Aprobar acceso, Guardar permisos, Rechazar solicitud, Quitar acceso y Devolver acceso. Las cuentas quitadas se conservan en `sin_acceso` hasta 90 días para poder devolverles el acceso; una solicitud rechazada se sigue olvidando.
 - Anotar «Restablecer registros iniciales» de la demo en `descartadas.md`.
 
 ## Capabilities

@@ -218,6 +218,8 @@ Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado qued
 
 El HTML v1.17 ofrece en Ajustes del taller «Restablecer registros iniciales», que vuelve a cargar los datos de ejemplo de la demo. Se descarta en la aplicación conectada porque mezclaría datos ficticios con los del taller. Vaciar y recuperar listas se hace por lote sobre la Papelera ([#555](https://github.com/IgnacioBarEsp/maca-cotizador/issues/555)). «Seguimiento de pedidos» sale a su propio SDD.
 
+En Personas del taller, el HTML confirma «Rechazar solicitud» con «Podrás devolverle el acceso.». La aplicación conectada sigue olvidando una solicitud rechazada, así que esa frase no se muestra al rechazar. Solo una cuenta quitada pasa a «Sin acceso», y se olvida a los 90 días.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

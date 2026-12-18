@@ -231,7 +231,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-settings-people-web-v117/design.md",
-      "justification": "Sin acceso conservado, rechazar sin devolver y seguimiento fuera, en design.md.",
+      "justification": "Sin acceso con olvido a los 90 días, rechazar sin devolver y seguimiento fuera, en design.md y descartadas.md.",
       "profileCondition": "documentation"
     },
     {
@@ -343,7 +343,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-settings-people-web-v117/design.md",
-      "justification": "Nombres y correos solo para administradoras; cuentas sin_acceso conservadas y solicitudes rechazadas olvidadas.",
+      "justification": "Nombres y correos solo para administradoras; cuentas sin_acceso olvidadas a los 90 días y solicitudes rechazadas olvidadas.",
       "profileCondition": "data-migration-sync"
     }
   ],

@@ -86,10 +86,15 @@ The workshop SHALL show Personas del taller only to an administrator, in the gro
 - **WHEN** the administrator confirms Quitar acceso and later chooses Devolver acceso
 - **THEN** the person moves to Sin acceso without losing quotes, clients or orders, and then returns to Con acceso with her previous permissions
 
+#### Scenario: Forget a removed account after 90 days
+
+- **WHEN** an account has been in Sin acceso for 90 days without getting access back
+- **THEN** the daily retention deletes it with its name and email and it can no longer be given back access
+
 #### Scenario: Reject a request
 
 - **WHEN** the administrator confirms Rechazar solicitud
-- **THEN** the request is forgotten and does not appear in Sin acceso
+- **THEN** the request is forgotten, does not appear in Sin acceso, and the confirmation does not offer to give back access
 
 #### Scenario: Protect the last administrator
 
