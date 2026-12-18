@@ -3,6 +3,7 @@
 
 import {readAnswer117} from './answer117';
 import {readStock541} from './shelf117';
+import {readDates547} from './dates117';
 import {readBooking117} from './booking-fields117';
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
@@ -390,6 +391,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     factors: req(jsonList(isFactor, 1, MAX_PRICES, (items) => exactlyOneBase(items) && uniqueIds(items))),
     pricingMode: opt(oneOf(PRICING_MODES)),
     shelf117: opt((value) => typeof value === 'string' && readStock541(value) !== null ? null : 'json'),
+    dates117: opt((value) => typeof value === 'string' && readDates547(value) !== null ? null : 'json'),
     depositPercent: req(integer(0, 100)),
     leadTimeHours: req(integer(0, 24 * 60)),
     // D-057: 10 shown; the earlier rows hidden behind the shift that replaced them count only in the stored rows.

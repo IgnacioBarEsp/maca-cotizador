@@ -6,6 +6,7 @@ import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
 import { getImage, putImage } from './images';
+import { publicPage } from './public-page';
 import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
 
@@ -78,6 +79,10 @@ export default {
       if (rawEnv.isolatedWorkshop !== undefined && rawEnv.KV === undefined) throw new HttpError('server_error');
       const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
       await guardIsolatedWorkshop(env);
+
+      // Mi página (#565): read-only public data, without a device; 404 unless PUBLIC_PAGE_WORKSHOP is set.
+      const publicResponse = await publicPage(request, env, url);
+      if (publicResponse) return publicResponse;
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));

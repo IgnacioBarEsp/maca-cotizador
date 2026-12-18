@@ -1,5 +1,9 @@
 name: Desplegar producción
 
+# RESERVA (D-063, #65): hoy la producción del taller es el entorno «qa» y se publica con «Publicar taller
+# (producción)» (deploy-qa.yml). Este flujo, los secretos PROD_* y la variable PRODUCCION_ACTIVA se conservan sin
+# usar para un segundo entorno. No se borran. Mientras tanto, «Vigilar respaldo del taller» vigila «qa», no este.
+#
 # Producción de MACA (#65). Solo se inicia a mano, solo desde main, después de que las pruebas de producto
 # pasan en ese mismo commit, y en el entorno «produccion». A diferencia de QA, la configuración faltante es un
 # ERROR, nunca un SKIP: un despliegue verde sin BACKUP_PUBLIC_JWK deja a producción sin respaldos.
@@ -14,7 +18,8 @@ name: Desplegar producción
 # privada pegada por error se vería antes de que el validador la rechace. Antes de subirla:
 #   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
 # Los nombres llevan PROD_ a propósito: si faltara uno en el entorno, GitHub no cae en el valor de QA del repositorio.
-# Variable de repositorio PRODUCCION_ACTIVA = true: enciende «Vigilar respaldo de producción».
+# Variable de repositorio PRODUCCION_ACTIVA = true: encendía el vigilante cuando vigilaba este entorno. Desde
+# D-063 el vigilante mira el taller («qa») con RESPALDO_TALLER_ACTIVO; para este entorno habría que volver a apuntarlo.
 
 on:
   workflow_dispatch:
