@@ -1,7 +1,9 @@
 // Comprobaciones de texto de los flujos de producción (#65, segunda revisión de Orquestador). No hay un lector
 // de YAML en las dependencias, así que se revisa el texto de cada paso. Cada prueba falla con los flujos de 17af3da.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -120,4 +122,46 @@ describe('Entrada aislada con WORKSHOP_ID (A1)', () => {
     assert.match(deploy, /config\.vars\.WORKSHOP_ID = env\.QA_WORKSHOP_ID;/);
     assert.ok(deploy.indexOf('QA_WORKSHOP_ID ??') < deploy.indexOf("writeFileSync('wrangler.deploy.jsonc'"), 'valida antes de escribir la copia');
   });
+});
+
+// Revisión adversarial de #552: /health y / responden antes de guardIsolatedWorkshop, así que solo la API muestra
+// marcas del taller sin sembrar. Se ejecuta la función probe_api de cada flujo con un curl falso.
+describe('Sonda de la API del taller tras publicar (#552)', () => {
+  /** Runs the workflow's probe_api against a fake curl answering status and body; true when the probe passes. */
+  const runProbe = (text, originVar, status, body) => {
+    const fn = text.match(/^( *)probe_api\(\) \{\n[\s\S]*?^\1\}$/m);
+    assert.ok(fn, 'falta probe_api');
+    const dir = mkdtempSync(join(tmpdir(), 'sonda-'));
+    const script = [
+      'curl() { local out=""; while [[ $# -gt 0 ]]; do [[ $1 == --output ]] && out=$2; shift; done;',
+      '  printf "%s" "$SONDA_BODY" > "$out"; printf "%s" "$SONDA_STATUS"; }',
+      `${originVar}=https://taller-ficticio.example`,
+      fn[0].replace(/^ +/gm, ''),
+      `probe_api "${dir}/api"`,
+    ].join('\n');
+    const run = spawnSync('bash', ['-c', script], { env: { ...process.env, SONDA_STATUS: status, SONDA_BODY: body } });
+    return run.status === 0;
+  };
+  const flows = [
+    ['deploy-qa.yml', 'qa_origin'],
+    ['deploy-produccion.yml', 'origin'],
+  ];
+
+  for (const [name, originVar] of flows) {
+    it(`${name}: exige 401 unauthenticated en /api/v1/account`, () => {
+      const text = flow(name);
+      assert.match(text, /probe_api\(\) \{[\s\S]*?\/api\/v1\/account"\) == 401 \]\]/);
+      assert.equal(runProbe(text, originVar, '401', '{"error":"unauthenticated"}'), true);
+      assert.equal(runProbe(text, originVar, '500', '{"error":"server_error"}'), false, '500 del guard');
+      assert.equal(runProbe(text, originVar, '401', '{"error":"device_revoked"}'), false, 'otro 401');
+      assert.equal(runProbe(text, originVar, '200', '{"error":"unauthenticated"}'), false, 'otro estado');
+    });
+
+    it(`${name}: la sonda de la API está en la verificación, antes del rollback`, () => {
+      const text = flow(name);
+      const check = text.indexOf('&& probe_api "$temporary/api"');
+      assert.ok(check > 0, 'probe_api entra en la condición de la verificación');
+      assert.ok(check < text.indexOf('wrangler rollback "$previous"'), 'un fallo de la sonda llega al rollback');
+    });
+  }
 });

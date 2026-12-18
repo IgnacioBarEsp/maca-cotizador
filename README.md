@@ -52,7 +52,7 @@ npm --prefix product/server ci
 | --- | --- | --- |
 | [product/shared](product/shared) | Tipos, reglas de negocio y protocolo compartido | Se ejecuta desde las pruebas de cada consumidor y su propia suite |
 | [product/app](product/app) | Interfaz Expo para web y Android | `npm --prefix product/app run web` o `npm --prefix product/app run android` con SDK y dispositivo o emulador |
-| [product/server](product/server) | Worker y persistencia de sincronización | `npm --prefix product/server run dev:app` aplica migraciones locales y sirve la web exportada y la API en el puerto 8788 |
+| [product/server](product/server) | Worker y persistencia de sincronización | `npm --prefix product/server run dev:app` aplica migraciones locales y sirve la web exportada y la API en el puerto 8788. Usa la entrada aislada con `WORKSHOP_ID` `taller-ficticio`: sin las marcas de [E-443](docs/residencia/evidence/E-443-acceso-taller.md) en la D1 y el KV locales, `/api/v1` responde 500 |
 
 Para servir la web desde el mismo origen que la API, ejecuta primero `npm --prefix product/app run export:web:local`. La compilación publicable usa `npm --prefix product/app run export:web` y requiere la configuración indicada en la guía de activación.
 

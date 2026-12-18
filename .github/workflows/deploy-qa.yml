@@ -187,11 +187,19 @@ jobs:
             local path=$1 output=$2
             [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
           }
+          # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
+          # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
+          probe_api() {
+            local output=$1
+            [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin/api/v1/account") == 401 ]] \
+              && grep -q '"error":"unauthenticated"' "$output"
+          }
           if wrangler deploy >"$temporary/deploy" 2>&1; then
             for attempt in 1 2 3 4 5; do
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
-                && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page"; then
-                echo "PASS QA. Worker y página verificados." >> "$GITHUB_STEP_SUMMARY"
+                && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && probe_api "$temporary/api"; then
+                echo "PASS QA. Worker, página y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
               if [[ "$attempt" != 5 ]]; then sleep 4; fi

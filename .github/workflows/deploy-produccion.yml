@@ -273,6 +273,13 @@ jobs:
             local path=$1 output=$2
             [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin$path") == 200 ]]
           }
+          # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
+          # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
+          probe_api() {
+            local output=$1
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin/api/v1/account") == 401 ]] \
+              && grep -q '"error":"unauthenticated"' "$output"
+          }
           verified=false
           if wrangler deploy >"$temporary/deploy" 2>&1 \
             && produccion confirmar-version --registro "$temporary/deploy" | tee -a "$GITHUB_STEP_SUMMARY"; then
@@ -280,7 +287,8 @@ jobs:
               # La página tiene que servir el paquete de esta exportación, no el de la versión anterior.
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
                 && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
-                && grep -qF "$bundle" "$temporary/page"; then
+                && grep -qF "$bundle" "$temporary/page" \
+                && probe_api "$temporary/api"; then
                 verified=true
                 break
               fi
@@ -288,7 +296,7 @@ jobs:
             done
           fi
           if [[ "$verified" == true ]]; then
-            echo "PASS producción. Versión nueva activa al 100 %, /health y página con el paquete nuevo." >> "$GITHUB_STEP_SUMMARY"
+            echo "PASS producción. Versión nueva activa al 100 %, /health, página con el paquete nuevo y API del taller." >> "$GITHUB_STEP_SUMMARY"
             # El estado refleja la última corrida del cron (09:00 UTC); tras un primer despliegue no existe todavía.
             if ! produccion estado-respaldo >>"$GITHUB_STEP_SUMMARY"; then
               echo "::warning::El respaldo de producción necesita atención; revisa el resumen. «Vigilar respaldo de producción» lo revisa cada día."
