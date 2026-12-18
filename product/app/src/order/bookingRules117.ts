@@ -4,6 +4,7 @@ import type { DeliveryRules } from '../../../shared/src/domain/delivery';
 import { shownShifts } from '../../../shared/src/domain/delivery';
 import { localDate } from '../../../shared/src/domain/quote';
 import { agreedOrder117 } from '../../../shared/src/domain/booking117';
+import { extrasCents545, type Extra545 } from '../../../shared/src/domain/additions117';
 import { suggestedAdvance } from './payments';
 import { money117 } from '../quote/publicCard117';
 
@@ -28,11 +29,13 @@ export type BookForm117 = {
   at: string;
   reason: string;
   receivedBy?: string;
+  extras?: Extra545[];
 };
 
 export type Rules117 = {
   delivery: DeliveryRules;
   leadHours: number;
+  detailIdeas?: string[];
 };
 
 export type Agreed117 = NonNullable<ReturnType<typeof agreedOrder117>>;
@@ -228,7 +231,8 @@ export function assessBook117(
 } {
   const shipping = b.ship === true;
   const feeParsed = shipping ? parseMoney117(b.fee) : 0;
-  const itemsCents = Number(a.snapshot.itemsCents);
+  const baseCents = Number(a.snapshot.itemsCents);
+  const itemsCents = baseCents + extrasCents545(b.extras ?? [], baseCents);
   const fee = feeParsed === null ? 0 : feeParsed;
   const total = itemsCents + (shipping ? fee : 0);
   let suggested = 0;

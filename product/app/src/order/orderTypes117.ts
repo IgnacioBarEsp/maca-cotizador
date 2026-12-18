@@ -17,6 +17,7 @@ export type AgendaItem117 = {
   stage: string;
   photoKey: string | null;
   blocked: boolean;
+  size?: string;
 };
 
 export type OrdersProps117 = {

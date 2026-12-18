@@ -1,6 +1,8 @@
 import { paymentSummary } from './payments';
 import type { Payment } from './payments';
 import type { OrderRecord } from './repository';
+import { splitItems545 } from './bundle117';
+import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
 
 export type Sale543 = {
   day: string;
@@ -9,6 +11,7 @@ export type Sale543 = {
   items: number;
   paid: number;
   balance: number;
+  bouquets?: { label: string; price: number }[];
 };
 
 export type SalesView543 =
@@ -77,6 +80,16 @@ function isValidRow(row: Sale543): boolean {
   if (!Number.isSafeInteger(row.items) || row.items < 0) return false;
   if (!Number.isSafeInteger(row.paid)) return false;
   if (!Number.isSafeInteger(row.balance)) return false;
+  if (row.bouquets !== undefined) {
+    if (!Array.isArray(row.bouquets)) return false;
+    let bouquetSum = 0n;
+    for (const bouquet of row.bouquets) {
+      if (typeof bouquet?.label !== 'string' || bouquet.label.trim() === '') return false;
+      if (!Number.isSafeInteger(bouquet.price) || bouquet.price < 0) return false;
+      bouquetSum += BigInt(bouquet.price);
+      if (bouquetSum > BigInt(row.items)) return false;
+    }
+  }
   return BigInt(row.balance) === BigInt(row.total) - BigInt(row.paid);
 }
 
@@ -102,13 +115,16 @@ export function sales117(rows: readonly Sale543[], from: string, to: string): Sa
     balanceSum += BigInt(row.balance);
     count += 1;
 
-    const entry = byLabel.get(row.label);
-    if (entry === undefined) {
-      byLabel.set(row.label, { count: 1, total: BigInt(row.items), order: orderIndex });
-      orderIndex += 1;
-    } else {
-      entry.count += 1;
-      entry.total += BigInt(row.items);
+    const bouquets = row.bouquets ?? [{ label: row.label, price: row.items }];
+    for (const bouquet of bouquets) {
+      const entry = byLabel.get(bouquet.label);
+      if (entry === undefined) {
+        byLabel.set(bouquet.label, { count: 1, total: BigInt(bouquet.price), order: orderIndex });
+        orderIndex += 1;
+      } else {
+        entry.count += 1;
+        entry.total += BigInt(bouquet.price);
+      }
     }
   }
 
@@ -204,14 +220,21 @@ export function salesRows117(
     const size = sizes.get(order.id);
     const label = [description, size].filter(Boolean).join(' · ');
 
-    rows.push({
+    const row: Sale543 = {
       day: order.deliveryDate,
       label,
       total,
       items,
       paid,
       balance,
-    });
+    };
+    const extras = readBooking117(order.fields?.booking117)?.extras;
+    if (extras !== undefined && extras.length > 0) {
+      row.bouquets = splitItems545(items, description, size ?? '', extras)
+        .filter((line) => line.kind !== 'detail')
+        .map((line) => ({ label: line.label, price: line.price }));
+    }
+    rows.push(row);
   }
   return rows;
 }

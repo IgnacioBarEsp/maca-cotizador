@@ -2,6 +2,8 @@ import { encodeStock541 } from '../../../shared/src/domain/shelf117';
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
 import type { MaterialRecord } from '../catalog/repository';
 import type { OrderRecord } from './repository';
+import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
+import type { Ingredient545 } from '../../../shared/src/domain/additions117';
 import type {
   Change541,
   PurchaseOrder541,
@@ -116,9 +118,71 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
   const packByKey = new Map<string, number>();
   const nameByKey = new Map<string, string>();
 
-  for (const line of order.lines) {
-    if (!isMaterialLine541(line)) continue;
+  const original: Ingredient545[] = order.lines.filter(isMaterialLine541).map((line) => ({
+    materialId: line.materialId,
+    name: line.name,
+    recipeUnit: line.recipeUnit,
+    qty: line.qty,
+    measure: line.measure,
+    unitsPerPackage: line.unitsPerPackage,
+  }));
 
+  const ingredients: Ingredient545[] = original.map((line) => ({
+    materialId: line.materialId,
+    name: line.name,
+    recipeUnit: line.recipeUnit,
+    qty: line.qty,
+    measure: line.measure,
+    unitsPerPackage: line.unitsPerPackage,
+  }));
+  const extras = readBooking117(order.fields?.booking117)?.extras ?? [];
+  for (const extra of extras) {
+    if (extra.kind === 'same') {
+      for (const line of original) {
+        ingredients.push({
+          materialId: line.materialId,
+          name: line.name,
+          recipeUnit: line.recipeUnit,
+          qty: line.qty,
+          measure: line.measure,
+          unitsPerPackage: line.unitsPerPackage,
+        });
+      }
+    } else if (extra.kind === 'model') {
+      for (const line of extra.lines) {
+        ingredients.push({
+          materialId: line.materialId,
+          name: line.name,
+          recipeUnit: line.recipeUnit,
+          qty: line.qty,
+          measure: line.measure,
+          unitsPerPackage: line.unitsPerPackage,
+        });
+      }
+    } else {
+      let materialId = extra.materialId;
+      if (materialId === null) {
+        const normalized = extra.name
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .trim()
+          .replace(/\s+/g, ' ');
+        const escaped = normalized.replace(/%/g, '%25').replace(/\|/g, '%7c');
+        materialId = 'gift:' + escaped;
+      }
+      ingredients.push({
+        materialId,
+        name: extra.name,
+        recipeUnit: extra.unit,
+        qty: String(extra.qty),
+        measure: 'unidad',
+        unitsPerPackage: 1,
+      });
+    }
+  }
+
+  for (const line of ingredients) {
     const key = line.materialId + '|' + line.recipeUnit;
     const rawPack = line.unitsPerPackage;
     const pack = Number.isFinite(rawPack) && rawPack > 0 ? rawPack : 1;

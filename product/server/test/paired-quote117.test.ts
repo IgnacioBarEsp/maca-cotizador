@@ -421,7 +421,11 @@ describe('paired quote 117', () => {
     expect((await readStored(proposal)).revision).toBe(3);
   });
 
-  it.each([true, false])('orders accepted paired quotes with booking, payment and folio guards %s', async (reserved) => {
+  it.each([
+    { reserved: true, bundle: false },
+    { reserved: false, bundle: false },
+    { reserved: true, bundle: true },
+  ])('orders accepted paired quotes with booking, payment and folio guards $reserved $bundle', async ({ reserved, bundle }) => {
     const a = await newClient();
     const device = deviceOf(a);
     const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
@@ -496,13 +500,14 @@ describe('paired quote 117', () => {
 
     const orderNow = new Date(now + 2000).toISOString();
     const deliveryDate = new Date(now + 86_400_000).toISOString().slice(0, 10);
-    const totalCents = agreedItemsCents;
+    const totalCents = bundle ? agreedItemsCents * 2 + 600 : agreedItemsCents;
     const booking = {
       version: agreed.version,
       option: agreed.option,
       answeredAt: agreed.answeredAt,
       job: 'Synthetic',
       buyer: agreed.name.trim() || 'Synthetic Buyer',
+      ...(bundle ? { extras: [{ kind: 'same' as const }, { kind: 'detail' as const, name: 'Tarjeta', qty: 2, price: 300, free: false, materialId: null, unit: 'pieza' }] } : {}),
       channel: 'Instagram' as const,
       zone: '',
       shift: '',
@@ -525,6 +530,7 @@ describe('paired quote 117', () => {
       overrides: Partial<Fields> = {},
     ): Fields => ({
       ...agreed.snapshot,
+      itemsCents: totalCents,
       createdAt: orderNow,
       createdBy: device.uid,
       quoteId: proposal,
@@ -593,7 +599,7 @@ describe('paired quote 117', () => {
     const wrongScope = { ...env, isolatedWorkshop: { id: 'w-other' } };
 
     expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(booking117, folio, {
-      itemsCents: agreedItemsCents + 1,
+      itemsCents: totalCents + 1,
       totalCents: totalCents + 1,
     }), orderPayment))).toBe('invalid');
     expect(await send(scoped, device, orderOperation(orderId, orderFields, paymentFor(orderId, paymentId, 1, earlierPaymentDate)))).toBe('invalid');
@@ -616,10 +622,25 @@ describe('paired quote 117', () => {
     expect((await folioRow())?.order_id ?? null).toBe(reserved ? 'quote117:' + JSON.stringify([proposal, confirmation.version]) : null);
     expect((await readStored(proposal)).revision).toBe(3);
 
+    if (bundle) {
+      expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(booking117, folio, {
+        itemsCents: agreedItemsCents,
+        totalCents,
+      }), orderPayment))).toBe('invalid');
+    }
+
     const validOp = orderOperation(orderId, orderFields, orderPayment);
     expect(await send(scoped, device, validOp)).toBe('applied');
     expect(await send(scoped, device, validOp)).toBe('duplicate');
     expect(await serverRecord('order', orderId)).not.toBeNull();
+    if (bundle) {
+      const storedOrder = await serverRecord('order', orderId);
+      if (storedOrder === null) throw new Error('expected stored order');
+      const storedFields = JSON.parse(String(storedOrder.fields)) as Record<string, unknown>;
+      expect(storedFields.itemsCents).toBe(totalCents);
+      expect(storedFields.totalCents).toBe(totalCents);
+      expect(storedFields.booking117).toStrictEqual(booking117);
+    }
     expect(await serverRecord('payment', paymentId)).not.toBeNull();
     expect((await linkedOrder())?.order_id).toBe(orderId);
     expect((await folioRow())?.order_id).toBe(orderId);

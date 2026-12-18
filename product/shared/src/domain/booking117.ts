@@ -3,6 +3,7 @@ import type { Origin117 } from './paired-quote117';
 import { readSentFields117 } from './sent-fields117';
 import { editorPrice117 } from './editor-price117';
 import { readBooking117 } from './booking-fields117';
+import { extrasCents545 } from './additions117';
 
 const DEFAULT_NAME117 = 'Ramo a medida';
 const DEFAULT_CHANNEL117 = 'WhatsApp';
@@ -104,7 +105,36 @@ export function matchesAgreed117(
     return false;
   }
 
-  if (Object.entries(agreed.snapshot).some(([key, value]) => ((order as Record<string, unknown>)[key] ?? null) !== value)) return false;
+  const extraExtras = booking.extras;
+  let expectedItemsCents: number | undefined;
+  if (extraExtras !== undefined) {
+    const originalItemsCents = (agreed.snapshot as Record<string, unknown>).itemsCents;
+    if (
+      typeof originalItemsCents !== 'number' ||
+      !Number.isSafeInteger(originalItemsCents) ||
+      originalItemsCents < 0
+    ) {
+      return false;
+    }
+    const additionalCents = extrasCents545(extraExtras, originalItemsCents);
+    if (!Number.isSafeInteger(additionalCents) || additionalCents < 0) {
+      return false;
+    }
+    const sum = originalItemsCents + additionalCents;
+    if (!Number.isSafeInteger(sum) || sum < 0) {
+      return false;
+    }
+    expectedItemsCents = sum;
+  }
+
+  if (
+    Object.entries(agreed.snapshot).some(([key, value]) => {
+      if (key === 'itemsCents' && extraExtras !== undefined) {
+        return (order as Record<string, unknown>).itemsCents !== expectedItemsCents;
+      }
+      return ((order as Record<string, unknown>)[key] ?? null) !== value;
+    })
+  ) return false;
 
   if (agreed.folio !== null && order.folio !== agreed.folio) {
     return false;

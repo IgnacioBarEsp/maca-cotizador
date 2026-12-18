@@ -69,7 +69,7 @@ export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem11
     if (paid === null || balance === null) continue;
     const ids = new Set(ps.map((payment) => payment.id));
     const blocked = failed.some((entry) => impacted(entry, order, ids)) || conflicts.some((entry) => impacted(entry, order, ids)) || unreadablePaymentOrders.has(order.id);
-    rows.push({ order, meta, payments: ps, paid, balance, turn: meta.shift || order.deliveryTime || '', stage: stageOf(String(order.state)), photoKey: photoKey(order.fields), blocked });
+    rows.push({ order, meta, payments: ps, paid, balance, turn: meta.shift || order.deliveryTime || '', stage: stageOf(String(order.state)), photoKey: photoKey(order.fields), blocked, size: agreed.size });
   }
   return rows;
 }

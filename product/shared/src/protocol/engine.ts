@@ -10,6 +10,8 @@ import {
   type RecordStore,
 } from './store';
 import { agreedOrder117, matchesAgreed117 } from '../domain/booking117';
+import { validExtrasCatalog545 } from '../domain/addition-catalog117';
+import { localDate } from '../domain/quote';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
   ORDERS_CAPABILITY,
@@ -360,6 +362,7 @@ export class SyncEngine {
         if (!agreed || !matchesAgreed117(withFolio, agreed)) throw new Error('Revisa la reserva antes de guardar.');
         const parsed = readBooking117(withFolio.booking117);
         if (!parsed) throw new Error('Revisa los datos de la reserva.');
+        if (parsed.extras && !(await validExtrasCatalog545(parsed.extras, (entity, id) => this.store.getRecord(entity, id), localDate(new Date(String(withFolio.createdAt)))))) throw new Error('Revisa los extras de la reserva.');
         if (withFolio.state !== 'confirmado') throw new Error('El pedido de la reserva debe estar confirmado.');
         const total = Number(withFolio.totalCents);
         if (initialPayment) {

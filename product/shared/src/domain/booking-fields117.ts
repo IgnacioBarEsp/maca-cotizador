@@ -1,3 +1,6 @@
+import type { Extra545 } from './additions117';
+import { normalizeExtras545 } from './additions117';
+
 export type Booking117 = {
   version: string;
   option: string;
@@ -12,6 +15,7 @@ export type Booking117 = {
   paidAt: string | null;
   reason: string;
   receivedBy?: string;
+  extras?: Extra545[];
 };
 
 const CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]/;
@@ -193,7 +197,14 @@ function normalizeBooking117(raw: unknown): Booking117 | null {
     }
     receivedBy = normalizedReceivedBy;
   }
-
+  let extras: Extra545[] | undefined;
+  if (record.extras !== undefined) {
+    const normalizedExtras = normalizeExtras545(record.extras);
+    if (normalizedExtras === null || normalizedExtras.length === 0) {
+      return null;
+    }
+    extras = normalizedExtras;
+  }
   return {
     version,
     option,
@@ -208,6 +219,7 @@ function normalizeBooking117(raw: unknown): Booking117 | null {
     paidAt,
     reason,
     ...(receivedBy === undefined ? {} : { receivedBy }),
+    ...(extras === undefined ? {} : { extras }),
   };
 }
 
