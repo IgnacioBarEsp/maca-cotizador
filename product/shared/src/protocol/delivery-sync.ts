@@ -13,8 +13,8 @@ import {
 import { validateRecord } from '../domain/dictionary';
 import { SETTING_ID } from '../domain/seed';
 import { LocalWriteScopeError, type SyncEngine } from './engine';
-import type { RecordStore } from './store';
-import { changesDeliveryRules, DELIVERY_RULE_FIELDS, type Fields, type Operation } from './types';
+import type { LocalRecord, RecordStore } from './store';
+import { changesDates547, changesDeliveryRules, DELIVERY_RULE_FIELDS, type Fields, type Operation } from './types';
 
 /**
  * Device meta with the row operations behind each delivery write still waiting for the Worker (P-11, #95). Each entry
@@ -79,6 +79,8 @@ interface SavedOps {
   opId: string | null;
   key: string;
   ops: DeliveryOp[];
+  /** A calendar write (`dates117`, `noDeliveryDates`): the exact setting fields to repeat over the newer revision. */
+  fields?: Fields;
   /** Passes that stopped on this write with no answer for it; at DELIVERY_RETRY_STOPS it is no longer retried alone. */
   stops?: number;
   /** Its operations and questions were handled; only the old conflict still needs clearing. */
@@ -111,8 +113,10 @@ async function withMetaLock<T>(store: RecordStore, change: () => Promise<T>): Pr
 
 const stopsOf = (entry: SavedOps | undefined) => entry?.stops ?? 0;
 
+const SETTING_WRITE_FIELDS = [...DELIVERY_RULE_FIELDS, 'dates117'] as const;
+
 const patchKey = (fields: Fields): string =>
-  JSON.stringify(DELIVERY_RULE_FIELDS.filter((field) => Object.hasOwn(fields, field)).map((field) => [field, fields[field]]));
+  JSON.stringify(SETTING_WRITE_FIELDS.filter((field) => Object.hasOwn(fields, field)).map((field) => [field, fields[field]]));
 
 function readJson<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
@@ -137,7 +141,8 @@ const savedOpsMeta = (saved: readonly SavedOps[]) => saved.length ? JSON.stringi
 const writeSavedOps = (store: RecordStore, saved: readonly SavedOps[]) =>
   store.setMeta({ [DELIVERY_OPS_META]: savedOpsMeta(saved) });
 
-const isDeliveryWrite = (op: Operation) => op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields);
+const isDeliveryWrite = (op: Operation) => op.entity === 'setting' && op.entityId === SETTING_ID
+  && (changesDeliveryRules(op.entity, op.fields) || changesDates547(op.entity, op.fields));
 
 /** Keeps only the entries of delivery writes still queued or answered `stale_revision`; the rest were accepted or dropped. */
 async function keepWaiting(store: RecordStore, saved: readonly SavedOps[]): Promise<SavedOps[]> {
@@ -288,6 +293,57 @@ export async function saveDeliveryOps(
   }
 }
 
+/**
+ * A calendar write (`dates117`, `noDeliveryDates`) with the same durable entry as a delivery write: if the Worker
+ * answers `stale_revision`, the retry pass repeats its exact fields over the newer revision instead of losing them.
+ */
+export async function saveDatesWrite(
+  deps: DeliveryDeps,
+  fields: Fields,
+  checkCurrent?: (current: LocalRecord) => void,
+  beforeCommit?: () => Promise<void>,
+): Promise<{ op: Operation }> {
+  const { store } = deps;
+  const key = patchKey(fields);
+  const ref = newRef();
+  inFlight.add(ref);
+  try {
+    await withMetaLock(store, async () => {
+      const entries = await keepWaiting(store, await readSavedOps(store));
+      entries.push({ ref, opId: null, key, ops: [], fields: { ...fields } });
+      await writeSavedOps(store, entries);
+    });
+    let op: Operation;
+    try {
+      op = await deps.engine.update(
+        'setting',
+        SETTING_ID,
+        fields,
+        checkCurrent ?? ((current) => {
+          const problem = validateRecord('setting', { ...current.fields, ...fields });
+          if (problem) throw new DeliveryRefusedError(`No se pudo guardar: ${problem}.`);
+        }),
+        undefined,
+        beforeCommit,
+      );
+    } catch (error) {
+      await withMetaLock(store, async () => writeSavedOps(store, (await readSavedOps(store)).filter((entry) => entry.ref !== ref)))
+        .catch(() => undefined);
+      throw error;
+    }
+    await withMetaLock(store, async () => {
+      const saved = await readSavedOps(store);
+      const mine = saved.find((entry) => entry.ref === ref);
+      if (mine) mine.opId = op.opId;
+      else saved.push({ ref, opId: op.opId, key, ops: [], fields: { ...fields } });
+      await writeSavedOps(store, saved);
+    }).catch(() => undefined);
+    return { op };
+  } finally {
+    inFlight.delete(ref);
+  }
+}
+
 function rowSnapshot(fields: Fields, conflict: DeliveryConflict): DeliveryOp | null {
   if (conflict.kind !== 'removed') return null;
   const shifts = readDeliveryRules(fields).shifts;
@@ -363,6 +419,14 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
           if (entry.resolved) return { entry, index, applied: [], added: [] };
 
           const existing = await currentSetting(store);
+          if (entry.fields) {
+            entry.opId = conflict.opId;
+            await store.setMeta({
+              [DELIVERY_OPS_META]: JSON.stringify(saved),
+              [DELIVERY_QUESTIONS_META]: questionMeta(await readDeliveryQuestions(store)),
+            });
+            return { entry, index, applied: [], added: [], fields: { ...entry.fields } };
+          }
           const result = applyDeliveryOps(readDeliveryRules(existing.fields), entry.ops);
           const applied = entry.ops.filter((op) => !result.conflicts.some((found) => found.op === op));
           const added = result.conflicts.map((found) => ({ conflict: found, restore: rowSnapshot(conflict.op.fields, found) }));
@@ -379,7 +443,15 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
         const { entry, index, applied, added } = plan;
         if (!entry.resolved) {
           let refused = false;
-          if (applied.length) {
+          if (plan.fields) {
+            try {
+              const again = await saveDatesWrite(deps, plan.fields);
+              if (again.op) rebased += 1;
+            } catch (error) {
+              if (error instanceof DeliveryRefusedError) refused = true;
+              else throw error;
+            }
+          } else if (applied.length) {
             try {
               const again = await saveDeliveryOps(deps, applied, today, { at: index });
               if (again.op) rebased += 1;
