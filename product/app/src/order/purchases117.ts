@@ -849,6 +849,48 @@ function lastTimestamp541(
   return last;
 }
 
+/**
+ * How far past this device's clock a stored count or mode may sit before it is
+ * pulled back to "now". It matches the server's FUTURE_DATE_MARGIN_MS (6 h), so
+ * one phone with a clock running ahead cannot push the shelf timeline into the
+ * future for longer than that.
+ */
+export const FUTURE_TRIM_MS_541 = 6 * 60 * 60 * 1000;
+
+/**
+ * Pulls entries stamped too far ahead of `now` back to `now`, keeping the list
+ * non-decreasing as the codec requires. Input must already be sorted by time.
+ */
+function trimFuture541<T extends [number, ...unknown[]]>(
+  entries: readonly T[],
+  now: number,
+): T[] {
+  const limit = now + FUTURE_TRIM_MS_541;
+  let previous = -1;
+  return entries.map((entry) => {
+    let timestamp = entry[0];
+    if (timestamp > limit) timestamp = Math.max(now, previous);
+    previous = timestamp;
+    return (timestamp === entry[0] ? [...entry] : [timestamp, ...entry.slice(1)]) as T;
+  });
+}
+
+/**
+ * Time to stamp a new count or mode with. Device clocks differ, so a change is
+ * never refused for being "before" the last movement: it is placed right after
+ * it instead (M3 of the Web v1.17 review).
+ */
+function stampAfter541(
+  modes: readonly [number, Mode541][],
+  counts: readonly [number, string, number][],
+  at: number,
+): number {
+  const lastCount = lastTimestamp541(counts);
+  const lastMode = lastTimestamp541(modes);
+  const floor = Math.max(lastCount ?? -1, lastMode ?? -1);
+  return at > floor ? at : floor + 1;
+}
+
 export function changeStock541(
   base: Source541,
   change: Change541,
@@ -856,15 +898,6 @@ export function changeStock541(
 ): Stock541 {
   if (!Number.isSafeInteger(at) || at < 0) {
     throw new Error('La hora del cambio no es válida.');
-  }
-
-  const lastCount = lastTimestamp541(base.stock.counts);
-  const lastMode = lastTimestamp541(base.stock.modes);
-  if (
-    (lastCount !== null && at < lastCount) ||
-    (lastMode !== null && at < lastMode)
-  ) {
-    throw new Error('La hora del cambio es anterior al último movimiento.');
   }
 
   let modes: [number, Mode541][] = base.stock.modes.map((entry) => [
@@ -878,6 +911,17 @@ export function changeStock541(
   ]);
   let bought: string[] = base.stock.bought.slice();
 
+  // Marks carry no time, so only counts and modes need a place on the timeline.
+  let stamp = at;
+  if (change.kind === 'mode' || change.kind === 'count') {
+    modes = trimFuture541(modes, at);
+    counts = trimFuture541(counts, at);
+    stamp = stampAfter541(modes, counts, at);
+    if (!Number.isSafeInteger(stamp)) {
+      throw new Error('La hora del cambio no es válida.');
+    }
+  }
+
   if (change.kind === 'mode') {
     if (
       change.mode !== 'Al entregar' &&
@@ -886,7 +930,7 @@ export function changeStock541(
     ) {
       throw new Error('El modo de descuento no es válido.');
     }
-    modes.push([at, change.mode]);
+    modes.push([stamp, change.mode]);
     modes = normalizeModes541(modes);
   } else if (change.kind === 'count') {
     if (!Array.isArray(change.values) || change.values.length === 0) {
@@ -921,12 +965,12 @@ export function changeStock541(
       }
 
       for (const entry of counts) {
-        if (entry[0] === at && entry[1] === key) {
+        if (entry[0] === stamp && entry[1] === key) {
           throw new Error('Ya existe un recuento de ese insumo en ese instante.');
         }
       }
 
-      incoming.push([at, key, total]);
+      incoming.push([stamp, key, total]);
     }
 
     counts.push(...incoming);

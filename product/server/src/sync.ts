@@ -750,7 +750,8 @@ async function prepareOrder(
     if (incomingBooking.paidAt != null) {
       if (op.initialPayment == null) return invalid(op, 'bad_initial_payment', null);
       const paidMs = Date.parse(incomingBooking.paidAt);
-      if (!Number.isFinite(paidMs) || paidMs > now) return invalid(op, 'bad_initial_payment', null);
+      // A phone clock running ahead must not reject a payment marked "now" (same margin as answer117).
+      if (!Number.isFinite(paidMs) || paidMs > now + FUTURE_DATE_MARGIN_MS) return invalid(op, 'bad_initial_payment', null);
       const paymentFields = op.initialPayment.fields as Record<string, unknown>;
       if (paymentFields.effectiveDate !== localDate(new Date(paidMs))) return invalid(op, 'bad_initial_payment', null);
       receivedCents = Number(paymentFields.amountCents);
