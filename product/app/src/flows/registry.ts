@@ -69,7 +69,8 @@ export const FLOWS: FlowRegistry = {
         { screen: 'DraftEditor', action: 'Tocar el precio y, en su hoja, elegir 100 %, 80 %, 75 % u otro; ahí se ven el costo y la ganancia (#416)', result: 'El precio final, con motivo si baja de lo habitual', place: 'dato' },
         { screen: 'DraftEditor', action: 'Laboratorio P-93: ajustar cantidad y precio en línea, sin abrir hojas; cada acción local emite eventos', result: 'La receta y el costo cambian en su lugar y los eventos quedan emitidos', place: 'dato' },
         { screen: 'DraftEditor', action: 'Laboratorio P-93: «Deshacer» local de la acción durante 7 s (el legado P-50/#416 conserva 5 s)', result: 'La acción local se revierte dentro de la ventana de 7 s', place: 'dato' },
-        { screen: 'DraftEditor', action: 'Laboratorio P-94: abrir «Añadir flores e insumos» en el editor, buscar por nombre en el modal y elegir una fila', result: 'La opción activa suma +1 y el modal se cierra; cerrar sin elegir conserva la receta', place: 'hoja' }
+        { screen: 'DraftEditor', action: 'Laboratorio P-94: abrir «Añadir flores e insumos» en el editor, buscar por nombre en el modal y elegir una fila', result: 'La opción activa suma +1 y el modal se cierra; cerrar sin elegir conserva la receta', place: 'hoja' },
+        { screen: 'DraftEditor', action: 'Laboratorio P-95, abrir «Añadir segunda opción» y elegir un modelo u «Otra desde cero» en la ventana', result: 'Se activa la segunda opción. Quitar y deshacer recupera ambas y la selección. Dos toques para elegir y dos para retirar y deshacer.', place: 'hoja' }
       ],
       taps: { usual: 8, long: 16, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
