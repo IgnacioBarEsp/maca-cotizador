@@ -61,7 +61,7 @@ export function HelpScreen({ api, backLabel, onBack }: { api: SessionApi; backLa
           </View>
         ) : null}
       </SettingsGroup>
-      <Text style={[t.meta, styles.version, { color: c.meta }]}>{linked && wrong.length > 0 ? `Teléfono ${linked} · ` : ''}Versión 0.6.2 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Text>
+      <Text style={[t.meta, styles.version, { color: c.meta }]}>{linked && wrong.length > 0 ? `Teléfono ${linked} · ` : ''}Versión 0.6.3 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Text>
     </SettingsPage>
   );
 }
