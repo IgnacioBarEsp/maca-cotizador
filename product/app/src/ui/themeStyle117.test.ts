@@ -14,6 +14,7 @@ const NIGHT_VALUES: Record<string, string> = {
   '--tint': '#38302b',
   '--rule': '#556976',
   '--blue': '#c8dfee',
+  '--focus': '#c8dfee',
   '--action': 'linear-gradient(150deg,#f3e6d2,#e6d3b3)',
 };
 
@@ -128,6 +129,59 @@ describe('contraste del tema Noche (#548)', () => {
         expect(contrast(fg, bg), `${label}: ${fg} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe('preferencias y PIN en Noche (#548)', () => {
+  const rules = rulesOf(themeStyle117);
+
+  it('aplica fondo, texto y variables de Noche a .prefs548 y .pin548', () => {
+    for (const root of ['.prefs548', '.pin548']) {
+      const scoped = rules.find((rule) =>
+        rule.selector.includes(root)
+        && rule.declarations['--base'] === '#16232d'
+        && rule.declarations['--ink'] === '#f2e6d2',
+      );
+      expect(scoped, `${root}: sin variables de Noche`).toBeDefined();
+      const surface = rules.find((rule) =>
+        rule.selector.includes('html.night body :is(')
+        && rule.selector.includes(root)
+        && rule.declarations['background-color'] === 'var(--base)'
+        && rule.declarations.color === 'var(--ink)',
+      );
+      expect(surface, `${root}: sin superficie Noche`).toBeDefined();
+    }
+    expect(themeStyle117).toContain('.prefs548,.pin548');
+  });
+
+  it('bordes de controles y foco alcanzan 3:1 en Noche', () => {
+    const pairs: Array<[string, string, string]> = [
+      ['borde de control sobre campo', NIGHT_VALUES['--edge'] ?? '', NIGHT_VALUES['--field'] ?? ''],
+      ['borde de control sobre base', NIGHT_VALUES['--edge'] ?? '', NIGHT_VALUES['--base'] ?? ''],
+      ['foco sobre base', NIGHT_VALUES['--focus'] ?? '#c8dfee', NIGHT_VALUES['--base'] ?? ''],
+      ['foco sobre campo', NIGHT_VALUES['--focus'] ?? '#c8dfee', NIGHT_VALUES['--field'] ?? ''],
+    ];
+    for (const [label, foreground, background] of pairs) {
+      expect(foreground, label).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(background, label).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(contrast(foreground, background), `${label}: ${foreground} sobre ${background}`).toBeGreaterThanOrEqual(3);
+    }
+
+    for (const selector of ['.prefs548 select', '.pin548-field input', '.pin548-key']) {
+      const rule = [...rules].reverse().find((candidate) =>
+        candidate.selector.includes(selector)
+        && candidate.declarations['border-color'] === 'var(--edge)',
+      );
+      expect(rule, `${selector}: sin borde --edge en Noche`).toBeDefined();
+    }
+    const focus = rules.find((rule) =>
+      rule.selector.includes('html.night :is(')
+      && rule.selector.includes(':focus-visible')
+      && rule.selector.includes('.prefs548')
+      && rule.selector.includes('.pin548')
+      && resolve(rule.declarations['outline-color'] ?? '') === '#c8dfee',
+    );
+    expect(focus, 'foco Noche de .prefs548/.pin548 sin #c8dfee').toBeDefined();
   });
 });
 

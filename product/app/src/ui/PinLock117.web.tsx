@@ -1,5 +1,5 @@
 // Bloqueo con PIN local v1.17 (#548): diálogos modales de creación, desbloqueo y «Olvidé mi PIN».
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   PIN_FIRST_WAIT_MS,
@@ -15,18 +15,40 @@ import { purchaseStyle117 } from './purchaseStyle117';
 
 const PIN_KEYS: Array<string | null> = ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', 'del'];
 
+function focusLockDialog117(dialog: HTMLDialogElement): void {
+  try {
+    const target = typeof dialog.querySelector === 'function'
+      ? dialog.querySelector('.pin548-keypad, [autofocus], button, input') as HTMLElement | null
+      : null;
+    if (target && typeof target.focus === 'function') {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        target.focus();
+      }
+      return;
+    }
+    if (typeof dialog.focus === 'function') dialog.focus({ preventScroll: true });
+  } catch {
+    // El diálogo nativo ya coloca el foco al abrirse.
+  }
+}
+
 /** Si «Atrás» o el navegador cierra el diálogo mientras sigue el bloqueo, lo vuelve a abrir de inmediato. */
 export function reopenLockDialog117(dialog: HTMLDialogElement | null, alive: boolean): void {
   if (!alive || !dialog || dialog.open) return;
   try {
     if (typeof dialog.showModal === 'function') {
       dialog.showModal();
+      focusLockDialog117(dialog);
       return;
     }
     dialog.setAttribute('open', '');
+    focusLockDialog117(dialog);
   } catch {
     try {
       dialog.setAttribute('open', '');
+      focusLockDialog117(dialog);
     } catch {
       // Sin diálogo disponible queda el contenido visible en el árbol.
     }
@@ -55,9 +77,14 @@ function useModalDialog(restoreFocus = true) {
         // Sin diálogo nativo queda el contenido visible en el árbol.
       }
     }
+  }, [restoreFocus]);
+  useLayoutEffect(() => {
     return () => {
+      const dialog = dialogRef.current;
+      // El ref se anula antes de cerrar para que el onClose de Atrás no reabra un diálogo que se desmonta.
+      dialogRef.current = null;
       try {
-        if (dialog.open && typeof dialog.close === 'function') dialog.close();
+        if (dialog && dialog.open && typeof dialog.close === 'function') dialog.close();
       } catch {
         // Ya estaba cerrado.
       }
@@ -200,7 +227,7 @@ export function PinLock117(props: { name?: string; onUnlock(): void; onForgot():
   const [waitMs, setWaitMs] = useState<number>(() => initialWait());
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;

@@ -29,15 +29,33 @@ F-21. Referencias del HTML `preferences`, `pin`, `pinDialog` y `pinScreen`. Pref
 
 ## Pruebas
 
-- `npx tsc --noEmit` en `product/app`: PASS.
-- `npx vitest run` en `product/app`: PASS completo, 190 archivos y 2416 pruebas.
-- Pruebas puras de preferencias (una fuente para valores por defecto, clases globales, tema inyectado una vez), PIN local, regla de inactividad de 15 minutos, espera tras 5 intentos con duplicación y tope, «Olvidé mi PIN» condicionado a que `signOut` termine bien, sonido web con `HTMLAudioElement`, vibración web con `navigator.vibrate`, más y contrato de flujos: PASS.
+- `npx tsc --noEmit` en `product/shared` y `product/app`: PASS tras fusionar main con #547.
+- `npx vitest run`: app PASS con 197 archivos y 2486 pruebas, shared PASS con 603. Tras el arreglo del foco, `src/ui`, `src/shell` y `src/flows` pasan con 117 archivos y 1515 pruebas.
+- Pruebas puras de preferencias (una fuente para valores por defecto, clases globales, tema inyectado una vez), PIN local, regla de inactividad de 15 minutos, espera tras 5 intentos con duplicación y tope, «Olvidé mi PIN» condicionado a que `signOut` termine, y devolución del foco al quitar `inert` aunque la limpieza llegue en orden adverso (`pinLockWeb.test.ts`).
 - El contrato de flujos registra `Preferences117`, `PinLock117` y F-21, con las marcas `data-workshop-screen` en ambas raíces.
 
-## Capturas pendientes
+## Recorrido web
 
-Las capturas las hace el orquestador: apariencia, sonido y movimiento, hoja «Crear PIN local», «Bloquear ahora», desbloqueo, espera por intentos y «Olvidé mi PIN» en Edge y WebKit a 360 × 800 y escritorio, incluido texto al 200 %. Revisar en Noche Más, Preferencias, Agenda, Cotizar y Fechas sin texto oscuro sobre fondo oscuro.
+`product/app/scripts/test-workshop-quote-117.mjs` corre con `MACA_PREFS_TEST=1` sobre el paquete de laboratorio 548-web-5, con datos ficticios. El recorrido:
+
+- abre Más › Preferencias;
+- enciende Noche y comprueba que el título y el texto fino contrastan al menos 4,5:1 con su fondo;
+- enciende texto grande y reducir movimiento;
+- crea un PIN de prueba y adelanta 15 minutos con `page.clock`; el bloqueo aparece y deja el taller inerte;
+- a los 14 minutos no bloquea y a los 15 sí; comprueba que Escape y Atrás (close watcher) no lo cierran y que el foco sigue dentro del diálogo con el shell inerte;
+- rechaza un PIN equivocado y acepta el correcto; el foco vuelve al interruptor del PIN y se mantiene tras 2 frames;
+- recarga y vuelve a pedir el PIN; al desbloquear, el foco no queda en body y está dentro de la pantalla activa;
+- recorre la apariencia y cada interruptor con Tab, con foco visible, y comprueba que Espacio y Enter conmutan un interruptor;
+- al final quita el PIN y restaura el reloj falso sin retroceder.
+
+| Navegador | Resultado |
+|---|---|
+| Edge 1366 × 850 | PASS, recorrido completo. |
+| WebKit 390 × 844 | PASS, recorrido completo, con el foco devuelto tras desbloquear. |
+| WebKit con texto al 200 % | Preferencias PASS en las tres corridas. Fuera de Preferencias, el recorrido completo pasó en una de tres: las otras dos fallaron al guardar un pago y una entrega, en código de pedidos que #548 no toca. Es la carrera de guardados de #574, que también aparece sin la sección de Preferencias. |
+
+Las capturas (`*-prefs`, `*-prefs-night`, `*-prefs-large` y `*-prefs-pin-lock`) quedan en la carpeta de laboratorio, fuera del repositorio.
 
 ## Recuperación
 
-Ocultar la pantalla web de Preferencias en Más y volver a los valores por defecto. El PIN local se quita desde Preferencias con confirmación o con «Olvidé mi PIN», que cierra la sesión sin borrar los datos del taller y solo tras un cierre correcto. Los datos del taller no se modifican. Ver [límites](../descartadas.md).
+Ocultar la pantalla web de Preferencias en Más y volver a los valores por defecto; al ocultar Preferencias también se quita el PIN local (o se desactiva) para no dejar un bloqueo sin forma de gestionarlo. El PIN local se quita desde Preferencias con confirmación o con «Olvidé mi PIN», que cierra la sesión sin borrar los datos del taller y solo tras un cierre correcto. Los datos del taller no se modifican. Ver [límites](../descartadas.md).

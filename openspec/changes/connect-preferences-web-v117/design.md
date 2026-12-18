@@ -16,4 +16,4 @@ PIN sin salida, sonido inesperado, movimiento que ignora la preferencia del sist
 
 ## Migration Plan
 
-Ocultar la pantalla web de Preferencias y volver a los valores por defecto. Conservar los datos del taller sin cambios.
+Ocultar la pantalla web de Preferencias y volver a los valores por defecto. Al ocultar Preferencias también se quita el PIN local (o se desactiva) para no dejar un bloqueo sin forma de gestionarlo. Conservar los datos del taller sin cambios.

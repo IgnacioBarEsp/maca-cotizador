@@ -224,6 +224,7 @@ Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos 
 - «Olvidé mi PIN» pide confirmar en un diálogo modal; cerrar sesión solo quita el PIN y desbloquea si el cierre terminó bien. Si falla, el PIN sigue activo. Los cambios sin enviar quedan apartados en este dispositivo para cuando vuelva a entrar; los datos del taller no se borran.
 - El PIN local usa su propia clave `maca-device-pin-v1` porque el almacén de preferencias reescribe la suya con otra forma. Solo guarda sal y prueba PBKDF2-SHA256; no cifra los datos del navegador.
 - Tras 5 intentos incorrectos se espera 30 s, duplicando la espera en cada tanda hasta 15 min, en localStorage (`maca-device-pin-lockout-v1`). Es un bloqueo de comodidad sobre datos locales sin cifrar; quien tenga el equipo y devtools puede saltarlo; no sustituye cifrar los datos ni «Máxima seguridad».
+- [Global] v1.17 usa cápsulas 999px y diálogos de 18 px; se conservan por ser el diseño aprobado.
 
 ## Decisión posterior
 

@@ -317,8 +317,20 @@ export function applyShellInert117(node: InertTarget, inert: boolean): void {
 type FocusNodeLike = {
   focus(options?: { preventScroll?: boolean }): void;
   isConnected?: boolean;
+  hidden?: boolean;
+  disabled?: boolean;
   getAttribute?(name: string): string | null;
   setAttribute?(name: string, value: string): unknown;
+  removeAttribute?(name: string): unknown;
+  addEventListener?(type: string, listener: () => void, options?: unknown): unknown;
+  removeEventListener?(type: string, listener: () => void, options?: unknown): unknown;
+  closest?(selector: string): unknown;
+  querySelector?(selector: string): unknown;
+  querySelectorAll?(selector: string): unknown;
+  ownerDocument?: {
+    querySelector?(selector: string): unknown;
+    defaultView?: { getComputedStyle?(node: unknown): { display?: string; visibility?: string; opacity?: string } } | null;
+  } | null;
 };
 
 type ShellNodeLike = {
@@ -326,6 +338,11 @@ type ShellNodeLike = {
   removeAttribute(name: string): unknown;
   contains?(other: unknown): boolean;
   querySelector?(selector: string): unknown;
+  querySelectorAll?(selector: string): unknown;
+  focus?(options?: { preventScroll?: boolean }): void;
+  isConnected?: boolean;
+  getAttribute?(name: string): string | null;
+  ownerDocument?: FocusNodeLike['ownerDocument'];
 };
 
 /** Guarda el foco solo si está dentro del shell, antes de aplicar inert. */
@@ -340,35 +357,166 @@ export function saveShellFocus117(shell: ShellNodeLike | null, active: unknown):
   }
 }
 
-/** Enfoca el título enfocable de la pantalla actual dentro del shell. */
-export function focusShellTitle117(shell: ShellNodeLike | null): void {
-  if (!shell || typeof shell.querySelector !== 'function') return;
-  let title: FocusNodeLike | null = null;
+const temporaryTabIndex117 = new WeakMap<object, () => void>();
+
+function isVisibleFocus117(node: FocusNodeLike): boolean {
+  if (node.isConnected === false || typeof node.focus !== 'function') return false;
+  if (node.hidden === true || node.disabled === true) return false;
   try {
-    title = shell.querySelector('h1, [role="heading"]') as FocusNodeLike | null;
+    if (node.getAttribute?.('hidden') != null) return false;
+    if (node.getAttribute?.('aria-hidden') === 'true') return false;
+    if (node.getAttribute?.('inert') != null) return false;
   } catch {
-    title = null;
-  }
-  if (!title || typeof title.focus !== 'function') return;
-  try {
-    if (title.getAttribute?.('tabindex') == null) title.setAttribute?.('tabindex', '-1');
-  } catch {
-    // Sin atributos igual se intenta enfocar.
+    return false;
   }
   try {
-    title.focus({ preventScroll: true });
+    if (typeof node.closest === 'function' && node.closest('[hidden], [inert], [aria-hidden="true"]') !== null) {
+      return false;
+    }
+  } catch {
+    // Sin selector cercano se decide con los atributos propios.
+  }
+  try {
+    const view = node.ownerDocument?.defaultView;
+    if (view && typeof view.getComputedStyle === 'function') {
+      const style = view.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.opacity === '0') {
+        return false;
+      }
+    }
+  } catch {
+    // Sin estilos computados se confía en la conexión y los atributos.
+  }
+  return true;
+}
+
+function focusNode117(node: FocusNodeLike, temporaryTabIndex: boolean): boolean {
+  if (!isVisibleFocus117(node)) return false;
+  let added = false;
+  try {
+    if (temporaryTabIndex && node.getAttribute?.('tabindex') == null) {
+      node.setAttribute?.('tabindex', '-1');
+      added = node.getAttribute?.('tabindex') === '-1';
+    }
+  } catch {
+    added = false;
+  }
+  if (added && typeof node.addEventListener === 'function') {
+    const clear = (): void => {
+      temporaryTabIndex117.delete(node as object);
+      try {
+        if (node.getAttribute?.('tabindex') === '-1') node.removeAttribute?.('tabindex');
+      } catch {
+        // El nodo pudo desaparecer.
+      }
+      try {
+        node.removeEventListener?.('blur', clear);
+      } catch {
+        // Sin listener que quitar.
+      }
+    };
+    temporaryTabIndex117.set(node as object, clear);
+    try {
+      node.addEventListener('blur', clear, { once: true });
+    } catch {
+      // Si no admite listener, se limpia al siguiente intento o al desaparecer.
+    }
+  }
+  try {
+    node.focus({ preventScroll: true });
+    return true;
   } catch {
     try {
-      title.focus();
+      node.focus();
+      return true;
     } catch {
-      // El título pudo desaparecer.
+      if (added) {
+        try {
+          node.removeAttribute?.('tabindex');
+        } catch {
+          // El nodo pudo desaparecer.
+        }
+      }
+      return false;
     }
   }
 }
 
+function activeScreen117(shell: ShellNodeLike): FocusNodeLike | null {
+  try {
+    if (typeof shell.querySelectorAll === 'function') {
+      const list = shell.querySelectorAll('[data-workshop-screen]') as { length?: number; [index: number]: unknown } | null;
+      if (list && typeof list.length === 'number' && list.length > 0) {
+        return list[list.length - 1] as FocusNodeLike;
+      }
+    }
+  } catch {
+    // Sigue con las búsquedas simples.
+  }
+  try {
+    if (typeof shell.querySelector === 'function') {
+      const screen = shell.querySelector('[data-workshop-screen]') as FocusNodeLike | null;
+      if (screen) return screen;
+      const content = shell.querySelector('[data-testid="workshop-content"]') as FocusNodeLike | null;
+      if (content) return content;
+    }
+  } catch {
+    // Cae al propio shell.
+  }
+  return shell as unknown as FocusNodeLike;
+}
+
+function firstHeading117(screen: FocusNodeLike): FocusNodeLike | null {
+  const selector = 'h1, h2, [role="heading"]';
+  try {
+    if (typeof screen.querySelectorAll === 'function') {
+      const list = screen.querySelectorAll(selector) as { length?: number; [index: number]: unknown } | null;
+      if (list && typeof list.length === 'number') {
+        for (let index = 0; index < list.length; index += 1) {
+          const candidate = list[index] as FocusNodeLike;
+          if (isVisibleFocus117(candidate)) return candidate;
+        }
+        return null;
+      }
+    }
+  } catch {
+    // Prueba la búsqueda simple.
+  }
+  try {
+    const one = typeof screen.querySelector === 'function'
+      ? screen.querySelector(selector) as FocusNodeLike | null
+      : null;
+    if (one && isVisibleFocus117(one)) return one;
+  } catch {
+    // Sin título disponible.
+  }
+  return null;
+}
+
+/** Enfoca el título de la pantalla activa o su propia raíz, sin dejar tabindex temporal al perder el foco. */
+export function focusShellTitle117(shell: ShellNodeLike | null): void {
+  if (!shell) return;
+  const screen = activeScreen117(shell);
+  if (!screen) return;
+  const heading = firstHeading117(screen);
+  if (heading && focusNode117(heading, true)) return;
+  focusNode117(screen, true);
+}
+
+function modalDialogOpen117(shell: ShellNodeLike): boolean {
+  try {
+    const doc = shell.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+    if (!doc || typeof doc.querySelector !== 'function') return false;
+    return doc.querySelector('dialog[open]') !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Devuelve el foco tras quitar inert: al elemento guardado si sigue conectado o al título actual.
- * Reintenta en el siguiente frame para vencer a limpiezas tardías del diálogo (WebKit).
+ * Devuelve el foco tras quitar inert: al elemento guardado si sigue conectado y visible, al título
+ * de la pantalla activa o a la raíz de la pantalla. Espera a que el diálogo deje de estar abierto y
+ * verifica durante 2 frames para vencer a limpiezas tardías (WebKit).
  */
 export function restoreShellFocus117(
   shell: ShellNodeLike | null,
@@ -378,31 +526,37 @@ export function restoreShellFocus117(
   if (!shell) return;
   const run = (): void => {
     const candidate = saved as FocusNodeLike | null;
-    if (candidate && candidate.isConnected !== false && typeof candidate.focus === 'function') {
-      try {
-        candidate.focus({ preventScroll: true });
-        return;
-      } catch {
-        try {
-          candidate.focus();
-          return;
-        } catch {
-          // Si ya no acepta foco, cae al título de la pantalla actual.
-        }
-      }
-    }
+    if (candidate && isVisibleFocus117(candidate) && focusNode117(candidate, false)) return;
     focusShellTitle117(shell);
   };
-  run();
   const scheduleFocus = schedule !== undefined
     ? schedule
     : typeof requestAnimationFrame === 'function'
       ? (callback: () => void) => requestAnimationFrame(callback)
       : null;
-  if (!scheduleFocus) return;
-  try {
-    scheduleFocus(run);
-  } catch {
-    // Sin frame disponible queda el foco síncrono.
-  }
+  let verifyFrames = scheduleFocus ? 2 : 0;
+  let waitFrames = scheduleFocus ? 60 : 0;
+  const attempt = (): void => {
+    if (scheduleFocus && modalDialogOpen117(shell)) {
+      if (waitFrames > 0) {
+        waitFrames -= 1;
+        try {
+          scheduleFocus(attempt);
+        } catch {
+          // Sin frame disponible queda pendiente para el siguiente intento.
+        }
+      }
+      return;
+    }
+    run();
+    if (scheduleFocus && verifyFrames > 0) {
+      verifyFrames -= 1;
+      try {
+        scheduleFocus(attempt);
+      } catch {
+        // Sin frame disponible queda el foco síncrono.
+      }
+    }
+  };
+  attempt();
 }

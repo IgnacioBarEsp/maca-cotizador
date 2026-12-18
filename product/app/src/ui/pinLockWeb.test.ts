@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { applyShellInert117, restoreShellFocus117, saveShellFocus117 } from './pinLock117';
+import { applyShellInert117, focusShellTitle117, restoreShellFocus117, saveShellFocus117 } from './pinLock117';
 import { PinCreate117, PinForgot117, PinLock117, reopenLockDialog117 } from './PinLock117.web';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
@@ -101,26 +101,81 @@ describe('diálogos modales de PIN (#548)', () => {
     expect(quote).toMatch(/function ShellSurface[\s\S]*?applyShellInert117\(node, false\)[\s\S]*?restoreShellFocus117\(node, saved\)/);
     expect(pin).toMatch(/function PinLock117[\s\S]*?useModalDialog\(false\)/);
     expect(pin).toContain('if (!restoreFocus) return;');
+    expect(pin).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?dialog\.close\(\)[\s\S]*?\}, \[restoreFocus\]\)/);
   });
 
-  it('con una limpieza adversa posterior, el foco termina en el elemento guardado', () => {
+  it('si el diálogo se cierra (Atrás o close watcher), se reabre, el shell sigue inerte y el foco queda dentro', () => {
+    let active: unknown = null;
+    let onClose: (() => void) | null = null;
+    const keypad = {
+      focus: vi.fn(() => { active = keypad; }),
+    };
+    const dialog = {
+      open: false,
+      showModal: vi.fn(function (this: { open: boolean }) { this.open = true; }),
+      close: vi.fn(function (this: { open: boolean }) {
+        if (!this.open) return;
+        this.open = false;
+        onClose?.();
+      }),
+      querySelector: (selector: string) => (selector.includes('.pin548-keypad') ? keypad : null),
+    } as unknown as HTMLDialogElement;
+    onClose = () => reopenLockDialog117(dialog, true);
+    dialog.showModal();
+    expect(dialog.open).toBe(true);
+    active = 'fuera';
+
+    dialog.close();
+    expect(dialog.open).toBe(true);
+    expect(keypad.focus).toHaveBeenCalled();
+    expect(active).toBe(keypad);
+
+    const attrs = new Map<string, string>();
+    const shellNode = {
+      setAttribute: (name: string, value: string) => { attrs.set(name, value); },
+      removeAttribute: (name: string) => { attrs.delete(name); },
+    };
+    applyShellInert117(shellNode, true);
+    expect(attrs.get('inert')).toBe('');
+    const pin = source('PinLock117.web.tsx');
+    expect(pin).toMatch(/onClose=\{\(\) => reopenLockDialog117\(dialogRef\.current, mountedRef\.current\)\}/);
+  });
+
+  it('con una limpieza adversa posterior, dos frames devuelven el foco al elemento guardado', () => {
     type FakeFocus = {
       id: string;
       isConnected: boolean;
+      hidden: boolean;
       getAttribute(name: string): string | null;
       setAttribute(name: string, value: string): void;
       removeAttribute(name: string): void;
+      addEventListener(type: string, listener: () => void): void;
+      removeEventListener(type: string, listener: () => void): void;
+      blur(): void;
       focus(): void;
     };
     let active: FakeFocus | null = null;
     const make = (id: string): FakeFocus => {
       const attrs = new Map<string, string>();
+      const listeners = new Map<string, Set<() => void>>();
       const el: FakeFocus = {
         id,
         isConnected: true,
+        hidden: false,
         getAttribute: (name) => (attrs.has(name) ? attrs.get(name) ?? null : null),
         setAttribute: (name, value) => { attrs.set(name, value); },
         removeAttribute: (name) => { attrs.delete(name); },
+        addEventListener: (type, listener) => {
+          const set = listeners.get(type) ?? new Set<() => void>();
+          set.add(listener);
+          listeners.set(type, set);
+        },
+        removeEventListener: (type, listener) => {
+          listeners.get(type)?.delete(listener);
+        },
+        blur: () => {
+          for (const listener of [...(listeners.get('blur') ?? [])]) listener();
+        },
         focus: () => { active = el; },
       };
       return el;
@@ -144,11 +199,88 @@ describe('diálogos modales de PIN (#548)', () => {
     expect(frames).toHaveLength(1);
     frames.shift()?.();
     expect(active).toBe(saved);
+    // El segundo frame vuelve a verificar que no se quede en el diálogo.
+    active = make('dialog');
+    expect(frames).toHaveLength(1);
+    frames.shift()?.();
+    expect(active).toBe(saved);
+    expect(frames).toHaveLength(0);
 
     // Si el elemento guardado ya no está conectado, cae al título de la pantalla actual.
     saved.isConnected = false;
-    restoreShellFocus117(shell, saved, () => {});
+    focusShellTitle117(shell);
     expect(active).toBe(title);
     expect(title.getAttribute('tabindex')).toBe('-1');
+    title.blur();
+    expect(title.getAttribute('tabindex')).toBeNull();
+  });
+
+  it('respaldo en cadena: h1/h2/heading dentro de la pantalla activa y raíz con tabindex temporal', () => {
+    type FakeFocus = {
+      id: string;
+      isConnected: boolean;
+      hidden: boolean;
+      getAttribute(name: string): string | null;
+      setAttribute(name: string, value: string): void;
+      removeAttribute(name: string): void;
+      addEventListener?(type: string, listener: () => void): void;
+      removeEventListener?(type: string, listener: () => void): void;
+      blur?(): void;
+      focus(): void;
+    };
+    let active: FakeFocus | null = null;
+    const make = (id: string): FakeFocus => {
+      const attrs = new Map<string, string>();
+      const listeners = new Map<string, Set<() => void>>();
+      const el: FakeFocus = {
+        id,
+        isConnected: true,
+        hidden: false,
+        getAttribute: (name) => (attrs.has(name) ? attrs.get(name) ?? null : null),
+        setAttribute: (name, value) => { attrs.set(name, value); },
+        removeAttribute: (name) => { attrs.delete(name); },
+        addEventListener: (type, listener) => {
+          const set = listeners.get(type) ?? new Set<() => void>();
+          set.add(listener);
+          listeners.set(type, set);
+        },
+        removeEventListener: (type, listener) => { listeners.get(type)?.delete(listener); },
+        blur: () => { for (const listener of [...(listeners.get('blur') ?? [])]) listener(); },
+        focus: () => { active = el; },
+      };
+      return el;
+    };
+    const h2 = make('clients-title');
+    const root = make('screen-root');
+    const screen = Object.assign(root, {
+      querySelector: (selector: string) => (selector.includes('h1') ? h2 : null),
+      querySelectorAll: (selector: string) => (selector.includes('h1') ? [h2] : []),
+    });
+    const shell = {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      querySelector: (selector: string) => (selector === '[data-workshop-screen]' ? screen : null),
+      querySelectorAll: (selector: string) => (selector === '[data-workshop-screen]' ? [screen] : []),
+    };
+
+    focusShellTitle117(shell);
+    expect(active).toBe(h2);
+    expect(h2.getAttribute('tabindex')).toBe('-1');
+    h2.blur?.();
+    expect(h2.getAttribute('tabindex')).toBeNull();
+
+    // Visibilidad: el guardado oculto no recibe foco; cae al h2 de la pantalla.
+    const saved = make('guardado');
+    saved.hidden = true;
+    restoreShellFocus117(shell, saved, () => {});
+    expect(active).toBe(h2);
+
+    // En Inicio no hay título: la raíz de la pantalla recibe el foco con tabindex temporal.
+    h2.hidden = true;
+    focusShellTitle117(shell);
+    expect(active).toBe(root);
+    expect(root.getAttribute('tabindex')).toBe('-1');
+    root.blur?.();
+    expect(root.getAttribute('tabindex')).toBeNull();
   });
 });

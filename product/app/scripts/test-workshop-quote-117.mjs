@@ -705,7 +705,8 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await dt('home-start').waitFor({ state: 'visible' });
     }
     if (prefsTest) {
-      await page.clock.install();
+      // Arranca 30 min atrás para que al final el reloj solo avance al restaurarse (nunca hacia atrás).
+      await page.clock.install({ time: new Date(Date.now() - 30 * 60 * 1000) });
       await page.clock.resume();
       await page.reload({ waitUntil: 'domcontentloaded' });
       await dt('home-start').waitFor({ state: 'visible' });
@@ -838,28 +839,29 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         document.activeElement?.getAttribute('data-testid') ?? null
       ));
       assert.equal(focusBeforeLock, 'prefs-pin', 'el foco debe quedar en el interruptor de PIN');
-      await page.clock.fastForward(15 * 60 * 1000);
+      await page.clock.fastForward(14 * 60 * 1000);
+      await nextPaint(page);
+      assert.equal(await dt('pin-lock').count(), 0, 'bloqueó antes de los 15 minutos');
+      await page.clock.fastForward(1 * 60 * 1000);
       await waitPinLock();
       await capture(page, captureDir, `${target.key}-prefs-pin-lock`);
       await page.keyboard.press('Escape');
       await nextPaint(page);
       assert.equal(await dt('pin-lock').evaluate((dialog) => dialog.open), true, 'Escape cerró el bloqueo con PIN');
-      const backSimulated = await page.evaluate(() => {
-        if (typeof history.pushState !== 'function' || typeof history.back !== 'function') return false;
-        try {
-          history.pushState(history.state, '');
-          globalThis.__prefsBackDone = false;
-          window.addEventListener('popstate', () => { globalThis.__prefsBackDone = true; }, { once: true });
-          history.back();
-          return true;
-        } catch {
-          return false;
-        }
+      const closedByWatcher = await page.evaluate(() => {
+        const dialog = document.querySelector('[data-testid="pin-lock"]');
+        if (!(dialog instanceof HTMLDialogElement)) return false;
+        dialog.close();
+        return true;
       });
-      if (backSimulated) {
-        await page.waitForFunction(() => globalThis.__prefsBackDone === true);
-        assert.equal(await dt('pin-lock').evaluate((dialog) => dialog.open), true, 'Atrás cerró el bloqueo con PIN');
-      }
+      assert.equal(closedByWatcher, true, 'no se pudo simular Atrás con el close watcher');
+      await page.waitForFunction(() => {
+        const dialog = document.querySelector('[data-testid="pin-lock"]');
+        const shell = document.querySelector('[data-testid="workshop-frame"]');
+        return !!dialog && dialog.open
+          && !!shell && !!shell.closest('[inert]')
+          && !!document.activeElement?.closest('[data-testid="pin-lock"]');
+      });
       await pressPinDigits(wrongPin);
       await page.waitForFunction(() => (
         (document.querySelector('[data-testid="pin-error"]')?.textContent || '').trim()
@@ -870,6 +872,10 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await page.waitForFunction((expected) => (
         document.activeElement?.getAttribute('data-testid') === expected
       ), focusBeforeLock);
+      await nextPaint(page);
+      assert.equal(await page.evaluate(() => (
+        document.activeElement?.getAttribute('data-testid') ?? null
+      )), focusBeforeLock, 'el foco no se mantuvo tras 2 frames');
       assert.equal(await page.evaluate(() => {
         const shell = document.querySelector('[data-testid="workshop-frame"]');
         return !!shell && !shell.closest('[inert]');
@@ -882,11 +888,16 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await pressPinDigits(testPin);
       await dt('pin-lock').waitFor({ state: 'detached' });
       await dt('home-start').waitFor({ state: 'visible' });
+      await page.waitForFunction(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body) return false;
+        return !!active.closest('[data-workshop-screen]');
+      });
 
       await dt('tab-more').click();
       await dt('more-preferences').click();
       await dt('prefs-page').waitFor({ state: 'visible' });
-      const switches = ['prefs-audio', 'prefs-vibration', 'prefs-reduce-motion', 'prefs-large', 'prefs-pin'];
+      const switches = ['prefs-appearance', 'prefs-audio', 'prefs-vibration', 'prefs-reduce-motion', 'prefs-large', 'prefs-pin'];
       const reached = new Set();
       await page.evaluate(() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -914,7 +925,18 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         assert.ok(focus.outlineAlpha > 0 && focus.outlineColor !== 'transparent', `${focus.id} sin color de foco`);
         reached.add(focus.id);
       }
-      assert.deepEqual([...reached].sort(), [...switches].sort(), 'Tab debe llegar a cada interruptor');
+      assert.deepEqual([...reached].sort(), [...switches].sort(), 'Tab debe llegar a la apariencia y a cada interruptor');
+
+      const audioBefore = await dt('prefs-audio').isChecked();
+      await dt('prefs-audio').focus();
+      await page.keyboard.press('Space');
+      await page.waitForFunction((expected) => (
+        document.querySelector('[data-testid="prefs-audio"]')?.checked === expected
+      ), !audioBefore);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((expected) => (
+        document.querySelector('[data-testid="prefs-audio"]')?.checked === expected
+      ), audioBefore);
 
       await dt('prefs-pin').click();
       await dt('prefs-pin-remove').waitFor({ state: 'visible' });
@@ -927,6 +949,7 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await dt('prefs-back').click();
       await dt('tab-home').click();
       await dt('home-start').waitFor({ state: 'visible' });
+      // Restaura el reloj al tiempo real actual; el falso arrancó atrás, así que este salto es hacia adelante.
       await page.clock.setSystemTime(new Date());
     }
     if (process.env.MACA_STOCK_TEST === '1') {

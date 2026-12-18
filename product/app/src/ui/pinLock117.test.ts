@@ -157,6 +157,21 @@ describe('pinLock117', () => {
     expect(shouldLock117(null, now)).toBe(false);
   });
 
+  it('a los 14 minutos no bloquea y la actividad reinicia la cuenta', async () => {
+    const store = memoryStorage();
+    vi.stubGlobal('localStorage', store);
+    const now = 1_800_000_000_000;
+    const minute = 60 * 1000;
+    await createPin117('2468', '2468');
+
+    expect(shouldLock117(now, now + 14 * minute)).toBe(false);
+    // 10 min + actividad (pointerdown o keydown reinician la cuenta) + 10 min no bloquea.
+    const activity = now + 10 * minute;
+    expect(shouldLock117(activity, activity + 10 * minute)).toBe(false);
+    // 10 min + actividad + 15 min sí bloquea.
+    expect(shouldLock117(activity, activity + 15 * minute)).toBe(true);
+  });
+
   it('tras 5 intentos espera 30 s, duplica la espera en cada tanda con tope de 15 min y la guarda', () => {
     const store = memoryStorage();
     vi.stubGlobal('localStorage', store);
