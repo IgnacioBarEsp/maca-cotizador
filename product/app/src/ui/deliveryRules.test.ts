@@ -130,6 +130,8 @@ describe('textos de días y horas de envío (P-11)', () => {
       .toMatchObject({ text: 'En el otro teléfono dejaron Centro en $120.00. Tú pusiste $90.00.' });
     expect(flat(questionText({ kind: 'changed', op: zoneOp, id: 'z', label: 'Centro', theirs: { name: 'Centro histórico', suggestedCents: 9000 }, mine: zoneOp.to })))
       .toMatchObject({ text: 'En el otro teléfono dejaron Centro como Centro histórico, $90.00. Tú pusiste Centro, $90.00.' });
+    expect(questionText({ kind: 'full', op: { kind: 'date-add', date: '2027-01-01' }, list: 'noDeliveryDates' }))
+      .toEqual({ text: 'En el otro teléfono llenaron la lista de fechas sin envío y tu cambio no cupo.', theirs: 'Entendido', mine: '' });
   });
 });
 
