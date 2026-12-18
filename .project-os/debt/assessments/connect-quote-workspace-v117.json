@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-quote-workspace-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Composición del catálogo y los editores existentes. Sin otro escritor ni dependencias nuevas. Se documentan las diferencias de la fuente de datos antes de activar la ruta."
+}
