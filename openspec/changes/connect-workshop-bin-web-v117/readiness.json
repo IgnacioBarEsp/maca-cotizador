@@ -1,0 +1,363 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 555,
+  "change": "connect-workshop-bin-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se corre con el OpenSpec local fijado; CI corre openspec:validate en el PR.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Solo una administradora recupera o reactiva; Deshacer solo de quien movió y sobre esa revisión.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sesión revocada o sin membresía al recuperar.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/connect-workshop-bin-web-v117/design.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Update con binnedAt117 y transición de order desde cancelado.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "forbidden, duplicado activo y pedido con datos retirados.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Una versión anterior de la app ante registros con binnedAt117.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin señales nuevas; se revisa al aplicar.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin migración de esquema: binnedAt117 es opcional; se confirma al aplicar.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin migración; la reversión se prueba apagando la Papelera web.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Referencias históricas intactas, pagos conservados al reactivar y sin duplicado activo.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Dos sesiones recuperan copias del mismo teléfono; Deshacer tras otra escritura.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Filtros, búsqueda, vacíos, hoja, aviso con Deshacer, recuperar y reactivar.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Etiquetas, foco en la hoja, controles de 48 px y texto al 200 %.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Contraste con Papelera del HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "WebKit móvil, ampliación y escritorio Edge.",
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/555",
+      "justification": "#555 con historia original, sección enriquecida y bloque pre-propose.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Tabla de tipos, campo binnedAt117 y riesgos; se revisa al aplicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Textos de v1.17 y responsable por delegación.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "binnedAt117 en vez de active y plazo de Reglas (#549) en design.md.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Se revisan avisos al aplicar.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Recuperar como administradora un registro movido por error.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Contraste con Papelera del HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Foco, etiquetas y lector de pantalla.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Tres vacíos, error de permiso, duplicado y sin conexión.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Recuperar sin permiso, duplicado, reactivar sin datos o con dinero devuelto en design.md.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Solo admin recupera; regla en el servidor.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Recuperar tras sesión revocada o un movimiento por error.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Campo opcional binnedAt117 y transición desde cancelado.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Mover, deshacer y recuperar en laboratorio.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Versión mínima de la app que oculta binnedAt117.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Ignacio por delegación.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Recuperar desde la papelera y restaurar la revisión anterior.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/connect-workshop-bin-web-v117/design.md",
+      "justification": "Pedidos con datos de entrega retirados no se reactivan; plazo de Reglas.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Desactivar la Papelera web y la hoja «Mover a la papelera». Los registros en la papelera siguen guardados y ocultos, y una administradora los recupera con otra escritura.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verifica al aplicar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
