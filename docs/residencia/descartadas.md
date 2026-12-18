@@ -93,6 +93,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - El prototipo y D-013 y D-044 permiten dejar el motivo vacío. Las especificaciones de #482 y #488 todavía lo exigen para ciertos precios. El adaptador aislado explica ese bloqueo. Antes de activar P-93 hay que retirar la obligación y su aviso, mantener la advertencia de costo y comprobar el recorrido con el motivo en blanco.
 - Se excluyen de la selección los tamaños cuya receta no puede calcularse. El nombre de cada línea distingue color y presentación cuando el catálogo los proporciona. Los cambios siguen en laboratorio.
 
+## Borradores de dos opciones · #492
+
+- Se descarta guardar una cotización independiente por cada opción. Un fallo a mitad de operación podría dejar una sola. El formato privado conserva ambas o rechaza todo el conjunto.
+- El formato no conserva la sesión ni la posibilidad de deshacer de una edición anterior. Sigue pendiente enlazarlo al almacenamiento protegido y comprobar el registro completo.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

@@ -295,7 +295,7 @@ const isVariant = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
   && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier);
 
-const isQuoteLine = (entry: unknown): boolean => {
+export const isQuoteLine = (entry: unknown): boolean => {
   if (!isObject(entry) || typeof entry.applyFactor !== 'boolean') return false;
   if (entry.type === 'ajuste') return isShortText(entry.label) && isSafeCents(entry.amountCents);
   return entry.type === 'material' && isId(entry.materialId) && isShortText(entry.name)
