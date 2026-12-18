@@ -5,6 +5,11 @@ import { workshopCatalog117, type Workshop117 } from '../../src/quote/workshopCa
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { AppLock } from '../../src/ui/sheet';
 import type { Handoff117 } from '../../src/quote/workspace117';
+import { QuoteDesk117 } from '../../src/ui/QuoteDesk117';
+import type { Port117 } from '../../src/quote/saveEditor117';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { UnlinkedTransport } from '../../src/sync/http-transport';
 
 type Fields = Record<string, string | boolean | number | null>;
 
@@ -198,6 +203,7 @@ export function Workspace117Fixture({
   const [epoch, setEpoch] = useState(0);
   const [cloneCount, setCloneCount] = useState(0);
   const [revision, setRevision] = useState(0);
+  const [storage, setStorage] = useState(0);
   const [locked, setLocked] = useState(false);
   const [gate, setGate] = useState(0);
   const [latest, setLatest] = useState<Handoff117['state'] | null>(null);
@@ -211,6 +217,13 @@ export function Workspace117Fixture({
       key: 'k' + epoch + '-' + revision,
     });
     if (value === null) throw Error('invalid synthetic catalog');
+    if (revision > 0 && new URLSearchParams(window.location.search).get('drift') === '1') return {
+      ...value,
+      data: {
+        ...value.data,
+        factors: value.data.factors.map((f) => ({ ...f, label: f.label + '!' })),
+      },
+    };
     return value;
   }, [cloneCount, epoch, params.offline, records, revision]);
 
@@ -238,6 +251,45 @@ export function Workspace117Fixture({
   const nextId = useCallback((): string => {
     idRef.current += 1;
     return `id-${idRef.current}`;
+  }, []);
+
+const query = new URLSearchParams(typeof window!=='undefined'?window.location.search:'');
+const desk = query.get('desk')==='1';
+const readFail = query.get('readFail')==='1';
+const slow = query.get('slow')==='1';
+const writeFail = query.get('writeFail')==='1';
+
+  const port = useMemo<Port117>(() => {
+    const store = new MemoryRecordStore();
+    if (writeFail) {
+      store.saveLocalMutation = () => {
+        throw Error('synthetic write failure');
+      };
+    }
+    if (readFail) {
+      store.listRecords = () => {
+        throw Error('synthetic read failure');
+      };
+    }
+    if (slow) {
+      const originalGetRecord = store.getRecord.bind(store);
+      store.getRecord = async (...args) => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 600));
+        return originalGetRecord(...args);
+      };
+    }
+    const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, nextId);
+    const deps = { store, engine, author: AUTHOR, now: () => CREATED_AT, newId: nextId };
+    return {
+      deps,
+      current: (ctx) => epochRef.current === epoch && !lockedRef.current && ctx.data.workshop === 'w' + epoch && ctx.data.sessionKey === 's' + epoch,
+    };
+  }, [epoch, nextId, readFail, records, slow, storage, writeFail]);
+  const stablePort = useMemo(() => ({ ...port }), [port, cloneCount]);
+  useEffect(() => {
+    const onDeskStorage = () => setStorage((n) => n + 1);
+    window.addEventListener('desk-storage', onDeskStorage);
+    return () => window.removeEventListener('desk-storage', onDeskStorage);
   }, []);
 
   const onHandoff = useCallback(
@@ -353,20 +405,38 @@ export function Workspace117Fixture({
   return (
     <View style={ROOT_STYLE}>
       <AppLock locked={locked}>
-        <QuoteWorkspace117
-          ctx={catalog}
-          night={params.night}
-          textScale={params.textScale}
-          accountName={null}
-          alerts={0}
-          late={0}
-          reducedMotion={false}
-          locked={locked}
-          head={HEAD}
-          nextId={nextId}
-          onHandoff={onHandoff}
-          onSuspend={onSuspend}
-        />
+        {desk ? (
+          <QuoteDesk117
+            ctx={catalog}
+            night={params.night}
+            textScale={params.textScale}
+            accountName={null}
+            alerts={0}
+            late={0}
+            reducedMotion={false}
+            locked={locked}
+            head={query.get('defaults') === '1' ? { ...HEAD, job: 'Evento', channel: 'WhatsApp' } : HEAD}
+            nextId={nextId}
+            onHandoff={onHandoff}
+            onSuspend={onSuspend}
+            port={stablePort}
+          />
+        ) : (
+          <QuoteWorkspace117
+            ctx={catalog}
+            night={params.night}
+            textScale={params.textScale}
+            accountName={null}
+            alerts={0}
+            late={0}
+            reducedMotion={false}
+            locked={locked}
+            head={HEAD}
+            nextId={nextId}
+            onHandoff={onHandoff}
+            onSuspend={onSuspend}
+          />
+        )}
       </AppLock>
     </View>
   );

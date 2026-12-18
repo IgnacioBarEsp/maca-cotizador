@@ -133,6 +133,11 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 - El catálogo anterior calcula las cantidades de otro tamaño con un multiplicador. La prueba de Aurora Grande produce el mismo costo con seis rosas que la referencia con tres rosas y dos lirios. Falta admitir recetas propias por tamaño y verificar también la vigencia de temporada por insumo y fecha. El interruptor global previo no basta.
 - El HTML sustituye la receta al cambiar el tamaño y ofrece Deshacer. La especificación anterior conserva las líneas ajustadas al escalar. Para v1.17 se sigue el comportamiento del HTML. Volver, Guardar y salir y Revisar mensaje entregan la propuesta al anfitrión. Aún faltan el guardado conectado, las fotos y las acciones externas.
 
+### Guardar y retomar · #512
+
+- El gesto Guardar y salir de P-97 confirma la escritura local antes de salir. Si falla, mantiene abierto el editor. El HTML conserva los cambios en memoria en la pestaña y permite ir a la lista incluso al fallar. La aplicación evita presentar un borrador no escrito como recuperable.
+- En este tramo solo se proyectan propuestas privadas completas. Los borradores incompletos, el autoguardado, la actualización de precios, la identificación del cliente, los folios, las fotos y los estados posteriores siguen pendientes. No se simulan esas filas ni se activa la ruta en producción.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

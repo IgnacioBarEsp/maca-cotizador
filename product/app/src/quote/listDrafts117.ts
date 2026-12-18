@@ -1,0 +1,401 @@
+import type { Port117 } from './saveEditor117';
+import type { Catalog117 } from './openEditor117';
+import { mxn117 } from '../ui/budgetPanel117';
+import { readPaired117 } from '../../../shared/src/domain/paired-quote117';
+
+export type DraftRow117 = {
+  id: string;
+  title: string;
+  detail: string;
+  when: string;
+  search: string;
+  day: string;
+};
+
+type PairName117 = { option: string; name: string };
+type Bouquet117 = { id: string; name: string };
+type LocalDate117 = {
+  day: string;
+  when: string;
+  longDate: string;
+  ddmm: string;
+  ddmmyyyy: string;
+};
+type DraftEntry117 = { row: DraftRow117; time: number };
+
+const FALLBACK_NAME_117 = 'Ramo a medida';
+const MONTHS_SHORT_117 = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sept',
+  'oct',
+  'nov',
+  'dic',
+] as const;
+const MONTHS_LONG_117 = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+] as const;
+const ISO_UTC_117 =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const DATE_TOKEN_117 = /^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?$/;
+
+function pad2_117(value: number): string {
+  return value < 10 ? `0${value}` : String(value);
+}
+
+function pad4_117(value: number): string {
+  return String(value).padStart(4, '0');
+}
+
+function normalize117(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function localDate117(date: Date): LocalDate117 {
+  const year = date.getFullYear();
+  const monthIndex = date.getMonth();
+  const dayNumber = date.getDate();
+  const monthLong = MONTHS_LONG_117[monthIndex] ?? '';
+  const monthShort = MONTHS_SHORT_117[monthIndex] ?? '';
+  const monthNumber = monthIndex + 1;
+  const dd = pad2_117(dayNumber);
+  const mm = pad2_117(monthNumber);
+  const hh = pad2_117(date.getHours());
+  const mi = pad2_117(date.getMinutes());
+  return {
+    day: `${pad4_117(year)}-${mm}-${dd}`,
+    when: `${dayNumber} ${monthShort} ${year} · ${hh}:${mi}`,
+    longDate: `${dayNumber} de ${monthLong} de ${year}`,
+    ddmm: `${dd}/${mm}`,
+    ddmmyyyy: `${dd}/${mm}/${year}`,
+  };
+}
+
+function parseIso117(value: unknown): Date | null {
+  if (typeof value !== 'string' || !ISO_UTC_117.test(value)) return null;
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) return null;
+  const date = new Date(milliseconds);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function isRecord117(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function field117(fields: unknown, key: string): unknown {
+  if (!isRecord117(fields)) return undefined;
+  return fields[key];
+}
+
+function validAuthor117(author: unknown): boolean {
+  if (typeof author !== 'string') return false;
+  const trimmed = author.trim();
+  if (trimmed === '') return false;
+  return trimmed.toLowerCase() !== 'local';
+}
+
+function canRun117(port: Port117, ctx: Catalog117): boolean {
+  try {
+    return port.current(ctx) && validAuthor117(port.deps.author);
+  } catch {
+    return false;
+  }
+}
+
+function customName117(
+  option: string,
+  names: readonly PairName117[],
+): string | null {
+  for (const item of names) {
+    if (item.option === option && item.name.trim() !== '') return item.name;
+  }
+  return null;
+}
+
+function bouquetName117(
+  model: string | null,
+  bouquets: readonly Bouquet117[],
+): string | null {
+  if (model === null || model === '') return null;
+  for (const bouquet of bouquets) {
+    if (bouquet.id === model && bouquet.name.trim() !== '') {
+      return bouquet.name;
+    }
+  }
+  return null;
+}
+
+function optionName117(
+  option: string,
+  model: string | null,
+  names: readonly PairName117[],
+  bouquets: readonly Bouquet117[],
+): string | null {
+  return customName117(option, names) ?? bouquetName117(model, bouquets);
+}
+
+function buildSearch117(
+  name: string,
+  optionNames: readonly string[],
+  job: string,
+  channel: string,
+  date: LocalDate117,
+  today: string,
+): string {
+  const chunks: string[] = [
+    name,
+    ...optionNames,
+    job,
+    channel,
+    date.when,
+    date.day,
+    date.longDate,
+    date.ddmm,
+    date.ddmmyyyy,
+  ];
+  if (date.day === today) chunks.push('hoy');
+  if (date.day !== today && date.day === tomorrowIso117(today)) {
+    chunks.push('mañana');
+  }
+  return chunks.filter((chunk) => chunk.trim() !== '').join(' ');
+}
+
+function parseDay117(
+  day: string,
+): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return null;
+  const yearText = match[1];
+  const monthText = match[2];
+  const dayText = match[3];
+  if (
+    yearText === undefined ||
+    monthText === undefined ||
+    dayText === undefined
+  ) {
+    return null;
+  }
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const dayNumber = Number(dayText);
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(dayNumber)
+  ) {
+    return null;
+  }
+  return { year, month, day: dayNumber };
+}
+
+function matchesDate117(
+  day: string,
+  dd: number,
+  mm: number,
+  yearSuffix: string | null,
+): boolean {
+  const parsed = parseDay117(day);
+  if (!parsed) return false;
+  if (parsed.day !== dd || parsed.month !== mm) return false;
+  return yearSuffix === null || String(parsed.year).endsWith(yearSuffix);
+}
+function tomorrowIso117(today: string): string {
+  const tomorrow = new Date(`${today}T00:00:00`);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+}
+
+
+function tokenizeQuery117(query: string): string[] {
+  const normalized = normalize117(query).trim();
+  if (normalized === '') return [];
+  return normalized.split(/\s+/);
+}
+
+function matchesQuery117(
+  row: DraftRow117,
+  tokens: readonly string[],
+  today: string,
+): boolean {
+  if (tokens.length === 0) return true;
+  const haystack = normalize117(`${row.search} ${row.day}`);
+  for (const token of tokens) {
+    if (token === 'hoy') {
+      if (row.day !== today) return false;
+      continue;
+    }
+    if (token === 'manana' || token === 'mañana') {
+      if (row.day === today || row.day !== tomorrowIso117(today)) {
+        return false;
+      }
+      continue;
+    }
+    const dateMatch = DATE_TOKEN_117.exec(token);
+    if (dateMatch) {
+      const ddText = dateMatch[1];
+      const mmText = dateMatch[2];
+      if (ddText === undefined || mmText === undefined) return false;
+      const yearText = dateMatch[3];
+      if (
+        !matchesDate117(
+          row.day,
+          Number(ddText),
+          Number(mmText),
+          yearText ?? null,
+        )
+      ) {
+        return false;
+      }
+      continue;
+    }
+    if (!haystack.includes(token)) return false;
+  }
+  return true;
+}
+
+export function selectDrafts117(
+  rows: readonly DraftRow117[],
+  query: string,
+  category: number,
+  lastId: string | null,
+): { resume: DraftRow117 | null; rest: DraftRow117[] } {
+  if (category !== 0 && category !== 1) {
+    return { resume: null, rest: [] };
+  }
+  const tokens = tokenizeQuery117(query);
+  const today = localDate117(new Date()).day;
+  const matched: DraftRow117[] = [];
+  for (const row of rows) {
+    if (matchesQuery117(row, tokens, today)) matched.push(row);
+  }
+  if (lastId === null) {
+    return { resume: null, rest: matched };
+  }
+  const resumeIndex = matched.findIndex((row) => row.id === lastId);
+  if (resumeIndex < 0) {
+    return { resume: null, rest: matched };
+  }
+  const resume = matched[resumeIndex];
+  if (!resume) {
+    return { resume: null, rest: matched };
+  }
+  return {
+    resume,
+    rest: [
+      ...matched.slice(0, resumeIndex),
+      ...matched.slice(resumeIndex + 1),
+    ],
+  };
+}
+
+export async function listDrafts117(
+  port: Port117,
+  ctx: Catalog117,
+): Promise<DraftRow117[] | null> {
+  if (!canRun117(port, ctx)) return null;
+  try {
+    const records = await port.deps.store.listRecords();
+    if (!canRun117(port, ctx)) return null;
+    if (!Array.isArray(records)) return null;
+
+    const today = localDate117(new Date()).day;
+    const entries: DraftEntry117[] = [];
+
+    for (const record of records) {
+      if (!record || record.deleted) continue;
+      if (record.entity !== 'quote') continue;
+
+      const id = record.id;
+      if (typeof id !== 'string' || id.trim() === '') continue;
+
+      const fields = record.fields;
+      if (!isRecord117(fields)) continue;
+      if (typeof field117(fields, 'draft117') !== 'string') continue;
+
+      const price = field117(fields, 'finalPriceCents');
+      if (typeof price !== 'number' || !Number.isFinite(price)) continue;
+
+      const created = parseIso117(field117(fields, 'createdAt'));
+      if (!created) continue;
+
+      const pair = readPaired117(fields, {
+        workshop: ctx.data.workshop,
+        session: ctx.data.sessionKey,
+        proposal: id,
+      });
+      if (!pair) continue;
+
+      const names = pair.details?.names ?? [];
+      const job = pair.details?.job ?? '';
+      const channel = pair.details?.channel ?? '';
+      const activePart = pair.parts.find(
+        (part) => part.id === pair.scope.option,
+      );
+      const activeModel = activePart?.model ?? null;
+      const name =
+        customName117(pair.scope.option, names) ??
+        bouquetName117(activeModel, ctx.data.bouquets) ??
+        FALLBACK_NAME_117;
+
+      const date = localDate117(created);
+      const optionNames: string[] = [name];
+      for (const item of names) optionNames.push(item.name);
+      for (const part of pair.parts) {
+        const optionName =
+          optionName117(part.id, part.model, names, ctx.data.bouquets) ??
+          FALLBACK_NAME_117;
+        optionNames.push(optionName);
+      }
+
+      const priceText = mxn117(price);
+      const title = `${job || name} · ${priceText}`;
+      const detail = job ? `Sin cliente · ${name}` : 'Sin cliente';
+      const search = buildSearch117(
+        name,
+        optionNames,
+        job,
+        channel,
+        date,
+        today,
+      );
+
+      entries.push({
+        row: {
+          id,
+          title,
+          detail,
+          when: date.when,
+          search,
+          day: date.day,
+        },
+        time: created.getTime(),
+      });
+    }
+
+    entries.sort((a, b) => b.time - a.time);
+    return entries.map((entry) => entry.row);
+  } catch {
+    return null;
+  }
+}

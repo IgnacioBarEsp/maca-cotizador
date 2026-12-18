@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "resume-workspace-drafts-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se enlaza Mis cotizaciones al escritor de propuestas existente en el laboratorio, sin cambiar el almacenamiento ni activar la ruta."
+}
