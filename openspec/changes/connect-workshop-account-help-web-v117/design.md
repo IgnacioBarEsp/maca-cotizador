@@ -40,12 +40,37 @@ Cambio de cuenta y salida: al cerrar sesión, cambiar o borrar la cuenta, la pan
 
 | Pieza v1.17 | Lo que se reutiliza o se agrega | Regla |
 | --- | --- | --- |
-| Sección «Volver a ver»: «Recorrer el taller» (Las cuatro pestañas, paso a paso), «Bienvenida» y «Cómo sale el precio» | `replayWelcome` para la bienvenida; los recorridos de P-39 para el precio; un recorrido de las cuatro pestañas | Cada uno vuelve al punto de partida con su «Volver» y no cambia datos del taller. |
+| Sección «Volver a ver»: «Recorrer el taller» (Las cuatro pestañas, paso a paso), «Bienvenida» y «Cómo sale el precio» | `replayWelcome` para la bienvenida; dos ventanas nuevas para el recorrido y el precio (abajo) | Cada uno vuelve al punto de partida y no cambia datos del taller. |
 | Ocho temas desplegables, el primero abierto: «Del ramo a la entrega», «Mi página», «Dónde está cada cosa», «Por qué cambia la pantalla», «Precios de referencia», «Lectura y controles», «Supuestos de operación» y «Primera visita y regreso» | Textos de v1.17 | En «Primera visita y regreso» se quita la mención a «Simular envío». En «Supuestos de operación» los valores (anticipo, anticipación, turnos, plazos) salen de las reglas reales del taller en `setting`, no de números fijos. Los textos completos se piden al orquestador al programar. |
 | «Lo que guardas», el aviso de sin internet y «Revisar que todo guarde bien» | `HelpScreen` | Igual que hoy. |
 | Solo sin cuenta: details «Pruebas sin cuenta» con «Vaciar el espacio sin cuenta» | Borrado del espacio local sin cuenta | Pide confirmar con el conteo de lo que se borra (patrón de P-40) porque no se deshace. Solo sin cuenta; nunca toca datos de una cuenta. |
 | Botón «Empezar a cotizar» y enlace «Preferencias» al final | Navegación de v1.17 a Cotizar y destino de Preferencias (#548) | Mientras #548 no conecte Preferencias, el enlace abre el aviso de pendiente de hoy. |
 | Versión | `app.json` | La línea «Versión X · Web» lee `expo.version` de `app.json` en lugar del texto fijo; `appVersion.test.ts` sigue comparando con `package.json`. Con #551 dice 0.6.3. |
+
+### Volver a ver
+
+**Bienvenida.** `replayWelcome` ya decide qué entrada se abre: en la web v1.17 (`entryPolicy117` con el taller de la entrada) `Root` muestra `ConnectedEntry117`, es decir `Entry117` y `Welcome117`, con «Volver al taller», que cierra con `finishWelcome` y la misma sesión; en la app nativa y fuera de v1.17 abre `FirstRunWelcome` con «Volver a la app». No se agrega otra bienvenida.
+
+**Recorrer el taller.** Ventana modal nueva de 4 pasos sobre la barra de pestañas de `ConnectedQuote117`, en orden Cotizar, Agenda, Clientes y Más. Cada paso cambia a su pestaña sin desmontar las demás, así lo que se escribía en una pestaña no se pierde.
+
+| Paso | Título | Texto v1.17 |
+| --- | --- | --- |
+| 1 | Cotizar | «Elige un ramo o empieza desde cero. En Más puedes añadir tus insumos.» |
+| 2 | Agenda | «Busca por folio, encargo, fecha o cliente. Abre un pedido para cobrar o entregar.» |
+| 3 | Clientes | «Busca por nombre o teléfono. Desde la ficha puedes cotizar.» |
+| 4 | Más | «Abre Compras para ver qué falta en el taller. Aquí también encuentras Mi página y Ayuda.» |
+
+Arriba, texto pequeño «Recorrido · N de 4»; luego el título y el texto. Botones: «Atrás» en todos salvo el primero, «Omitir» en todos salvo el último, y el principal «Siguiente · <pestaña siguiente>» o «Terminar» en el último. Al abrir, el foco va al título; el foco queda dentro de la ventana mientras está abierta. «Terminar», «Omitir» y Escape cierran y vuelven a Más con Ayuda y recorrido abierta y el foco en «Recorrer el taller»; como el paso 4 ya es Más, terminar no salta de pestaña.
+
+El paso 3 de v1.17 termina en «y ver su jardín de Club Florece.». Mientras Club Florece (#566, SDD #567) no esté fusionado, esa frase se quita y se anota en `descartadas.md`; vuelve cuando Club conecte la ficha.
+
+**Cómo sale el precio.** Ventana modal nueva con un ramo del catálogo del taller cuyo costo no tiene nada por revisar (ningún insumo con «Costo por revisar»). Muestra la foto del ramo, su nombre y «Costo $X». Debajo, cada precio de referencia guardado en las reglas del taller (`setting.factors`, no los que se editan en Reglas y precios) con su nombre, su monto y la línea «Ganas $Y» o, si el precio queda debajo del costo, «Pierdes $Y». El cálculo es el mismo de Cotizar: costo vigente por el multiplicador de cada precio.
+
+- «Otro ramo» pasa al siguiente de los primeros cinco ramos del catálogo con costo revisado, en el orden del catálogo, y del quinto vuelve al primero. Con un solo ramo así no aparece.
+- Si ningún ramo tiene costo revisado, la ventana dice «Revisa primero los insumos de tus ramos.» y no muestra montos.
+- «Entendido» y Escape cierran y devuelven el foco a la fila que la abrió. Nada se guarda en el catálogo ni en las reglas.
+- En Cotizar, la fila «Cómo sale el precio · Un ejemplo con tus ramos» abre la misma ventana y se muestra solo mientras no se haya cerrado con «Entendido» en este teléfono. La marca es propia de esta ventana, vive en el teléfono como la de bienvenida y es distinta de `tutorialPrecios` de P-39: cerrar con «Entendido» desde la fila o desde Ayuda la pone; cerrar con Escape no.
+- Sin cuenta funciona igual con el catálogo de este teléfono. Una sesión revocada cierra la ventana sin mostrar montos.
 
 Se descartan, con nota en `descartadas.md`: la fila «Probar avisos y errores · Sin cambiar datos del taller» (simulador de la demo, como «Probar movimientos y sonidos»), los temas «Para probar un error» y «Alcance de la demo», y las simulaciones de «Pruebas sin cuenta».
 

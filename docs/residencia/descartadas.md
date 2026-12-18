@@ -220,6 +220,8 @@ Mi cuenta de v1.17 no trae «Cambiar contraseña» ni «Borrar mi cuenta». La a
 
 En Ayuda y recorrido se descartan la fila «Probar avisos y errores · Sin cambiar datos del taller», porque es un simulador de la demo como «Probar movimientos y sonidos», los temas «Para probar un error» y «Alcance de la demo», la mención a «Simular envío» en «Primera visita y regreso» y las simulaciones de «Pruebas sin cuenta», que conserva solo «Vaciar el espacio sin cuenta». «Supuestos de operación» muestra las reglas reales del taller en lugar de valores fijos.
 
+En «Recorrer el taller», el paso de Clientes de v1.17 termina en «y ver su jardín de Club Florece.». Club Florece (#566, SDD #567) aún no está fusionado, así que el paso dice solo «Busca por nombre o teléfono. Desde la ficha puedes cotizar.». La frase vuelve cuando Club conecte la ficha de la clienta.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

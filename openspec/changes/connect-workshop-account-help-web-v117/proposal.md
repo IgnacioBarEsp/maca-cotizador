@@ -7,6 +7,7 @@ Más enumera Mi cuenta y Ayuda y recorrido sin destino conectado en la web v1.17
 - Abrir Mi cuenta desde Más y desde el ícono de cuenta de la cabecera con el bloque de v1.17. Sin cuenta: «Sin cuenta», «Iniciar sesión» y «Crear cuenta», con la recuperación de #520 y la ventana de P-40 y P-43. Con cuenta: retrato, nombre, rol, correo y «Sobre mí», «Editar perfil», «Mis permisos» para colaboradoras, «Cambiar de cuenta» y «Cerrar sesión», y después «Cambiar contraseña» y «Borrar mi cuenta» con los textos autorizados.
 - Guardar el perfil propio en el servidor: nombre de hasta 36, «Sobre mí» de hasta 140 y foto 240 × 240 JPEG de hasta 30 KB, solo de la propia cuenta. Una cuenta sin acceso (#557) puede borrarse antes de los 90 días.
 - Abrir Ayuda y recorrido con «Volver a ver», los temas de ayuda de v1.17 sin los simuladores de la demo, «Supuestos de operación» con las reglas reales, lo de `HelpScreen` y la versión leída de `app.json` (0.6.3 con #551). Las diferencias con v1.17 se anotan en `descartadas.md`.
+- En «Volver a ver», «Bienvenida» reabre la entrada que ya usa el despliegue (en la web v1.17, `ConnectedEntry117` con «Volver al taller»). «Recorrer el taller» es una ventana de 4 pasos que cambia de pestaña (Cotizar, Agenda, Clientes y Más) con los textos de v1.17. «Cómo sale el precio» es una ventana con un ramo real del catálogo sin costo por revisar, su costo y lo que se gana o pierde con cada precio de referencia; su fila en Cotizar se muestra hasta cerrarla con «Entendido».
 
 ## Capabilities
 

@@ -114,3 +114,65 @@ Ayuda y recorrido SHALL offer the v1.17 replays, the help topics without the dem
 
 - **WHEN** the florist opens Ayuda y recorrido on the web
 - **THEN** the screen shows the version of app.json and the platform, and that version matches package.json
+
+### Requirement: Walk through the workshop tabs
+
+Recorrer el taller SHALL open a modal dialog that walks through the four tabs in the order Cotizar, Agenda, Clientes and Más, SHALL switch the app to the tab of each step, and SHALL change no workshop data.
+
+#### Scenario: Read a step
+
+- **WHEN** the florist chooses Recorrer el taller under Volver a ver
+- **THEN** a modal dialog opens on step 1 with the small text Recorrido · 1 de 4, the title Cotizar and the text Elige un ramo o empieza desde cero. En Más puedes añadir tus insumos., the app shows Cotizar behind it, and the focus moves to the title
+
+#### Scenario: Step texts
+
+- **WHEN** the florist reaches steps 2, 3 and 4
+- **THEN** step 2 is Agenda with Busca por folio, encargo, fecha o cliente. Abre un pedido para cobrar o entregar., step 3 is Clientes with Busca por nombre o teléfono. Desde la ficha puedes cotizar., step 4 is Más with Abre Compras para ver qué falta en el taller. Aquí también encuentras Mi página y Ayuda., and each step shows Recorrido · N de 4 with its own number
+
+#### Scenario: Move between steps
+
+- **WHEN** a step is shown
+- **THEN** the main button says Siguiente · followed by the next tab, and Terminar on the last step; Atrás appears on every step but the first; Omitir appears on every step but the last; and Siguiente and Atrás switch the app to the tab of the step they open
+
+#### Scenario: Leave the walkthrough
+
+- **WHEN** the florist chooses Terminar or Omitir, or presses Escape on any step
+- **THEN** the dialog closes, the app returns to Más with Ayuda y recorrido open and the focus on Recorrer el taller, no workshop data changes, and nothing she was writing in a tab is discarded
+
+### Requirement: Show how the price comes out
+
+Cómo sale el precio SHALL open a modal with a bouquet from the workshop catalog whose cost has nothing pending review, its cost and each saved reference price with what she gains or loses, and SHALL change no workshop data.
+
+#### Scenario: Read the example
+
+- **WHEN** the florist opens Cómo sale el precio and the catalog has a bouquet whose cost has nothing pending review
+- **THEN** the modal shows that bouquet's photo, its name and Costo $X, and under it every reference price saved in the workshop rules with its name, its amount and the line Ganas $Y, or Pierdes $Y when that price is below the cost
+
+#### Scenario: Another bouquet
+
+- **WHEN** the florist chooses Otro ramo
+- **THEN** the example moves to the next of the first five bouquets of the catalog with a reviewed cost and after the fifth returns to the first; with a single such bouquet Otro ramo is not shown
+
+#### Scenario: No reviewed cost
+
+- **WHEN** no bouquet of the catalog has a cost with nothing pending review
+- **THEN** the modal says Revisa primero los insumos de tus ramos. and shows no amount
+
+#### Scenario: Close the example
+
+- **WHEN** the florist chooses Entendido or presses Escape
+- **THEN** the modal closes, the focus returns to the row that opened it, and no bouquet, cost or rule changes
+
+#### Scenario: The row in Cotizar
+
+- **WHEN** the florist opens Cotizar on a phone where she has not yet closed Cómo sale el precio with Entendido
+- **THEN** Cotizar shows the row Cómo sale el precio · Un ejemplo con tus ramos, which opens the same modal; after Entendido, from that row or from Ayuda y recorrido, the row is no longer shown on that phone
+
+### Requirement: Replay the welcome with the existing entry
+
+Bienvenida under Volver a ver SHALL reopen the welcome that the deployment already uses: the v1.17 entry on the web workshop and the first-run welcome elsewhere, with a way back and without signing out.
+
+#### Scenario: Replay the welcome on the web
+
+- **WHEN** a signed-in florist, or a person without an account where entry without an account is allowed, chooses Bienvenida on the web v1.17 workshop
+- **THEN** the v1.17 entry opens with Volver al taller, which returns to the app with the same session, and no workshop data changes
