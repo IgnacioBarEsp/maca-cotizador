@@ -23,6 +23,11 @@ import { saveMaterial117 } from '../catalog/materials117';
 import { More117 } from '../ui/More117';
 import { loadSheet117, saveSheet117, applySheet117, undoSheet117 } from '../catalog/sheetService117';
 import { Materials117 } from '../ui/Materials117';
+import { Bouquets117, SaveBouquet117 } from '../ui/Bouquets117';
+import type { BouquetPort117 } from '../catalog/bouquetTypes117';
+import type { Part117 } from '../../../shared/src/domain/quote-options117';
+import { saveBouquet117, favorite117 } from '../catalog/bouquets117';
+import { useBouquetPhotos117 } from './useBouquetPhotos117';
 
 type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
@@ -49,14 +54,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
+  const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
+  const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
+  const leaveRef = useRef<(() => void) | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
   const allowedRef = useRef(false);
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
   const { session } = api;
   const photos = useMemo(() => session ? privatePhotos117(session.store, session.images) : undefined, [session]);
+  const bouquetPhotos = useBouquetPhotos117(photos, api.catalog?.models, api.phase === 'lista' && !api.viewStale);
   const port = useMemo<Port117 | null>(() => session ? {
     deps: {
       store: session.store, engine: session.engine, author: session.author,
@@ -90,10 +100,25 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setPreset(null);
     setTools(null);
     setListOnOpen(false);
+    setStartRecipe(undefined);
+    setSavePart(null);
+    setSavedNotice(null);
   }, [api.session, session?.dataScope, api.phase]);
 
   useEffect(() => {
-    if (editing) setPreset(null);
+    if (!savedNotice) return;
+    const timer = setTimeout(() => setSavedNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [savedNotice]);
+
+  useEffect(() => {
+    if (editing) {
+      setPreset(null);
+      setStartRecipe(undefined);
+    } else {
+      setSavePart(null);
+      setSavedNotice(null);
+    }
   }, [editing]);
   if (ctx === undefined) return <Loading label="Cargando catálogo…" />;
   if (ctx === null) return (
@@ -114,7 +139,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       </Pressable>
     </View>
   );
-  if (!session || !port) return null;
+  if (!session || !port || !photos) return null;
 
   const home = (): void => {
     setAgenda(null);
@@ -141,7 +166,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -193,6 +218,36 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
   const canEdit = !session.linkedCode || (account !== null && can(account, 'catalogo'));
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
+  const bouquetPort: BouquetPort117 = {
+    models: api.catalog?.models ?? [],
+    items: api.catalog?.materials ?? [],
+    data: { ...ctx.data, photos: bouquetPhotos },
+    photos,
+    canEdit,
+    leaveRef,
+    newId: Crypto.randomUUID,
+    save: async (base, input) => {
+      if (!canEdit || !allowedRef.current || !isCurrent()) throw new Error('No autorizado');
+      const prepared = photos.prepare(input.photoKey ? [input.photoKey] : []);
+      let quoteUsesSize = false;
+      const id = await mutateOrders(async deps => {
+        try {
+          return await saveBouquet117(deps, () => isCurrent() && allowedRef.current, base, input, prepared);
+        } catch (error) {
+          if (error instanceof Error && error.message === 'Hay una cotización que usa este tamaño. Consérvalo en el ramo.') quoteUsesSize = true;
+          return null;
+        }
+      });
+      if (id === null && quoteUsesSize) throw new Error('Hay una cotización que usa este tamaño. Consérvalo en el ramo.');
+      if (id === null) throw new Error('No se pudo guardar');
+      return id;
+    },
+    favorite: async base => {
+      if (!canEdit || !allowedRef.current || !isCurrent()) throw new Error('No autorizado');
+      const ok = await mutateOrders(async deps => { await favorite117(deps, () => isCurrent() && allowedRef.current, base); return true; });
+      if (ok === null) throw new Error('No se pudo marcar');
+    },
+  };
   const receivers = account === null
     ? [recorder]
     : Array.from(new Set([
@@ -233,6 +288,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           alerts={0}
           late={0}
           onOpen={target => {
+            if (tools.page === 'catalog' && leaveRef.current) {
+              leaveRef.current();
+              return;
+            }
             if (target === 'home') home();
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
@@ -255,11 +314,20 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               onOpen={target => {
                 if (target === 'stock') openTools('stock');
+                else if (target === 'catalog') openTools('catalog');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
                 } else setNotice(true);
               }}
+            />
+          ) : tools.page === 'catalog' ? (
+            <Bouquets117
+              port={bouquetPort}
+              back={() => openTools('more')}
+              quote={model => { setStartRecipe(model); home(); }}
+              pending={() => { home(); setListOnOpen(true); }}
+              stock={() => openTools('stock')}
             />
           ) : (
             <Materials117
@@ -346,6 +414,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       ) : (
         <QuoteDesk117
           port={port} ctx={ctx} photos={photos} initialList={listOnOpen}
+          startRecipe={startRecipe} homePhotos={bouquetPhotos}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda),
             ...(people !== null ? { people } : {}),
@@ -371,13 +440,26 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openClients();
               } else setNotice(true);
-            } else if (h.input.kind === 'home') {
+          } else if (h.input.kind === 'editor' && h.input.event.kind === 'newModel') {
+            if (!canEdit || !allowedRef.current || !isCurrent() || api.phase !== 'lista' || api.viewStale) { setNotice(true); return; }
+            const pair = h.state.binding?.pair;
+            const scope = pair?.scope.option;
+            const part = pair?.parts.find(p => p.id === scope);
+            if (part) setSavePart({ ctx, part, savedName117: h.savedName117, initialName: h.state.names?.get(part.id) ?? api.catalog?.models.find(m => m.id === part.model)?.name });
+            else setNotice(true);
+          } else if (h.input.kind === 'home') {
               if (h.input.action.kind === 'agenda') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openAgenda();
               } else if (h.input.action.kind === 'supply') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openTools('stock');
+              } else if (h.input.action.kind === 'favorite') {
+                if (canEdit && allowedRef.current && isCurrent() && api.phase === 'lista' && !api.viewStale) {
+                  const id = h.input.action.id;
+                  const live = api.catalog?.models.find(m => m.id === id);
+                  if (live) void bouquetPort.favorite(live).catch(() => setNotice(true));
+                } else setNotice(true);
               } else if (h.input.action.kind === 'sync' && session.linkedCode) {
                 void (async () => { try { await api.sync(); } catch {} })();
               } else setNotice(true);
@@ -385,6 +467,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           }}
         />
       )}
+      {savePart !== null && savePart.ctx === ctx && canEdit && allowedRef.current && isCurrent() && api.phase === 'lista' && !api.viewStale ? (
+        <SaveBouquet117
+          port={bouquetPort}
+          part={savePart.part}
+          initialName={savePart.initialName}
+          close={() => setSavePart(null)}
+          done={(id, name) => {
+            savePart.savedName117?.(name);
+            setSavePart(null);
+            setSavedNotice('Nueva receta guardada en Ramos');
+          }}
+        />
+      ) : null}
+      {savedNotice ? (
+        <Text style={{ padding: 8, textAlign: 'center', color: '#166534', backgroundColor: '#DCFCE7' }}>{savedNotice}</Text>
+      ) : null}
       {api.viewStale && api.phase === 'lista' ? (
         <Pressable accessibilityRole="button" accessibilityLabel="No se pudo actualizar. Reintentar"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, minHeight: 48, backgroundColor: '#153253', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}

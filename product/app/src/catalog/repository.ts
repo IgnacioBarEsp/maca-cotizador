@@ -134,6 +134,7 @@ function toModel(record: LocalRecord): ModelRecord {
     variants: list<Variant>(f.variants),
     sizeName: optionalStr(f.sizeName),
     active: f.active !== false,
+    ...(f.favorite117 === true ? { favorite: true } : {}),
     createdBy: str(f.createdBy),
     createdAt: str(f.createdAt),
   };
@@ -258,8 +259,8 @@ export function modelInputOf(model: ModelRecord): ModelInput {
   return { name: model.name, description: model.description ?? '', photoKey: model.photoKey, recipe: model.recipe, variants: model.variants, sizeName: model.sizeName ?? null, active: model.active };
 }
 
-export function modelFields(input: ModelInput): Fields {
-  const recipe = input.recipe.map((line) => {
+function canonicalRecipe(lines: RecipeLine[]) {
+  return lines.map((line) => {
     const note = line.note?.trim();
     return {
       materialId: line.materialId,
@@ -271,12 +272,29 @@ export function modelFields(input: ModelInput): Fields {
       ...(note ? { note } : {}),
     };
   });
+}
+
+function allRecipeLines(recipes: { recipe: RecipeLine[]; variants: Variant[] }): RecipeLine[] {
+  const lines = [...recipes.recipe];
+  for (const variant of recipes.variants) {
+    if (variant.recipe117) lines.push(...variant.recipe117);
+  }
+  return lines;
+}
+
+export function modelFields(input: ModelInput): Fields {
+  const recipe = canonicalRecipe(input.recipe);
   return {
     name: input.name.trim(),
     description: input.description.trim() || null,
     photoKey: input.photoKey ?? null,
     recipe: JSON.stringify(recipe),
-    variants: JSON.stringify(input.variants.map((variant) => ({ id: variant.id, label: variant.label.trim(), multiplier: variant.multiplier }))),
+    variants: JSON.stringify(input.variants.map((variant) => ({
+      id: variant.id,
+      label: variant.label.trim(),
+      multiplier: variant.multiplier,
+      ...(variant.recipe117 !== undefined ? { recipe117: canonicalRecipe(variant.recipe117) } : {}),
+    }))),
     sizeName: input.sizeName?.trim() || null,
     active: input.active,
   };
@@ -327,7 +345,7 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
   if (!edit) return impact;
   const before = toMaterial({ id, fields: edit.before });
   const after = toMaterial({ id, fields: edit.after });
-  const bouquets = catalog.models.filter((model) => model.recipe.some((line) => line.materialId === id));
+  const bouquets = catalog.models.filter((model) => allRecipeLines(model).some((line) => line.materialId === id));
   if (before.active && !after.active) impact.needsReview = bouquets.length;
 
   const ruleChanged =
@@ -360,7 +378,7 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
   });
 
   for (const model of bouquets) {
-    if (model.recipe.some((line) => !pricedBefore.has(line.materialId))) continue;
+    if (allRecipeLines(model).some((line) => !pricedBefore.has(line.materialId))) continue;
     if (regularChanged && changesPrice(model, false)) impact.priceChanges += 1;
     // Count a bouquet once if its regular and seasonal prices both change.
     else if (seasonalChanged && changesPrice(model, true)) impact.seasonalPriceChanges += 1;
@@ -393,12 +411,24 @@ export async function saveModel(deps: CatalogDeps, id: string | null, input: Mod
     materialById.set(material.id, material);
   }
   const previousModel = id === null ? undefined : models.find((model) => model.id === id);
+  for (const variant of previousModel?.variants ?? []) {
+    if (variant.recipe117 === undefined) continue;
+    const next = input.variants.find((candidate) => candidate.id === variant.id);
+    if (!next || next.recipe117 === undefined) {
+      throw new ValidationError('bad_fields:variants', 'La receta de la variante no se puede quitar aquí.');
+    }
+  }
+  for (const variant of input.variants) {
+    if (variant.recipe117 !== undefined && variant.multiplier !== '1') {
+      throw new ValidationError('bad_fields:variants', 'Revisa la receta de este tamaño.');
+    }
+  }
   const remainingInactiveLines = new Map<string, number>();
-  for (const line of previousModel?.recipe ?? []) {
+  for (const line of previousModel ? allRecipeLines(previousModel) : []) {
     const key = JSON.stringify([line.materialId, line.presentationId ?? null, line.colorId ?? null]);
     remainingInactiveLines.set(key, (remainingInactiveLines.get(key) ?? 0) + 1);
   }
-  for (const line of input.recipe) {
+  for (const line of allRecipeLines(input)) {
     if (!materialById.has(line.materialId) || line.alternatives.some((alternative) => !materialById.has(alternative))) {
       throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
     }

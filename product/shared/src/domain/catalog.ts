@@ -47,6 +47,7 @@ export interface Variant {
   id: string;
   label: string;
   multiplier: string;
+  recipe117?: RecipeLine[];
 }
 
 export interface Model {
@@ -57,6 +58,7 @@ export interface Model {
   /** Name of the recipe's own size (#359); without it the recipe is «Normal». */
   sizeName?: string | null;
   active: boolean;
+  favorite?: boolean;
 }
 
 /** Lowercase without accents, collapsed spaces: "Eucalipto  Baby" and "eucalipto baby" match. */
@@ -86,7 +88,8 @@ export function duplicateNames<T extends { id: string; name: string; active: boo
 /** Models that use a material in a line or as an alternative: such a material can only be deactivated. */
 export function modelsUsingMaterial(models: Model[], materialId: string): Model[] {
   return models.filter((model) =>
-    model.recipe.some((line) => line.materialId === materialId || line.alternatives.includes(materialId)));
+    model.recipe.some((line) => line.materialId === materialId || line.alternatives.includes(materialId))
+    || model.variants.some((variant) => variant.recipe117?.some((line) => line.materialId === materialId || line.alternatives.includes(materialId))));
 }
 
 /** "2.5000000" → "2.5", "10.0000000" → "10". */
@@ -108,8 +111,9 @@ export class MissingMaterialError extends Error {
 export function recipeLines(model: Model, materials: Map<string, Material>, variantId?: string | null, useSeasonPrices = false): MaterialLine[] {
   const variant = variantId ? model.variants.find((entry) => entry.id === variantId) : undefined;
   if (variantId && !variant) throw new RangeError(`Variante inexistente: ${variantId}`);
-  const multiplier = variant ? Rational.fromDecimal(variant.multiplier) : Rational.of(1);
-  return model.recipe.map((line) => {
+  const explicitRecipe = variant?.recipe117;
+  const multiplier = explicitRecipe ? Rational.of(1) : variant ? Rational.fromDecimal(variant.multiplier) : Rational.of(1);
+  return (explicitRecipe ?? model.recipe).map((line) => {
     const material = materials.get(line.materialId);
     if (!material) throw new MissingMaterialError(line.materialId);
     const presentation = line.presentationId

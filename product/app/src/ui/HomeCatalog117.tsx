@@ -20,10 +20,12 @@ export function HomeCatalog117({
   look,
   data,
   onOpen,
+  admin = false,
 }: {
   look: HomeLook117;
   data: HomeData117;
   onOpen: HomeOpen117;
+  admin?: boolean;
 }) {
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState<Filter117>({ kind: 'all' });
@@ -197,7 +199,7 @@ export function HomeCatalog117({
             },
           ]}
         >
-          Ramos del catálogo
+          {admin ? 'Tus recetas' : 'Ramos del catálogo'}
         </Text>
 
         <View
