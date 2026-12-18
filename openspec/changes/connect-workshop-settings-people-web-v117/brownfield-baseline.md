@@ -1,0 +1,7 @@
+# Base de trabajo
+
+Más enumera «Ajustes del taller · Existencias y seguimiento de pedidos» y «Personas del taller · Acceso y permisos» en la web v1.17, pero los dos caen en el aviso de pendiente y el contador de solicitudes de Personas está fijo en 0. Personas ya se oculta a quien no es administradora.
+
+El modo de descuento de existencias («Al entregar», «Al marcar listo», «Manual») vive en el campo `shelf117` del registro `setting` como lista con vigencia, y Compras lo cambia con su versión para no sobrescribir a otro equipo. Las cuentas del taller viven en el servidor: `GET /api/v1/accounts` y `POST /api/v1/accounts/:uid` con `aprobar`, `rechazar`, `cambiar` y `quitar`, solo para administradoras, protegen a la última administradora y olvidan una solicitud rechazada. La app nativa ya tiene la pantalla Personas del taller (P-22, P-35).
+
+[moreMenu117.ts](../../../product/app/src/ui/moreMenu117.ts), [ConnectedQuote117.tsx](../../../product/app/src/shell/ConnectedQuote117.tsx), [Purchases117.web.tsx](../../../product/app/src/ui/Purchases117.web.tsx), [shelfStore117.ts](../../../product/app/src/order/shelfStore117.ts), [shelf117.ts](../../../product/shared/src/domain/shelf117.ts), [PeopleSection.tsx](../../../product/app/src/ui/PeopleSection.tsx), [accountCopy.ts](../../../product/app/src/ui/accountCopy.ts), [accounts.ts](../../../product/shared/src/domain/accounts.ts), [accounts.ts del servidor](../../../product/server/src/accounts.ts).
