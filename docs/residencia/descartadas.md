@@ -100,7 +100,7 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 
 ## Motivo de ajuste opcional · #494
 
-- Se descarta el bloqueo temporal de #482, #488, #490 y #492. Coinciden v1.17, D-013 y D-044. La florista puede anotar el motivo o dejarlo vacío incluso en descuentos y promociones.
+- En #494 se retiró el bloqueo temporal de #482, #488, #490 y #492. El recálculo y el guardado aceptan un motivo vacío. La interpretación de #494 para el gesto explícito y la revisión se corrigió en #514 más abajo.
 - Se conserva el aviso de costo, también cuando una fracción queda oculta por el redondeo. El motivo escrito sigue en la opción privada. La versión para compartir lo excluye.
 
 ## Origen del catálogo · #496
@@ -137,6 +137,12 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 
 - El gesto Guardar y salir de P-97 confirma la escritura local antes de salir. Si falla, mantiene abierto el editor. El HTML conserva los cambios en memoria en la pestaña y permite ir a la lista incluso al fallar. La aplicación evita presentar un borrador no escrito como recuperable.
 - En este tramo solo se proyectan propuestas privadas completas. Los borradores incompletos, el autoguardado, la actualización de precios, la identificación del cliente, los folios, las fotos y los estados posteriores siguen pendientes. No se simulan esas filas ni se activa la ruta en producción.
+
+### Corrección de la lectura del motivo · #514
+
+- El contraste de #494 fue incompleto. El precio escrito a mano admite dejar vacío «Motivo del ajuste (opcional)». La hoja «Aplicar descuento» del HTML v1.17 sí exige un motivo y una cantidad positiva menor que el precio actual. Una promoción vigente calcula desde el precio normal y anota su nombre.
+- Se conserva el motivo opcional del contrato de almacenamiento para leer borradores anteriores. La comprobación adicional corresponde al gesto explícito y a la revisión de las opciones rebajadas antes de compartir. El motivo queda privado. No se extiende al precio libre ni a excepciones de pago.
+- El contrato anterior de promociones y las decisiones D-013 y D-044 no distinguen todos estos gestos. Ignacio fijó el HTML v1.17 como única referencia. Se aplaza cualquier variante que exija el motivo de un precio libre o permita aplicar un descuento explícito sin él.
 
 ## Decisión posterior
 
