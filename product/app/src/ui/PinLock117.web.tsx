@@ -33,8 +33,8 @@ export function reopenLockDialog117(dialog: HTMLDialogElement | null, alive: boo
   }
 }
 
-/** Abre un <dialog> modal y lo cierra al desmontar; devuelve el foco a donde estaba si se puede. */
-function useModalDialog() {
+/** Abre un <dialog> modal y lo cierra al desmontar; devuelve el foco a donde estaba si se pide. */
+function useModalDialog(restoreFocus = true) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   useEffect(() => {
@@ -61,6 +61,7 @@ function useModalDialog() {
       } catch {
         // Ya estaba cerrado.
       }
+      if (!restoreFocus) return;
       try {
         const previous = previousFocus.current as HTMLElement | null;
         if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
@@ -68,7 +69,7 @@ function useModalDialog() {
         // El foco anterior pudo desaparecer.
       }
     };
-  }, []);
+  }, [restoreFocus]);
   return dialogRef;
 }
 
@@ -205,7 +206,7 @@ export function PinLock117(props: { name?: string; onUnlock(): void; onForgot():
       mountedRef.current = false;
     };
   }, []);
-  const dialogRef = useModalDialog();
+  const dialogRef = useModalDialog(false);
   const keypadRef = useRef<HTMLDivElement | null>(null);
   const waiting = waitMs > 0;
 

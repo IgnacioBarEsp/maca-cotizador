@@ -41,7 +41,7 @@ import { saveBouquet117, favorite117 } from '../catalog/bouquets117';
 import { useBouquetPhotos117 } from './useBouquetPhotos117';
 import { Preferences117 } from '../ui/Preferences117.web';
 import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
-import { applyShellInert117, hasPin117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
+import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
 
@@ -70,10 +70,30 @@ function writeLastPinActivity(value: number): void {
 
 function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode }) {
   const ref = useRef<View>(null);
+  const savedFocus = useRef<Element | null>(null);
+  const wasInert = useRef(false);
   useLayoutEffect(() => {
     const node = ref.current as unknown as HTMLElement | null;
     if (!node) return;
-    applyShellInert117(node, inert);
+    if (inert) {
+      let active: Element | null = null;
+      try {
+        active = typeof document !== 'undefined' ? document.activeElement : null;
+      } catch {
+        active = null;
+      }
+      savedFocus.current = saveShellFocus117(node, active) as Element | null;
+      applyShellInert117(node, true);
+      wasInert.current = true;
+    } else {
+      applyShellInert117(node, false);
+      if (wasInert.current) {
+        wasInert.current = false;
+        const saved = savedFocus.current;
+        savedFocus.current = null;
+        restoreShellFocus117(node, saved);
+      }
+    }
     return () => {
       applyShellInert117(node, false);
     };

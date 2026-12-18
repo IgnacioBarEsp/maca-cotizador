@@ -71,7 +71,7 @@ export function Preferences117(props: { onBack(): void; onGuide(): void; onLockN
             </svg>
             Volver
           </button>
-          <h1>Preferencias</h1>
+          <h1 data-testid="prefs-title">Preferencias</h1>
         </header>
 
         <section className="panel stack">
@@ -93,7 +93,7 @@ export function Preferences117(props: { onBack(): void; onGuide(): void; onLockN
           <label className="spread toggle">
             <span className="toggleCopy">
               <span>Sonidos de florería</span>
-              <small>Pestañas, ramos, pagos y entregas. El volumen depende de tu equipo.</small>
+              <small data-testid="prefs-fine">Pestañas, ramos, pagos y entregas. El volumen depende de tu equipo.</small>
             </span>
             <input
               type="checkbox"

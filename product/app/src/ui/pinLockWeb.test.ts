@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { applyShellInert117 } from './pinLock117';
+import { applyShellInert117, restoreShellFocus117, saveShellFocus117 } from './pinLock117';
 import { PinCreate117, PinForgot117, PinLock117, reopenLockDialog117 } from './PinLock117.web';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
@@ -94,8 +94,61 @@ describe('diálogos modales de PIN (#548)', () => {
     expect(quote).toContain('<ShellSurface inert={pinLocked}>');
   });
 
-  it('al desbloquear, ShellSurface quita inert en useLayoutEffect antes de que el diálogo devuelva el foco', () => {
+  it('al desbloquear, ShellSurface quita inert y devuelve el foco; el diálogo de bloqueo no lo devuelve', () => {
     const quote = source('../shell/ConnectedQuote117.tsx');
-    expect(quote).toMatch(/function ShellSurface[\s\S]*?useLayoutEffect\(\(\) => \{\s*const node[\s\S]*?applyShellInert117\(node, inert\);[\s\S]*?applyShellInert117\(node, false\);[\s\S]*?\}, \[inert\]\);/);
+    const pin = source('PinLock117.web.tsx');
+    expect(quote).toMatch(/function ShellSurface[\s\S]*?saveShellFocus117\(node, active\)[\s\S]*?applyShellInert117\(node, true\)/);
+    expect(quote).toMatch(/function ShellSurface[\s\S]*?applyShellInert117\(node, false\)[\s\S]*?restoreShellFocus117\(node, saved\)/);
+    expect(pin).toMatch(/function PinLock117[\s\S]*?useModalDialog\(false\)/);
+    expect(pin).toContain('if (!restoreFocus) return;');
+  });
+
+  it('con una limpieza adversa posterior, el foco termina en el elemento guardado', () => {
+    type FakeFocus = {
+      id: string;
+      isConnected: boolean;
+      getAttribute(name: string): string | null;
+      setAttribute(name: string, value: string): void;
+      removeAttribute(name: string): void;
+      focus(): void;
+    };
+    let active: FakeFocus | null = null;
+    const make = (id: string): FakeFocus => {
+      const attrs = new Map<string, string>();
+      const el: FakeFocus = {
+        id,
+        isConnected: true,
+        getAttribute: (name) => (attrs.has(name) ? attrs.get(name) ?? null : null),
+        setAttribute: (name, value) => { attrs.set(name, value); },
+        removeAttribute: (name) => { attrs.delete(name); },
+        focus: () => { active = el; },
+      };
+      return el;
+    };
+    const saved = make('prefs-pin');
+    const title = make('prefs-title');
+    const shell = {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      contains: (node: unknown) => node === saved || node === title,
+      querySelector: () => title,
+    };
+    active = saved;
+    expect(saveShellFocus117(shell, active)).toBe(saved);
+
+    const frames: Array<() => void> = [];
+    restoreShellFocus117(shell, saved, (callback) => { frames.push(callback); });
+    expect(active).toBe(saved);
+    // La limpieza tardía del diálogo mueve el foco después del primer intento.
+    active = make('dialog');
+    expect(frames).toHaveLength(1);
+    frames.shift()?.();
+    expect(active).toBe(saved);
+
+    // Si el elemento guardado ya no está conectado, cae al título de la pantalla actual.
+    saved.isConnected = false;
+    restoreShellFocus117(shell, saved, () => {});
+    expect(active).toBe(title);
+    expect(title.getAttribute('tabindex')).toBe('-1');
   });
 });

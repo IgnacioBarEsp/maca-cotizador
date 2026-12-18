@@ -639,6 +639,7 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
     const datesTest = process.env.MACA_DATES_TEST === '1';
+    const prefsTest = process.env.MACA_PREFS_TEST === '1';
     const dt = (id) => testId(page, id);
     if (datesTest) {
       await dt('tab-more').click();
@@ -702,6 +703,231 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await dt('dates-page').locator('button', { hasText: 'Ensayo oferta' }).waitFor({ state: 'visible' });
       await page.reload();
       await dt('home-start').waitFor({ state: 'visible' });
+    }
+    if (prefsTest) {
+      await page.clock.install();
+      await page.clock.resume();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await dt('home-start').waitFor({ state: 'visible' });
+      const testPin = '4826';
+      const wrongPin = '0000';
+      const waitHtmlClass = async (name, present) => {
+        await page.waitForFunction(([className, wanted]) => (
+          document.documentElement.classList.contains(className) === wanted
+        ), [name, present]);
+      };
+      const pressPinDigits = async (pin) => {
+        for (let index = 0; index < pin.length; index += 1) {
+          await page.keyboard.press(pin[index]);
+          if (index < pin.length - 1) {
+            await page.waitForFunction((expected) => {
+              const dialog = document.querySelector('[data-testid="pin-lock"]');
+              const status = dialog ? dialog.querySelector('[role="status"]') : null;
+              return !!status && (status.textContent || '').includes(expected);
+            }, `${index + 1} de 4 dígitos`);
+          }
+        }
+      };
+      const waitPinLock = async () => {
+        await dt('pin-lock').waitFor({ state: 'visible' });
+        await page.waitForFunction(() => {
+          const dialog = document.querySelector('[data-testid="pin-lock"]');
+          const shell = document.querySelector('[data-testid="workshop-frame"]');
+          return !!dialog && dialog.open && !!shell && !!shell.closest('[inert]');
+        });
+        await page.waitForFunction(() => (
+          !!document.activeElement?.closest('[data-testid="pin-lock"]')
+        ));
+      };
+
+      await dt('tab-more').click();
+      await dt('more-preferences').click();
+      await dt('prefs-page').waitFor({ state: 'visible' });
+      assert.equal((await dt('prefs-title').innerText()).trim(), 'Preferencias');
+      await capture(page, captureDir, `${target.key}-prefs`);
+
+      await dt('prefs-appearance').selectOption({ label: 'Noche' });
+      await waitHtmlClass('night', true);
+      const contrast = await page.evaluate(() => {
+        const parseColor = (value) => {
+          const match = String(value).match(/rgba?\(([^)]+)\)/);
+          if (!match) return null;
+          const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+          if (parts.length < 3 || parts.some((part) => !Number.isFinite(part))) return null;
+          return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+        };
+        const background = (element) => {
+          const layers = [];
+          for (let node = element; node; node = node.parentElement) {
+            const color = parseColor(getComputedStyle(node).backgroundColor);
+            if (!color || color.a <= 0) continue;
+            layers.push(color);
+            if (color.a >= 1) break;
+          }
+          let base = { r: 255, g: 255, b: 255 };
+          for (let index = layers.length - 1; index >= 0; index -= 1) {
+            const layer = layers[index];
+            base = {
+              r: layer.r * layer.a + base.r * (1 - layer.a),
+              g: layer.g * layer.a + base.g * (1 - layer.a),
+              b: layer.b * layer.a + base.b * (1 - layer.a),
+            };
+          }
+          return base;
+        };
+        const channel = (value) => {
+          const normalized = value / 255;
+          return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+        };
+        const luminance = ({ r, g, b }) => (
+          0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+        );
+        const ratio = (foreground, back) => {
+          const a = luminance(foreground);
+          const b = luminance(back);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        };
+        const measure = (id) => {
+          const element = document.querySelector(`[data-testid="${id}"]`);
+          if (!element) return null;
+          const style = getComputedStyle(element);
+          const foreground = parseColor(style.color);
+          if (!foreground) return null;
+          const back = background(element);
+          return {
+            text: (element.textContent || '').trim(),
+            color: style.color,
+            background: `rgb(${Math.round(back.r)}, ${Math.round(back.g)}, ${Math.round(back.b)})`,
+            ratio: ratio(foreground, back),
+          };
+        };
+        return { title: measure('prefs-title'), fine: measure('prefs-fine') };
+      });
+      assert.ok(contrast.title && contrast.fine, 'no se encontraron los textos de Preferencias');
+      assert.equal(contrast.title.text, 'Preferencias');
+      assert.equal(contrast.fine.text, 'Pestañas, ramos, pagos y entregas. El volumen depende de tu equipo.');
+      assert.ok(contrast.title.ratio >= 4.5, `contraste insuficiente del título: ${JSON.stringify(contrast.title)}`);
+      assert.ok(contrast.fine.ratio >= 4.5, `contraste insuficiente del texto fino: ${JSON.stringify(contrast.fine)}`);
+      await capture(page, captureDir, `${target.key}-prefs-night`);
+      await dt('prefs-appearance').selectOption({ label: 'Día' });
+      await waitHtmlClass('night', false);
+
+      await dt('prefs-large').check();
+      await waitHtmlClass('amplio', true);
+      await capture(page, captureDir, `${target.key}-prefs-large`);
+      await dt('prefs-large').uncheck();
+      await waitHtmlClass('amplio', false);
+
+      await dt('prefs-reduce-motion').click();
+      await waitHtmlClass('still', true);
+      await dt('prefs-reduce-motion').click();
+      await waitHtmlClass('still', false);
+
+      await dt('prefs-pin').click();
+      await dt('pin-create').waitFor({ state: 'visible' });
+      await dt('pin-first').fill(testPin);
+      await dt('pin-second').fill(testPin);
+      await dt('pin-on').click();
+      await dt('pin-create').waitFor({ state: 'detached' });
+      await page.waitForFunction(() => (
+        document.querySelector('[data-testid="prefs-pin"]')?.checked === true
+      ));
+      await dt('prefs-lock-now').waitFor({ state: 'visible' });
+      await dt('prefs-pin').focus();
+      const focusBeforeLock = await page.evaluate(() => (
+        document.activeElement?.getAttribute('data-testid') ?? null
+      ));
+      assert.equal(focusBeforeLock, 'prefs-pin', 'el foco debe quedar en el interruptor de PIN');
+      await page.clock.fastForward(15 * 60 * 1000);
+      await waitPinLock();
+      await capture(page, captureDir, `${target.key}-prefs-pin-lock`);
+      await page.keyboard.press('Escape');
+      await nextPaint(page);
+      assert.equal(await dt('pin-lock').evaluate((dialog) => dialog.open), true, 'Escape cerró el bloqueo con PIN');
+      const backSimulated = await page.evaluate(() => {
+        if (typeof history.pushState !== 'function' || typeof history.back !== 'function') return false;
+        try {
+          history.pushState(history.state, '');
+          globalThis.__prefsBackDone = false;
+          window.addEventListener('popstate', () => { globalThis.__prefsBackDone = true; }, { once: true });
+          history.back();
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      if (backSimulated) {
+        await page.waitForFunction(() => globalThis.__prefsBackDone === true);
+        assert.equal(await dt('pin-lock').evaluate((dialog) => dialog.open), true, 'Atrás cerró el bloqueo con PIN');
+      }
+      await pressPinDigits(wrongPin);
+      await page.waitForFunction(() => (
+        (document.querySelector('[data-testid="pin-error"]')?.textContent || '').trim()
+          === 'El PIN no coincide. Inténtalo de nuevo.'
+      ));
+      await pressPinDigits(testPin);
+      await dt('pin-lock').waitFor({ state: 'detached' });
+      await page.waitForFunction((expected) => (
+        document.activeElement?.getAttribute('data-testid') === expected
+      ), focusBeforeLock);
+      assert.equal(await page.evaluate(() => {
+        const shell = document.querySelector('[data-testid="workshop-frame"]');
+        return !!shell && !shell.closest('[inert]');
+      }), true, 'el shell sigue inerte tras desbloquear');
+      assert.equal(await dt('pin-lock').count(), 0);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitPinLock();
+      assert.ok((await dt('pin-lock').innerText()).includes('Ingresa tu PIN'), 'la recarga no pidió el PIN');
+      await pressPinDigits(testPin);
+      await dt('pin-lock').waitFor({ state: 'detached' });
+      await dt('home-start').waitFor({ state: 'visible' });
+
+      await dt('tab-more').click();
+      await dt('more-preferences').click();
+      await dt('prefs-page').waitFor({ state: 'visible' });
+      const switches = ['prefs-audio', 'prefs-vibration', 'prefs-reduce-motion', 'prefs-large', 'prefs-pin'];
+      const reached = new Set();
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      for (let tries = 0; tries < 80 && reached.size < switches.length; tries += 1) {
+        await page.keyboard.press('Tab');
+        const focus = await page.evaluate(() => {
+          const element = document.activeElement;
+          if (!(element instanceof HTMLElement)) return null;
+          const style = getComputedStyle(element);
+          const alpha = style.outlineColor.startsWith('rgba(')
+            ? Number(style.outlineColor.slice(style.outlineColor.lastIndexOf(',') + 1, -1))
+            : 1;
+          return {
+            id: element.getAttribute('data-testid'),
+            outlineStyle: style.outlineStyle,
+            outlineWidth: Number.parseFloat(style.outlineWidth) || 0,
+            outlineColor: style.outlineColor,
+            outlineAlpha: alpha,
+          };
+        });
+        if (!focus || !switches.includes(focus.id)) continue;
+        assert.notEqual(focus.outlineStyle, 'none', `${focus.id} sin estilo de foco`);
+        assert.ok(focus.outlineWidth > 0, `${focus.id} sin ancho de foco`);
+        assert.ok(focus.outlineAlpha > 0 && focus.outlineColor !== 'transparent', `${focus.id} sin color de foco`);
+        reached.add(focus.id);
+      }
+      assert.deepEqual([...reached].sort(), [...switches].sort(), 'Tab debe llegar a cada interruptor');
+
+      await dt('prefs-pin').click();
+      await dt('prefs-pin-remove').waitFor({ state: 'visible' });
+      await dt('prefs-pin-remove').click();
+      await page.waitForFunction(() => (
+        document.querySelector('[data-testid="prefs-pin"]')?.checked === false
+      ));
+      assert.equal(await page.evaluate(() => localStorage.getItem('maca-device-pin-v1')), null, 'el PIN no se quitó');
+      assert.equal(await dt('prefs-lock-now').count(), 0);
+      await dt('prefs-back').click();
+      await dt('tab-home').click();
+      await dt('home-start').waitFor({ state: 'visible' });
+      await page.clock.setSystemTime(new Date());
     }
     if (process.env.MACA_STOCK_TEST === '1') {
       await testId(page, 'tab-more').click();

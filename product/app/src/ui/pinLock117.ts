@@ -313,3 +313,96 @@ export function applyShellInert117(node: InertTarget, inert: boolean): void {
     node.removeAttribute('aria-hidden');
   }
 }
+
+type FocusNodeLike = {
+  focus(options?: { preventScroll?: boolean }): void;
+  isConnected?: boolean;
+  getAttribute?(name: string): string | null;
+  setAttribute?(name: string, value: string): unknown;
+};
+
+type ShellNodeLike = {
+  setAttribute(name: string, value: string): unknown;
+  removeAttribute(name: string): unknown;
+  contains?(other: unknown): boolean;
+  querySelector?(selector: string): unknown;
+};
+
+/** Guarda el foco solo si está dentro del shell, antes de aplicar inert. */
+export function saveShellFocus117(shell: ShellNodeLike | null, active: unknown): FocusNodeLike | null {
+  if (!shell || !active || active === shell) return null;
+  const candidate = active as FocusNodeLike;
+  if (typeof candidate.focus !== 'function') return null;
+  try {
+    return typeof shell.contains === 'function' && shell.contains(active) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Enfoca el título enfocable de la pantalla actual dentro del shell. */
+export function focusShellTitle117(shell: ShellNodeLike | null): void {
+  if (!shell || typeof shell.querySelector !== 'function') return;
+  let title: FocusNodeLike | null = null;
+  try {
+    title = shell.querySelector('h1, [role="heading"]') as FocusNodeLike | null;
+  } catch {
+    title = null;
+  }
+  if (!title || typeof title.focus !== 'function') return;
+  try {
+    if (title.getAttribute?.('tabindex') == null) title.setAttribute?.('tabindex', '-1');
+  } catch {
+    // Sin atributos igual se intenta enfocar.
+  }
+  try {
+    title.focus({ preventScroll: true });
+  } catch {
+    try {
+      title.focus();
+    } catch {
+      // El título pudo desaparecer.
+    }
+  }
+}
+
+/**
+ * Devuelve el foco tras quitar inert: al elemento guardado si sigue conectado o al título actual.
+ * Reintenta en el siguiente frame para vencer a limpiezas tardías del diálogo (WebKit).
+ */
+export function restoreShellFocus117(
+  shell: ShellNodeLike | null,
+  saved: unknown,
+  schedule?: ((callback: () => void) => unknown) | null,
+): void {
+  if (!shell) return;
+  const run = (): void => {
+    const candidate = saved as FocusNodeLike | null;
+    if (candidate && candidate.isConnected !== false && typeof candidate.focus === 'function') {
+      try {
+        candidate.focus({ preventScroll: true });
+        return;
+      } catch {
+        try {
+          candidate.focus();
+          return;
+        } catch {
+          // Si ya no acepta foco, cae al título de la pantalla actual.
+        }
+      }
+    }
+    focusShellTitle117(shell);
+  };
+  run();
+  const scheduleFocus = schedule !== undefined
+    ? schedule
+    : typeof requestAnimationFrame === 'function'
+      ? (callback: () => void) => requestAnimationFrame(callback)
+      : null;
+  if (!scheduleFocus) return;
+  try {
+    scheduleFocus(run);
+  } catch {
+    // Sin frame disponible queda el foco síncrono.
+  }
+}
