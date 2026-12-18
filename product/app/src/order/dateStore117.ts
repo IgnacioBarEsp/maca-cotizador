@@ -248,11 +248,15 @@ export async function saveDates547(
 
   ensureLive547(deps, current, author);
   await saveDatesWrite(deps, patch, checkCurrent, beforeCommit);
-  ensureLive547(deps, current, author);
 
-  const fresh = await loadDates547(deps, current);
-  if (fingerprint547(fresh.dates, fresh.closed) !== resultFingerprint) {
-    throw new Error(STALE);
+  // Once the write is queued it is already saved: a later live check or reload failure must not report a false
+  // error (the florist would retry and duplicate the date). Return the fresh calendar when it is safe, or the
+  // already linked next calendar and let the page reload.
+  try {
+    const fresh = await loadDates547(deps, current);
+    if (fingerprint547(fresh.dates, fresh.closed) === resultFingerprint) return fresh;
+  } catch {
+    // The page reloads after a successful save; the queued write is not lost.
   }
-  return fresh;
+  return bind547(result, deps, author, binding.revision, resultFingerprint);
 }

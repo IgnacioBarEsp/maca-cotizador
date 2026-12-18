@@ -5,7 +5,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import { DELIVERY_OPS_META, rebaseDeliveryConflicts } from '../../../shared/src/protocol/delivery-sync';
+import { DELIVERY_OPS_META, readDeliveryQuestions, rebaseDeliveryConflicts, saveDeliveryOps } from '../../../shared/src/protocol/delivery-sync';
 import type { Transport } from '../../../shared/src/protocol/engine';
 import type { OpResult, RemoteRecord } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
@@ -269,6 +269,83 @@ describe('dateStore117', () => {
     expect(loaded.closed).toEqual(['2026-12-24', '2026-12-25']);
   });
 
+  it('si el chequeo posterior a la cola falla, devuelve el calendario guardado y no duplica', async () => {
+    const d = makeDeps();
+    await seed(d);
+    const base = await loadDates547(d, allow);
+    const next = clone547(base);
+    next.dates.enabled = true;
+    next.closed.push('2026-12-24');
+    let checks = 0;
+    const liveUntilQueued = () => ++checks <= 5;
+    const saved = await saveDates547(d, liveUntilQueued, base, next);
+    expect(saved.dates).toEqual(next.dates);
+    expect(saved.closed).toEqual(['2026-12-24']);
+    expect(await d.store.listPending()).toHaveLength(1);
+    const again = await saveDates547(d, allow, saved, clone547(next));
+    expect(again.closed).toEqual(['2026-12-24']);
+    expect(await d.store.listPending()).toHaveLength(1);
+  });
+
+  it('dos guardados seguidos sin sincronizar (anual y fecha fuerte) conservan ambos', async () => {
+    const d = makeDeps();
+    await seed(d);
+    const base = await loadDates547(d, allow);
+    const withAnnual = clone547(base);
+    withAnnual.dates.annual.push({
+      id: 'anual-ensayo',
+      name: 'Ensayo anual',
+      m: 5,
+      d: 15,
+      lead: 4,
+      on: true,
+      custom: true,
+    });
+    const savedAnnual = await saveDates547(d, allow, base, withAnnual);
+    const withPeak = clone547(savedAnnual);
+    withPeak.dates.peaks.push({
+      id: 'peak-ensayo',
+      name: 'Ensayo oferta',
+      from: '2025-01-01',
+      to: '2030-12-31',
+    });
+    const savedPeak = await saveDates547(d, allow, savedAnnual, withPeak);
+    expect(savedPeak.dates.annual.find((a) => a.id === 'anual-ensayo')).toMatchObject({ name: 'Ensayo anual' });
+    expect(savedPeak.dates.peaks.find((p) => p.id === 'peak-ensayo')).toMatchObject({ name: 'Ensayo oferta' });
+    await d.engine.sync();
+    const final = await loadDates547(d, allow);
+    expect(final.dates.annual.find((a) => a.id === 'anual-ensayo')).toMatchObject({ name: 'Ensayo anual' });
+    expect(final.dates.peaks.find((p) => p.id === 'peak-ensayo')).toMatchObject({ name: 'Ensayo oferta' });
+  });
+
+  it('secuencia completa del recorrido: dia sin envio, quitar, deshacer, anual y fecha fuerte', async () => {
+    const d = makeDeps();
+    await seed(d);
+    const base = await loadDates547(d, allow);
+    const added = clone547(base);
+    added.closed = ['2026-12-19'];
+    const s1 = await saveDates547(d, allow, base, added);
+    const removed = clone547(s1);
+    removed.closed = [];
+    const s2 = await saveDates547(d, allow, s1, removed);
+    const undone = await saveDates547(d, allow, s2, s1);
+    expect(undone.closed).toEqual(['2026-12-19']);
+    const withAnnual = clone547(undone);
+    withAnnual.dates.annual.push({
+      id: 'anual-ensayo', name: 'Ensayo anual', m: 5, d: 15, lead: 4, on: true, custom: true,
+    });
+    const s4 = await saveDates547(d, allow, undone, withAnnual);
+    const withPeak = clone547(s4);
+    withPeak.dates.peaks.push({ id: 'peak-ensayo', name: 'Ensayo oferta', from: '2025-01-01', to: '2030-12-31' });
+    const s5 = await saveDates547(d, allow, s4, withPeak);
+    expect(s5.dates.annual.find((a) => a.id === 'anual-ensayo')).toBeTruthy();
+    expect(s5.dates.peaks.find((p) => p.id === 'peak-ensayo')).toBeTruthy();
+    await d.engine.sync();
+    const final = await loadDates547(d, allow);
+    expect(final.dates.annual.find((a) => a.id === 'anual-ensayo')).toBeTruthy();
+    expect(final.dates.peaks.find((p) => p.id === 'peak-ensayo')).toBeTruthy();
+  });
+
   it('ordena los días sin envío al guardar y registra la escritura en DELIVERY_OPS_META', async () => {
     const d = makeDeps();
     await seed(d);
@@ -278,9 +355,13 @@ describe('dateStore117', () => {
     const saved = await saveDates547(d, allow, base, next);
     expect(saved.closed).toEqual(['2026-12-24', '2026-12-25']);
     const pending = await d.store.listPending();
-    const meta = JSON.parse((await d.store.getMeta(DELIVERY_OPS_META)) ?? '[]') as { opId: string | null; fields?: Fields }[];
+    const meta = JSON.parse((await d.store.getMeta(DELIVERY_OPS_META)) ?? '[]') as { opId: string | null; fields?: Fields; base?: Fields }[];
     expect(meta).toHaveLength(1);
-    expect(meta[0]).toMatchObject({ opId: pending[0]!.op.opId, fields: { noDeliveryDates: JSON.stringify(['2026-12-24', '2026-12-25']) } });
+    expect(meta[0]).toMatchObject({
+      opId: pending[0]!.op.opId,
+      fields: { noDeliveryDates: JSON.stringify(['2026-12-24', '2026-12-25']) },
+      base: { noDeliveryDates: JSON.stringify([]) },
+    });
   });
 });
 
@@ -346,6 +427,36 @@ async function linkedDeps(
 }
 
 describe('dateStore117 con dos dispositivos', () => {
+  it('dos guardados pendientes con revisión vieja: sincroniza, reaprovecha y conserva ambos', async () => {
+    const server = remoteSetting();
+    const first = await linkedDeps(server, 'dev-a', 'D1');
+    const second = await linkedDeps(server, 'dev-b', 'D2');
+    const secondBase = await loadDates547(second, allow);
+
+    const firstBase = await loadDates547(first, allow);
+    const firstNext = clone547(firstBase);
+    firstNext.dates.promos.push({ id: 'promo-x', name: 'Promo X', from: '2026-12-01', to: '2026-12-31', pct: '10' });
+    await saveDates547(first, allow, firstBase, firstNext);
+    await first.engine.sync();
+
+    const withAnnual = clone547(secondBase);
+    withAnnual.dates.annual.push({ id: 'anual-ensayo', name: 'Ensayo anual', m: 5, d: 15, lead: 4, on: true, custom: true });
+    const s4 = await saveDates547(second, allow, secondBase, withAnnual);
+    const withPeak = clone547(s4);
+    withPeak.dates.peaks.push({ id: 'peak-ensayo', name: 'Ensayo oferta', from: '2025-01-01', to: '2030-12-31' });
+    await saveDates547(second, allow, s4, withPeak);
+
+    const report = await second.engine.sync();
+    expect(report.conflicts).toBeGreaterThan(0);
+    await rebaseDeliveryConflicts(second, '2026-12-18');
+    await second.engine.sync();
+    await first.engine.sync();
+    const merged = await loadDates547(first, allow);
+    expect(merged.dates.annual.find((a) => a.id === 'anual-ensayo')).toBeTruthy();
+    expect(merged.dates.peaks.find((p) => p.id === 'peak-ensayo')).toBeTruthy();
+    expect(merged.dates.promos.find((p) => p.id === 'promo-x')).toBeTruthy();
+  });
+
   it('repite dates117 sobre la revisión nueva y conserva noDeliveryDates del otro teléfono', async () => {
     const server = remoteSetting();
     const first = await linkedDeps(server, 'dev-a', 'D1');
@@ -375,6 +486,152 @@ describe('dateStore117 con dos dispositivos', () => {
     expect(merged.dates.promos).toContainEqual({ id: 'promo-b', name: 'Promo B', from: '2026-12-01', to: '2026-12-31', pct: '10' });
     expect(await second.store.listConflicts()).toEqual([]);
     expect(await second.store.listPending()).toEqual([]);
+  });
+
+  it('junta promociones añadidas en los dos teléfonos', async () => {
+    const server = remoteSetting();
+    const first = await linkedDeps(server, 'dev-a', 'D1');
+    const second = await linkedDeps(server, 'dev-b', 'D2');
+
+    const firstBase = await loadDates547(first, allow);
+    const firstNext = clone547(firstBase);
+    firstNext.dates.promos.push({ id: 'promo-x', name: 'Promo X', from: '2026-12-01', to: '2026-12-31', pct: '10' });
+    await saveDates547(first, allow, firstBase, firstNext);
+    await first.engine.sync();
+
+    const secondBase = await loadDates547(second, allow);
+    const secondNext = clone547(secondBase);
+    secondNext.dates.promos.push({ id: 'promo-y', name: 'Promo Y', from: '2026-12-01', to: '2026-12-31', pct: '20' });
+    await saveDates547(second, allow, secondBase, secondNext);
+
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    expect(await rebaseDeliveryConflicts(second, '2026-12-18')).toEqual({ rebased: 1, questions: 0 });
+    await second.engine.sync();
+    await first.engine.sync();
+    const merged = await loadDates547(first, allow);
+    expect(merged.dates.promos.map((p) => p.id)).toEqual(['promo-x', 'promo-y']);
+  });
+
+  it('conserva el alta de un teléfono cuando el otro quita una fecha fuerte', async () => {
+    const server = remoteSetting();
+    const first = await linkedDeps(server, 'dev-a', 'D1');
+    const second = await linkedDeps(server, 'dev-b', 'D2');
+
+    const firstBase = await loadDates547(first, allow);
+    const seeded = clone547(firstBase);
+    seeded.dates.peaks.push({ id: 'peak-old', name: 'Fecha vieja', from: '2026-12-01', to: '2026-12-31' });
+    await saveDates547(first, allow, firstBase, seeded);
+    await first.engine.sync();
+    await second.engine.sync();
+
+    const removeBase = await loadDates547(first, allow);
+    const removed = clone547(removeBase);
+    removed.dates.peaks = [];
+    await saveDates547(first, allow, removeBase, removed);
+    await first.engine.sync();
+
+    const addBase = await loadDates547(second, allow);
+    const added = clone547(addBase);
+    added.dates.peaks.push({ id: 'peak-new', name: 'Fecha nueva', from: '2027-01-01', to: '2027-01-31' });
+    await saveDates547(second, allow, addBase, added);
+
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    expect(await rebaseDeliveryConflicts(second, '2026-12-18')).toEqual({ rebased: 1, questions: 0 });
+    await second.engine.sync();
+    await first.engine.sync();
+    const merged = await loadDates547(first, allow);
+    expect(merged.dates.peaks.map((p) => p.id)).toEqual(['peak-new']);
+  });
+
+  it('pregunta sin escribir cuando los dos teléfonos cambian la misma promoción distinto', async () => {
+    const server = remoteSetting();
+    const first = await linkedDeps(server, 'dev-a', 'D1');
+    const second = await linkedDeps(server, 'dev-b', 'D2');
+
+    const seedBase = await loadDates547(first, allow);
+    const seeded = clone547(seedBase);
+    seeded.dates.promos.push({ id: 'promo-p', name: 'Promo P', from: '2026-12-01', to: '2026-12-31', pct: '10' });
+    await saveDates547(first, allow, seedBase, seeded);
+    await first.engine.sync();
+    await second.engine.sync();
+
+    const firstBase = await loadDates547(first, allow);
+    const firstNext = clone547(firstBase);
+    firstNext.dates.promos[0]!.name = 'Promo de A';
+    await saveDates547(first, allow, firstBase, firstNext);
+    await first.engine.sync();
+
+    const secondBase = await loadDates547(second, allow);
+    const secondNext = clone547(secondBase);
+    secondNext.dates.promos[0]!.name = 'Promo de B';
+    await saveDates547(second, allow, secondBase, secondNext);
+
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    expect(await rebaseDeliveryConflicts(second, '2026-12-18')).toEqual({ rebased: 0, questions: 1 });
+    const questions = await readDeliveryQuestions(second.store);
+    expect(questions).toHaveLength(1);
+    expect(questions[0]!.conflict).toMatchObject({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-p' });
+    expect(await second.store.listPending()).toEqual([]);
+    expect(await second.store.listConflicts()).toEqual([]);
+    await first.engine.sync();
+    const merged = await loadDates547(first, allow);
+    expect(merged.dates.promos[0]!.name).toBe('Promo de A');
+  });
+
+  it('funde días sin envío de Dates117 en los dos teléfonos', async () => {
+    const server = remoteSetting();
+    const first = await linkedDeps(server, 'dev-a', 'D1');
+    const second = await linkedDeps(server, 'dev-b', 'D2');
+
+    const firstBase = await loadDates547(first, allow);
+    const firstNext = clone547(firstBase);
+    firstNext.closed = ['2026-12-24'];
+    await saveDates547(first, allow, firstBase, firstNext);
+    await first.engine.sync();
+
+    const secondBase = await loadDates547(second, allow);
+    const secondNext = clone547(secondBase);
+    secondNext.closed = ['2026-12-25'];
+    await saveDates547(second, allow, secondBase, secondNext);
+
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    expect(await rebaseDeliveryConflicts(second, '2026-12-18')).toEqual({ rebased: 1, questions: 0 });
+    await second.engine.sync();
+    await first.engine.sync();
+    const merged = await loadDates547(first, allow);
+    expect(merged.closed).toEqual(['2026-12-24', '2026-12-25']);
+  });
+
+  it('funde días sin envío entre la pantalla de reparto y Dates117', async () => {
+    for (const deliveryFirst of [true, false]) {
+      const server = remoteSetting();
+      const first = await linkedDeps(server, 'dev-a', 'D1');
+      const second = await linkedDeps(server, 'dev-b', 'D2');
+      const today = '2026-12-18';
+
+      if (deliveryFirst) {
+        await saveDeliveryOps(first, [{ kind: 'date-add', date: '2026-12-24' }], today);
+        await first.engine.sync();
+        const secondBase = await loadDates547(second, allow);
+        const secondNext = clone547(secondBase);
+        secondNext.closed = ['2026-12-25'];
+        await saveDates547(second, allow, secondBase, secondNext);
+      } else {
+        const firstBase = await loadDates547(first, allow);
+        const firstNext = clone547(firstBase);
+        firstNext.closed = ['2026-12-24'];
+        await saveDates547(first, allow, firstBase, firstNext);
+        await first.engine.sync();
+        await saveDeliveryOps(second, [{ kind: 'date-add', date: '2026-12-25' }], today);
+      }
+
+      expect((await second.engine.sync()).conflicts).toBe(1);
+      expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 1, questions: 0 });
+      await second.engine.sync();
+      await first.engine.sync();
+      const merged = await loadDates547(first, allow);
+      expect(merged.closed).toEqual(['2026-12-24', '2026-12-25']);
+    }
   });
 
   it('repite noDeliveryDates sobre la revisión nueva y conserva dates117 del otro teléfono', async () => {

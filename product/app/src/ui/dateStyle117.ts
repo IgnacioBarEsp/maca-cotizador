@@ -1,10 +1,16 @@
 export const dateStyle117: string = `
 .dates547>.wrap{max-width:800px;gap:18px}
-.dates547 .head{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding-bottom:0;border-bottom:0}
-.dates547 .head h1{font-size:2.72rem;line-height:1.22}
-.dates547 .head .back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;font-size:.94rem;font-weight:600;color:#204766;text-decoration:none}
-.dates547 .head .back svg{width:18px;height:18px}
+.buy117.dates547 .head{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:0;padding-bottom:0;border-bottom:0;min-width:0}
+.buy117.dates547 .head h1{order:initial;flex:0 0 auto;width:auto;max-width:100%;text-align:left;font-size:clamp(1.9rem,4vw,2.72rem);line-height:1.22}
+.buy117.dates547 .head .back{order:-1;display:inline-flex;align-items:center;gap:6px;min-height:48px;margin:0 0 10px;padding:0;font-family:var(--ag-sans);font-size:15px;font-weight:600;line-height:1.3;color:#204766;text-decoration:none;white-space:nowrap}
+.buy117.dates547 .head .back svg{width:18px;height:18px;flex:none}
+.buy117.dates547 dialog .btn{width:100%;min-height:48px;padding:12px 16px;border-radius:4px;border-color:var(--blue);background:var(--blue);color:#fff;font-family:var(--ag-serif);font-weight:400;font-size:1.15rem;line-height:1.2}
 .dates547 .panel{background:none;border:0;border-radius:0;padding:0;min-width:0}
+.dates547 section.panel .spread{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;min-width:0}
+.dates547 section.panel .spread > *{min-width:0}
+.dates547 .datesQuestion547{display:flex;flex-direction:column;gap:8px}
+.dates547 .datesQuestionActions547{display:flex;flex-wrap:wrap;gap:4px 16px}
+.dates547 .datesQuestion547 .link{min-height:48px;justify-content:flex-start;font-weight:600}
 .dates547 section.panel+section.panel{border-top:1px solid #dcd6c9;padding-top:22px}
 .dates547 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
 .dates547 .btn.tint{width:100%;min-height:56px;padding:12px 0 0;background:none;border:0;border-radius:0;color:#204766;font-size:.94rem;font-weight:600;text-decoration:underline;text-underline-offset:5px}

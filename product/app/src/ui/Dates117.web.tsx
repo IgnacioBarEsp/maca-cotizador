@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { validDay547 } from '../../../shared/src/domain/dates117';
+import type { DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { calendarError547, alerts547, pretty547 } from '../order/dateRules117';
 import type { Calendar547 } from '../order/dateStore117';
 import { Annual117 } from './Annual117.web';
+import { questionText } from './deliveryRules';
 import { purchaseStyle117 } from './purchaseStyle117';
 import { dateStyle117 } from './dateStyle117';
 
@@ -15,6 +17,8 @@ export type DatesProps547 = {
   newId: () => string;
   alertsOnly: boolean;
   openDates: () => void;
+  questions?: DeliveryQuestion[];
+  answer?: (id: number, answer: 'theirs' | 'mine') => Promise<void>;
 };
 
 type Toast547 = {
@@ -33,6 +37,46 @@ function validPct547(value: string): boolean {
   return Number.isFinite(n) && n > 0 && n < 100;
 }
 
+function DatesQuestionAlerts547({ questions, busy, answer }: {
+  questions: readonly DeliveryQuestion[];
+  busy: boolean;
+  answer: (id: number, choice: 'theirs' | 'mine') => void;
+}) {
+  if (questions.length === 0) return null;
+  return (
+    <div className="stack">
+      {questions.map((question) => {
+        const words = questionText(question.conflict);
+        return (
+          <div className="warn datesQuestion547" role="alert" key={question.id} data-testid="dates-question">
+            <span>{words.text}</span>
+            <div className="datesQuestionActions547">
+              <button
+                type="button"
+                className="link"
+                disabled={busy}
+                onClick={() => answer(question.id, 'theirs')}
+              >
+                {words.theirs}
+              </button>
+              {words.mine !== '' ? (
+                <button
+                  type="button"
+                  className="link"
+                  disabled={busy}
+                  onClick={() => answer(question.id, 'mine')}
+                >
+                  {words.mine}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Dates117(props: DatesProps547) {
   const { today, canEdit, alertsOnly, openDates, back } = props;
 
@@ -44,6 +88,8 @@ export function Dates117(props: DatesProps547) {
   newIdRef.current = props.newId;
   const canEditRef = useRef(canEdit);
   canEditRef.current = canEdit;
+  const answerRef = useRef(props.answer);
+  answerRef.current = props.answer;
 
   const aliveRef = useRef(true);
   const busyRef = useRef(false);
@@ -305,6 +351,28 @@ export function Dates117(props: DatesProps547) {
     await commit547(t.previous);
   }
 
+  async function answerQuestion(id: number, choice: 'theirs' | 'mine'): Promise<void> {
+    const answer = answerRef.current;
+    if (!answer || !canEditRef.current || busyRef.current || loadingRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    const seq = ++writeSeq.current;
+    try {
+      await answer(id, choice);
+      if (!aliveRef.current || seq !== writeSeq.current) return;
+      busyRef.current = false;
+      await loadCalendar();
+    } catch {
+      if (aliveRef.current && seq === writeSeq.current) {
+        setError('No se pudo guardar. Intenta de nuevo.');
+      }
+    } finally {
+      busyRef.current = false;
+      if (aliveRef.current) setBusy(false);
+    }
+  }
+
   const ro = !canEdit || busy || loading;
   const shownError = loadError ?? error;
   const alertRef = useRef<HTMLDivElement | null>(null);
@@ -314,6 +382,25 @@ export function Dates117(props: DatesProps547) {
     alertRef.current?.scrollIntoView({ block: 'center' });
   }, [shownError]);
   const alertList = calendar && alertsOnly ? alerts547(calendar.dates, today) : [];
+  const dateConflicts = (props.questions ?? []).flatMap((question) =>
+    question.conflict.kind === 'dates' ? [{ question, conflict: question.conflict }] : []);
+  const allDateQuestions = dateConflicts.map(({ question }) => question);
+  const annualQuestions = dateConflicts
+    .filter(({ conflict }) => conflict.field === 'dates117'
+      && (conflict.list === undefined || conflict.list === 'annual' || conflict.list === 'enabled'))
+    .map(({ question }) => question);
+  const daysQuestions = dateConflicts
+    .filter(({ conflict }) => conflict.field === 'noDeliveryDates')
+    .map(({ question }) => question);
+  const peaksQuestions = dateConflicts
+    .filter(({ conflict }) => conflict.field === 'dates117' && conflict.list === 'peaks')
+    .map(({ question }) => question);
+  const promosQuestions = dateConflicts
+    .filter(({ conflict }) => conflict.field === 'dates117' && conflict.list === 'promos')
+    .map(({ question }) => question);
+  const answerOnDates = (id: number, choice: 'theirs' | 'mine') => {
+    void answerQuestion(id, choice);
+  };
 
   return (
     <div className="buy117 dates547" data-testid="dates-page" data-workshop-screen="Dates117">
@@ -329,7 +416,7 @@ export function Dates117(props: DatesProps547) {
 
         {shownError ? (
           <div className="warn" role="alert" tabIndex={-1} ref={alertRef}>
-            <span>{shownError}</span>
+            <span>{shownError}</span>{' '}
             <button
               type="button"
               className="link"
@@ -349,6 +436,7 @@ export function Dates117(props: DatesProps547) {
           loading && !loadError ? <p role="status">Cargando…</p> : null
         ) : alertsOnly ? (
           <div className="stack">
+            <DatesQuestionAlerts547 questions={allDateQuestions} busy={busy} answer={answerOnDates} />
             {alertList.length === 0 ? (
               <p>No hay avisos pendientes.</p>
             ) : (
@@ -367,6 +455,7 @@ export function Dates117(props: DatesProps547) {
           </div>
         ) : (
           <>
+            <DatesQuestionAlerts547 questions={annualQuestions} busy={busy} answer={answerOnDates} />
             <Annual117
               base={calendar}
               today={today}
@@ -375,6 +464,7 @@ export function Dates117(props: DatesProps547) {
               change={changeAnnual}
             />
 
+            <DatesQuestionAlerts547 questions={daysQuestions} busy={busy} answer={answerOnDates} />
             <section className="panel stack">
               <h2>Días sin envío</h2>
               <small>
@@ -422,6 +512,7 @@ export function Dates117(props: DatesProps547) {
               </div>
             </section>
 
+            <DatesQuestionAlerts547 questions={peaksQuestions} busy={busy} answer={answerOnDates} />
             <section className="panel stack">
               <h2>Fechas fuertes</h2>
               <small>Recibirás un aviso siete días antes y durante estas fechas.</small>
@@ -496,6 +587,7 @@ export function Dates117(props: DatesProps547) {
               </div>
             </section>
 
+            <DatesQuestionAlerts547 questions={promosQuestions} busy={busy} answer={answerOnDates} />
             <section className="panel stack">
               <h2>Promociones</h2>
               <small>

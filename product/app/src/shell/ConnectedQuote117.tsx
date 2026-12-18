@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
 import { useCatalog117 } from './useCatalog117';
 import type { Port117 } from '../quote/saveEditor117';
+import type { CatalogDeps } from '../catalog/repository';
 import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
 import { reviewFactory117 } from './reviewFactory117';
@@ -14,6 +15,8 @@ import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
+import { datesChange117 } from './datesWrite117';
+import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
@@ -57,6 +60,7 @@ type PresetState117 = {
 };
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
+  const { session } = api;
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<boolean>(false);
   const [editing, setEditing] = useState<boolean>(false);
@@ -70,10 +74,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const leaveRef = useRef<(() => void) | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
+  const sessionNowRef = useRef<SessionApi['session']>(session);
+  sessionNowRef.current = session;
   const allowedRef = useRef(false);
+  const canEditRef = useRef(false);
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
-  const { session } = api;
   const photos = useMemo(() => session ? privatePhotos117(session.store, session.images) : undefined, [session]);
   const bouquetPhotos = useBouquetPhotos117(photos, api.catalog?.models, api.phase === 'lista' && !api.viewStale);
   const dates547 = useMemo(() => readDates547(api.catalog?.rawDates547), [api.catalog?.rawDates547]);
@@ -142,6 +148,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       setSavedNotice(null);
     }
   }, [editing]);
+
+  useEffect(() => () => { sessionNowRef.current = null; }, []);
+
+  const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
+  const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
+  canEditRef.current = canEdit;
+
   if (ctx === undefined) return <Loading label="Cargando catálogo…" />;
   if (ctx === null) return (
     <View style={{ flex: 1, backgroundColor: '#FFF9EF', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -199,6 +212,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
 
+  const datesWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    const start = {
+      store: port.deps.store,
+      engine: port.deps.engine,
+      author: port.deps.author,
+      dataScope: session.dataScope,
+    };
+    return await datesChange117(api, {
+      start,
+      current: () => {
+        const now = sessionNowRef.current;
+        return now ? { store: now.store, engine: now.engine, author: now.author, dataScope: now.dataScope } : null;
+      },
+      allowed: () => allowedRef.current,
+      canEdit: () => canEditRef.current,
+    }, work);
+  };
+
   const mutateOrders = async <T,>(work: (deps: Port117['deps']) => Promise<T>): Promise<T | null> => {
     if (!isCurrent()) return null;
     try {
@@ -237,8 +268,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
   } : null;
 
-  const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
-  const canEdit = !session.linkedCode || (account !== null && can(account, 'catalogo'));
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const bouquetPort: BouquetPort117 = {
     models: api.catalog?.models ?? [],
@@ -364,7 +393,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               canEdit={canEdit}
               load={() => loadDates547(port.deps, isCurrent)}
               save={async (base, next) => {
-                const saved = await mutateOrders(deps => saveDates547(deps, () => isCurrent() && allowedRef.current && canEdit, base, next));
+                const saved = await datesWrite((deps, live) => saveDates547(deps, live, base, next));
                 if (saved === null) throw new Error('No autorizado');
                 return saved;
               }}
@@ -372,6 +401,15 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               newId={Crypto.randomUUID}
               alertsOnly={tools.page === 'alerts'}
               openDates={() => openTools('dates')}
+              questions={api.deliveryQuestions.filter(question => question.conflict.kind === 'dates')}
+              answer={async (id, choice) => {
+                const result = await datesWrite(async (deps, live) => {
+                  if (!live()) return null;
+                  await answerDeliveryQuestion(deps, id, choice, localDate(new Date()));
+                  return true;
+                });
+                if (result !== true) throw new Error('No autorizado');
+              }}
             />
           ) : tools.page === 'purchases' ? (
             <Purchases117
