@@ -87,7 +87,7 @@ function bytesOf(base64: string): Uint8Array {
  * so it does not retry forever; it stays on this device. A network failure keeps it queued for the next sync. When the
  * server asks to wait (429) the pass stops: the rest would be sent only to be refused (X-02 review m2).
  */
-export async function uploadQueued(store: RecordStore, transport: ImageTransport): Promise<{ uploaded: number; rejected: number }> {
+export async function uploadQueued(store: RecordStore, transport: ImageTransport, serialize: (work: () => Promise<void>) => Promise<void> = (work) => work()): Promise<{ uploaded: number; rejected: number }> {
   const pending = await storedKeys(store, QUEUE_META);
   let uploaded = 0;
   const rejected = new Set<string>();
@@ -114,9 +114,11 @@ export async function uploadQueued(store: RecordStore, transport: ImageTransport
   }
   // The queue is read again: a photo taken while these uploads ran must stay queued (review M1).
   if (done.size > 0) {
-    await store.setMeta({
-      ...(rejected.size > 0 ? { [REJECTED_META]: JSON.stringify([...new Set([...await rejectedPhotos(store), ...rejected])]) } : {}),
-      [QUEUE_META]: JSON.stringify((await storedKeys(store, QUEUE_META)).filter((key) => !done.has(key))),
+    await serialize(async () => {
+      await store.setMeta({
+        ...(rejected.size > 0 ? { [REJECTED_META]: JSON.stringify([...new Set([...await rejectedPhotos(store), ...rejected])]) } : {}),
+        [QUEUE_META]: JSON.stringify((await storedKeys(store, QUEUE_META)).filter((key) => !done.has(key))),
+      });
     });
   }
   return { uploaded, rejected: rejected.size };

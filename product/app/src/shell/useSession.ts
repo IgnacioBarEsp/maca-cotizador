@@ -706,7 +706,7 @@ export function useSession() {
           }
         }
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
-        const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
+        const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images, (work) => current.engine.withImageQueue(work)) : null;
         const ordersAfter = await current.engine.ordersEnabled();
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Cuenta». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');

@@ -12,6 +12,7 @@ import { readQuotes, transitionQuote } from './repository';
 import { step117, type Workspace117 } from './workspace117';
 import { saveWorkspace117, reopenWorkspace117 } from './saveWorkspace117';
 import { listDrafts117, selectDrafts117 } from './listDrafts117';
+import { readImage, pendingImages } from '../catalog/images';
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
   let nextId = 0;
@@ -572,7 +573,46 @@ describe('saveEditor117', () => {
     const invalid: Binding117 = { ...state, pair: photoPair };
     expect(await saveEditor117(port(deps), ctx, invalid, photoPair.scope, 'cero', null)).toBeNull();
   });
-
+  it('ignores staged bytes unless referenced and commits only after live precommit', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const key = 'a'.repeat(32);
+    const staged = new Map([[key, 'image/jpeg;/9j/AA==']]);
+    const p: Port117 = { ...port(deps), staged };
+    const withKey = (photoKey: string | null): Binding117 => ({
+      ...state,
+      pair: {
+        ...state.pair,
+        parts: state.pair.parts.map((item) =>
+          item.id === 'a' ? { ...item, photoKey } : { ...item, photoKey: null },
+        ),
+      },
+    });
+    const before = JSON.stringify(await deps.store.listPending());
+    const images = await pendingImages(deps.store);
+    const missing = await saveEditor117(p, ctx, withKey(null), withKey(null).pair.scope, 'cero', null);
+    expect(missing).toBeNull();
+    expect(JSON.stringify(await deps.store.listPending())).toBe(before);
+    expect(await pendingImages(deps.store)).toBe(images);
+    const binding = withKey(key);
+    let live = true;
+    const originalGetMeta = deps.store.getMeta;
+    deps.store.getMeta = async (id) => {
+      const meta = await originalGetMeta.call(deps.store, id);
+      live = false; return meta;
+    };
+    const stale = await saveEditor117({ ...p, current: () => live }, ctx, binding, binding.pair.scope, 'cero', null);
+    deps.store.getMeta = originalGetMeta;
+    expect(stale).toBeNull();
+    expect(JSON.stringify(await deps.store.listPending())).toBe(before);
+    expect(await pendingImages(deps.store)).toBe(images);
+    const saved = await saveEditor117(p, ctx, binding, binding.pair.scope, 'cero', null);
+    expect(saved).not.toBeNull();
+    expect(await readImage(deps.store, key)).toEqual({ type: 'image/jpeg', base64: '/9j/AA==' });
+    expect(await pendingImages(deps.store)).toBe(images + 1);
+    expect(JSON.stringify(await deps.store.listPending())).not.toContain('/9j/AA==');
+  });
   it('persists valid private photos, replaces keys, rejects stale, and clears', async () => {
     const deps = dependencies();
     const ctx = catalog();

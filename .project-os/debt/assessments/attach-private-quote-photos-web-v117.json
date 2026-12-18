@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "attach-private-quote-photos-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se conserva el contrato de imágenes y el registro de opciones. La limpieza, el bloqueo de operaciones y la recuperación sin red quedaron verificados con datos sintéticos."
+}

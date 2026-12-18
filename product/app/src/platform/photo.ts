@@ -29,7 +29,7 @@ function webEncodesWebp(): boolean {
   }
 }
 
-async function jpegOverBackground(uri: string): Promise<StoredImage | null> {
+async function compressCanvas(uri: string, allowWebp = false): Promise<StoredImage | null> {
   const image = new window.Image();
   image.src = uri;
   await image.decode();
@@ -39,17 +39,73 @@ async function jpegOverBackground(uri: string): Promise<StoredImage | null> {
   canvas.height = Math.round(image.naturalHeight * scale);
   const context = canvas.getContext('2d');
   if (!context) return null;
+  const encode = (format: 'image/jpeg' | 'image/webp'): StoredImage | null => {
+    for (const quality of QUALITIES) {
+      const base64 = canvas.toDataURL(format, quality).split(',')[1] ?? '';
+      if (sniffType(base64) === format && base64Bytes(base64) <= IMAGE_MAX_BYTES) return { type: format, base64: stripImageMetadata(base64) };
+    }
+    return null;
+  };
+  if (allowWebp && webEncodesWebp()) {
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    let webp: StoredImage | null = null;
+    try {
+      webp = encode('image/webp');
+    } catch {
+      webp = null;
+    }
+    if (webp) return webp;
+  }
   context.fillStyle = PHOTO_BACKGROUND;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  for (const quality of QUALITIES) {
-    const base64 = canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
-    if (sniffType(base64) === 'image/jpeg' && base64Bytes(base64) <= IMAGE_MAX_BYTES) return { type: 'image/jpeg', base64: stripImageMetadata(base64) };
+  return encode('image/jpeg');
+}
+
+async function jpegOverBackground(uri: string): Promise<StoredImage | null> {
+  return compressCanvas(uri, false);
+}
+
+function chooseWebImage(): Promise<File | null> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    const settle = (file: File | null) => {
+      input.onchange = null;
+      input.oncancel = null;
+      resolve(file);
+    };
+    input.onchange = () => settle(input.files?.[0] ?? null);
+    input.oncancel = () => settle(null);
+    try {
+      input.click();
+    } catch (error) {
+      input.onchange = null;
+      input.oncancel = null;
+      reject(error);
+    }
+  });
+}
+
+async function takeWebLibraryPhoto(): Promise<PhotoResult> {
+  let uri: string | null = null;
+  try {
+    const file = await chooseWebImage();
+    if (!file) return { cancelled: true };
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return { problem: 'Elige una foto JPEG, PNG o WebP.' };
+    uri = URL.createObjectURL(file);
+    const image = await compressCanvas(uri, true);
+    return image ? { image } : { problem: 'La foto pesa demasiado aun comprimida. Prueba con otra o recórtala.' };
+  } catch {
+    return { problem: 'No se pudo preparar la foto. Prueba de nuevo o elige otra.' };
+  } finally {
+    if (uri) URL.revokeObjectURL(uri);
   }
-  return null;
 }
 
 export async function takePhoto(source: 'camera' | 'library', { crop = true }: { crop?: boolean } = {}): Promise<PhotoResult> {
+  if (Platform.OS === 'web' && source === 'library' && !crop) return takeWebLibraryPhoto();
   const permission = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     return { problem: source === 'camera' ? 'Para tomar la foto, permite que MACA use la cámara en los ajustes del teléfono.' : 'Para elegir una foto, permite que MACA vea tus fotos en los ajustes del teléfono.' };

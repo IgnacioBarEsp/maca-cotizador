@@ -222,15 +222,18 @@ export class SyncEngine {
     if (isOrderWrite(entity) && !(await this.ordersEnabled())) throw new Error(ORDERS_PAUSED);
   }
 
-  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>, checkCommit?: () => void): Promise<Operation> {
+  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>, checkCommit?: () => void, photos?: ReadonlyMap<string, string>): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
       if (checkBeforeWrite) await checkBeforeWrite();
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
+      const meta = entity === 'quote' && fields.draft117 && photos && photos.size > 0
+        ? await this.photoMeta(fields, photos)
+        : undefined;
       checkCommit?.();
-      await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op);
+      await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta);
       return op;
     });
   }
@@ -286,7 +289,7 @@ export class SyncEngine {
     });
   }
 
-  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void): Promise<Operation> {
+  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
@@ -303,10 +306,55 @@ export class SyncEngine {
         const newImages = new Set([...referenceImages(next.fields)]);
         if ([...oldImages].some((key) => !newImages.has(key))) meta = await this.personalTraces([next]);
       }
+      if (entity === 'quote' && next.fields.draft117 && photos && photos.size > 0) {
+        meta = { ...meta, ...(await this.photoMeta(next.fields, photos, meta[IMAGE_QUEUE_META])) };
+      }
       checkCurrent?.(existing, op.prevOpId ?? null);
       await this.store.saveLocalMutation(next, op, meta);
       return op;
     });
+  }
+
+  private async photoMeta(fields: Fields, photos: ReadonlyMap<string, string>, queueOverride?: string | null): Promise<Record<string, string | null>> {
+    if (photos.size > 2) throw new Error('Demasiadas imágenes adjuntas.');
+    const allowed = new Set(referenceImages(fields));
+    const validated: Array<[string, string]> = [];
+    for (const [key, value] of photos) {
+      if (!/^[0-9a-f]{32}$/.test(key) || !allowed.has(key)) throw new Error('Imagen adjunta inválida.');
+      if (typeof value !== 'string') throw new Error('Imagen adjunta inválida.');
+      const semi = value.indexOf(';');
+      const mime = semi < 0 ? '' : value.slice(0, semi);
+      const raw = semi < 0 ? '' : value.slice(semi + 1);
+      if (mime !== 'image/jpeg' && mime !== 'image/png' && mime !== 'image/webp') throw new Error('Imagen adjunta inválida.');
+      if (raw.length === 0 || raw.length % 4 !== 0 || raw.length > 546136 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
+        throw new Error('Imagen adjunta inválida.');
+      }
+      const padding = raw.endsWith('==') ? 2 : raw.endsWith('=') ? 1 : 0;
+      if ((raw.length / 4) * 3 - padding > 400 * 1024) throw new Error('Imagen adjunta demasiado grande.');
+      validated.push([key, value]);
+    }
+    const rawQueue = queueOverride !== undefined ? queueOverride : await this.store.getMeta(IMAGE_QUEUE_META);
+    let pending = new Set<string>();
+    if (rawQueue != null) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawQueue);
+      } catch {
+        throw new Error('Cola de imágenes inválida.');
+      }
+      if (!Array.isArray(parsed) || parsed.some((key) => typeof key !== 'string')) throw new Error('Cola de imágenes inválida.');
+      pending = new Set<string>(parsed as string[]);
+    }
+    const meta: Record<string, string | null> = {};
+    for (const [key, value] of validated) {
+      const metaKey = IMAGE_META_PREFIX + key;
+      const prior = await this.store.getMeta(metaKey);
+      if (prior != null && prior !== value) throw new Error('La imagen ya existe con otro contenido.');
+      meta[metaKey] = value;
+      pending.add(key);
+    }
+    meta[IMAGE_QUEUE_META] = JSON.stringify([...pending]);
+    return meta;
   }
 
   remove(entity: EntityName, id: string): Promise<Operation> {
@@ -387,7 +435,9 @@ export class SyncEngine {
   sync(): Promise<SyncReport> {
     return this.serialize(() => this.syncInternal(false));
   }
-
+  withImageQueue(work: () => Promise<void>): Promise<void> {
+    return this.serializeMutation(work);
+  }
   /**
    * Runs a read-modify-write of the restore-lost list (META.recovered and META.recoveredHidden) in the engine's queue,
    * so a sync that changes epoch cannot interleave with it (sync-perdidas, P-19).
@@ -638,7 +688,7 @@ export class SyncEngine {
       const key = recordKey(record.entity, record.id);
       return record.entity === 'quote' && record.fields.draft117 != null && !cleared.has(key) && !deleted.has(key) && !isAnonymized(record);
     });
-    if (cleared.size === 0 && !livePaired) return {};
+    if (cleared.size === 0 && !livePaired && !answered.some((op) => opRecords(op).some((record) => record.fields.draft117 != null))) return {};
     const meta: Record<string, string | null> = {};
     const anonymizedAt = new Map([...incoming, ...withheld].filter(isAnonymized).map((record) =>
       [recordKey(record.entity, record.id), String(record.fields.anonymizedAt)]));
@@ -692,6 +742,13 @@ export class SyncEngine {
       ...answeredPaired,
     ]);
     if (leaving.size === 0) return meta;
+    const pairedLeaving = new Set([
+      ...answeredPaired,
+      ...shown.filter(({ fields }) => fields.draft117 != null).flatMap(({ fields }) => referenceImages(fields)),
+      ...[...shown, ...apart].filter(({ key, fields }) => cleared.has(key) && fields.draft117 != null).flatMap(({ fields }) => referenceImages(fields)),
+      ...incoming.filter((record) => cleared.has(recordKey(record.entity, record.id)) && record.fields.draft117 != null).flatMap((record) => referenceImages(record.fields)),
+      ...withheld.filter((record) => cleared.has(recordKey(record.entity, record.id)) && record.fields.draft117 != null).flatMap((record) => referenceImages(record.fields)),
+    ].filter((key) => leaving.has(key)));
     const arriving = new Set(incoming.map((record) => recordKey(record.entity, record.id)));
     const inUse = new Set([
       ...incoming.flatMap((record) => imagesInUse(record.fields)),
@@ -699,8 +756,21 @@ export class SyncEngine {
       ...activeApart.filter(({ key }) => !cleared.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
       ...(await this.store.listPending()).filter(({ op }) => !answered.some(({ opId }) => opId === op.opId)).flatMap(({ op }) => opRecords(op)).flatMap(({ fields }) => imagesInUse(fields)),
       ...protectedFields.flatMap((fields) => imagesInUse(fields)),
-      ...referenceImages({ imageKeys: await this.store.getMeta(IMAGE_QUEUE_META) }),
     ]);
+    const rawQueue = await this.store.getMeta(IMAGE_QUEUE_META);
+    let queue: string[] | null = null;
+    if (rawQueue != null) {
+      try {
+        const parsed: unknown = JSON.parse(rawQueue);
+        if (Array.isArray(parsed) && parsed.every((key) => typeof key === 'string')) queue = parsed as string[];
+      } catch {
+        queue = null;
+      }
+    }
+    const queued = new Set(queue ?? referenceImages({ imageKeys: rawQueue }));
+    const removable = new Set(queue == null ? [] : queue.filter((key) => pairedLeaving.has(key) && !inUse.has(key)));
+    if (queue !== null && removable.size > 0) meta[IMAGE_QUEUE_META] = JSON.stringify(queue.filter((key) => !removable.has(key)));
+    for (const key of queued) if (!removable.has(key)) inUse.add(key);
     for (const key of leaving) if (!inUse.has(key)) meta[IMAGE_META_PREFIX + key] = null;
     return meta;
   }

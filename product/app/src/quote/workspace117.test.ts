@@ -232,7 +232,58 @@ describe('workspace117', () => {
     expect(step117(ed, ed, ctx, { kind: 'undo' }, next)).toBeNull();
     expect(ed).toEqual(snap);
   });
-
+  it('attaches and removes a photo with fresh scope and restores it on undo', () => {
+    const ed = startEditor();
+    const key = 'a'.repeat(32);
+    const scope = ed.binding!.pair.scope;
+    const partKey = (s: Workspace117) =>
+      s.binding!.pair.parts.find((item) => item.id === scope.option)?.photoKey;
+    const attached = step117(
+      ed,
+      ed,
+      ctx,
+      { kind: 'setPhoto', key, option: scope.option, revision: scope.revision },
+      seq(),
+    );
+    expect(attached).not.toBeNull();
+    if (attached === null) return;
+    expect(partKey(attached.state)).toBe(key);
+    const current = attached.state;
+    const fresh = current.binding!.pair.scope;
+    const snap = structuredClone(current);
+    expect(
+      step117(
+        current,
+        current,
+        ctx,
+        { kind: 'setPhoto', key: 'b'.repeat(32), option: fresh.option, revision: scope.revision },
+        seq(),
+      ),
+    ).toBeNull();
+    expect(
+      step117(
+        current,
+        current,
+        ctx,
+        { kind: 'setPhoto', key: 'b'.repeat(32), option: 'otra', revision: fresh.revision },
+        seq(),
+      ),
+    ).toBeNull();
+    expect(current).toEqual(snap);
+    const removed = step117(
+      current,
+      current,
+      ctx,
+      { kind: 'setPhoto', key: null, option: fresh.option, revision: fresh.revision },
+      seq(),
+    );
+    expect(removed).not.toBeNull();
+    if (removed === null) return;
+    expect(partKey(removed.state)).toBeNull();
+    const undone = step117(removed.state, removed.state, ctx, { kind: 'undo' }, seq());
+    expect(undone).not.toBeNull();
+    expect(partKey(undone!.state)).toBe(key);
+  });
   it('opens supply without ids, knows the catalog size, and rejects stale picks', () => {
     const home = begin117(ctx);
     const ed = step117(home, home, ctx, { kind: 'home', action: { kind: 'start' } }, seq())!.state;

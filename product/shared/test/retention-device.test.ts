@@ -52,7 +52,27 @@ async function phone(records: RemoteRecord[], images: string[] = []) {
 
 const invalid = (record: RemoteRecord | null, reason = 'anonymized') => (ops: Operation[]): OpResult[] =>
   ops.map(({ opId }) => ({ opId, status: 'invalid', reason, record }) as OpResult);
-
+it('conserva solo la imagen b tras confirmar create y update (#222)', async () => {
+  const device = await phone([], []);
+  const fieldsA: Fields = { draft117: '{}', imageKeys: listed('a') };
+  const fieldsB: Fields = { draft117: '{}', imageKeys: listed('b') };
+  const photosA = new Map([[image('a'), 'image/jpeg;/9j/AA==']]);
+  const photosB = new Map([[image('b'), 'image/jpeg;/9j/AA==']]);
+  await device.engine.create('quote', 'q', fieldsA, undefined, undefined, photosA);
+  await device.engine.update('quote', 'q', fieldsB, undefined, photosB);
+  expect(await device.store.listPending()).toHaveLength(2);
+  expect(await device.store.getMeta('imageQueue')).toBe(listed('a', 'b'));
+  device.answer((ops) => ops.map((op, i) => ({
+    opId: op.opId,
+    status: 'applied',
+    record: remote(op.entity, op.entityId, i + 1, op.fields),
+  }) as OpResult));
+  await device.receive([]);
+  expect(await device.store.listPending()).toHaveLength(0);
+  expect(await device.has('a')).toBe(false);
+  expect(await device.has('b')).toBe(true);
+  expect(await device.store.getMeta('imageQueue')).toBe(listed('b'));
+});
 describe('el teléfono después de la retención (#222)', () => {
   it('quita la imagen que ya nadie usa, y conserva la del catálogo y la de otro registro', async () => {
     const device = await phone([

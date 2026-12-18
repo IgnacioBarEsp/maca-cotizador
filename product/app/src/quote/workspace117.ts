@@ -18,6 +18,7 @@ const previousSize117 = new WeakMap<Binding117, Binding117['pair']['parts'][numb
 const removedOption117 = new WeakMap<Binding117, string>();
 const previousWithdrawn117 = new WeakMap<Binding117, string | null | undefined>();
 const switchedFrom117 = new WeakMap<Binding117, Binding117>();
+const previousPhoto117 = new WeakMap<Binding117, string>();
 
 function isSizeKind117(kind: string): boolean {
   return kind === 'size';
@@ -36,7 +37,7 @@ export type Workspace117 = {
   binding: Binding117 | null;
   entry: 'cero' | 'modelo' | 'presupuesto' | null;
   dialog: 'supply' | 'second' | 'discount' | 'missing' | null;
-  undo: 'line' | 'option' | 'size' | null;
+  undo: 'line' | 'option' | 'size' | 'photo' | null;
   job?: string;
   channel?: string;
   names?: ReadonlyMap<string, string>;
@@ -47,6 +48,7 @@ export type Input117 =
   | { kind: 'home'; action: HomeAction117 }
   | { kind: 'budget'; action: BudgetAction117 }
   | { kind: 'editor'; event: Event117 }
+  | { kind: 'setPhoto'; key: string | null; option: string; revision: number }
   | { kind: 'applyDiscount'; amount: string; reason: string }
   | { kind: 'pick'; choice: Choice117 }
   | { kind: 'second'; choice: BouquetChoice117 }
@@ -309,7 +311,7 @@ export function step117(
               const changed = update117(b, ctx, scope, { ...ev, kind: 'option', id: target.id });
               if (!changed) return null;
               nb = changed;
-              if ((current.undo === 'line' || current.undo === 'size') && !switchedFrom117.has(nb)) switchedFrom117.set(nb, b);
+              if ((current.undo === 'line' || current.undo === 'size' || current.undo === 'photo') && !switchedFrom117.has(nb)) switchedFrom117.set(nb, b);
             }
             return pass117(current, { binding: nb, dialog: 'missing' });
           }
@@ -368,6 +370,27 @@ export function step117(
         if (!nb || !owned117(nb, ctx, scope.proposal)) return null;
         return pass117(current, { binding: nb, dialog: null, undo: null });
       }
+      case 'setPhoto': {
+        if (current.page !== 'editor' || current.dialog !== null || current.undo !== null || !current.binding) return null;
+        const b = current.binding;
+        const scope = b.pair.scope;
+        if (input.option !== scope.option || input.revision !== scope.revision) return null;
+        if (input.key !== null && (typeof input.key !== 'string' || !/^[0-9a-f]{32}$/.test(input.key))) return null;
+        const active = activePart117(b.pair);
+        if (!active) return null;
+        const previous = active.photoKey ?? null;
+        if (input.key === previous) return null;
+        const pair = changePair117(b.pair, b.pair.scope, { kind: 'photo', key: input.key });
+        if (!pair) return null;
+        const nb: Binding117 = { ...b, pair };
+        if (!owned117(nb, ctx, scope.proposal)) return null;
+        let changed = false;
+        if (previous !== null && (input.key === null || input.key !== previous)) {
+          previousPhoto117.set(nb, previous);
+          changed = true;
+        }
+        return pass117(current, { binding: nb, dialog: null, undo: changed ? 'photo' : null });
+      }
       case 'undo': {
         if (current.page !== 'editor' || current.dialog !== null || !current.binding || current.undo === null) return null;
         const b = switchedFrom117.get(current.binding) ?? current.binding;
@@ -377,6 +400,15 @@ export function step117(
           const active = activePart117(b.pair);
           if (!active || active.id !== prev.id || active.model !== prev.model) return null;
           const pair = changePair117(b.pair, b.pair.scope, { kind: 'resize', size: prev.size, recipe: prev.recipe, status: prev.status });
+          if (!pair) return null;
+          const nb: Binding117 = { ...b, pair };
+          if (!owned117(nb, ctx, b.pair.scope.proposal)) return null;
+          return pass117(current, { binding: nb, dialog: null, undo: null });
+        }
+        if (current.undo === 'photo') {
+          const prev = previousPhoto117.get(b);
+          if (prev === undefined) return null;
+          const pair = changePair117(b.pair, b.pair.scope, { kind: 'photo', key: prev });
           if (!pair) return null;
           const nb: Binding117 = { ...b, pair };
           if (!owned117(nb, ctx, b.pair.scope.proposal)) return null;
