@@ -4,6 +4,7 @@ import type { Fields } from '../src/protocol/types';
 import type { Scope117 } from '../src/domain/recipe-edit117';
 import type { Pair117, Part117 } from '../src/domain/quote-options117';
 import { pairedFields117, readPaired117 } from '../src/domain/paired-quote117';
+import { transition117 } from '../src/domain/quote-details117';
 import type { Header117, Origin117 } from '../src/domain/paired-quote117';
 import { anonymizeFields, validateRecord, writesPersonalField } from '../src/domain/dictionary';
 
@@ -90,6 +91,27 @@ describe('paired quote 117 details', () => {
     names: [{ option: 'a', name: 'Synthetic A' }, { option: 'b', name: 'Synthetic B' }],
   };
   const rejects = (d: typeof details) => expect(pairedFields117(pair, pair.scope, HEADER, d)).toBeNull();
+
+  it('guards withdrawal transitions and roundtrips retained names', () => {
+    const detailsB = { ...details, names: details.names.filter((n) => n.option === 'b'), withdrawn: 'a' };
+    const detailsA = { ...details, names: details.names.filter((n) => n.option === 'a'), withdrawn: 'b' };
+    const pairB = makePair([customB], 'b');
+    const pairA = makePair([customA], 'a');
+    const fieldsB = pairedFields117(pairB, pairB.scope, HEADER, detailsB);
+    const fieldsA = pairedFields117(pairA, pairA.scope, HEADER, detailsA);
+    expect(fieldsB).not.toBeNull();
+    expect(fieldsA).not.toBeNull();
+    expect(readPaired117(fieldsB!, OWNER)?.details).toEqual(detailsB);
+    expect(readPaired117(fieldsA!, OWNER)?.details).toEqual(detailsA);
+    expect(transition117(pair, pairB, detailsB)).toBe(true);
+    expect(transition117(pair, pairA, detailsA)).toBe(true);
+    expect(transition117(pair, pairB, { ...detailsB, withdrawn: 'generic' })).toBe(false);
+    expect(transition117(pair, pairB, { ...detailsB, withdrawn: 'b' })).toBe(false);
+    expect(transition117(pair, pair, { ...details, withdrawn: 'a' })).toBe(false);
+    expect(transition117(null, pairB, detailsB)).toBe(false);
+    expect(transition117(pair, pairB, { ...detailsB, withdrawn: ' ' })).toBe(false);
+    expect(transition117(pair, pairB, { ...detailsB, withdrawn: ' a ' })).toBe(false);
+  });
 
   it('roundtrips details and keeps plain drafts', () => {
     const fields = pairedFields117(pair, pair.scope, HEADER, details);

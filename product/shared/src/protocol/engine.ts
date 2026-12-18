@@ -222,13 +222,14 @@ export class SyncEngine {
     if (isOrderWrite(entity) && !(await this.ordersEnabled())) throw new Error(ORDERS_PAUSED);
   }
 
-  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>): Promise<Operation> {
+  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>, checkCommit?: () => void): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
       if (checkBeforeWrite) await checkBeforeWrite();
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
+      checkCommit?.();
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op);
       return op;
     });
@@ -277,17 +278,25 @@ export class SyncEngine {
     });
   }
 
-  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord) => void): Promise<Operation> {
+  async readQuoteBase117(id: string): Promise<{ record: LocalRecord | null; pending: string | null }> {
+    return this.serializeMutation(async () => {
+      const record = await this.store.getRecord('quote', id);
+      const pending = await this.lastPendingOpId('quote', id);
+      return { record, pending };
+    });
+  }
+
+  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      checkCurrent?.(existing);
       const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
+      checkCurrent?.(existing, op.prevOpId ?? null);
       await this.store.saveLocalMutation({ ...existing, fields: { ...existing.fields, ...patch } }, op);
       return op;
     });

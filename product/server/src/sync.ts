@@ -16,6 +16,7 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
+import { transition117 } from '../../shared/src/domain/quote-details117';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -302,7 +303,9 @@ async function planOperation(
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
         if (op.fields.draft117 != null) {
           const workshop = env.isolatedWorkshop?.id;
-          if (typeof workshop !== 'string' || !readPaired117(op.fields, { workshop, proposal: op.entityId, session: 'server' })) return invalid(op, 'bad_fields:draft117:datos', null);
+          if (typeof workshop !== 'string') return invalid(op, 'bad_fields:draft117:datos', null);
+          const decoded = readPaired117(op.fields, { workshop, proposal: op.entityId, session: 'server' });
+          if (decoded == null || !transition117(null, decoded, decoded.details)) return invalid(op, 'bad_fields:draft117:datos', null);
         }
         const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
@@ -405,7 +408,7 @@ async function planOperation(
             || decodedFields117 == null
             || !Object.hasOwn(op.fields, 'draft117')
             || (decodedBefore117.details !== undefined && (decodedMerged117.details === undefined || decodedFields117.details === undefined))
-            || decodedBefore117.parts.some((part) => !decodedMerged117.parts.some((candidate) => candidate.id === part.id))
+            || !transition117(decodedBefore117, decodedMerged117, decodedMerged117.details)
           ) {
             return invalid(op, 'bad_fields:draft117:datos', current);
           }

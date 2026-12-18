@@ -13,6 +13,8 @@ import { addSecond117 } from './secondBouquet117';
 import { changePair117 } from '../../../shared/src/domain/quote-options117';
 
 const previousSize117 = new WeakMap<Binding117, Binding117['pair']['parts'][number]>();
+const removedOption117 = new WeakMap<Binding117, string>();
+const previousWithdrawn117 = new WeakMap<Binding117, string | null | undefined>();
 
 function isSizeKind117(kind: string): boolean {
   return kind === 'size';
@@ -35,6 +37,7 @@ export type Workspace117 = {
   job?: string;
   channel?: string;
   names?: ReadonlyMap<string, string>;
+  withdrawn?: string | null;
 };
 
 export type Input117 =
@@ -69,16 +72,34 @@ function cents117(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v) && v >= 0;
 }
 function pass117(s: Workspace117, p: Partial<Workspace117> = {}): Result117 {
-  return { state: { ...s, ...p }, handoff: null };
+  const state: Workspace117 = { ...s, ...p };
+  if (s.undo !== 'option' || !s.binding || state.undo === 'option') {
+    return { state, handoff: null };
+  }
+  const option = removedOption117.get(s.binding);
+  if (option === undefined || state.names === undefined) {
+    return { state, handoff: null };
+  }
+  if ((state.binding?.pair.parts ?? []).some((part) => part.id === option)) {
+    return { state, handoff: null };
+  }
+  const names = new Map(state.names);
+  names.delete(option);
+  return { state: { ...state, names }, handoff: null };
 }
-function send117(input: Input117, s: Workspace117): Result117 {
+function send117(input: Input117, s: Workspace117): Result117 | null {
   const state: Workspace117 = { ...s };
   if (s.names === undefined) return { state, handoff: { input, state } };
   const ids = new Set((s.binding?.pair.parts ?? []).map((part) => part.id));
+  if (input.kind === 'editor' && input.event.kind === 'save' && s.undo === null) {
+    for (const option of s.names.keys()) {
+      if (!ids.has(option)) return null;
+    }
+  }
   const names = new Map<string, string>();
   for (const [option, name] of s.names) if (ids.has(option)) names.set(option, name);
   const handoffState: Workspace117 = { ...state, names };
-  return { state, handoff: { input, state: handoffState } };
+  return input.kind === 'editor' && input.event.kind === 'save' && s.undo === null ? { state: handoffState, handoff: { input, state: handoffState } } : { state, handoff: { input, state: handoffState } };
 }
 function live117(b: Binding117, ctx: Catalog117): boolean {
   const s = b.pair.scope;
@@ -271,7 +292,11 @@ export function step117(
           undo = 'size';
         } else if (kind === 'removeOpt') undo = 'option';
         else if ((kind === 'minus' || kind === 'qty') && activeLines117(nb) < activeLines117(b)) undo = 'line';
-        return pass117(current, { binding: nb, dialog: null, undo });
+        if (kind === 'removeOpt') {
+          removedOption117.set(nb, scope.option);
+          previousWithdrawn117.set(nb, current.withdrawn);
+        }
+        return pass117(current, { binding: nb, dialog: null, undo, withdrawn: kind === 'removeOpt' ? (current.withdrawn ?? scope.option) : current.withdrawn });
       }
       case 'close':
         if (current.dialog === null) return null;
@@ -317,7 +342,7 @@ export function step117(
         }
         const nb = undo117(b, ctx, b.pair.scope);
         if (!nb || !owned117(nb, ctx, b.pair.scope.proposal)) return null;
-        return pass117(current, { binding: nb, dialog: null, undo: null });
+        return pass117(current, { binding: nb, dialog: null, undo: null, withdrawn: current.undo === 'option' ? previousWithdrawn117.get(b) : current.withdrawn });
       }
       case 'expire':
         if (current.page !== 'editor' || current.dialog !== null || current.undo === null) return null;
