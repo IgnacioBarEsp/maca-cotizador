@@ -108,7 +108,7 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
       createdAt: new Date().toISOString(),
       entry: 'cero',
       useSeasonPrices: false,
-    });
+    }, { job: 'job-private-117', channel: 'Mostrador', names: [{ option: 'a', name: 'custom-private-117' }] });
     const op = await client.engine.create('quote', proposal, fields!);
     const result = await push({ ...env, isolatedWorkshop: { id: 'w' } }, deviceOf(client), [op], new QueryBudget());
     expect(result.results[0]?.status).toBe('applied');
@@ -123,11 +123,17 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const daily = await readBackup('2026-12-07');
     const dailyText = JSON.stringify(daily.payloads);
     expect(dailyText).toContain('private-marker');
+    expect(dailyText).toContain('job-private-117');
+    expect(dailyText).toContain('Mostrador');
+    expect(dailyText).toContain('custom-private-117');
     const monthly = await readBackup('mensual-2026-12');
     const monthlyText = JSON.stringify(monthly.payloads);
     expect(monthlyText).toContain(proposal);
     expect(monthlyText).not.toContain('private-marker');
     expect(monthlyText).not.toContain('draft117');
+    expect(monthlyText).not.toContain('job-private-117');
+    expect(monthlyText).not.toContain('Mostrador');
+    expect(monthlyText).not.toContain('custom-private-117');
 
     const { manifest, payloads } = daily;
     const newEpoch = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -142,6 +148,7 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
       JSON.parse((await serverRecord('quote', proposal))!.fields),
       { workshop: 'w', proposal, session: 'new-session' },
     );
+    expect(restored?.details).toEqual({ job: 'job-private-117', channel: 'Mostrador', names: [{ option: 'a', name: 'custom-private-117' }] });
     expect(restored?.parts.map((p) => p.id)).toEqual(['a', 'b']);
     expect(restored?.parts.map((p) => p.intent.reason)).toEqual(['private-marker', 'private-marker']);
   });

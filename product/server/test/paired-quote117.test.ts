@@ -259,7 +259,56 @@ describe('paired quote 117', () => {
       cents: 1700,
     });
   });
-
+  it('preserves and protects quote details extensions on create, update, and anonymization', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const device = deviceOf(a);
+    const other = deviceOf(b);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const header = makeHeader(device.uid, new Date().toISOString());
+    const details0 = {
+      job: 'j1',
+      channel: 'WhatsApp',
+      names: [{ option: 'a', name: 'Ana' }, { option: 'b', name: 'Beto' }],
+    } as const;
+    const details1 = { ...details0, job: 'j2' };
+    const pair0 = makePair(proposal);
+    const fields0 = pairedFields117(pair0, pair0.scope, header, details0);
+    if (fields0 === null) throw new Error('expected detailed fields');
+    const create = operation(device, proposal, 'create', fields0, 0);
+    expect(await send(scoped, device, create)).toBe('applied');
+    expect(await send(scoped, device, create)).toBe('duplicate');
+    const r1 = await readStored(proposal);
+    expect(readPaired117(r1.fields, origin(proposal))?.details).toEqual(details0);
+    const restored0 = readPaired117(r1.fields, origin(proposal));
+    expect(restored0).toEqual({ ...pair0, details: details0 });
+    expect(restored0?.parts[0]?.model).toBeNull();
+    expect(restored0?.parts[1]?.model).toBeNull();
+    const pair1 = makePair(proposal, 900, 950, 1);
+    const fields1 = pairedFields117(pair1, pair1.scope, header, details1);
+    if (fields1 === null) throw new Error('expected detailed fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', fields1, 1))).toBe('applied');
+    expect(await send(scoped, other, operation(other, proposal, 'update', fields1, 1))).toBe('conflict');
+    const pair2 = makePair(proposal, 900, 950, 2);
+    expect(await send(scoped, device, operation(device, proposal, 'update', mustFields(pair2, pair2.scope, header), 2))).toBe('invalid');
+    const r2 = await readStored(proposal);
+    expect(r2.revision).toBe(2);
+    const restored2 = readPaired117(r2.fields, origin(proposal));
+    expect(restored2?.details).toEqual(details1);
+    expect(restored2?.parts.map((part) => part.id)).toEqual(pair1.parts.map((part) => part.id));
+    expect(restored2?.scope.option).toBe(pair1.scope.option);
+    expect(restored2?.scope.revision).toBe(0);
+    const anon = anonymizeFields('quote', r2.fields, new Date().toISOString());
+    expect('details' in anon).toBe(false);
+    expect('draft117' in anon).toBe(false);
+    expect(JSON.stringify(anon)).not.toContain('details');
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'quote' AND id = ?").bind(JSON.stringify(anon), proposal).run();
+    const fields2 = pairedFields117(pair2, pair2.scope, header, details1);
+    if (fields2 === null) throw new Error('expected detailed fields');
+    const result = (await push(scoped, device, [operation(device, proposal, 'update', fields2, 2)], new QueryBudget())).results[0];
+    expect(result).toMatchObject({ status: 'invalid', reason: 'anonymized' });
+  });
   it('rejects unauthorized, malformed, repriced, and corrupted creates without persistence', async () => {
     const a = await newClient();
     const b = await newClient();

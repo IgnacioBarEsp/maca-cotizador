@@ -1,7 +1,7 @@
 import type { Fields } from '../protocol/types';
 import type { Scope117 } from './recipe-edit117';
 import type { Pair117 } from './quote-options117';
-import { encodeDraft117, restoreDraft117 } from './quote-draft117';
+import { encodeDetailed117, restoreDetailed117, type Details117, type DetailedPair117 } from './quote-details117';
 import { editorPrice117 } from './editor-price117';
 import { storedNumbers } from './quote';
 import { validateRecord } from './dictionary';
@@ -301,6 +301,7 @@ export function pairedFields117(
   pair: Pair117,
   expected: Scope117,
   header: Header117,
+  details?: Details117,
 ): Fields | null {
   try {
   const exp = readScope(expected);
@@ -311,7 +312,8 @@ export function pairedFields117(
   const pScope = readScope(pRec.scope);
   if (pScope === null || !sameScope(pScope, exp)) return null;
 
-  const encoded = encodeDraft117(pair, expected);
+  if (details === undefined && pRec.details !== undefined) return null;
+  const encoded = encodeDetailed117(pair, expected, details);
   if (typeof encoded !== 'string' || encoded.length === 0) return null;
 
   const owner: Origin117 = {
@@ -319,7 +321,7 @@ export function pairedFields117(
     proposal: exp.proposal,
     session: exp.session,
   };
-  const restored = restoreDraft117(encoded, owner);
+  const restored = restoreDetailed117(encoded, owner);
   if (restored === null) return null;
 
   const rRec: unknown = restored;
@@ -327,7 +329,7 @@ export function pairedFields117(
   const rScope = readScope(rRec.scope);
   if (rScope === null) return null;
 
-  const canonical = encodeDraft117(restored, rScope);
+  const canonical = encodeDetailed117(restored, rScope, restored.details);
   if (typeof canonical !== 'string' || canonical.length === 0) return null;
 
   return projectAll(restored, h, canonical, rScope, null);
@@ -339,7 +341,7 @@ export function pairedFields117(
 export function readPaired117(
   fields: Fields,
   owner: Origin117,
-): Pair117 | null {
+): DetailedPair117 | null {
   try {
   const f: unknown = fields;
   if (!isRec(f)) return null;
@@ -376,7 +378,7 @@ export function readPaired117(
   const effectiveFactor = f.effectiveFactor;
   if (effectiveFactor !== null && typeof effectiveFactor !== 'string') return null;
 
-  const restored = restoreDraft117(draft, org);
+  const restored = restoreDetailed117(draft, org);
   if (restored === null) return null;
 
   const rRec: unknown = restored;
@@ -384,7 +386,7 @@ export function readPaired117(
   const rScope = readScope(rRec.scope);
   if (rScope === null) return null;
 
-  const canonical = encodeDraft117(restored, rScope);
+  const canonical = encodeDetailed117(restored, rScope, restored.details);
   if (typeof canonical !== 'string' || canonical.length === 0) return null;
 
   const rebuilt = projectAll(restored, header, canonical, null, org);

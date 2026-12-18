@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { encodeDraft117 } from '../src/domain/quote-draft117';
 import type { Fields } from '../src/protocol/types';
 import type { Scope117 } from '../src/domain/recipe-edit117';
 import type { Pair117, Part117 } from '../src/domain/quote-options117';
@@ -79,7 +80,60 @@ const HEADER: Header117 = {
   entry: 'presupuesto',
   useSeasonPrices: false,
 };
+describe('paired quote 117 details', () => {
+  const customA = makePart('a', { kind: 'auto' }, null, null);
+  const customB = makePart('b', { kind: 'fixed', cents: 900, source: 'typed', reason: 'reason-private' }, null, null);
+  const pair = makePair([customA, customB]);
+  const details = {
+    job: 'synthetic-job-117',
+    channel: 'WhatsApp' as const,
+    names: [{ option: 'a', name: 'Synthetic A' }, { option: 'b', name: 'Synthetic B' }],
+  };
+  const rejects = (d: typeof details) => expect(pairedFields117(pair, pair.scope, HEADER, d)).toBeNull();
 
+  it('roundtrips details and keeps plain drafts', () => {
+    const fields = pairedFields117(pair, pair.scope, HEADER, details);
+    if (!fields || typeof fields.draft117 !== 'string') throw new Error('expected fields');
+    const read = readPaired117(fields, OWNER);
+    expect(read?.scope.option).toBe('b');
+    expect(read?.budget).toBe(70000);
+    expect(read).toEqual({ ...pair, details });
+    expect(fields.finalPriceCents).toBe(900);
+    expect(fields.title).toBe('Cotización');
+    const draft = fields.draft117;
+    const outside = Object.entries(fields).filter(([k]) => k !== 'draft117').map(([, v]) => String(v)).join('\n');
+    expect(outside.includes(details.job)).toBe(false);
+    expect(JSON.parse(draft).details).toEqual(details);
+    const legacyFields = pairedFields117(pair, pair.scope, HEADER);
+    if (!legacyFields || typeof legacyFields.draft117 !== 'string') throw new Error('expected fields');
+    expect(legacyFields.draft117).toBe(encodeDraft117(pair, pair.scope));
+    const legacy = readPaired117(legacyFields, OWNER);
+    expect(legacy).toEqual(pair);
+    expect(legacy?.details).toBeUndefined();
+  });
+
+  it('rejects invalid details on read', () => {
+    rejects({ ...details, names: [{ option: 'a', name: 'A' }, { option: 'a', name: 'A2' }] });
+    rejects({ ...details, names: [{ option: 'b', name: 'B' }, { option: 'a', name: 'A' }] });
+    rejects({ ...details, names: [{ option: 'a', name: 'A' }, { option: 'c', name: 'C' }] });
+    expect(pairedFields117(PAIR, PAIR.scope, HEADER, details)).toBeNull();
+    rejects({ ...details, job: `${'x'.repeat(59)}😀` });
+    const channel = 'Email' as 'WhatsApp';
+    rejects({ ...details, channel });
+    rejects({ ...details, names: [{ option: 'a', name: '😀'.repeat(20000) }, { option: 'b', name: 'B' }] });
+    rejects({ ...details, names: [{ option: 'a', name: '😀'.repeat(4096) }, { option: 'b', name: 'B' }] });
+    rejects({ ...details, names: Object.assign([...details.names], { extra: 1 }) });
+    rejects({ ...details, job: String.fromCharCode(0xd800) });
+    const fields = pairedFields117(pair, pair.scope, HEADER, details);
+    if (!fields || typeof fields.draft117 !== 'string') throw new Error('expected fields');
+    const raw = fields.draft117;
+    const parsed = JSON.parse(raw);
+    parsed.details.extra = 'synthetic-extra';
+    expect(readPaired117({ ...fields, draft117: JSON.stringify(parsed) }, OWNER)).toBeNull();
+    const dup = { ...fields, draft117: raw.replace('"job":', '"job":"synthetic-job-117","job":') };
+    expect(readPaired117(dup, OWNER)).toBeNull();
+  });
+});
 const EXPECTED_KEYS = [
   'budgetCents',
   'costCents',

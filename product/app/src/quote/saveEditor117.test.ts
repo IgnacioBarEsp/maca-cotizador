@@ -153,7 +153,40 @@ describe('saveEditor117', () => {
         created.base,
       )).toBeNull();
   });
-
+  it('rejects stripping details and stale writes after upgrading a paired draft', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const created = (await saveEditor117(port(deps), ctx, state, state.pair.scope, 'cero', null))!;
+    expect(created).not.toBeNull();
+    expect(created.details).toBeUndefined();
+    const details = { job: 'trabajo', channel: 'WhatsApp', names: [{ option: 'a', name: 'a' }, { option: 'b', name: 'b' }] } as const;
+    const oldBase = { ...created.base };
+    const upgraded = (await saveEditor117(port(deps), ctx, state, state.pair.scope, 'cero', oldBase, details))!;
+    expect(upgraded).not.toBeNull();
+    const fresh = catalog('w', 's2');
+    const reopened = (await reopenEditor117(port(deps), fresh, 'q'))!;
+    expect(reopened).not.toBeNull();
+    expect(reopened.details).toEqual(details);
+    expect(reopened.base['finalPriceCents']).toBe(created.base['finalPriceCents']);
+    expect(reopened.base['title']).toBe('Cotización');
+    expect(reopened.state.pair.scope.option).toBe('a');
+    expect(await saveEditor117(port(deps), fresh, reopened.state, reopened.state.pair.scope, 'cero', reopened.base)).toBeNull();
+    expect(await saveEditor117(port(deps), fresh, reopened.state, reopened.state.pair.scope, 'cero', oldBase, details)).toBeNull();
+    expect(await saveEditor117(port(deps, () => false), ctx, state, state.pair.scope, 'cero', upgraded.base, details)).toBeNull();
+    const unchanged = (await reopenEditor117(port(deps), fresh, 'q'))!;
+    expect(unchanged.base).toEqual(reopened.base);
+    expect(reopened.state.pair).not.toHaveProperty('details');
+    const updatedDetails = { ...details, job: 'otro' };
+    const updated = (await saveEditor117(port(deps), fresh, reopened.state, reopened.state.pair.scope, 'cero', reopened.base, updatedDetails))!;
+    expect(updated).not.toBeNull();
+    expect(updated?.details).toEqual(updatedDetails);
+    expect(updated?.state.pair).not.toHaveProperty('details');
+    const freshUpdated = catalog('w', 's2');
+    const reopenedUpdated = (await reopenEditor117(port(deps), freshUpdated, 'q'))!;
+    expect(reopenedUpdated).not.toBeNull();
+    expect(reopenedUpdated.details).toEqual(updatedDetails);
+  });
   it('blocks a stale port', async () => {
     const deps = dependencies();
     const ctx = catalog();
