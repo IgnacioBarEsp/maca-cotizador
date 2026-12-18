@@ -224,6 +224,91 @@ export class SyncEngine {
     if (isOrderWrite(entity) && !(await this.ordersEnabled())) throw new Error(ORDERS_PAUSED);
   }
 
+  async materialBatch117(
+    plan: (records: LocalRecord[]) => Array<{ id: string; create: boolean; fields: Fields }>,
+    meta: Record<string, string | null>,
+    current: () => boolean,
+    expected?: { key: string; value: string | null; allowEmpty?: boolean },
+  ): Promise<void> {
+    return this.serializeMutation(async () => {
+      const save = this.store.saveMaterialBatch117;
+      if (!save) throw new Error('Aquí no se pueden pegar filas.');
+      for (const key of Object.keys(meta)) {
+        if (!key.startsWith('sheet117:')) throw new Error('Meta fuera de alcance.');
+      }
+      const check = () => {
+        this.assertWritable();
+        if (!current()) throw new Error('El estado cambió durante el lote.');
+      };
+      check();
+      await this.requireOrders('material');
+      const records = await this.store.listRecords();
+      if (expected) {
+        if (!(expected.key in meta)) throw new Error('La clave esperada no pertenece al lote.');
+        const actual = await this.store.getMeta(expected.key);
+        check();
+        if (actual !== expected.value && !(expected.allowEmpty === true && actual === null)) {
+          throw new Error('El borrador cambió durante el lote.');
+        }
+      }
+      const rows = plan(records);
+      if (rows.length < 1 || rows.length > 250) throw new Error('Pega entre 1 y 250 filas sin encabezados.');
+      const ids = new Set<string>();
+      const entries: Array<{ record: LocalRecord; op: Operation }> = [];
+      for (const row of rows) {
+        if (ids.has(row.id)) throw new Error('Material duplicado en el lote.');
+        ids.add(row.id);
+        const existing = await this.store.getRecord('material', row.id);
+        if (row.create) {
+          if (existing) throw new Error('Esto ya estaba guardado.');
+          const chain = isProtected('material') ? { baseRevision: 0, prevOpId: null } : {};
+          entries.push({
+            record: this.localRecord('material', row.id, row.fields),
+            op: this.op('material', row.id, 'create', row.fields, chain),
+          });
+        } else {
+          if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+          const chain = isProtected('material') || changesPricing('material', row.fields) || changesDeliveryRules('material', row.fields)
+            ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId('material', row.id) }
+            : {};
+          entries.push({
+            record: { ...existing, fields: { ...existing.fields, ...row.fields } },
+            op: this.op('material', row.id, 'update', row.fields, chain),
+          });
+        }
+      }
+      await save.call(this.store, entries, meta, check);
+    });
+  }
+
+  async sheetDraft117(
+    key: string,
+    current: () => boolean,
+    write?: { value: string | null; onlyEmpty?: boolean },
+  ): Promise<string | null> {
+    return this.serializeMutation(async () => {
+      if (!key.startsWith('sheet117:')) throw new Error('Meta fuera de alcance.');
+      const check = () => {
+        this.assertWritable();
+        if (!current()) throw new Error('El estado cambió durante el borrador.');
+      };
+      check();
+      if ((await this.store.getMeta(META.syncState)) === 'revoked') {
+        throw new Error('La sesión fue revocada.');
+      }
+      check();
+      const actual = await this.store.getMeta(key);
+      check();
+      if (!write) return actual;
+      if (write.onlyEmpty && actual !== null && actual !== '') {
+        throw new Error('No se puede reemplazar un borrador no vacío.');
+      }
+      check();
+      await this.store.setMeta({ [key]: write.value });
+      return write.value;
+    });
+  }
+
   create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>, checkCommit?: () => void, photos?: ReadonlyMap<string, string>): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');

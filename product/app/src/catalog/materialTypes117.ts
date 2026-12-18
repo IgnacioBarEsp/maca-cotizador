@@ -10,6 +10,7 @@ export type MaterialsProps117 = {
   back: () => void;
   purchase: () => void;
   today: string;
+  sheet: import('./sheetService117').SheetPort117 | null;
 };
 
 export type MoreProps117 = {

@@ -194,6 +194,10 @@ Al cambiar de ramo se anuncia el importe nuevo. El HTML decía que se conservar�
 
 Se conserva «Pegar desde Excel» para el siguiente recorrido. «Compras» y las opciones de Más aún sin conexión avisan al tocarlas. La ficha de insumo usa «Volver» y mantiene el precio del paquete en centavos aunque el unitario se muestre redondeado. La protección contra una edición antigua compara la versión local. Los cambios simultáneos de equipos desconectados siguen la conciliación del taller.
 
+### #537 · Pegar desde Excel
+
+El pegado reproduce las ocho unidades de v1.17. «Manojo» permanece disponible en la ficha individual. El lector de archivos de la interfaz anterior queda fuera del recorrido web aprobado. La revisión pendiente se conserva en este dispositivo por cuenta y taller. Al deshacer, los insumos nuevos se retiran de la lista activa para no borrar referencias. El precio por paquete conserva sus centavos si se pega el mismo valor unitario redondeado.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
