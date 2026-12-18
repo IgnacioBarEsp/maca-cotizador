@@ -362,11 +362,13 @@ export function readPaired117(
 
   const org = readOrigin(owner);
   if (org === null) return null;
+  if (Object.prototype.hasOwnProperty.call(f, 'answer117') && f.answer117 !== null) return null;
   if (f.status === 'borrador' && f.sent117 === null && f.sentAt === null && f.validUntil === null) {
     const rest = { ...f };
     delete rest.sent117;
     delete rest.sentAt;
     delete rest.validUntil;
+    if (Object.prototype.hasOwnProperty.call(rest, 'answer117') && rest.answer117 === null) delete rest.answer117;
     f = rest;
   }
   if (!isRec(f) || !exactFieldKeys(f)) return null;

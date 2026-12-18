@@ -4,7 +4,7 @@ import { pairedFields117, readPaired117 } from '../../shared/src/domain/paired-q
 import { anonymizeFields } from '../../shared/src/domain/dictionary';
 import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
-import { confirmFields117, undoFields117 } from '../../shared/src/domain/sent-fields117';
+import { answerFields117, confirmFields117, undoFields117 } from '../../shared/src/domain/sent-fields117';
 import type { Confirmation117 } from '../../shared/src/domain/confirmation117';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
@@ -394,6 +394,179 @@ describe('paired quote 117', () => {
     if (reusedNewFolio === null) throw new Error('expected reused new folio fields');
     expect(await send(scoped, device, operation(device, proposal, 'update', reusedNewFolio, 3))).toBe('invalid');
     expect((await readStored(proposal)).revision).toBe(3);
+  });
+
+  it('answers paired confirmations privately and enforces transitions', async () => {
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const header = makeHeader(device.uid, createdAt);
+
+    const pair = makePair(proposal);
+    const draft = pairedFields117(pair, pair.scope, header, {
+      job: 'Synthetic',
+      channel: 'Instagram',
+      names: [{ option: 'a', name: 'A' }, { option: 'b', name: 'B' }],
+    })!;
+    expect(await send(scoped, device, operation(device, proposal, 'create', draft, 0))).toBe('applied');
+
+    const now = Date.now();
+    const sentAt = new Date(now).toISOString();
+    const validUntil = new Date(now + 7 * 86_400_000).toISOString().slice(0, 10);
+    const confirmation: Confirmation117 = {
+      version: 'v1',
+      percent: 50,
+      terms: 'Synthetic terms',
+      how: 'En el mensaje',
+      folio: null,
+      options: [
+        { option: 'a', size: '', source: 'none', key: null },
+        { option: 'b', size: '', source: 'none', key: null },
+      ],
+    };
+    const confirmed = confirmFields117(draft, origin(proposal), confirmation, sentAt, validUntil);
+    if (confirmed === null) throw new Error('expected confirmed fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', confirmed, 1))).toBe('applied');
+
+    const r1 = await readStored(proposal);
+    expect(r1.revision).toBe(2);
+    expect(r1.fields).toEqual(confirmed);
+    expect(r1.fields).not.toHaveProperty('answer117');
+
+    const atB = new Date(now + 1000).toISOString();
+    expect(answerFields117(r1.fields, origin(proposal), {
+      kind: 'accepted',
+      option: 'a',
+      at: atB,
+      version: 'v2',
+    })).toBeNull();
+    expect(answerFields117(r1.fields, origin(proposal), {
+      kind: 'accepted',
+      option: 'z',
+      at: atB,
+      version: 'v1',
+    })).toBeNull();
+    expect(answerFields117(r1.fields, origin(proposal), {
+      kind: 'accepted',
+      option: 'a',
+      at: new Date(now - 1000).toISOString(),
+      version: 'v1',
+    })).toBeNull();
+
+    const acceptedB = answerFields117(r1.fields, origin(proposal), {
+      kind: 'accepted',
+      option: 'b',
+      at: atB,
+      version: 'v1',
+    });
+    if (acceptedB === null) throw new Error('expected accepted b');
+    const mutated = { ...acceptedB, terms: 'Mutated' };
+    expect(await send(scoped, device, operation(device, proposal, 'update', mutated, 2))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(2);
+    const otherTerms = { ...acceptedB, sent117: JSON.stringify({ ...confirmation, terms: 'Other valid terms' }) };
+    expect(await send(scoped, device, operation(device, proposal, 'update', otherTerms, 2))).toBe('invalid');
+    const otherPrice = { ...acceptedB, finalPriceCents: Number(acceptedB.finalPriceCents) + 1 };
+    expect(await send(scoped, device, operation(device, proposal, 'update', otherPrice, 2))).toBe('invalid');
+    const futureAnswer = { ...acceptedB, answer117: JSON.stringify({ version: 'v1', option: 'b', kind: 'accepted', at: '2099-01-01T00:00:00.000Z' }) };
+    expect(await send(scoped, device, operation(device, proposal, 'update', futureAnswer, 2))).toBe('invalid');
+    const changedValidUntil = { ...acceptedB, validUntil: new Date(new Date(validUntil).getTime() + 86_400_000).toISOString().slice(0, 10) };
+    expect(await send(scoped, device, operation(device, proposal, 'update', changedValidUntil, 2))).toBe('invalid');
+    const wrongVersion = { ...acceptedB, answer117: JSON.stringify({ version: 'v2', option: 'b', kind: 'accepted', at: atB }) };
+    expect(await send(scoped, device, operation(device, proposal, 'update', wrongVersion, 2))).toBe('invalid');
+    const unknownOption = { ...acceptedB, answer117: JSON.stringify({ version: 'v1', option: 'c', kind: 'accepted', at: atB }) };
+    expect(await send(scoped, device, operation(device, proposal, 'update', unknownOption, 2))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(2);
+    const acceptOp = operation(device, proposal, 'update', acceptedB, 2);
+    expect(await send(scoped, device, acceptOp)).toBe('applied');
+    expect(await send(scoped, device, acceptOp)).toBe('duplicate');
+    const r2 = await readStored(proposal);
+    expect(r2.revision).toBe(3);
+    expect(r2.fields).toEqual(acceptedB);
+    expect({ ...r1.fields, answer117: r2.fields['answer117'] }).toEqual(r2.fields);
+    expect(r2.fields['answer117']).toBe(JSON.stringify({
+      version: 'v1',
+      option: 'b',
+      kind: 'accepted',
+      at: atB,
+    }));
+    const declinedAfterAccepted = { ...r2.fields, answer117: JSON.stringify({ version: 'v1', option: 'b', kind: 'declined', at: new Date(now + 1500).toISOString() }) };
+    expect(await send(scoped, device, operation(device, proposal, 'update', declinedAfterAccepted, 3))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(3);
+    expect(answerFields117(r2.fields, origin(proposal), {
+      kind: 'declined',
+      option: 'b',
+      at: new Date(now + 1500).toISOString(),
+      version: 'v1',
+    })).toBeNull();
+    expect(undoFields117(r2.fields, origin(proposal))).toBeNull();
+
+    const atA = new Date(now + 2000).toISOString();
+    const switched = answerFields117(r2.fields, origin(proposal), {
+      kind: 'accepted',
+      option: 'a',
+      at: atA,
+      version: 'v1',
+    });
+    if (switched === null) throw new Error('expected switched answer');
+    expect(await send(scoped, device, operation(device, proposal, 'update', switched, 3))).toBe('applied');
+    const r3 = await readStored(proposal);
+    expect(r3.revision).toBe(4);
+    expect(r3.fields).toEqual(switched);
+    expect(r3.fields['answer117']).toBe(JSON.stringify({
+      version: 'v1',
+      option: 'a',
+      kind: 'accepted',
+      at: atA,
+    }));
+
+    const clearedAccepted = answerFields117(r3.fields, origin(proposal), null);
+    if (clearedAccepted === null) throw new Error('expected cleared accepted');
+    expect(await send(scoped, device, operation(device, proposal, 'update', clearedAccepted, 4))).toBe('applied');
+    const r4 = await readStored(proposal);
+    expect(r4.revision).toBe(5);
+    expect(r4.fields).toEqual(clearedAccepted);
+    expect(r4.fields['answer117']).toBeNull();
+    expect(r4.fields['status']).toBe('enviada');
+
+    const atDeclined = new Date(now + 3000).toISOString();
+    const declined = answerFields117(r4.fields, origin(proposal), {
+      kind: 'declined',
+      option: 'a',
+      at: atDeclined,
+      version: 'v1',
+    });
+    if (declined === null) throw new Error('expected declined');
+    expect(await send(scoped, device, operation(device, proposal, 'update', declined, 5))).toBe('applied');
+    const r5 = await readStored(proposal);
+    expect(r5.revision).toBe(6);
+    expect(r5.fields).toEqual(declined);
+    expect(r5.fields['answer117']).toBe(JSON.stringify({
+      version: 'v1',
+      option: 'a',
+      kind: 'declined',
+      at: atDeclined,
+    }));
+
+    const clearedDeclined = answerFields117(r5.fields, origin(proposal), null);
+    if (clearedDeclined === null) throw new Error('expected cleared declined');
+    expect(await send(scoped, device, operation(device, proposal, 'update', clearedDeclined, 6))).toBe('applied');
+    const r6 = await readStored(proposal);
+    expect(r6.revision).toBe(7);
+    expect(r6.fields).toEqual(clearedDeclined);
+    expect(r6.fields['answer117']).toBeNull();
+    expect(r6.fields['status']).toBe('enviada');
+
+    const undone = undoFields117(r6.fields, origin(proposal));
+    if (undone === null) throw new Error('expected undone fields');
+    expect(undone['answer117']).toBeNull();
+    expect(await send(scoped, device, operation(device, proposal, 'update', undone, 7))).toBe('applied');
+    const r7 = await readStored(proposal);
+    expect(r7.revision).toBe(8);
+    expect(r7.fields).toEqual(undone);
+    expect(r7.fields['answer117']).toBeNull();
+    expect(r7.fields['status']).toBe('borrador');
   });
   it('persists paired projections, replays, updates both options, and conflicts stale devices', async () => {
     const a = await newClient();

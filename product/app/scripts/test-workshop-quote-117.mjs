@@ -211,6 +211,7 @@ async function capture(page, captureDir, name) {
   await page.screenshot({
     path: join(captureDir, `workshop-quote-117-${name}.png`),
     fullPage: true,
+    animations: 'disabled',
   });
 }
 
@@ -626,9 +627,11 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     page = await context.newPage();
     track(page);
 
+    let edgeSecret;
+
     if (target.key === 'edge') {
       await page.goto(`${origin}/__seed`, { waitUntil: 'domcontentloaded' });
-      const edgeSecret = await page.evaluate(async ({ appId, cryptoEntryUrl }) => {
+      edgeSecret = await page.evaluate(async ({ appId, cryptoEntryUrl }) => {
         const { lockWithPassphrase } = await import(cryptoEntryUrl);
         const passphrase = crypto.randomUUID();
         await lockWithPassphrase(appId, passphrase);
@@ -836,9 +839,75 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     const savedDraftRow = savedDraftRows.first();
     assert.match(await savedDraftRow.innerText(), /Por responder/, 'confirmed review should be pending a response');
     await savedDraftRow.click();
+    await testId(page, 'answer-page').waitFor({ state: 'visible' });
+    await testId(page, 'answer-share').click();
     await testId(page, 'review-ready').waitFor({ state: 'visible' });
     const savedFolio = (await page.locator('#label117').innerText()).trim();
     assert.equal(savedFolio, selectedFolio, 'reopened review should keep the same folio');
+    await testId(page, 'review-close').click();
+    await testId(page, 'review-dialog').waitFor({ state: 'detached' });
+    await testId(page, 'answer-option-1').click();
+    await testId(page, 'answer-accept').click();
+    const agreement = testId(page, 'answer-agreement');
+    await agreement.filter({ hasText: '$15.60' }).waitFor({ state: 'visible' });
+    assert.match(await agreement.innerText(), /\$15\.60/);
+    assert.equal(await page.locator('[data-testid^="order-"]').count(), 0, 'accepting an answer should not create an order');
+    await capture(page, captureDir, `${target.key}-agreement`);
+    await testId(page, 'answer-back').click();
+    const acceptedDraftRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB }).first();
+    await acceptedDraftRow.waitFor({ state: 'visible' });
+    assert.match(await acceptedDraftRow.innerText(), /Falta apartar/, 'accepted answer should require picking');
+    if (target.key === 'edge') {
+      assert.match(await acceptedDraftRow.innerText(), /\$15\.60/);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const edgePassword = page.locator('input[type=password]').first();
+      await edgePassword.waitFor({ state: 'visible' });
+      assert.equal(await testId(page, 'home-start').count(), 0, 'Edge lock still exposed home-start after reload');
+      assert.equal((await page.locator('body').innerText()).includes(QUOTE_JOB), false, 'Edge lock exposed QUOTE_JOB after reload');
+      await edgePassword.fill(edgeSecret);
+      await edgePassword.press('Enter');
+      await testId(page, 'home-start').waitFor({ state: 'visible' });
+      await clickQuotes(page);
+      await acceptedDraftRow.waitFor({ state: 'visible' });
+      assert.match(await acceptedDraftRow.innerText(), /\$15\.60/);
+      assert.match(await acceptedDraftRow.innerText(), /Falta apartar/);
+    }
+    await acceptedDraftRow.click();
+    await testId(page, 'answer-page').waitFor({ state: 'visible' });
+    await agreement.filter({ hasText: '$15.60' }).waitFor({ state: 'visible' });
+    assert.match(await agreement.innerText(), /\$15\.60/);
+    await testId(page, 'answer-option-0').click();
+    const answerPhoto = page.locator('[data-testid="answer-page"] img.photo');
+    await answerPhoto.waitFor({ state: 'visible' });
+    assert.ok(await answerPhoto.evaluate(async (img) => { await img.decode(); return img.naturalWidth > 0; }));
+    await agreement.filter({ hasText: '$15.60' }).waitFor({ state: 'visible' });
+    assert.match(await agreement.innerText(), /\$15\.60/);
+    await testId(page, 'answer-change').click();
+    await capture(page, captureDir, `${target.key}-change`);
+    await testId(page, 'answer-confirm-change').waitFor({ state: 'visible' });
+    await testId(page, 'answer-confirm-change').click();
+    const changedAgreement = agreement.filter({ hasText: '$20' });
+    await changedAgreement.waitFor({ state: 'visible' });
+    assert.match(await changedAgreement.innerText(), /\$20/);
+    await testId(page, 'answer-undo').click();
+    await agreement.filter({ hasText: '$15.60' }).waitFor({ state: 'visible' });
+    assert.match(await agreement.innerText(), /\$15\.60/);
+    await testId(page, 'answer-correct').click();
+    await testId(page, 'answer-decline').click();
+    await testId(page, 'answer-undo').click();
+    await testId(page, 'answer-option-1').waitFor({ state: 'visible' });
+    await testId(page, 'answer-wait').click();
+    const answerBack = testId(page, 'answer-back');
+    const waitingDraftRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB }).first();
+    await answerBack.or(waitingDraftRow).waitFor({ state: 'visible' });
+    if (await answerBack.isVisible()) {
+      await answerBack.click();
+    }
+    await waitingDraftRow.waitFor({ state: 'visible' });
+    await waitingDraftRow.click();
+    await testId(page, 'answer-page').waitFor({ state: 'visible' });
+    await testId(page, 'answer-share').click();
+    await testId(page, 'review-ready').waitFor({ state: 'visible' });
     await testId(page, 'review-undo').click();
     await testId(page, 'review-dialog').waitFor({ state: 'detached' });
 

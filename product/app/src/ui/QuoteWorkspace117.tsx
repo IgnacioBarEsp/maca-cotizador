@@ -422,7 +422,7 @@ export function QuoteWorkspace117({
             feed: {
               ...ctx.data.feed,
               drafts: drafts.filter((row) => row.sent !== true),
-              waiting: drafts.filter((row) => row.sent === true),
+              waiting: drafts.filter((row) => row.sent === true && row.answer === undefined),
             },
           } : ctx.data}
           night={night}

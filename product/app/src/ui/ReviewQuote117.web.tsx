@@ -46,7 +46,7 @@ export function ReviewQuote117(props: ReviewProps117) {
   const invalidDraft = draft && !expiryOk;
   const outputsDisabled = h.busy || !h.proof || invalidDraft;
   const confirmDisabled = h.busy || h.preparing || !h.proof || !expiryOk;
-  const status = invalidDraft ? 'La fecha de vigencia debe estar entre ' + minDate + ' y ' + maxDate + '.' : h.notice || (h.failed ? 'No se pudo preparar la tarjeta.' : '') || (h.preparing ? 'Preparando tarjeta…' : '') || feedback || (frozen ? 'Por responder' : '');
+  const status = invalidDraft ? 'La fecha de vigencia debe estar entre ' + minDate + ' y ' + maxDate + '.' : h.notice || (h.failed ? 'No se pudo preparar la tarjeta.' : '') || (h.preparing ? 'Preparando tarjeta…' : '') || feedback || (props.base.answer117 != null ? 'Versión guardada' : frozen ? 'Por responder' : '');
   useEffect(() => { setFeedback(''); }, [h.data]);
   useEffect(() => {
     const d = dialogRef.current;
@@ -181,7 +181,7 @@ export function ReviewQuote117(props: ReviewProps117) {
             ) : data ? (
               <>
                 <small>Versión guardada · {data.how}</small>
-                <small>Por responder</small>
+                {props.base.answer117 == null ? <small>Por responder</small> : null}
               </>
             ) : null}
             <details>
@@ -212,7 +212,7 @@ export function ReviewQuote117(props: ReviewProps117) {
               <button type="button" className="link" data-testid="review-confirm" disabled={confirmDisabled} onClick={h.confirm}><Icon d="M4 12l5 5L20 6" />Ya la envié</button>
             ) : (
               <>
-                {frozen ? <button type="button" className="link" data-testid="review-undo" onClick={h.undo}>Deshacer</button> : null}
+                {frozen && props.base.answer117 == null ? <button type="button" className="link" data-testid="review-undo" onClick={h.undo}>Deshacer</button> : null}
                 <button type="button" className="link" onClick={h.close}>Listo</button>
               </>
             )}

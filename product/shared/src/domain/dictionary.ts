@@ -1,6 +1,7 @@
 // Product data dictionary (docs/residencia/10-data-model.md, D-044). The Worker validates the resulting record of
 // every operation with these rules and the app validates before writing to its outbox, so both sides share one code.
 
+import {readAnswer117} from './answer117';
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
@@ -44,7 +45,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117'],
+  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
   order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes'],
 };
 
@@ -448,6 +449,14 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     useSeasonPrices: req(bool),
     draft117: opt(draft117Check),
     sent117: opt(sent117Check),
+    answer117: opt((value, fields) => {
+      if (value == null) return null;
+      if (typeof value !== 'string') return 'json';
+      if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+      if (fields.status !== 'enviada' || typeof fields.sentAt !== 'string' || typeof fields.sent117 !== 'string') return 'answer117';
+      const meta = JSON.parse(fields.sent117);
+      return readAnswer117(value, meta.version, meta.options, fields.sentAt) === undefined ? 'answer117' : null;
+    }),
     costCents: req(integer(0)),
     references: req(jsonList(isReference, 1, 10, uniqueFactorIds)),
     budgetCents: opt(integer(0)),

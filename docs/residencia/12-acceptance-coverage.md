@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**356 de 961 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**360 de 965 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -683,6 +683,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Review and confirm a web quote | Cancel or retry | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “Cancelar conserva el borrador” |
 | Review and confirm a web quote | Confirm and reverse | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “La versión se recupera desde Por responder” |
 | Review and confirm a web quote | Prevent a stale or foreign write | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “El servidor rechaza alterar la versión” |
+| Record the customer response to a web quote | Agree on the second bouquet | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “El segundo ramo conserva su precio” |
+| Record the customer response to a web quote | Explore and change an agreement | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “Consultar otro ramo deja intacto el acuerdo” |
+| Record the customer response to a web quote | Correct an answer | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “Corregir la respuesta devuelve a Por responder” |
+| Record the customer response to a web quote | Reject a conflicting answer | Manual `docs/residencia/evidence/E-527-respuesta-web.md` “El servidor rechaza una opción ajena” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

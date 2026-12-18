@@ -18,6 +18,7 @@ import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossible
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
+import { answerTransition117 } from '../../shared/src/domain/answer117';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -416,7 +417,7 @@ async function planOperation(
               }
               const unsent117 = readPaired117(before, owner);
               const sent117 = readSentFields117(merged, owner);
-              if (unsent117 == null || sent117 == null || !matchesDraft117(before, sent117.draft)) {
+              if (unsent117 == null || sent117 == null || sent117.answer !== null || !matchesDraft117(before, sent117.draft)) {
                 return invalid(op, 'bad_fields:sent117:datos', current);
               }
               const folio = sent117.confirmation.folio;
@@ -447,11 +448,25 @@ async function planOperation(
               }
               const unsent117 = readPaired117(merged, owner);
               const sent117 = readSentFields117(before, owner);
-              if (unsent117 == null || sent117 == null || !matchesDraft117(merged, sent117.draft)) {
+              if (unsent117 == null || sent117 == null || sent117.answer !== null || (merged.answer117 !== undefined && merged.answer117 !== null) || !matchesDraft117(merged, sent117.draft)) {
                 return invalid(op, 'bad_fields:sent117:datos', current);
               }
             } else {
-              return invalid(op, 'bad_fields:sent117:datos', current);
+              const beforeSent117 = readSentFields117(before, owner);
+              const afterSent117 = readSentFields117(merged, owner);
+              const beforeOtherKeys = Object.keys(before).filter((key) => key !== 'answer117');
+              const mergedOtherKeys = Object.keys(merged).filter((key) => key !== 'answer117');
+              if (
+                beforeSent117 == null
+                || afterSent117 == null
+                || (afterSent117.answer != null && Date.parse(afterSent117.answer.at) > Date.parse(nowIso) + FUTURE_DATE_MARGIN_MS)
+                || !Object.hasOwn(op.fields, 'answer117')
+                || !answerTransition117(beforeSent117.answer, afterSent117.answer)
+                || beforeOtherKeys.length !== mergedOtherKeys.length
+                || beforeOtherKeys.some((key) => !Object.hasOwn(merged, key) || JSON.stringify(before[key]) !== JSON.stringify(merged[key]))
+              ) {
+                return invalid(op, 'bad_fields:sent117:datos', current);
+              }
             }
           } else {
           const owner = { workshop, proposal: op.entityId, session: 'server' } as const;

@@ -168,6 +168,10 @@ El panel conserva el texto y los controles del HTML. La aplicación necesita con
 
 Se conserva la tarjeta de v1.17. Se aplaza el atajo «Simular envío por WhatsApp». En la aplicación conectada el navegador abre las opciones del equipo. Descargar o cancelar deja el borrador intacto. «Ya la envié» confirma y «Deshacer» revierte el estado interno, sin retirar mensajes externos. La vigencia sigue los ajustes reales de 1 a 60 días del taller. El HTML proponía 7 días y admitía el día en curso. Imprimir aísla la tarjeta pública. [Motivo y evidencia](evidence/E-524-compartir-cotizacion-web.md).
 
+### #527 · Respuesta antes de apartar
+
+Al cambiar de ramo se anuncia el importe nuevo. El HTML decía que se conservarían los datos del apartado incluso cuando aún no existían. Esa frase queda reservada para el paso con un apartado en curso. La respuesta y la preparación del pedido se validan por separado. [Ficha de la respuesta](evidence/E-527-respuesta-web.md).
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

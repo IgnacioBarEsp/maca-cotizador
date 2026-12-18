@@ -2,6 +2,7 @@ import type { Port117 } from './saveEditor117';
 import type { Catalog117 } from './openEditor117';
 import { mxn117 } from '../ui/budgetPanel117';
 import { readPaired117 } from '../../../shared/src/domain/paired-quote117';
+import { reviewPair117 } from '../../../shared/src/domain/quote-options117';
 import { readSentFields117 } from '../../../shared/src/domain/sent-fields117';
 
 export type DraftRow117 = {
@@ -12,6 +13,7 @@ export type DraftRow117 = {
   search: string;
   day: string;
   sent?: true;
+  answer?: 'accepted' | 'declined';
 };
 
 type PairName117 = { option: string; name: string };
@@ -282,7 +284,7 @@ export function selectDrafts117(
   category: number,
   lastId: string | null,
 ): { resume: DraftRow117 | null; rest: DraftRow117[] } {
-  if (category < 0 || category > 2) {
+  if (category < 0 || category > 5) {
     return { resume: null, rest: [] };
   }
   const tokens = tokenizeQuery117(query);
@@ -293,7 +295,11 @@ export function selectDrafts117(
       matchesQuery117(row, tokens, today) &&
       (category === 0 ||
         (category === 1 && row.sent !== true) ||
-        (category === 2 && row.sent === true))
+        (category === 2 && row.sent === true && row.answer === undefined) ||
+        ((category === 3 || category === 5) &&
+          row.sent === true &&
+          row.answer === 'accepted') ||
+        (category === 4 && row.sent === true && row.answer === 'declined'))
     ) {
       matched.push(row);
     }
@@ -342,8 +348,7 @@ export async function listDrafts117(
       if (!isRecord117(fields)) continue;
       if (typeof field117(fields, 'draft117') !== 'string') continue;
 
-      const price = field117(fields, 'finalPriceCents');
-      if (typeof price !== 'number' || !Number.isFinite(price)) continue;
+      const basePrice = field117(fields, 'finalPriceCents');
 
       const sent = field117(fields, 'status') === 'enviada';
       const owner = {
@@ -356,20 +361,32 @@ export async function listDrafts117(
       );
       if (!created) continue;
 
-      const pair = sent
-        ? readSentFields117(fields, owner)?.pair
-        : readPaired117(fields, owner);
+      const sentData = sent ? readSentFields117(fields, owner) : null;
+      const pair = sent ? sentData?.pair : readPaired117(fields, owner);
       if (!pair) continue;
+
+      const chosen =
+        sentData?.answer?.kind === 'accepted' ||
+        sentData?.answer?.kind === 'declined';
+      const optionId = sentData?.answer?.option ?? pair.scope.option;
+      const selectedPrice = chosen
+        ? reviewPair117(
+            pair,
+            pair.scope,
+            sentData.confirmation.version,
+          )?.options.find((opt) => opt.optionId === optionId)?.priceCents
+        : undefined;
+      const price = chosen ? selectedPrice : basePrice;
+      if (chosen && typeof selectedPrice !== 'number') continue;
+      if (typeof price !== 'number' || !Number.isFinite(price)) continue;
 
       const names = pair.details?.names ?? [];
       const job = pair.details?.job ?? '';
       const channel = pair.details?.channel ?? '';
-      const activePart = pair.parts.find(
-        (part) => part.id === pair.scope.option,
-      );
+      const activePart = pair.parts.find((part) => part.id === optionId);
       const activeModel = activePart?.model ?? null;
       const name =
-        customName117(pair.scope.option, names) ??
+        customName117(optionId, names) ??
         bouquetName117(activeModel, ctx.data.bouquets) ??
         FALLBACK_NAME_117;
 
@@ -404,6 +421,7 @@ export async function listDrafts117(
           search,
           day: date.day,
           ...(sent ? { sent: true as const } : {}),
+          ...(sentData?.answer ? { answer: sentData.answer.kind } : {}),
         },
         time: created.getTime(),
       });
