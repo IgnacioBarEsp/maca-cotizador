@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { encodeDraft117 } from '../src/domain/quote-draft117';
 import type { Fields } from '../src/protocol/types';
 import type { Scope117 } from '../src/domain/recipe-edit117';
+import { reviewPair117 } from '../src/domain/quote-options117';
 import type { Pair117, Part117 } from '../src/domain/quote-options117';
 import { pairedFields117, readPaired117 } from '../src/domain/paired-quote117';
 import { transition117 } from '../src/domain/quote-details117';
 import type { Header117, Origin117 } from '../src/domain/paired-quote117';
 import { anonymizeFields, validateRecord, writesPersonalField } from '../src/domain/dictionary';
+import { referenceImages } from '../src/protocol/retention';
 
 const ISO = '2026-12-01T10:00:00.000Z';
 
@@ -190,6 +192,71 @@ const omit = (source: Fields, keys: readonly string[]): Fields => {
 };
 
 describe('paired-quote117', () => {
+  it('indexes selected-option photo keys, restores parts, and hides them from customers', () => {
+    const keyA = 'a'.repeat(32);
+    const keyB = 'b'.repeat(32);
+    const partA = { ...PART_A, photoKey: keyA };
+    const partB = { ...PART_B, photoKey: keyB };
+    for (const parts of [[partA, partB], [partB, partA]] as const) {
+      const pair = makePair(parts, 'b');
+      const fields = pairedFields117(pair, scope('b'), HEADER)!;
+      expect(fields.imageKeys).toBe(JSON.stringify(parts.map(part=>part.photoKey)));
+      expect(fields.imageNotes).toBe('{}');
+      expect(fields.finalPriceCents).toBe(900);
+      expect(fields.shareImage).toBe(false);
+      const restored = readPaired117(fields, OWNER)!;
+      expect(restored.parts.find((p) => p.id === 'a')?.photoKey).toBe(keyA);
+      expect(restored.parts.find((p) => p.id === 'b')?.photoKey).toBe(keyB);
+      const customer = reviewPair117(pair, pair.scope, 'v1');
+      expect(customer).not.toBeNull();
+      const customerJson = JSON.stringify(customer);
+      expect(customerJson).not.toContain(keyA);
+      expect(customerJson).not.toContain(keyB);
+      expect(customerJson).not.toContain('reason-private');
+    }
+    const shared = pairedFields117(
+      makePair([{ ...PART_A, photoKey: keyA }, { ...PART_B, photoKey: keyA }], 'b'),
+      scope('b'),
+      HEADER,
+    )!;
+    expect(shared.imageKeys).toBe(JSON.stringify([keyA]));
+    expect(referenceImages(shared)).toEqual([keyA]);
+    const anonymized = anonymizeFields('quote', shared, new Date().toISOString());
+    const anonymizedJson = JSON.stringify(anonymized);
+    expect(anonymizedJson).not.toContain('draft117');
+    expect(anonymizedJson).not.toContain('imageKeys');
+    expect(anonymizedJson).not.toContain('imageNotes');
+    expect(anonymizedJson).not.toContain(keyA);
+    expect(referenceImages(anonymized)).toEqual([]);
+  });
+
+  it('rejects malformed paired image index fields', () => {
+    const keyA = 'a'.repeat(32);
+    const keyB = 'b'.repeat(32);
+    const pair = makePair([
+      { ...PART_A, photoKey: keyA },
+      { ...PART_B, photoKey: keyB },
+    ], 'b');
+    const fields = pairedFields117(pair, scope('b'), HEADER)!;
+    const { imageKeys, imageNotes, ...withoutImages } = fields;
+    if (typeof imageKeys !== 'string' || typeof imageNotes !== 'string') throw new Error('image fields must be strings');
+    expect(readPaired117({ ...fields, imageKeys: JSON.stringify([keyA, keyB, 'c'.repeat(32)]) }, OWNER)).toBeNull();
+    expect(readPaired117({ ...fields, imageKeys: JSON.stringify([keyB, keyA]) }, OWNER)).toBeNull();
+    expect(readPaired117({ ...fields, imageKeys: JSON.stringify([keyA]) }, OWNER)).toBeNull();
+    expect(readPaired117({ ...fields, imageKeys: JSON.stringify([keyB]) }, OWNER)).toBeNull();
+    expect(readPaired117({ ...withoutImages, imageNotes }, OWNER)).toBeNull();
+    expect(readPaired117({ ...withoutImages, imageKeys }, OWNER)).toBeNull();
+    expect(readPaired117(withoutImages, OWNER)).toBeNull();
+    expect(readPaired117({ ...fields, imageNotes: '{"x":1}' }, OWNER)).toBeNull();
+    expect(readPaired117(fields, { ...OWNER, workshop: 'other' })).toBeNull();
+  });
+
+  it('accepts legacy no-photo fields only with an empty index', () => {
+    const legacy = makeFields();
+    expect(readPaired117(legacy, OWNER)).not.toBeNull();
+    expect(readPaired117({ ...legacy, imageKeys: '[]', imageNotes: '{}' }, OWNER)).not.toBeNull();
+    expect(readPaired117({ ...legacy, imageKeys: JSON.stringify(['a'.repeat(32)]), imageNotes: '{}' }, OWNER)).toBeNull();
+  });
   it('projects exact active b fields and restores the pair', () => {
     const fields = makeFields();
 
@@ -280,7 +347,7 @@ describe('paired-quote117', () => {
     expect(readPaired117(extra, OWNER)).toBeNull();
   });
 
-  it('rejects bad inactive amount, attachments, missing presentation, oversized payload, and sent status', () => {
+  it('rejects bad inactive amount, malformed attachments, missing presentation, oversized payload, and sent status', () => {
     const fields = makeFields();
 
     expect(readPaired117({ ...fields, finalPriceCents: 1040 }, OWNER)).toBeNull();

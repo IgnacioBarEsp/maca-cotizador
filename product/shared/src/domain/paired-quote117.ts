@@ -141,9 +141,13 @@ function baseFactorOk(v: unknown): boolean {
 
 function exactFieldKeys(f: Record<string, unknown>): boolean {
   const keys = Object.keys(f);
-  if (keys.length !== FIELD_KEYS.length) return false;
+  const hasImageKeys = Object.prototype.hasOwnProperty.call(f, 'imageKeys');
+  const hasImageNotes = Object.prototype.hasOwnProperty.call(f, 'imageNotes');
+  if (hasImageKeys !== hasImageNotes) return false;
+  const expected = hasImageKeys ? FIELD_KEYS.length + 2 : FIELD_KEYS.length;
+  if (keys.length !== expected) return false;
   for (const key of keys) {
-    if (!(FIELD_KEYS as readonly string[]).includes(key)) return false;
+    if (key !== 'imageKeys' && key !== 'imageNotes' && !(FIELD_KEYS as readonly string[]).includes(key)) return false;
   }
   for (const key of FIELD_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(f, key)) return false;
@@ -198,6 +202,7 @@ function projectAll(
   if (!Array.isArray(partsRaw) || partsRaw.length === 0) return null;
 
   const seen = new Set<string>();
+  const photoKeys = new Set<string>();
   let active: Fields | null = null;
 
   for (const partRaw of partsRaw) {
@@ -209,7 +214,10 @@ function projectAll(
     const size = partRaw.size;
     if (size !== null && typeof size !== 'string') return null;
     if (typeof partRaw.description !== 'string') return null;
-    if (partRaw.photoKey !== null) return null;
+    if (partRaw.photoKey !== null) {
+      if (typeof partRaw.photoKey !== 'string' || !/^[0-9a-f]{32}$/.test(partRaw.photoKey)) return null;
+      photoKeys.add(partRaw.photoKey);
+    }
     if (partRaw.intent === null || partRaw.intent === undefined) return null;
 
     const status = partRaw.status;
@@ -292,6 +300,12 @@ function projectAll(
       }
       active = projected;
     }
+  }
+
+  if (active !== null && photoKeys.size > 0) {
+    active.imageKeys = JSON.stringify([...photoKeys]);
+    active.imageNotes = '{}';
+    if (validateRecord('quote', active) !== null) return null;
   }
 
   return active;
@@ -394,6 +408,18 @@ export function readPaired117(
 
   for (const key of FIELD_KEYS) {
     if (rebuilt[key] !== f[key]) return null;
+  }
+
+  const rebuiltHasImageKeys = Object.prototype.hasOwnProperty.call(rebuilt, 'imageKeys');
+  const rebuiltHasImageNotes = Object.prototype.hasOwnProperty.call(rebuilt, 'imageNotes');
+  const fieldsHasImageKeys = Object.prototype.hasOwnProperty.call(f, 'imageKeys');
+  const fieldsHasImageNotes = Object.prototype.hasOwnProperty.call(f, 'imageNotes');
+  if (rebuiltHasImageKeys || rebuiltHasImageNotes) {
+    if (rebuiltHasImageKeys !== rebuiltHasImageNotes || !fieldsHasImageKeys || !fieldsHasImageNotes) return null;
+    if (rebuilt['imageKeys'] !== f['imageKeys'] || rebuilt['imageNotes'] !== f['imageNotes']) return null;
+  } else {
+    if (fieldsHasImageKeys !== fieldsHasImageNotes) return null;
+    if (fieldsHasImageKeys && (f['imageKeys'] !== '[]' || f['imageNotes'] !== '{}')) return null;
   }
 
   return restored;

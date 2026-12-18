@@ -77,7 +77,7 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   if(typeof oldSeason!=='boolean'||oldSeason!==ctx.data.season)return null;
   if(typeof createdBy!=='string'||!authorOk(createdBy)||typeof createdAt!=='string'||createdAt.trim()==='')return null;
  const fields=pairedFields117(state.pair,expected,{createdBy,createdAt,entry:oldEntry,useSeasonPrices:oldSeason},details);
- if(fields===null)return null;
+  if(fields===null)return null;if(Object.prototype.hasOwnProperty.call(expectedBase,'imageKeys')&&!Object.prototype.hasOwnProperty.call(fields,'imageKeys')){fields['imageKeys']='[]';fields['imageNotes']='{}';}
  const saved=readPaired117(fields,owner);
   if(saved===null)return null;
   const next=sanitizedState117(saved,ctx);

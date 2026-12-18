@@ -26,7 +26,7 @@ import { referenceImages } from '../../shared/src/protocol/retention';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
-import { lastWrite, lastWriteAfterTracking, receivedInstants } from './retention';
+import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -407,6 +407,7 @@ async function planOperation(
             || decodedMerged117 == null
             || decodedFields117 == null
             || !Object.hasOwn(op.fields, 'draft117')
+            || (Object.hasOwn(before, 'imageKeys') && (!Object.hasOwn(op.fields, 'imageKeys') || !Object.hasOwn(op.fields, 'imageNotes')))
             || (decodedBefore117.details !== undefined && (decodedMerged117.details === undefined || decodedFields117.details === undefined))
             || !transition117(decodedBefore117, decodedMerged117, decodedMerged117.details)
           ) {
@@ -421,6 +422,14 @@ async function planOperation(
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
         if (problem) return invalid(op, problem, current);
       }
+      const removedImageStatements = (() => {
+        if (op.entity !== 'quote' || before.draft117 == null) return [];
+        const kept = new Set(referenceImages(merged));
+        const removed = [...new Set(referenceImages(before))].filter((key) => !kept.has(key));
+        if (removed.length === 0) return [];
+        const annotation = crypto.randomUUID().replaceAll('-', '');
+        return pendingImageStatements(env, removed.map((key) => `${key}.${annotation}`));
+      })();
       return {
         statements: [
           applied,
@@ -436,6 +445,7 @@ async function planOperation(
           guard(),
           log(op.entity, op.entityId, 'update'),
           touchSeq(op.entity, op.entityId),
+          ...removedImageStatements,
         ],
       };
     }

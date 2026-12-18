@@ -559,7 +559,7 @@ describe('saveEditor117', () => {
     expect(saved).toBeNull();
   });
 
-  it('blocks attachments', async () => {
+  it('rejects an invalid private photoKey', async () => {
     const deps = dependencies();
     const ctx = catalog();
     const state = stateFor(ctx);
@@ -570,9 +570,50 @@ describe('saveEditor117', () => {
       ),
     };
     const invalid: Binding117 = { ...state, pair: photoPair };
+    expect(await saveEditor117(port(deps), ctx, invalid, photoPair.scope, 'cero', null)).toBeNull();
+  });
 
-    const saved = await saveEditor117(port(deps), ctx, invalid, photoPair.scope, 'cero', null);
-    expect(saved).toBeNull();
+  it('persists valid private photos, replaces keys, rejects stale, and clears', async () => {
+    const deps = dependencies();
+    const ctx = catalog();
+    const state = stateFor(ctx);
+    const key1 = '0123456789abcdef0123456789abcdef';
+    const key2 = 'fedcba9876543210fedcba9876543210';
+    const withKey = (key: string | null): Binding117 => ({
+      ...state,
+      pair: {
+        ...state.pair,
+        parts: state.pair.parts.map((item) =>
+          item.id === 'a' ? { ...item, photoKey: key } : { ...item, photoKey: null },
+        ),
+      },
+    });
+    const firstBinding = withKey(key1);
+    const first = await saveEditor117(port(deps), ctx, firstBinding, firstBinding.pair.scope, 'cero', null);
+    expect(first).not.toBeNull();
+    if (first === null) return;
+    const opened = await reopenEditor117(port(deps), catalog(), 'q');
+    expect(opened).not.toBeNull();
+    if (opened === null) return;
+    expect(JSON.parse(String(opened.base['imageKeys']))).toEqual([key1]);
+    expect(JSON.parse(String(opened.base['imageNotes']))).toEqual({});
+    expect(opened.base['shareImage']).toBe(false);
+    const nextBinding = withKey(key2);
+    const updated = await saveEditor117(port(deps), ctx, nextBinding, nextBinding.pair.scope, 'cero', first.base);
+    expect(updated).not.toBeNull();
+    if (updated === null) return;
+    expect(updated.state.pair.parts.find((item) => item.id === 'a')?.photoKey).toBe(key2);
+    expect(await saveEditor117(port(deps), ctx, nextBinding, nextBinding.pair.scope, 'cero', first.base)).toBeNull();
+    const cleared = withKey(null);
+    const last = await saveEditor117(port(deps), ctx, cleared, cleared.pair.scope, 'cero', updated.base);
+    expect(last).not.toBeNull();
+    if (last === null) return;
+    const final = await reopenEditor117(port(deps), catalog(), 'q');
+    expect(final).not.toBeNull();
+    if (final === null) return;
+    expect(JSON.parse(String(final.base['imageKeys']))).toEqual([]);
+    expect(JSON.parse(String(final.base['imageNotes']))).toEqual({});
+    expect(final.state.pair.parts.every((item) => item.photoKey === null)).toBe(true);
   });
 
   it('updates, rejects stale base, and preserves latest', async () => {

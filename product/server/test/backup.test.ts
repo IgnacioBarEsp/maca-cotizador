@@ -76,13 +76,14 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
   it('proyección emparejada privada sobrevive respaldo diario y mensual (#117)', async () => {
     const client = await newClient();
     const proposal = 'p117';
+    const photoKey = '0123456789abcdef0123456789abcdef';
     const scope = { workshop: 'w', proposal, session: 's', option: 'b', revision: 0 };
     const part = (id: string): Part117 => ({
       id,
       model: null,
       size: null,
       status: 'ready',
-      photoKey: null,
+      photoKey: id === 'a' ? photoKey : null,
       intent: { kind: 'auto', reason: 'private-marker' },
       description: 'private-marker',
       recipe: {
@@ -118,12 +119,19 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const p510Op = await client.engine.create('quote', 'p510', pairedFields117(p510Pair, p510Pair.scope, p510Header, { job: 'survivor-510', channel: 'Instagram', names: [{ option: 'b', name: 'kept-510' }] })!);
     const p510Result = await push({ ...env, isolatedWorkshop: { id: 'w' } }, deviceOf(client), [p510Op], new QueryBudget());
     expect(p510Result.results[0]?.status).toBe('applied');
-    const p510Update = await client.engine.update('quote', 'p510', pairedFields117({ ...p510Pair, parts: p510Pair.parts.filter((p) => p.id === 'b') }, p510Pair.scope, p510Header, { job: 'survivor-510', channel: 'Instagram', names: [{ option: 'b', name: 'kept-510' }], withdrawn: 'a' })!);
+    const p510Update = await client.engine.update('quote', 'p510', { ...pairedFields117({ ...p510Pair, parts: p510Pair.parts.filter((p) => p.id === 'b') }, p510Pair.scope, p510Header, { job: 'survivor-510', channel: 'Instagram', names: [{ option: 'b', name: 'kept-510' }], withdrawn: 'a' })!, imageKeys: '[]', imageNotes: '{}' });
     const p510Reduce = await push({ ...env, isolatedWorkshop: { id: 'w' } }, deviceOf(client), [p510Update], new QueryBudget());
     expect(p510Reduce.results[0]?.status).toBe('applied');
 
+    const pendingMetaKey = 'retencion_imagenes_pendientes';
+    const syntheticPending = 'e'.repeat(32) + '.' + 'f'.repeat(32);
     const step = {
       do: async (...args: unknown[]) => {
+        if (typeof args[0] === 'string' && args[0].endsWith('meta-0')) {
+          await env.DB.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)')
+            .bind(pendingMetaKey, JSON.stringify([syntheticPending]))
+            .run();
+        }
         const fn = args.find((arg) => typeof arg === 'function');
         return typeof fn === 'function' ? await (fn as () => Promise<unknown>)() : undefined;
       },
@@ -132,9 +140,12 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const daily = await readBackup('2026-12-07');
     const dailyText = JSON.stringify(daily.payloads);
     expect(dailyText).toContain('private-marker');
+    expect(dailyText).toContain('draft117');
+    expect(dailyText).toContain(photoKey);
     expect(dailyText).toContain('job-private-117');
     expect(dailyText).toContain('Mostrador');
     expect(dailyText).toContain('custom-private-117');
+    expect(dailyText).toContain(syntheticPending);
     const monthly = await readBackup('mensual-2026-12');
     const monthlyText = JSON.stringify(monthly.payloads);
     expect(monthlyText).toContain(proposal);
@@ -144,6 +155,9 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     expect(monthlyText).not.toContain('survivor-510');
     expect(monthlyText).not.toContain('Mostrador');
     expect(monthlyText).not.toContain('custom-private-117');
+    expect(monthlyText).not.toContain(photoKey);
+    expect(monthlyText).not.toContain(syntheticPending);
+    expect(monthlyText).not.toContain(pendingMetaKey);
 
     const { manifest, payloads } = daily;
     const newEpoch = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -160,13 +174,18 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     );
     expect(restored?.details).toEqual({ job: 'job-private-117', channel: 'Mostrador', names: [{ option: 'a', name: 'custom-private-117' }] });
     expect(restored?.parts.map((p) => p.id)).toEqual(['a', 'b']);
+    expect(restored?.parts.map((p) => p.photoKey)).toEqual([photoKey, null]);
     expect(restored?.parts.map((p) => p.intent.reason)).toEqual(['private-marker', 'private-marker']);
     const restored510 = readPaired117(
       JSON.parse((await serverRecord('quote', 'p510'))!.fields),
       { workshop: 'w', proposal: 'p510', session: 'new-session' },
     );
     expect(restored510?.parts.map((p) => p.id)).toEqual(['b']);
+    expect(restored510?.parts.map((p) => p.photoKey)).toEqual([null]);
     expect(restored510?.details).toEqual({ job: 'survivor-510', channel: 'Instagram', names: [{ option: 'b', name: 'kept-510' }], withdrawn: 'a' });
+    const restored510Raw = JSON.parse((await serverRecord('quote', 'p510'))!.fields);
+    expect(restored510Raw.imageKeys).toBe('[]');
+    expect(restored510Raw.imageNotes).toBe('{}');
   });
   it('semilla material y modelo sobrevive respaldo y restauración (#177)', async () => {
     const client = await newClient();
