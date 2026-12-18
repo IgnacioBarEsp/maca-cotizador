@@ -1,0 +1,27 @@
+## Context
+
+`guardIsolatedWorkshop` (E-443) compara las marcas `workshop_id` y `firebase_project_id` de D1 y KV con `WORKSHOP_ID` y `FIREBASE_PROJECT_ID`. La entrada aislada añade `isolatedWorkshop` al `env`. El respaldo diario vive en `scheduled` y en la clase `BackupWorkflow`, que Wrangler busca por nombre en la entrada `main`.
+
+## Goals / Non-Goals
+
+Un solo `main` para QA, producción y desarrollo con la app. El cron, el Workflow y las peticiones ven el mismo marcador. Un despliegue sin `WORKSHOP_ID` válido falla antes de publicar. No se despliega, no se etiqueta y no se tocan la sincronización, el dominio compartido ni la app.
+
+## Decisions
+
+- Producción usa un solo taller compartido por las dos floristas y QA su propio ID (decisión A1, delegada al orquestador).
+- `BackupWorkflow` de la entrada aislada hereda del histórico y sustituye `this.env` por el `env` marcado antes de `run`. Así el binding `class_name: BackupWorkflow` no cambia.
+- Sin `WORKSHOP_ID` válido, `scheduled` y el Workflow lanzan `respaldo_sin_taller` en vez de saltarse el respaldo, para que el fallo se vea en los registros y en el vigilante.
+- Desplegar QA pasa de SKIP a FAIL si solo falta `QA_WORKSHOP_ID`: con la entrada aislada, publicar sin él rompe `/api/v1`.
+- `WORKSHOP_ID` no entra en la comparación de huellas QA contra producción: el mismo ID en dos entornos no mezcla datos, que siguen separados por D1 y KV.
+- `src/index.ts` se conserva para las pruebas y la herramienta del laboratorio.
+
+## Risks / Trade-offs
+
+- Un entorno sin marcas sembradas responde `server_error` en `/api/v1`. Mitigación: sembrar según E-443 antes del despliegue.
+- Desplegar QA queda en FAIL hasta crear `QA_WORKSHOP_ID`.
+- Con la entrada aislada, cuentas y sesiones exigen membresía activa del taller en QA y producción.
+- `npm run dev:app` usa `taller-ficticio` y necesita las marcas en la base local.
+
+## Migration Plan
+
+1. Crear `QA_WORKSHOP_ID` y sembrar QA. 2. Fusionar y dejar que Desplegar QA publique. 3. Revisar `/api/v1` y `respaldo/estado` tras el cron. 4. Repetir con `PROD_WORKSHOP_ID` en producción. Reversión: revertir el commit y `wrangler rollback`; las marcas no estorban a la entrada histórica.

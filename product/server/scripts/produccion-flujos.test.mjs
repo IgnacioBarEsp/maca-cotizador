@@ -96,3 +96,28 @@ describe('Vigilar respaldo de producción', () => {
     assert.match(aviso, /\^\(ALERTA\|PASS\) respaldo: /);
   });
 });
+
+describe('Entrada aislada con WORKSHOP_ID (A1)', () => {
+  it('producción pasa PROD_WORKSHOP_ID a la validación y a la publicación', () => {
+    const deploy = job(flow('deploy-produccion.yml'), 'deploy');
+    const uses = deploy.match(/PROD_WORKSHOP_ID: \$\{\{ secrets\.PROD_WORKSHOP_ID \}\}/g) ?? [];
+    assert.equal(uses.length, 2, 'validar configuración y configurar, migrar y publicar');
+  });
+
+  it('el vigilante revisa la configuración con PROD_WORKSHOP_ID', () => {
+    assert.match(flow('vigilar-respaldo-produccion.yml'), /PROD_WORKSHOP_ID: \$\{\{ secrets\.PROD_WORKSHOP_ID \}\}/);
+  });
+
+  it('QA exige QA_WORKSHOP_ID como error, no como SKIP, y lo pone en la copia de despliegue', () => {
+    const text = flow('deploy-qa.yml');
+    const configuration = job(text, 'configuration');
+    assert.match(configuration, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    assert.match(configuration, /::error::Falta QA_WORKSHOP_ID/);
+    assert.match(configuration, /exit 1/);
+    const deploy = job(text, 'deploy');
+    assert.match(deploy, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
+    assert.match(deploy, /config\.main !== 'src\/isolated\.ts'/);
+    assert.match(deploy, /config\.vars\.WORKSHOP_ID = env\.QA_WORKSHOP_ID;/);
+    assert.ok(deploy.indexOf('QA_WORKSHOP_ID ??') < deploy.indexOf("writeFileSync('wrangler.deploy.jsonc'"), 'valida antes de escribir la copia');
+  });
+});

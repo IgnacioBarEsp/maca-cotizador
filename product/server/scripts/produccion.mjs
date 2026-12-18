@@ -7,7 +7,8 @@
 //       y la forma limpia ({kty, n, e, alg}) para pegar. Si trae una parte privada, falla sin mostrarla.
 //   node scripts/produccion.mjs configurar [--salida wrangler.deploy.jsonc]
 //       Arma la copia de despliegue desde wrangler.app.jsonc con las variables PROD_* del entorno. Exige las
-//       huellas QA_SHA256_* de QA y se niega si producción repite un valor de QA.
+//       huellas QA_SHA256_* de QA y se niega si producción repite un valor de QA. Exige la entrada aislada
+//       (src/isolated.ts) y PROD_WORKSHOP_ID, que pasa a la variable WORKSHOP_ID del Worker (A1).
 //   node scripts/produccion.mjs revisar-configuracion
 //       Valida las variables PROD_* (sin comparar con QA) y no escribe nada. Lo usa el vigilante del respaldo.
 //   node scripts/produccion.mjs configurar-lectura --salida <archivo>
@@ -67,7 +68,14 @@ export const REQUIRED = [
   'PROD_FIREBASE_PROJECT_ID',
   'PROD_BACKUP_PUBLIC_JWK',
   'PROD_EXPO_PUBLIC_API_URL',
+  // Taller de la entrada aislada (decisión A1). No es secreto, pero sin él /api/v1 responde server_error.
+  'PROD_WORKSHOP_ID',
 ];
+
+/** Entrada que despliegan QA y producción (A1): marca cada petición, el cron y el respaldo con WORKSHOP_ID. */
+export const ISOLATED_ENTRY = 'src/isolated.ts';
+/** El mismo patrón que aceptan guardIsolatedWorkshop (src/index.ts) y src/isolated.ts. */
+export const WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
  * Valores de QA que producción no puede repetir. El flujo los recibe como SHA-256 desde un job del entorno «qa»,
@@ -110,7 +118,7 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 /** Valores de wrangler.app.jsonc que el vigilante necesita para leer KV. */
 const READ_ONLY_REQUIRED = ['PROD_CLOUDFLARE_ACCOUNT_ID', 'PROD_WORKER_NAME', 'PROD_KV_NAMESPACE_ID'];
 
-const PLACEHOLDERS = new Set(['local-only', 'maca-product-sync', 'maca-producto-ficticio']);
+const PLACEHOLDERS = new Set(['local-only', 'maca-product-sync', 'maca-producto-ficticio', 'taller-ficticio']);
 const HEX32 = /^[0-9a-f]{32}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
@@ -387,7 +395,8 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   check('PROD_D1_DATABASE_ID', (v) => UUID.test(v), 'no parece un ID de D1 (UUID)');
   check('PROD_KV_NAMESPACE_ID', (v) => HEX32.test(v), 'no parece un ID de KV (32 hexadecimales)');
   check('PROD_WORKER_NAME', (v) => WORKER_NAME.test(v), 'no es un nombre de Worker válido (minúsculas, números y guiones)');
-  for (const name of ['PROD_WORKER_NAME', 'PROD_D1_DATABASE_NAME', 'PROD_FIREBASE_PROJECT_ID']) {
+  check('PROD_WORKSHOP_ID', (v) => WORKSHOP_ID_PATTERN.test(v), 'no es un ID de taller válido (minúsculas, números y guiones; hasta 64)');
+  for (const name of ['PROD_WORKER_NAME', 'PROD_D1_DATABASE_NAME', 'PROD_FIREBASE_PROJECT_ID', 'PROD_WORKSHOP_ID']) {
     check(name, (v) => !PLACEHOLDERS.has(v), 'tiene el valor de ejemplo de wrangler.app.jsonc');
   }
   let host = '';
@@ -434,6 +443,8 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   if (problems.length) throw new Error(`configuracion_invalida:\n- ${problems.join('\n- ')}`);
 
   const config = JSON.parse(baseText.replace(/^\s*\/\/.*$/gm, ''));
+  // Sin la entrada aislada, v1.17 no guarda cotizaciones, envíos ni reservas (A1); no se arma la copia.
+  if (config.main !== ISOLATED_ENTRY) throw new Error(`configuracion_invalida:\n- wrangler.app.jsonc no usa la entrada aislada ${ISOLATED_ENTRY}`);
   config.name = value('PROD_WORKER_NAME');
   config.account_id = value('PROD_CLOUDFLARE_ACCOUNT_ID');
   config.workers_dev = true;
@@ -443,6 +454,7 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   config.vars = {
     ...config.vars,
     FIREBASE_PROJECT_ID: value('PROD_FIREBASE_PROJECT_ID'),
+    WORKSHOP_ID: value('PROD_WORKSHOP_ID'),
     // Wrangler pisa en cada deploy las variables puestas en el panel: la llave tiene que ir aquí, ya limpia.
     BACKUP_PUBLIC_JWK: key.publicJwk,
   };

@@ -59,6 +59,7 @@ const fakeEnv = () => ({
   PROD_FIREBASE_PROJECT_ID: 'firebase-ficticio-produccion',
   PROD_BACKUP_PUBLIC_JWK: publicJwk,
   PROD_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-produccion.subdominio-ficticio.workers.dev',
+  PROD_WORKSHOP_ID: 'taller-ficticio-produccion',
   // Huellas de valores de QA ficticios y distintos; productionConfig las exige.
   ...Object.fromEntries(Object.values(QA_HASHES).map((hash) => [hash, createHash('sha256').update(`qa-ficticio-${hash}`).digest('hex')])),
 });
@@ -148,6 +149,8 @@ describe('configuración de producción', () => {
     assert.equal(config.d1_databases[0].migrations_dir, 'migrations');
     assert.equal(config.kv_namespaces[0].id, 'b'.repeat(32));
     assert.equal(config.vars.FIREBASE_PROJECT_ID, 'firebase-ficticio-produccion');
+    assert.equal(config.main, 'src/isolated.ts');
+    assert.equal(config.vars.WORKSHOP_ID, 'taller-ficticio-produccion');
     assert.equal(config.vars.BACKUP_PUBLIC_JWK, canonicalJwk);
     assert.deepEqual(config.triggers.crons, ['0 9 * * *']);
     assert.equal(config.workflows[0].name, 'maca-respaldo');
@@ -160,6 +163,27 @@ describe('configuración de producción', () => {
       assert.match(await problems({ ...fakeEnv(), [name]: '   ' }), new RegExp(`falta ${name}`));
     });
   }
+
+  it('exige un ID de taller válido y distinto del de ejemplo, sin repetir el valor (A1)', async () => {
+    for (const bad of ['Taller Mal', '-taller', 'a'.repeat(65)]) {
+      const message = await problems({ ...fakeEnv(), PROD_WORKSHOP_ID: bad });
+      assert.match(message, /PROD_WORKSHOP_ID no es un ID de taller válido/, bad);
+      assert.ok(!message.includes(bad), bad);
+    }
+    assert.match(await problems({ ...fakeEnv(), PROD_WORKSHOP_ID: 'taller-ficticio' }), /PROD_WORKSHOP_ID tiene el valor de ejemplo/);
+  });
+
+  it('se niega a armar la copia si wrangler.app.jsonc no usa la entrada aislada (A1)', async () => {
+    const historic = BASE.replace('"main": "src/isolated.ts"', '"main": "src/index.ts"');
+    assert.notEqual(historic, BASE);
+    await assert.rejects(productionConfig(historic, fakeEnv()), /no usa la entrada aislada src\/isolated\.ts/);
+  });
+
+  it('configurar sin PROD_WORKSHOP_ID falla y no escribe la copia (A1)', async () => {
+    const output = join(work, 'sin-taller.jsonc');
+    await assert.rejects(main(['configurar', '--salida', output], { env: { ...fakeEnv(), PROD_WORKSHOP_ID: '' }, print: silent }), /falta PROD_WORKSHOP_ID/);
+    assert.throws(() => statSync(output), /ENOENT/);
+  });
 
   it('termina en error con la llave privada o con solo d, y no repite ningún valor', async () => {
     const message = await problems({ ...fakeEnv(), PROD_BACKUP_PUBLIC_JWK: privateJwk });

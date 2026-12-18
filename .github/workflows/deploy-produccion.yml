@@ -7,7 +7,9 @@ name: Desplegar producción
 # Secretos del entorno «produccion» (solo nombres; los valores viven en GitHub y en el gestor de MACA):
 #   PROD_CLOUDFLARE_API_TOKEN, PROD_CLOUDFLARE_ACCOUNT_ID, PROD_WORKER_NAME, PROD_D1_DATABASE_NAME,
 #   PROD_D1_DATABASE_ID, PROD_KV_NAMESPACE_ID, PROD_FIREBASE_PROJECT_ID, PROD_BACKUP_PUBLIC_JWK,
-#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL
+#   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL, PROD_WORKSHOP_ID
+# PROD_WORKSHOP_ID es el taller de la entrada aislada (decisión A1): sin él, «configurar» falla y no se publica nada.
+# Debe coincidir con las marcas workshop_id de meta (D1) y de KV del entorno (E-443).
 # La llave pública de respaldo también es secreto: las variables se imprimen en el registro, y una llave
 # privada pegada por error se vería antes de que el validador la rechace. Antes de subirla:
 #   node scripts/produccion.mjs verificar-llave --archivo <llave-publica.jwk>
@@ -144,6 +146,7 @@ jobs:
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
           PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          PROD_WORKSHOP_ID: ${{ secrets.PROD_WORKSHOP_ID }}
           QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
           QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
           QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
@@ -194,6 +197,7 @@ jobs:
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
           PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          PROD_WORKSHOP_ID: ${{ secrets.PROD_WORKSHOP_ID }}
           QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
           QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
           QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}

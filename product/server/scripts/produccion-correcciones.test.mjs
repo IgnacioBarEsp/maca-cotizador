@@ -42,6 +42,7 @@ const prodEnv = () => ({
   PROD_FIREBASE_PROJECT_ID: 'firebase-ficticio-produccion',
   PROD_BACKUP_PUBLIC_JWK: publicJwk,
   PROD_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-produccion.subdominio-ficticio.workers.dev',
+  PROD_WORKSHOP_ID: 'taller-ficticio-produccion',
 });
 const qaRaw = () => ({
   QA_CLOUDFLARE_ACCOUNT_ID: 'c'.repeat(32),

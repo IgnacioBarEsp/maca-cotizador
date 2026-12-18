@@ -1,0 +1,9 @@
+# Tareas
+
+- [x] 1.1 Envolver `fetch`, `scheduled` y `BackupWorkflow` en la entrada aislada con el mismo marcador.
+- [x] 1.2 Usar `src/isolated.ts` y `WORKSHOP_ID` en `wrangler.app.jsonc`.
+- [x] 1.3 Exigir `PROD_WORKSHOP_ID` y `QA_WORKSHOP_ID` en `produccion.mjs`, Desplegar QA, Desplegar producción y el vigilante.
+- [x] 1.4 Subir la app a 0.6.3 sin etiqueta.
+- [x] 2.1 Probar el cron y el Workflow por la entrada aislada, el rechazo sin `WORKSHOP_ID` y la configuración de despliegue.
+- [ ] 2.2 Pasar `npm test`, `npm run typecheck`, `openspec validate --strict` y `sdd:ready:propose`.
+- [ ] 3.1 Sembrar las marcas y crear los secretos de QA y producción antes de desplegar (Ignacio).

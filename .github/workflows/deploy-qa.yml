@@ -1,5 +1,10 @@
 name: Desplegar QA
 
+# QA despliega la entrada aislada (decisión A1 de #65) con su propio QA_WORKSHOP_ID. Si faltan los demás secretos
+# es SKIP, como siempre; si solo falta QA_WORKSHOP_ID, o no tiene la forma de un ID de taller, es ERROR: publicar
+# sin él dejaría /api/v1 respondiendo server_error. Debe coincidir con las marcas workshop_id de meta (D1) y de KV
+# de QA (E-443).
+
 on:
   push:
     branches: [main]
@@ -33,6 +38,7 @@ jobs:
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
         run: |
           missing=()
           for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID QA_WORKER_NAME QA_D1_DATABASE_NAME QA_D1_DATABASE_ID QA_KV_NAMESPACE_ID QA_FIREBASE_PROJECT_ID EXPO_PUBLIC_FIREBASE_API_KEY EXPO_PUBLIC_API_URL; do
@@ -42,6 +48,10 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::warning::SKIP QA: falta configuración: ${missing[*]}"
             echo "SKIP QA. Configuración faltante: ${missing[*]}. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
+            echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. La entrada aislada no se publica sin él."
+            echo "FAIL QA. Falta QA_WORKSHOP_ID o no es válido. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -89,6 +99,7 @@ jobs:
           QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
         shell: bash
         run: |
           umask 077
@@ -104,7 +115,15 @@ jobs:
             console.error('EXPO_PUBLIC_API_URL debe ser un origen HTTPS.');
             process.exit(1);
           }
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(env.QA_WORKSHOP_ID ?? '')) {
+            console.error('Falta QA_WORKSHOP_ID o no es un ID de taller válido.');
+            process.exit(1);
+          }
           const config = JSON.parse(readFileSync('wrangler.app.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+          if (config.main !== 'src/isolated.ts') {
+            console.error('wrangler.app.jsonc no usa la entrada aislada src/isolated.ts.');
+            process.exit(1);
+          }
           config.name = env.QA_WORKER_NAME;
           config.account_id = env.CLOUDFLARE_ACCOUNT_ID;
           config.workers_dev = true;
@@ -112,6 +131,7 @@ jobs:
           config.d1_databases[0].database_id = env.QA_D1_DATABASE_ID;
           config.kv_namespaces[0].id = env.QA_KV_NAMESPACE_ID;
           config.vars.FIREBASE_PROJECT_ID = env.QA_FIREBASE_PROJECT_ID;
+          config.vars.WORKSHOP_ID = env.QA_WORKSHOP_ID;
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
 
