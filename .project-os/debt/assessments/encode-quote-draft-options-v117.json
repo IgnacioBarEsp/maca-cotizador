@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "encode-quote-draft-options-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Formato en memoria con recálculo y límites compartidos. Sin crear un escritor alternativo, cambiar esquema o tratar la sesión como dato durable."
+}
