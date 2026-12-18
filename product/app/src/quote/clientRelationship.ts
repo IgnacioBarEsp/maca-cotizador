@@ -11,6 +11,7 @@ const channelText: Record<ClientChannel, string> = {
   visita: 'Te contacta por una visita',
   plataforma: 'Te contacta por la plataforma',
   otro: 'Sin canal específico',
+  telefono: 'Te contacta por teléfono',
 };
 
 export function clientContactLine({ channel, createdAt }: Pick<ClientRecord, 'channel' | 'createdAt'>) {

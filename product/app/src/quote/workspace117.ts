@@ -42,6 +42,7 @@ export type Workspace117 = {
   channel?: string;
   names?: ReadonlyMap<string, string>;
   withdrawn?: string | null;
+  clientId?: string | null;
 };
 
 export type Input117 =

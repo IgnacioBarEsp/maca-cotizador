@@ -6,6 +6,8 @@ import { BudgetScreen117 } from './BudgetScreen117';
 import { EditorScreen117 } from './EditorScreen117';
 import { SupplyPicker117, SecondPicker117 } from './SupplyPicker117';
 import { EditorUndo117 } from './EditorUndo117';
+import { Clients117 } from './Clients117';
+import type { ClientPort117 } from '../quote/clientTypes117';
 import { useSecondFocus117 } from './useSecondFocus117';
 import { useQuotePhoto117 } from './useQuotePhoto117';
 import { read117, type Head117 } from '../quote/readEditor117';
@@ -54,6 +56,9 @@ type QuoteWorkspace117Props = {
   initialEditor?: Workspace117;
   drafts?: readonly DraftRow117[];
   busy?: boolean;
+  people?: ClientPort117;
+  presetClient?: string;
+  presetModel?: { id: string; sizeId: string | null };
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
   offers?: Offers117;
   onEditing117?: (editing: boolean) => void;
@@ -82,6 +87,9 @@ export function QuoteWorkspace117({
   busy,
   onDesk,
   onEditing117,
+  people,
+  presetClient,
+  presetModel,
 }: QuoteWorkspace117Props) {
   const [shown, setShown] = useState<Workspace117>(() => {
     const editor = initialEditor;
@@ -99,8 +107,42 @@ export function QuoteWorkspace117({
     ) {
       return editor;
     }
-    return begin117(ctx);
+    const base = begin117(ctx);
+    if (
+      presetClient !== undefined &&
+      people !== undefined &&
+      people.clients.some((client) => client.id === presetClient)
+    ) {
+      const started = step117(
+        base,
+        base,
+        ctx,
+        { kind: 'home', action: presetModel ? { kind: 'bouquet', id: presetModel.id, sizeId: presetModel.sizeId } : { kind: 'start' } },
+        nextId,
+      );
+      if (started !== null && started.handoff === null && started.state.page === 'editor') {
+        const presetPickedClient = people.clients.find((client) => client.id === presetClient);
+        const presetMappedChannel =
+          presetPickedClient?.channel === 'whatsapp' ? 'WhatsApp'
+          : presetPickedClient?.channel === 'instagram' ? 'Instagram'
+          : presetPickedClient?.channel === 'visita' ? 'Mostrador'
+          : presetPickedClient?.channel === 'telefono' ? 'Teléfono'
+          : undefined;
+        return {
+          ...started.state,
+          clientId: presetClient,
+          ...(presetMappedChannel === undefined ? {} : { channel: presetMappedChannel }),
+        };
+      }
+    }
+    return base;
   });
+  const [clientPick, setClientPick] = useState<{
+    ctx: typeof ctx;
+    proposal: string;
+    token: number;
+    history: boolean;
+  } | null>(null);
 
   useLayoutEffect117(() => {
     const editing = shown.page === 'editor';
@@ -183,10 +225,70 @@ export function QuoteWorkspace117({
   lockedRef.current = locked;
   const token = sessionRef.current;
 
+  useEffect(() => {
+    if (clientPick === null) return;
+    const current = currentRef.current;
+    const proposal =
+      current.page === 'editor' && current.binding !== null
+        ? current.binding.pair.scope.proposal
+        : null;
+    if (
+      clientPick.token !== token ||
+      clientPick.token !== sessionRef.current ||
+      clientPick.ctx !== ctx ||
+      current.ctx !== ctx ||
+      proposal !== clientPick.proposal
+    ) {
+      setClientPick(null);
+    }
+  }, [clientPick, ctx, token, state]);
+
+  const pickClient = (id: string | null, channel?: ClientPort117['clients'][number]['channel']): void => {
+    const gate = clientPick;
+    if (gate === null) return;
+    if (!mountedRef.current) return;
+    const current = currentRef.current;
+    const stale =
+      gate.token !== token ||
+      gate.token !== sessionRef.current ||
+      token !== sessionRef.current ||
+      gate.ctx !== ctx ||
+      current.ctx !== ctx ||
+      current.page !== 'editor' ||
+      current.binding === null ||
+      current.binding.pair.scope.proposal !== gate.proposal;
+    if (stale) {
+      setClientPick(null);
+      return;
+    }
+    if (lockedRef.current || busyRef.current) return;
+    const pickedClientForChannel = channel ? {channel} : people?.clients.find((client) => client.id === id);
+    const mappedWorkspaceChannel =
+      pickedClientForChannel?.channel === 'whatsapp' ? 'WhatsApp'
+      : pickedClientForChannel?.channel === 'instagram' ? 'Instagram'
+      : pickedClientForChannel?.channel === 'visita' ? 'Mostrador'
+      : pickedClientForChannel?.channel === 'telefono' ? 'Teléfono'
+      : undefined;
+    const next = {
+      ...current,
+      clientId: id,
+      ...(mappedWorkspaceChannel === undefined ? {} : { channel: mappedWorkspaceChannel }),
+    };
+    currentRef.current = next;
+    setShown(next);
+    setClientPick(null);
+  };
+
   const draft = (() => {
     if (state.page !== 'editor' || state.binding === null) return null;
     const next = read117(state.binding, ctx, state.binding.pair.scope, {
-      ...head,
+    ...head,
+    ...(people
+      ? {
+          clientName:
+            people.clients.find((c) => c.id === state.clientId)?.name ?? null,
+        }
+      : {}),
       channels: ['WhatsApp','Instagram','Mostrador','Teléfono'],
       ...(state.job !== undefined ? { job: state.job } : {}),
       ...(state.channel !== undefined ? { channel: state.channel } : {}),
@@ -331,6 +433,27 @@ export function QuoteWorkspace117({
       } catch {
         refresh();
         return false;
+      }
+    }
+    if (
+      people !== undefined &&
+      input.kind === 'editor' &&
+      (input.event.kind === 'client' || input.event.kind === 'history')
+    ) {
+      const latest = currentRef.current;
+      if (
+        latest.ctx === ctx &&
+        latest.page === 'editor' &&
+        latest.binding !== null &&
+        latest.dialog === null
+      ) {
+        setClientPick({
+          ctx: latest.ctx,
+          proposal: latest.binding.pair.scope.proposal,
+          token,
+          history: input.event.kind === 'history',
+        });
+        return true;
       }
     }
     const result = step117(currentRef.current, state, ctx, input, nextIdRef.current, stepOffers);
@@ -535,6 +658,24 @@ export function QuoteWorkspace117({
         />
       ) : null}
     </WorkshopFrame117>
+    {people !== undefined &&
+    clientPick !== null &&
+    !locked &&
+    clientPick.ctx === ctx &&
+    clientPick.token === token &&
+    clientPick.token === sessionRef.current &&
+    state.ctx === ctx &&
+    state.page === 'editor' &&
+    state.binding !== null &&
+    state.dialog === null &&
+    state.binding.pair.scope.proposal === clientPick.proposal ? (
+      <Clients117
+        people={people}
+        {...(!clientPick.history ? { pick: pickClient } : {})}
+        selectedId={state.clientId ?? null}
+        cancel={() => { setClientPick(null); }}
+      />
+    ) : null}
     </View>
   );
 }

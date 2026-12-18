@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 533,
+  "change": "connect-workshop-clients-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Cambio estricto y repositorio válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Índice de residencia y evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Enlaces de evidencia e índice verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · A un salto del índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Alcance y titular revisados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Sin señales en las adiciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Sin nuevas dependencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Constructor 62/62.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Project OS conforme.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Matriz conservada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Doctor 14 PASS, 2 WARN y 13 SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Segunda ejecución sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": null,
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · OpenSpec local fijado.",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · D1 acepta una ficha existente y exige desvinculación explícita.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Vínculo sin ficha y omisión accidental rechazados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Las cotizaciones anteriores sin vínculo se leen sin crear la clave de cliente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Lectura y escritura de la relación en Worker local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Agenda, Clientes y Cotizar en web.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Controles identificables y diálogo con cierre. Revisión de nombres repetidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · P-105 según directorio, ficha y formulario v1.17.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · WebKit móvil y Edge de escritorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Referencias verificadas en la base del taller y en la operación local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Cambio de cuenta, vigencia de sesión y base esperada de la ficha.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Lectura de registros existentes y extensión aditiva de canal Teléfono.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Desactivación de la variante, sin retirar la lectura del canal nuevo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Sin duplicados de teléfono ni presencia de notas en recibos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-workshop-clients-web-v117/tasks.md · Validación en la operación y condición SQL al vincular.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Control independiente sobre código y diseño y segunda revisión.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/533",
+      "justification": "#533 con preparación 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Aplicación, dominio, servidor y navegadores.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Cliente con pedido y cotización vinculados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Canales y contacto en descartadas.md.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Avisos de Worker, WebKit y diferencias de Windows documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "La ficha persiste y se recupera en el mismo taller.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "P-105, coincidencias de teléfono, ficha y modal.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Foco, controles y nombres accesibles. Sin dispositivo físico.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Apertura y recuperación sin servidor en la sesión de ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "No informar datos de otra ficha por nombre parecido.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Cuenta activa comprobada antes de modificar el registro.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Al recargar se mantiene el vínculo y la entrega.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Referencia opcional sobre el contrato de cotización existente.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Worker D1 y dos navegadores con datos de ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Desactivar la interfaz sin perder la lectura de Teléfono.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Delegación registrada de Ignacio. Sin clientes reales ni envíos.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Recuperación local desde IndexedDB cifrada.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+      "justification": "Ni notas de la ficha ni nombre en el comprobante.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Desactivar la variante web del taller. Conservar los registros. Verificar el vínculo desde el modo anterior y corregirlo antes de volver a activar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-533-clientes-web.md",
+    "justification": "Control con el flujo anterior sin selección y lectura compatible de Teléfono. Desactivar solo la interfaz conservando la lectura aditiva."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-533-clientes-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

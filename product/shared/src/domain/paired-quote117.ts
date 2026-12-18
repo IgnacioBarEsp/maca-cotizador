@@ -144,10 +144,15 @@ function exactFieldKeys(f: Record<string, unknown>): boolean {
   const hasImageKeys = Object.prototype.hasOwnProperty.call(f, 'imageKeys');
   const hasImageNotes = Object.prototype.hasOwnProperty.call(f, 'imageNotes');
   if (hasImageKeys !== hasImageNotes) return false;
-  const expected = hasImageKeys ? FIELD_KEYS.length + 2 : FIELD_KEYS.length;
+  const hasClientId = Object.prototype.hasOwnProperty.call(f, 'clientId');
+  if (hasClientId) {
+    const clientId = f.clientId;
+    if (clientId !== null && (typeof clientId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(clientId))) return false;
+  }
+  const expected = FIELD_KEYS.length + (hasImageKeys ? 2 : 0) + (hasClientId ? 1 : 0);
   if (keys.length !== expected) return false;
   for (const key of keys) {
-    if (key !== 'imageKeys' && key !== 'imageNotes' && !(FIELD_KEYS as readonly string[]).includes(key)) return false;
+    if (key !== 'imageKeys' && key !== 'imageNotes' && key !== 'clientId' && !(FIELD_KEYS as readonly string[]).includes(key)) return false;
   }
   for (const key of FIELD_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(f, key)) return false;

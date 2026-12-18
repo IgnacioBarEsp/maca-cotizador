@@ -11,7 +11,7 @@ import { encodeBooking117 } from '../../shared/src/domain/booking-fields117';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
 import { retentionPage,retentionCutoffs } from '../src/retention';
-import { deviceOf, newClient, serverRecord } from './helpers';
+import { clientFields, deviceOf, newClient, serverRecord } from './helpers';
 
 type Device = ReturnType<typeof deviceOf>;
 type Header = Parameters<typeof pairedFields117>[2];
@@ -184,6 +184,29 @@ const corruptInactiveId = (fields: Fields): Fields => {
 };
 
 describe('paired quote 117', () => {
+  it('enforces existing client links and explicit clearing', async () => {
+    const a = await newClient(), d = deviceOf(a), scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const p = crypto.randomUUID(), at = new Date().toISOString(), h = makeHeader(d.uid, at);
+    const pair0 = makePair(p), f0 = mustFields(pair0, pair0.scope, h);
+    expect(await send(scoped, d, operation(d, p, 'create', { ...f0, clientId: crypto.randomUUID() }, 0))).toBe('invalid');
+    const link = crypto.randomUUID();
+    expect(await send(scoped, d, { ...operation(d, link, 'create', clientFields(a), 0), entity: 'client' })).toBe('applied');
+    expect(await send(scoped, d, operation(d, p, 'create', { ...f0, clientId: link }, 0))).toBe('applied');
+    const r1 = await readStored(p);
+    expect(r1.fields.clientId).toBe(link);
+    expect(readPaired117(r1.fields, origin(p))).toEqual(pair0);
+    expect(f0).not.toHaveProperty('clientId');
+    const pair1 = makePair(p, 1500, 1700, 1), f1 = mustFields(pair1, pair1.scope, h);
+    expect(await send(scoped, d, operation(d, p, 'update', { ...f1, clientId: 'bad' }, 1))).toBe('invalid');
+    expect(await send(scoped, d, operation(d, p, 'update', f1, 1))).toBe('invalid');
+    const r2 = await readStored(p);
+    expect(r2.revision).toBe(1); expect(r2.fields.clientId).toBe(link);
+    expect(await send(scoped, d, operation(d, p, 'update', { ...f1, clientId: null }, 1))).toBe('applied');
+    const r3 = await readStored(p);
+    expect(r3.revision).toBe(2); expect(r3.fields.clientId ?? null).toBeNull();
+    expect(r3.fields.draft117).toEqual(f1.draft117);
+    expect(readPaired117(r3.fields, origin(p))).toEqual(makePair(p, 1500, 1700, 0));
+  });
   it('retains shared image after withdrawal already synced by two devices', async () => {
     const a = await newClient();
     const b = await newClient();
