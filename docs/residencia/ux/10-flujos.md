@@ -274,12 +274,12 @@ Caso habitual desde Más, un toque en la fila. Caso largo de descarga, un toque 
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 50. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
+El registro declara 53. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
 | Confirmar en su lugar | 24 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
-| «Deshacer» | 13 | «Quitar» una foto de referencia (P-26), «Quitar precio», «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Guardado, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
+| «Deshacer» | 16 | Retirar la opción, la foto o una línea del borrador de ensayo (P-93), «Quitar» una foto de referencia (P-26), «Quitar precio», «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Guardado, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
 | Sin guardar hasta otra acción | 7 | «Olvidé mi clave» en el formulario de acceso de P-86. Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
 | Inversa a la vista | 6 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; y «Registrar venta», que se anula en el detalle |
 | **Sin vuelta atrás** | 0 | — |
@@ -321,3 +321,5 @@ Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3
 **Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).
 
 **F-04 · Por presupuesto (v1.17, P-92).** Desde Cotizar, un toque abre el panel con Volver. Escribir un monto o elegir un atajo actualiza el resultado en el mismo lugar. El tercer toque en la ruta rápida solicita la receta de un tamaño o el inicio libre con ese presupuesto. Si ninguno cabe, se ve lo que falta para alcanzar el mínimo y el editor recibe el precio ordinario. Cuando faltan costos se ofrece ir a insumos. Volver regresa al catálogo. Sin borrado, cobro ni escritura. Laboratorio hasta conectar el editor.
+
+**F-02 · Editor de cotización (v1.17, P-93).** Desde Cotizar se elige un ramo o se parte de un presupuesto. Dentro del borrador, tocar + junto a una línea cambia una cantidad. Tocar una referencia sigue su precio. Escribirlo lo fija y un toque recupera el automático. La segunda opción se elige aparte y puede retirarse. La foto es privada hasta una acción explícita. Al pie, Apartar pedido y Revisar mensaje abren recorridos distintos. Dos toques desde catálogo para entrar y sumar, cuatro desde presupuesto con atajo. En el ensayo el anfitrión recibe cada operación, incluido el retiro. Al conectar datos, retirar una línea, opción o foto exige deshacer. Ningún control cobra ni confirma un guardado en el ensayo.

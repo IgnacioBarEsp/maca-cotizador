@@ -63,14 +63,16 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-02', name: 'Ajustar la receta y fijar el precio', tab: 'hoy',
-      trigger: 'El editor de la cotización',
+      trigger: 'El editor de la cotización · laboratorio P-93 v1.17 (cantidad y precio en línea, acciones que emiten eventos) desde Cotizar › ramo › ajustar cantidad o precio; el legado P-50 y #416 conserva su flujo',
       steps: [
         { screen: 'DraftEditor', action: '− y + por flor (el − desde un paso la quita, con «Deshacer» en el aviso), la cantidad escrita y «Cambiar» al tocar el nombre (P-50)', result: 'La receta y el costo cambian en su lugar', place: 'dato' },
         { screen: 'DraftEditor', action: 'Tocar el precio y, en su hoja, elegir 100 %, 80 %, 75 % u otro; ahí se ven el costo y la ganancia (#416)', result: 'El precio final, con motivo si baja de lo habitual', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Laboratorio P-93: ajustar cantidad y precio en línea, sin abrir hojas; cada acción local emite eventos', result: 'La receta y el costo cambian en su lugar y los eventos quedan emitidos', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Laboratorio P-93: «Deshacer» local de la acción durante 7 s (el legado P-50/#416 conserva 5 s)', result: 'La acción local se revierte dentro de la ventana de 7 s', place: 'dato' }
       ],
       taps: { usual: 8, long: 16, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
-      exit: '«Deshacer» en el aviso de la línea quitada, 5 s; − y + se revierten entre sí; otra tarifa reemplaza a la elegida',
+      exit: '«Deshacer» en el aviso de la línea quitada, 5 s en el legado P-50/#416; en laboratorio P-93 «Deshacer» local dura 7 s y las acciones emiten eventos; − y + se revierten entre sí; otra tarifa reemplaza a la elegida',
       endState: 'El precio final queda escrito en el borrador',
     },
     {
@@ -380,6 +382,9 @@ export const FLOWS: FlowRegistry = {
     },
   ],
   guarded: [
+    { label: 'Quitar esta opción', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la opción quitada en la misma sesión de laboratorio con «Deshacer»' },
+    { label: 'Quitar foto', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la foto quitada en la misma sesión de laboratorio con «Deshacer»' },
+    { label: 'Quitar …', file: 'src/ui/EditorRecipe117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la línea quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Confirmar pedido', file: 'src/order/state.ts', kind: 'dinero', guard: 'confirmar', how: 'Es la acción siguiente de un pedido sin anticipo: abre «Continuar sin anticipo», que pide el motivo' },
     { label: 'Cancelar cotización', file: 'src/quote/actions.ts', kind: 'borra', guard: 'confirmar', how: 'Pregunta «¿Cancelar esta cotización?» en su lugar' },
     { label: 'Olvidé mi clave', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre «Borrar lo de este navegador» o «Cancelar»' },
