@@ -163,7 +163,7 @@ export class IndexedDbRecordStore implements RecordStore {
   }
 
   private async sealConflict({ opId, op, current }: Conflict): Promise<Conflict> {
-    return { opId, op: await this.sealOp(op), current: await this.sealRemote(current) };
+    return { opId, op: await this.sealOp(op), current: current ? await this.sealRemote(current) : null };
   }
 
   private async sealFailed({ localSeq, reason, op, record }: FailedOp): Promise<StoredFailed> {
@@ -260,7 +260,7 @@ export class IndexedDbRecordStore implements RecordStore {
 
   async listConflicts(): Promise<Conflict[]> {
     const stored = await this.run(['conflicts'], 'readonly', async (tx) => (await request(tx.objectStore('conflicts').getAll())) as Conflict[]);
-    return Promise.all(stored.map(async (conflict) => ({ ...conflict, op: await this.openOp(conflict.op), current: await this.openRemote(conflict.current) })));
+    return Promise.all(stored.map(async (conflict) => ({ ...conflict, op: await this.openOp(conflict.op), current: conflict.current ? await this.openRemote(conflict.current) : null })));
   }
 
   async getMeta(key: string): Promise<string | null> {

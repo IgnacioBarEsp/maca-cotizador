@@ -17,6 +17,7 @@ import {
   ORDERS_CAPABILITY,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
+  changesPaymentChecks117,
   changesPricing,
   changesShelf541,
   changesDeliveryRules,
@@ -350,7 +351,7 @@ export class SyncEngine {
       const duplicate = (await this.store.listRecords()).some((entry) =>
         entry.entity === 'order' && !entry.deleted && entry.fields.quoteId === quoteId);
       const reserved = (await this.store.listConflicts()).some(({ op, current }) =>
-        op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === quoteId && current.id !== op.entityId);
+        op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === quoteId && current?.id !== op.entityId);
       if (duplicate || reserved) throw new Error('Esta cotización ya se convirtió en pedido.');
       if (counterQuote && existingQuote) throw new Error('Esta venta ya se guardó.');
       const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
@@ -377,7 +378,7 @@ export class SyncEngine {
         throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
       }
       if (initialPayment && (validateRecord('payment', initialPayment.fields)
-        || initialPayment.fields.orderId !== id || initialPayment.fields.reverses || fields.state !== 'confirmado'
+        || initialPayment.fields.orderId !== id || initialPayment.fields.reverses || initialPayment.fields.replaces || fields.state !== 'confirmado'
         || await this.store.getRecord('payment', initialPayment.id))) {
         throw new Error('Revisa el pago antes de guardar.');
       }
@@ -484,7 +485,8 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch) || changesShelf541(entity, patch)
+      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
@@ -583,7 +585,7 @@ export class SyncEngine {
     });
   }
 
-  /** Payments are append-only; a correction is a new entry with `reverses` set to the original id. */
+  /** Payments are append-only: a reversal sets `reverses` and a date correction sets `replaces` on a new positive entry. */
   appendPayment(id: string, fields: Fields, check?: () => Promise<void>): Promise<Operation> {
     return this.serializeMutation(async () => {
       await this.requireOrders('payment');
@@ -809,8 +811,8 @@ export class SyncEngine {
         } else report.failed += 1;
       } else {
         removeOpIds.push(entry.op.opId);
-        if (result.status === 'conflict' && result.record) {
-          conflicts.push({ opId: entry.op.opId, op: entry.op, current: result.record });
+        if (result.status === 'conflict') {
+          conflicts.push({ opId: entry.op.opId, op: entry.op, current: result.record ?? null });
           report.conflicts += 1;
         } else if (result.status === 'gone') {
           report.gone += 1;
@@ -860,7 +862,7 @@ export class SyncEngine {
     const redactedFailed = failed.map((entry) => redactFailed(entry, anonymized) ?? entry);
     const protectedFields: Fields[] = [
       ...redactedConflicts.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
-      ...redactedConflicts.map((entry) => entry.current.fields),
+      ...redactedConflicts.flatMap((entry) => entry.current ? [entry.current.fields] : []),
       ...redactedFailed.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
       ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
     ];
@@ -923,12 +925,12 @@ export class SyncEngine {
     const apart = [
       ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
       ...traces,
-      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
+      ...conflicts.flatMap(({ current }) => current ? [{ key: recordKey(current.entity, current.id), fields: current.fields }] : []),
     ];
     const activeApart = [
       ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
       ...activeTraces,
-      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
+      ...conflicts.flatMap(({ current }) => current ? [{ key: recordKey(current.entity, current.id), fields: current.fields }] : []),
     ];
     const replaced = new Set(shown.filter(({ key }) => {
       const next = incomingByKey.get(key);

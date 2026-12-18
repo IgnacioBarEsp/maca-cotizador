@@ -102,12 +102,14 @@ function buildRows117(item: AgendaItem117): Row117[] {
   add('total', 'Total MXN', money117(order.totalCents));
 
   const reversed = new Set<string>();
+  const replaced = new Set<string>();
   for (const payment of item.payments) {
     if (payment.reverses) reversed.add(payment.reverses);
+    if (payment.replaces) replaced.add(payment.replaces);
   }
 
   for (const payment of item.payments) {
-    if (payment.amountCents <= 0 || payment.reverses || reversed.has(payment.id)) continue;
+    if (payment.amountCents <= 0 || payment.reverses || reversed.has(payment.id) || replaced.has(payment.id)) continue;
     const method = PAYMENT_NAMES[payment.method] ?? payment.method;
     const date = paymentDate117(payment);
     const label = ['Pago', method, date].filter((part) => part.length > 0).join(' · ');

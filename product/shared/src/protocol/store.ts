@@ -29,7 +29,7 @@ export interface FailedOp {
 export interface Conflict {
   opId: string;
   op: Operation;
-  current: RemoteRecord;
+  current: RemoteRecord | null;
 }
 
 export interface PushResultsCommit {

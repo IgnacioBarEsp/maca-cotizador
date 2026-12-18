@@ -154,9 +154,9 @@ export const contractCases: ContractCase[] = [
     async run(store) {
       const conflict = { opId: 'op-1', op: op('op-1', 'm1'), current: remote('m1') };
       await store.applyPullPage([], { cursor: '1' }, [conflict]);
-      await store.applyPullPage([], { cursor: '2' }, [{ ...conflict, current: { ...conflict.current, seq: 2 } }]);
+      await store.applyPullPage([], { cursor: '2' }, [{ ...conflict, current: { ...conflict.current!, seq: 2 } }]);
       const result = await store.listConflicts();
-      check(result.length === 1 && result[0]?.current.seq === 2, 'duplicó el opId o conservó una versión anterior');
+      check(result.length === 1 && result[0]?.current?.seq === 2, 'duplicó el opId o conservó una versión anterior');
     },
   },
   {

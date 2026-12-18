@@ -46,6 +46,7 @@ export const FLOWS: FlowRegistry = {
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
     Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
+    PaymentReview117: { file: 'src/ui/PaymentReview117.web.tsx', name: 'Pagos por revisar' },
   },
   flows: [
     {
@@ -404,6 +405,19 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'El filtro y los faltantes marcados mientras la pantalla está abierta; el total registrado se conserva',
       exit: '‹ Atrás; se puede deshacer el total registrado',
       endState: 'La florista ve los faltantes y el desglose, y dejó registrado el total de la compra con su deducción',
+    },
+    {
+      id: 'F-23', name: 'Pagos por revisar', tab: 'pedidos',
+      trigger: 'Pedidos › detalle del pedido › «Revisar pago», y «Pagos por revisar»',
+      steps: [
+        { screen: 'OrderDetail', action: '«Revisar pago», elegir el motivo y «Dejar por revisar»', result: 'El pago marcado con su motivo en el pedido', place: 'hoja' },
+        { screen: 'PaymentReview117', action: 'Abrir «Pagos por revisar» y elegir un pago marcado', result: 'El detalle del pago con su motivo y sus acciones', place: 'pantalla' },
+        { screen: 'PaymentReview117', action: '«El pago está bien», «Corregir fecha» o «Anular pago» con confirmación', result: 'El pago resuelto sale de la lista y el historial conserva el original', place: 'hoja' },
+      ],
+      taps: { usual: 3, long: 5, source: 'codigo' },
+      remember: 'El pago marcado y su motivo; el pedido sigue disponible desde la agenda',
+      exit: '«Volver» regresa al pedido; «Anular pago» pide confirmación con «Volver» para cerrarla sin anular; corregir fecha pide una fecha pasada distinta',
+      endState: 'El pago confirmado, anulado o corregido, con el saldo y el historial actualizados',
     }
   ],
   guarded: [
@@ -451,6 +465,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar fecha', file: 'src/ui/Agenda117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita el filtro de fecha de la vista; no se guarda nada' },
     { label: 'Anular pago', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación con «Confirmar anulación» y «Volver» la cierra sin anular' },
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
+    { label: 'Anular pago', file: 'src/ui/PaymentIssue117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre «¿Anular pago?» con el saldo resultante, «Anular pago» y «Volver»; la confirmación registra la reversa y conserva el original', issue: 550 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },
     { label: 'Liquidar · …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El diálogo se confirma con «Confirmar liquidación» y «Anular pago» lo revierte con confirmación' },
     { label: 'Cancelar pedido', file: 'src/ui/Payment117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide confirmación con «Confirmar cancelación» y «Cerrar» cierra el resultado' },

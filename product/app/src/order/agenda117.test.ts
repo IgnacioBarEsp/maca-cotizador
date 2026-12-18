@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { filterAgenda117, readAgenda117 } from './agenda117';
+import {
+  filterAgenda117,
+  ORDER_CHANGED_CONFLICT_117,
+  PAYMENT_REPLACED_CONFLICT_117,
+  PAYMENT_REVERSED_CONFLICT_117,
+  paymentConflictNotice117,
+  readAgenda117,
+} from './agenda117';
+import type { Payment } from './payments';
 import { applyOrder117 } from './actions117';
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
 import type { OrderRecord } from './repository';
@@ -88,6 +96,71 @@ describe('filterAgenda117', () => {
     ];
     expect(ids(filterAgenda117(late, '2026-01-31', 3, '', '', 'Atrasados'))).toEqual(['o']);
     expect(ids(filterAgenda117(late, '2026-01-31', 0, '', '', 'Atrasados'))).toEqual(['t']);
+  });
+});
+
+describe('paymentConflictNotice117', () => {
+  const base: Payment = {
+    id: 'p1', orderId: 'o1', amountCents: 500, method: 'efectivo', effectiveDate: '2026-01-30',
+    createdAt: '2026-01-30T10:00:00.000Z', createdBy: 'u1', note: null, reverses: null, replaces: null,
+  };
+  const conflict = (opId: string, fields: Record<string, unknown>) => ({
+    opId, op: { entity: 'payment', kind: 'append', entityId: 'otro', fields },
+  });
+
+  it('distingue un reemplazo ya hecho de un pago ya anulado', () => {
+    const replaced = [base, { ...base, id: 'p2', effectiveDate: '2026-01-29', replaces: 'p1' }];
+    expect(paymentConflictNotice117([conflict('c1', { replaces: 'p1' })], replaced)).toEqual({
+      notice: PAYMENT_REPLACED_CONFLICT_117, conflictOpId: 'c1',
+    });
+    expect(PAYMENT_REPLACED_CONFLICT_117).toBe('Otra persona corrigió este pago primero. Revisa la fecha.');
+
+    const reversed = [base, { ...base, id: 'r1', amountCents: -500, reverses: 'p1' }];
+    expect(paymentConflictNotice117([conflict('c2', { replaces: 'p1' })], reversed)).toEqual({
+      notice: PAYMENT_REVERSED_CONFLICT_117, conflictOpId: 'c2',
+    });
+    expect(paymentConflictNotice117([conflict('c3', { reverses: 'p1' })], reversed)).toEqual({
+      notice: PAYMENT_REVERSED_CONFLICT_117, conflictOpId: 'c3',
+    });
+    expect(PAYMENT_REVERSED_CONFLICT_117).toBe('Otra persona anuló este pago primero. Revisa el saldo.');
+  });
+
+  it('Minor: avisa de cualquier conflicto de pedido con el texto genérico', () => {
+    const orderConflict = (opId: string, fields: Record<string, unknown>) => ({
+      opId, op: { entity: 'order', kind: 'update', entityId: 'o1', fields },
+    });
+    const expected = { notice: ORDER_CHANGED_CONFLICT_117, conflictOpId: 'c4' };
+    expect(ORDER_CHANGED_CONFLICT_117).toBe('Otra persona cambió este pedido. Revisa los datos.');
+    expect(paymentConflictNotice117([orderConflict('c4', { paymentChecks117: '{}' })], [base])).toEqual(expected);
+  });
+
+  it('Minor 2: nombra el campo de la edición propia rechazada (estado, entrega o nota)', () => {
+    const orderConflict = (opId: string, fields: Record<string, unknown>) => ({
+      opId, op: { entity: 'order', kind: 'update', entityId: 'o1', fields },
+    });
+    expect(paymentConflictNotice117([orderConflict('c5', { state: 'listo' })], [base])).toEqual({
+      notice: 'No se guardó tu cambio en estado. Otra persona cambió este pedido.', conflictOpId: 'c5',
+    });
+    expect(paymentConflictNotice117([orderConflict('c6', {
+      state: 'entregado', deliveryHistory: '[]', deliveredAt: '2026-01-30T10:00:00.000Z',
+    })], [base])).toEqual({
+      notice: 'No se guardó tu cambio en entrega. Otra persona cambió este pedido.', conflictOpId: 'c6',
+    });
+    expect(paymentConflictNotice117([orderConflict('c7', {
+      state: 'cancelado', cancelNote: 'Nota ficticia', cancelOutcome: 'ninguno',
+    })], [base])).toEqual({
+      notice: 'No se guardó tu cambio en nota. Otra persona cambió este pedido.', conflictOpId: 'c7',
+    });
+  });
+
+  it('Minor 2: un conflicto de quote también muestra aviso', () => {
+    const quoteConflict = {
+      opId: 'q-conflict',
+      op: { entity: 'quote', kind: 'update', entityId: 'q1', fields: { draft117: '{}' } },
+    };
+    expect(paymentConflictNotice117([quoteConflict], [base])).toEqual({
+      notice: ORDER_CHANGED_CONFLICT_117, conflictOpId: 'q-conflict',
+    });
   });
 });
 

@@ -5,6 +5,8 @@ import { money117 } from '../quote/publicCard117';
 import { OrderPhoto117 } from './orderParts117.web';
 import { splitItems545 } from '../order/bundle117';
 import { Payment117 } from './Payment117.web';
+import { PaymentIssue117 } from './PaymentIssue117.web';
+import { paymentReasonLabel117 } from '../order/paymentReview117';
 import { Receipt117 } from './Receipt117.web';
 import type { useOrders117 } from './useOrders117';
 type H117 = ReturnType<typeof useOrders117>;
@@ -34,6 +36,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const [mode, setMode] = useState<Mode117 | null>(null);
   const [receipt, setReceipt] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [issueId, setIssueId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -49,6 +52,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   }, [confirmId]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   useEffect(() => { setMode(null); setConfirmId(null); }, [order.id, stage, paid, balance, payments.length]);
+  useEffect(() => { setIssueId(null); }, [order.id]);
   const fields = rec(order.fields);
   const state = order.state;
   const cancel = state === 'cancelado';
@@ -71,7 +75,8 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const zone = str(meta.zone);
   const surprise = Boolean(meta.surprise);
   const initialPayment = payments.find((p) => {
-    return p.amountCents > 0 && !p.reverses && p.createdAt === order.createdAt && p.createdBy === order.createdBy && !payments.some((r) => r.reverses === p.id);
+    return p.amountCents > 0 && !p.reverses && p.createdAt === order.createdAt && p.createdBy === order.createdBy
+      && !payments.some((r) => r.reverses === p.id || r.replaces === p.id);
   });
   const received = Boolean(meta.paidAt) && initialPayment ? str(meta.receivedBy) : '';
   const allLines = lineViews(order.lines);
@@ -80,6 +85,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const originalName = order.description.trim() || 'Ramo a medida';
   const originalLabel = [originalName, item.size ?? ''].filter(Boolean).join(' · ');
   const confirmPayment = confirmId ? payments.find((p) => p.id === confirmId) ?? null : null;
+  const issuePayment = issueId ? payments.find((p) => p.id === issueId && !p.reverses) ?? null : null;
   const ctaLabel = step === 0 ? 'Empezar a preparar' : step === 1 ? 'Marcar listo' : step === 2 ? (ship ? 'Salir a ruta' : 'Confirmar recolección') : 'Confirmar entrega';
   const copy = async () => {
     let ok = false;
@@ -111,17 +117,22 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const paymentNodes = payments.map((p) => {
     const reversal = Boolean(p.reverses);
     const reversed = payments.some((x) => x.reverses === p.id);
-    const canReverse = p.amountCents > 0 && !reversal && !reversed && !disabled;
+    const replaced = payments.some((x) => x.replaces === p.id);
+    const inactive = reversed || replaced;
+    const canReverse = p.amountCents > 0 && !reversal && !inactive && !disabled;
+    const canReview = p.amountCents > 0 && !reversal && !inactive && !cancel;
+    const issueLabel = paymentReasonLabel117(order, p.id);
     const method = methodName(p.method);
     const by = actor(p.createdBy, props.port.deps.author);
     return (
       <details key={p.id}>
-        <summary>{reversed ? 'Anulado · ' : ''}{reversal ? 'Anulación · ' : ''}{money117(p.amountCents)} · {method} · {fdate(p.effectiveDate) || fwhen(p.createdAt)}</summary>
+        <summary>{replaced ? 'Corregido · ' : reversed ? 'Anulado · ' : ''}{reversal ? 'Anulación · ' : ''}{money117(p.amountCents)} · {method} · {fdate(p.effectiveDate) || fwhen(p.createdAt)}</summary>
         <p>Método: {method} · Fecha: {fdate(p.effectiveDate) || fwhen(p.createdAt)}</p>
         <small>{by ? `Lo anotó ${by} · ` : ''}{fwhen(p.createdAt)}</small>
         {p.note ? <p>{p.note}</p> : null}
-        {reversal ? <p>Anulación registrada.</p> : reversed ? <p>Pago anulado.</p> : null}
+        {reversal ? <p>Anulación registrada.</p> : replaced ? <p>Pago corregido con una fecha nueva.</p> : reversed ? <p>Pago anulado.</p> : null}
         {canReverse ? <button type="button" className="link" disabled={disabled} onClick={(e) => { triggerRef.current = e.currentTarget; setConfirmId(p.id); }} aria-label={`Anular pago de ${money117(p.amountCents)} con ${method} del ${fdate(p.effectiveDate)}`}>Anular pago</button> : null}
+        {canReview ? <button type="button" className="link" data-testid="order-pay-review" disabled={disabled} onClick={() => setIssueId(p.id)}>{issueLabel ? `Resolver · ${issueLabel}` : 'Revisar pago'}</button> : null}
       </details>
     );
   });
@@ -242,6 +253,25 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
         {collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null}
       </div>
       {mode ? <Payment117 key={mode} props={props} h={h} item={item} mode={mode} close={() => setMode(null)} /> : null}
+      {issuePayment ? (
+        <PaymentIssue117
+          order={order}
+          payment={issuePayment}
+          payments={payments}
+          buyer={buyer || 'Cliente'}
+          folio={order.folio}
+          receiver={received || props.recorder || 'Tú'}
+          author={actor(issuePayment.createdBy, props.port.deps.author)}
+          now={new Date(props.port.deps.now())}
+          fromOrder
+          close={() => setIssueId(null)}
+          onMark={async (payment, reason) => await h.run({ kind: 'flag', paymentId: payment.id, reason })}
+          onVoid={async (payment) => await h.run({ kind: 'reverse', paymentId: payment.id })}
+          onCorrect={async (payment, date) => await h.run({ kind: 'correctDate', paymentId: payment.id, date })}
+          onConfirm={async (payment) => await h.run({ kind: 'confirm', paymentId: payment.id })}
+          onReview={() => setIssueId(null)}
+        />
+      ) : null}
       {receipt ? <Receipt117 item={item} close={() => setReceipt(false)} /> : null}
     </div>
   );

@@ -1,5 +1,6 @@
 import type { OrderRecord } from './repository';
 import type { Payment } from './payments';
+import type { PaymentReviewReason117 } from './paymentReview117';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import type { Booking117 } from '../../../shared/src/domain/booking-fields117';
 import type { Port117 } from '../quote/saveEditor117';
@@ -18,6 +19,9 @@ export type AgendaItem117 = {
   photoKey: string | null;
   blocked: boolean;
   size?: string;
+  notice?: string;
+  conflictOpId?: string;
+  conflictOpIds?: string[];
 };
 
 export type OrdersProps117 = {
@@ -31,11 +35,15 @@ export type OrdersProps117 = {
   snapshot?: unknown;
   recorder?: string;
   receivers?: readonly string[];
+  dismissConflict?: (opId: string) => Promise<boolean>;
 };
 
 export type OrderAction117 =
   | { kind: 'pay'; cents: number; method: PaymentMethod; at: string; receiver: string }
   | { kind: 'reverse'; paymentId: string }
+  | { kind: 'flag'; paymentId: string; reason: PaymentReviewReason117 }
+  | { kind: 'confirm'; paymentId: string }
+  | { kind: 'correctDate'; paymentId: string; date: string }
   | { kind: 'prepare' | 'ready' | 'route' }
   | { kind: 'deliver'; day: string; time: string; name: string; relation: string }
   | { kind: 'cancel'; note: string; outcome: 'credito' | 'reembolso' | 'ninguno' }

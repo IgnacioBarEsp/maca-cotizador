@@ -151,11 +151,11 @@ export function quoteOrder(
   id: string, orders: readonly OrderRecord[], conflicts: readonly Conflict[], failed: readonly FailedOp[] = [],
 ): { order: OrderRecord | null; blocked: boolean; recovered: boolean } {
   const matching = conflicts.find(({ op, current }) =>
-    op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id && current.id !== op.entityId);
-  const order = orders.find((item) => item.id === matching?.current.id)
+    op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id && current !== null && current.id !== op.entityId);
+  const order = orders.find((item) => item.id === matching?.current?.id)
     ?? orders.find((item) => item.quoteId === id) ?? null;
   return {
-    order, recovered: Boolean(matching && order?.id === matching.current.id),
+    order, recovered: Boolean(matching && order?.id === matching.current?.id),
     blocked: Boolean(matching || failed.some(({ op }) => op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id)),
   };
 }

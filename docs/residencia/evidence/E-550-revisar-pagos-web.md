@@ -1,0 +1,43 @@
+# Pagos por revisar · #550
+
+18 de diciembre de 2026 · [Encargo](https://github.com/IgnacioBarEsp/maca-cotizador/issues/550) · [Galería](../ux/11-galeria.md) · [Recorridos](../ux/10-flujos.md) · [Ventas](E-543-ventas-web.md).
+
+## Elección previa
+
+| Revisión visual | Decisión |
+|---|---|
+| Elegido por Ignacio | P-115. Pagos por revisar en la web conectada. |
+| Huecos | Los pagos marcados se leen en una lista propia y el detalle del pedido abre la revisión. |
+| Alcance | Marcar, confirmar, anular con confirmación y corregir fecha. El pago no se edita. |
+| Símbolo | El motivo y el resultado se leen junto al importe. |
+| Familia | Conserva la familia de Pedidos y de la ficha del pedido. |
+
+F-23. Los datos de las pruebas son sintéticos. No se usan valores reales.
+
+## Resultado
+
+- Marcar escribe solo paymentChecks117 en el pedido y deja intacto el pago.
+- Confirmar escribe result verificado, resolvedAt y resolvedBy sin tocar el pago y lo saca de la lista.
+- Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma acción y conserva el original.
+- Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método y una fecha pasada distinta; saldo y anticipo cuentan solo el reemplazo.
+- Una segunda corrección, corregir un pago reversado o cambiar importe, método o fecha se rechaza sin efectos.
+- Una revisión vieja, un pago de otro pedido o taller, campos de dinero o más de 8 KiB se rechazan sin modificar el estado.
+- Una app con protocolo 3 recibe 426 protocol_unsupported con minProtocolVersion 4.
+- El rastro de auditoría de una entrada resuelta conserva issue, by y at; solo una re-marca con by === uid puede cambiarlos y reabrirla, sin dejar resolvedAt ni resolvedBy.
+- En la agenda, una edición propia rechazada de estado, entrega o nota muestra «No se guardó tu cambio en estado. Otra persona cambió este pedido.», «No se guardó tu cambio en entrega. Otra persona cambió este pedido.» o «No se guardó tu cambio en nota. Otra persona cambió este pedido.»; un conflicto de quote también muestra aviso. «Entendido» descarta el conflicto y recarga.
+
+e2e: pendiente de la corrida del orquestador.
+
+## Control
+
+Tipos correctos en shared, app y server con `npx tsc --noEmit`.
+
+- Shared: 43 archivos y 575 pruebas en verde con `npx vitest run --root product/shared`.
+- App: 189 archivos y 2419 pruebas en verde con `npx vitest run --root product/app`.
+- Server: 5 archivos y 75 pruebas en verde con `npx vitest run test/payment-review.test.ts test/orders.test.ts test/delivery.test.ts test/pricing.test.ts test/sync.test.ts`.
+
+Revisión adversarial: 0 Blocker y 0 Major pendientes. Se corrigieron los dos Minor de la séptima vuelta: el rastro de auditoría en `paymentChecks117` y el aviso de «Entendido» para ediciones propias rechazadas y conflictos de quote.
+
+## Recuperación
+
+Si un pago revisado debe revertirse, se anula el pago o se corrige la fecha con un movimiento nuevo; el original permanece en el historial. Ocultar «Pagos por revisar» conserva los pagos y `paymentChecks117`; volver a la versión anterior del Worker junto con la app restaura el aviso de actualizar sin borrar datos. Ver [límites](../descartadas.md).

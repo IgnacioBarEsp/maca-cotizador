@@ -35,6 +35,13 @@ export function Orders117(props: OrdersProps117) {
         {h.notice !== '' ? (
           <div className="panel" role="status" aria-live="polite">
             <p>{h.notice}</p>
+            {h.conflictId !== '' ? (
+              <div className="row">
+                <button type="button" className="btn light" data-testid="order-conflict-dismiss" disabled={h.busy} onClick={() => { void h.dismissNotice(); }}>
+                  Entendido
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

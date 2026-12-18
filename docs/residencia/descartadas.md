@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #550 · Pagos por revisar
+
+v1.17 anula sin confirmar; aquí se confirma porque no hay deshacer en dinero (ux/08). Los pagos siguen siendo solo de agregar: el motivo y el resultado de la revisión se guardan en el pedido (`paymentChecks117`) y no en el pago. Anular conserva la reversa y el original en el historial; corregir la fecha es un solo pago nuevo con `replaces`, atómico en el servidor, y sin cobro doble. La app vieja recibe el aviso de actualizar por la versión de protocolo.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
