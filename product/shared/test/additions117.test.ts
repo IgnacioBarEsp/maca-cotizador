@@ -4,7 +4,7 @@ import {
   normalizeExtras545,
   type Extra545,
   type Ingredient545,
-} from './additions117';
+} from '../src/domain/additions117';
 
 const line = {
   materialId: 'mat-harina-000',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Fields } from '../protocol/types';
-import { validExtrasCatalog545 } from './addition-catalog117';
-import type { Extra545, Ingredient545 } from './additions117';
+import type { Fields } from '../src/protocol/types';
+import { validExtrasCatalog545 } from '../src/domain/addition-catalog117';
+import type { Extra545, Ingredient545 } from '../src/domain/additions117';
 
 type Row545 = { deleted: boolean; fields: Fields };
 type Get545 = (
