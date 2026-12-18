@@ -87,7 +87,26 @@ jobs:
         env:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
-        run: npm run export:web
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+        # La web de QA enciende los flujos v1.17 del taller QA_WORKSHOP_ID (#552), como el build del laboratorio.
+        # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. Sin EXPO_PUBLIC_WELCOME_WORKSHOP:
+        # el arte de bienvenida es privado y no está en el repositorio (E-467). La base del navegador pasa de «maca»
+        # a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
+        run: |
+          set -euo pipefail
+          if [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
+            echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. No se exportó la web."
+            exit 1
+          fi
+          export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL%/}"
+          export APP_VARIANT=aislado WORKSHOP_ID="$QA_WORKSHOP_ID"
+          export EXPO_PUBLIC_WORKSHOP_ID="$QA_WORKSHOP_ID" EXPO_PUBLIC_ENTRY_WORKSHOP="$QA_WORKSHOP_ID" \
+            EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID" \
+            EXPO_PUBLIC_GUEST_WORKSHOP="$QA_WORKSHOP_ID"
+          # app.config.js exige el paquete derivado en APP_VARIANT=aislado y lo vuelve a calcular: si no coincide, falla.
+          WORKSHOP_PACKAGE=$(node -e 'const e = process.env; process.stdout.write("com.residencia.maca.w" + require("node:crypto").createHash("sha256").update(JSON.stringify([e.WORKSHOP_ID, e.EXPO_PUBLIC_API_URL, e.EXPO_PUBLIC_FIREBASE_API_KEY]), "utf8").digest("hex").slice(0, 32))')
+          export WORKSHOP_PACKAGE
+          npm run export:web
       - name: Configurar, migrar y publicar
         working-directory: product/server
         env:
@@ -136,6 +155,12 @@ jobs:
           NODE
 
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
+          # Paquete de JavaScript de esta exportación: la sonda exige que la página sirva este y no el anterior.
+          if ! bundle=$(node scripts/produccion.mjs revisar-exportacion --dist ../app/dist); then
+            echo "::error::La exportación web no tiene raíz o paquete de JavaScript. No se migró nada."
+            exit 1
+          fi
+          bundle=${bundle#paquete=}
           if ! wrangler deploy --dry-run >"$temporary/dry-run" 2>&1; then
             echo "::error::Wrangler no pudo empaquetar el Worker y la web."
             exit 1
@@ -191,7 +216,7 @@ jobs:
           qa_origin=${EXPO_PUBLIC_API_URL%/}
           probe() {
             local path=$1 output=$2
-            [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
           }
           # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
           # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
@@ -203,9 +228,10 @@ jobs:
           if wrangler deploy >"$temporary/deploy" 2>&1; then
             for attempt in 1 2 3 4 5; do
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
-                && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && grep -qF "$bundle" "$temporary/page" \
                 && probe_api "$temporary/api"; then
-                echo "PASS QA. Worker, página y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
+                echo "PASS QA. Worker, página con el paquete nuevo y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
               if [[ "$attempt" != 5 ]]; then sleep 4; fi
