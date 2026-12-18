@@ -28,7 +28,7 @@ const CSS117 = `
 .rcptBtn117:disabled{opacity:.5;cursor:not-allowed}
 .rcpt117 .rcptClose117:hover,.rcpt117 .rcptBtn117:hover{background:#f4eddf}
 .rcpt117 .rcptBtn117.rcptBtnPrimary117:hover{background:#183551;border-color:#183551;color:#fffbf2}
-.rcpt117 .rcptClose117:focus-visible,.rcpt117 .rcptBtn117:focus-visible{outline:3px solid #e9b44c;outline-offset:2px}
+.rcpt117 .rcptClose117:focus-visible,.rcpt117 .rcptBtn117:focus-visible{outline:3px solid #155eef;outline-offset:2px}
 .rcptPaper117{display:grid;gap:6px;padding:14px;border:1px solid #e9b44c;border-radius:12px;background:#fffbf2}
 .rcptRow117{display:flex;justify-content:space-between;gap:12px;font-size:.9rem;line-height:1.35}
 .rcptRow117 span{min-width:0;overflow-wrap:anywhere}

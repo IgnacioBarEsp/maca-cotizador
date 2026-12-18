@@ -214,6 +214,13 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #548 · Preferencias
+
+- «Probar movimientos y sonidos» (herramienta de la demo) no se incluye; «Probar entrega» reproduce el sonido y la vibración de entrega con las preferencias actuales y no tiene animación propia; «Olvidé mi PIN» ya está.
+- «Olvidé mi PIN» pide confirmar en un diálogo modal; cerrar sesión solo quita el PIN y desbloquea si el cierre terminó bien. Si falla, el PIN sigue activo. Los cambios sin enviar quedan apartados en este dispositivo para cuando vuelva a entrar; los datos del taller no se borran.
+- El PIN local usa su propia clave `maca-device-pin-v1` porque el almacén de preferencias reescribe la suya con otra forma. Solo guarda sal y prueba PBKDF2-SHA256; no cifra los datos del navegador.
+- Tras 5 intentos incorrectos se espera 30 s, duplicando la espera en cada tanda hasta 15 min, en localStorage (`maca-device-pin-lockout-v1`). Es un bloqueo de comodidad sobre datos locales sin cifrar; quien tenga el equipo y devtools puede saltarlo; no sustituye cifrar los datos ni «Máxima seguridad».
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

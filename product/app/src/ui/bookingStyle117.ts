@@ -28,7 +28,7 @@ export const bookingStyle117: string = `
   box-sizing: border-box;
 }
 .answer117.book117 :focus-visible {
-  outline: 3px solid #b47713;
+  outline: 3px solid #155eef;
   outline-offset: 3px;
 }
 .answer117.book117 .wrap {
