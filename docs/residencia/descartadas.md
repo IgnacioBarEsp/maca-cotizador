@@ -206,6 +206,10 @@ El pegado reproduce las ocho unidades de v1.17. «Manojo» permanece disponible 
 
 El recuento expresa existencias físicas, incluidas las apartadas. Las casillas indican qué va en la bolsa y no cambian las cantidades. Las unidades por paquete se convierten con los datos del pedido. Las compras y el modo se guardan en el taller con permiso de catálogo. La lista conserva las últimas 180 marcas y el registro ocupa como máximo 16 KiB. Al alcanzar el límite, se rechaza el guardado en lugar de eliminar movimientos en silencio. El producto web conserva las tres modalidades del HTML. Compras a proveedores externos quedan fuera del flujo.
 
+### #543 · Ventas por temporada
+
+La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días del HTML. F-19 clásico mantiene su consulta por festividad fuera de la interfaz v1.17. El pedido actual representa un ramo con su tamaño y envío. La lista adicional de ramos y los detalles extra de `allOps` siguen pendientes de captura y sincronización. Al añadirlos, el pedido debe contar una vez y la clasificación debe sumar cada ramo por separado. Tampoco se simula un origen de plataforma que el taller aún no haya registrado. No se descartan estas funciones.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
