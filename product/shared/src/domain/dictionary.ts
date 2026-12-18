@@ -326,7 +326,14 @@ const isRecipeLine = (entry: unknown): boolean =>
 
 const isVariant = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
-  && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier);
+  && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier)
+  && (entry.recipe117 === undefined || (
+    entry.multiplier === '1'
+    && Array.isArray(entry.recipe117)
+    && entry.recipe117.length > 0
+    && entry.recipe117.length <= LIST_MAX_ITEMS
+    && entry.recipe117.every(isRecipeLine)
+  ));
 
 export const isQuoteLine = (entry: unknown): boolean => {
   if (!isObject(entry) || typeof entry.applyFactor !== 'boolean') return false;
@@ -432,6 +439,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     // Name of the recipe's own size (Chico, Mediano or Grande; #359). Optional: older records have none.
     sizeName: opt(text(SHORT_TEXT_MAX)),
     active: req(bool),
+    favorite117: opt(bool),
   },
   client: {
     ...common,

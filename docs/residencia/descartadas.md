@@ -198,6 +198,10 @@ Se conserva «Pegar desde Excel» para el siguiente recorrido. «Compras» y las
 
 El pegado reproduce las ocho unidades de v1.17. «Manojo» permanece disponible en la ficha individual. El lector de archivos de la interfaz anterior queda fuera del recorrido web aprobado. La revisión pendiente se conserva en este dispositivo por cuenta y taller. Al deshacer, los insumos nuevos se retiran de la lista activa para no borrar referencias. El precio por paquete conserva sus centavos si se pega el mismo valor unitario redondeado.
 
+### #539 · Administrar ramos
+
+«Mi página» en la ficha se aplaza hasta conectar la página pública. El enlace provisional abría las cotizaciones. Una receta antigua que exige más de tres decimales sigue disponible para consulta y no se convierte en una ficha vacía al editar. Los tamaños que usan las cotizaciones guardadas se conservan. Al copiar al catálogo, la cotización abierta mantiene su receta y su referencia originales, con el nombre elegido para la nueva receta. La referencia privada solo se usa como foto de la nueva ficha si se marca la casilla.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

@@ -56,7 +56,7 @@ export type Input117 =
   | { kind: 'close' | 'create' | 'undo' | 'expire' }
   | { kind: 'navigation'; target: WorkshopTarget117 };
 
-export type Handoff117 = { input: Input117; state: Workspace117 };
+export type Handoff117 = { input: Input117; state: Workspace117; savedName117?: (name: string) => void };
 type ScopeOf117 = Binding117['pair']['scope'];
 type Result117 = { state: Workspace117; handoff: Handoff117 | null };
 

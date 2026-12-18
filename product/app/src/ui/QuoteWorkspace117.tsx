@@ -59,6 +59,8 @@ type QuoteWorkspace117Props = {
   people?: ClientPort117;
   presetClient?: string;
   presetModel?: { id: string; sizeId: string | null };
+  startRecipe?: { id: string; sizeId: string | null } | null;
+  homePhotos?: ReadonlyMap<string, string>;
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
   offers?: Offers117;
   onEditing117?: (editing: boolean) => void;
@@ -90,6 +92,8 @@ export function QuoteWorkspace117({
   people,
   presetClient,
   presetModel,
+  startRecipe,
+  homePhotos,
 }: QuoteWorkspace117Props) {
   const [shown, setShown] = useState<Workspace117>(() => {
     const editor = initialEditor;
@@ -108,6 +112,18 @@ export function QuoteWorkspace117({
       return editor;
     }
     const base = begin117(ctx);
+    if (startRecipe !== undefined && presetClient === undefined) {
+      const started = step117(
+        base,
+        base,
+        ctx,
+        { kind: 'home', action: startRecipe ? { kind: 'bouquet', id: startRecipe.id, sizeId: startRecipe.sizeId } : { kind: 'start' } },
+        nextId,
+      );
+      if (started !== null && started.handoff === null && started.state.page === 'editor') {
+        return started.state;
+      }
+    }
     if (
       presetClient !== undefined &&
       people !== undefined &&
@@ -318,11 +334,10 @@ export function QuoteWorkspace117({
       ...next,
       promos,
       discounted,
-      options: next.options.map((option) =>
-        option.custom
-          ? { ...option, name: state.names?.get(option.id) ?? option.name }
-          : option,
-      ),
+      options: next.options.map((option) => ({
+        ...option,
+        name: state.names?.get(option.id) ?? option.name,
+      })),
     };
   })();
   const scale = textScale ?? 1;
@@ -468,14 +483,43 @@ export function QuoteWorkspace117({
     currentRef.current = nextState;
     setShown(nextState);
     if (result.handoff !== null) {
+      const handoff =
+        input.kind === 'editor' && input.event.kind === 'newModel'
+          ? {
+              ...result.handoff,
+              savedName117: (name: string) => {
+                if (
+                  !mountedRef.current ||
+                  lockedRef.current ||
+                  token !== sessionRef.current ||
+                  ctx !== currentRef.current.ctx
+                ) {
+                  return;
+                }
+                const cur = currentRef.current;
+                if (cur !== nextState) return;
+                const scope = cur.binding?.pair.scope.option;
+                const activeOption =
+                  scope === undefined ? undefined : cur.binding?.pair.parts.find((option) => option.id === scope);
+                if (!cur.binding || activeOption === undefined) return;
+                const trimmed = name.trim();
+                if (trimmed === '') return;
+                const names = new Map(cur.names);
+                names.set(activeOption.id, trimmed);
+                const updated = { ...cur, names };
+                currentRef.current = updated;
+                setShown(updated);
+              },
+            }
+          : result.handoff;
       if (onDesk !== undefined) {
-        onDesk(result.handoff, () =>
+        onDesk(handoff, () =>
           mountedRef.current && !lockedRef.current && token === sessionRef.current
             ? currentRef.current
             : null,
         );
       } else {
-        onHandoffRef.current(result.handoff);
+        onHandoffRef.current(handoff);
       }
     }
     return true;
@@ -542,12 +586,13 @@ export function QuoteWorkspace117({
         <QuoteHome117
           data={drafts !== undefined ? {
             ...ctx.data,
+            photos: homePhotos ?? ctx.data.photos,
             feed: {
               ...ctx.data.feed,
               drafts: drafts.filter((row) => row.sent !== true),
               waiting: drafts.filter((row) => row.sent === true && row.answer === undefined),
             },
-          } : ctx.data}
+          } : { ...ctx.data, photos: homePhotos ?? ctx.data.photos }}
           night={night}
           textScale={scale}
           onOpen={(action) => {

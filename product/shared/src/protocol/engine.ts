@@ -318,7 +318,9 @@ export class SyncEngine {
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
       const meta = entity === 'quote' && fields.draft117 && photos && photos.size > 0
         ? await this.photoMeta(fields, photos)
-        : undefined;
+        : entity === 'model' && photos && photos.size > 0
+          ? await this.photoMeta({ imageKeys: JSON.stringify([fields.photoKey]) }, photos)
+          : undefined;
       checkCommit?.();
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta);
       return op;
@@ -491,6 +493,8 @@ export class SyncEngine {
       }
       if (entity === 'quote' && next.fields.draft117 && photos && photos.size > 0) {
         meta = { ...meta, ...(await this.photoMeta(next.fields, photos, meta[IMAGE_QUEUE_META])) };
+      } else if (entity === 'model' && photos && photos.size > 0) {
+        meta = { ...meta, ...(await this.photoMeta({ imageKeys: JSON.stringify([next.fields.photoKey]) }, photos)) };
       }
       if (entity === 'quote' && existing.fields.sent117 != null
         && (await this.store.listRecords()).some((entry) => entry.entity === 'order' && entry.fields.quoteId === id)) {

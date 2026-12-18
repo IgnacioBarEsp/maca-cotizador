@@ -78,11 +78,13 @@ export interface QuoteReference {
 
 /** Snapshot lines of a bouquet, with the size and season options; the bouquet itself is never changed. */
 export function linesFromModel(model: Model, materials: Map<string, Material>, variantId: string | null, useSeasonPrices: boolean): QuoteMaterialLine[] {
+  const variant = variantId ? model.variants.find((entry) => entry.id === variantId) : undefined;
+  const selectedRecipe = variant?.recipe117 ?? model.recipe;
   const priced = recipeLines(model, materials, variantId, useSeasonPrices);
   return priced.map((line, index) => {
-    const recipe = model.recipe[index] as Model['recipe'][number];
-    const material = materials.get(recipe.materialId) as Material;
-    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null, recipe.presentationId, recipe.colorId);
+    const recipeLine = selectedRecipe[index] as Model['recipe'][number];
+    const material = materials.get(recipeLine.materialId) as Material;
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipeLine.note ?? null, recipeLine.presentationId, recipeLine.colorId);
   });
 }
 

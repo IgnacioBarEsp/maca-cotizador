@@ -157,19 +157,25 @@ export function fromModel117(model: Model): Bouquet117 {
       throw new RangeError('Empty size ID');
     }
     if (typeof label !== 'string') throw new RangeError('Invalid size label');
-    const normalizedMultiplier = requireMultiplier(multiplierValue, false);
+    const explicitRecipe = variant.recipe117;
+    const normalizedMultiplier = requireMultiplier(multiplierValue, explicitRecipe !== undefined);
     sizes.push({
       id,
       label,
-      recipe: cloneRecipe(model.recipe),
+      recipe: cloneRecipe(explicitRecipe ?? model.recipe),
       multiplier: normalizedMultiplier,
-      ...(Number(normalizedMultiplier) !== 1 ? { source: 'legacy' as const } : {}),
+      ...(explicitRecipe !== undefined
+        ? { source: 'explicit' as const }
+        : Number(normalizedMultiplier) !== 1
+          ? { source: 'legacy' as const }
+          : {}),
     });
   }
 
   const bouquet: Bouquet117 = {
     id: model.id,
     name: model.name,
+    ...(model.favorite !== undefined ? { favorite: model.favorite } : {}),
     active: model.active,
     sizes,
   };
