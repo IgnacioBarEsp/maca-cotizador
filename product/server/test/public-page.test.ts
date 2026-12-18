@@ -4,7 +4,7 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import type { Env } from '../src/env';
-import { PUBLIC_PAGE_LIMIT_PER_MINUTE, publishedWorkshop, referencePhotoKeys } from '../src/public-page';
+import { PUBLIC_IMAGE_LIMIT_PER_MINUTE, PUBLIC_PAGE_LIMIT_PER_MINUTE, publishedWorkshop, referencePhotoKeys } from '../src/public-page';
 
 const KEY = (c: string) => c.repeat(32);
 const js = (value: unknown) => JSON.stringify(value);
@@ -74,6 +74,19 @@ async function seedWorkshop(prices: 'off' | 'all' | 'some' = 'off'): Promise<voi
 }
 
 const allow = { limit: async () => ({ success: true }) } as unknown as RateLimit;
+
+/** A Rate Limiting stand-in that lets `max` requests per key pass, and records the keys it saw. */
+function countingLimiter(max: number): { limiter: RateLimit; counts: Map<string, number> } {
+  const counts = new Map<string, number>();
+  const limiter = {
+    limit: async ({ key }: { key: string }) => {
+      const used = (counts.get(key) ?? 0) + 1;
+      counts.set(key, used);
+      return { success: used <= max };
+    },
+  } as unknown as RateLimit;
+  return { limiter, counts };
+}
 
 function call(path: string, patch: Partial<Env> = {}, init: RequestInit = {}): Promise<Response> {
   const request = new Request(`https://api.ficticia.example${path}`, { headers: { 'cf-connecting-ip': '203.0.113.7' }, ...init });
@@ -233,5 +246,34 @@ describe('referencePhotoKeys (parche 2 de hot-patch.md)', () => {
     const found = await referencePhotoKeys(env, [KEY('1'), KEY('3'), KEY('4'), KEY('5'), KEY('6')]);
     expect([...found].sort()).toEqual([KEY('1'), KEY('3')]);
     expect(await referencePhotoKeys(env, [])).toEqual(new Set());
+  });
+});
+
+describe('límite propio de las imágenes (respuesta 3 del orquestador)', () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]);
+
+  it(`las imágenes no gastan el límite de la página y pasan de ${PUBLIC_IMAGE_LIMIT_PER_MINUTE} con 429`, async () => {
+    await seedWorkshop();
+    await env.KV.put(`img:${KEY('a')}`, png, { metadata: { type: 'image/png' } });
+    const page = countingLimiter(PUBLIC_PAGE_LIMIT_PER_MINUTE);
+    const images = countingLimiter(PUBLIC_IMAGE_LIMIT_PER_MINUTE);
+    const patch = { PUBLIC_PAGE_WORKSHOP: nextWorkshop(), PUBLIC_RATE_LIMITER: page.limiter, PUBLIC_IMAGE_RATE_LIMITER: images.limiter };
+    for (let i = 0; i < PUBLIC_IMAGE_LIMIT_PER_MINUTE; i += 1) {
+      const response = await call(`/api/v1/public/page/img/${KEY('a')}`, patch);
+      expect(response.status).toBe(200);
+      await response.arrayBuffer();
+    }
+    expect((await call(`/api/v1/public/page/img/${KEY('a')}`, patch)).status).toBe(429);
+    expect(page.counts.size).toBe(0);
+    expect((await call('/api/v1/public/page', patch)).status).toBe(200);
+    expect([...images.counts.keys()]).toEqual(['public-img:ip:203.0.113.7']);
+    expect([...page.counts.keys()]).toEqual(['public:ip:203.0.113.7']);
+  });
+
+  it('sin el limitador de imágenes y fuera de diagnóstico, la imagen falla cerrada con 429', async () => {
+    const response = await call(`/api/v1/public/page/img/${KEY('a')}`, {
+      PUBLIC_PAGE_WORKSHOP: nextWorkshop(), DIAGNOSTICS: undefined, RATE_LIMITER: allow, PUBLIC_RATE_LIMITER: allow,
+    });
+    expect(response.status).toBe(429);
   });
 });

@@ -115,26 +115,36 @@ sí.
 
 ## Parche 4 · configuración del Worker y de despliegue (tarea 3.1)
 
-La ruta pide dos cosas que no están en el repositorio y que van en las copias de despliegue de QA y producción
-(`produccion.mjs` y `wrangler.app.jsonc` para el entorno local):
+La ruta pide tres cosas que no están en el repositorio y que van en las copias de despliegue de QA y producción
+(`produccion.mjs` y `wrangler.app.jsonc` para el entorno local). Las imágenes tienen su propio limitador (respuesta 3
+del orquestador, 18 de diciembre): una visita carga muchas fotos y el navegador guarda cada una una hora.
 
 ```jsonc
 "ratelimits": [
   { "name": "RATE_LIMITER", "namespace_id": "2470", "simple": { "limit": 300, "period": 60 } },
-+ { "name": "PUBLIC_RATE_LIMITER", "namespace_id": "<nuevo id numérico>", "simple": { "limit": 60, "period": 60 } }
++ { "name": "PUBLIC_RATE_LIMITER", "namespace_id": "<nuevo id numérico>", "simple": { "limit": 60, "period": 60 } },
++ { "name": "PUBLIC_IMAGE_RATE_LIMITER", "namespace_id": "<otro id numérico>", "simple": { "limit": 240, "period": 60 } }
 ],
 "vars": {
 + "PUBLIC_PAGE_WORKSHOP": "<WORKSHOP_ID del taller>"
 }
 ```
 
-Sin `PUBLIC_PAGE_WORKSHOP` ambas rutas responden 404 (apagado). Sin `PUBLIC_RATE_LIMITER` y fuera de `DIAGNOSTICS=1`
-responden 429, igual que el limitador general: hay que agregar los dos juntos. Prueba: las de
-`product/server/test/public-page.test.ts` ya cubren 404 sin variable, 429 al pasar 60 y 429 sin el limitador; tras el
-despliegue, `curl -i` a `/api/v1/public/page` debe dar 200 con `cache-control: public, max-age=300`.
+Sin `PUBLIC_PAGE_WORKSHOP` ambas rutas responden 404 (apagado). Sin su limitador y fuera de `DIAGNOSTICS=1`, cada ruta
+responde 429, igual que el limitador general: hay que agregar los tres juntos. El limitador general (300 por minuto)
+sigue contando todas las peticiones a `/api/v1/`, así que una dirección llega como mucho a 60 de página más 240 de
+imágenes. Prueba: `product/server/test/public-page.test.ts` cubre 404 sin variable, 429 al pasar 60 en la página, 429
+al pasar 240 en imágenes sin gastar el límite de la página, y 429 sin cada limitador; tras el despliegue, `curl -i` a
+`/api/v1/public/page` debe dar 200 con `cache-control: public, max-age=300`.
+
+## Migraciones
+
+Mi página no necesita migración: guarda campos JSON opcionales en registros que ya existen (`model` y `setting`) y la
+ruta solo lee las tablas `records` y KV. Este change no ocupa ningún número de `migrations/`.
 
 ## Fuera de este encargo
 
-- Tareas 2.3 y 3.2 (pantalla, función de Pages y lectura en `app.js` y `landings.js`): DeepSeek. La landing debe
-  escapar todo el texto de la respuesta (nombres, descripciones, `alt`, títulos y textos de entradas) antes de
-  ponerlo en la página.
+- Tareas 2.3 y 3.2 (pantalla, función de Pages y lectura en `app.js` y `landings.js`): DeepSeek. La lectura usa
+  `landing/pagina-datos.js`, que vuelve a revisar la respuesta y pone todo su texto con `textContent`, nunca como HTML
+  (respuesta 4 del orquestador). Lo prueba `product/shared/test/landing-pagina-datos.test.ts`, que falla si el archivo
+  escribe HTML.

@@ -22,8 +22,13 @@ const PUBLIC_IMAGE_PATH = /^\/api\/v1\/public\/page\/img\/([^/]+)$/;
 const WORKSHOP_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const PUBLIC_PAGE_MAX_AGE = 300;
 export const PUBLIC_IMAGE_MAX_AGE = 3600;
-/** Requests per minute and address that the PUBLIC_RATE_LIMITER binding allows (hot-patch.md, parche 4). */
+/** Requests per minute and address for the page JSON (PUBLIC_RATE_LIMITER, hot-patch.md, parche 4). */
 export const PUBLIC_PAGE_LIMIT_PER_MINUTE = 60;
+/**
+ * Requests per minute and address for its images (PUBLIC_IMAGE_RATE_LIMITER): one visit loads many photos, and the
+ * browser keeps each one an hour, so images have their own, wider limit and never use up the page's.
+ */
+export const PUBLIC_IMAGE_LIMIT_PER_MINUTE = 240;
 
 /** True for the two public paths: the caller answers them before any authentication. */
 export function isPublicPagePath(pathname: string): boolean {
@@ -45,11 +50,16 @@ function notFound(): never {
   throw new HttpError('not_found');
 }
 
-/** One token per request from PUBLIC_RATE_LIMITER. Fails closed like the main limiter, except with DIAGNOSTICS=1. */
-async function limitPublic(env: Env, request: Request): Promise<void> {
+/**
+ * One token per request: the page JSON from PUBLIC_RATE_LIMITER, an image from PUBLIC_IMAGE_RATE_LIMITER, each with
+ * its own key. Fails closed like the main limiter, except with DIAGNOSTICS=1.
+ */
+async function limitPublic(env: Env, request: Request, image: boolean): Promise<void> {
   let success = env.DIAGNOSTICS === '1';
+  const limiter = image ? env.PUBLIC_IMAGE_RATE_LIMITER : env.PUBLIC_RATE_LIMITER;
+  const address = ipKey(request.headers.get('cf-connecting-ip'));
   try {
-    if (env.PUBLIC_RATE_LIMITER) ({ success } = await env.PUBLIC_RATE_LIMITER.limit({ key: `public:${ipKey(request.headers.get('cf-connecting-ip'))}` }));
+    if (limiter) ({ success } = await limiter.limit({ key: `${image ? 'public-img' : 'public'}:${address}` }));
   } catch {
     // A failing limiter answers 429 below, as in index.ts.
   }
@@ -130,7 +140,7 @@ export async function publicPage(request: Request, env: Env, url: URL, now = new
   if (!isPublicPagePath(url.pathname)) return null;
   const workshop = publishedWorkshop(env);
   if (workshop === null || request.method !== 'GET') notFound();
-  await limitPublic(env, request);
+  await limitPublic(env, request, url.pathname !== PUBLIC_PAGE_PATH);
   const page = await currentPage(env, workshop!, now);
 
   if (url.pathname === PUBLIC_PAGE_PATH) {

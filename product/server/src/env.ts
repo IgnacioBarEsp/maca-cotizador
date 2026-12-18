@@ -22,8 +22,10 @@ export interface Env {
    * isolated entry it must equal WORKSHOP_ID.
    */
   PUBLIC_PAGE_WORKSHOP?: string;
-  /** Workers Rate Limiting binding of the public routes, 60 requests a minute per address (hot-patch.md of #565). */
+  /** Workers Rate Limiting binding of the public page JSON, 60 requests a minute per address (hot-patch.md of #565). */
   PUBLIC_RATE_LIMITER?: RateLimit;
+  /** Workers Rate Limiting binding of the public page images, 240 requests a minute per address (hot-patch.md of #565). */
+  PUBLIC_IMAGE_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
 }
