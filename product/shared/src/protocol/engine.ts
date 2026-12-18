@@ -20,6 +20,7 @@ import {
   changesPaymentChecks117,
   changesPricing,
   changesShelf541,
+  changesDates547,
   changesDeliveryRules,
   formatFolio,
   isAppendOnly,
@@ -486,7 +487,7 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch)
+        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
@@ -1076,7 +1077,8 @@ export class SyncEngine {
     const pending = (await this.store.listPending()).filter((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
     const latest = pending.at(-1);
     if (!latest) return null;
-    if (onlyShelf541 && !changesShelf541(latest.op.entity, latest.op.fields)) return null;
+    // #541: el inventario solo encadena con otra escritura de inventario, no con cualquier ajuste pendiente.
+    if (onlyShelf541 && (!changesShelf541(latest.op.entity, latest.op.fields) || typeof latest.op.baseRevision !== 'number')) return null;
     return latest.op.opId;
   }
 

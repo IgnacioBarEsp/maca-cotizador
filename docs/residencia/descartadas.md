@@ -214,6 +214,10 @@ La consulta web conserva el intervalo inicial y los atajos de 7, 30 y 90 días d
 
 Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado queda intacto. Un detalle de regalo cuesta cero, sin canjear puntos de Club. El precio y los materiales se congelan al guardar. Límite conectado de 80 partidas adicionales y 16 KiB para el desglose. El recibo sigue siendo privado. Quedan pendientes la revisión de pedidos ya confirmados y los canjes.
 
+### #547 · Fechas y promociones
+
+Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos de alta demanda dentro de la web. Los avisos generales de pedidos y los recordatorios fuera de la web quedan pendientes. El límite por taller es de 30 fechas propias, 60 días sin envío, 60 periodos de alta demanda y 60 promociones, sujetos al tamaño del registro. A 360 px y 200 % «promociones» puede partirse en dos líneas.
+
 ### #550 · Pagos por revisar
 
 v1.17 anula sin confirmar; aquí se confirma porque no hay deshacer en dinero (ux/08). Los pagos siguen siendo solo de agregar: el motivo y el resultado de la revisión se guardan en el pedido (`paymentChecks117`) y no en el pago. Anular conserva la reversa y el original en el historial; corregir la fecha es un solo pago nuevo con `replaces`, atómico en el servidor, y sin cobro doble. La app vieja recibe el aviso de actualizar por la versión de protocolo.

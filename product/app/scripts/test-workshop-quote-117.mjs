@@ -231,7 +231,7 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle'));
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-'));
   if (name.includes('-season-sales')) {
     const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
       .filter((element) => {
@@ -638,6 +638,71 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'home-start').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
+    const datesTest = process.env.MACA_DATES_TEST === '1';
+    const dt = (id) => testId(page, id);
+    if (datesTest) {
+      await dt('tab-more').click();
+      await dt('more-dates').click();
+      await dt('dates-page').waitFor({ state: 'visible' });
+      const tomorrow = await page.evaluate(() => {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        const p = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+      });
+      await dt('dates-closed').fill(tomorrow);
+      await dt('dates-add-closed').click();
+      await dt('dates-remove-closed').first().waitFor({ state: 'visible' });
+      await dt('dates-remove-closed').first().click();
+      await capture(page, captureDir, `${target.key}-dates-undo`);
+      await dt('dates-undo').click();
+      await dt('dates-remove-closed').first().waitFor({ state: 'visible' });
+      await dt('dates-annual').locator('summary').click();
+      await dt('dates-add-annual').click();
+      await dt('dates-annual-close').click(); await page.getByRole('dialog').waitFor({ state: 'hidden' }); assert.equal(await dt('dates-annual-name').count(), 0); await dt('dates-add-annual').click();
+      await capture(page, captureDir, `${target.key}-dates-annual`);
+      await dt('dates-annual-name').fill('Ensayo anual');
+      await dt('dates-annual-day').fill('15/5');
+      await dt('dates-annual-lead').fill('4');
+      await dt('dates-annual-save').click();
+      await page.getByRole('button', { name: /Ensayo anual/ }).first().waitFor({ state: 'visible' });
+      await dt('dates-annual').locator('summary').click();
+      await capture(page, captureDir, `${target.key}-dates-top`);
+      await dt('dates-peaks-name').fill('Ensayo oferta');
+      await dt('dates-peaks-from').fill('2025-01-01');
+      await dt('dates-peaks-to').fill('2030-12-31');
+      await dt('dates-add-peaks').click();
+      await page.getByText('Ensayo oferta', { exact: true }).first().waitFor({ state: 'visible' });
+      await dt('dates-promos-name').fill('Ensayo oferta');
+      await dt('dates-promos-from').fill('2025-01-01');
+      await dt('dates-promos-to').fill('2030-12-31');
+      await dt('dates-promos-pct').fill('100');
+      await dt('dates-add-promos').click();
+      const promoAlert = page.getByRole('alert').filter({ hasText: 'Revisa el nombre, las fechas y el descuento, si aplica.' });
+      await promoAlert.waitFor({ state: 'visible' });
+      if ((await promoAlert.evaluate((el) => el === document.activeElement)) !== true) {
+        throw new Error('promo alert is not focused');
+      }
+      if ((await dt('dates-remove-promos').count()) !== 0) {
+        throw new Error('promo was added despite invalid discount');
+      }
+      await dt('dates-promos-pct').fill('10');
+      await dt('dates-add-promos').click();
+      await page.getByText('Ensayo oferta · 10 %', { exact: true }).waitFor({ state: 'visible' });
+      await capture(page, captureDir, `${target.key}-dates-promo`);
+      await page.reload();
+      await dt('home-start').waitFor({ state: 'visible' });
+      await dt('tab-more').click();
+      await dt('more-dates').click();
+      await dt('dates-page').waitFor({ state: 'visible' });
+      await page.getByText('Ensayo oferta', { exact: true }).waitFor({ state: 'visible' });
+      await page.getByText('Ensayo oferta · 10 %', { exact: true }).waitFor({ state: 'visible' });
+      await dt('dates-remove-closed').waitFor({ state: 'visible' });
+      await dt('workshop-alerts').click();
+      await dt('dates-page').locator('button', { hasText: 'Ensayo oferta' }).waitFor({ state: 'visible' });
+      await page.reload();
+      await dt('home-start').waitFor({ state: 'visible' });
+    }
     if (process.env.MACA_STOCK_TEST === '1') {
       await testId(page, 'tab-more').click();
       await testId(page, 'more-stock').waitFor({ state: 'visible' });
@@ -919,6 +984,19 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     }
 
     await addMaterial(page);
+    if (datesTest) {
+      const original = Number((await dt('editor-price').inputValue()).replace(',', '.'));
+      await capture(page, captureDir, `${target.key}-dates-price`);
+      if (!(await dt('editor-promo-0').isVisible())) await dt('editor-adjust').click();
+      const promo = dt('editor-promo-0');
+      await promo.waitFor({ state: 'visible' });
+      const label = await promo.textContent();
+      assert.ok(label.includes('Ensayo oferta') && label.includes('10'), 'promo label');
+      await promo.click();
+      await waitForPrice(page, Math.round(original * 90) / 100);
+      await dt('editor-auto').click();
+      await waitForPrice(page, original);
+    }
 
     await testId(page, 'editor-price').fill('20');
     await testId(page, 'editor-price').blur();
@@ -1341,6 +1419,11 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       if (isDelivery) {
         assert.equal(await page.locator('[id="b.shift"]').inputValue(), 'Turno prueba', 'delivery shift should stay Turno prueba after amount');
         assert.equal(await page.locator('[id="b.zone"]').inputValue(), 'Zona prueba', 'delivery zone should stay Zona prueba after amount');
+      }
+      if (datesTest) {
+        const noShip = page.getByText('No hay envíos programados ese día.', { exact: true });
+        if (isDelivery) await noShip.waitFor({ state: 'visible' });
+        else assert.equal(await noShip.isVisible(), false);
       }
       const reasonInput = page.locator('[id="b.reason"]');
       if ((await reasonInput.count()) > 0 && (await reasonInput.isVisible())) {

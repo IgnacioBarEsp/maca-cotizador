@@ -147,6 +147,10 @@ export function changesPaymentChecks117(entity: EntityName, fields: Fields): boo
   return entity === 'order' && Object.hasOwn(fields, 'paymentChecks117');
 }
 
+export function changesDates547(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && Object.hasOwn(fields, 'dates117');
+}
+
 /** Delivery rules (P-11, #95): written with `baseRevision` like prices, so a second phone never erases them silently. */
 export const DELIVERY_RULE_FIELDS = ['shifts', 'zones', 'noDeliveryWeekdays', 'noDeliveryDates'] as const;
 

@@ -1,9 +1,13 @@
 // The same Worker with the web app on the same origin (/, /api/v1). Keep the bindings aligned with wrangler.jsonc,
 // which the tests use without the web. Local values only; real identifiers live in the ignored deploy copy.
+// QA and production deploy the isolated entry (decision A1 of #65): src/isolated.ts marks every request, the backup
+// cron and the backup Workflow with WORKSHOP_ID. The deploy copy replaces WORKSHOP_ID with the environment's own
+// value and refuses to build without it. The D1 meta rows workshop_id and firebase_project_id and the KV key
+// workshop_id must match it (E-443), or /api/v1 answers server_error.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "maca-product-sync",
-  "main": "src/index.ts",
+  "main": "src/isolated.ts",
   "compatibility_date": "2026-08-01",
   "send_metrics": false,
   "assets": {
@@ -49,6 +53,7 @@
     "crons": ["0 9 * * *"]
   },
   "vars": {
-    "FIREBASE_PROJECT_ID": "maca-producto-ficticio"
+    "FIREBASE_PROJECT_ID": "maca-producto-ficticio",
+    "WORKSHOP_ID": "taller-ficticio"
   }
 }
