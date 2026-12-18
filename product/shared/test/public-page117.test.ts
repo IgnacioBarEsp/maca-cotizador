@@ -10,6 +10,7 @@ import {
   type PageRecord117,
   type PublicPageInput117,
 } from '../src/domain/public-page117';
+import type { CostReview117 } from '../src/domain/page-prices117';
 
 // Fictitious workshop data only.
 const now = '2026-12-18T22:00:00Z';
@@ -30,7 +31,7 @@ const model = (id: string, page: unknown, patch: Record<string, unknown> = {}): 
   },
 });
 const price = { sizes: { base: 85000, v1: 120000 }, authorizedAt: '2026-12-15T00:00:00Z' };
-const materials = new Map([
+const materials = new Map<string, CostReview117>([
   ['mat-rosa', { costChecked117: checked }],
   ['mat-alt', { costChecked117: checked }],
 ]);
@@ -99,7 +100,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
   });
 
   it('juntos: un costo sin revisar de un ramo visible pausa todos los precios', () => {
-    const unreviewed = new Map([...materials, ['mat-sin', { costChecked117: null }]]);
+    const unreviewed = new Map<string, CostReview117>([...materials, ['mat-sin', { costChecked117: null }]]);
     const models = [
       model('a', { visible: true, price }),
       model('b', { visible: true, price }, { recipe: js([{ materialId: 'mat-sin', measure: 'unidad', qty: '1', alternatives: [] }]) }),
@@ -111,7 +112,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
   });
 
   it('un costo cambiado y revisado después de autorizar conserva el precio autorizado', () => {
-    const later = new Map([['mat-rosa', { costChecked117: '2026-12-17T00:00:00Z' }], ['mat-alt', { costChecked117: checked }]]);
+    const later = new Map<string, CostReview117>([['mat-rosa', { costChecked117: '2026-12-17T00:00:00Z' }], ['mat-alt', { costChecked117: checked }]]);
     const page = buildPublicPage117(input({ models: [model('a', { visible: true, price })], materials: later, setting: setting({ prices: 'all' }) }));
     expect(page.bouquets[0]?.prices?.fromCents).toBe(85000);
   });
