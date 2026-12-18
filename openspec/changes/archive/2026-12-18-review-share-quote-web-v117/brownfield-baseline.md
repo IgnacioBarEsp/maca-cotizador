@@ -1,0 +1,5 @@
+# Base de trabajo
+
+Revisar mensaje todavía delega en un aviso desde el escritorio web de Cotizar. Hay texto y mecanismos de envío para la ficha anterior y una vía privada de fotos. El HTML v1.17 exige tarjeta, previsualización pública y elección independiente por opción. El contrato actual de dos opciones solo acepta el estado borrador. Se debe ampliar la validación en el servidor para una confirmación y su deshacer, conservando compatibilidad con los registros anteriores.
+
+[QuoteDesk117.tsx](../../../../product/app/src/ui/QuoteDesk117.tsx), [QuoteWorkspace117.tsx](../../../../product/app/src/ui/QuoteWorkspace117.tsx), [share.ts](../../../../product/app/src/quote/share.ts), [share.ts](../../../../product/app/src/platform/share.ts), [readEditor117.ts](../../../../product/app/src/quote/readEditor117.ts), [ConnectedQuote117.tsx](../../../../product/app/src/shell/ConnectedQuote117.tsx), [paired-quote117.ts](../../../../product/shared/src/domain/paired-quote117.ts), [dictionary.ts](../../../../product/shared/src/domain/dictionary.ts), [sync.ts](../../../../product/server/src/sync.ts).

@@ -18,6 +18,64 @@ function gate() {
   return { promise, resolve };
 }
 
+describe('reserva de folios 117', () => {
+  function reservationEngine(store = new MemoryRecordStore()) {
+    const transport: Transport = {
+      push: async () => revoked,
+      pull: async () => {
+        throw new Error('No hay transporte real.');
+      },
+    };
+    let ops = 0;
+    const engine = new SyncEngine(store, transport, { deviceId: 'reservation-fixture', deviceCode: 'D42' }, () => 'reservation-op' + (ops++ || ''));
+    return { engine, store };
+  }
+
+  it('reutiliza el folio de una reserva concurrente para el mismo ámbito, propuesta y versión', async () => {
+    const { engine } = reservationEngine();
+    const current = () => true;
+    const [first, second] = await Promise.all([
+      engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v1', current),
+      engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v1', current),
+    ]);
+    expect(first).toBe('D42-0001');
+    expect(second).toBe('D42-0001');
+  });
+
+  it('incrementa el folio de forma única al cambiar ámbito, propuesta o versión', async () => {
+    const { engine } = reservationEngine();
+    const current = () => true;
+    const folios = [
+      await engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v1', current),
+      await engine.reserveQuoteFolio117('taller-b', 'propuesta-1', 'v1', current),
+      await engine.reserveQuoteFolio117('taller-a', 'propuesta-2', 'v1', current),
+      await engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v2', current),
+    ];
+    expect(folios).toEqual(['D42-0001', 'D42-0002', 'D42-0003', 'D42-0004']);
+    expect(new Set(folios).size).toBe(folios.length);
+  });
+
+  it('rechaza una reserva que ya no está vigente', async () => {
+    const { engine, store } = reservationEngine();
+    await expect(engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v1', () => false))
+      .rejects.toThrow('La reserva de folio ya no está vigente.');
+    expect((await store.getMeta('quoteReservation117')) ?? null).toBeNull();
+  });
+
+  it('respeta el contador alto del servidor', async () => {
+    const { engine, store } = reservationEngine();
+    await store.setMeta({ [META.folioServerHigh]: '7' });
+    await expect(engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v1', () => true))
+      .resolves.toBe('D42-0008');
+  });
+
+  it('rechaza una reserva de folio corrupta', async () => {
+    const { engine, store } = reservationEngine();
+    await store.setMeta({ quoteReservation117: 'no-es-json' });
+    await expect(engine.reserveQuoteFolio117('taller-a', 'propuesta-1', 'v1', () => true))
+      .rejects.toThrow('Reserva de folio corrupta.');
+  });
+});
 describe('vigencia de las escrituras del motor', () => {
   it('rechaza escrituras en cola al revocar y deja vacío el almacén', async () => {
     const store = new MemoryRecordStore();

@@ -229,7 +229,7 @@ async function seedStorage(page, entryFiles) {
       await store.applyPullPage(seedRecords, {
         uid: 'synthetic-author',
         deviceId: 'test-device-520',
-        deviceCode: 'QA',
+        deviceCode: 'D42',
         credential: 'synthetic-only',
       });
     } finally {
@@ -422,7 +422,10 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       return text === 'Failed to load resource: The Internet connection appears to be offline.'
         || /^Failed to load resource: .*\b(?:offline|not connected to the internet)\b.*$/i.test(text);
     };
-    p.on('pageerror', (error) => pageErrors.push(error));
+    p.on('pageerror', (error) => {
+      pageErrors.push(error);
+      console.error(sanitize(String(error?.name ?? 'Error')), sanitize(String(error?.message ?? '')));
+    });
     if (target.key === 'webkit' || target.key === 'edge') {
       p.on('console', (message) => {
         if (message.type() !== 'error') return;
@@ -732,6 +735,123 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await saveDraft(page);
     await assertNoHorizontalOverflow(page, `${target.key} resaved`);
     await capture(page, captureDir, `${target.key}-saved`);
+    await testId(page, 'draft-resume').click();
+    await testId(page, 'editor-preview').click();
+    await testId(page, 'review-ready').waitFor({ state: 'visible' });
+    const reviewPhotos = await Promise.all([
+      testId(page, 'review-photo-0').inputValue(),
+      testId(page, 'review-photo-1').inputValue(),
+    ]);
+    assert.deepEqual(reviewPhotos, ['none', 'none'], 'connected review photos should start as none');
+    await capture(page, captureDir, `${target.key}-card`);
+    const reviewDialog = testId(page, 'review-dialog');
+    await reviewDialog.waitFor({ state: 'visible' });
+    assert.ok(
+      await reviewDialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      'review dialog should not overflow horizontally',
+    );
+    await assertNoHorizontalOverflow(page, `${target.key} connected review`);
+
+    if (target.key === 'edge') {
+      const dataUrl = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 50;
+        canvas.height = 50;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('canvas 2d unavailable');
+        context.fillStyle = '#3366cc';
+        context.fillRect(0, 0, 50, 50);
+        return canvas.toDataURL('image/png');
+      });
+      const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      if (!base64) throw new Error('synthetic photo missing');
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        testId(page, 'review-photo-0').selectOption('other'),
+      ]);
+      if (!chooser) throw new Error('file chooser unavailable');
+      await chooser.setFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') });
+      await page.waitForFunction((select) => select?.tagName === 'SELECT' && select.value === 'chosen', await testId(page, 'review-photo-0').elementHandle());
+      await testId(page, 'review-ready').waitFor({ state: 'visible' });
+      assert.equal(await testId(page, 'review-photo-0').inputValue(), 'chosen');
+      await testId(page, 'review-photo-0').selectOption('none');
+      await testId(page, 'review-ready').waitFor({ state: 'visible' });
+      assert.equal(await testId(page, 'review-photo-0').inputValue(), 'none');
+      await testId(page, 'review-photo-0').selectOption('chosen');
+      await testId(page, 'review-ready').waitFor({ state: 'visible' });
+      assert.equal(await testId(page, 'review-photo-0').inputValue(), 'chosen');
+    }
+    const initialReviewExpiry = await testId(page, 'review-expiry').inputValue();
+    await testId(page, 'review-expiry').fill('2000-01-01');
+    assert.equal(await testId(page, 'review-confirm').isDisabled(), true);
+    assert.equal(await testId(page, 'review-share').isDisabled(), true);
+    await testId(page, 'review-expiry').fill(initialReviewExpiry);
+    await testId(page, 'review-ready').waitFor({ state: 'visible' });
+    await testId(page, 'review-photo-0').selectOption('attached');
+    await testId(page, 'review-how').selectOption({ label: 'En la tarjeta' });
+    await testId(page, 'review-folio').click();
+    await page.locator('#label117').filter({ hasText: /Folio D/ }).waitFor({ state: 'visible' });
+    await testId(page, 'review-ready').waitFor({ state: 'visible' });
+    assert.equal(await testId(page, 'review-folio').isChecked(), true);
+    const selectedFolio = (await page.locator('#label117').innerText()).trim();
+    assert.equal(selectedFolio, 'Folio D42-0001');
+    await capture(page, captureDir, `${target.key}-selected`);
+
+    if (target.key === 'edge') {
+      if (captureDir) {
+        await page.emulateMedia({ media: 'print' });
+        try {
+          await page.pdf({ path: join(captureDir, 'card-print.pdf') });
+        } finally {
+          await page.emulateMedia({ media: 'screen' });
+        }
+      }
+      const downloadPromise = page.waitForEvent('download');
+      await testId(page, 'review-download').click();
+      const download = await downloadPromise;
+      assert.match(download.suggestedFilename(), /\.png$/i, 'review download should be a PNG');
+
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+        Object.defineProperty(navigator, 'share', {
+          configurable: true,
+          value: () => {
+            window.__reviewShareAttempted = true;
+            return Promise.reject(new DOMException('Share canceled', 'AbortError'));
+          },
+        });
+      });
+      await testId(page, 'review-share').click();
+      await page.waitForFunction(() => window.__reviewShareAttempted === true);
+      await testId(page, 'review-confirm').waitFor({ state: 'visible' });
+      assert.ok(await testId(page, 'review-confirm').isVisible(), 'review confirm should remain after share cancel');
+    }
+
+    await testId(page, 'review-confirm').click();
+    await testId(page, 'review-undo').waitFor({ state: 'visible' });
+    await testId(page, 'review-close').click();
+
+    const savedDraftRows = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB });
+    await savedDraftRows.first().waitFor({ state: 'visible' });
+    const savedDraftRow = savedDraftRows.first();
+    assert.match(await savedDraftRow.innerText(), /Por responder/, 'confirmed review should be pending a response');
+    await savedDraftRow.click();
+    await testId(page, 'review-ready').waitFor({ state: 'visible' });
+    const savedFolio = (await page.locator('#label117').innerText()).trim();
+    assert.equal(savedFolio, selectedFolio, 'reopened review should keep the same folio');
+    await testId(page, 'review-undo').click();
+    await testId(page, 'review-dialog').waitFor({ state: 'detached' });
+
+    await testId(page, 'draft-filter-1').click();
+    await page.waitForFunction((job) => {
+      const hasJob = (el) => (el.textContent ?? '').includes(job);
+      const row = Array.from(document.querySelectorAll('[data-testid^="draft-row-"]')).some(hasJob);
+      const resume = Array.from(document.querySelectorAll('[data-testid="draft-resume"]')).some((el) => {
+        const container = el.closest('[data-testid^="draft-row-"], tr, li') ?? el;
+        return hasJob(el) || hasJob(container);
+      });
+      return row || resume;
+    }, QUOTE_JOB);
 
     assert.equal(pageErrors.length, 0, 'page errors occurred');
     assert.equal(consoleErrors.length, 0, 'console errors occurred');

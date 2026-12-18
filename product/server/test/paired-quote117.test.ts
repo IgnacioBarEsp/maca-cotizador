@@ -4,6 +4,8 @@ import { pairedFields117, readPaired117 } from '../../shared/src/domain/paired-q
 import { anonymizeFields } from '../../shared/src/domain/dictionary';
 import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
+import { confirmFields117, undoFields117 } from '../../shared/src/domain/sent-fields117';
+import type { Confirmation117 } from '../../shared/src/domain/confirmation117';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
 import { retentionPage,retentionCutoffs } from '../src/retention';
@@ -320,6 +322,78 @@ describe('paired quote 117', () => {
     expect(anonymized).not.toHaveProperty('imageKeys');
     expect(anonymized).not.toHaveProperty('imageNotes');
     for (const key of keys) expect(JSON.stringify(anonymized)).not.toContain(key);
+  });
+  it('persists sent confirmation, rejects mutation and folio reuse, and fully undoes', async () => {
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const header = makeHeader(device.uid, createdAt);
+
+    const pair = makePair(proposal);
+    const keys = pair.parts.map((_, index) => (index + 1).toString(16).padStart(32, '0'));
+    const attached = {
+      ...pair,
+      parts: pair.parts.map((part, index) => ({ ...part, photoKey: keys[index]! })),
+    };
+    const draft = pairedFields117(attached, attached.scope, header, {
+      job: 'Synthetic',
+      channel: 'Instagram',
+      names: [{ option: 'a', name: 'A' }, { option: 'b', name: 'B' }],
+    })!;
+    expect(await send(scoped, device, operation(device, proposal, 'create', draft, 0))).toBe('applied');
+
+    const now = Date.now();
+    const sentAt = new Date(now).toISOString();
+    const validUntil = new Date(now + 7 * 86_400_000).toISOString().slice(0, 10);
+    const confirmation: Confirmation117 = {
+      version: 'v1',
+      percent: 50,
+      terms: 'Synthetic terms',
+      how: 'En el mensaje',
+      folio: `${device.code}-0017`,
+      options: [
+        { option: 'a', size: '', source: 'chosen', key: 'c'.repeat(32) },
+        { option: 'b', size: '', source: 'chosen', key: 'd'.repeat(32) },
+      ],
+    };
+    const confirmed = confirmFields117(draft, origin(proposal), confirmation, sentAt, validUntil);
+    if (confirmed === null) throw new Error('expected confirmed fields');
+    const confirmOp = operation(device, proposal, 'update', confirmed, 1);
+    expect(await send(scoped, device, confirmOp)).toBe('applied');
+    expect(await send(scoped, device, confirmOp)).toBe('duplicate');
+
+    const r1 = await readStored(proposal);
+    expect(r1.revision).toBe(2);
+    expect(r1.fields).toEqual(confirmed);
+    expect(JSON.parse(String(r1.fields['imageKeys']))).toHaveLength(4);
+
+    const mutated: Fields = { ...r1.fields, sentAt: new Date(now + 1).toISOString() };
+    expect(await send(scoped, device, operation(device, proposal, 'update', mutated, 2))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(2);
+
+    const undone = undoFields117(r1.fields, origin(proposal));
+    if (undone === null) throw new Error('expected undone fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', undone, 2))).toBe('applied');
+    const r2 = await readStored(proposal);
+    expect(r2.revision).toBe(3);
+    expect(r2.fields).toEqual(undone);
+    expect(r2.fields['status']).toBe('borrador');
+    expect(r2.fields['sent117']).toBeNull();
+    expect(r2.fields['sentAt']).toBeNull();
+    expect(r2.fields['validUntil']).toBeNull();
+    expect(r2.fields['imageNotes']).toBe('{}');
+    expect(JSON.parse(String(r2.fields['imageKeys']))).toHaveLength(2);
+
+    const reused = confirmFields117(r2.fields, origin(proposal), confirmation, new Date(now + 2).toISOString(), validUntil);
+    if (reused === null) throw new Error('expected reused fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', reused, 3))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(3);
+    const reusedNewFolio = confirmFields117(r2.fields, origin(proposal), { ...confirmation, folio: `${device.code}-0018` }, new Date(now + 3).toISOString(), validUntil);
+    if (reusedNewFolio === null) throw new Error('expected reused new folio fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', reusedNewFolio, 3))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(3);
   });
   it('persists paired projections, replays, updates both options, and conflicts stale devices', async () => {
     const a = await newClient();

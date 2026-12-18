@@ -62,6 +62,7 @@ La medición histórica de una venta completa por WhatsApp fue de **25 toques** 
 | F-02 · Taller en web móvil y de escritorio (P-99) | Entrar al taller. En Inicio tocar Cotizar, elegir receta o empezar de cero, ajustar en la opción, comparar y guardar. Tras reiniciar, abrir Mis cotizaciones y retomar la ficha. | Un toque para iniciar desde Inicio. El caso largo añade segunda opción y edición. Guardar no cobra ni borra. Reabrir permite corregir. |
 | F-02 · Fotos de referencia (P-100) | En la opción, tocar Adjuntar foto y elegir un archivo. Cambiar foto sustituye la miniatura tras validar. Quitar foto muestra Deshacer. Guardar y retomar la ficha. | Un toque y selección para adjuntar o cambiar. Un toque para quitar y otro para deshacer. El caso largo repite en la segunda opción, guarda y reabre. |
 | F-05 · Compartir | Marcar Incluir folio en la revisión de la tarjeta | La versión enviada queda fija. Reintentar la misma operación conserva el folio. |
+| F-05 · Web P-101 | Desde Revisar mensaje, elegir fotos, condiciones y folio en Compartir cotización. Copiar, descargar o compartir. Confirmar con Ya la envié. | Cerrar conserva el borrador. La versión confirmada queda en Por responder. Deshacer recupera el borrador. |
 | F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
 | F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |
 

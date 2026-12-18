@@ -2,6 +2,7 @@ import type { Port117 } from './saveEditor117';
 import type { Catalog117 } from './openEditor117';
 import { mxn117 } from '../ui/budgetPanel117';
 import { readPaired117 } from '../../../shared/src/domain/paired-quote117';
+import { readSentFields117 } from '../../../shared/src/domain/sent-fields117';
 
 export type DraftRow117 = {
   id: string;
@@ -10,6 +11,7 @@ export type DraftRow117 = {
   when: string;
   search: string;
   day: string;
+  sent?: true;
 };
 
 type PairName117 = { option: string; name: string };
@@ -280,19 +282,26 @@ export function selectDrafts117(
   category: number,
   lastId: string | null,
 ): { resume: DraftRow117 | null; rest: DraftRow117[] } {
-  if (category !== 0 && category !== 1) {
+  if (category < 0 || category > 2) {
     return { resume: null, rest: [] };
   }
   const tokens = tokenizeQuery117(query);
   const today = localDate117(new Date()).day;
   const matched: DraftRow117[] = [];
   for (const row of rows) {
-    if (matchesQuery117(row, tokens, today)) matched.push(row);
+    if (
+      matchesQuery117(row, tokens, today) &&
+      (category === 0 ||
+        (category === 1 && row.sent !== true) ||
+        (category === 2 && row.sent === true))
+    ) {
+      matched.push(row);
+    }
   }
   if (lastId === null) {
     return { resume: null, rest: matched };
   }
-  const resumeIndex = matched.findIndex((row) => row.id === lastId);
+  const resumeIndex = matched.findIndex((row) => row.id === lastId && row.sent !== true);
   if (resumeIndex < 0) {
     return { resume: null, rest: matched };
   }
@@ -336,14 +345,20 @@ export async function listDrafts117(
       const price = field117(fields, 'finalPriceCents');
       if (typeof price !== 'number' || !Number.isFinite(price)) continue;
 
-      const created = parseIso117(field117(fields, 'createdAt'));
-      if (!created) continue;
-
-      const pair = readPaired117(fields, {
+      const sent = field117(fields, 'status') === 'enviada';
+      const owner = {
         workshop: ctx.data.workshop,
         session: ctx.data.sessionKey,
         proposal: id,
-      });
+      };
+      const created = parseIso117(
+        field117(fields, sent ? 'sentAt' : 'createdAt'),
+      );
+      if (!created) continue;
+
+      const pair = sent
+        ? readSentFields117(fields, owner)?.pair
+        : readPaired117(fields, owner);
       if (!pair) continue;
 
       const names = pair.details?.names ?? [];
@@ -388,6 +403,7 @@ export async function listDrafts117(
           when: date.when,
           search,
           day: date.day,
+          ...(sent ? { sent: true as const } : {}),
         },
         time: created.getTime(),
       });

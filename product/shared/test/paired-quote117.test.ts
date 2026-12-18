@@ -5,6 +5,8 @@ import type { Scope117 } from '../src/domain/recipe-edit117';
 import { reviewPair117 } from '../src/domain/quote-options117';
 import type { Pair117, Part117 } from '../src/domain/quote-options117';
 import { pairedFields117, readPaired117 } from '../src/domain/paired-quote117';
+import { confirmFields117, matchesDraft117, readSentFields117, undoFields117 } from '../src/domain/sent-fields117';
+import type { Confirmation117 } from '../src/domain/confirmation117';
 import { transition117 } from '../src/domain/quote-details117';
 import type { Header117, Origin117 } from '../src/domain/paired-quote117';
 import { anonymizeFields, validateRecord, writesPersonalField } from '../src/domain/dictionary';
@@ -93,7 +95,84 @@ describe('paired quote 117 details', () => {
     names: [{ option: 'a', name: 'Synthetic A' }, { option: 'b', name: 'Synthetic B' }],
   };
   const rejects = (d: typeof details) => expect(pairedFields117(pair, pair.scope, HEADER, d)).toBeNull();
+  it('confirms, reads, undoes, and rejects invalid sent fields', () => {
+    const base = pairedFields117(pair, pair.scope, HEADER, details);
+    if (!base) throw new Error('expected draft');
+    const confirmation: Confirmation117 = {
+      version: 'v1',
+      percent: 30,
+      terms: 'synthetic-terms-117',
+      how: 'En el mensaje',
+      folio: 'D1-0001',
+      options: [
+        { option: 'a', size: '', source: 'none', key: null },
+        { option: 'b', size: '', source: 'none', key: null },
+      ],
+    };
+    const sentAt = '2026-12-10T18:00:00.000Z';
+    const validUntil = '2026-12-17';
+    const confirmed = confirmFields117(base, OWNER, confirmation, sentAt, validUntil);
+    if (!confirmed) throw new Error('expected confirmation');
+    expect(confirmed.status).toBe('enviada');
+    expect(confirmed.shareImage).toBe(false);
+    expect(confirmed.sentAt).toBe(sentAt);
+    expect(confirmed.validUntil).toBe(validUntil);
+    expect(confirmed.imageNotes).toBe('{}');
+    expect(JSON.parse(String(confirmed.sent117))).toEqual(confirmation);
+    expect(Array.isArray(JSON.parse(String(confirmed.imageKeys)))).toBe(true);
 
+    const read = readSentFields117(confirmed, OWNER);
+    expect(read).not.toBeNull();
+    if (!read) throw new Error('expected sent read');
+    expect(read.pair).toEqual({ ...pair, details });
+    expect(read.confirmation).toEqual(confirmation);
+
+    const undo = undoFields117(confirmed, OWNER);
+    expect(undo).not.toBeNull();
+    if (!undo) throw new Error('expected undo');
+    expect(undo.sent117).toBeNull();
+    expect(undo.sentAt).toBeNull();
+    expect(undo.validUntil).toBeNull();
+    expect(undo.status).toBe('borrador');
+    expect(undo.imageKeys).toBe(confirmed.imageKeys);
+    expect(undo.imageNotes).toBe('{}');
+    expect(read.draft).toEqual(undo);
+    expect(confirmFields117(undo, OWNER, confirmation, sentAt, validUntil)).not.toBeNull();
+    expect(matchesDraft117(base, undo)).toBe(true);
+    expect(matchesDraft117(base, { ...undo, imageNotes: '{"changed":true}' })).toBe(false);
+
+    const FOREIGN: Origin117 = { ...OWNER, workshop: 'other' };
+    expect(readSentFields117(confirmed, FOREIGN)).toBeNull();
+    expect(undoFields117(confirmed, FOREIGN)).toBeNull();
+    expect(confirmFields117(base, FOREIGN, confirmation, sentAt, validUntil)).toBeNull();
+
+    const OTHER_SESSION: Origin117 = { ...OWNER, session: 'new-session' };
+    const restored = readSentFields117(confirmed, OTHER_SESSION);
+    expect(restored).not.toBeNull();
+    if (!restored) throw new Error('expected restored fields');
+    expect(restored.pair.scope.session).toBe(OTHER_SESSION.session);
+
+    const wrongProposal: Origin117 = { ...OWNER, proposal: 'other-proposal' };
+    expect(confirmFields117(base, wrongProposal, confirmation, sentAt, validUntil)).toBeNull();
+    expect(confirmFields117(base, OWNER, confirmation, 'not-an-iso-date', validUntil)).toBeNull();
+    expect(confirmFields117(base, OWNER, confirmation, sentAt, '2026-13-40')).toBeNull();
+
+    const reordered: Confirmation117 = { ...confirmation, options: [...confirmation.options].reverse() };
+    expect(confirmFields117(base, OWNER, reordered, sentAt, validUntil)).toBeNull();
+    const badKey: Confirmation117 = {
+      ...confirmation,
+      options: [
+        { option: 'a', size: '', source: 'attached', key: 'missing-private-key' },
+        { option: 'b', size: '', source: 'none', key: null },
+      ],
+    };
+    expect(confirmFields117(base, OWNER, badKey, sentAt, validUntil)).toBeNull();
+    const extra = { ...confirmation, extra: 'server-only' } as unknown as Confirmation117;
+    expect(confirmFields117(base, OWNER, extra, sentAt, validUntil)).toBeNull();
+    const altered = { ...confirmed, imageKeys: JSON.stringify(['not-a-private-key']) };
+    expect(readSentFields117(altered, OWNER)).toBeNull();
+    expect(undoFields117(altered, OWNER)).toBeNull();
+  });
   it('guards withdrawal transitions and roundtrips retained names', () => {
     const detailsB = { ...details, names: details.names.filter((n) => n.option === 'b'), withdrawn: 'a' };
     const detailsA = { ...details, names: details.names.filter((n) => n.option === 'a'), withdrawn: 'b' };

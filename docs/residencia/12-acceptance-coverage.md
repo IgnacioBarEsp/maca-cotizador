@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**352 de 957 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**356 de 961 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -679,6 +679,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Private references in the web quote editor | Persist two independent references | Edge `docs/residencia/evidence/E-522-foto-privada-web.md` “Tras reabrir, cada opción recuperó su foto y su precio.” |
 | Private references in the web quote editor | Replace or undo removal | Edge `docs/residencia/evidence/E-522-foto-privada-web.md` “Cancelar mantuvo la foto anterior y Deshacer recuperó la retirada.” |
 | Private references in the web quote editor | Ignore an obsolete selection | Edge `docs/residencia/evidence/E-522-foto-privada-web.md` “La selección tardía no cambió ninguna de las dos opciones.” |
+| Review and confirm a web quote | Choose customer content | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “La tarjeta respeta las dos opciones” |
+| Review and confirm a web quote | Cancel or retry | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “Cancelar conserva el borrador” |
+| Review and confirm a web quote | Confirm and reverse | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “La versión se recupera desde Por responder” |
+| Review and confirm a web quote | Prevent a stale or foreign write | Manual `docs/residencia/evidence/E-524-compartir-cotizacion-web.md` “El servidor rechaza alterar la versión” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
