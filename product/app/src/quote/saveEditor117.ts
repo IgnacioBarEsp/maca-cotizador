@@ -5,7 +5,9 @@ import type {Fields} from '../../../shared/src/protocol/types';
 import {pairedFields117, readPaired117, type Header117} from '../../../shared/src/domain/paired-quote117';
 import {prepare117} from './readEditor117';
 import {transition117, type Details117} from '../../../shared/src/domain/quote-details117';
-
+import {confirmFields117,readSentFields117,undoFields117} from '../../../shared/src/domain/sent-fields117';
+import type {Confirmation117} from '../../../shared/src/domain/confirmation117';
+import {validateRecord} from '../../../shared/src/domain/dictionary';
 export type Port117={deps:CatalogDeps;current:(ctx:Catalog117)=>boolean;staged?:ReadonlyMap<string,string>};
 const STAMP117:unique symbol=Symbol('quoteBaseStamp117');
 type Stamp117={readonly pending:string}|{readonly revision:number;readonly lastOpId:string|null};
@@ -37,7 +39,27 @@ function authorOk(author:string):boolean{const t=author.trim();return t.length>0
 function copyFields(f:Fields):Fields{const out:Fields={};for(const [k,v] of Object.entries(f))out[k]=v;return out;}
 function sameFields(a:Fields,b:Fields):boolean{const ak=Object.keys(a);if(ak.length!==Object.keys(b).length)return false;for(const k of ak){if(!Object.prototype.hasOwnProperty.call(b,k)||a[k]!==b[k])return false;}return true;}
 function sanitizedState117(saved:NonNullable<ReturnType<typeof readPaired117>>,ctx:Catalog117):Binding117{const {details:_privateDetails,...pair}=saved;return {pair,catalogKey:ctx.key,typed:new Map<string,string>()};}
-
+export async function writeReview117(port:Port117,ctx:Catalog117,proposal:string,base:Fields,action:{kind:'confirm';choice:Confirmation117;sentAt:string;validUntil:string}|{kind:'undo'}):Promise<Fields|null>{
+ const deps=port.deps;
+ if(stampOf117(base)===null||!port.current(ctx)||!authorOk(deps.author)||!nonBlankTrimmed(proposal)||!nonBlankTrimmed(ctx.data.workshop))return null;
+ const copy=copyFields(base);
+ const expectedBase=copyFields(copy);
+ const owner={workshop:ctx.data.workshop,proposal,session:ctx.data.sessionKey};
+ const result=action.kind==='confirm'?confirmFields117(copy,owner,action.choice,action.sentAt,action.validUntil):undoFields117(copy,owner);
+ if(!result)return null;
+ const fields:Fields=typeof result==='object'?result:copy;
+ if(validateRecord('quote',fields))return null;
+ try{
+  const op=await deps.engine.update('quote',proposal,fields,(existing,pending)=>{
+   const expected=stampOf117(base);
+   if(expected===null||!port.current(ctx)||existing.id!==proposal||existing.deleted||!sameFields(existing.fields,expectedBase))throw new Error('stale');
+   if('pending' in expected){if(expected.pending!==(pending??existing.lastOpId))throw new Error('stale');}
+   else if(pending!==null||existing.revision!==expected.revision||existing.lastOpId!==expected.lastOpId)throw new Error('stale');
+  },action.kind==='confirm'?port.staged:undefined);
+  if(!port.current(ctx))return null;
+  return stamped117(fields,op.opId);
+ }catch{return null;}
+}
 export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117,expected:Scope117,entry:Header117['entry'],base:Fields|null,details?:Details117):Promise<Stored117|null>{
  try{
   const deps=port.deps;
@@ -77,7 +99,10 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   if(typeof oldSeason!=='boolean'||oldSeason!==ctx.data.season)return null;
   if(typeof createdBy!=='string'||!authorOk(createdBy)||typeof createdAt!=='string'||createdAt.trim()==='')return null;
  const fields=pairedFields117(state.pair,expected,{createdBy,createdAt,entry:oldEntry,useSeasonPrices:oldSeason},details);
-  if(fields===null)return null;if(Object.prototype.hasOwnProperty.call(expectedBase,'imageKeys')&&!Object.prototype.hasOwnProperty.call(fields,'imageKeys')){fields['imageKeys']='[]';fields['imageNotes']='{}';}
+ if(fields===null)return null;if(Object.prototype.hasOwnProperty.call(expectedBase,'imageKeys')&&!Object.prototype.hasOwnProperty.call(fields,'imageKeys')){fields['imageKeys']='[]';fields['imageNotes']='{}';}
+ if(Object.prototype.hasOwnProperty.call(expectedBase,'sent117')&&!Object.prototype.hasOwnProperty.call(fields,'sent117'))fields['sent117']=null;
+ if(Object.prototype.hasOwnProperty.call(expectedBase,'sentAt')&&!Object.prototype.hasOwnProperty.call(fields,'sentAt'))fields['sentAt']=null;
+ if(Object.prototype.hasOwnProperty.call(expectedBase,'validUntil')&&!Object.prototype.hasOwnProperty.call(fields,'validUntil'))fields['validUntil']=null;
  const saved=readPaired117(fields,owner);
   if(saved===null)return null;
   const next=sanitizedState117(saved,ctx);
@@ -91,6 +116,22 @@ const op=await deps.engine.update('quote',proposal,fields,(existing,pending)=>{
 },port.staged);
  if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
+ }catch{return null;}
+}
+
+export async function loadSentBase117(port:Port117,ctx:Catalog117,proposal:string):Promise<Fields|null>{
+ try{
+  const workshop=ctx.data.workshop;
+  if(!nonBlankTrimmed(workshop)||!nonBlankTrimmed(proposal))return null;
+  if(!port.current(ctx)||!authorOk(port.deps.author))return null;
+  const {record,pending}=await port.deps.engine.readQuoteBase117(proposal);
+  if(!port.current(ctx)||!authorOk(port.deps.author))return null;
+  if(!record||record.deleted||record.id!==proposal)return null;
+  const createdBy=record.fields['createdBy'];
+  if(typeof createdBy!=='string'||!authorOk(createdBy))return null;
+  const saved=readSentFields117(record.fields,{workshop:ctx.data.workshop,session:ctx.data.sessionKey,proposal});
+  if(saved===null)return null;
+  return stamped117(record.fields,pending,record.revision,record.lastOpId);
  }catch{return null;}
 }
 

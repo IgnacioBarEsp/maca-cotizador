@@ -164,6 +164,10 @@ Guardar la referencia de trabajo no autoriza adjuntarla a una tarjeta ni publica
 
 El panel conserva el texto y los controles del HTML. La aplicación necesita contemplar el caso en que la referencia existe y su imagen aún no llegó a este equipo. Si falla su lectura muestra aviso y permite reintentar. La foto privada sigue excluida por defecto de la tarjeta para clientes. La selección pública se aborda en #524. La carga nativa y la prueba en un teléfono quedan aplazadas.
 
+### #524 · Compartir cotización
+
+Se conserva la tarjeta de v1.17. Se aplaza el atajo «Simular envío por WhatsApp». En la aplicación conectada el navegador abre las opciones del equipo. Descargar o cancelar deja el borrador intacto. «Ya la envié» confirma y «Deshacer» revierte el estado interno, sin retirar mensajes externos. La vigencia sigue los ajustes reales de 1 a 60 días del taller. El HTML proponía 7 días y admitía el día en curso. Imprimir aísla la tarjeta pública. [Motivo y evidencia](evidence/E-524-compartir-cotizacion-web.md).
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

@@ -281,6 +281,77 @@ export class SyncEngine {
     });
   }
 
+  async reserveQuoteFolio117(scope: string, proposal: string, version: string, current: () => boolean): Promise<string> {
+    if (typeof scope !== 'string' || scope.length === 0 ||
+        typeof proposal !== 'string' || proposal.length === 0 ||
+        typeof version !== 'string' || version.length === 0) {
+      throw new Error('Datos de reserva de folio inválidos.');
+    }
+    const device = String(this.identity.deviceCode);
+    if (!/^D\d{1,9}$/.test(device)) {
+      throw new Error('No se pudo validar el código para el folio.');
+    }
+    return this.serializeMutation(async () => {
+      if (!current()) throw new Error('La reserva de folio ya no está vigente.');
+      const raw = await this.store.getMeta('quoteReservation117');
+      let lastScope: string | null = null;
+      let lastProposal: string | null = null;
+      let lastVersion: string | null = null;
+      let lastFolio: string | null = null;
+      if (raw !== undefined && raw !== null) {
+        if (typeof raw !== 'string') throw new Error('Reserva de folio corrupta.');
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw) as unknown;
+        } catch {
+          throw new Error('Reserva de folio corrupta.');
+        }
+        if (!Array.isArray(parsed) || parsed.length !== 4) throw new Error('Reserva de folio corrupta.');
+        const a = parsed[0];
+        const b = parsed[1];
+        const c = parsed[2];
+        const d = parsed[3];
+        if (typeof a !== 'string' || a.length === 0 ||
+            typeof b !== 'string' || b.length === 0 ||
+            typeof c !== 'string' || c.length === 0 ||
+            typeof d !== 'string' || d.length === 0) {
+          throw new Error('Reserva de folio corrupta.');
+        }
+        lastScope = a;
+        lastProposal = b;
+        lastVersion = c;
+        lastFolio = d;
+      }
+      if (lastScope === scope && lastProposal === proposal && lastVersion === version && lastFolio !== null) {
+        if (!/^D\d{1,9}-\d{4,9}$/.test(lastFolio) ||
+            !lastFolio.startsWith(`${device}-`) ||
+            Number(lastFolio.slice(lastFolio.indexOf('-') + 1)) <= 0) {
+          throw new Error('Este folio se reservó en otro equipo.');
+        }
+        if (!current()) throw new Error('La reserva de folio ya no está vigente.');
+        return lastFolio;
+      }
+      const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
+      const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
+      if (!Number.isSafeInteger(localHigh) || localHigh < 0 || localHigh > 999999999 ||
+          !Number.isSafeInteger(serverHigh) || serverHigh < 0 || serverHigh > 999999999) {
+        throw new Error('Contador de folios corrupto.');
+      }
+      const next = Math.max(localHigh, serverHigh) + 1;
+      if (!Number.isSafeInteger(next) || next < 1 || next > 999999999) {
+        throw new Error('No hay folios disponibles.');
+      }
+      if (!current()) throw new Error('La reserva de folio ya no está vigente.');
+      const folio = formatFolio(device, next);
+      await this.store.setMeta({
+        [META.folioLocalHigh]: String(next),
+        quoteReservation117: JSON.stringify([scope, proposal, version, folio]),
+      });
+      return folio;
+    });
+  }
+
+
   async readQuoteBase117(id: string): Promise<{ record: LocalRecord | null; pending: string | null }> {
     return this.serializeMutation(async () => {
       const record = await this.store.getRecord('quote', id);

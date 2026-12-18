@@ -9,11 +9,15 @@ import { listDrafts117 } from '../quote/listDrafts117';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import { reopenWorkspace117, saveWorkspace117 } from '../quote/saveWorkspace117';
 import type { SavedWorkspace117 } from '../quote/saveWorkspace117';
+import { loadSentBase117 } from '../quote/saveEditor117';
 import type { Port117 } from '../quote/saveEditor117';
 import { begin117 } from '../quote/workspace117';
 import type { Handoff117, Workspace117 } from '../quote/workspace117';
+import { ReviewQuote117 } from './ReviewQuote117';
+import type { ReviewProps117 } from './reviewProps117';
+import type { ReviewFactory117 } from '../shell/reviewFactory117';
 
-type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117 };
+type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117 };
 type ListMode117 = { back: boolean; waiting: boolean };
 type Opened117 = {
   state: Workspace117;
@@ -55,6 +59,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [toast, setToast] = useState<Toast117 | null>(null);
+  const [review, setReview] = useState<ReviewProps117 | null>(null);
 
   const ctxRef = useRef(props.ctx);
   const portRef = useRef(props.port);
@@ -69,6 +74,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const readSeqRef = useRef(0);
   const busyRef = useRef(false);
   const toastSeqRef = useRef(0);
+  const reviewFactoryRef = useRef(props.reviewFactory);
+  const reviewTokenRef = useRef(0);
 
   const prevCtxRef = useRef(props.ctx);
   const prevKeyRef = useRef(props.ctx.key);
@@ -142,6 +149,45 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     void loadDrafts();
   }, [loadDrafts, setOpenedSafe]);
 
+  const openReview = useCallback((
+    factory: ReviewFactory117,
+    proposal: string,
+    base: ReviewProps117['base'],
+    ctx: QuoteDeskProps117['ctx'],
+    port: Port117,
+    generation: number,
+    key: string,
+  ): boolean => {
+    if (!mountedRef.current || lockedRef.current) return false;
+    if (generationRef.current !== generation || ctxRef.current !== ctx || ctxRef.current.key !== key || portRef.current !== port) return false;
+    if (!port.current(ctx)) return false;
+    const token = ++reviewTokenRef.current;
+    const active = (): boolean => mountedRef.current
+      && !lockedRef.current
+      && reviewTokenRef.current === token
+      && generationRef.current === generation
+      && ctxRef.current === ctx
+      && ctxRef.current.key === key
+      && portRef.current === port
+      && port.current(ctx);
+    const close = (result: 'draft' | 'sent' | 'undo'): void => {
+      if (!active()) return;
+      reviewTokenRef.current += 1;
+      setReview(null);
+      if (result === 'sent') openList(false, true);
+      else if (result === 'undo') openList(false, false);
+    };
+    let made: ReviewProps117;
+    try {
+      made = factory(proposal, base, active, close);
+    } catch {
+      reviewTokenRef.current += 1;
+      return false;
+    }
+    setReview({ ...made, port, ctx, proposal, base, current: () => active() && made.current(), close });
+    return true;
+  }, [openList]);
+
   const openDraft = useCallback((id: string): void => {
     if (id.length === 0) return;
     if (!mountedRef.current || lockedRef.current || busyRef.current) return;
@@ -166,9 +212,38 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       const nowCtx = ctxRef.current;
       const nowPort = portRef.current;
       if (generationRef.current !== generation || nowCtx.key !== key || nowPort !== port) return;
+      if (!nowPort.current(nowCtx)) {
+        busyRef.current = false;
+        setBusy(false);
+        return;
+      }
+      if (saved === null) {
+        const factory = reviewFactoryRef.current;
+        if (factory !== undefined) {
+          let sentBase: ReviewProps117['base'] | null = null;
+          try {
+            sentBase = await loadSentBase117(nowPort, nowCtx, id);
+          } catch {
+            sentBase = null;
+          }
+          if (ticketRef.current !== ticket) return;
+          if (!mountedRef.current || lockedRef.current) return;
+          const afterCtx = ctxRef.current;
+          const afterPort = portRef.current;
+          if (generationRef.current !== generation || afterCtx !== nowCtx || afterCtx.key !== key || afterPort !== nowPort) return;
+          busyRef.current = false;
+          setBusy(false);
+          if (!afterPort.current(afterCtx)) return;
+          if (sentBase !== null && openReview(factory, id, sentBase, afterCtx, afterPort, generation, key)) {
+            setLastId(id);
+            return;
+          }
+          showToast('No se pudo abrir el borrador. Revisa los precios.');
+          return;
+        }
+      }
       busyRef.current = false;
       setBusy(false);
-      if (!nowPort.current(nowCtx)) return;
       if (saved === null) {
         showToast('No se pudo abrir el borrador. Revisa los precios.');
         return;
@@ -179,7 +254,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setList(null);
     };
     void run();
-  }, [setOpenedSafe, showToast]);
+  }, [openReview, setOpenedSafe, showToast]);
 
   const goHome = useCallback((): void => {
     if (!mountedRef.current || lockedRef.current) return;
@@ -222,7 +297,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     }
     if (input.kind === 'editor') {
       const event = input.event;
-      if (event.kind !== 'save') {
+      const factory = event.kind === 'preview' ? reviewFactoryRef.current : undefined;
+      const preview = event.kind === 'preview' && factory !== undefined;
+      if (event.kind !== 'save' && !preview) {
         onHandoffRef.current(handoff);
         return;
       }
@@ -272,6 +349,14 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         const binding = saved.state.binding;
         const nextLast = binding !== null && binding !== undefined ? binding.pair.scope.proposal : null;
         if (typeof nextLast === 'string') setLastId(nextLast);
+        if (preview && factory !== undefined) {
+          const proposal = typeof nextLast === 'string' ? nextLast : (openedNow?.state.binding?.pair.scope.proposal ?? '');
+          setOpenedSafe({ state: saved.state, base: saved.base, key, baseVersion: baseVersionRef.current });
+          setEditorSeq((seq) => seq + 1);
+          setList(null);
+          openReview(factory, proposal, saved.base, ctxNow, portNow, generation, key);
+          return;
+        }
         setOpenedSafe(null);
         setList({ back: false, waiting: false });
         void loadDrafts();
@@ -281,7 +366,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       return;
     }
     onHandoffRef.current(handoff);
-  }, [loadDrafts, openDraft, openList, rowsState, setOpenedSafe, showToast]);
+  }, [loadDrafts, openDraft, openList, openReview, rowsState, setOpenedSafe, showToast]);
 
   useLayoutEffect(() => {
     mountedRef.current = true;
@@ -313,6 +398,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     lockedRef.current = props.locked;
     onHandoffRef.current = props.onHandoff;
     commitRef.current = props.commit;
+    reviewFactoryRef.current = props.reviewFactory;
 
     if (keyChanged || storeChanged) baseVersionRef.current += 1;
 
@@ -320,6 +406,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       generationRef.current += 1;
       ticketRef.current += 1;
       readSeqRef.current += 1;
+      reviewTokenRef.current += 1;
+      setReview(null);
       busyRef.current = false;
       setBusy(false);
       setToast(null);
@@ -339,6 +427,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (lockEngaged) {
       ticketRef.current += 1;
       readSeqRef.current += 1;
+      reviewTokenRef.current += 1;
+      setReview(null);
       busyRef.current = false;
       setBusy(false);
       setToast(null);
@@ -346,7 +436,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setFailed(false);
       setRowsState(null);
     }
-  }, [props.ctx, props.ctx.key, props.port, props.locked, props.onHandoff, props.commit]);
+  }, [props.ctx, props.ctx.key, props.port, props.locked, props.onHandoff, props.commit, props.reviewFactory]);
 
   useEffect(() => {
     if (props.locked) return;
@@ -426,6 +516,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           onDesk={receive}
         />
       )}
+      {review !== null && !props.locked && props.ctx === review.ctx && props.port === review.port && review.current() ? (
+        <ReviewQuote117 {...review} />
+      ) : null}
       {!props.locked && toast !== null ? (
         <View
           pointerEvents="none"

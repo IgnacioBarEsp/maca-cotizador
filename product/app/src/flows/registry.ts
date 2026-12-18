@@ -124,6 +124,8 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       trigger: '«Continuar» en ¿Para quién?; «Ver todas» en Hoy',
       steps: [
         { screen: 'QuoteCard', action: '«Enviar» y elegir la app; «Ya la mandé» en «⋮» si salió por otro medio (P-51)', result: '«Por responder», con «Deshacer» en el aviso y «No la mandé» en «⋮»; si la hoja no abrió, sigue lista', place: 'dato' },
+        // P-101 · F-05 · HTML v1.17
+        { screen: 'QuoteCard', action: 'P-101 · Revisar mensaje → Compartir cotización → Ya la envié', result: '«Por responder» + «Deshacer»', place: 'dato' },
         { screen: 'TodayScreen', action: '«Ver todas» en Cotizaciones', result: 'Pedidos, en la pestaña «Cotizaciones»', place: 'pantalla' },
         { screen: 'OrdersScreen', action: 'Tocar una cotización de «Sin respuesta» o buscarla', result: 'La tarjeta por responder', place: 'pantalla' },
         { screen: 'QuoteCard', action: '«Ya aceptó» en el pie; «No le interesó», «Cancelar cotización» o «Hacer otra versión» en «⋮» (P-51)', result: 'El estado de la cotización cambia; la respuesta ofrece «Deshacer» y cancelar pide confirmar', place: 'hoja' },

@@ -357,12 +357,19 @@ export function readPaired117(
   owner: Origin117,
 ): DetailedPair117 | null {
   try {
-  const f: unknown = fields;
+  let f: unknown = fields;
   if (!isRec(f)) return null;
 
   const org = readOrigin(owner);
   if (org === null) return null;
-  if (!exactFieldKeys(f)) return null;
+  if (f.status === 'borrador' && f.sent117 === null && f.sentAt === null && f.validUntil === null) {
+    const rest = { ...f };
+    delete rest.sent117;
+    delete rest.sentAt;
+    delete rest.validUntil;
+    f = rest;
+  }
+  if (!isRec(f) || !exactFieldKeys(f)) return null;
 
   const header = readHeader(f);
   if (header === null) return null;

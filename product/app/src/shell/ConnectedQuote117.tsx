@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
 import { useCatalog117 } from './useCatalog117';
 import type { Port117 } from '../quote/saveEditor117';
 import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
+import { reviewFactory117 } from './reviewFactory117';
 import { Loading } from '../ui/kit';
 import { QuoteDesk117 } from '../ui/QuoteDesk117';
 
@@ -65,6 +66,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     <View style={{ flex: 1 }}>
       <QuoteDesk117
         port={port} ctx={ctx} photos={photos}
+        {...(Platform.OS === 'web' ? { reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current) } : {})}
         commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
         locked={api.phase !== 'lista'} night={false} reducedMotion={true}
         accountName={session.linkedCode ? api.account?.name ?? null : null}

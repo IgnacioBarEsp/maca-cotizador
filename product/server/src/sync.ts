@@ -17,6 +17,7 @@ import {
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
+import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -386,6 +387,7 @@ async function planOperation(
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
+      const reservation117: D1PreparedStatement[] = [];
       if (op.entity === 'quote') {
         const beforeDraft117 = before.draft117;
         const mergedDraft117 = merged.draft117;
@@ -398,6 +400,60 @@ async function planOperation(
           ) {
             return invalid(op, 'bad_fields:draft117:datos', current);
           }
+          if (before.sent117 != null || merged.sent117 != null) {
+            const opKeys = Object.keys(op.fields);
+            const mergedKeys = Object.keys(merged);
+            if (
+              opKeys.length !== mergedKeys.length
+              || opKeys.some((key) => !Object.hasOwn(merged, key) || JSON.stringify(op.fields[key]) !== JSON.stringify(merged[key]))
+            ) {
+              return invalid(op, 'bad_fields:sent117:datos', current);
+            }
+            const owner = { workshop, proposal: op.entityId, session: 'server' } as const;
+            if (before.sent117 == null && merged.sent117 != null) {
+              if (beforeDraft117 == null) {
+                return invalid(op, 'bad_fields:sent117:datos', current);
+              }
+              const unsent117 = readPaired117(before, owner);
+              const sent117 = readSentFields117(merged, owner);
+              if (unsent117 == null || sent117 == null || !matchesDraft117(before, sent117.draft)) {
+                return invalid(op, 'bad_fields:sent117:datos', current);
+              }
+              const folio = sent117.confirmation.folio;
+              if (folio != null) {
+                const n = folioNumber(folio);
+                if (!FOLIO_PATTERN.test(folio) || n === null || n <= 0 || !folio.startsWith(`${device.code}-`)) {
+                  return invalid(op, 'bad_fields:sent117:datos', current);
+                }
+                const reservationId = 'quote117:' + JSON.stringify([op.entityId, sent117.confirmation.version]);
+                if (await env.DB.prepare('SELECT folio FROM folios WHERE folio = ? OR order_id = ?').bind(folio, reservationId).first()) {
+                  return invalid(op, 'bad_fields:sent117:datos', current);
+                }
+                reservation117.push(
+                  env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, reservationId),
+                  env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
+                );
+              }
+            } else if (before.sent117 != null && merged.sent117 == null) {
+              if (mergedDraft117 == null) {
+                return invalid(op, 'bad_fields:sent117:datos', current);
+              }
+              if (
+                !Object.hasOwn(op.fields, 'sent117') || op.fields.sent117 !== null
+                || !Object.hasOwn(op.fields, 'sentAt') || op.fields.sentAt !== null
+                || !Object.hasOwn(op.fields, 'validUntil') || op.fields.validUntil !== null
+              ) {
+                return invalid(op, 'bad_fields:sent117:datos', current);
+              }
+              const unsent117 = readPaired117(merged, owner);
+              const sent117 = readSentFields117(before, owner);
+              if (unsent117 == null || sent117 == null || !matchesDraft117(merged, sent117.draft)) {
+                return invalid(op, 'bad_fields:sent117:datos', current);
+              }
+            } else {
+              return invalid(op, 'bad_fields:sent117:datos', current);
+            }
+          } else {
           const owner = { workshop, proposal: op.entityId, session: 'server' } as const;
           const decodedBefore117 = readPaired117(before, owner);
           const decodedMerged117 = readPaired117(merged, owner);
@@ -412,6 +468,7 @@ async function planOperation(
             || !transition117(decodedBefore117, decodedMerged117, decodedMerged117.details)
           ) {
             return invalid(op, 'bad_fields:draft117:datos', current);
+          }
           }
         }
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso))
@@ -443,6 +500,7 @@ async function planOperation(
             op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
           ),
           guard(),
+          ...reservation117,
           log(op.entity, op.entityId, 'update'),
           touchSeq(op.entity, op.entityId),
           ...removedImageStatements,

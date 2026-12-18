@@ -331,7 +331,12 @@ describe('workspace117', () => {
   });
 
   it('hands off back/save/preview/navigation without discarding and blocks queued repeats', () => {
-    const ed = startEditor();
+    const base = startEditor();
+    const ed = {
+      ...base,
+      names: new Map((base.binding?.pair.parts ?? []).map((part): [string, string] => [part.id, `name:${part.id}`])),
+      undo: null,
+    };
     const next = seq();
     const before = viewOf(ed)?.options.map(o => o.lines);
     for (const kind of ['back', 'save', 'preview'] as const) {
@@ -340,6 +345,12 @@ describe('workspace117', () => {
       expect(res).not.toBeNull();
       expect(res?.handoff?.input).toEqual(input);
       expect(res?.handoff?.state).toEqual(res!.state);
+      if (kind === 'save' || kind === 'preview') {
+        expect(res!.state).toBe(res!.handoff!.state);
+      } else {
+        expect(res!.state).not.toBe(res!.handoff!.state);
+      }
+      expect(res!.state.names).toEqual(ed.names);
       expect(res!.state).not.toBe(ed);
       expect(res!.state.page).toBe('editor');
       expect(res!.state.binding).not.toBeNull();

@@ -14,6 +14,7 @@ import type { Handoff117, Input117, Offers117, Workspace117 } from '../quote/wor
 import { DiscountSheet117 } from './DiscountSheet117';
 import { validPromos117 } from '../quote/discount117';
 import type { Catalog117 } from '../quote/openEditor117';
+import type { DraftRow117 } from '../quote/listDrafts117';
 
 type Draft117 = ReturnType<typeof read117>;
 
@@ -51,7 +52,7 @@ type QuoteWorkspace117Props = {
   flower?: ImageSourcePropType;
   seasonLabel?: (id: string) => string | null;
   initialEditor?: Workspace117;
-  drafts?: Catalog117['data']['feed']['drafts'];
+  drafts?: readonly DraftRow117[];
   busy?: boolean;
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
   offers?: Offers117;
@@ -416,7 +417,14 @@ export function QuoteWorkspace117({
     >
       {state.page === 'home' ? (
         <QuoteHome117
-          data={drafts !== undefined ? { ...ctx.data, feed: { ...ctx.data.feed, drafts } } : ctx.data}
+          data={drafts !== undefined ? {
+            ...ctx.data,
+            feed: {
+              ...ctx.data.feed,
+              drafts: drafts.filter((row) => row.sent !== true),
+              waiting: drafts.filter((row) => row.sent === true),
+            },
+          } : ctx.data}
           night={night}
           textScale={scale}
           onOpen={(action) => {

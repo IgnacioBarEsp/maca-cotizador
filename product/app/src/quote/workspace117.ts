@@ -97,7 +97,8 @@ function send117(input: Input117, s: Workspace117): Result117 | null {
   const state: Workspace117 = { ...s };
   if (s.names === undefined) return { state, handoff: { input, state } };
   const ids = new Set((s.binding?.pair.parts ?? []).map((part) => part.id));
-  if (input.kind === 'editor' && input.event.kind === 'save' && s.undo === null) {
+  const save117 = input.kind === 'editor' && (input.event.kind === 'save' || input.event.kind === 'preview') && s.undo === null;
+  if (save117) {
     for (const option of s.names.keys()) {
       if (!ids.has(option)) return null;
     }
@@ -105,7 +106,7 @@ function send117(input: Input117, s: Workspace117): Result117 | null {
   const names = new Map<string, string>();
   for (const [option, name] of s.names) if (ids.has(option)) names.set(option, name);
   const handoffState: Workspace117 = { ...state, names };
-  return input.kind === 'editor' && input.event.kind === 'save' && s.undo === null ? { state: handoffState, handoff: { input, state: handoffState } } : { state, handoff: { input, state: handoffState } };
+  return save117 ? { state: handoffState, handoff: { input, state: handoffState } } : { state, handoff: { input, state: handoffState } };
 }
 function live117(b: Binding117, ctx: Catalog117): boolean {
   const s = b.pair.scope;

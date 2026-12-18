@@ -44,7 +44,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys', 'imageNotes', 'draft117'],
+  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117'],
   order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes'],
 };
 
@@ -180,6 +180,22 @@ const draft117Check: Check = (value) => {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
   const version = (parsed as { version?: unknown }).version;
   if (typeof version !== 'number' || version !== 1) return 'version';
+  return null;
+};
+
+const sent117Check: Check = (value) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
+  const meta = parsed as { version?: unknown; options?: unknown };
+  if (typeof meta.version !== 'string') return 'version';
+  if (!Array.isArray(meta.options) || meta.options.length < 1 || meta.options.length > 2) return 'options';
   return null;
 };
 
@@ -431,6 +447,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
     useSeasonPrices: req(bool),
     draft117: opt(draft117Check),
+    sent117: opt(sent117Check),
     costCents: req(integer(0)),
     references: req(jsonList(isReference, 1, 10, uniqueFactorIds)),
     budgetCents: opt(integer(0)),
@@ -440,7 +457,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     finalReason: opt(text(NOTE_MAX)),
     status: req(oneOf(QUOTE_STATUSES)),
     optionGroupId: opt(id),
-    imageKeys: opt(imageKeys),
+    imageKeys: opt((value, fields) => fields.status === 'enviada' && fields.sent117 != null && fields.draft117 != null ? jsonList(imageKey, 0, 4)(value, fields) : imageKeys(value, fields)),
     imageNotes: opt(imageNotes),
     shareImage: req(bool),
     shareDescription: opt(text(NOTE_MAX)),
@@ -547,9 +564,24 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     const wrong = inconsistentNumbers({ lines, references, costCents: fields.costCents as number, finalPriceCents, effectiveFactor });
     if (wrong) return `bad_fields:${wrong}:calculo`;
     const status = fields.status as string;
-    if (fields.draft117 != null && (status !== 'borrador' || fields.anonymizedAt != null || fields.shareImage !== false)) return 'bad_fields:draft117:estado';
+    if (fields.sent117 != null && fields.draft117 == null) return 'bad_fields:sent117:draft117';
+    const paired117 = fields.draft117 != null;
+    const pairedSent117 = paired117 && fields.sent117 != null;
+    if (paired117 && (fields.anonymizedAt != null || fields.shareImage !== false)) return 'bad_fields:draft117:estado';
+    if (paired117 && status !== 'borrador' && !(status === 'enviada' && pairedSent117)) return 'bad_fields:draft117:estado';
+    if (paired117 && status === 'borrador') {
+      const markers = [fields.sent117, fields.sentAt, fields.validUntil];
+      const absent = markers.every((v) => v === undefined);
+      const allNull = markers.every((v) => v === null);
+      if (!absent && !allNull) return 'bad_fields:sent117:borrador';
+    }
+    if (pairedSent117) {
+      if (status !== 'enviada') return 'bad_fields:sent117:estado';
+      if (!fields.sentAt || !fields.validUntil) return 'bad_fields:sent117:obligatorio';
+      if (fields.shareImage !== false || fields.anonymizedAt != null) return 'bad_fields:sent117:estado';
+    }
     if (status !== 'borrador' && status !== 'cancelada' && finalPriceCents === null) return 'bad_fields:finalPriceCents:obligatorio';
-    if ((status === 'enviada' || (status === 'aceptada' && fields.entry !== 'mostrador')) && !fields.clientId) return 'bad_fields:clientId:obligatorio';
+    if ((status === 'enviada' || (status === 'aceptada' && fields.entry !== 'mostrador')) && !fields.clientId && !(status === 'enviada' && pairedSent117)) return 'bad_fields:clientId:obligatorio';
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
     return null;
   },

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "review-share-quote-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Extensión acotada de propuesta confirmada para la web. Sin dependencias ni tablas nuevas. Se mantienen los registros anteriores. Ver revisión de impresión privada, cambios de sesión y reversión en E-524."
+}
