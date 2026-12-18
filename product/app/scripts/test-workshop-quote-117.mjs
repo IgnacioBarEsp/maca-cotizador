@@ -231,7 +231,29 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-'));
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales'));
+  if (name.includes('-season-sales')) {
+    const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+      })
+      .filter((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width < 48 || rect.height < 48;
+      })
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          label: element.getAttribute('aria-label') || element.textContent?.trim() || '',
+          width: rect.width,
+          height: rect.height,
+        };
+      }));
+    assert.deepEqual(offenders, []);
+  }
   let previousFontSize;
   if (zoom) {
     previousFontSize = await page.evaluate(async () => {
@@ -261,7 +283,7 @@ async function capture(page, captureDir, name) {
           return rect.width === 0 && rect.height === 0;
         };
         const offenders = [];
-        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea), .buy117 :is(input,button,select,summary)')) {
+        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea), .buy117 :is(input,button,select,summary), .sales117 :is(input,button)')) {
           let target = el;
           if (el.matches('input[type="checkbox"]')) {
             const label = el.closest('label');
@@ -1303,6 +1325,7 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       assert.equal(await page.locator('[data-testid^="draft-row-"]').count(), draftRowsBeforeBack, 'back/continue should not add extra operations');
       assert.equal(await testId(page, 'order-detail').count(), 0, 'back/continue should not save an extra order before confirming');
       await capture(page, captureDir, `${target.key}-booking-form`);
+      const salesDay = await page.locator('[id="b.day"]').inputValue();
       await testId(page, 'book-confirm').click();
       const orderDetail = testId(page, 'order-detail');
       await orderDetail.waitFor({ state: 'visible' });
@@ -1418,6 +1441,24 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await zeroRestSpread.waitFor({ state: 'visible' });
       if (process.env.MACA_BUY_TEST === '1') {
         await testId(page, 'tab-more').click();
+        if (process.env.MACA_SALES_TEST === '1') {
+          await testId(page, 'more-season').click();
+          await testId(page, 'sales-days-7').click();
+          await testId(page, 'sales-empty').waitFor({ state: 'visible' });
+          await testId(page, 'sales-from').fill('2099-01-01');
+          await testId(page, 'sales-invalid').waitFor({ state: 'visible' });
+          await testId(page, 'sales-from').fill(salesDay);
+          await testId(page, 'sales-to').fill(salesDay);
+          await testId(page, 'sales-total').waitFor({ state: 'visible' });
+          assert.equal(await testId(page, 'sales-total').innerText(), expectedTotal);
+          assert.equal(await testId(page, 'sales-paid').innerText(), expectedTotal);
+          assert.equal(await testId(page, 'sales-balance').innerText(), '$0');
+          const ranking = await testId(page, 'sales-ranking').innerText();
+          assert.ok(ranking.includes('$15.60'));
+          assert.ok(ranking.includes('Ramo a medida'));
+          await capture(page, captureDir, `${target.key}-season-sales`);
+          await testId(page, 'sales-back').click();
+        }
         await testId(page, 'more-supply').click();
         await testId(page, 'buy-page').waitFor({ state: 'visible' });
         await testId(page, 'buy-period-3').click();

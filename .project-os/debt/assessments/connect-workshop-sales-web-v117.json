@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-sales-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Consulta de ventas por entrega sobre pedidos y cobros vigentes del taller, con protección de lectura y sin escritura de nuevos registros."
+}

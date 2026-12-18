@@ -23,6 +23,8 @@ import { saveMaterial117 } from '../catalog/materials117';
 import { Purchases117 } from '../ui/Purchases117';
 import { loadPurchases117, savePurchases117 } from '../order/shelfStore117';
 import { More117 } from '../ui/More117';
+import { Sales117 } from '../ui/Sales117';
+import { readSales117 } from '../order/salesRead117';
 import { loadSheet117, saveSheet117, applySheet117, undoSheet117 } from '../catalog/sheetService117';
 import { Materials117 } from '../ui/Materials117';
 import { Bouquets117, SaveBouquet117 } from '../ui/Bouquets117';
@@ -56,7 +58,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'purchases' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -168,7 +170,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'purchases'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -315,7 +317,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 accountName: account?.name ?? null,
               }}
               onOpen={target => {
-                if (target === 'supply') openTools('purchases');
+                if (target === 'season') openTools('season');
+                else if (target === 'supply') openTools('purchases');
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
                 else if (target === 'quotes') {
@@ -323,6 +326,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                   setListOnOpen(true);
                 } else setNotice(true);
               }}
+            />
+          ) : tools.page === 'season' ? (
+            <Sales117
+              today={localDate(new Date())}
+              snapshot={JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed, api.orderData?.unreadable])}
+              load={() => readSales117({ port, ctx, current: isCurrent })}
+              back={() => openTools('more')}
             />
           ) : tools.page === 'purchases' ? (
             <Purchases117

@@ -71,6 +71,7 @@ La medición histórica de una venta completa por WhatsApp fue de **25 toques** 
 | F-11 · Web P-107 | Flores e insumos → Pegar desde Excel → revisar filas → revisar cambios → confirmar → lista | Cuatro acciones desde el catálogo, más pegar y elegir tipo. Seguir después conserva la revisión y Deshacer la recupera. [Evidencia](../evidence/E-537-excel-web.md) |
 | F-11 · Web P-108 | Más → Administrar ramos → ficha → elegir tamaño → cotizar → guardar como ramo nuevo | Tres toques desde Administrar ramos hasta cotizar un tamaño. Editar cambia la receta futura. Descartar pide confirmación y quitar un tamaño se puede deshacer. [Evidencia](../evidence/E-539-ramos-web.md) |
 | F-20 · Web P-109 | Más → Compras → periodo → faltante → pedido o anotar existencias → guardar | Dos toques para marcar desde Más. El recuento se corrige desde En el taller. La preparación y la entrega cambian lo disponible según la regla elegida. [Evidencia](../evidence/E-541-compras-web.md) |
+| F-19 · Web P-110 | Más → Ventas por temporada → periodo o fechas → cifras y clasificación | Un toque desde Más para el resumen inicial, dos para un periodo. Sin escritura. [Evidencia](../evidence/E-543-ventas-web.md) |
 | F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
 | F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |
 

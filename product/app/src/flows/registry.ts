@@ -45,6 +45,7 @@ export const FLOWS: FlowRegistry = {
     ChangePasswordScreen: { file: 'src/ui/ChangePasswordScreen.tsx', name: 'Cambiar contraseña' },
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
+    Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
   },
   flows: [
     {
@@ -376,11 +377,12 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-19', name: 'Ver resultados de temporada', tab: 'ajustes',
-      trigger: 'Ajustes › «Resultados de temporada», fuera del camino de los pedidos (#66, P-27 C2, #416)',
+      trigger: 'Ajustes › «Resultados de temporada», fuera del camino de los pedidos (#66, P-27 C2, #416), y alternativa web v1.17 Más › «Ventas por temporada», un toque desde Más y dos al elegir el intervalo',
       steps: [
         { screen: 'AjustesScreen', action: '«Resultados de temporada»', result: 'Resultados de la última temporada que empezó: lo vendido, los pedidos por estado (con «Además, $X en N por apartar») y las cotizaciones aceptadas', place: 'pantalla' },
         { screen: 'SeasonResultsScreen', action: 'Elegir la temporada: San Valentín, Día de las Madres u «Otras fechas», con sus dos días y «Ver resultados»', result: 'Las mismas tres respuestas para esa temporada, o «Sin pedidos en estas fechas» con «Cotizar un ramo»', place: 'dato' },
         { screen: 'SeasonResultsScreen', action: 'Una fila de estado, como «Apartados»', result: 'Los pedidos de ese estado en la temporada; cada uno abre su ficha', place: 'pantalla' },
+        { screen: 'Sales117', action: 'Elegir «7/30/90 días» o «Desde/Hasta»', result: 'El total, el promedio por pedido, lo cobrado, el saldo y los ramos más pedidos', place: 'dato' },
       ],
       taps: { usual: 2, long: 6, source: 'codigo' },
       remember: 'La temporada elegida mientras la pantalla está abierta; nada se escribe ni se guarda',
