@@ -1,9 +1,9 @@
 # Tareas
 
-- [ ] 1.1 Registrar en la galería la variante web de Mi página del HTML v1.17 y resolver las preguntas abiertas de `design.md` (nota del inicio, precios públicos y textos de precio).
+- [ ] 1.1 Registrar en la galería la variante web de Mi página del HTML v1.17 y contrastar con el HTML la correspondencia de botones y mensajes de precio de `design.md`.
 - [ ] 1.2 Anotar en `descartadas.md` «Probar publicación», «Restablecer página», «Restablecer apartado» y la nota del inicio.
 - [ ] 2.1 Validar en `dictionary.ts` `page117` de `model` y de `setting` y `pagePosts117`: patrones de `slug` y `glb`, hosts de redes, límites de lista y de texto. Pruebas de cada borde.
-- [ ] 2.2 Autorizar precios: copia por tamaño en centavos sin costo, pausa total con un costo sin revisar, «Elegir por ramo» y marca «Revisar precio». Pruebas.
+- [ ] 2.2 Autorizar precios: inicio apagado, copia por tamaño en centavos sin costo, pausa total con un costo sin revisar, «Elegir por ramo», «Ocultar precios» que conserva la selección, los seis mensajes de estado y marca «Revisar precio». Pruebas.
 - [ ] 2.3 Conectar Más y la ficha del ramo con el inicio y las cinco secciones, con guardado sobre la revisión leída y reaplicación de operaciones de lista.
 - [ ] 2.4 Subir fotos de Nosotras, reseñas y blog por el pipeline existente y rechazar en el servidor llaves de `imageKeys`. Pruebas.
 - [ ] 3.1 Agregar `GET /api/v1/public/page` y su ruta de imagen con lista blanca, caché, límite por IP y apagado sin `PUBLIC_PAGE_WORKSHOP`. Pruebas de contrato, de que no sale ningún dato privado y de 404 en llaves no publicadas.

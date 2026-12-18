@@ -7,7 +7,7 @@ The workshop SHALL let a florist with catalog, price and rule permission open Mi
 #### Scenario: Open the start screen
 
 - **WHEN** a florist chooses Mi página in Más
-- **THEN** the screen shows «Vista previa», the price controls, «Ramos y precios» with visible and priced counts, «Vitrina 3D» with its opening bouquet, «Fotos de Nosotras», «Reseñas» and «Blog y redes» with their counts, and «¿Qué puedo cambiar?»
+- **THEN** the screen shows «Vista previa», the price controls, «Ramos y precios», «Reseñas» and «Blog y redes» with «N de M visibles», «Vitrina 3D» with its opening bouquet, «Fotos de Nosotras» with «Retratos y taller · N de 7 visibles», the note «Los cambios se ven en tu página en unos minutos.» and «¿Qué puedo cambiar?»
 
 #### Scenario: Open from a bouquet
 
@@ -26,7 +26,7 @@ The workshop SHALL let a florist with catalog, price and rule permission open Mi
 
 ### Requirement: Choose visible bouquets and authorize prices
 
-Ramos y precios SHALL let the florist show or hide each active bouquet and publish only authorized prices, and SHALL authorize no price while a visible bouquet has an unreviewed cost.
+Ramos y precios SHALL let the florist show or hide each active bouquet and publish only authorized prices, SHALL start with prices off, SHALL show one v1.17 status message for the price state, and SHALL authorize no price while a visible bouquet has an unreviewed cost.
 
 #### Scenario: Hide a bouquet
 
@@ -38,20 +38,40 @@ Ramos y precios SHALL let the florist show or hide each active bouquet and publi
 - **WHEN** a bouquet is inactive or in the Papelera
 - **THEN** the public response does not list it even if it was marked visible
 
+#### Scenario: Prices start off
+
+- **WHEN** a workshop with visible bouquets has never shown prices
+- **THEN** prices are off, the public response carries no price and the status says «Precios ocultos. Conservamos tu selección por ramo.»
+
+#### Scenario: No visible bouquet
+
+- **WHEN** no bouquet is visible
+- **THEN** the status says «Primero elige qué ramos mostrar.»
+
+#### Scenario: Hide prices keeps the selection
+
+- **WHEN** the florist chooses Ocultar precios
+- **THEN** the public response carries no price and the per-bouquet selection is kept for the next time prices are shown
+
 #### Scenario: Show prices together
 
 - **WHEN** the florist chooses Mostrar precios and every material of every visible bouquet has a reviewed cost
-- **THEN** each visible bouquet stores a copy of its current price per size in cents, without its cost, and the public response carries those prices
+- **THEN** each visible bouquet stores a copy of its current price per size in cents, without its cost, the public response carries those prices and the status says «Los N ramos visibles muestran su precio.» or, with one, «El ramo visible muestra su precio.»
 
 #### Scenario: Unreviewed cost pauses all prices
 
 - **WHEN** the florist chooses Mostrar precios and one visible bouquet uses a material without a reviewed cost or changed after its review
-- **THEN** no bouquet is authorized and the screen names the bouquets that need a cost review
+- **THEN** no bouquet is authorized, the button reads «Revisar autorización» and the status says «Todos los precios están en pausa. Revisa los costos de» followed by those bouquets
+
+#### Scenario: Some bouquets still unauthorized
+
+- **WHEN** prices are chosen by bouquet and a visible bouquet has no authorized price
+- **THEN** the status says «Precios en pausa. Falta autorizar» followed by those bouquets and the other button reads «Mostrar todos»
 
 #### Scenario: Cost changes after authorization
 
 - **WHEN** a cost or a pricing factor changes after a price was authorized
-- **THEN** the public response keeps the authorized price and the row shows «Revisar precio» until the florist authorizes again
+- **THEN** the public response keeps the authorized price, the row shows «Revisar precio» until the florist authorizes again and the status adds « K por revisar.» to «N de M con precio.»
 
 ### Requirement: Choose the 3D showcase bouquet
 

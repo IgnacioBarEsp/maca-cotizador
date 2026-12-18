@@ -231,7 +231,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-page-web-v117/design.md",
-      "justification": "Acciones de la demo y nota del inicio en descartadas.md; preguntas abiertas en design.md.",
+      "justification": "Acciones de la demo, nota del inicio y precios con inicio apagado en descartadas.md.",
       "profileCondition": "documentation"
     },
     {
@@ -327,7 +327,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/connect-workshop-page-web-v117/design.md",
-      "justification": "Ignacio por delegación; precios públicos pendientes de su aprobación.",
+      "justification": "Ignacio por delegación; el orquestador aprobó precios públicos con inicio apagado.",
       "profileCondition": "data-migration-sync"
     },
     {

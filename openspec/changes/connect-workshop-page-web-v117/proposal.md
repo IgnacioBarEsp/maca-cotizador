@@ -5,7 +5,7 @@ Más enumera Mi página (Vitrina, ramos, fotos, reseñas y blog) sin destino con
 ## What Changes
 
 - Abrir Mi página desde Más y desde la ficha del ramo con el orden de v1.17: «Vista previa», controles de precio, las cinco filas con miniatura y «¿Qué puedo cambiar?».
-- Ramos y precios: mostrar u ocultar cada ramo y autorizar su precio, juntos con «Mostrar precios» o por ramo con «Elegir por ramo». Un costo sin revisar pone todos en pausa.
+- Ramos y precios: mostrar u ocultar cada ramo y autorizar su precio en la sección «Precios «Desde»», juntos con «Mostrar precios» o por ramo con «Elegir por ramo», con los mensajes de estado de v1.17. Los precios empiezan apagados y un costo sin revisar pone todos en pausa.
 - Vitrina 3D: elegir el protagonista y enlazar un `.glb` ya preparado por la vía v2 de la landing. La app no genera modelos.
 - Fotos de Nosotras y Reseñas por el pipeline de fotos existente; Blog y redes con entradas propias y enlaces de Instagram y Facebook.
 - Publicar con una ruta pública de solo lectura del Worker, con lista blanca y caché de 5 minutos, que la landing lee por una función de Pages en su mismo dominio. Los JSON fijos de la landing quedan como respaldo.

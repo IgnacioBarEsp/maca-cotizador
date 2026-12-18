@@ -216,7 +216,7 @@ Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado qued
 
 ### #565 · Mi página del taller
 
-«Probar publicación», «Restablecer página» y «Restablecer apartado» eran de la demo y no se programan. La página pública se actualiza al guardar, por una ruta de solo lectura con caché de 5 minutos, así que la nota «Solo tú ves los cambios en este navegador.» se cambia por un aviso de que los cambios se ven en minutos; el texto exacto queda pendiente. «Subir modelo 3D» enlaza un modelo ya preparado en la PC por la vía v2 de la landing y no sube ni genera archivos. El diseño, el orden, los títulos, las políticas, los contactos y las luces de la landing siguen fuera de Mi página.
+«Probar publicación», «Restablecer página» y «Restablecer apartado» eran de la demo y no se programan. La página pública se actualiza al guardar, por una ruta de solo lectura con caché de 5 minutos, así que la nota «Solo tú ves los cambios en este navegador.» se cambia por «Los cambios se ven en tu página en unos minutos.». La regla «sin precios» de la landing pasa a ser el valor inicial: los precios empiezan apagados hasta que la florista pulse «Mostrar precios». «Subir modelo 3D» enlaza un modelo ya preparado en la PC por la vía v2 de la landing y no sube ni genera archivos. El diseño, el orden, los títulos, las políticas, los contactos y las luces de la landing siguen fuera de Mi página.
 
 ## Decisión posterior
 

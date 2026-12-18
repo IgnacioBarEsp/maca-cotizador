@@ -14,7 +14,7 @@ Fuera de alcance: generar modelos 3D en la app; editar el diseño, el orden, los
 
 ### Pantallas y textos de v1.17
 
-Inicio, título «Mi página», en este orden: «Vista previa»; los controles de precio; las cinco filas con miniatura «Ramos y precios» · «N · M con precio» (N ramos visibles, M con precio autorizado), «Vitrina 3D» · «Abre con <ramo>» o «Elige un ramo visible», «Fotos de Nosotras» · «Retratos y taller · N», «Reseñas» · N y «Blog y redes» · N (visibles en cada caso); y el `details` «¿Qué puedo cambiar?» con su texto de v1.17. Se llega desde Más y desde la ficha del ramo, que abre Ramos y precios en ese ramo.
+Inicio, título «Mi página», en este orden: «Vista previa»; los controles de precio; las cinco filas con miniatura «Ramos y precios» · «N de M visibles», «Vitrina 3D» · «Abre con <ramo>» o «Elige un ramo visible», «Fotos de Nosotras» · «Retratos y taller · N de M visibles» (M = 7 ranuras), «Reseñas» · «N de M visibles» y «Blog y redes» · «N de M visibles» («visible» en singular cuando N es 1); y el `details` «¿Qué puedo cambiar?» con su texto de v1.17. Se llega desde Más y desde la ficha del ramo, que abre Ramos y precios en ese ramo.
 
 - **Ramos y precios:** controles de precio y resumen de costos; una fila por ramo activo fuera de la Papelera con «Mostrar» u «Ocultar» y su precio autorizado.
 - **Vitrina 3D:** ramo protagonista con «Abre la vitrina» y la nota de v1.17; filas con «Protagonista» o «Elegir protagonista», «Girar el ramo» o «Subir modelo 3D», «Agregar foto» o «Probar 3D», y el enlace «Elegir ramos visibles», que abre Ramos y precios.
@@ -22,7 +22,7 @@ Inicio, título «Mi página», en este orden: «Vista previa»; los controles d
 - **Reseñas:** «Agregar reseña» y la nota «Elige capturas con permiso y sin nombres, teléfonos ni fotos de perfil.»
 - **Blog y redes:** «Escribir en el blog», «Agregar de redes», filtros «Todo», «Blog del taller» y «Redes», y el vacío «Aún no hay publicaciones aquí.»
 
-«Vista previa» abre la página pública en otra pestaña. «Probar publicación», «Restablecer página» y «Restablecer apartado» no se programan y se anotan en `descartadas.md`. La nota de v1.17 «Solo tú ves los cambios en este navegador.» describe la demo: con publicación real, guardar se ve en la página pública en minutos, así que se cambia por «Los cambios se ven en tu página en unos minutos.» y se anota en `descartadas.md` (pregunta abierta 1).
+«Vista previa» abre la página pública en otra pestaña. «Probar publicación», «Restablecer página» y «Restablecer apartado» no se programan y se anotan en `descartadas.md`. La nota de v1.17 «Solo tú ves los cambios en este navegador.» describe la demo: con publicación real, guardar se ve en la página pública en minutos, así que se cambia por «Los cambios se ven en tu página en unos minutos.» y se anota en `descartadas.md` (aprobado por el orquestador).
 
 ### Datos guardados
 
@@ -34,7 +34,7 @@ Sin migración de esquema: son campos JSON opcionales, validados en `dictionary.
 | `page117` | `setting` | `{ prices: "off" \| "all" \| "some", featuredModelId?, nosotras?: { <ranura>: llave }, reviews?: [{ id, key, alt, visible }] }` | 24 reseñas, `alt` de 120 caracteres, 16 KiB |
 | `pagePosts117` | `setting` | `[{ id, kind: "blog" \| "red", title, text?, date, photoKey?, url?, visible }]` | 20 entradas, título 80 y texto 400 caracteres, 16 KiB |
 
-Las ranuras de Nosotras son las siete fotos que ya muestra la landing, por su papel y sin nombres: `retrato-1`, `retrato-2`, `las-dos`, `taller-1` a `taller-4`. Una ranura sin llave conserva la foto del paquete de la landing; «Retratos y taller · N» cuenta las siete.
+Las ranuras de Nosotras son las siete fotos que ya muestra la landing, por su papel y sin nombres: `retrato-1`, `retrato-2`, `las-dos`, `taller-1` a `taller-4`. Una ranura sin llave conserva la foto del paquete de la landing; «Retratos y taller · N de 7 visibles» cuenta las ranuras que se muestran.
 
 Ocultar conserva el contenido: `visible: false` deja el ramo, la reseña o la entrada guardados y fuera de la respuesta pública. Un ramo inactivo o con `binnedAt117` (#555) nunca se publica, aunque diga `visible`.
 
@@ -44,9 +44,22 @@ Guardar es un `update` del registro sobre la revisión leída. Ante `stale_revis
 
 El precio publicado es el autorizado, una copia en centavos por tamaño tomada del precio que la app calcula ese día con los factores de Reglas y precios (#549). No se recalcula solo: si cambia un costo o un factor, la fila marca «Revisar precio» y la página sigue mostrando el autorizado hasta que la florista lo vuelva a autorizar o lo quite. Nunca se guarda ni se publica el costo.
 
-«Mostrar precios» (`prices: "all"`) autoriza juntos los ramos visibles. Si algún insumo de algún ramo visible no tiene `costChecked117` o cambió de costo después de esa revisión, no autoriza ninguno, deja todos en pausa y nombra los ramos que faltan, como dice la Ayuda de v1.17. «Elegir por ramo» (`prices: "some"`) autoriza solo los ramos elegidos, cada uno con la misma comprobación. Con `prices: "off"` la respuesta pública no lleva precios aunque existan copias. Un ramo que se vuelve visible después no hereda precio.
+Los precios empiezan apagados (`prices: "off"`), así que la landing sigue sin precios hasta que la florista pulse «Mostrar precios»; la regla actual «sin precios» de la landing pasa a ser el valor inicial (aprobado por el orquestador y anotado en `descartadas.md`).
 
-La landing muestra «Desde $<menor precio autorizado>» en la tarjeta y el precio de cada tamaño en el detalle. Hoy `ramos.json` dice «sin precios»; publicar precios es una decisión nueva de Ignacio (pregunta abierta 2).
+Sección de precios de v1.17, título «Precios «Desde»». Con precios mostrados, el botón «Ocultar precios» pasa a `off` y conserva la selección por ramo. El otro botón es uno de estos, el primero que aplique: «Revisar autorización» si hay ramos en pausa por un costo sin revisar; «Mostrar todos» si hay una selección por ramo (`prices: "some"`); «Mostrar precios» en otro caso. El enlace «Elegir por ramo» abre las filas para autorizar solo algunos.
+
+«Mostrar precios» y «Mostrar todos» (`prices: "all"`) autorizan juntos los ramos visibles. Si algún insumo de algún ramo visible no tiene `costChecked117` o cambió de costo después de esa revisión, no autorizan ninguno y dejan todos en pausa. «Elegir por ramo» (`prices: "some"`) autoriza solo los ramos elegidos, cada uno con la misma comprobación. Con `prices: "off"` la respuesta pública no lleva precios aunque existan copias. Un ramo que se vuelve visible después no hereda precio.
+
+Mensaje de estado (`role="status"`), el primero que aplique, con los textos de v1.17:
+
+1. Sin ramos visibles: «Primero elige qué ramos mostrar.»
+2. Con selección por ramo y ramos visibles sin autorizar: «Precios en pausa. Falta autorizar <ramos>.»
+3. Con precios pedidos y un costo sin revisar: «Todos los precios están en pausa. Revisa los costos de <ramos>.»
+4. Con `prices: "off"`: «Precios ocultos. Conservamos tu selección por ramo.»
+5. Con todos los visibles autorizados: «El ramo visible muestra su precio.» o «Los N ramos visibles muestran su precio.»
+6. En otro caso: «N de M con precio.», más « K por revisar.» si hay filas con «Revisar precio».
+
+La landing muestra «Desde $<menor precio autorizado>» en la tarjeta y el precio de cada tamaño en el detalle.
 
 ### Vitrina 3D
 
@@ -72,7 +85,7 @@ Se eligió una ruta pública del Worker leída por la landing desde su mismo dom
 - **Lista blanca:** el servidor arma la respuesta campo por campo, nunca reenvía un registro: por ramo `slug` o `id`, nombre, descripción, técnica, llave de foto, `glb` y precios autorizados; el protagonista; las llaves de Nosotras; reseñas visibles con llave y `alt`; entradas visibles. Nunca costos, recetas, insumos, factores, tamaños sin precio, notas, clientes, pedidos, cotizaciones, cuentas ni fotos de referencia.
 - **Imágenes:** la ruta de imagen responde solo si la llave aparece en la respuesta vigente; cualquier otra responde 404, sin decir si existe.
 - **Caché y límites:** la respuesta lleva `Cache-Control: public, max-age=300` y se guarda en la caché del Worker 5 minutos; las imágenes, `max-age=3600`. Quitar algo tarda hasta 5 minutos en el JSON y hasta una hora en una imagen ya vista. Límite de 60 peticiones por minuto por IP con `rate-limit.ts`; al pasarlo, 429.
-- **Landing:** una función de Pages `functions/datos/[[ruta]].js` reenvía `/datos/pagina.json` y `/datos/img/<llave>` al Worker de la variable `PAGINA_API`, así la CSP sigue en `'self'` sin hosts nuevos. `app.js` y `landings.js` piden `/datos/pagina.json` con 3 segundos de espera; con respuesta válida ocultan, ordenan y completan ramos por `slug`, ponen precios, vitrina, Nosotras, reseñas y entradas; si falla, siguen con sus JSON fijos y sus fotos del paquete sin aviso visible. El texto sin JavaScript de `index.html` y las comprobaciones de `qa-paquete.mjs` no cambian.
+- **Landing:** una función de Pages `functions/datos/[[ruta]].js` reenvía `/datos/pagina.json` y `/datos/img/<llave>` al Worker de la variable `PAGINA_API`, así la CSP sigue en `'self'` sin hosts nuevos. `app.js` y `landings.js` piden `/datos/pagina.json` con 3 segundos de espera; con respuesta válida ocultan, ordenan y completan ramos por `slug`, ponen precios, vitrina, Nosotras, reseñas y entradas; si falla, siguen con sus JSON fijos y sus fotos del paquete sin aviso visible. Si la respuesta no lista ningún ramo, por ejemplo antes de que una florista guarde, la landing conserva su catálogo del paquete. El texto sin JavaScript de `index.html` y las comprobaciones de `qa-paquete.mjs` no cambian.
 
 Un ramo de la app sin `slug` se publica como tarjeta nueva con su `photoKey` y sin 3D. La relación `slug` se asigna al cargar el catálogo real a la cuenta (D-048) o al elegir «Subir modelo 3D».
 
@@ -80,15 +93,13 @@ Un ramo de la app sin `slug` se publica como tarjeta nueva con su `photoKey` y s
 
 Todo Mi página pide «Editar catálogo, precios y reglas». El servidor vuelve a comprobar cada escritura; ocultar los botones no basta. Una sesión revocada no guarda y conserva lo escrito en pantalla.
 
-### Preguntas abiertas para el orquestador
+### Preguntas resueltas
 
-1. Texto que sustituye «Solo tú ves los cambios en este navegador.»: propongo «Los cambios se ven en tu página en unos minutos.»
-2. Publicar precios cambia la regla actual de la landing («sin precios»). ¿Lo aprueba Ignacio, y la tarjeta dice «Desde $X» como propongo?
-3. Contrastar con el HTML v1.17 los textos de los botones de precio («Mostrar precios», «Elegir por ramo») y si «Retratos y taller · N» cuenta las siete ranuras o solo las renovadas.
+El orquestador respondió el 18 de diciembre: aprueba la nota «Los cambios se ven en tu página en unos minutos.», aprueba los precios con inicio apagado y dio los textos de v1.17 de la sección de precios, los mensajes de estado y los conteos «N de M visibles», con 7 ranuras en Fotos de Nosotras. La correspondencia de cada botón con su estado es de este diseño y se contrasta con el HTML al aplicar.
 
 ## Risks / Trade-offs
 
-Dato privado en la respuesta pública: lista blanca en el servidor y prueba de que la respuesta no contiene costos, recetas, `PERSONAL_FIELDS` ni llaves de `imageKeys`. Foto de referencia publicada: el servidor rechaza esas llaves. Reseña con datos personales: nota de v1.17, `alt` obligatorio y ocultar inmediato; la caché retrasa la baja hasta una hora en imágenes. Abuso de la ruta sin sesión: solo lectura, sin estado, caché y límite por IP. Precio viejo: copia autorizada y marca «Revisar precio». Ruta caída: la landing vuelve a sus JSON fijos. Lecturas de KV: la caché de 5 minutos las mantiene dentro del plan actual.
+Dato privado en la respuesta pública: lista blanca en el servidor y prueba de que la respuesta no contiene costos, recetas, `PERSONAL_FIELDS` ni llaves de `imageKeys`. Foto de referencia publicada: el servidor rechaza esas llaves. Reseña con datos personales: nota de v1.17, `alt` obligatorio y ocultar inmediato; la caché retrasa la baja hasta una hora en imágenes. Abuso de la ruta sin sesión: solo lectura, sin estado, caché y límite por IP. Precio viejo: copia autorizada, marca «Revisar precio» y « K por revisar.» en el estado. Precios publicados sin querer: empiezan apagados. Ruta caída: la landing vuelve a sus JSON fijos. Lecturas de KV: la caché de 5 minutos las mantiene dentro del plan actual.
 
 ## Migration Plan
 
