@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "preserve-quote-details-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Extensión privada dentro del contrato de borradores existente. Sin otro escritor, servicio, migración masiva ni dependencia."
+}

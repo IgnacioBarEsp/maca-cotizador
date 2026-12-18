@@ -404,6 +404,7 @@ async function planOperation(
             || decodedMerged117 == null
             || decodedFields117 == null
             || !Object.hasOwn(op.fields, 'draft117')
+            || (decodedBefore117.details !== undefined && (decodedMerged117.details === undefined || decodedFields117.details === undefined))
             || decodedBefore117.parts.some((part) => !decodedMerged117.parts.some((candidate) => candidate.id === part.id))
           ) {
             return invalid(op, 'bad_fields:draft117:datos', current);
