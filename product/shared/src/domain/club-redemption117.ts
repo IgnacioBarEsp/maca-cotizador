@@ -1,0 +1,280 @@
+// Club Florece web v1.17 (#566, design rules 3 and 4): what the Worker checks before it stores a redemption («canje»)
+// and its gift order, or undoes one. Pure functions over what the server read from D1, so the same rule runs in the
+// Worker and in the tests, and the phone's own count never decides.
+//
+// The rule reuses #199 (`club-florece.ts`): the server recounts the garden with `clubCard` over its own orders,
+// payments and redemptions of the group of merged client cards, and compares the phone's write with what
+// `planRedemption` / `planUndoRedemption` would have written. Two guarantees this file adds on top:
+// - No double count: every order and every payment is counted once by its id, even if a read returns it twice
+//   (a join over two merged client cards, a retried page). A gift order never earns a stamp.
+// - Idempotent per card and per gift order: a second create of a card that already has an active redemption, from a
+//   second tap, a retry or a second phone, gets `id_in_use` with the stored record and never a second gift. The phone
+//   adopts it with `resolveRedemptionRace`; same id and attempt means the same gift order id, so nothing is cancelled.
+
+import {
+  cardHolder,
+  clubCard,
+  deliveredGiftOrderIds,
+  giftOrderIdFor,
+  groupOfClients,
+  insideWindow,
+  mergeRedemptions,
+  planUndoRedemption,
+  redemptionId,
+  type ClubCard,
+  type ClubOrder,
+  type ClubPayment,
+  type ClubRedemption,
+  type ClubWindow,
+} from './club-florece';
+import { giftDayVerdict, type GiftCalendar117, type GiftDayProblem } from './club-gift-day117';
+import type { DeliveryMode, OrderState } from './order';
+
+/**
+ * The club dates (#199), the same as `CLUB_WINDOW` in the app's `club/clubFlorece.ts`. The Worker needs them to
+ * recount the garden; hot-patch.md points the app at this constant so there is one source.
+ */
+export const CLUB_FLORECE_WINDOW: ClubWindow = Object.freeze({ startDate: '2026-03-01', endDate: '2026-12-31' });
+
+/** The line the gift order carries: «Arreglo sorpresa · Club Florece» at $0. */
+export const GIFT_ORDER_DESCRIPTION = 'Arreglo sorpresa · Club Florece';
+
+/** A payment as the server stores it: its id lets the count read it once. */
+export interface StoredClubPayment extends ClubPayment {
+  id: string;
+}
+
+/** A redemption as the server stores it, with the record's revision for `baseRevision`. */
+export interface StoredClubRedemption extends ClubRedemption {
+  revision: number;
+}
+
+/** Everything the server read for one group of merged client cards. */
+export interface ClubGroup117 {
+  /** Every client card of the group, as the server resolves `mergedInto`. */
+  clientIds: readonly string[];
+  orders: readonly ClubOrder[];
+  payments: readonly StoredClubPayment[];
+  redemptions: readonly StoredClubRedemption[];
+}
+
+/** The fields of the gift order that the redemption rule looks at. */
+export interface GiftOrder117 {
+  id: string;
+  clientId: string | null;
+  origin: string;
+  modality: DeliveryMode | string;
+  itemsCents: number;
+  shippingCents: number;
+  totalCents: number;
+  state: OrderState | string;
+  deliveryDate: string;
+}
+
+export type RedemptionRejection =
+  | 'bad_redemption'
+  | 'id_in_use'
+  | 'conflicto'
+  | 'fuera_de_fechas'
+  | 'tarjeta_equivocada'
+  | 'jardin_incompleto'
+  | 'bad_gift'
+  | 'bad_pickup_date';
+
+export type RedemptionCheck =
+  | { ok: true; kind: 'crear' | 'rehacer'; card: ClubCard }
+  | { ok: false; reason: RedemptionRejection; existing?: StoredClubRedemption; pickup?: GiftDayProblem };
+
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+function isInstant(value: unknown): value is string {
+  return typeof value === 'string' && INSTANT.test(value) && Number.isFinite(Date.parse(value));
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
+/** Each order and payment once, by id. The first copy read wins; D1's primary key makes a second one a read artifact. */
+export function dedupeGroup(group: ClubGroup117): ClubGroup117 {
+  const once = <R extends { id: string }>(rows: readonly R[]): R[] => {
+    const seen = new Set<string>();
+    return rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+  };
+  return {
+    ...group,
+    clientIds: [...new Set(group.clientIds)],
+    orders: once(group.orders),
+    payments: once(group.payments),
+  };
+}
+
+/** The redemptions of this group that count, one per card (`mergeRedemptions` over the group). */
+function keptOf(group: ClubGroup117): StoredClubRedemption[] {
+  const clients = new Set(group.clientIds);
+  const own = group.redemptions.filter((redemption) => clients.has(redemption.clientId));
+  return mergeRedemptions(own, groupOfClients(group.clientIds), deliveredGiftOrderIds(group.orders))
+    .kept as StoredClubRedemption[];
+}
+
+/** The stamps of the group as the server counts them: the card in hand and whether it can be redeemed today. */
+export function groupCard117(group: ClubGroup117, window: ClubWindow, today: string): ClubCard {
+  const read = dedupeGroup(group);
+  return clubCard({
+    clientIds: read.clientIds,
+    orders: read.orders,
+    payments: read.payments,
+    redemptions: read.redemptions,
+    window,
+    today,
+  });
+}
+
+/** Whether `gift` is the $0 pickup order a redemption creates (design rule 3). */
+export function isClubGift117(gift: GiftOrder117, redemption: Pick<ClubRedemption, 'giftOrderId' | 'clientId'>): boolean {
+  return gift.id === redemption.giftOrderId
+    && gift.clientId === redemption.clientId
+    && gift.origin === 'propio'
+    && gift.modality === 'recoleccion'
+    && gift.state === 'confirmado'
+    && gift.itemsCents === 0
+    && gift.shippingCents === 0
+    && gift.totalCents === 0;
+}
+
+/**
+ * The `create` of a gift order with its redemption attached (or the redo of an undone card, an `update` of the
+ * redemption with `baseRevision`). The checks run in this order:
+ * 1. the shape of the redemption and its author → `bad_redemption`;
+ * 2. an active redemption of the same card in the group → `id_in_use` with the stored record;
+ * 3. the ids: `cf-<holder>-<card>`, the holder = smallest id of the group (or the stored record's for a redo), the
+ *    next attempt and `…-r<attempt>` for the gift → `bad_redemption`; a redo on a changed record → `conflicto`;
+ * 4. the garden recounted by the server: inside the club dates, the card in hand, complete →
+ *    `fuera_de_fechas`, `tarjeta_equivocada`, `jardin_incompleto`;
+ * 5. the gift is the $0 pickup order of the titular card → `bad_gift`;
+ * 6. the pickup day follows rule 5 → `bad_pickup_date` with the reason.
+ */
+export function checkRedemptionCreate(input: {
+  group: ClubGroup117;
+  redemption: ClubRedemption;
+  gift: GiftOrder117;
+  /** The uid of the session that writes; it must be `redeemedBy`. */
+  by: string;
+  /** Today in the shop's calendar, from the server's clock. */
+  today: string;
+  window: ClubWindow;
+  calendar: GiftCalendar117;
+  /** For a redo: the revision the phone saw of the undone redemption. */
+  baseRevision?: number;
+}): RedemptionCheck {
+  const group = dedupeGroup(input.group);
+  const { redemption, gift } = input;
+  if (group.clientIds.length === 0) return { ok: false, reason: 'bad_redemption' };
+  if (
+    typeof redemption.id !== 'string' || typeof redemption.clientId !== 'string'
+    || !isCount(redemption.cardNumber) || !isCount(redemption.attempt)
+    || typeof redemption.giftOrderId !== 'string'
+    || !isInstant(redemption.redeemedAt) || redemption.redeemedBy !== input.by || redemption.undoneAt !== null
+  ) return { ok: false, reason: 'bad_redemption' };
+
+  const sameCard = keptOf(group).find((stored) => stored.cardNumber === redemption.cardNumber);
+  if (sameCard && sameCard.undoneAt === null) return { ok: false, reason: 'id_in_use', existing: sameCard };
+
+  const holder = cardHolder(group.clientIds);
+  let expectedId: string;
+  let expectedGift: string;
+  try {
+    expectedId = sameCard?.id ?? redemptionId(holder, redemption.cardNumber);
+    expectedGift = giftOrderIdFor(expectedId, redemption.attempt);
+  } catch {
+    return { ok: false, reason: 'bad_redemption' };
+  }
+  const expectedClient = sameCard?.clientId ?? holder;
+  const expectedAttempt = sameCard ? sameCard.attempt + 1 : 1;
+  if (
+    redemption.id !== expectedId || redemption.clientId !== expectedClient
+    || redemption.attempt !== expectedAttempt || redemption.giftOrderId !== expectedGift
+  ) return { ok: false, reason: 'bad_redemption' };
+  if (sameCard && input.baseRevision !== sameCard.revision) return { ok: false, reason: 'conflicto', existing: sameCard };
+
+  const card = groupCard117(group, input.window, input.today);
+  // The dates are checked before the card, as `planRedemption` does: outside them nothing is redeemed.
+  if (!insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
+  if (card.cardNumber !== redemption.cardNumber) return { ok: false, reason: 'tarjeta_equivocada' };
+  if (!card.canRedeem) return { ok: false, reason: 'jardin_incompleto' };
+
+  if (!isClubGift117(gift, redemption)) return { ok: false, reason: 'bad_gift' };
+  const pickup = giftDayVerdict(gift.deliveryDate, input.today, input.calendar);
+  if (!pickup.ok) return { ok: false, reason: 'bad_pickup_date', pickup: pickup.reason };
+
+  return { ok: true, kind: sameCard ? 'rehacer' : 'crear', card };
+}
+
+export type UndoRejection =
+  | 'bad_redemption'
+  | 'conflicto'
+  | 'no_existe'
+  | 'ya_deshecha'
+  | 'no_es_la_ultima'
+  | 'regalo_entregado'
+  | 'bad_gift';
+
+/** The gift order as the server stores it, for an undo. */
+export interface StoredGift117 {
+  id: string;
+  state: OrderState | string;
+  revision: number;
+}
+
+/**
+ * An undo: an `update` of the redemption that only sets `undoneAt`, with the cancellation of its gift attached, both
+ * with `baseRevision`, in one transaction (design rule 4). Rejected when a revision changed (`conflicto`), when the
+ * gift was delivered (`regalo_entregado`) or when a later card is active (`no_es_la_ultima`). A redemption uploaded
+ * from a phone's meta has no gift order (`sin_pedido`): its undo carries no cancellation.
+ */
+export function checkRedemptionUndo(input: {
+  group: ClubGroup117;
+  /** The redemption as the phone wants it stored: the stored record with `undoneAt` set. */
+  redemption: ClubRedemption;
+  baseRevision: number;
+  /** The stored gift order, or null when the server has none. */
+  gift: StoredGift117 | null;
+  /** The cancellation the phone attached: the gift order id, the state it writes and the revision it saw. */
+  cancel: { orderId: string; state: string; baseRevision: number } | null;
+}): { ok: true; cancelGiftOrderId: string | null } | { ok: false; reason: UndoRejection; existing?: StoredClubRedemption } {
+  const group = dedupeGroup(input.group);
+  const stored = group.redemptions.find((record) => record.id === input.redemption.id);
+  if (!stored) return { ok: false, reason: 'no_existe' };
+  if (input.baseRevision !== stored.revision) return { ok: false, reason: 'conflicto', existing: stored };
+  const incoming = input.redemption;
+  const undoneAt = incoming.undoneAt;
+  if (
+    incoming.clientId !== stored.clientId || incoming.cardNumber !== stored.cardNumber
+    || incoming.attempt !== stored.attempt || incoming.giftOrderId !== stored.giftOrderId
+    || incoming.redeemedAt !== stored.redeemedAt || incoming.redeemedBy !== stored.redeemedBy
+    || !isInstant(undoneAt)
+  ) return { ok: false, reason: 'bad_redemption', existing: stored };
+  const gift = input.gift && input.gift.id === stored.giftOrderId ? input.gift : null;
+  if (gift && input.cancel && input.cancel.baseRevision !== gift.revision) return { ok: false, reason: 'conflicto', existing: stored };
+
+  const plan = planUndoRedemption({
+    clientIds: group.clientIds,
+    redemptions: group.redemptions,
+    id: stored.id,
+    now: undoneAt,
+    giftState: gift ? (gift.state as OrderState) : 'sin_pedido',
+    orders: group.orders,
+  });
+  if (!plan.ok) {
+    const reason = plan.reason === 'regalo_desconocido' ? 'bad_gift' : plan.reason;
+    return { ok: false, reason, existing: stored };
+  }
+  if (gift) {
+    if (!input.cancel || input.cancel.orderId !== gift.id || input.cancel.state !== 'cancelado') {
+      return { ok: false, reason: 'bad_gift', existing: stored };
+    }
+    return { ok: true, cancelGiftOrderId: gift.id };
+  }
+  if (input.cancel) return { ok: false, reason: 'bad_gift', existing: stored };
+  return { ok: true, cancelGiftOrderId: null };
+}
