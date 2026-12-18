@@ -122,13 +122,16 @@ del orquestador, 18 de diciembre): una visita carga muchas fotos y el navegador 
 ```jsonc
 "ratelimits": [
   { "name": "RATE_LIMITER", "namespace_id": "2470", "simple": { "limit": 300, "period": 60 } },
-+ { "name": "PUBLIC_RATE_LIMITER", "namespace_id": "<nuevo id numérico>", "simple": { "limit": 60, "period": 60 } },
-+ { "name": "PUBLIC_IMAGE_RATE_LIMITER", "namespace_id": "<otro id numérico>", "simple": { "limit": 240, "period": 60 } }
++ { "name": "PUBLIC_RATE_LIMITER", "namespace_id": "2471", "simple": { "limit": 60, "period": 60 } },
++ { "name": "PUBLIC_IMAGE_RATE_LIMITER", "namespace_id": "2472", "simple": { "limit": 240, "period": 60 } }
 ],
 "vars": {
 + "PUBLIC_PAGE_WORKSHOP": "<WORKSHOP_ID del taller>"
 }
 ```
+
+Los `namespace_id` los asignó el orquestador el 18 de diciembre: 2470 es `RATE_LIMITER`, 2471 y 2472 son los de Mi
+página y 2473 queda para `TRACK_RATE_LIMITER` del seguimiento (#561). Ninguno es secreto: son enteros locales de la cuenta.
 
 Sin `PUBLIC_PAGE_WORKSHOP` ambas rutas responden 404 (apagado). Sin su limitador y fuera de `DIAGNOSTICS=1`, cada ruta
 responde 429, igual que el limitador general: hay que agregar los tres juntos. El limitador general (300 por minuto)
