@@ -52,6 +52,23 @@ const tinyScreens = () => discoverScreens(tinyFiles);
 const tinyLabels = () => discoverGuardedLabels(tinyFiles);
 
 describe('flow contract (#219)', () => {
+  it('discovers web workshop screens only by their own data-workshop-screen literal', () => {
+    const web = (name: string, tag: string, attr: string): SourceFile => ({
+      path: `src/web/${name}.web.tsx`,
+      text: `export function ${name}() { return <${tag}${attr}><span /></${tag}>; }`,
+    });
+    const names = discoverScreens([
+      web('WebMain', 'main', ' data-workshop-screen="WebMain"'),
+      web('WebDiv', 'div', ' data-workshop-screen="WebDiv"'),
+      web('NoAttr', 'main', ''),
+      web('OtherName', 'main', ' data-workshop-screen="Otra"'),
+    ]).map((screen) => screen.name);
+    expect(names).toContain('WebMain');
+    expect(names).toContain('WebDiv');
+    expect(names).not.toContain('NoAttr');
+    expect(names).not.toContain('OtherName');
+  });
+
   it('finds the screens and the actions that delete or move money', () => {
     expect(screens.length).toBeGreaterThanOrEqual(20);
     expect(screens.map((screen) => screen.name)).toContain('OrderDetail');

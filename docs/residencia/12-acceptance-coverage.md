@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**384 de 989 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**388 de 993 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -711,6 +711,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Keep and reuse workshop bouquet recipes in the web catalogue | Select a size | Manual `docs/residencia/evidence/E-539-ramos-web.md` “Al elegir Doble y cotizar, el importe pasa de $13 a $26.” |
 | Keep and reuse workshop bouquet recipes in the web catalogue | Maintain the catalogue | Manual `docs/residencia/evidence/E-539-ramos-web.md` “Tras cambiar el tamaño a Temporal y deshacer, se recupera Doble. La cotización previa conserva sus líneas y costos.” |
 | Keep and reuse workshop bouquet recipes in the web catalogue | Reject an unsafe edit | Manual `docs/residencia/evidence/E-539-ramos-web.md` “Una sesión sin permiso, una receta desactualizada y un nombre duplicado no sustituyen el ramo.” |
+| Plan purchases against confirmed workshop orders | Plan purchases | Manual `docs/residencia/evidence/E-541-compras-web.md` “El filtro Todos incluye la rosa del pedido confirmado y su desglose de tres piezas.” |
+| Plan purchases against confirmed workshop orders | Record a count | Manual `docs/residencia/evidence/E-541-compras-web.md` “Marcar la rosa conserva el faltante. Tras anotar 99 y deshacer, al volver a entrar se mantiene la marca.” |
+| Plan purchases against confirmed workshop orders | Account for preparation | Manual `docs/residencia/evidence/E-541-compras-web.md` “Tras entregar cuatro de cinco tallos y devolver el segundo ramo a preparación, queda uno y faltan tres.” |
+| Plan purchases against confirmed workshop orders | Prevent lost updates | Manual `docs/residencia/evidence/E-541-compras-web.md` “Se rechaza una escritura con la revisión anterior sin cambiar el recuento vigente.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

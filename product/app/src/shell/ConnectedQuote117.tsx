@@ -20,6 +20,8 @@ import { listDrafts117 } from '../quote/listDrafts117';
 import { can } from '../../../shared/src/domain/accounts';
 import { localDate } from '../../../shared/src/domain/quote';
 import { saveMaterial117 } from '../catalog/materials117';
+import { Purchases117 } from '../ui/Purchases117';
+import { loadPurchases117, savePurchases117 } from '../order/shelfStore117';
 import { More117 } from '../ui/More117';
 import { loadSheet117, saveSheet117, applySheet117, undoSheet117 } from '../catalog/sheetService117';
 import { Materials117 } from '../ui/Materials117';
@@ -54,7 +56,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'purchases' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -166,7 +168,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'purchases'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -313,13 +315,29 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 accountName: account?.name ?? null,
               }}
               onOpen={target => {
-                if (target === 'stock') openTools('stock');
+                if (target === 'supply') openTools('purchases');
+                else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
                 } else setNotice(true);
               }}
+            />
+          ) : tools.page === 'purchases' ? (
+            <Purchases117
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}`}
+              today={localDate(new Date())}
+              canEdit={canEdit}
+              load={() => loadPurchases117(port.deps, isCurrent)}
+              save={async (base, change) => {
+                const next = await mutateOrders(deps => savePurchases117(deps, () => isCurrent() && allowedRef.current, base, change));
+                if (next === null) throw new Error('No autorizado');
+                return next;
+              }}
+              back={() => openTools('more')}
+              stock={() => openTools('stock')}
+              openOrder={id => openAgenda(id)}
             />
           ) : tools.page === 'catalog' ? (
             <Bouquets117
@@ -350,7 +368,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 },
               } : null}
               back={() => openTools('more')}
-              purchase={() => setNotice(true)}
+              purchase={() => openTools('purchases')}
               save={async (id, input, base) => {
                 if (!canEdit || !allowedRef.current) throw new Error('No autorizado');
                 const ok = await mutateOrders(async deps => {

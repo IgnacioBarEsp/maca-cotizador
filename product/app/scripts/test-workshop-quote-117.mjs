@@ -66,6 +66,29 @@ function syntheticRecords() {
     ]),
   });
 
+  const zinnia = process.env.MACA_BUY_TEST === '1'
+    ? makeRecord('material', 's2', {
+        name: 'Zinnia',
+        kind: 'flor',
+        recipeUnit: 'pieza',
+        packagePriceCents: 350,
+        unitsPerPackage: 1,
+        applyFactor: true,
+        active: true,
+        synonyms: JSON.stringify([]),
+        notes: 'synthetic-notes',
+        presentations: JSON.stringify([
+          {
+            id: 'pack',
+            label: 'Pack',
+            unitsPerPackage: 2,
+            packagePriceCents: 450,
+            active: true,
+          },
+        ]),
+      })
+    : null;
+
   const model = makeRecord('model', MODEL_ID, {
     name: 'Ramo',
     active: true,
@@ -83,7 +106,7 @@ function syntheticRecords() {
     ]),
   });
 
-  return [setting, material, model];
+  return [setting, material, model, ...(zinnia ? [zinnia] : [])];
 }
 
 async function buildStorageChunks() {
@@ -216,7 +239,7 @@ async function capture(page, captureDir, name) {
       document.documentElement.style.fontSize = '200%';
       await document.fonts.ready;
       const active = document.activeElement;
-      if (active && active.closest('.people117 dialog')) {
+      if (active && active.closest('.people117 dialog, .buy117 dialog')) {
         active.scrollIntoView({ block: 'center', behavior: 'instant' });
       }
       return previous;
@@ -238,7 +261,7 @@ async function capture(page, captureDir, name) {
           return rect.width === 0 && rect.height === 0;
         };
         const offenders = [];
-        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea)')) {
+        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea), .buy117 :is(input,button,select,summary)')) {
           let target = el;
           if (el.matches('input[type="checkbox"]')) {
             const label = el.closest('label');
@@ -514,7 +537,7 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       }
 
       if (
-        process.env.MACA_STOCK_TEST === '1' &&
+        (process.env.MACA_STOCK_TEST === '1' || process.env.MACA_BUY_TEST === '1') &&
         url.pathname === '/api/v1/account'
       ) {
         const headers = {
@@ -536,7 +559,7 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
               uid: 'synthetic-author',
               name: 'Taller de ensayo',
               role: 'colaboradora',
-              permissions: process.env.MACA_STOCK_READONLY === '1' ? [] : ['catalogo'],
+              permissions: process.env.MACA_STOCK_READONLY === '1' ? [] : (process.env.MACA_BUY_TEST === '1' ? ['catalogo', 'pedidos'] : ['catalogo']),
               pending: 0,
             }),
           });
@@ -1393,6 +1416,61 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await testId(page, 'order-payment-confirm').click();
       const zeroRestSpread = orderDetail.locator('.spread').filter({ hasText: /Resta\s*\$0(?![.\d])/ });
       await zeroRestSpread.waitFor({ state: 'visible' });
+      if (process.env.MACA_BUY_TEST === '1') {
+        await testId(page, 'tab-more').click();
+        await testId(page, 'more-supply').click();
+        await testId(page, 'buy-page').waitFor({ state: 'visible' });
+        await testId(page, 'buy-period-3').click();
+        const buyCheck = testId(page, 'buy-check').first();
+        await buyCheck.waitFor({ state: 'visible' });
+        await buyCheck.click();
+        await page.waitForFunction(() => document.querySelector('[data-testid="buy-check"]')?.checked === true);
+        assert.equal(await buyCheck.isChecked(), true, 'buy checkbox should be checked');
+        assert.ok((await testId(page, 'buy-row').first().locator('summary').first().innerText()).includes('3 piezas'), 'summary should contain 3 piezas');
+        await testId(page, 'buy-row').first().locator('summary').first().click();
+        await capture(page, captureDir, `${target.key}-stock-buy-list`);
+        await testId(page, 'buy-full').click();
+        await page.getByRole('dialog').waitFor({ state: 'visible' });
+        await page.locator('[data-testid="buy-count"]:visible').nth(1).waitFor({ state: 'visible' });
+        assert.equal(await page.locator('[data-testid="buy-count"]:visible').count(), 2);
+        await testId(page, 'buy-search').fill('Rosa');
+        await page.locator('[data-testid="buy-count"]:visible').nth(1).waitFor({ state: 'hidden' });
+        assert.equal(await page.locator('[data-testid="buy-count"]:visible').count(), 1);
+        await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await testId(page, 'buy-edit').first().click();
+        await page.getByRole('dialog').waitFor({ state: 'visible' });
+        assert.equal(await testId(page, 'buy-search').count(), 0);
+        await testId(page, 'buy-count').first().fill('99');
+        await capture(page, captureDir, `${target.key}-stock-buy-count`);
+        await testId(page, 'buy-submit').first().click();
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await testId(page, 'buy-undo').waitFor({ state: 'visible' });
+        await testId(page, 'buy-undo').click();
+        await testId(page, 'buy-check').first().waitFor({ state: 'visible' });
+        await page.waitForFunction(() => document.querySelector('[data-testid="buy-check"]')?.checked === true);
+        if (target.key === 'edge') {
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          const edgePassword = page.locator('input[type=password]').first();
+          await edgePassword.waitFor({ state: 'visible' });
+          assert.equal(await testId(page, 'home-start').count(), 0, 'Edge lock still exposed home-start after reload');
+          assert.equal((await page.locator('body').innerText()).includes(QUOTE_JOB), false, 'Edge lock exposed QUOTE_JOB after reload');
+          await edgePassword.fill(edgeSecret);
+          await edgePassword.press('Enter');
+        } else {
+          await page.reload();
+        }
+        await testId(page, 'home-start').waitFor({ state: 'visible' });
+        await testId(page, 'tab-more').click();
+        await testId(page, 'more-supply').click();
+        await testId(page, 'buy-page').waitFor({ state: 'visible' });
+        await testId(page, 'buy-period-3').click();
+        await testId(page, 'buy-check').first().waitFor({ state: 'visible' });
+        assert.equal(await testId(page, 'buy-check').first().isChecked(), true, 'buy checkbox mark should remain after reload');
+        await page.locator('[data-testid=buy-order]:visible').first().click();
+        await orderDetail.waitFor({ state: 'visible' });
+        await zeroRestSpread.waitFor({ state: 'visible' });
+      }
       const orderNext = testId(page, 'order-next');
       const nextLabels = ['Empezar a preparar', 'Marcar listo'];
       if (isDelivery) nextLabels.push('Salir a ruta');

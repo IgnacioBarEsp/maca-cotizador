@@ -42,6 +42,36 @@ async function syncAndRebase(client: TestClient) {
   return { report, rebase };
 }
 
+it('#541 shelf117 exige baseRevision y rechaza escritura obsoleta', async () => {
+  const first = await device();
+  const second = await device();
+  const initial = (await readLocal(first))!;
+  const canonical = JSON.stringify({ v: 1, modes: [], counts: [[1000, 'rose|tallo', 250]], bought: [] });
+  const baseOp: Operation = {
+    opId: crypto.randomUUID(), deviceId: first.link.deviceId, entity: 'setting', entityId: SETTING_ID,
+    kind: 'update', protocolVersion: PROTOCOL_VERSION, fields: { shelf117: canonical },
+  };
+  const missing = await first.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: first.link.epoch, ops: [baseOp] });
+  expect((missing.body as PushResponse).results[0]).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
+  const accepted = await first.transport.push({
+    protocolVersion: PROTOCOL_VERSION, epoch: first.link.epoch,
+    ops: [{ ...baseOp, opId: crypto.randomUUID(), baseRevision: initial.revision }],
+  });
+  expect((accepted.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
+  const stored = await serverRecord('setting', SETTING_ID);
+  expect(stored?.revision).toBe(initial.revision + 1);
+  expect(JSON.parse(stored!.fields)).toMatchObject({ shelf117: canonical });
+  const stale = {
+    ...baseOp, opId: crypto.randomUUID(), deviceId: second.link.deviceId, baseRevision: initial.revision,
+    fields: { shelf117: JSON.stringify({ v: 1, modes: [], counts: [[1000, 'rose|tallo', 999]], bought: [] }) },
+  };
+  const conflict = await second.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: second.link.epoch, ops: [stale] });
+  expect((conflict.body as PushResponse).results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+  const after = await serverRecord('setting', SETTING_ID);
+  expect(after?.revision).toBe(initial.revision + 1);
+  expect(JSON.parse(after!.fields)).toMatchObject({ shelf117: canonical });
+});
+
 describe('turnos, fechas y zonas con baseRevision (P-11, #95)', () => {
   it('el Worker exige baseRevision para turnos, zonas y fechas sin envío, como para los precios', async () => {
     const client = await device();

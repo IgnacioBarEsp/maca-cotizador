@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-purchases-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Compras por pedido y unidad en el taller con persistencia en el ajuste existente. La recarga espera el bloqueo de la pestaña anterior sin tomarlo por fuerza."
+}
