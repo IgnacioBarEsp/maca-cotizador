@@ -117,6 +117,11 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 - El HTML identifica una flor por su clave. Cuando una receta antigua contiene dos líneas de la misma flor, otro color o una presentación distinta, el selector no suma a ciegas. Se mantiene el contenido hasta resolver la selección. La comparación de paquetes sigue aplazada.
 - Al elegir otra unidad se conserva la fracción de la receta original. Escribir una cantidad o pulsar los botones de cantidad conserva las reglas de edición ya aprobadas.
 
+## Selector de insumos · #502
+
+- La ventana permite pedir el alta de una flor o insumo. El ensayo no la guarda ni finge haberla creado. Falta conectar la ficha de alta y aportar la fecha real de fin de temporada al mostrar cada insumo cuando corresponda.
+- Al intentar sumar por encima de 9,999 se conserva la búsqueda y la receta. Se mantiene «Escribe una cantidad menor que 10,000.» del HTML. Para revisión posterior queda «Máximo 9,999. Ajusta la cantidad en la receta», que indicaría dónde corregirla.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
