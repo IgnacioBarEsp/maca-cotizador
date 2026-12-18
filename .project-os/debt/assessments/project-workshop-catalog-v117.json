@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "project-workshop-catalog-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Lectura aislada de datos de catálogo en memoria sin ejemplos, cambios de esquema ni un segundo escritor."
+}

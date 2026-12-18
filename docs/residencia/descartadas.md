@@ -103,6 +103,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Se descarta el bloqueo temporal de #482, #488, #490 y #492. Coinciden v1.17, D-013 y D-044. La florista puede anotar el motivo o dejarlo vacío incluso en descuentos y promociones.
 - Se conserva el aviso de costo, también cuando una fracción queda oculta por el redondeo. El motivo escrito sigue en la opción privada. La versión para compartir lo excluye.
 
+## Origen del catálogo · #496
+
+- Se descarta usar tarifas de ejemplo ante la ausencia de ajustes del taller. En ese caso no se abre la cotización con un importe inventado.
+- Al presentar el catálogo, el anfitrión conserva esa instancia en la acción. Si cambian el taller, la sesión, el catálogo o los precios, debe reemplazarla. La interfaz todavía no se activa.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
