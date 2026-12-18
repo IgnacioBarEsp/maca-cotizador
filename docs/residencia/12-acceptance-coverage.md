@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**372 de 977 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**376 de 981 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -699,6 +699,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Use workshop clients from the web quotation | Save a profile | Manual `docs/residencia/evidence/E-533-clientes-web.md` “Un segundo registro con el mismo teléfono queda bloqueado.” |
 | Use workshop clients from the web quotation | Keep the relationship | Manual `docs/residencia/evidence/E-533-clientes-web.md` “Al reabrir el ramo se mantiene la persona elegida.” |
 | Use workshop clients from the web quotation | Protect the client | Manual `docs/residencia/evidence/E-533-clientes-web.md` “El comprobante excluye el nombre de la ficha y sus notas internas.” |
+| Maintain workshop material prices in the web catalogue | Maintain a supply | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Dalia de ensayo aparece al buscar y al recargar la web.” |
+| Maintain workshop material prices in the web catalogue | Convert a package price | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Un paquete de tres por $10 muestra $3.33 y conserva los 1000 centavos originales.” |
+| Maintain workshop material prices in the web catalogue | Apply the effective price | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Al cambiar el día del taller, una línea nueva toma 300 centavos y la anterior mantiene 700.” |
+| Maintain workshop material prices in the web catalogue | Preserve existing prices | Manual `docs/residencia/evidence/E-535-insumos-web.md` “Cancelar el precio de $8 deja $4 y una edición desactualizada se rechaza.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

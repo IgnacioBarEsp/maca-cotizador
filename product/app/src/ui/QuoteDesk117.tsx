@@ -18,7 +18,7 @@ import { Answer117 } from './Answer117';
 import type { ReviewProps117 } from './reviewProps117';
 import type { ReviewFactory117 } from '../shell/reviewFactory117';
 
-type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117 };
+type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117; initialList?: boolean };
 type ListMode117 = { back: boolean; waiting: boolean };
 type Opened117 = {
   state: Workspace117;
@@ -51,7 +51,7 @@ export function QuoteDesk117(props: QuoteDeskProps117) {
 
 function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; fontsLoaded: boolean }) {
   const props = desk;
-  const [list, setList] = useState<ListMode117 | null>(null);
+  const [list, setList] = useState<ListMode117 | null>(props.initialList ? { back: true, waiting: false } : null);
   const [opened, setOpened] = useState<Opened117 | null>(null);
   const [editorSeq, setEditorSeq] = useState(0);
   const [rowsState, setRowsState] = useState<Feed117 | null>(null);

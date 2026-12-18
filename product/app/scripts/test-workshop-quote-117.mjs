@@ -208,7 +208,7 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && name.includes('-client-');
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-'));
   let previousFontSize;
   if (zoom) {
     previousFontSize = await page.evaluate(async () => {
@@ -239,10 +239,15 @@ async function capture(page, captureDir, name) {
         };
         const offenders = [];
         for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea)')) {
-          if (hidden(el)) continue;
-          const rect = el.getBoundingClientRect();
+          let target = el;
+          if (el.matches('input[type="checkbox"]')) {
+            const label = el.closest('label');
+            if (label && !hidden(label)) target = label;
+          }
+          if (hidden(target)) continue;
+          const rect = target.getBoundingClientRect();
           if (rect.left < -1 || rect.right > window.innerWidth + 1 || rect.height < 48) {
-            offenders.push(el.getAttribute('data-testid'));
+            offenders.push(target.getAttribute('data-testid'));
           }
         }
         return offenders;
@@ -508,6 +513,37 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         return;
       }
 
+      if (
+        process.env.MACA_STOCK_TEST === '1' &&
+        url.pathname === '/api/v1/account'
+      ) {
+        const headers = {
+          'access-control-allow-origin': origin,
+          'access-control-allow-methods': 'GET, OPTIONS',
+          'access-control-allow-headers': 'authorization, content-type',
+          'cache-control': 'no-store',
+        };
+        if (request.method() === 'OPTIONS') {
+          await route.fulfill({ status: 204, headers });
+          return;
+        }
+        if (request.method() === 'GET') {
+          await route.fulfill({
+            status: 200,
+            headers,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              uid: 'synthetic-author',
+              name: 'Taller de ensayo',
+              role: 'colaboradora',
+              permissions: process.env.MACA_STOCK_READONLY === '1' ? [] : ['catalogo'],
+              pending: 0,
+            }),
+          });
+          return;
+        }
+      }
+
       if (url.origin !== origin) {
         await route.abort('blockedbyclient');
         return;
@@ -553,6 +589,85 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'home-start').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
+    if (process.env.MACA_STOCK_TEST === '1') {
+      await testId(page, 'tab-more').click();
+      await testId(page, 'more-stock').waitFor({ state: 'visible' });
+      await capture(page, captureDir, `${target.key}-more`);
+      await testId(page, 'more-stock').click();
+      await testId(page, 'stock-new').click();
+      await testId(page, 'stock-name').fill('Dalia de ensayo');
+      await testId(page, 'stock-kind').selectOption('flor');
+      await testId(page, 'stock-family').fill('Dalia');
+      await testId(page, 'stock-unit').selectOption('caja');
+      await testId(page, 'stock-package').click();
+      await testId(page, 'stock-count').fill('3');
+      await testId(page, 'stock-cost').fill('10');
+      await testId(page, 'stock-apply').click();
+      assert.equal(Number(await testId(page, 'stock-base').inputValue()), 3.33);
+      await testId(page, 'stock-season').fill('4');
+      await assertNoHorizontalOverflow(page, 'stock-form');
+      await capture(page, captureDir, `${target.key}-stock-form`);
+      await testId(page, 'stock-save').click();
+      if (process.env.MACA_STOCK_READONLY === '1') {
+        const alert = page.locator('dialog[open] [role=alert]');
+        await alert.waitFor({ state: 'visible' });
+        assert.match(await alert.innerText(), /No se pudo guardar/);
+        await page.keyboard.press('Escape');
+        await page.locator('dialog[open]').waitFor({ state: 'detached' });
+        assert.equal(
+          await testId(page, 'stock-row').filter({ hasText: 'Dalia de ensayo' }).count(),
+          0,
+        );
+        assert.equal(pageErrors.length, 0, 'page errors occurred');
+        assert.equal(consoleErrors.length, 0, 'console errors occurred');
+        return;
+      }
+      const stockRow = testId(page, 'stock-row').filter({ hasText: 'Dalia de ensayo' });
+      await stockRow.waitFor({ state: 'visible' });
+      assert.match(await stockRow.innerText(), /4[.,]00/);
+      await testId(page, 'stock-search').fill('Dalia');
+      await capture(page, captureDir, `${target.key}-stock-list`);
+      await stockRow.click();
+      await testId(page, 'stock-season').fill('8');
+      await testId(page, 'stock-dismiss').click();
+      assert.doesNotMatch(await stockRow.innerText(), /Se cobra a su precio/);
+      assert.match(await stockRow.innerText(), /Vigente hasta/);
+      await testId(page, 'stock-search').fill('');
+      await testId(page, 'stock-new').click();
+      await testId(page, 'stock-name').fill('Detalle de ensayo');
+      await testId(page, 'stock-extra').check();
+      await testId(page, 'stock-kind').selectOption('adicional');
+      await testId(page, 'stock-base').fill('2');
+      await testId(page, 'stock-save').click();
+      const stockDetailRow = testId(page, 'stock-row').filter({ hasText: 'Detalle de ensayo' });
+      await stockDetailRow.waitFor({ state: 'visible' });
+      assert.match(await stockDetailRow.innerText(), /Se cobra a su precio/);
+      await testId(page, 'tab-home').click();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await testId(page, 'home-start').waitFor({ state: 'visible' });
+      await testId(page, 'tab-more').click();
+      await testId(page, 'more-stock').click();
+      const stockRowAfter = testId(page, 'stock-row').filter({ hasText: 'Dalia de ensayo' });
+      await stockRowAfter.waitFor({ state: 'visible' });
+      assert.match(await stockRowAfter.innerText(), /4[.,]00/);
+      await stockRowAfter.click();
+      await testId(page, 'stock-season').fill('5');
+      await testId(page, 'stock-save').click();
+      await stockRowAfter.filter({ hasText: /5[.,]00/ }).waitFor({ state: 'visible' });
+      assert.match(await stockRowAfter.innerText(), /5[.,]00/);
+      await testId(page, 'tab-home').click();
+      await testId(page, 'home-start').click();
+      await testId(page, 'editor-addLine').click();
+      await testId(page, 'supply-dialog').waitFor({ state: 'visible' });
+      await testId(page, 'supply-search').fill('Dalia');
+      await page.locator('[data-testid^="supply-row-"]').filter({ hasText: 'Dalia de ensayo' }).first().click();
+      await testId(page, 'supply-dialog').waitFor({ state: 'detached' });
+      await waitForPrice(page, 13);
+      await capture(page, captureDir, `${target.key}-stock-quote`);
+      assert.equal(pageErrors.length, 0, 'page errors occurred');
+      assert.equal(consoleErrors.length, 0, 'console errors occurred');
+      return;
+    }
     const clientsTest = process.env.MACA_CLIENT_TEST === '1';
     if (clientsTest) {
       await testId(page, 'tab-clients').click();

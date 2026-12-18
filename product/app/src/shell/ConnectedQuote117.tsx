@@ -17,6 +17,11 @@ import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
 import type { ClientPort117 } from '../quote/clientTypes117';
 import { saveClient } from '../quote/repository';
 import { listDrafts117 } from '../quote/listDrafts117';
+import { can } from '../../../shared/src/domain/accounts';
+import { localDate } from '../../../shared/src/domain/quote';
+import { saveMaterial117 } from '../catalog/materials117';
+import { More117 } from '../ui/More117';
+import { Materials117 } from '../ui/Materials117';
 
 type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
@@ -43,7 +48,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' }) | null>(null);
+  const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
+  const allowedRef = useRef(false);
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
   const { session } = api;
@@ -63,6 +71,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return () => { live.current = null; canStart.current = false; };
   }, [api.phase, api.viewStale, ctx, session]);
 
+  useLayoutEffect(() => {
+    const a = session && api.account && api.account.uid === session.author ? api.account : null;
+    allowedRef.current = !!session && (!session.linkedCode || (a !== null && can(a, 'catalogo')));
+  }, [api.account, session]);
+
   useEffect(() => {
     if (!notice) return;
     if (api.phase !== 'lista') { setNotice(false); return; }
@@ -74,6 +87,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setAgenda(null);
     setClients(null);
     setPreset(null);
+    setTools(null);
+    setListOnOpen(false);
   }, [api.session, session?.dataScope, api.phase]);
 
   useEffect(() => {
@@ -103,12 +118,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const home = (): void => {
     setAgenda(null);
     setClients(null);
+    setTools(null);
+    setListOnOpen(false);
   };
 
   const openAgenda = (id?: string): void => {
     setEditing(false);
     setPreset(null);
     setClients(null);
+    setTools(null);
+    setListOnOpen(false);
     setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id });
   };
 
@@ -116,7 +135,18 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setEditing(false);
     setPreset(null);
     setAgenda(null);
+    setTools(null);
+    setListOnOpen(false);
     setClients({ session, workshop });
+  };
+
+  const openTools = (page: 'more' | 'stock'): void => {
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setTools({ session, workshop, page });
+    setListOnOpen(false);
   };
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
@@ -160,6 +190,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   } : null;
 
   const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
+  const canEdit = !session.linkedCode || (account !== null && can(account, 'catalogo'));
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const receivers = account === null
     ? [recorder]
@@ -174,6 +205,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const agendaOn = agenda !== null && agenda.session === session && agenda.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale && photos !== undefined;
 
   const clientsOn = clients !== null && clients.session === session && clients.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale && photos !== undefined;
+
+  const toolsOn = tools !== null && tools.session === session && tools.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale;
 
   const presetClient = preset !== null && preset.session === session && preset.workshop === workshop && isCurrent() && directoryClients.some(c => c.id === preset.id) ? preset.id : undefined;
 
@@ -192,13 +225,66 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   return (
     <View style={{ flex: 1 }}>
-      {clientsOn && clients !== null && people !== null ? (
+      {toolsOn && tools !== null ? (
+        <WorkshopFrame117
+          current="more"
+          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          alerts={0}
+          late={0}
+          onOpen={target => {
+            if (target === 'home') home();
+            else if (target === 'agenda') openAgenda();
+            else if (target === 'clients') openClients();
+            else if (target === 'more') openTools('more');
+            else setNotice(true);
+          }}
+          night={false}
+          reducedMotion={true}
+        >
+          {tools.page === 'more' ? (
+            <More117
+              night={false}
+              installed={(require('../../app.json') as { expo: { version: string } }).expo.version}
+              access={{
+                admin: account?.role === 'admin',
+                canEditCatalog: canEdit,
+                hasBin: false,
+                pending: 0,
+                accountName: account?.name ?? null,
+              }}
+              onOpen={target => {
+                if (target === 'stock') openTools('stock');
+                else if (target === 'quotes') {
+                  home();
+                  setListOnOpen(true);
+                } else setNotice(true);
+              }}
+            />
+          ) : (
+            <Materials117
+              today={localDate(new Date())}
+              items={api.catalog?.materials ?? []}
+              back={() => openTools('more')}
+              purchase={() => setNotice(true)}
+              save={async (id, input, base) => {
+                if (!canEdit || !allowedRef.current) throw new Error('No autorizado');
+                const ok = await mutateOrders(async deps => {
+                  await saveMaterial117(deps, () => isCurrent() && allowedRef.current, id, input, base);
+                  return true;
+                });
+                if (ok !== true) throw new Error('No se pudo guardar');
+              }}
+            />
+          )}
+        </WorkshopFrame117>
+      ) : clientsOn && clients !== null && people !== null ? (
         <WorkshopFrame117
           current="clients"
           onOpen={target => {
             if (target === 'home') home();
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') setClients({ session, workshop });
+            else if (target === 'more') openTools('more');
             else setNotice(true);
           }}
           night={false}
@@ -229,6 +315,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             if (target === 'home') home();
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
+            else if (target === 'more') openTools('more');
             else setNotice(true);
           }}
           night={false}
@@ -241,7 +328,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         </WorkshopFrame117>
       ) : (
         <QuoteDesk117
-          port={port} ctx={ctx} photos={photos}
+          port={port} ctx={ctx} photos={photos} initialList={listOnOpen}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda),
             ...(people !== null ? { people } : {}),
@@ -260,6 +347,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               if (h.input.target === 'agenda') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openAgenda();
+              } else if (h.input.target === 'more') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openTools('more');
               } else if (h.input.target === 'clients') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openClients();
@@ -268,6 +358,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               if (h.input.action.kind === 'agenda') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openAgenda();
+              } else if (h.input.action.kind === 'supply') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openTools('stock');
               } else if (h.input.action.kind === 'sync' && session.linkedCode) {
                 void (async () => { try { await api.sync(); } catch {} })();
               } else setNotice(true);

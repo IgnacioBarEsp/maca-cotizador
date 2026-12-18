@@ -67,6 +67,7 @@ La medición histórica de una venta completa por WhatsApp fue de **25 toques** 
 | F-06 · Web P-103 | Ya aceptó → Apartar el pedido → elegir recogida o envío, completar encargo, revisar anticipo y total → confirmar pedido. | Pedido y saldo del ramo acordado. Atrás conserva la aceptación. Desde el pedido se revierte el pago con un contramovimiento. |
 | F-08 · Web P-104 | Agenda → fecha o folio → pedido → anotar pago (F-07) → preparar, marcar listo y confirmar recogida o entrega (F-09). | Estado y saldo del mismo pedido. El pago se anula con confirmación y se vuelve a la fecha elegida. |
 | F-10 · Web P-105 | Clientes → buscar → ficha → editar y guardar. Desde el ramo → elegir cliente → guardar y reabrir | Dos toques desde el directorio para editar. Se cancela la elección sin cambiar el ramo. [Evidencia](../evidence/E-533-clientes-web.md) |
+| F-11 · Web P-106 | Más → Flores e insumos → añadir o editar → confirmar → cotizar con el costo guardado | Dos toques desde Más hasta el formulario. Salir sin confirmar conserva el precio anterior. [Evidencia](../evidence/E-535-insumos-web.md) |
 | F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
 | F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |
 

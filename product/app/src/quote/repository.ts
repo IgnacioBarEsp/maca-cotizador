@@ -451,7 +451,7 @@ export function scratchCardList(lines: readonly QuoteSnapshotLine[]): string {
   return kept.join('\n');
 }
 
-const UNIT_PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes' };
+const UNIT_PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes', caja: 'cajas' };
 
 /** Los ramos que entran en el monto, o los 3 más cercanos, con su último precio cobrado (#48). */
 export function budgetChoices(

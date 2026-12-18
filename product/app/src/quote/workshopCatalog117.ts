@@ -8,6 +8,7 @@ import type { Supply117 } from '../../../shared/src/domain/bouquet-size117';
 import type { Catalog117 } from './openEditor117';
 import { fromModel117 } from '../../../shared/src/domain/bouquet-size117';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { localDate } from '../../../shared/src/domain/quote';
 import { readCatalog } from '../catalog/repository';
 
 export type Workshop117 = {
@@ -191,7 +192,7 @@ function cloneMaterial117(value: unknown): Material | null {
     if (typeof synonym !== 'string') return null;
     synonyms.push(synonym);
   }
-  const out: Material = {
+  const out: Material & { seasonActive117?: boolean } = {
     id,
     name,
     kind,
@@ -202,6 +203,11 @@ function cloneMaterial117(value: unknown): Material | null {
     applyFactor,
     active,
   };
+  if (typeof value.family === 'string') out.family = value.family;
+  if (typeof value.seasonUntil117 === 'string') {
+    out.seasonUntil117 = value.seasonUntil117;
+    const until = value.seasonUntil117; Object.defineProperty(out,'seasonActive117',{enumerable:true,get:()=>until>=localDate(new Date())});
+  }
   if (value.seasonPriceCents !== undefined) {
     const seasonPrice = nullableNumber(value.seasonPriceCents);
     if (seasonPrice === undefined) return null;

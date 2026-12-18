@@ -39,6 +39,7 @@ interface PricedMaterial {
   packagePriceCents: number;
   unitsPerPackage: number;
   seasonPriceCents?: number | null;
+  seasonActive117?: boolean;
   presentations?: MaterialPresentation[];
 }
 
@@ -105,7 +106,7 @@ export function purchaseFor(material: PricedMaterial, presentationId?: string | 
     }
   }
   const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
-  const seasonal = useSeasonPrices && typeof seasonPriceCents === 'number';
+  const seasonal = (purchase === material && material.seasonActive117 !== undefined ? material.seasonActive117 : useSeasonPrices) && typeof seasonPriceCents === 'number';
   return {
     presentationId: missing ? null : presentationId ?? null,
     packagePriceCents: seasonal ? seasonPriceCents : packagePriceCents,

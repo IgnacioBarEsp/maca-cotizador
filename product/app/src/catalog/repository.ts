@@ -111,6 +111,9 @@ function toMaterial(record: Pick<LocalRecord, 'id' | 'fields'>): MaterialRecord 
     packagePriceCents: num(f.packagePriceCents),
     unitsPerPackage: num(f.unitsPerPackage, 1),
     seasonPriceCents: typeof f.seasonPriceCents === 'number' ? f.seasonPriceCents : null,
+    ...(f.family !== undefined ? { family: optionalStr(f.family) } : {}),
+    ...(f.seasonUntil117 !== undefined ? { seasonUntil117: optionalStr(f.seasonUntil117) } : {}),
+    ...(f.costChecked117 !== undefined ? { costChecked117: optionalStr(f.costChecked117) } : {}),
     applyFactor: f.applyFactor !== false,
     active: f.active !== false,
     notes: optionalStr(f.notes),
@@ -184,6 +187,9 @@ export interface MaterialInput {
   packagePriceCents: number;
   unitsPerPackage: number;
   seasonPriceCents: number | null;
+  family?: string | null;
+  seasonUntil117?: string | null;
+  costChecked117?: string | null;
   applyFactor: boolean;
   synonyms: string[];
   notes: string;
@@ -202,6 +208,9 @@ export function materialInputOf(material: MaterialRecord): MaterialInput {
     packagePriceCents: material.packagePriceCents,
     unitsPerPackage: material.unitsPerPackage,
     seasonPriceCents: material.seasonPriceCents ?? null,
+    ...(material.family !== undefined ? { family: material.family } : {}),
+    ...(material.seasonUntil117 !== undefined ? { seasonUntil117: material.seasonUntil117 } : {}),
+    ...(material.costChecked117 !== undefined ? { costChecked117: material.costChecked117 } : {}),
     applyFactor: material.applyFactor,
     synonyms: material.synonyms,
     notes: material.notes ?? '',
@@ -221,6 +230,9 @@ export function materialFields(input: MaterialInput): Fields {
     packagePriceCents: input.packagePriceCents,
     unitsPerPackage: input.unitsPerPackage,
     seasonPriceCents: input.seasonPriceCents,
+    ...(input.family !== undefined ? { family: input.family } : {}),
+    ...(input.seasonUntil117 !== undefined ? { seasonUntil117: input.seasonUntil117 } : {}),
+    ...(input.costChecked117 !== undefined ? { costChecked117: input.costChecked117 } : {}),
     applyFactor: input.applyFactor,
     synonyms: JSON.stringify(synonyms),
     notes: input.notes.trim() || null,

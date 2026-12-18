@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { Scope117 } from '../../../shared/src/domain/recipe-edit117';
 import type {
@@ -11,6 +11,7 @@ import {
   workshopCatalog117,
   type Workshop117,
 } from './workshopCatalog117';
+import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import {
   budgetChoice117,
   budgetView117,
@@ -176,6 +177,52 @@ const editorFor = (
   binding: Binding117,
   ctx: Catalog117,
 ) => read117(binding, ctx, binding.pair.scope, DRAFT);
+
+it('lineFromMaterial', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-21T05:30:00Z'));
+    const rows = baseRecords().map((row) =>
+      row.entity === 'material' && row.id === MATERIAL_ID
+        ? {
+            ...row,
+            fields: {
+              ...row.fields,
+              recipeUnit: 'caja',
+              family: 'Rosa',
+              seasonPriceCents: 700,
+              seasonUntil117: '2026-12-20',
+            },
+          }
+        : row,
+    );
+    const supply = requireCatalog(rows).data.supplies.get(MATERIAL_ID);
+    expect(supply).toBeDefined();
+    if (supply === undefined) throw new Error('supply expected');
+    expect(supply).toMatchObject({ family: 'Rosa' });
+    const line = lineFromMaterial(supply, 'unidad', '1', false);
+    expect(line.packagePriceCents).toBe(700);
+    expect(line.seasonApplied).toBe(true);
+
+    vi.setSystemTime(new Date('2026-12-21T06:05:00Z'));
+    expect(lineFromMaterial(supply, 'unidad', '1', false).packagePriceCents).toBe(300);
+    const nextSupply = requireCatalog(rows).data.supplies.get(MATERIAL_ID);
+    expect(nextSupply).toBeDefined();
+    if (nextSupply === undefined) throw new Error('supply expected');
+    const nextLine = lineFromMaterial(nextSupply, 'unidad', '1', false);
+    expect(nextLine.packagePriceCents).toBe(300);
+    expect(line.packagePriceCents).toBe(700);
+
+    const invalidRows = rows.map((row) =>
+      row.entity === 'material' && row.id === MATERIAL_ID
+        ? { ...row, fields: { ...row.fields, seasonUntil117: '2026-02-30' } }
+        : row,
+    );
+    expect(workshopCatalog117(invalidRows, baseHost())).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 describe('workshopCatalog117', () => {
   it('builds the catalog, filters foreign sales and leaks no local fields', () => {

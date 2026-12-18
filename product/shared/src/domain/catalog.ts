@@ -20,6 +20,9 @@ export interface Material {
   packagePriceCents: number;
   unitsPerPackage: number;
   seasonPriceCents?: number | null;
+  family?: string | null;
+  seasonUntil117?: string | null;
+  costChecked117?: string | null;
   applyFactor: boolean;
   active: boolean;
   /** Optional purchase presentations (#176). Absent or empty: the material behaves exactly as before. */
