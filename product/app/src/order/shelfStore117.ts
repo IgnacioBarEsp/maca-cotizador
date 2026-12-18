@@ -212,9 +212,19 @@ export async function savePurchases117(
     undefined,
     beforeCommit,
   );
-  ensureLive(deps, current, author);
 
-  const reloaded = await deps.store.listRecords();
-  ensureLive(deps, current, author);
-  return bindSource541(buildSource541(reloaded), deps, author, reloaded);
+  // Once the write is queued it is already saved: a later live check or reload failure must not report a false
+  // error (the florist would retry and duplicate the inventory change). Return the fresh source when it is safe,
+  // or the already linked next source and let the page reload.
+  try {
+    const reloaded = await deps.store.listRecords();
+    return bindSource541(buildSource541(reloaded), deps, author, reloaded);
+  } catch {
+    return bindSource541(
+      { orders: freshOrders, items: freshItems, stock: nextStock, raw: encoded },
+      deps,
+      author,
+      records,
+    );
+  }
 }

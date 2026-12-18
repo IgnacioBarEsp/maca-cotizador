@@ -52,7 +52,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     if (aliveRef.current) setSnap(next);
   };
 
-  const load = async (token: number, scope: string, keepId: string | null): Promise<void> => {
+  const load = async (token: number, scope: string, keepId: string | null, keepOnError = false): Promise<void> => {
     try {
       const p = liveRef.current;
       const rows = await readAgenda117(p);
@@ -72,6 +72,11 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       }
     } catch {
       if (aliveRef.current && token === reqRef.current && busyRef.current === token && scopeRef.current === scope && liveRef.current.current()) {
+        if (keepOnError && snapRef.current.ready && snapRef.current.scope === scope) {
+          busyRef.current = 0;
+          setBusy(false);
+          return;
+        }
         put({ rows: EMPTY117, selected: null, scope, ready: false });
         setError("No se pudo cargar la agenda. Intenta de nuevo.");
         busyRef.current = 0;
@@ -187,10 +192,10 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     writeRef.current = token;
     setBusy(true);
     try {
-      await applyOrder117(p, shown, action);
+      const updated = await applyOrder117(p, shown, action);
       if (!aliveRef.current) return false;
       const now = liveRef.current;
-      if (scopeRef.current !== scope || !now.current()) {
+      if (scopeRef.current !== scope) {
         pendingActionRef.current = null;
         syncRef.current = true;
         return false;
@@ -199,12 +204,32 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       writeRef.current = 0;
       selectedIdRef.current = orderId;
       syncRef.current = false;
+      const currentSnap = snapRef.current;
+      if (currentSnap.scope === scope && currentSnap.ready) {
+        const rows = currentSnap.rows.some((r) => r.order.id === updated.order.id)
+          ? currentSnap.rows.map((r) => (r.order.id === updated.order.id ? updated : r))
+          : [...currentSnap.rows, updated];
+        put({
+          rows,
+          selected: currentSnap.selected?.order.id === orderId ? updated : currentSnap.selected,
+          scope,
+          ready: true,
+        });
+      } else {
+        put({ rows: EMPTY117, selected: null, scope, ready: false });
+      }
+      if (!now.current()) {
+        // The write is already queued: keep the saved row on screen and let the next live render reload.
+        syncRef.current = true;
+        busyRef.current = 0;
+        setBusy(false);
+        return true;
+      }
       const loadToken = ++reqRef.current;
       busyRef.current = loadToken;
       setBusy(true);
       setError("");
-      put({ rows: EMPTY117, selected: null, scope, ready: false });
-      void load(loadToken, scope, orderId);
+      void load(loadToken, scope, orderId, true);
       return true;
     } catch {
       if (aliveRef.current && scopeRef.current === scope && liveRef.current.current()) {

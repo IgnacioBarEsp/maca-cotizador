@@ -92,7 +92,6 @@ export async function saveWorkspace117(
     const stored = await saveEditor117(wrapped, shown.ctx, binding, scope, entry, base, details, shown.clientId);
     if (stored === null) return null;
     if (token !== undefined) lineage117Base.delete(token);
-    if (!port.current(shown.ctx) || current() !== shown) return null;
     const state: Workspace117Lineage = {
       ...shown,
       binding: stored.state,

@@ -1,0 +1,367 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 574,
+  "change": "fix-web-write-race-v117",
+  "surfaces": [
+    "ui",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se corre con el OpenSpec local fijado antes de archivar.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica al aplicar el cambio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-web-write-race-v117/proposal.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Gate local de archivo del constructor.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica tras el archivo.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Matriz de capacidades sin cambios.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Doctor del constructor en el gate local.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Segunda corrida del sync sin cambios.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "opsx-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "project-os opsx-check en el gate local.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/writeLive117.test.ts · El guard estable conserva store, engine, author y dataScope.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "product/app/src/order/shelfStore117.test.ts · Un chequeo posterior a la cola devuelve lo guardado y no duplica.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/datesWrite117.test.ts · Las pruebas de #547 siguen en PASS con el helper generalizado.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se clasifican los avisos al aplicar.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app/src/ui/useBooking117.test.ts · Apartar guardado a mitad de sync muestra el pedido y libera busy.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin cambios visibles de texto, foco ni controles.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin cambios visuales.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin cambios de diseño responsivo.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/reviewFactory117.test.ts · Sesión cerrada o cambiada y permisos retirados rechazan antes de encolar.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/writeLive117.test.ts · current nulo, sesión cambiada o permiso retirado devuelven null sin ejecutar work.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/fix-web-write-race-v117/proposal.md · Sin migración de esquema ni campos nuevos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Revertir el cambio no requiere deshacer datos guardados en el outbox.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/app/src/order/shelfStore117.test.ts y src/order/dateStore117.test.ts · Una sola operación pendiente tras un guardado.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "product/app/src/shell/reviewFactory117.test.ts · Un ctx nuevo a mitad de apartar no rechaza ni duplica.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Revisión independiente de código y diseño pendiente.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "#574.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Guardados web y Apartar.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin cambios de copy ni propiedad.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin desviaciones registradas.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin degradaciones nuevas.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Reintentar después de un fallo no duplica la escritura encolada.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin cambio de diseño visual.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin cambios de foco ni etiquetas.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Guardado con sync a mitad y reintento.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sesión cerrada o permiso retirado rechazan antes de encolar.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "allowed y canEdit se leen en su valor actual.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Recargar conserva la escritura encolada.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin cambios de contrato.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Pruebas locales en verde; recorrido web manual pendiente.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin cambio de protocolo ni campos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Delegación de Ignacio; datos sintéticos en las pruebas.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin migración; no aplica restauración de datos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/fix-web-write-race-v117/proposal.md",
+      "justification": "Sin cambios en datos personales ni retención.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio de los guardados web y sus pruebas. Las escrituras ya encoladas en el store local se conservan y sincronizan igual; no hay migración ni dato nuevo que deshacer.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verifica al aplicar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

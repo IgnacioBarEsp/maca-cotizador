@@ -162,6 +162,28 @@ describe('shelfStore117', () => {
     expect(await b.store.listPending()).toHaveLength(0);
   });
 
+  it('si el chequeo posterior a la cola cambia, devuelve lo guardado y no falla ni duplica', async () => {
+    const d = makeDeps();
+    await seed(d);
+
+    const base = await loadPurchases117(d, allow);
+    let live = true;
+    const original = d.engine.update.bind(d.engine);
+    d.engine.update = (async (...args: Parameters<typeof original>) => {
+      const result = await original(...args);
+      // La sync termina justo después de encolar la escritura.
+      live = false;
+      return result;
+    }) as typeof d.engine.update;
+
+    const saved = await savePurchases117(d, () => live, base, {
+      kind: 'mode',
+      mode: 'Manual',
+    });
+    expect(typeof saved.raw).toBe('string');
+    expect(await d.store.listPending()).toHaveLength(1);
+  });
+
   it('permite que solo una de dos escrituras simultáneas con la misma fuente prospere', async () => {
     const d = makeDeps();
     await seed(d);

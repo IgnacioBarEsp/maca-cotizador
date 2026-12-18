@@ -31,6 +31,6 @@ export interface ReviewProps117 {
     action: Parameters<typeof writeReview117>[4],
     staged?: ReadonlyMap<string, string>,
   ) => Promise<Fields | null>;
-  mutate?: <T>(work: (deps: Port117['deps']) => Promise<T>) => Promise<T | null>;
+  mutate?: <T>(work: (deps: Port117['deps'], live?: () => boolean) => Promise<T>) => Promise<T | null>;
   close: (result: 'draft' | 'sent' | 'undo' | 'answered') => void;
 }

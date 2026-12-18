@@ -25,7 +25,7 @@ export type OrdersProps117 = {
   ctx: Catalog117;
   photos: PrivatePhotos117;
   current: () => boolean;
-  mutate: <T>(work: (deps: CatalogDeps) => Promise<T>) => Promise<T | null>;
+  mutate: <T>(work: (deps: CatalogDeps, live?: () => boolean) => Promise<T>) => Promise<T | null>;
   home: () => void;
   initialId?: string;
   snapshot?: unknown;

@@ -252,7 +252,7 @@ export function useBooking117(props: ReviewProps117) {
     void (async () => {
       try {
         const result = await submitBook117(p, form, allowDuplicate);
-        if (!aliveRef.current || !propsRef.current.current()) return;
+        if (!aliveRef.current) return;
 
         if ('duplicate' in result) {
           setDuplicate(result.duplicate);
@@ -268,7 +268,7 @@ export function useBooking117(props: ReviewProps117) {
         setError(MESSAGES117.save);
       } finally {
         busyRef.current = false;
-        if (aliveRef.current && propsRef.current.current()) {
+        if (aliveRef.current) {
           setBusyState(false);
         }
       }
@@ -295,7 +295,7 @@ export function useBooking117(props: ReviewProps117) {
     void (async () => {
       try {
         const updated = await reverseBook117(p, order);
-        if (!aliveRef.current || !propsRef.current.current()) return;
+        if (!aliveRef.current) return;
 
         const currentSaved = savedRef.current;
         if (currentSaved === null || currentSaved.id !== order.id) return;
@@ -308,7 +308,7 @@ export function useBooking117(props: ReviewProps117) {
         setError(MESSAGES117.reverse);
       } finally {
         busyRef.current = false;
-        if (aliveRef.current && propsRef.current.current()) {
+        if (aliveRef.current) {
           setBusyState(false);
         }
       }

@@ -41,9 +41,17 @@ async function reload(props: OrdersProps117, id: string): Promise<Row> {
   return row;
 }
 
+async function reloadCommitted(props: OrdersProps117, id: string): Promise<Row> {
+  // The write is already queued: read the committed store even if the live view changed meanwhile.
+  const rows = await readAgenda117({ ...props, current: () => true });
+  const row = rows.find((item) => item.order.id === id);
+  if (!row) throw new Error('Este pedido ya no está disponible.');
+  return row;
+}
+
 export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: OrderAction117): Promise<AgendaItem117> {
   try {
-    const result = await props.mutate(async (deps) => {
+    const result = await props.mutate(async (deps, live) => {
       const base = props.port.deps;
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
       const fresh = await reload(props, shown.order.id);
@@ -52,6 +60,7 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
       if (!sameRow(shown, fresh)) throw new Error(CHANGED);
       const order = fresh.order;
       const beforeCommit = async () => {
+        if (live && !live()) throw new Error(CHANGED);
         const current = await reload(props, order.id);
         if (!sameDeps(deps, base)) throw new Error(CHANGED);
         if (!props.current()) throw new Error(CHANGED);
@@ -121,9 +130,12 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           break;
         }
       }
-      const next = await reload(props, order.id);
-      if (!sameDeps(deps, base)) throw new Error(CHANGED);
-      return next;
+      // The write is already queued: a reload that cannot follow the new view must not report a false failure.
+      try {
+        return await reloadCommitted(props, order.id);
+      } catch {
+        return shown;
+      }
     });
     if (!result) throw new Error(CHANGED);
     return result;
