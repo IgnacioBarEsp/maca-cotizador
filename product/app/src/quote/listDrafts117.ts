@@ -4,9 +4,11 @@ import { mxn117 } from '../ui/budgetPanel117';
 import { readPaired117 } from '../../../shared/src/domain/paired-quote117';
 import { reviewPair117 } from '../../../shared/src/domain/quote-options117';
 import { readSentFields117 } from '../../../shared/src/domain/sent-fields117';
+import { readQuotes } from './repository';
 
 export type DraftRow117 = {
   id: string;
+  clientId?: string;
   title: string;
   detail: string;
   when: string;
@@ -342,6 +344,9 @@ export async function listDrafts117(
     const today = localDate117(new Date()).day;
     const entries: DraftEntry117[] = [];
     const linkedQuoteIds = new Set<string>();
+    const clientNames = new Map<string, string>(
+      readQuotes(records.filter(r => r && r.entity === 'client')).clients.map(c => [c.id, c.name] as const),
+    );
 
     for (const record of records) {
       if (!record || record.deleted) continue;
@@ -363,7 +368,9 @@ export async function listDrafts117(
       if (!isRecord117(fields)) continue;
       if (typeof field117(fields, 'draft117') !== 'string') continue;
 
-      const basePrice = field117(fields, 'finalPriceCents');
+  const basePrice = field117(fields, 'finalPriceCents');
+  const clientIdValue = field117(fields, 'clientId');
+  const clientId = typeof clientIdValue === 'string' ? clientIdValue : undefined;
 
       const sent = field117(fields, 'status') === 'enviada';
       const owner = {
@@ -417,10 +424,13 @@ export async function listDrafts117(
 
       const priceText = mxn117(price);
       const title = `${job || name} · ${priceText}`;
-      const detail = job ? `Sin cliente · ${name}` : 'Sin cliente';
+      const clientLabel = clientId
+        ? clientNames.get(clientId) ?? 'Ficha no disponible'
+        : 'Sin cliente';
+      const detail = job ? `${clientLabel} · ${name}` : clientLabel;
       const search = buildSearch117(
         name,
-        optionNames,
+        clientId && clientNames.has(clientId) ? [...optionNames, clientLabel] : optionNames,
         job,
         channel,
         date,
@@ -430,6 +440,7 @@ export async function listDrafts117(
       entries.push({
         row: {
           id,
+          ...(clientId !== undefined ? { clientId } : {}),
           title,
           detail,
           when: date.when,

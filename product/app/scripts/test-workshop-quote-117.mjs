@@ -208,11 +208,52 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && name.includes('-client-');
+  let previousFontSize;
+  if (zoom) {
+    previousFontSize = await page.evaluate(async () => {
+      const previous = document.documentElement.style.fontSize;
+      document.documentElement.style.fontSize = '200%';
+      await document.fonts.ready;
+      const active = document.activeElement;
+      if (active && active.closest('.people117 dialog')) {
+        active.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+      return previous;
+    });
+  }
   await page.screenshot({
     path: join(captureDir, `workshop-quote-117-${name}.png`),
     fullPage: true,
     animations: 'disabled',
   });
+  if (zoom) {
+    try {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+      const offending = await page.evaluate(() => {
+        const hidden = (el) => {
+          const style = getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden') return true;
+          const rect = el.getBoundingClientRect();
+          return rect.width === 0 && rect.height === 0;
+        };
+        const offenders = [];
+        for (const el of document.querySelectorAll('.people117 :is(input,button,select,textarea)')) {
+          if (hidden(el)) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.left < -1 || rect.right > window.innerWidth + 1 || rect.height < 48) {
+            offenders.push(el.getAttribute('data-testid'));
+          }
+        }
+        return offenders;
+      });
+      assert.deepEqual(offending, []);
+    } finally {
+      await page.evaluate((value) => {
+        document.documentElement.style.fontSize = value;
+      }, previousFontSize);
+    }
+  }
 }
 
 async function seedStorage(page, entryFiles) {
@@ -372,7 +413,9 @@ function selectTargets(playwright) {
       key: 'webkit',
       launch: () => playwright.webkit.launch({ headless: true }),
       context: {
-        viewport: { width: 390, height: 844 },
+        viewport: process.env.MACA_CLIENT_ZOOM === '1'
+          ? { width: 360, height: 800 }
+          : { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
       },
@@ -510,6 +553,37 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'home-start').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
+    const clientsTest = process.env.MACA_CLIENT_TEST === '1';
+    if (clientsTest) {
+      await testId(page, 'tab-clients').click();
+      await testId(page, 'client-new').click();
+      await testId(page, 'client-name').fill('Persona sintética');
+      await testId(page, 'client-phone').fill('5512345678');
+      await testId(page, 'client-notes').fill('Nota privada 533');
+      await capture(page, captureDir, `${target.key}-client-form`);
+      await testId(page, 'client-save').click();
+      await testId(page, 'client-profile').waitFor({ state: 'visible' });
+      await testId(page, 'client-edit').click();
+      await testId(page, 'client-name').fill('Persona del ensayo');
+      await testId(page, 'client-save').click();
+      await testId(page, 'client-profile').filter({ hasText: 'Persona del ensayo' }).waitFor({ state: 'visible' });
+      assert.ok((await testId(page, 'client-profile').innerText()).includes('Persona del ensayo'), 'client profile should show edited name');
+      await testId(page, 'client-back').click();
+      await testId(page, 'client-new').click();
+      await testId(page, 'client-name').fill('Otra Persona');
+      await testId(page, 'client-phone').fill('5512345678');
+      assert.equal(await testId(page, 'client-save').isDisabled(), true, 'duplicate client phone should disable save');
+      await testId(page, 'client-form-close').click();
+      await testId(page, 'client-search').fill('Persona del');
+      const clientRows = page.locator('[data-testid="client-row"], [data-testid^="client-row-"]');
+      await clientRows.first().waitFor({ state: 'visible' });
+      assert.equal(await clientRows.count(), 1, 'client search should show one matching client');
+      await capture(page, captureDir, `${target.key}-client-list`);
+      await testId(page, 'client-search').fill('5512345678');
+      await clientRows.first().waitFor({ state: 'visible' });
+      assert.equal(await clientRows.count(), 1, 'exact phone client search should show one matching client');
+      await testId(page, 'tab-home').click();
+    }
     await testId(page, 'home-start').click();
     await testId(page, 'editor-body').waitFor({ state: 'visible' });
 
@@ -519,6 +593,28 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     }
     await testId(page, 'editor-job').waitFor({ state: 'visible' });
     await testId(page, 'editor-job').fill(QUOTE_JOB);
+
+    if (clientsTest) {
+      await testId(page, 'editor-client').click();
+      const pickerRows = page.locator('[data-testid="client-row"], [data-testid^="client-row-"]').filter({ hasText: 'Persona del ensayo' });
+      await pickerRows.first().waitFor({ state: 'visible' });
+      await pickerRows.first().click();
+      await testId(page, 'editor-client-panel').waitFor({ state: 'visible' });
+      assert.ok((await testId(page, 'editor-client-panel').innerText()).includes('Persona del ensayo'), 'editor client panel should show edited client');
+      await testId(page, 'editor-client').click();
+      await testId(page, 'client-picker-close').click();
+      assert.ok((await testId(page, 'editor-client-panel').innerText()).includes('Persona del ensayo'), 'cancelled client picker should keep edited client');
+      assert.ok((await testId(page, 'editor-channel').innerText()).includes('WhatsApp'), 'editor channel should contain WhatsApp');
+      await testId(page, 'editor-history').click();
+      await testId(page, 'client-profile').filter({ hasText: 'Persona del ensayo' }).waitFor({ state: 'visible' });
+      await testId(page, 'client-back').click();
+      await testId(page, 'editor-client').click();
+      await testId(page, 'client-clear').click();
+      assert.ok(!(await testId(page, 'editor-client-panel').innerText()).includes('Persona del ensayo'), 'cleared client should no longer show in editor client panel');
+       await testId(page, 'editor-client').click(); await testId(page, 'client-new').click(); await testId(page, 'client-name').fill('Otra ficha'); await testId(page, 'client-channel').selectOption('telefono'); await testId(page, 'client-save').click(); await testId(page, 'editor-client-panel').filter({ hasText: 'Otra ficha' }).waitFor({ state: 'visible' }); assert.ok((await testId(page, 'editor-channel').innerText()).includes('Teléfono'), 'editor channel should show Teléfono'); await testId(page, 'editor-client').click();
+      await pickerRows.first().click();
+      await testId(page, 'editor-client-panel').filter({ hasText: 'Persona del ensayo' }).waitFor({ state: 'visible' });
+    }
 
     await addMaterial(page);
 
@@ -695,6 +791,13 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await draftRow.waitFor({ state: 'visible' });
     await draftRow.click();
     await testId(page, 'editor-body').waitFor({ state: 'visible' });
+
+    if (clientsTest) {
+      if (await testId(page, 'editor-client').count() === 0) {
+        await testId(page, 'editor-job-toggle').click();
+      }
+      await testId(page, 'editor-client-panel').filter({ hasText: 'Persona del ensayo' }).waitFor({ state: 'visible' });
+    }
 
     await testId(page, 'editor-option-0').waitFor({ state: 'visible' });
     await testId(page, 'editor-option-1').waitFor({ state: 'visible' });
@@ -1075,12 +1178,48 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       assert.ok(!paperText.includes('Calle Prueba 123'), 'order receipt should not show the private address');
       await capture(page, captureDir, `${target.key}-order-receipt`);
       await testId(page, 'receipt-close').click();
+      if (clientsTest) {
+        assert.ok(!paperText.includes('Persona del ensayo'), 'order receipt should not show the edited client');
+        assert.ok(!paperText.includes('Nota privada 533'), 'order receipt should not show the client note');
+        await testId(page, 'tab-clients').click();
+        const completedClientRows = page.locator('[data-testid="client-row"], [data-testid^="client-row-"]').filter({ hasText: 'Persona del ensayo' });
+        await completedClientRows.first().waitFor({ state: 'visible' });
+        await completedClientRows.first().click();
+        await testId(page, 'client-profile').waitFor({ state: 'visible' });
+        const clientProfileText = (await testId(page, 'client-profile').innerText()).replace(/\s+/g, ' ');
+        assert.ok(clientProfileText.includes(folioNumber), 'client profile should show the order folio');
+        assert.ok(clientProfileText.includes('Persona del ensayo'), 'client profile should show the edited client');
+        assert.ok(!clientProfileText.includes('Todavía no hay cotizaciones.'), 'client profile should show quote history');
+        await testId(page, 'client-profile').filter({ hasText: 'Cotizaciones · 1' }).waitFor({ state: 'visible' });
+        await capture(page, captureDir, `${target.key}-client-profile`);
+      }
       await testId(page, 'tab-home').click();
       await testId(page, 'home-start').waitFor({ state: 'visible' });
       await clickQuotes(page);
       await quoteRow.first().waitFor({ state: 'visible' });
       assert.equal(await quoteRow.count(), 1, 'completed order should not duplicate quote rows');
       assert.match(await quoteRow.first().innerText(), /Con pedido/);
+      if (clientsTest) {
+        assert.ok((await quoteRow.first().innerText()).includes('Persona del ensayo'), 'quote row should include Persona del ensayo');
+        assert.ok(!(await quoteRow.first().innerText()).includes('Sin cliente'), 'quote row should exclude Sin cliente');
+        await testId(page, 'tab-clients').click();
+        await testId(page, 'client-row').filter({ hasText: 'Persona del ensayo' }).first().click();
+        await testId(page, 'client-contact').click();
+        const contactDialog = page.getByRole('dialog');
+        await contactDialog.waitFor({ state: 'visible' });
+        assert.ok((await contactDialog.innerText()).includes('Prueba de contacto'), 'contact dialog should show contact test text');
+        await contactDialog.getByRole('button', { name: 'Llamada', exact: true }).click();
+        await page.getByRole('status').filter({ hasText: 'Llamada simulada' }).waitFor({ state: 'visible' });
+        await contactDialog.waitFor({ state: 'hidden' });
+        await testId(page, 'client-start').click();
+        await testId(page, 'client-blank').click();
+        await testId(page, 'editor-body').waitFor({ state: 'visible' });
+        if (await testId(page, 'editor-client').count() === 0) {
+          await testId(page, 'editor-job-toggle').click();
+        }
+        await testId(page, 'editor-client-panel').waitFor({ state: 'visible' });
+        assert.ok((await testId(page, 'editor-client-panel').innerText()).includes('Persona del ensayo'), 'editor client panel should show Persona del ensayo');
+      }
       assert.equal(pageErrors.length, 0, 'page errors occurred');
       assert.equal(consoleErrors.length, 0, 'console errors occurred');
       return;

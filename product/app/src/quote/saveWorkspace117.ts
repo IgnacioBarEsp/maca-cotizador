@@ -89,7 +89,7 @@ export async function saveWorkspace117(
     if (!transition117(previous, binding.pair, details)) return null;
     const wrapped: Port117 = { ...port, current: (ctx) => port.current(ctx) && current() === shown };
     if (!wrapped.current(shown.ctx)) return null;
-    const stored = await saveEditor117(wrapped, shown.ctx, binding, scope, entry, base, details);
+    const stored = await saveEditor117(wrapped, shown.ctx, binding, scope, entry, base, details, shown.clientId);
     if (stored === null) return null;
     if (token !== undefined) lineage117Base.delete(token);
     if (!port.current(shown.ctx) || current() !== shown) return null;
@@ -128,6 +128,7 @@ export async function reopenWorkspace117(
     const state: Workspace117Lineage = {
       ctx, page: 'editor', binding: stored.state, entry, dialog: null, undo: null,
       job: details?.job ?? '', channel: details?.channel ?? 'Instagram', names, withdrawn: null,
+      clientId: typeof stored.base.clientId === 'string' ? stored.base.clientId : null,
       [lineage117]: issueLineage117(stored.base),
     };
     return { state, base: stored.base, status: 'local' };

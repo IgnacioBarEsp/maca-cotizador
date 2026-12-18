@@ -20,7 +20,7 @@ import { TopBar } from './system/TopBar';
 import { spacing } from './system/tokens';
 
 const CHANNEL_NAMES: Record<ClientChannel, string> = {
-  whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro',
+  whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro', telefono: 'Teléfono',
 };
 const CHANGED: Record<keyof ClientInput, string> = { name: 'el nombre', phone: 'el teléfono', channel: 'por dónde te contacta', notes: 'la nota' };
 

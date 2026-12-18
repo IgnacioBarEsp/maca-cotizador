@@ -65,7 +65,7 @@ export function agreedOrder117(fields: Fields, owner: Origin117): AgreedOrder117
   const snapshot: Fields = {
     description: name,
     lines: JSON.stringify(strippedLines),
-    clientId: null,
+    clientId: typeof fields.clientId === 'string' ? fields.clientId : null,
     modelId: part.model,
     variantId: part.size,
     imageKeys: JSON.stringify(photoKey ? [photoKey] : []),

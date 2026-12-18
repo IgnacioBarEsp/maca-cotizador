@@ -61,9 +61,24 @@ export async function writeReview117(port:Port117,ctx:Catalog117,proposal:string
   return stamped117(fields,op.opId);
  }catch{return null;}
 }
-export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117,expected:Scope117,entry:Header117['entry'],base:Fields|null,details?:Details117):Promise<Stored117|null>{
+export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117,expected:Scope117,entry:Header117['entry'],base:Fields|null,details?:Details117,clientId?:string|null):Promise<Stored117|null>{
  try{
-  const deps=port.deps;
+   const deps=port.deps;
+   const hasBaseClient=base!==null&&Object.prototype.hasOwnProperty.call(base,'clientId');
+   const baseClient=hasBaseClient&&base!==null?base['clientId']:undefined;
+   const effectiveClient:string|null|undefined=clientId!==undefined?clientId:(hasBaseClient?(typeof baseClient==='string'||baseClient===null?baseClient:undefined):undefined);
+   const applyClient117=(fields:Fields)=>{
+    if(clientId===null){if(hasBaseClient)fields['clientId']=null;return;}
+    if(typeof effectiveClient==='string'){fields['clientId']=effectiveClient;return;}
+     if(clientId===undefined&&hasBaseClient&&base!==null&&effectiveClient!==undefined)fields['clientId']=effectiveClient;
+   };
+   const assertClient117=async()=>{
+    if(!port.current(ctx))throw new Error('stale');
+    if(typeof effectiveClient==='string'){
+     const row=await deps.store.getRecord('client',effectiveClient);
+     if(!row||row.deleted||validateRecord('client',row.fields)!==null||row.fields.mergedInto!=null||row.fields.anonymizedAt!=null||!port.current(ctx))throw new Error('stale');
+    }
+   };
   const author=deps.author;
   if(!authorOk(author)||!isEntry(entry))return null;
   const workshop=ctx.data.workshop;
@@ -77,12 +92,13 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   const createdAt=deps.now();
   const fields=pairedFields117(state.pair,expected,{createdBy:author,createdAt,entry,useSeasonPrices:ctx.data.season},details);
   if(fields===null)return null;
+  applyClient117(fields);
   const owner={workshop:ctx.data.workshop,proposal:expected.proposal,session:ctx.data.sessionKey};
   const saved=readPaired117(fields,owner);
   if(saved===null)return null;
   const next=sanitizedState117(saved,ctx);
   if(!transition117(null,next.pair,saved.details))return null;
-  const op=await deps.engine.create('quote',proposal,fields,async()=>{if(!port.current(ctx))throw new Error('stale');},()=>{if(!port.current(ctx))throw new Error('stale');},port.staged);
+    const op=await deps.engine.create('quote',proposal,fields,assertClient117,()=>{if(!port.current(ctx))throw new Error('stale');},port.staged);
   if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }
@@ -100,7 +116,9 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   if(typeof oldSeason!=='boolean'||oldSeason!==ctx.data.season)return null;
   if(typeof createdBy!=='string'||!authorOk(createdBy)||typeof createdAt!=='string'||createdAt.trim()==='')return null;
  const fields=pairedFields117(state.pair,expected,{createdBy,createdAt,entry:oldEntry,useSeasonPrices:oldSeason},details);
- if(fields===null)return null;if(Object.prototype.hasOwnProperty.call(expectedBase,'imageKeys')&&!Object.prototype.hasOwnProperty.call(fields,'imageKeys')){fields['imageKeys']='[]';fields['imageNotes']='{}';}
+ if(fields===null)return null;
+ applyClient117(fields);
+ if(Object.prototype.hasOwnProperty.call(expectedBase,'imageKeys')&&!Object.prototype.hasOwnProperty.call(fields,'imageKeys')){fields['imageKeys']='[]';fields['imageNotes']='{}';}
  if(Object.prototype.hasOwnProperty.call(expectedBase,'answer117')&&!Object.prototype.hasOwnProperty.call(fields,'answer117'))fields['answer117']=null;
  if(Object.prototype.hasOwnProperty.call(expectedBase,'sent117')&&!Object.prototype.hasOwnProperty.call(fields,'sent117'))fields['sent117']=null;
  if(Object.prototype.hasOwnProperty.call(expectedBase,'sentAt')&&!Object.prototype.hasOwnProperty.call(fields,'sentAt'))fields['sentAt']=null;
@@ -115,7 +133,7 @@ const op=await deps.engine.update('quote',proposal,fields,(existing,pending)=>{
  if(expected===null||!port.current(ctx)||existing.id!==proposal||existing.deleted||!sameFields(existing.fields,expectedBase))throw new Error('stale');
  if('pending' in expected){if(expected.pending!==(pending??existing.lastOpId))throw new Error('stale');}
  else if(pending!==null||existing.revision!==expected.revision||existing.lastOpId!==expected.lastOpId)throw new Error('stale');
-},port.staged);
+},port.staged,assertClient117);
  if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }catch{return null;}

@@ -12,6 +12,11 @@ import { QuoteDesk117 } from '../ui/QuoteDesk117';
 import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
+import { Clients117 } from '../ui/Clients117';
+import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
+import type { ClientPort117 } from '../quote/clientTypes117';
+import { saveClient } from '../quote/repository';
+import { listDrafts117 } from '../quote/listDrafts117';
 
 type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
@@ -19,11 +24,25 @@ type AgendaState117 = {
   initialId?: string;
 };
 
+type ClientsState117 = {
+  session: NonNullable<SessionApi['session']>;
+  workshop: string;
+};
+
+type PresetState117 = {
+  session: NonNullable<SessionApi['session']>;
+  workshop: string;
+  id: string;
+  model?: { id: string; sizeId: string | null };
+};
+
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<boolean>(false);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
+  const [clients, setClients] = useState<ClientsState117 | null>(null);
+  const [preset, setPreset] = useState<PresetState117 | null>(null);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
@@ -53,8 +72,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   useEffect(() => {
     setAgenda(null);
+    setClients(null);
+    setPreset(null);
   }, [api.session, session?.dataScope, api.phase]);
 
+  useEffect(() => {
+    if (editing) setPreset(null);
+  }, [editing]);
   if (ctx === undefined) return <Loading label="Cargando catálogo…" />;
   if (ctx === null) return (
     <View style={{ flex: 1, backgroundColor: '#FFF9EF', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -78,11 +102,21 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const home = (): void => {
     setAgenda(null);
+    setClients(null);
   };
 
   const openAgenda = (id?: string): void => {
     setEditing(false);
+    setPreset(null);
+    setClients(null);
     setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id });
+  };
+
+  const openClients = (): void => {
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients({ session, workshop });
   };
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
@@ -105,6 +139,26 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     }
   };
 
+  const directoryClients = api.quoteData?.clients ?? [];
+  const people: ClientPort117 | null = session ? {
+    clients: directoryClients,
+    models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
+      if (c.review || c.minimumCents === null) return [];
+      const bouquet = ctx.data.bouquets.find(b => b.id === c.id);
+      if (bouquet === undefined) return [];
+      return [{ id: bouquet.id, sizeId: c.sizeId ?? null, name: bouquet.name, price: c.minimumCents }];
+    }),
+    quotes: api.quoteData?.quotes ?? [],
+    paired: () => listDrafts117(port, ctx),
+    orders: api.orderData?.orders ?? [],
+    current: isCurrent,
+    save: async (id, input, base) => {
+      const result = await mutateOrders(deps => saveClient(deps, id, input, base));
+      if (result === null || !isCurrent()) throw new Error('No se pudo guardar el cliente.');
+      return result;
+    },
+  } : null;
+
   const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const receivers = account === null
@@ -118,6 +172,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       ]));
 
   const agendaOn = agenda !== null && agenda.session === session && agenda.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale && photos !== undefined;
+
+  const clientsOn = clients !== null && clients.session === session && clients.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale && photos !== undefined;
+
+  const presetClient = preset !== null && preset.session === session && preset.workshop === workshop && isCurrent() && directoryClients.some(c => c.id === preset.id) ? preset.id : undefined;
 
   const ordersProps: OrdersProps117 | null = agendaOn && agenda && photos ? {
     port,
@@ -134,12 +192,43 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   return (
     <View style={{ flex: 1 }}>
-      {ordersProps !== null && agenda !== null ? (
+      {clientsOn && clients !== null && people !== null ? (
+        <WorkshopFrame117
+          current="clients"
+          onOpen={target => {
+            if (target === 'home') home();
+            else if (target === 'agenda') openAgenda();
+            else if (target === 'clients') setClients({ session, workshop });
+            else setNotice(true);
+          }}
+          night={false}
+          reducedMotion={true}
+          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          alerts={0}
+          late={0}
+        >
+          <Clients117
+            key={ctx.key}
+            people={people}
+            cancel={home}
+            start={(id, model) => {
+              if (!isCurrent() || !directoryClients.some(c => c.id === id)) {
+                setNotice(true);
+                return;
+              }
+              setPreset({ session, workshop, id, ...(model !== undefined ? { model } : {}) });
+              home();
+            }}
+            order={openAgenda}
+          />
+        </WorkshopFrame117>
+      ) : ordersProps !== null && agenda !== null ? (
         <WorkshopFrame117
           current="agenda"
           onOpen={target => {
             if (target === 'home') home();
-            else if (target === 'agenda') setAgenda({ session, workshop });
+            else if (target === 'agenda') openAgenda();
+            else if (target === 'clients') openClients();
             else setNotice(true);
           }}
           night={false}
@@ -153,7 +242,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       ) : (
         <QuoteDesk117
           port={port} ctx={ctx} photos={photos}
-          {...(Platform.OS === 'web' ? { reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda) } : {})}
+          {...(Platform.OS === 'web' ? {
+            reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda),
+            ...(people !== null ? { people } : {}),
+            ...(presetClient !== undefined ? { presetClient } : {}),
+            ...(presetClient !== undefined && preset?.model !== undefined ? { presetModel: preset.model } : {}),
+          } : {})}
           commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
           locked={api.phase !== 'lista'} night={false} reducedMotion={true}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
@@ -162,11 +256,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           nextId={Crypto.randomUUID} onSuspend={() => {}}
           onEditing117={setEditing}
           onHandoff={h => {
-            if (h.input.kind === 'navigation' && h.input.target === 'agenda') {
-              openAgenda();
+            if (h.input.kind === 'navigation') {
+              if (h.input.target === 'agenda') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openAgenda();
+              } else if (h.input.target === 'clients') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openClients();
+              } else setNotice(true);
             } else if (h.input.kind === 'home') {
-              if (h.input.action.kind === 'agenda') openAgenda();
-              else if (h.input.action.kind === 'sync' && session.linkedCode) {
+              if (h.input.action.kind === 'agenda') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openAgenda();
+              } else if (h.input.action.kind === 'sync' && session.linkedCode) {
                 void (async () => { try { await api.sync(); } catch {} })();
               } else setNotice(true);
             } else setNotice(true);

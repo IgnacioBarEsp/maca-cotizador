@@ -184,6 +184,12 @@ Al cambiar de ramo se anuncia el importe nuevo. El HTML decía que se conservar�
 - Privacidad. En la fila de Agenda se conserva la zona. El domicilio completo se consulta en la ficha. En el comprobante se usa «Arreglo» para evitar compartir nombres o notas internas del encargo.
 - La versión web atribuye el cobro posterior a la cuenta activa. El registro conserva la fecha efectiva y la hora de captura. No simular otra cuenta ni una hora histórica que el contrato no almacena.
 
+### #533 · Clientes
+
+- Se conservan Facebook, Plataforma y Otro si la ficha antigua ya usaba ese canal. Al dar de alta se ofrecen los cuatro canales de v1.17. Teléfono se guarda como un canal propio.
+- Contactar reproduce el diálogo de simulación del HTML. Queda fuera abrir WhatsApp con el teléfono de la ficha, llamar o enviar datos a otra aplicación.
+- Retrato, Club, unión de fichas y recuperación de la papelera siguen pendientes de su recorrido propio. Se conserva el historial por identificador, incluso con nombres repetidos.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

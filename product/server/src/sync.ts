@@ -82,6 +82,7 @@ const RETRY = Symbol('retry');
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
+const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
@@ -279,10 +280,16 @@ async function planOperation(
   const insertRecord = (fields: Fields, dependency?: { entity: EntityName; id: string; revision?: number }) => {
     const received = receivedInstants(op.entity, null, fields, null, nowIso);
     const clientId = op.entity === 'quote' ? fields.clientId : null;
+    const activeClient117 = op.entity === 'quote' && fields.draft117 != null && typeof clientId === 'string';
+    const dependencyCondition = 'EXISTS (SELECT 1 FROM records WHERE entity = ? AND id = ? AND deleted_at IS NULL AND (? IS NULL OR revision = ?))';
+    const activeClientClause = activeClient117 ? ` AND ${CLIENT_ACTIVE_117}` : '';
     const value = dependency
-      ? 'CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = ? AND id = ? AND deleted_at IS NULL AND (? IS NULL OR revision = ?)) THEN ? END'
-      : typeof clientId === 'string' ? `CASE WHEN ${CLIENT_NOT_DELETED} THEN ? END` : '?';
-    const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null]
+      ? `CASE WHEN ${dependencyCondition}${activeClientClause} THEN ? END`
+      : typeof clientId === 'string' ? `CASE WHEN ${activeClient117 ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED} THEN ? END` : '?';
+    const parameters = dependency
+      ? activeClient117
+        ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null, clientId]
+        : [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null]
       : typeof clientId === 'string' ? [clientId] : [];
     // A missing prerequisite inserts NULL into the NOT NULL fields column, aborting the entire batch.
     return env.DB.prepare(
@@ -310,6 +317,10 @@ async function planOperation(
           if (typeof workshop !== 'string') return invalid(op, 'bad_fields:draft117:datos', null);
           const decoded = readPaired117(op.fields, { workshop, proposal: op.entityId, session: 'server' });
           if (decoded == null || !transition117(null, decoded, decoded.details)) return invalid(op, 'bad_fields:draft117:datos', null);
+        }
+        if (op.fields.draft117 != null && typeof op.fields.clientId === 'string') {
+          const liveProblem = await liveClientProblem(env, op.fields.clientId);
+          if (liveProblem) return invalid(op, liveProblem, null);
         }
         const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
@@ -403,6 +414,18 @@ async function planOperation(
           ) {
             return invalid(op, 'bad_fields:draft117:datos', current);
           }
+          const clientChanged = merged.clientId !== before.clientId;
+          if (clientChanged && (before.sent117 != null || merged.sent117 != null)) {
+            return invalid(op, 'bad_fields:sent117:datos', current);
+          }
+          if (
+            mergedDraft117 != null
+            && typeof merged.clientId === 'string'
+            && (beforeDraft117 == null || clientChanged)
+          ) {
+            const liveProblem = await liveClientProblem(env, merged.clientId);
+            if (liveProblem) return invalid(op, liveProblem, current);
+          }
           if (before.sent117 != null || merged.sent117 != null) {
             const linkedOrder = await env.DB.prepare('SELECT 1 AS ok FROM order_quote WHERE quote_id = ?').bind(op.entityId).first();
             if (linkedOrder) return invalid(op, 'bad_fields:sent117:datos', current);
@@ -483,6 +506,7 @@ async function planOperation(
             || decodedFields117 == null
             || !Object.hasOwn(op.fields, 'draft117')
             || (Object.hasOwn(before, 'imageKeys') && (!Object.hasOwn(op.fields, 'imageKeys') || !Object.hasOwn(op.fields, 'imageNotes')))
+            || (typeof before.clientId === 'string' && !Object.hasOwn(op.fields, 'clientId'))
             || (decodedBefore117.details !== undefined && (decodedMerged117.details === undefined || decodedFields117.details === undefined))
             || !transition117(decodedBefore117, decodedMerged117, decodedMerged117.details)
           ) {
@@ -511,7 +535,7 @@ async function planOperation(
           applied,
           env.DB.prepare(
             `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
-             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
+             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
           ).bind(
             JSON.stringify(merged),
             // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
@@ -1058,7 +1082,20 @@ async function readRow(env: Env, entity: EntityName, id: string): Promise<Record
     .bind(entity, id)
     .first<RecordRow>();
 }
-
+async function liveClientProblem(env: Env, clientId: string): Promise<string | null> {
+  const client = await readRow(env, 'client', clientId);
+  if (!client || client.deleted_at) return 'bad_fields:clientId:borrada';
+  let fields: Fields;
+  try {
+    fields = JSON.parse(client.fields) as Fields;
+  } catch {
+    return 'bad_fields:clientId:borrada';
+  }
+  if (typeof fields !== 'object' || fields === null || Array.isArray(fields) || validateRecord('client', fields) !== null || fields.mergedInto != null || fields.anonymizedAt != null) {
+    return 'bad_fields:clientId:borrada';
+  }
+  return null;
+}
 /**
  * A quote never points at a client the account erased (sync-perdidas, m5). A client the server never saw is not checked:
  * older phones and the tests send quotes for clients that live only on the phone.

@@ -13,7 +13,7 @@ export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 export const QUOTE_ENTRIES = ['modelo', 'cero', 'presupuesto', 'mostrador'] as const;
 export type QuoteEntry = (typeof QUOTE_ENTRIES)[number];
 
-export const CLIENT_CHANNELS = ['whatsapp', 'instagram', 'facebook', 'visita', 'plataforma', 'otro'] as const;
+export const CLIENT_CHANNELS = ['whatsapp', 'instagram', 'facebook', 'visita', 'plataforma', 'otro', 'telefono'] as const;
 export type ClientChannel = (typeof CLIENT_CHANNELS)[number];
 
 /** Quick reasons for the final price (10-data-model §4.5); «Otro» takes free text. */

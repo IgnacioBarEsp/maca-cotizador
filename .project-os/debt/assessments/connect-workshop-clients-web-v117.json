@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-clients-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "El directorio usa las fichas del taller y los lectores de cotizaciones vigentes. Se conserva la información de los canales anteriores y la referencia opcional al cliente. Sin dependencias nuevas."
+}
