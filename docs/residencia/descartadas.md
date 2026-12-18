@@ -222,6 +222,8 @@ Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos 
 
 La pantalla «Arreglo sorpresa» de la web dice «El regalo queda guardado en el taller» en vez de «El regalo se guarda en este teléfono» de v1.17, porque el canje pasa a guardarse en el servidor y el texto original deja de ser cierto. La web usa «sellos», como v1.17 («Canje · 8 sellos»), y la app nativa conserva «d'tallitos»; falta elegir una sola palabra. El orquestador aprobó las dos diferencias el 18 de diciembre de 2026.
 
+El día para recoger el regalo sigue `giftDate()` de v1.17: empieza dos días después de hoy y salta el domingo, los días sin envío y los días dentro de una temporada alta de #547. Una fecha anual por sí sola no bloquea nada. La web salta además los días de descanso del taller (días de la semana sin turno de entrega), que v1.17 no tiene: generalizan su domingo para un taller que no entrega otro día y evitan ofrecer un día en que nadie atiende. Sin `dates117` legible, las tres semanas de #199 hacen de temporadas altas. El orquestador aprobó esta diferencia el 18 de diciembre de 2026.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

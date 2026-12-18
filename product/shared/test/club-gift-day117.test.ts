@@ -111,8 +111,8 @@ describe('giftCalendar117', () => {
     expect(calendar.highDemand).toContainEqual({ name: 'Día de las Madres', from: '2027-05-04', to: '2027-05-10' });
   });
 
-  it('takes the strong dates of #547 in their place', () => {
-    const calendar = giftCalendar117({}, MONDAY, [{ name: 'Navidad', date: '2026-12-25' }]);
+  it('takes the high seasons given in their place', () => {
+    const calendar = giftCalendar117({}, MONDAY, [{ name: 'Navidad', from: '2026-12-19', to: '2026-12-25' }]);
     expect(calendar.highDemand).toEqual([{ name: 'Navidad', from: '2026-12-19', to: '2026-12-25' }]);
     expect(giftDayVerdict('2026-12-21', MONDAY, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Navidad' });
     expect(giftDayVerdict('2027-02-10', MONDAY, calendar)).toEqual({ ok: true });
@@ -143,7 +143,7 @@ describe('giftDays and notices', () => {
   });
 });
 
-/** A synthetic `dates117` (#547): San Valentín off, a high season, an own date on 20 August and one on 29 February. */
+/** A synthetic `dates117` (#547): San Valentín off but inside a high season, an own date with no season, two seasons. */
 function synthetic547(): Dates547 {
   const dates = defaultDates547();
   return {
@@ -151,51 +151,56 @@ function synthetic547(): Dates547 {
     annual: [
       ...dates.annual.map((entry) => (entry.id === 'valentin' ? { ...entry, on: false } : entry)),
       { id: 'aniversario-ficticio', name: 'Aniversario ficticio', m: 8, d: 20, lead: 7, on: true, custom: true },
-      { id: 'bisiesto-ficticio', name: 'Fecha ficticia bisiesta', m: 2, d: 29, lead: 7, on: true, custom: true },
     ],
-    peaks: [{ id: 'temporada-ficticia', name: 'Temporada ficticia', from: '2027-01-11', to: '2027-01-15' }],
+    peaks: [
+      { id: 'temporada-ficticia', name: 'Temporada ficticia', from: '2027-01-11', to: '2027-01-15' },
+      { id: 'san-valentin-ficticio', name: 'Temporada de San Valentín', from: '2027-02-08', to: '2027-02-14' },
+    ],
   };
 }
 
-describe('giftDate with the calendar of #547 (dates117)', () => {
+describe('giftDate of v1.17 with the calendar of #547 (dates117)', () => {
   const TODAY_547 = '2027-01-01';
   const setting = { noDeliveryWeekdays: '[0]', noDeliveryDates: '["2027-01-16"]', dates117: encodeDates547(synthetic547()) };
   const calendar = giftCalendar117(setting, TODAY_547);
 
-  it('reads dates117 from the setting', () => {
+  it('reads dates117 from the setting and keeps only its high seasons', () => {
     expect(calendar.source).toBe('547');
     expect(calendar.noDeliveryDates).toEqual(['2027-01-16']);
+    expect(calendar.highDemand).toEqual(highDemandOf547(synthetic547()));
+    expect(calendar.highDemand.map(({ name }) => name)).toEqual(['Temporada ficticia', 'Temporada de San Valentín']);
   });
 
-  it('blocks a high season from its first to its last day', () => {
+  it('blocks a high season from its first to its last day, both included', () => {
     expect(giftDayVerdict('2027-01-11', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Temporada ficticia' });
     expect(giftDayVerdict('2027-01-15', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Temporada ficticia' });
     expect(giftDayVerdict('2027-01-16', TODAY_547, calendar)).toEqual({ ok: false, reason: 'sin_envio' });
     expect(firstGiftDay('2027-01-08', calendar)).toBe('2027-01-18');
   });
 
-  it('blocks the week before each strong date that is on, own dates included', () => {
-    expect(giftDayVerdict('2027-08-16', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Aniversario ficticio' });
-    expect(giftDayVerdict('2027-08-21', TODAY_547, calendar)).toEqual({ ok: true });
-    expect(giftDayVerdict('2027-12-20', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Navidad' });
-    expect(giftDayVerdict('2027-05-04', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Día de las Madres' });
+  it('San Valentín switched off still blocks its range when it is a high season', () => {
+    expect(giftDayVerdict('2027-02-10', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Temporada de San Valentín' });
+    expect(giftDayVerdict('2027-02-15', TODAY_547, calendar)).toEqual({ ok: true });
   });
 
-  it('a strong date that is off blocks nothing', () => {
-    expect(giftDayVerdict('2027-02-10', TODAY_547, calendar)).toEqual({ ok: true });
+  it('an annual strong date with no high season blocks nothing', () => {
+    expect(giftDayVerdict('2027-08-16', TODAY_547, calendar)).toEqual({ ok: true });
+    expect(giftDayVerdict('2027-08-20', TODAY_547, calendar)).toEqual({ ok: true });
+    expect(giftDayVerdict('2027-12-20', TODAY_547, calendar)).toEqual({ ok: true });
+    expect(giftDayVerdict('2027-05-04', TODAY_547, calendar)).toEqual({ ok: true });
   });
 
-  it('29 February falls on the 28th in a year without it', () => {
-    expect(highDemandOf547(synthetic547(), TODAY_547)).toContainEqual({ name: 'Fecha ficticia bisiesta', from: '2027-02-22', to: '2027-02-28' });
-    expect(highDemandOf547(synthetic547(), TODAY_547)).toContainEqual({ name: 'Fecha ficticia bisiesta', from: '2028-02-23', to: '2028-02-29' });
-    expect(giftDayVerdict('2027-02-23', TODAY_547, calendar)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'Fecha ficticia bisiesta' });
+  it('the reminders switch changes nothing', () => {
+    const on = giftCalendar117({ ...setting, dates117: encodeDates547({ ...synthetic547(), enabled: true }) }, TODAY_547);
+    expect(on.highDemand).toEqual(calendar.highDemand);
   });
 
-  it('falls back to the three weeks of #199 only without a readable dates117', () => {
+  it('falls back to the three weeks of #199, as high seasons, only without a readable dates117', () => {
     for (const fields of [{}, { dates117: null }, { dates117: '{"enabled":true}' }, { dates117: 'no es json' }]) {
       const fallback = giftCalendar117(fields, TODAY_547);
       expect(fallback.source).toBe('199');
       expect(giftDayVerdict('2027-02-10', TODAY_547, fallback)).toEqual({ ok: false, reason: 'alta_demanda', demand: 'San Valentín' });
+      expect(giftDayVerdict('2027-12-20', TODAY_547, fallback)).toEqual({ ok: true });
     }
   });
 });

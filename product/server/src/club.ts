@@ -9,7 +9,7 @@
 import { localDate } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import type { ClubOrder, ClubRedemption } from '../../shared/src/domain/club-florece';
-import { giftCalendar117, type GiftCalendar117, type StrongDate117 } from '../../shared/src/domain/club-gift-day117';
+import { giftCalendar117, type GiftCalendar117, type HighDemandWindow } from '../../shared/src/domain/club-gift-day117';
 import type { ClubGroup117, StoredClubPayment, StoredClubRedemption } from '../../shared/src/domain/club-redemption117';
 import type { OrderState } from '../../shared/src/domain/order';
 import { ORDER_STATES } from '../../shared/src/domain/order';
@@ -136,10 +136,10 @@ export async function readClubGroup(db: D1Database, clientId: string): Promise<C
 }
 
 /** The shop's calendar for the pickup day, from the stored setting; `today` is the server's, in the shop's zone. */
-export async function readGiftCalendar(db: D1Database, now: number, strongDates?: readonly StrongDate117[]): Promise<{ today: string; calendar: GiftCalendar117 }> {
+export async function readGiftCalendar(db: D1Database, now: number, highSeasons?: readonly HighDemandWindow[]): Promise<{ today: string; calendar: GiftCalendar117 }> {
   const today = localDate(new Date(now));
   const row = await db.prepare("SELECT fields FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL")
     .bind(SETTING_ID).first<{ fields: string }>();
   const setting = (row && parse(row.fields)) ?? {};
-  return { today, calendar: strongDates ? giftCalendar117(setting, today, strongDates) : giftCalendar117(setting, today) };
+  return { today, calendar: highSeasons ? giftCalendar117(setting, today, highSeasons) : giftCalendar117(setting, today) };
 }

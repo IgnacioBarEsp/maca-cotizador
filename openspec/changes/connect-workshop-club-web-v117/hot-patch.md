@@ -155,6 +155,4 @@ La cancelación pasa además por `validateOrderChange` como cualquier cancelaci�
 
 ## Calendario de #547
 
-#547 ya está en main. `giftCalendar117(setting, today)` lee `dates117` del registro `setting` con `readDates547`: bloquea cada temporada alta (`peaks`) de su primer a su último día y la semana de siete días que termina en cada fecha fuerte encendida (`annual` con `on`, también las propias de la florista). Los días sin envío siguen en `noDeliveryDates` y los descansos en `noDeliveryWeekdays`. Las tres semanas de #199 quedan solo como respaldo cuando el registro no tiene un `dates117` legible. `readGiftCalendar` del Worker lee el mismo registro, así que el servidor repite la regla sin otro parche.
-
-`dates117.enabled` es el interruptor de avisos de la campana y no cambia qué días se bloquean.
+#547 ya está en main. `giftCalendar117(setting, today)` sigue `giftDate()` de v1.17: lee `dates117` del registro `setting` con `readDates547` y bloquea solo sus temporadas altas (`peaks`, de `from` a `to`, ambos incluidos). Una fecha anual (`annual`) no bloquea nada por sí sola, y `dates117.enabled`, el interruptor de avisos, no cambia el bloqueo. Los días sin envío siguen en `noDeliveryDates`. Los descansos (`noDeliveryWeekdays`) también se saltan: es la única diferencia con v1.17, anotada en `docs/residencia/descartadas.md` (#566). Sin un `dates117` legible, las tres semanas de #199 hacen de temporadas altas. `readGiftCalendar` del Worker lee el mismo registro, así que el servidor repite la regla sin otro parche.

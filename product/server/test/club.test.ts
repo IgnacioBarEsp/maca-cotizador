@@ -151,7 +151,7 @@ describe('readGiftCalendar', () => {
     expect(late.today).toBe(TODAY);
   });
 
-  it('reads the high seasons and strong dates of #547 from the stored setting', async () => {
+  it('reads the high seasons of #547 from the stored setting', async () => {
     const row = await env.DB.prepare("SELECT fields FROM records WHERE entity = 'setting' AND id = 'global'").first<{ fields: string }>();
     const original = row!.fields;
     const raw = encodeDates547({ ...defaultDates547(), peaks: [{ id: 'temporada-ficticia', name: 'Temporada ficticia', from: '2026-12-16', to: '2026-12-18' }] });
@@ -165,8 +165,9 @@ describe('readGiftCalendar', () => {
       const r = redemption('club-a');
       const base = { group, redemption: r, by: UID, today, window: CLUB_FLORECE_WINDOW, calendar };
       expect(checkRedemptionCreate({ ...base, gift: gift(r) })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
-      expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-21' } })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
-      expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-26' } })).toMatchObject({ ok: true, kind: 'crear' });
+      expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-18' } })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
+      // Navidad is an annual date that is on, with no high season: the week before it blocks nothing (v1.17).
+      expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-21' } })).toMatchObject({ ok: true, kind: 'crear' });
     } finally {
       await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'setting' AND id = 'global'").bind(original).run();
     }
