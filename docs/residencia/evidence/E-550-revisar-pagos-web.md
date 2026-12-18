@@ -26,7 +26,13 @@ F-23. Los datos de las pruebas son sintéticos. No se usan valores reales.
 - El rastro de auditoría de una entrada resuelta conserva issue, by y at; solo una re-marca con by === uid puede cambiarlos y reabrirla, sin dejar resolvedAt ni resolvedBy.
 - En la agenda, una edición propia rechazada de estado, entrega o nota muestra «No se guardó tu cambio en estado. Otra persona cambió este pedido.», «No se guardó tu cambio en entrega. Otra persona cambió este pedido.» o «No se guardó tu cambio en nota. Otra persona cambió este pedido.»; un conflicto de quote también muestra aviso. «Entendido» descarta el conflicto y recarga.
 
-e2e: pendiente de la corrida del orquestador.
+e2e: `product/app/scripts/test-workshop-quote-117.mjs` con datos ficticios sobre el paquete de laboratorio 550-web-1, con main (#547) ya fusionado.
+
+| Navegador | Resultado |
+|---|---|
+| Edge 1366 × 850 | PASS |
+| WebKit 390 × 844 | PASS |
+| WebKit con texto al 200 % | PASS en dos de tres corridas. La que falló no pudo guardar el borrador de la cotización: es la carrera de guardados de #574, que también aparece en main. |
 
 ## Control
 
