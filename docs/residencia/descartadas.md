@@ -144,6 +144,12 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 - Se conserva el motivo opcional del contrato de almacenamiento para leer borradores anteriores. La comprobación adicional corresponde al gesto explícito y a la revisión de las opciones rebajadas antes de compartir. El motivo queda privado. No se extiende al precio libre ni a excepciones de pago.
 - El contrato anterior de promociones y las decisiones D-013 y D-044 no distinguen todos estos gestos. Ignacio fijó el HTML v1.17 como única referencia. Se aplaza cualquier variante que exija el motivo de un precio libre o permita aplicar un descuento explícito sin él.
 
+### Descuento · #516
+
+- Se conserva «Motivo del ajuste (opcional)» del HTML para escribir libremente. Al aplicar un descuento o revisar uno sin motivo se muestra el aviso específico. El campo de la hoja respeta el máximo de 500 unidades UTF-16 del escritor.
+- En Día el HTML usa el borde inferior #778778 y otros lados más claros. Se usa el mismo tono inferior en el contorno completo para mantener el mínimo de contraste. La indicación de foco se conserva para teclado.
+- La prueba usa promociones sintéticas. Para una sesión real solo se ofrecen las que aporte su taller. La gestión de campañas y la activación siguen pendientes.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

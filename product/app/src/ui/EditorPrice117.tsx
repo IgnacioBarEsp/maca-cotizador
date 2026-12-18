@@ -327,7 +327,7 @@ export function EditorPrice117(props: EditorProps117) {
         look={look}
         label="Ajustes y descuentos"
         id="editor-adjust"
-        initial={opt.reason.length > 0}
+        initial={opt.reason.length > 0 || draft.discounted === true}
       >
         <View style={{ gap: 12, minWidth: 0 }}>
           <EField
@@ -354,6 +354,26 @@ export function EditorPrice117(props: EditorProps117) {
               Aplicar descuento
             </EText>
           </EButton>
+          {(draft.promos ?? []).map((promo, index) => (
+            <EButton
+              key={promo.id}
+              look={look}
+              label={promo.name + ' · Aplicar ' + promo.pct + ' %'}
+              id={`editor-promo-${index}`}
+              onPress={() => emit('promo', promo.id)}
+              style={{ alignSelf: 'flex-start' }}
+            >
+              <EText
+                look={look}
+                size={15.36}
+                line={23.04}
+                face="semi"
+                color={ui.link}
+              >
+                {promo.name + ' · Aplicar ' + promo.pct + ' %'}
+              </EText>
+            </EButton>
+          ))}
         </View>
       </EDetail>
     </View>

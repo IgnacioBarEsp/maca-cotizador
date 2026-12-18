@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { View, type ImageSourcePropType } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, View, type ImageSourcePropType } from 'react-native';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { QuoteHome117 } from './QuoteHomeScreen117';
 import { BudgetScreen117 } from './BudgetScreen117';
@@ -9,7 +9,9 @@ import { EditorUndo117 } from './EditorUndo117';
 import { useSecondFocus117 } from './useSecondFocus117';
 import { read117, type Head117 } from '../quote/readEditor117';
 import { begin117, step117 } from '../quote/workspace117';
-import type { Handoff117, Input117, Workspace117 } from '../quote/workspace117';
+import type { Handoff117, Input117, Offers117, Workspace117 } from '../quote/workspace117';
+import { DiscountSheet117 } from './DiscountSheet117';
+import { validPromos117 } from '../quote/discount117';
 import type { Catalog117 } from '../quote/openEditor117';
 
 type Draft117 = ReturnType<typeof read117>;
@@ -49,11 +51,13 @@ type QuoteWorkspace117Props = {
   drafts?: Catalog117['data']['feed']['drafts'];
   busy?: boolean;
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
+  offers?: Offers117;
 };
 
 export function QuoteWorkspace117({
   ctx,
   night,
+  offers,
   textScale,
   accountName,
   alerts,
@@ -89,10 +93,13 @@ export function QuoteWorkspace117({
     }
     return begin117(ctx);
   });
+  const offersRef = useRef<Offers117 | undefined>(offers);
+  offersRef.current = offers;
   const currentRef = useRef<Workspace117>(shown);
   const sessionRef = useRef(0);
   const ctxEpochRef = useRef(0);
   const mountedRef = useRef(true);
+  const [, setTick] = useState(0);
   const lockedRef = useRef(locked);
   const prevLockedRef = useRef(locked);
   const busyRef = useRef(busy === true);
@@ -171,8 +178,30 @@ export function QuoteWorkspace117({
       ...(state.channel !== undefined ? { channel: state.channel } : {}),
     });
     if (!next) return null;
+    let promos: ReturnType<typeof validPromos117> = [];
+    if (
+      offers !== undefined &&
+      offers.workshop === ctx.data.workshop &&
+      offers.sessionKey === ctx.data.sessionKey &&
+      offers.catalogKey === ctx.key
+    ) {
+      try {
+        promos = validPromos117(offers.items, offers.today()).map((promo) => ({ ...promo }));
+      } catch {
+        promos = [];
+      }
+    }
+    const activeId = state.binding.pair.scope.option;
+    const discounted = state.binding.pair.parts.some(
+      (part) =>
+        part.id === activeId &&
+        part.intent.kind === 'fixed' &&
+      (part.intent.source === 'discount' || part.intent.source === 'promo'),
+    );
     return {
       ...next,
+      promos,
+      discounted,
       options: next.options.map((option) =>
         option.custom
           ? { ...option, name: state.names?.get(option.id) ?? option.name }
@@ -182,6 +211,18 @@ export function QuoteWorkspace117({
   })();
   const scale = textScale ?? 1;
   const undoVisible = state.undo !== null && state.dialog === null && !locked;
+  const dialog =
+    (state.dialog === 'discount' || state.dialog === 'missing')
+      ? state.dialog
+      : null;
+  const activeOption =
+    dialog !== null && draft !== null
+      ? draft.options.find((option) => option.id === draft.active)
+      : undefined;
+  const activeIndex =
+    activeOption !== undefined && draft !== null
+      ? draft.options.indexOf(activeOption)
+      : -1;
 
   let undoLabel = 'Opción retirada';
   if (state.undo === null) {
@@ -212,11 +253,71 @@ export function QuoteWorkspace117({
   lastDraftRef.current = draft;
 
   useSecondFocus117(draft, undoVisible, locked);
-
+  useEffect(() => {
+    if (offers === undefined || state.page !== 'editor' || locked) return;
+    const currentOffers = offers;
+    let day: string | undefined;
+    let checked = false;
+    const refresh = () => {
+      try {
+        const nextDay = currentOffers.today();
+        if (checked && nextDay !== day) setTick((tick) => tick + 1);
+        day = nextDay;
+        checked = true;
+      } catch {
+        checked = true;
+      }
+    };
+    refresh();
+    const timer = setInterval(refresh, 1000);
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [offers, locked, state.page]);
   const run = (input: Input117): boolean => {
     if (!mountedRef.current || lockedRef.current || busyRef.current || token !== sessionRef.current) return false;
-    const result = step117(currentRef.current, state, ctx, input, nextIdRef.current);
-    if (result === null) return false;
+    const promoId = input.kind === 'editor' && input.event.kind === 'promo' ? input.event.id : undefined;
+    const refresh = () => setTick((tick) => tick + 1);
+    let stepOffers = offers;
+    if (promoId !== undefined) {
+      if (offers === undefined || offersRef.current !== offers) {
+        refresh();
+        return false;
+      }
+      try {
+        const day = offers.today();
+        const fresh = validPromos117(offers.items, day).find((promo) => promo.id === promoId);
+        const shown = draft?.promos.find((promo) => promo.id === promoId);
+        if (
+          fresh === undefined ||
+          shown === undefined ||
+          shown.pct !== fresh.pct ||
+          shown.name !== fresh.name ||
+          shown.from !== fresh.from ||
+          shown.to !== fresh.to
+        ) {
+          refresh();
+          return false;
+        }
+        stepOffers = {
+          ...offers,
+          items: offers.items.map((item) => ({ ...item })),
+          today: () => day,
+        };
+      } catch {
+        refresh();
+        return false;
+      }
+    }
+    const result = step117(currentRef.current, state, ctx, input, nextIdRef.current, stepOffers);
+    if (result === null) {
+      if (promoId !== undefined) refresh();
+      return false;
+    }
     const nextState =
       result.handoff === null && state.page !== 'editor' && result.state.page === 'editor'
         ? { ...result.state, job: result.state.job ?? head.job, channel: result.state.channel ?? head.channel }
@@ -237,7 +338,7 @@ export function QuoteWorkspace117({
     return true;
   };
 
-  const close = (dialog: 'supply' | 'second'): void => {
+  const close = (dialog: 'supply' | 'second' | 'discount' | 'missing'): void => {
     if (currentRef.current.dialog !== dialog) return;
     run({ kind: 'close' });
   };
@@ -291,6 +392,23 @@ export function QuoteWorkspace117({
           onEvent={(event) => {
             run({ kind: 'editor', event });
           }}
+        />
+      ) : null}
+
+      {dialog !== null && draft !== null && activeOption !== undefined ? (
+        <DiscountSheet117
+          locked={locked}
+          night={night}
+          textScale={scale}
+          price={activeOption.final}
+          reason={activeOption.reason}
+          onClose={() => {
+            close(dialog);
+          }}
+          onApply={(amount, reason) => {
+            return run({ kind: 'applyDiscount', amount, reason }) as boolean;
+          }}
+          {...(dialog === 'missing' ? { missing: activeIndex + 1 } : {})}
         />
       ) : null}
 

@@ -40,6 +40,8 @@ export type Editor117 = {
   clientName: string | null;
   channel: string;
   channels: readonly string[];
+  promos?: readonly { id: string; name: string; pct: string }[];
+  discounted?: boolean;
 };
 
 export type Option117 = {
@@ -226,7 +228,6 @@ export function event117(
     case 'menu':
     case 'auto':
     case 'discount':
-    case 'promo':
     case 'addLine':
     case 'newModel':
     case 'photo':
@@ -236,6 +237,13 @@ export function event117(
     case 'book':
     case 'preview':
       return base;
+
+    case 'promo': {
+      if (id != null && (draft.promos ?? []).some((promo) => promo.id === id)) {
+        return { ...base, id };
+      }
+      return null;
+    }
 
     default:
       return null;

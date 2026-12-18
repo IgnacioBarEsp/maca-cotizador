@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { prepareCustomer117 } from './discount117';
+import { secondChoices117 } from './secondBouquet117';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { Binding117, Catalog117 } from './openEditor117';
 import { read117 } from './readEditor117';
@@ -56,6 +58,57 @@ const viewOf = (s: Workspace117) => {
 };
 
 describe('workspace117', () => {
+  it('discount dialog applies cents and rejects stale or invalid entries', () => {
+    const ed = startEditor();
+    const id = seq();
+    const opened = step117(ed, ed, ctx, { kind: 'editor' as const, event: eventFor(ed.binding!, 'discount') }, id);
+    expect(opened?.state.dialog).toBe('discount');
+    const kept = step117(opened!.state, opened!.state, ctx, { kind: 'close' }, id);
+    expect(kept?.state.dialog).toBeNull();
+    expect(viewOf(kept!.state)!.options[0]!.final).toBe(1040);
+    const apply = { kind: 'applyDiscount' as const, amount: '0.41', reason: 'Ajuste' };
+    const applied = step117(opened!.state, opened!.state, ctx, apply, id);
+    expect(applied?.state.dialog).toBeNull();
+    expect(viewOf(applied!.state)!.options[0]!.final).toBe(999);
+    expect(step117(applied!.state, opened!.state, ctx, apply, id)).toBeNull();
+    expect(step117(opened!.state, opened!.state, ctx, { ...apply, reason: '' }, id)).toBeNull();
+    expect(step117(opened!.state, opened!.state, ctx, { ...apply, amount: '10.41' }, id)).toBeNull();
+  });
+  it('applies a catalog promo only when offer source matches', () => {
+    const offers = {
+      workshop: WORKSHOP,
+      sessionKey: SESSION,
+      catalogKey: CATALOG_KEY,
+      items: [{ id: 'p', name: 'Temporada', from: '2026-12-01', to: '2026-12-15', pct: '6.25' }],
+      today: () => '2026-12-15',
+    };
+    const ed = startEditor();
+    const id = seq();
+    const ev = { kind: 'editor' as const, event: eventFor(ed.binding!, 'promo', { id: 'p' }) };
+    const r = step117(ed, ed, ctx, ev, id, offers);
+    expect(r).not.toBeNull();
+    expect(viewOf(r!.state)!.options[0]!.final).toBe(975);
+    expect(step117(ed, ed, ctx, ev, id, { ...offers, today: () => '2026-12-16' })).toBeNull();
+    expect(step117(ed, ed, ctx, ev, id, { ...offers, workshop: 'otro' })).toBeNull();
+    expect(step117(ed, ed, ctx, ev, id, { ...offers, sessionKey: 'otra' })).toBeNull();
+    expect(step117(ed, ed, ctx, ev, id, { ...offers, catalogKey: 'otro' })).toBeNull();
+    expect(step117(ed, ed, ctx, ev, id)).toBeNull();
+  });
+  it('blocks preview on missing reason but allows priced preview without one', () => {
+    const ed = startEditor();
+    const id = seq();
+    const opened = step117(ed, ed, ctx, { kind: 'editor' as const, event: eventFor(ed.binding!, 'discount') }, id)!;
+    const applied = step117(opened.state, opened.state, ctx, { kind: 'applyDiscount', amount: '0.41', reason: 'Ajuste' }, id)!;
+    const blank = step117(applied.state, applied.state, ctx, { kind: 'editor' as const, event: eventFor(ed.binding!, 'reason', { value: '' }) }, id)!;
+    const preview = step117(blank.state, blank.state, ctx, { kind: 'editor' as const, event: eventFor(ed.binding!, 'preview') }, id)!;
+    expect(preview.state.dialog).toBe('missing');
+    expect(preview.handoff).toBeNull();
+    const closed = step117(preview.state, preview.state, ctx, { kind: 'close' }, id)!;
+    expect(closed.state.dialog).toBeNull();
+    const priced = step117(closed.state, closed.state, ctx, { kind: 'editor' as const, event: eventFor(ed.binding!, 'price', { value: '5.00' }) }, id)!;
+    const ready = step117(priced.state, priced.state, ctx, { kind: 'editor' as const, event: eventFor(ed.binding!, 'preview') }, id)!;
+    expect(ready.handoff).not.toBeNull();
+  });
   it('returns to supply when a presentation lacks a package price', () => {
     const items = records();
     const mat = items.find((x) => x.entity === 'material')!;
@@ -71,6 +124,54 @@ describe('workspace117', () => {
     expect(step117(ed, ed, ctx, { kind: 'editor', event: eventFor(ed.binding!, 'job', { value: 'a'.repeat(61) }) }, seq())).toBeNull();
     expect(step117(ed, ed, ctx, { kind: 'editor', event: eventFor(ed.binding!, 'channel', { id: 'Otro' }) }, seq())).toBeNull();
     expect(step117(ed, ed, ctx, { kind: 'editor', event: eventFor(ed.binding!, 'name', { value: 'Otro' }) }, seq())).toBeNull();
+  });
+
+  it('restores the original bouquet when the second bouquet is empty', () => {
+    let current = startEditor();
+    const aId = viewOf(current)!.active;
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'compare') }, seq())!.state;
+    expect(current.dialog).toBe('second');
+    const choice = secondChoices117(current.binding!, ctx, current.binding!.pair.scope)!.find(x => x.modelId === null)!;
+    current = step117(current, current, ctx, { kind: 'second', choice }, () => 'empty-second')!.state;
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'option', { id: aId }) }, seq())!.state;
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'discount') }, seq())!.state;
+    current = step117(current, current, ctx, { kind: 'applyDiscount', amount: '0.41', reason: 'Ajuste' }, seq())!.state;
+    expect(viewOf(current)!.options[0]!.final).toBe(999);
+    expect(viewOf(current)!.options[1]!.lines).toHaveLength(0);
+    expect(prepareCustomer117(current.binding!, ctx, current.binding!.pair.scope, 'v1')).toBeNull();
+  });
+
+  it.each(['size', 'line'] as const)('restores the second bouquet after a blank-reason preview (%s)', kind => {
+    let current = startEditor();
+    const aId = viewOf(current)!.active;
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'discount') }, seq())!.state;
+    current = step117(current, current, ctx, { kind: 'applyDiscount', amount: '0.41', reason: 'Ajuste' }, seq())!.state;
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'reason', { value: '' }) }, seq())!.state;
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'compare') }, seq())!.state;
+    expect(current.dialog).toBe('second');
+    const choice = secondChoices117(current.binding!, ctx, current.binding!.pair.scope)!.find(x => x.modelId === MODEL_ID)!;
+    current = step117(current, current, ctx, { kind: 'second', choice }, () => 'extra-unique')!.state;
+    expect(viewOf(current)!.active).toBe('extra-unique');
+    const before = viewOf(current);
+    if (kind === 'size') {
+      current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'size', { id: 'big' }) }, seq())!.state;
+    } else {
+      const view = viewOf(current);
+      const active = view?.options.find(o => o.id === view.active) ?? view?.options[0];
+      const row = active?.lines[0];
+      expect(row).toBeDefined();
+      if (!row) return;
+      current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'qty', { id: row.id, value: '0' }) }, seq())!.state;
+    }
+    expect(current.undo).toBe(kind);
+    current = step117(current, current, ctx, { kind: 'editor', event: eventFor(current.binding!, 'preview') }, seq())!.state;
+    expect(current.dialog).toBe('missing');
+    expect(viewOf(current)!.active).toBe(aId);
+    current = step117(current, current, ctx, { kind: 'close' }, seq())!.state;
+    current = step117(current, current, ctx, { kind: 'undo' }, seq())!.state;
+    expect(viewOf(current)!.active).toBe('extra-unique');
+    expect(viewOf(current)).toEqual(before);
+    expect(current.undo).toBeNull();
   });
 
   it('undoes size changes and expires undo markers', () => {

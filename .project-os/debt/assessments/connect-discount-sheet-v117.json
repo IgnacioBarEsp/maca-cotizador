@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-discount-sheet-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Conectar los gestos del editor con la operación y la revisión existentes, preservando el escritor y el aislamiento."
+}
