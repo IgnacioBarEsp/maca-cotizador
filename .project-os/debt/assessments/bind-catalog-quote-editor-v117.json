@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "bind-catalog-quote-editor-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Adaptador en memoria. Se limita la revisión a la apertura actual y se mantienen fuera de la versión compartible los datos privados. La diferencia sobre el motivo queda registrada para resolver antes de activar."
+}

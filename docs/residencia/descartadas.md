@@ -88,6 +88,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Se conservan ambas opciones. La selección durante la edición no decide qué acepta la clienta. El precio escrito tampoco se sustituye al cambiar el presupuesto.
 - Deshacer depende del estado de la última retirada, sin persistir copias de datos privados. La versión de revisión no confirma un envío, una reserva ni un cobro.
 
+## Motivo del ajuste y tamaños disponibles · #490
+
+- El prototipo y D-013 y D-044 permiten dejar el motivo vacío. Las especificaciones de #482 y #488 todavía lo exigen para ciertos precios. El adaptador aislado explica ese bloqueo. Antes de activar P-93 hay que retirar la obligación y su aviso, mantener la advertencia de costo y comprobar el recorrido con el motivo en blanco.
+- Se excluyen de la selección los tamaños cuya receta no puede calcularse. El nombre de cada línea distingue color y presentación cuando el catálogo los proporciona. Los cambios siguen en laboratorio.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
