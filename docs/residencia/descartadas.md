@@ -156,6 +156,10 @@ La invitada del HTML puede conservar trabajo en su navegador. El escritor conect
 
 Los accesos sin destino en este corte muestran un aviso. Quedan pendientes las fotos privadas, las ofertas del taller, la actividad completa de Inicio, las preferencias de apariencia y el paso de borrador a propuesta compartida. La ficha sigue indicando guardado local hasta probar una sincronización completa. El editor mantiene el catálogo con que se inició la edición para conservar los cambios. WebKit ignora la indicación de teclado de Chromium. La prueba en teléfono sigue aplazada.
 
+### Referencias de las opciones · #518
+
+Guardar la referencia de trabajo no autoriza adjuntarla a una tarjeta ni publicarla. La copia mensual excluye las referencias y la cola de limpieza. La imagen del catálogo y la elegida para el cliente siguen siendo decisiones separadas. El selector web se conecta en #522.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

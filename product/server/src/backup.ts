@@ -33,6 +33,7 @@ import type { EntityName, Fields } from '../../shared/src/protocol/types';
 import { currentEpoch } from './auth';
 import type { Env } from './env';
 import {
+  PENDING_IMAGES_KEY,
   RETENTION_KINDS,
   RETENTION_MAX_PAGES,
   hasTrackingMark,
@@ -212,6 +213,7 @@ export async function backupPage(env: Env, id: string, table: BackupTable, index
     if (table === 'records') return withoutPersonalData(row, anonymizeAt);
     // A monthly backup keeps who has which role, not names nor e-mails (P-21); requests are not kept at all.
     if (table === 'accounts') return row.status === 'pendiente' ? null : { ...row, name: null, email: null };
+    if (table === 'meta') return row.key === PENDING_IMAGES_KEY ? null : row;
     return row;
   }).filter((row): row is Row => row !== null);
   const key = chunkKey(id, table, index);

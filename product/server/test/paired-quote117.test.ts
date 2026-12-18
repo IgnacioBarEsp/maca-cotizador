@@ -6,6 +6,7 @@ import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117'
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
+import { retentionPage,retentionCutoffs } from '../src/retention';
 import { deviceOf, newClient, serverRecord } from './helpers';
 
 type Device = ReturnType<typeof deviceOf>;
@@ -179,6 +180,147 @@ const corruptInactiveId = (fields: Fields): Fields => {
 };
 
 describe('paired quote 117', () => {
+  it('retains shared image after withdrawal already synced by two devices', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const sharedKey = crypto.randomUUID().replace(/-/g, '');
+    const retiredKey = crypto.randomUUID().replace(/-/g, '');
+    const first = crypto.randomUUID();
+    const second = crypto.randomUUID();
+    const header = makeHeader(device.uid, new Date().toISOString());
+    const firstPair = makePair(first);
+    const firstAttached = {
+      ...firstPair,
+      parts: firstPair.parts.map((part, index) => ({
+        ...part,
+        photoKey: index === 0 ? sharedKey : retiredKey,
+      })),
+    };
+    const firstFields = mustFields(firstAttached, firstAttached.scope, header);
+    const secondPair = makePair(second);
+    const secondAttached = {
+      ...secondPair,
+      parts: secondPair.parts.map((part, index) => ({
+        ...part,
+        photoKey: index === 0 ? sharedKey : null,
+      })),
+    };
+    const secondFields = {
+      ...mustFields(secondAttached, secondAttached.scope, header),
+      imageKeys: JSON.stringify([sharedKey]),
+      imageNotes: '{}',
+    };
+    expect(await send(scoped, device, operation(device, first, 'create', firstFields, 0))).toBe('applied');
+    expect(await send(scoped, device, operation(device, second, 'create', secondFields, 0))).toBe('applied');
+    await a.engine.sync();
+    await b.engine.sync();
+    const stale = await newClient();
+    await stale.engine.sync();
+    await stale.store.setMeta({ ['img:' + retiredKey]: 'image' });
+    await stale.engine.update('quote', first, firstFields);
+    await env.KV.put('img:' + sharedKey, 'image');
+    await env.KV.put('img:' + retiredKey, 'image');
+    for (const c of [a, b]) {
+      await c.store.setMeta({ ['img:' + sharedKey]: 'image', ['img:' + retiredKey]: 'image' });
+      expect(await c.store.getRecord('quote', first)).toBeTruthy();
+      expect(await c.store.getRecord('quote', second)).toBeTruthy();
+    }
+    const cleared = {
+      ...firstAttached,
+      parts: firstAttached.parts.map((part) => ({ ...part, photoKey: null })),
+    };
+    const clearFields = {
+      ...mustFields(cleared, cleared.scope, header),
+      imageKeys: '[]',
+      imageNotes: '{}',
+    };
+    expect(await send(scoped, device, operation(device, first, 'update', clearFields, 1))).toBe('applied');
+    await a.engine.sync();
+    await b.engine.sync();
+    expect((await stale.engine.sync()).conflicts).toBe(1);
+    const staleConflicts = await stale.store.listConflicts();
+    expect(staleConflicts).toHaveLength(1);
+    expect(JSON.stringify(staleConflicts[0]?.op)).toContain(retiredKey);
+    expect(await stale.store.getMeta('img:' + retiredKey)).toBe('image');
+    for (const c of [a, b]) {
+      expect(await c.store.getMeta('img:' + retiredKey)).toBeNull();
+      expect(await c.store.getMeta('img:' + sharedKey)).toBe('image');
+    }
+    await retentionPage(env, 'client', retentionCutoffs({ clientMonths: 24, recipientDays: 30, openQuoteDays: 90 }, new Date()), 0, new Date().toISOString());
+    expect(await env.KV.get('img:' + retiredKey)).toBeNull();
+    expect(await env.KV.get('img:' + sharedKey)).toBe('image');
+  });
+  it('keeps private option attachments consistent through create, conflicts, and explicit clear', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const device = deviceOf(a);
+    const other = deviceOf(b);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const header = makeHeader(device.uid, new Date().toISOString());
+    const pair = makePair(proposal);
+    const keys = pair.parts.map((_, index) => (index + 1).toString(16).padStart(32, '0'));
+    const attached = {
+      ...pair,
+      parts: pair.parts.map((part, index) => ({ ...part, photoKey: keys[index]! })),
+    };
+    const fields = mustFields(attached, attached.scope, header);
+
+    expect(fields.imageKeys).toBe(JSON.stringify(keys));
+    expect(fields.imageNotes).toBe('{}');
+    expect(fields.shareImage).toBe(false);
+    expect(fields).toHaveProperty('draft117');
+
+    const createOp = operation(device, proposal, 'create', fields, 0);
+    expect(await send(scoped, device, createOp)).toBe('applied');
+    expect(await send(scoped, device, createOp)).toBe('duplicate');
+    expect(
+      await send(scoped, other, operation(other, proposal, 'update', fields, 0)),
+    ).toBe('conflict');
+
+    const mismatched = { ...fields, imageKeys: JSON.stringify(keys.slice(0, -1)) };
+    expect(
+      await send(scoped, device, operation(device, proposal, 'update', mismatched, 1)),
+    ).toBe('invalid');
+
+    const omitted = { ...fields };
+    delete (omitted as Partial<Fields>).imageKeys;
+    delete (omitted as Partial<Fields>).imageNotes;
+    expect(
+      await send(scoped, device, operation(device, proposal, 'update', omitted, 1)),
+    ).toBe('invalid');
+
+    const cleared = {
+      ...attached,
+      parts: attached.parts.map((part) => ({ ...part, photoKey: null })),
+    };
+    const clearFields = {
+      ...mustFields(cleared, cleared.scope, header),
+      imageKeys: '[]',
+      imageNotes: '{}',
+    };
+    const clearOp = operation(device, proposal, 'update', clearFields, 1);
+    expect(await send(scoped, device, clearOp)).toBe('applied');
+    expect(await send(scoped, device, clearOp)).toBe('duplicate');
+    expect(
+      await send(scoped, other, operation(other, proposal, 'update', fields, 1)),
+    ).toBe('conflict');
+    const stored = await readStored(proposal);
+    expect(stored.revision).toBe(2);
+    expect(stored.fields).toHaveProperty('draft117');
+    expect(stored.fields.imageKeys).toBe('[]');
+    expect(stored.fields.imageNotes).toBe('{}');
+    expect(
+      readPaired117(stored.fields, origin(proposal))?.parts.map((part) => part.photoKey),
+    ).toEqual([null, null]);
+    const anonymized = anonymizeFields('quote', fields, new Date().toISOString());
+    expect(anonymized).not.toHaveProperty('draft117');
+    expect(anonymized).not.toHaveProperty('imageKeys');
+    expect(anonymized).not.toHaveProperty('imageNotes');
+    for (const key of keys) expect(JSON.stringify(anonymized)).not.toContain(key);
+  });
   it('persists paired projections, replays, updates both options, and conflicts stale devices', async () => {
     const a = await newClient();
     const b = await newClient();

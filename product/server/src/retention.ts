@@ -344,6 +344,15 @@ export const PENDING_IMAGES_KEY = 'retencion_imagenes_pendientes';
 const PENDING_ENTRY = /^[0-9a-f]{32}(?:\.[0-9a-f]{32})?$/;
 const keyOfEntry = (entry: string): string => entry.slice(0, 32);
 
+export function pendingImageStatements(env: Env, entries: readonly string[]): D1PreparedStatement[] {
+  if (entries.length === 0) return [];
+  return [env.DB.prepare(
+    `INSERT INTO meta (key, value) VALUES (?1, ?2)
+     ON CONFLICT (key) DO UPDATE SET value = (
+       SELECT json_group_array(value) FROM (SELECT value FROM json_each(meta.value) UNION SELECT value FROM json_each(excluded.value)))`,
+  ).bind(PENDING_IMAGES_KEY, JSON.stringify(entries))];
+}
+
 async function pendingImages(env: Env): Promise<string[]> {
   const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>();
   if (!row) return [];
@@ -388,13 +397,7 @@ async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candi
   );
   const annotation = crypto.randomUUID().replaceAll('-', '');
   const entries = images.map((key) => `${key}.${annotation}`);
-  if (entries.length) {
-    statements.push(env.DB.prepare(
-      `INSERT INTO meta (key, value) VALUES (?1, ?2)
-       ON CONFLICT (key) DO UPDATE SET value = (
-         SELECT json_group_array(value) FROM (SELECT value FROM json_each(meta.value) UNION SELECT value FROM json_each(excluded.value)))`,
-    ).bind(PENDING_IMAGES_KEY, JSON.stringify(entries)));
-  }
+  if (entries.length) statements.push(...pendingImageStatements(env, entries));
   try {
     await env.DB.batch(statements);
     return entries;

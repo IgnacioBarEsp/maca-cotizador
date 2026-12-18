@@ -296,8 +296,15 @@ export class SyncEngine {
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
+      let meta: Record<string, string | null> = {};
+      const next = { ...existing, fields: { ...existing.fields, ...patch } };
+      if (entity === 'quote' && existing.fields.draft117 != null && patch.imageKeys !== undefined) {
+        const oldImages = new Set([...referenceImages(existing.fields)]);
+        const newImages = new Set([...referenceImages(next.fields)]);
+        if ([...oldImages].some((key) => !newImages.has(key))) meta = await this.personalTraces([next]);
+      }
       checkCurrent?.(existing, op.prevOpId ?? null);
-      await this.store.saveLocalMutation({ ...existing, fields: { ...existing.fields, ...patch } }, op);
+      await this.store.saveLocalMutation(next, op, meta);
       return op;
     });
   }
@@ -600,13 +607,21 @@ export class SyncEngine {
     // A rejected op takes its personal fields with it when the server already anonymized the record (#222).
     const anonymized = clearedRecords([...latest.values()].filter(isAnonymized));
     const withheld = [...anonymized].filter(([key]) => stillPending.has(key)).map(([, record]) => record);
+    const redactedConflicts = conflicts.map((conflict) => redactConflict(conflict, anonymized) ?? conflict);
+    const redactedFailed = failed.map((entry) => redactFailed(entry, anonymized) ?? entry);
+    const protectedFields: Fields[] = [
+      ...redactedConflicts.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
+      ...redactedConflicts.map((entry) => entry.current.fields),
+      ...redactedFailed.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
+      ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
+    ];
     await this.store.applyPushResults({
       removeOpIds,
       records,
-      conflicts: conflicts.map((conflict) => redactConflict(conflict, anonymized) ?? conflict),
-      failed: failed.map((entry) => redactFailed(entry, anonymized) ?? entry),
+      conflicts: redactedConflicts,
+      failed: redactedFailed,
       withheld,
-      meta: await this.personalTraces(records, withheld, batch.map(({ op }) => op)),
+      meta: await this.personalTraces(records, withheld, batch.map(({ op }) => op), protectedFields),
     });
   }
 
@@ -615,10 +630,15 @@ export class SyncEngine {
    * "recuperados" and the reference images that nothing else shows. A catalog photo, an image of another record and a
    * photo still waiting to be uploaded stay. A `withheld` record keeps what its unsent ops and its local view show.
    */
-  private async personalTraces(incoming: LocalRecord[], withheld: LocalRecord[] = [], answered: Operation[] = []): Promise<Record<string, string | null>> {
+  private async personalTraces(incoming: LocalRecord[], withheld: LocalRecord[] = [], answered: Operation[] = [], protectedFields: Fields[] = []): Promise<Record<string, string | null>> {
     const deleted = tombstoneKeys(incoming);
     const cleared = new Set([...clearedRecords([...incoming, ...withheld]).keys()]);
-    if (cleared.size === 0) return {};
+    const incomingByKey = new Map(incoming.map((record) => [recordKey(record.entity, record.id), record] as const));
+    const livePaired = incoming.some((record) => {
+      const key = recordKey(record.entity, record.id);
+      return record.entity === 'quote' && record.fields.draft117 != null && !cleared.has(key) && !deleted.has(key) && !isAnonymized(record);
+    });
+    if (cleared.size === 0 && !livePaired) return {};
     const meta: Record<string, string | null> = {};
     const anonymizedAt = new Map([...incoming, ...withheld].filter(isAnonymized).map((record) =>
       [recordKey(record.entity, record.id), String(record.fields.anonymizedAt)]));
@@ -641,10 +661,14 @@ export class SyncEngine {
     // A trace that follows a cleared record loses its own personal fields too, its images among them (#222, H1 y H2).
     // Only an expired record takes them with it: a deleted one leaves the capture whole (tercera revisión, A1, A2 y A4).
     for (const trace of [...failedOps, ...conflicts]) if (followsCleared(trace, anonymizedAt)) cleared.add(opRecordKey(trace.op));
-    const traces = [
-      ...answered,
+    const activeOps = [
       ...failedOps.map(({ op }) => op),
       ...conflicts.map(({ op }) => op),
+    ];
+    const activeTraces = activeOps.flatMap(opRecords);
+    const traces = [
+      ...answered,
+      ...activeOps,
     ].flatMap(opRecords);
     const shown = before.map((record) => ({ key: recordKey(record.entity, record.id), fields: record.fields }));
     const apart = [
@@ -652,14 +676,29 @@ export class SyncEngine {
       ...traces,
       ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
     ];
-    const leaving = new Set([...shown, ...apart].filter(({ key }) => cleared.has(key)).flatMap(({ fields }) => referenceImages(fields)));
+    const activeApart = [
+      ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
+      ...activeTraces,
+      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
+    ];
+    const replaced = new Set(shown.filter(({ key }) => {
+      const next = incomingByKey.get(key);
+      return next !== undefined && next.entity === 'quote' && next.fields.draft117 != null && !cleared.has(key) && !deleted.has(key) && !isAnonymized(next);
+    }).flatMap(({ fields }) => referenceImages(fields)));
+    const answeredPaired = new Set(answered.flatMap(opRecords).filter((record) => record.fields.draft117 != null).flatMap(({ fields }) => referenceImages(fields)));
+    const leaving = new Set([
+      ...[...shown, ...apart].filter(({ key }) => cleared.has(key)).flatMap(({ fields }) => referenceImages(fields)),
+      ...replaced,
+      ...answeredPaired,
+    ]);
     if (leaving.size === 0) return meta;
     const arriving = new Set(incoming.map((record) => recordKey(record.entity, record.id)));
     const inUse = new Set([
       ...incoming.flatMap((record) => imagesInUse(record.fields)),
       ...shown.filter(({ key }) => !arriving.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
-      ...apart.filter(({ key }) => !arriving.has(key) && !cleared.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...activeApart.filter(({ key }) => !cleared.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
       ...(await this.store.listPending()).filter(({ op }) => !answered.some(({ opId }) => opId === op.opId)).flatMap(({ op }) => opRecords(op)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...protectedFields.flatMap((fields) => imagesInUse(fields)),
       ...referenceImages({ imageKeys: await this.store.getMeta(IMAGE_QUEUE_META) }),
     ]);
     for (const key of leaving) if (!inUse.has(key)) meta[IMAGE_META_PREFIX + key] = null;

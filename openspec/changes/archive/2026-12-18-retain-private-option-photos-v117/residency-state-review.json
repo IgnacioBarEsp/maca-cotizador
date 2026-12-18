@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "retain-private-option-photos-v117",
+  "issue": 518,
+  "reviewedOn": "2026-12-18",
+  "evidenceRef": "docs/residencia/evidence/E-518-fotos-por-opcion.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Contrato de persistencia del adjunto por opción. Al retirar una referencia se revisan los usos vivos. La cola privada de purga queda fuera del respaldo mensual. Sin cambios visuales ni selección pública.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Contrato de persistencia del adjunto por opción. Al retirar una referencia se revisan los usos vivos. La cola privada de purga queda fuera del respaldo mensual. Sin cambios visuales ni selección pública.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Contrato de persistencia del adjunto por opción. Al retirar una referencia se revisan los usos vivos. La cola privada de purga queda fuera del respaldo mensual. Sin cambios visuales ni selección pública.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Contrato de persistencia del adjunto por opción. Al retirar una referencia se revisan los usos vivos. La cola privada de purga queda fuera del respaldo mensual. Sin cambios visuales ni selección pública.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "Contrato de persistencia del adjunto por opción. Al retirar una referencia se revisan los usos vivos. La cola privada de purga queda fuera del respaldo mensual. Sin cambios visuales ni selección pública.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Contrato de persistencia del adjunto por opción. Al retirar una referencia se revisan los usos vivos. La cola privada de purga queda fuera del respaldo mensual. Sin cambios visuales ni selección pública.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

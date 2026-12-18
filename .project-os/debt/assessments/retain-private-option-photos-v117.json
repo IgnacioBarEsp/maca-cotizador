@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "retain-private-option-photos-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se reutiliza el índice de referencias de la cotización y la cola de retención del servidor. Las nuevas pruebas cubren reemplazo, recuperación y conservación de claves compartidas. Sin dependencias nuevas."
+}
