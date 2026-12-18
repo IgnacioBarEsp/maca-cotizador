@@ -1,0 +1,631 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { serveRouteFixture } from './web-route-fixture.mjs';
+
+const APP_ID = 'maca-w7-lab-520';
+const MATERIAL_ID = 's1';
+const MODEL_ID = 'b1';
+const QUOTE_NAME = 'Ramo sintetico';
+const QUOTE_JOB = 'Evento sintetico';
+
+function makeRecord(entity, id, fields) {
+  return {
+    entity,
+    id,
+    revision: 0,
+    lastOpId: null,
+    updatedBy: null,
+    seq: 0,
+    deleted: false,
+    fields: {
+      ...fields,
+      createdBy: 'synthetic-author',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  };
+}
+
+function syntheticRecords() {
+  const setting = makeRecord('setting', 'global', {
+    factors: JSON.stringify([
+      { id: 'base', label: 'Base', multiplier: '2.6', isBase: true },
+      { id: 'low', label: 'Low', multiplier: '1.75', isBase: false },
+    ]),
+    depositPercent: 20,
+    leadTimeHours: 24,
+    shifts: JSON.stringify([
+      { id: 'day', label: 'Day', start: '08:00', end: '18:00', weekdays: [1] },
+    ]),
+    cancelWindowHours: 24,
+    settleBeforeShipping: true,
+    retentionClientMonths: 12,
+    retentionRecipientDays: 30,
+    retentionOpenQuoteDays: 90,
+  });
+
+  const material = makeRecord('material', MATERIAL_ID, {
+    name: 'Rosa',
+    kind: 'flor',
+    recipeUnit: 'pieza',
+    packagePriceCents: 300,
+    unitsPerPackage: 1,
+    applyFactor: true,
+    active: true,
+    synonyms: JSON.stringify([]),
+    notes: 'synthetic-notes',
+    presentations: JSON.stringify([
+      {
+        id: 'pack',
+        label: 'Pack',
+        unitsPerPackage: 2,
+        packagePriceCents: 400,
+        active: true,
+      },
+    ]),
+  });
+
+  const model = makeRecord('model', MODEL_ID, {
+    name: 'Ramo',
+    active: true,
+    recipe: JSON.stringify([
+      {
+        materialId: MATERIAL_ID,
+        presentationId: 'pack',
+        measure: 'unidad',
+        qty: '2',
+        alternatives: [],
+      },
+    ]),
+    variants: JSON.stringify([
+      { id: 'big', label: 'Grande', multiplier: '2' },
+    ]),
+  });
+
+  return [setting, material, model];
+}
+
+async function buildStorageChunks() {
+  const { build } = await import('vite');
+  const appRoot = resolve(import.meta.dirname, '..');
+  const entries = {
+    store: resolve(appRoot, 'src/storage/indexeddb-store.ts'),
+    crypto: resolve(appRoot, 'src/storage/web-crypto.ts'),
+  };
+
+  const result = await build({
+    configFile: false,
+    envFile: false,
+    publicDir: false,
+    root: appRoot,
+    logLevel: 'silent',
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: entries,
+        formats: ['es'],
+      },
+    },
+  });
+
+  const outputs = Array.isArray(result) ? result : [result];
+  const chunks = new Map();
+  const entryFiles = {};
+
+  for (const output of outputs) {
+    if (!output || typeof output !== 'object' || !('output' in output) || !Array.isArray(output.output)) continue;
+    for (const item of output.output) {
+      if (item.type !== 'chunk') continue;
+      const name = String(item.fileName).replace(/\\/g, '/');
+      chunks.set(`/${name}`, item.code);
+      if (item.isEntry && item.name in entries) entryFiles[item.name] = name;
+    }
+  }
+
+  for (const key of Object.keys(entries)) {
+    assert.ok(entryFiles[key], `missing entry chunk: ${key}`);
+  }
+
+  return { chunks, entryFiles };
+}
+
+async function resolveLocalOrigin(handle) {
+  return 'http://127.0.0.1:' + handle.address().port;
+}
+
+async function closeLocalHandle(handle) {
+  if (!handle) return;
+  await new Promise((resolveClose) => {
+    handle.close(resolveClose);
+    handle.closeAllConnections();
+  });
+}
+
+function numberFromInput(value) {
+  return Number(String(value).replace(',', '.').trim());
+}
+
+function testId(page, id) {
+  return page.getByTestId(id);
+}
+
+async function isVisible(locator) {
+  try {
+    return await locator.isVisible();
+  } catch {
+    return false;
+  }
+}
+
+async function nextPaint(page) {
+  await page.evaluate(() => new Promise((resolvePaint) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolvePaint));
+  }));
+}
+
+async function waitForPressed(page, id, expected) {
+  await testId(page, id).waitFor({ state: 'visible' });
+  await page.waitForFunction(([testIdValue, pressed]) => {
+    const element = document.querySelector(`[data-testid="${testIdValue}"]`);
+    return !!element && element.getAttribute('aria-pressed') === pressed;
+  }, [id, expected]);
+}
+
+async function waitForPrice(page, expected) {
+  await page.waitForFunction((value) => {
+    const element = document.querySelector('[data-testid="editor-price"]');
+    if (!element) return false;
+    const number = Number(String(element.value).replace(',', '.').trim());
+    return Number.isFinite(number) && Math.abs(number - value) < 1e-6;
+  }, expected);
+}
+
+async function waitForValidPrice(page) {
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[data-testid="editor-price"]');
+    if (!element) return false;
+    const number = Number(String(element.value).replace(',', '.').trim());
+    return Number.isFinite(number) && number > 0;
+  });
+}
+
+async function assertNoHorizontalOverflow(page, label) {
+  const overflow = await page.evaluate(() => {
+    const documentElement = document.documentElement;
+    const body = document.body;
+    return {
+      scrollWidth: Math.max(
+        documentElement ? documentElement.scrollWidth : 0,
+        body ? body.scrollWidth : 0,
+      ),
+      innerWidth: window.innerWidth,
+    };
+  });
+  assert.ok(overflow.scrollWidth <= overflow.innerWidth + 1, `horizontal overflow: ${label}`);
+}
+
+async function capture(page, captureDir, name) {
+  if (!captureDir) return;
+  await page.screenshot({
+    path: join(captureDir, `workshop-quote-117-${name}.png`),
+    fullPage: true,
+  });
+}
+
+async function seedStorage(page, entryFiles) {
+  const records = syntheticRecords();
+  const storeUrl = `/${String(entryFiles.store).replace(/^\/+/, '')}`;
+  const cryptoUrl = `/${String(entryFiles.crypto).replace(/^\/+/, '')}`;
+
+  await page.evaluate(async ({ appId, storeEntryUrl, cryptoEntryUrl, seedRecords }) => {
+    const { IndexedDbRecordStore } = await import(storeEntryUrl);
+    const { openWithDeviceKey } = await import(cryptoEntryUrl);
+    const { codec } = await openWithDeviceKey(appId);
+    const store = await IndexedDbRecordStore.open(appId, indexedDB, codec);
+
+    try {
+      await store.applyPullPage(seedRecords, {
+        uid: 'synthetic-author',
+        deviceId: 'test-device-520',
+        deviceCode: 'QA',
+        credential: 'synthetic-only',
+      });
+    } finally {
+      if (typeof store.close === 'function') {
+        await store.close();
+      }
+    }
+  }, {
+    appId: APP_ID,
+    storeEntryUrl: storeUrl,
+    cryptoEntryUrl: cryptoUrl,
+    seedRecords: records,
+  });
+}
+
+async function addMaterial(page) {
+  await testId(page, 'editor-addLine').click();
+  await testId(page, 'supply-dialog').waitFor({ state: 'visible' });
+  await testId(page, 'supply-search').fill('Rosa');
+  await testId(page, 'supply-row-s1').click();
+  await testId(page, 'supply-dialog').waitFor({ state: 'detached' });
+}
+
+async function saveDraft(page) {
+  await testId(page, 'editor-save').click();
+  await testId(page, 'draft-resume').waitFor({ state: 'visible' });
+}
+
+async function clickQuotes(page) {
+  const button = page.getByRole('button', { name: 'Mis cotizaciones' });
+  if (await isVisible(button.first())) {
+    await button.first().click();
+    return;
+  }
+
+  const tab = page.getByRole('tab', { name: 'Mis cotizaciones' });
+  if (await isVisible(tab.first())) {
+    await tab.first().click();
+  }
+}
+
+function selectTargets(playwright) {
+  const targets = {
+    webkit: {
+      key: 'webkit',
+      launch: () => playwright.webkit.launch({ headless: true }),
+      context: {
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+    edge: {
+      key: 'edge',
+      launch: () => playwright.chromium.launch({ headless: true, channel: 'msedge' }),
+      context: {
+        viewport: { width: 1366, height: 850 },
+        isMobile: false,
+        hasTouch: false,
+      },
+    },
+  };
+
+  const selected = process.env.MACA_BROWSER ? process.env.MACA_BROWSER.toLowerCase() : '';
+  if (!selected) return [targets.webkit, targets.edge];
+  if (selected === 'webkit') return [targets.webkit];
+  if (selected === 'edge' || selected === 'msedge') return [targets.edge];
+  throw new Error('Unsupported MACA_BROWSER');
+}
+
+async function runTarget({ playwright, target, origin, offOrigin, chunks, entryFiles, captureDir }) {
+  let browser;
+  let context;
+  let page;
+  const pageErrors = [];
+  const consoleErrors = [];
+  const track = (p) => {
+    const sanitize = (value) => {
+      const replacements = [
+        [/https?:\/\/\S+/gi, '[url]'],
+        [/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]'],
+        [/\b(?:authorization|proxy-authorization)\s*:\s*[^\r\n]+/gi, '[auth]'],
+        [/\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]+/gi, '[auth]'],
+        [/\b(?:password|passwd|secret|token|api[-_]?key)\s*[:=]\s*[^\s,;]+/gi, '[auth]'],
+        [/\b(?=[A-Za-z0-9._~+/=-]{24,})(?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{24,}/g, '[token]'],
+      ];
+      return replacements.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value).slice(0, 140);
+    };
+    const isExpectedWebkitOffline = (text, source) => {
+      if (target.key !== 'webkit' || typeof source !== 'string') return false;
+      try {
+        const url = new URL(source);
+        if (url.origin !== origin || !url.pathname.startsWith('/api/')) return false;
+      } catch {
+        return false;
+      }
+      return text === 'Failed to load resource: The Internet connection appears to be offline.'
+        || /^Failed to load resource: .*\b(?:offline|not connected to the internet)\b.*$/i.test(text);
+    };
+    p.on('pageerror', (error) => pageErrors.push(error));
+    if (target.key === 'webkit' || target.key === 'edge') {
+      p.on('console', (message) => {
+        if (message.type() !== 'error') return;
+        const text = message.text();
+        if (target.key === 'webkit' && text === 'Viewport argument key "interactive-widget" not recognized and ignored.') {
+          console.warn('[known webkit warning] interactive-widget viewport directive ignored');
+          return;
+        }
+        const source = message.location().url;
+        const fromApi = typeof source === 'string' && source.includes('/api/');
+        const expected = (fromApi && text.includes('net::ERR_INTERNET_DISCONNECTED') && /failed to load resource/i.test(text))
+          || isExpectedWebkitOffline(text, source);
+        if (expected) return;
+        console.error(`[unexpected console error] fromApi=${fromApi} text=${JSON.stringify(sanitize(text))}`);
+        consoleErrors.push(1);
+      });
+    }
+  };
+
+  try {
+    browser = await target.launch();
+    context = await browser.newContext({
+      ...target.context,
+      serviceWorkers: 'block',
+    });
+    context.setDefaultTimeout(10000);
+
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      let url;
+      try {
+        url = new URL(request.url());
+      } catch {
+        await route.abort('blockedbyclient');
+        return;
+      }
+
+      if (url.origin !== origin) {
+        await route.abort('blockedbyclient');
+        return;
+      }
+
+      if (url.pathname.startsWith('/api/')) {
+        await route.abort('internetdisconnected');
+        return;
+      }
+
+      if (url.pathname === '/__seed' && request.isNavigationRequest()) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html; charset=utf-8',
+          headers: { 'cache-control': 'no-store' },
+          body: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>',
+        });
+        return;
+      }
+
+      const chunk = chunks.get(url.pathname);
+      if (chunk !== undefined) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/javascript; charset=utf-8',
+          headers: { 'cache-control': 'no-store' },
+          body: chunk,
+        });
+        return;
+      }
+
+      await route.continue();
+    });
+
+    page = await context.newPage();
+    track(page);
+
+    await page.goto(`${origin}/__seed`, { waitUntil: 'domcontentloaded' });
+    await seedStorage(page, entryFiles);
+
+    await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+
+    await testId(page, 'home-start').waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
+    await capture(page, captureDir, `${target.key}-home`);
+    await testId(page, 'home-start').click();
+    await testId(page, 'editor-body').waitFor({ state: 'visible' });
+
+    await testId(page, 'editor-name').fill(QUOTE_NAME);
+    if (await testId(page, 'editor-job').count() === 0) {
+      await testId(page, 'editor-job-toggle').click();
+    }
+    await testId(page, 'editor-job').waitFor({ state: 'visible' });
+    await testId(page, 'editor-job').fill(QUOTE_JOB);
+
+    await addMaterial(page);
+
+    await testId(page, 'editor-price').fill('20');
+    await testId(page, 'editor-price').blur();
+    await waitForPrice(page, 20);
+
+    await testId(page, 'editor-compare').click();
+    await testId(page, 'second-dialog').waitFor({ state: 'visible' });
+    await testId(page, 'second-row-b1').click();
+    await testId(page, 'second-dialog').waitFor({ state: 'detached' });
+
+    await waitForPressed(page, 'editor-option-1', 'true');
+    await nextPaint(page);
+    await waitForValidPrice(page);
+
+    const otherPrice = numberFromInput(await testId(page, 'editor-price').inputValue());
+    assert.ok(Number.isFinite(otherPrice) && otherPrice > 0, 'other price invalid');
+
+    await assertNoHorizontalOverflow(page, `${target.key} editor`);
+    await capture(page, captureDir, `${target.key}-editor`);
+
+    if (target.key === 'edge') {
+      await page.evaluate(() => {
+        const proto = IDBObjectStore.prototype;
+        const originalAdd = proto.add;
+        globalThis.__outboxAbortInvoked = false;
+        proto.add = function (...args) {
+          if (this.name !== 'outbox') return originalAdd.apply(this, args);
+          proto.add = originalAdd;
+          globalThis.__outboxAbortInvoked = true;
+          const request = originalAdd.apply(this, args);
+          this.transaction.abort();
+          return request;
+        };
+      });
+      await testId(page, 'editor-save').click();
+      await page.getByText('Sin guardar', { exact: true }).waitFor({ state: 'visible' });
+      assert.equal(await page.evaluate(() => globalThis.__outboxAbortInvoked), true, 'outbox abort flag not set');
+      await waitForPressed(page, 'editor-option-1', 'true');
+      await nextPaint(page);
+      const abortedPrice = numberFromInput(await testId(page, 'editor-price').inputValue());
+      assert.equal(abortedPrice, otherPrice, 'price changed after aborted save');
+      await testId(page, 'editor-option-0').click();
+      await waitForPrice(page, 20);
+      await testId(page, 'editor-option-1').click();
+      await waitForPrice(page, otherPrice);
+    }
+    await saveDraft(page);
+    await assertNoHorizontalOverflow(page, `${target.key} saved`);
+
+    await page.close();
+    if (target.key === 'edge') {
+      const rollbackPage = await context.newPage();
+      track(rollbackPage);
+      await rollbackPage.route(`${origin}/**`, async (route) => {
+        const requestUrl = new URL(route.request().url());
+        if (requestUrl.origin !== origin) {
+          await route.continue();
+          return;
+        }
+
+        if (requestUrl.pathname.startsWith('/api/')) {
+          await route.abort('internetdisconnected');
+          return;
+        }
+        const response = await route.fetch({
+          url: `${offOrigin}${requestUrl.pathname}${requestUrl.search}`,
+          maxRedirects: 0,
+        });
+        await route.fulfill({ response });
+      });
+      await rollbackPage.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+      await rollbackPage.getByRole('tab').first().waitFor({ state: 'visible' });
+      assert.equal(await testId(rollbackPage, 'home-start').count(), 0, 'rollback still exposed home-start');
+      await rollbackPage.close();
+    }
+    page = await context.newPage();
+    track(page);
+
+    if (target.key === 'edge') {
+      await page.goto(`${origin}/__seed`, { waitUntil: 'domcontentloaded' });
+      const edgeSecret = await page.evaluate(async ({ appId, cryptoEntryUrl }) => {
+        const { lockWithPassphrase } = await import(cryptoEntryUrl);
+        const passphrase = crypto.randomUUID();
+        await lockWithPassphrase(appId, passphrase);
+        return passphrase;
+      }, { appId:APP_ID, cryptoEntryUrl:'/'+String(entryFiles.crypto).replace(/^\/+/,'') });
+      await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+      const edgePassword = page.locator('input[type=password]').first();
+      await edgePassword.waitFor({ state: 'visible' });
+      assert.equal(await testId(page, 'home-start').count(), 0, 'Edge lock still exposed home-start');
+      assert.equal((await page.locator('body').innerText()).includes(QUOTE_JOB), false, 'Edge lock exposed QUOTE_JOB');
+      await edgePassword.fill(edgeSecret);
+      await edgePassword.press('Enter');
+    } else {
+      await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+    }
+    await testId(page, 'home-start').waitFor({ state: 'visible' });
+
+    await clickQuotes(page);
+
+    const draftRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB });
+    await draftRow.waitFor({ state: 'visible' });
+    await draftRow.click();
+    await testId(page, 'editor-body').waitFor({ state: 'visible' });
+
+    await testId(page, 'editor-option-0').waitFor({ state: 'visible' });
+    await testId(page, 'editor-option-1').waitFor({ state: 'visible' });
+
+    await testId(page, 'editor-option-0').click();
+    await waitForPressed(page, 'editor-option-0', 'true');
+    await waitForPrice(page, 20);
+
+    await testId(page, 'editor-option-1').click();
+    await waitForPressed(page, 'editor-option-1', 'true');
+    await waitForPrice(page, otherPrice);
+
+    const qty = testId(page, 'editor-qty-0');
+    await qty.waitFor({ state: 'visible' });
+    const previousQty = numberFromInput(await qty.inputValue());
+    assert.ok(Number.isFinite(previousQty), 'qty invalid');
+
+    await testId(page, 'editor-plus-0').click();
+    await page.waitForFunction((before) => {
+      const element = document.querySelector('[data-testid="editor-qty-0"]');
+      if (!element) return false;
+      const number = Number(String(element.value).replace(',', '.').trim());
+      return Number.isFinite(number) && number > before;
+    }, previousQty);
+
+    await assertNoHorizontalOverflow(page, `${target.key} reopened`);
+    await saveDraft(page);
+    await assertNoHorizontalOverflow(page, `${target.key} resaved`);
+    await capture(page, captureDir, `${target.key}-saved`);
+
+    assert.equal(pageErrors.length, 0, 'page errors occurred');
+    assert.equal(consoleErrors.length, 0, 'console errors occurred');
+  } catch (error) {
+    if (page && captureDir) {
+      try {
+        await capture(page, captureDir, `${target.key}-failure`);
+      } catch {
+        // keep original failure
+      }
+    }
+    throw error;
+  } finally {
+    if (context) await context.close().catch(() => undefined);
+    if (browser) await browser.close().catch(() => undefined);
+  }
+}
+
+async function main() {
+  const playwrightModulePath = process.env.MACA_PLAYWRIGHT_MODULE;
+  const entryDist = process.env.MACA_ENTRY_DIST;
+
+  assert.ok(playwrightModulePath, 'MACA_PLAYWRIGHT_MODULE is required');
+  assert.ok(entryDist, 'MACA_ENTRY_DIST is required');
+
+  const playwrightImport = playwrightModulePath.startsWith('file:')
+    ? playwrightModulePath
+    : pathToFileURL(resolve(playwrightModulePath)).href;
+
+  const playwrightModule = await import(playwrightImport);
+  const playwright = playwrightModule.chromium
+    ? playwrightModule
+    : playwrightModule.default;
+
+  assert.ok(playwright && playwright.webkit && playwright.chromium, 'Playwright browsers are unavailable');
+
+  const targets = selectTargets(playwright);
+  const { chunks, entryFiles } = await buildStorageChunks();
+
+  const captureDir = process.env.MACA_CAPTURE_DIR
+    ? resolve(process.env.MACA_CAPTURE_DIR)
+    : null;
+
+  if (captureDir) {
+    await mkdir(captureDir, { recursive: true });
+  }
+
+  let serverHandle;
+  let offHandle;
+  try {
+    serverHandle = await serveRouteFixture(resolve(entryDist));
+    const origin = await resolveLocalOrigin(serverHandle);
+    offHandle = await serveRouteFixture(resolve(process.env.MACA_ENTRY_OFF_DIST));
+    const offOrigin = await resolveLocalOrigin(offHandle);
+
+    for (const target of targets) {
+      await runTarget({
+        playwright,
+        target,
+        origin,
+        offOrigin,
+        chunks,
+        entryFiles,
+        captureDir,
+      });
+    }
+  } finally {
+    await closeLocalHandle(serverHandle);
+    await closeLocalHandle(offHandle);
+  }
+}
+
+await main();

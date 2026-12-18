@@ -105,6 +105,7 @@ export interface Session {
   engine: SyncEngine;
   linkedCode: string | null;
   renewCredential?: (renew: () => Promise<string>) => Promise<void>;
+  hasCredential?: () => boolean;
   author: string;
   /** Uploads and downloads bouquet photos; null in the unlinked local mode. */
   images: ImageTransport | null;
@@ -172,6 +173,7 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
     return {
       dataScope, store, engine, linkedCode: deviceCode, author, images: transport,
       accounts: new AccountClient(API_BASE, () => deviceCredential),
+      hasCredential: () => Boolean(deviceCredential),
       renewCredential: (renew) => engine.renewCredential(async () => { deviceCredential = await renew(); }),
     };
   }

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-quote-flow-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La integración conserva el escritor de sesión y separa el almacén de orígenes nuevos. Se revisaron la identidad, la lectura posterior y la anchura del escritorio. Sin dependencias nuevas."
+}

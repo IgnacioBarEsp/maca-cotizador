@@ -32,6 +32,8 @@ function isRemoval(prev: NonNullable<Draft117>, next: NonNullable<Draft117>): bo
   return !next.options.some((option) => option.id === prev.active);
 }
 
+import { useLayoutEffect as useLayoutEffect117 } from 'react';
+
 type QuoteWorkspace117Props = {
   ctx: Catalog117;
   night: boolean;
@@ -52,6 +54,7 @@ type QuoteWorkspace117Props = {
   busy?: boolean;
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
   offers?: Offers117;
+  onEditing117?: (editing: boolean) => void;
 };
 
 export function QuoteWorkspace117({
@@ -74,6 +77,7 @@ export function QuoteWorkspace117({
   drafts,
   busy,
   onDesk,
+  onEditing117,
 }: QuoteWorkspace117Props) {
   const [shown, setShown] = useState<Workspace117>(() => {
     const editor = initialEditor;
@@ -93,6 +97,12 @@ export function QuoteWorkspace117({
     }
     return begin117(ctx);
   });
+
+  useLayoutEffect117(() => {
+    const editing = shown.page === 'editor';
+    onEditing117?.(editing);
+    return () => { onEditing117?.(false); };
+  }, [shown.page, onEditing117]);
   const offersRef = useRef<Offers117 | undefined>(offers);
   offersRef.current = offers;
   const currentRef = useRef<Workspace117>(shown);

@@ -150,6 +150,12 @@ El borrador privado de laboratorio guarda una o dos opciones completas sin fotos
 - En Día el HTML usa el borde inferior #778778 y otros lados más claros. Se usa el mismo tono inferior en el contorno completo para mantener el mínimo de contraste. La indicación de foco se conserva para teclado.
 - La prueba usa promociones sintéticas. Para una sesión real solo se ofrecen las que aporte su taller. La gestión de campañas y la activación siguen pendientes.
 
+### #520 · Cotización web con sesión
+
+La invitada del HTML puede conservar trabajo en su navegador. El escritor conectado exige una cuenta vinculada. Se reserva el recorrido integrado para cuentas autorizadas. No se atribuyen los borradores de invitada a una cuenta. Falta decidir su almacenamiento independiente y su recuperación.
+
+Los accesos sin destino en este corte muestran un aviso. Quedan pendientes las fotos privadas, las ofertas del taller, la actividad completa de Inicio, las preferencias de apariencia y el paso de borrador a propuesta compartida. La ficha sigue indicando guardado local hasta probar una sincronización completa. El editor mantiene el catálogo con que se inició la edición para conservar los cambios. WebKit ignora la indicación de teclado de Chromium. La prueba en teléfono sigue aplazada.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

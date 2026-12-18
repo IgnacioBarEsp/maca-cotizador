@@ -5,7 +5,7 @@ import { Lock } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { BackHandler, Platform, StyleSheet, View, useWindowDimensions, type TextInput } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Shell } from '../nav/Navigator';
+import { Shell, quoteWorkshop117 } from '../nav/Navigator';
 import { passphraseProblem } from '../storage/web-crypto';
 import { useBack } from '../ui/back';
 import { fontSources } from '../ui/fontSources';
@@ -47,6 +47,7 @@ export default function Root() {
 function Gate({ api }: { api: SessionApi }) {
   // P-42 ronda 2: from 1024 px the column leaves 208 px on its left for the rail and its gutter (three tracks).
   const wide = wideColumn(useWindowDimensions().width, READING_WIDTH);
+  if (quoteWorkshop117(api)) return <GateBody api={api} />;
   if (
     policy117 &&
     api.session &&

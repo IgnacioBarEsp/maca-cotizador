@@ -1,6 +1,7 @@
 // Navegación de la app (#416, F1): pestañas Hoy, Pedidos, Catálogo y Clientas, y una pila nativa encima. Sustituye el
 // cambio de pantallas a mano que vivía en Root. El teléfono pone el deslizamiento y el gesto de regresar; las pantallas
 // que todavía no se rehacen siguen funcionando aquí dentro con sus mismas propiedades.
+import { entryPolicy117 } from '../shell/entryPolicy117';
 import { createBottomTabNavigator, type BottomTabBarProps, type BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import {
   CommonActions, createNavigationContainerRef, DefaultTheme, NavigationContainer, StackActions, useIsFocused, useNavigation, useNavigationState,
@@ -693,6 +694,32 @@ function Routes() {
   );
 }
 
+export function quoteWorkshop117(api: SessionApi): string | null {
+  if (!process.env.EXPO_PUBLIC_QUOTE_WORKSHOP) return null;
+  const workshop = process.env.EXPO_PUBLIC_WORKSHOP_ID;
+  const policy = entryPolicy117(
+    workshop,
+    process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
+    process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
+  );
+  const dataScope = api.session ? (api.session.dataScope ?? 'default') : 'none';
+  if (
+    workshop &&
+    process.env.EXPO_PUBLIC_ENTRY_WORKSHOP === workshop &&
+    process.env.EXPO_PUBLIC_QUOTE_WORKSHOP === workshop &&
+    policy !== null &&
+    Boolean(api.session) &&
+    Boolean(api.session?.linkedCode) &&
+    Boolean(api.session?.author?.trim()) &&
+    api.session?.author?.trim().toLowerCase() !== 'local' &&
+    Boolean(api.session?.dataScope?.trim()) &&
+    api.session?.dataScope !== 'default' &&
+    dataScope !== '' &&
+    dataScope !== 'none' && process.env.EXPO_PUBLIC_STORAGE_WORKSHOP===workshop && api.session?.hasCredential?.()===true && api.report?.state !== 'needs_password' && api.report?.state !== 'revoked' && api.report?.state !== 'update_required'
+  ) return workshop;
+  return null;
+}
+
 export function Shell({ api }: { api: SessionApi }) {
   // De quién son los datos abiertos. Al entrar o salir una cuenta, toda la navegación empieza de nuevo: nada de lo que se
   // estaba viendo o escribiendo pasa a la otra (#250). Si se estaba en Ajustes, ahí se queda;
@@ -701,6 +728,13 @@ export function Shell({ api }: { api: SessionApi }) {
   const settings = useRef<string[]>([]);
   const initialState: InitialState | undefined = settings.current.length > 0
     ? { index: settings.current.length, routes: ['Inicio', ...settings.current].map((name) => ({ name })) } : undefined;
+  if (process.env.EXPO_PUBLIC_QUOTE_WORKSHOP) {
+    const workshop = quoteWorkshop117(api);
+    if (workshop) {
+      const ConnectedQuote = require('../shell/ConnectedQuote117').ConnectedQuote117 as import('react').ComponentType<{ api: SessionApi; workshop: string }>;
+      return <ConnectedQuote key={dataScope} api={api} workshop={workshop} />;
+    }
+  }
   return (
     <SystemProvider scheme="dia">
       <FlowProvider key={dataScope} api={api}>

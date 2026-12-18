@@ -13,7 +13,7 @@ import type { Port117 } from '../quote/saveEditor117';
 import { begin117 } from '../quote/workspace117';
 import type { Handoff117, Workspace117 } from '../quote/workspace117';
 
-type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117 };
+type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117 };
 type ListMode117 = { back: boolean; waiting: boolean };
 type Opened117 = {
   state: Workspace117;
@@ -28,7 +28,7 @@ const EMPTY_DRAFTS117: DraftRow117[] = [];
 const TOAST_INK117 = '#132e52';
 const TOAST_CREAM117 = '#ffffff';
 
-export function QuoteDesk117(props: React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117 }) {
+export function QuoteDesk117(props: QuoteDeskProps117) {
   const [fontsLoaded] = useFonts({
     Jakarta400: require('../../assets/fonts/Jakarta400.ttf'),
     Jakarta600: require('../../assets/fonts/Jakarta600.ttf'),
@@ -60,6 +60,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const portRef = useRef(props.port);
   const lockedRef = useRef(props.locked);
   const onHandoffRef = useRef(props.onHandoff);
+  const commitRef = useRef(props.commit);
   const openedRef = useRef<Opened117 | null>(null);
   const mountedRef = useRef(true);
   const generationRef = useRef(0);
@@ -242,7 +243,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       const run = async (): Promise<void> => {
         let saved: SavedWorkspace117 | null;
         try {
-          saved = await saveWorkspace117(portNow, handoff.state, current, base);
+          const commit = commitRef.current ?? saveWorkspace117;
+          saved = await commit(portNow, handoff.state, current, base);
         } catch {
           saved = null;
         }
@@ -310,6 +312,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     portRef.current = props.port;
     lockedRef.current = props.locked;
     onHandoffRef.current = props.onHandoff;
+    commitRef.current = props.commit;
 
     if (keyChanged || storeChanged) baseVersionRef.current += 1;
 
@@ -343,7 +346,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setFailed(false);
       setRowsState(null);
     }
-  }, [props.ctx, props.ctx.key, props.port, props.locked, props.onHandoff]);
+  }, [props.ctx, props.ctx.key, props.port, props.locked, props.onHandoff, props.commit]);
 
   useEffect(() => {
     if (props.locked) return;

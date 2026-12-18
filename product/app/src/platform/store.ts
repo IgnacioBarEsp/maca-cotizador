@@ -5,7 +5,18 @@ import type { RecordStore } from '../../../shared/src/protocol/store';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
 import { keyringExists, lockWithPassphrase, openWithDeviceKey, unlockToDeviceKey, unlockWithPassphrase, verifyWithPassphrase } from '../storage/web-crypto';
 
-const NAME = 'maca';
+export function workshopStoreName117(workshop: string | undefined): string {
+  if (workshop === undefined) return 'maca';
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(workshop)) {
+    throw new Error('Identificador de taller no válido: no se usarán datos.');
+  }
+  return 'maca-w' + workshop.length + '-' + workshop;
+}
+
+if (process.env.EXPO_PUBLIC_STORAGE_WORKSHOP !== undefined && process.env.EXPO_PUBLIC_STORAGE_WORKSHOP !== process.env.EXPO_PUBLIC_WORKSHOP_ID) {
+  throw new Error('No se pudo abrir este taller. Revisa el enlace y vuelve a intentarlo.');
+}
+const NAME = workshopStoreName117(process.env.EXPO_PUBLIC_STORAGE_WORKSHOP);
 
 export const storageLine = 'Tus datos están en este navegador, guardados y cifrados.';
 /** With «Máxima seguridad» the web opens with a passphrase; the phone opens with PIN or biometrics (lock.native.ts). */
