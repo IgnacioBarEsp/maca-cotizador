@@ -166,7 +166,11 @@ export const TRACK_CODE_LENGTH117 = 10;
 const TRACK_CODE = new RegExp(`^[${TRACK_CODE_ALPHABET117}]{${TRACK_CODE_LENGTH117}}$`);
 
 export type RandomFill = (bytes: Uint8Array) => Uint8Array;
-const cryptoFill: RandomFill = (bytes) => crypto.getRandomValues(bytes);
+const cryptoFill: RandomFill = (bytes) => {
+  // The DOM types of the app ask for an ArrayBuffer-backed view; every buffer here is one (`new Uint8Array(n)`).
+  crypto.getRandomValues(bytes as Uint8Array<ArrayBuffer>);
+  return bytes;
+};
 
 /**
  * A new code from `crypto.getRandomValues`. Bytes of 240 or more are drawn again, so every symbol is equally likely
