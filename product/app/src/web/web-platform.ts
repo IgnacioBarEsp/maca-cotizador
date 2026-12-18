@@ -23,18 +23,35 @@ export async function requestPersistence(): Promise<boolean | null> {
 
 /**
  * Only one tab may hold the local database. The lock is kept until the tab closes; a second tab
- * learns immediately that it cannot work.
+ * learns immediately that it cannot work. On reload, briefly retry because the prior document
+ * may still hold the lock; otherwise refuse immediately.
  */
 export function acquireSingleTabLock(onResult: (acquired: boolean) => void): void {
   if (!navigator.locks?.request) {
     onResult(true);
     return;
   }
-  void navigator.locks.request('maca-pestana-activa', { ifAvailable: true }, (lock) => {
-    onResult(lock !== null);
-    // Holding the promise open keeps the lock for the lifetime of the tab.
-    return lock ? new Promise<void>(() => undefined) : undefined;
-  });
+  const isReload =
+    typeof performance !== 'undefined' &&
+    (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+
+  const request = (retriesLeft: number): void => {
+    void navigator.locks.request('maca-pestana-activa', { ifAvailable: true }, (lock) => {
+      if (lock) {
+        onResult(true);
+        // Holding the promise open keeps the lock for the lifetime of the tab.
+        return new Promise<void>(() => undefined);
+      }
+      if (isReload && retriesLeft > 0) {
+        setTimeout(() => request(retriesLeft - 1), 100);
+        return undefined;
+      }
+      onResult(false);
+      return undefined;
+    }).catch(() => onResult(false));
+  };
+
+  request(isReload ? 5 : 0);
 }
 
 export function isStandalone(): boolean {

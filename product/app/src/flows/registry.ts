@@ -44,6 +44,7 @@ export const FLOWS: FlowRegistry = {
     PeopleScreen: { file: 'src/ui/PeopleSection.tsx', name: 'Personas del taller' },
     ChangePasswordScreen: { file: 'src/ui/ChangePasswordScreen.tsx', name: 'Cambiar contraseña' },
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
+    Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
   },
   flows: [
     {
@@ -386,6 +387,21 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       exit: '‹ Atrás; es una pantalla de lectura sin acciones que borren o muevan dinero',
       endState: 'La florista sabe cuánto vendió, en qué va cada pedido y cuántas cotizaciones aceptaron',
     },
+    {
+      id: 'F-20', name: 'Registrar compras', tab: 'catalogo',
+      trigger: 'Más o «Flores e insumos» › «Compras»',
+      steps: [
+        { screen: 'Purchases117', action: 'Abrir «Compras» y filtrar por Hoy, Mañana, 7 días, Todos o Fechas', result: 'La lista de compras del rango elegido', place: 'pantalla' },
+        { screen: 'Purchases117', action: 'Marcar o desmarcar el insumo comprado', result: 'El faltante se marca o desmarca', place: 'dato' },
+        { screen: 'Purchases117', action: 'Ver el desglose del pedido', result: 'Los artículos y cantidades del pedido', place: 'pantalla' },
+        { screen: 'Purchases117', action: 'Registrar el total en «En el taller», editándolo o deshaciéndolo', result: 'El total queda registrado y se puede corregir o deshacer', place: 'hoja' },
+        { screen: 'Purchases117', action: 'Cambiar cuándo se deduce', result: 'La fecha o momento de deducción actualizado', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 6, source: 'codigo' },
+      remember: 'El filtro y los faltantes marcados mientras la pantalla está abierta; el total registrado se conserva',
+      exit: '‹ Atrás; se puede deshacer el total registrado',
+      endState: 'La florista ve los faltantes y el desglose, y dejó registrado el total de la compra con su deducción',
+    }
   ],
   guarded: [
     { label: 'Quitar esta opción', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la opción quitada en la misma sesión de laboratorio con «Deshacer»' },

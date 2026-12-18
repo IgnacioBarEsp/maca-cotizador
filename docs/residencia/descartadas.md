@@ -202,6 +202,10 @@ El pegado reproduce las ocho unidades de v1.17. «Manojo» permanece disponible 
 
 «Mi página» en la ficha se aplaza hasta conectar la página pública. El enlace provisional abría las cotizaciones. Una receta antigua que exige más de tres decimales sigue disponible para consulta y no se convierte en una ficha vacía al editar. Los tamaños que usan las cotizaciones guardadas se conservan. Al copiar al catálogo, la cotización abierta mantiene su receta y su referencia originales, con el nombre elegido para la nueva receta. La referencia privada solo se usa como foto de la nueva ficha si se marca la casilla.
 
+### #541 · Compras
+
+El recuento expresa existencias físicas, incluidas las apartadas. Las casillas indican qué va en la bolsa y no cambian las cantidades. Las unidades por paquete se convierten con los datos del pedido. Las compras y el modo se guardan en el taller con permiso de catálogo. La lista conserva las últimas 180 marcas y el registro ocupa como máximo 16 KiB. Al alcanzar el límite, se rechaza el guardado en lugar de eliminar movimientos en silencio. El producto web conserva las tres modalidades del HTML. Compras a proveedores externos quedan fuera del flujo.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

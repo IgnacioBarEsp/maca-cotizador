@@ -16,6 +16,7 @@ import {
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
   changesPricing,
+  changesShelf541,
   changesDeliveryRules,
   formatFolio,
   isAppendOnly,
@@ -480,8 +481,8 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-        ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
+      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch) || changesShelf541(entity, patch)
+        ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
       let meta: Record<string, string | null> = {};
@@ -1065,10 +1066,13 @@ export class SyncEngine {
     return report;
   }
 
-  private async lastPendingOpId(entity: EntityName, id: string): Promise<string | null> {
+  private async lastPendingOpId(entity: EntityName, id: string, onlyShelf541 = false): Promise<string | null> {
     const key = recordKey(entity, id);
     const pending = (await this.store.listPending()).filter((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
-    return pending.at(-1)?.op.opId ?? null;
+    const latest = pending.at(-1);
+    if (!latest) return null;
+    if (onlyShelf541 && !changesShelf541(latest.op.entity, latest.op.fields)) return null;
+    return latest.op.opId;
   }
 
   private localRecord(entity: EntityName, id: string, fields: Fields): LocalRecord {

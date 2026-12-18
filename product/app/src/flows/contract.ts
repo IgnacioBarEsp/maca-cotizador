@@ -130,6 +130,26 @@ function tabRoot(node: ts.Node): string | null {
   return last && ts.isReturnStatement(last) && last.expression ? jsxTag(unwrap(last.expression)) : null;
 }
 
+function webWorkshopScreen(node: ts.Node, name: string): boolean {
+  return contains(node, (child) => {
+    const opening = ts.isJsxElement(child)
+      ? child.openingElement
+      : ts.isJsxSelfClosingElement(child)
+        ? child
+        : null;
+    if (!opening) return false;
+    const tag = opening.tagName.getText();
+    if (tag !== 'main' && tag !== 'div') return false;
+    return opening.attributes.properties.some((attribute) =>
+      ts.isJsxAttribute(attribute) &&
+      attribute.name.getText() === 'data-workshop-screen' &&
+      attribute.initializer !== undefined &&
+      ts.isStringLiteral(attribute.initializer) &&
+      attribute.initializer.text === name,
+    );
+  });
+}
+
 export function discoverScreens(files: SourceFile[]): Found[] {
   const found = new Map<string, Found>();
   const owners = new Map<string, string>();
@@ -140,7 +160,7 @@ export function discoverScreens(files: SourceFile[]): Found[] {
       owners.set(name, file.path);
       // Las barras y la vitrina del sistema son piezas, no pantallas; la puerta también.
       if (SCREEN_TAGS.has(name) || file.path.includes('/ui/system/') || file.path.endsWith('/shell/Door.tsx')) continue;
-      if (contains(node, (child) => SCREEN_TAGS.has(jsxTag(child) ?? ''))) found.set(name, { name, file: file.path });
+      if (contains(node, (child) => SCREEN_TAGS.has(jsxTag(child) ?? '')) || (file.path.endsWith('.web.tsx') && webWorkshopScreen(node, name))) found.set(name, { name, file: file.path });
     }
     visit(source, (node) => {
       const root = tabRoot(node);
