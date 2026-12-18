@@ -18,5 +18,5 @@ export interface ReviewProps117 {
     action: Parameters<typeof writeReview117>[4],
     staged?: ReadonlyMap<string, string>,
   ) => Promise<Fields | null>;
-  close: (result: 'draft' | 'sent' | 'undo') => void;
+  close: (result: 'draft' | 'sent' | 'undo' | 'answered') => void;
 }

@@ -14,6 +14,7 @@ import type { Port117 } from '../quote/saveEditor117';
 import { begin117 } from '../quote/workspace117';
 import type { Handoff117, Workspace117 } from '../quote/workspace117';
 import { ReviewQuote117 } from './ReviewQuote117';
+import { Answer117 } from './Answer117';
 import type { ReviewProps117 } from './reviewProps117';
 import type { ReviewFactory117 } from '../shell/reviewFactory117';
 
@@ -170,12 +171,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       && ctxRef.current.key === key
       && portRef.current === port
       && port.current(ctx);
-    const close = (result: 'draft' | 'sent' | 'undo'): void => {
+    const close = (result: 'draft' | 'sent' | 'undo' | 'answered'): void => {
       if (!active()) return;
       reviewTokenRef.current += 1;
       setReview(null);
       if (result === 'sent') openList(false, true);
-      else if (result === 'undo') openList(false, false);
+      else if (result === 'undo' || result === 'answered') openList(false, false);
     };
     let made: ReviewProps117;
     try {
@@ -184,6 +185,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       reviewTokenRef.current += 1;
       return false;
     }
+    setToast(null);
     setReview({ ...made, port, ctx, proposal, base, current: () => active() && made.current(), close });
     return true;
   }, [openList]);
@@ -455,6 +457,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     ? rowsState.rows
     : EMPTY_DRAFTS117;
 
+  const answering = review !== null && review.base.sent117 != null && !props.locked && props.ctx === review.ctx && props.port === review.port && review.current() ? review : null;
+
   const rawScale = props.textScale;
   const scale = Platform.OS === 'web' && typeof rawScale === 'number' && Number.isFinite(rawScale) && rawScale > 0
     ? rawScale
@@ -467,13 +471,18 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       accessibilityElementsHidden={props.locked}
       importantForAccessibility={props.locked ? 'no-hide-descendants' : 'auto'}
     >
-      {list !== null ? (
+      {list !== null || answering !== null ? (
         <WorkshopFrame117
           current="home"
           onOpen={(target) => {
             if (lockedRef.current) return;
+            if (answering !== null) {
+              reviewTokenRef.current += 1;
+              setReview(null);
+            }
             if (target === 'home') {
-              goHome();
+              if (answering !== null) openList(true, true);
+              else goHome();
               return;
             }
             ticketRef.current += 1;
@@ -491,20 +500,24 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           alerts={props.alerts}
           late={props.late}
         >
-          <DraftList117
-            rows={rows}
-            lastId={lastId}
-            night={props.night}
-            textScale={props.textScale ?? 1}
-            back={list.back}
-            waiting={list.waiting}
-            loading={loading}
-            failed={failed}
-            onRetry={retryLoad}
-            onFilter={() => { if (busyRef.current) { ticketRef.current += 1; busyRef.current = false; setBusy(false); } }}
-            onHome={goHome}
-            onPick={openDraft}
-          />
+          {answering !== null ? (
+            <Answer117 {...answering} />
+          ) : list !== null ? (
+            <DraftList117
+              rows={rows}
+              lastId={lastId}
+              night={props.night}
+              textScale={props.textScale ?? 1}
+              back={list.back}
+              waiting={list.waiting}
+              loading={loading}
+              failed={failed}
+              onRetry={retryLoad}
+              onFilter={() => { if (busyRef.current) { ticketRef.current += 1; busyRef.current = false; setBusy(false); } }}
+              onHome={goHome}
+              onPick={openDraft}
+            />
+          ) : null}
         </WorkshopFrame117>
       ) : (
         <QuoteWorkspace117
@@ -516,7 +529,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           onDesk={receive}
         />
       )}
-      {review !== null && !props.locked && props.ctx === review.ctx && props.port === review.port && review.current() ? (
+      {answering === null && review !== null && !props.locked && props.ctx === review.ctx && props.port === review.port && review.current() ? (
         <ReviewQuote117 {...review} />
       ) : null}
       {!props.locked && toast !== null ? (

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "answer-web-quote-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Respuesta reversible previa al apartado limitada al taller web. No introduce pagos, tablas ni dependencias. Ver E-527 para la validación del acuerdo, la integridad de la propuesta y la revisión visual."
+}

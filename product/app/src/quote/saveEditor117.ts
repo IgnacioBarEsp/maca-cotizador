@@ -5,8 +5,9 @@ import type {Fields} from '../../../shared/src/protocol/types';
 import {pairedFields117, readPaired117, type Header117} from '../../../shared/src/domain/paired-quote117';
 import {prepare117} from './readEditor117';
 import {transition117, type Details117} from '../../../shared/src/domain/quote-details117';
-import {confirmFields117,readSentFields117,undoFields117} from '../../../shared/src/domain/sent-fields117';
+import {answerFields117,confirmFields117,readSentFields117,undoFields117} from '../../../shared/src/domain/sent-fields117';
 import type {Confirmation117} from '../../../shared/src/domain/confirmation117';
+import type {Answer117} from '../../../shared/src/domain/answer117';
 import {validateRecord} from '../../../shared/src/domain/dictionary';
 export type Port117={deps:CatalogDeps;current:(ctx:Catalog117)=>boolean;staged?:ReadonlyMap<string,string>};
 const STAMP117:unique symbol=Symbol('quoteBaseStamp117');
@@ -39,13 +40,13 @@ function authorOk(author:string):boolean{const t=author.trim();return t.length>0
 function copyFields(f:Fields):Fields{const out:Fields={};for(const [k,v] of Object.entries(f))out[k]=v;return out;}
 function sameFields(a:Fields,b:Fields):boolean{const ak=Object.keys(a);if(ak.length!==Object.keys(b).length)return false;for(const k of ak){if(!Object.prototype.hasOwnProperty.call(b,k)||a[k]!==b[k])return false;}return true;}
 function sanitizedState117(saved:NonNullable<ReturnType<typeof readPaired117>>,ctx:Catalog117):Binding117{const {details:_privateDetails,...pair}=saved;return {pair,catalogKey:ctx.key,typed:new Map<string,string>()};}
-export async function writeReview117(port:Port117,ctx:Catalog117,proposal:string,base:Fields,action:{kind:'confirm';choice:Confirmation117;sentAt:string;validUntil:string}|{kind:'undo'}):Promise<Fields|null>{
+export async function writeReview117(port:Port117,ctx:Catalog117,proposal:string,base:Fields,action:{kind:'confirm';choice:Confirmation117;sentAt:string;validUntil:string}|{kind:'undo'}|{kind:'answer';answer:Answer117|null}):Promise<Fields|null>{
  const deps=port.deps;
  if(stampOf117(base)===null||!port.current(ctx)||!authorOk(deps.author)||!nonBlankTrimmed(proposal)||!nonBlankTrimmed(ctx.data.workshop))return null;
  const copy=copyFields(base);
  const expectedBase=copyFields(copy);
  const owner={workshop:ctx.data.workshop,proposal,session:ctx.data.sessionKey};
- const result=action.kind==='confirm'?confirmFields117(copy,owner,action.choice,action.sentAt,action.validUntil):undoFields117(copy,owner);
+ const result=action.kind==='confirm'?confirmFields117(copy,owner,action.choice,action.sentAt,action.validUntil):action.kind==='answer'?answerFields117(copy,owner,action.answer):undoFields117(copy,owner);
  if(!result)return null;
  const fields:Fields=typeof result==='object'?result:copy;
  if(validateRecord('quote',fields))return null;
@@ -100,6 +101,7 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   if(typeof createdBy!=='string'||!authorOk(createdBy)||typeof createdAt!=='string'||createdAt.trim()==='')return null;
  const fields=pairedFields117(state.pair,expected,{createdBy,createdAt,entry:oldEntry,useSeasonPrices:oldSeason},details);
  if(fields===null)return null;if(Object.prototype.hasOwnProperty.call(expectedBase,'imageKeys')&&!Object.prototype.hasOwnProperty.call(fields,'imageKeys')){fields['imageKeys']='[]';fields['imageNotes']='{}';}
+ if(Object.prototype.hasOwnProperty.call(expectedBase,'answer117')&&!Object.prototype.hasOwnProperty.call(fields,'answer117'))fields['answer117']=null;
  if(Object.prototype.hasOwnProperty.call(expectedBase,'sent117')&&!Object.prototype.hasOwnProperty.call(fields,'sent117'))fields['sent117']=null;
  if(Object.prototype.hasOwnProperty.call(expectedBase,'sentAt')&&!Object.prototype.hasOwnProperty.call(fields,'sentAt'))fields['sentAt']=null;
  if(Object.prototype.hasOwnProperty.call(expectedBase,'validUntil')&&!Object.prototype.hasOwnProperty.call(fields,'validUntil'))fields['validUntil']=null;

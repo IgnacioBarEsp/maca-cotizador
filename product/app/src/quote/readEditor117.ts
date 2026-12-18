@@ -108,7 +108,7 @@ function formatPesos117(cents: number): string {
   return `${negative}${whole}.${padded.replace(/0+$/, '')}`;
 }
 
-function optionLines117(rows: readonly Row117[]): readonly Line117[] | null {
+export function optionLines117(rows: readonly Row117[]): readonly Line117[] | null {
   const result: Line117[] = [];
   for (const row of rows) {
     const line = row.line;
@@ -130,7 +130,7 @@ function optionLines117(rows: readonly Row117[]): readonly Line117[] | null {
   return result;
 }
 
-function difference117(
+export function difference117(
   check: Check117 | null,
   refs: readonly Ref117[],
   final: number | null,

@@ -3,6 +3,7 @@ import { readPaired117, type Origin117 } from './paired-quote117';
 import { restoreDetailed117 } from './quote-details117';
 import { readConfirmation117, confirmedKeys117, type Confirmation117 } from './confirmation117';
 import { localDate } from './quote';
+import { answerTransition117, readAnswer117, type Answer117 } from './answer117';
 
 function utf8Bytes(s: string): number {
   let n = 0;
@@ -41,16 +42,20 @@ export function readSentFields117(fields: Fields, owner: Origin117) {
     const confirmation = readConfirmation117(sent117, pair);
     if (!confirmation || JSON.stringify(confirmation) !== sent117) return null;
     if (imageKeys !== JSON.stringify(confirmedKeys117(pair, confirmation))) return null;
+    const answer = readAnswer117(fields.answer117, confirmation.version, confirmation.options, sentAt);
+    if (answer === undefined) return null;
     const keys: string[] = [];
     for (const part of pair.parts) { const k = part.photoKey; if (typeof k === 'string' && !keys.includes(k)) keys.push(k); }
     const draft: Fields = { ...fields, status: 'borrador', sent117: null, sentAt: null, validUntil: null, shareImage: false, imageKeys: JSON.stringify(keys) };
+    if (Object.prototype.hasOwnProperty.call(fields, 'answer117')) draft.answer117 = null;
     if (!readPaired117(draft, owner)) return null;
-    return { pair, confirmation, draft };
+    return { pair, confirmation, draft, answer };
   } catch { return null; }
 }
 
 export function confirmFields117(draft: Fields, owner: Origin117, c: Confirmation117, sentAt: string, validUntil: string): Fields | null {
   try {
+    if (draft.answer117 != null) return null;
     const pair = readPaired117(draft, owner);
     if (!pair) return null;
     const sent: Fields = { ...draft, status: 'enviada', shareImage: false, imageNotes: '{}', sent117: JSON.stringify(c), sentAt, validUntil, imageKeys: JSON.stringify(confirmedKeys117(pair, c)) };
@@ -61,7 +66,18 @@ export function confirmFields117(draft: Fields, owner: Origin117, c: Confirmatio
 }
 
 export function undoFields117(fields: Fields, owner: Origin117): Fields | null {
-  return readSentFields117(fields, owner)?.draft ?? null;
+  const read = readSentFields117(fields, owner);
+  return read && read.answer === null ? read.draft : null;
+}
+
+export function answerFields117(fields: Fields, owner: Origin117, answer: Answer117 | null): Fields | null {
+  try {
+    const before = readSentFields117(fields, owner);
+    if (!before || !answerTransition117(before.answer, answer)) return null;
+    const next: Fields = { ...fields, answer117: answer === null ? null : JSON.stringify({ version: answer.version, option: answer.option, kind: answer.kind, at: answer.at }) };
+    if (!readSentFields117(next, owner)) return null;
+    return next;
+  } catch { return null; }
 }
 
 export function matchesDraft117(a: Fields, b: Fields): boolean {
