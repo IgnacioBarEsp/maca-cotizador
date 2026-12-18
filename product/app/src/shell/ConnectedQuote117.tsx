@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
 import { useCatalog117 } from './useCatalog117';
 import type { Port117 } from '../quote/saveEditor117';
+import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
 import { Loading } from '../ui/kit';
 import { QuoteDesk117 } from '../ui/QuoteDesk117';
@@ -16,6 +17,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
   const { session } = api;
+  const photos = useMemo(() => session ? privatePhotos117(session.store, session.images) : undefined, [session]);
   const port = useMemo<Port117 | null>(() => session ? {
     deps: {
       store: session.store, engine: session.engine, author: session.author,
@@ -62,8 +64,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   return (
     <View style={{ flex: 1 }}>
       <QuoteDesk117
-        port={port} ctx={ctx}
-        commit={commitForSession117(api, session.dataScope, port, () => canStart.current)}
+        port={port} ctx={ctx} photos={photos}
+        commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
         locked={api.phase !== 'lista'} night={false} reducedMotion={true}
         accountName={session.linkedCode ? api.account?.name ?? null : null}
         alerts={0} late={0}

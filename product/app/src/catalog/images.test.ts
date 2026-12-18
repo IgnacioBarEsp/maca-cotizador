@@ -112,14 +112,23 @@ describe('fotos de los ramos en el dispositivo', () => {
   it('una foto tomada mientras se suben otras se queda en la cola (revisión M1)', async () => {
     const store = metaStore();
     await keepImage(store, 'f'.repeat(32), tiny);
+    const events: string[] = [];
     const slow: ImageTransport = {
       putImage: async () => {
         await keepImage(store, '1'.repeat(32), tiny);
+        events.push('put');
         return 'ok';
       },
       getImage: async () => null,
     };
-    expect(await uploadQueued(store, slow)).toEqual({ uploaded: 1, rejected: 0 });
+    let serialized = 0;
+    expect(await uploadQueued(store, slow, async (work) => {
+      serialized++;
+      events.push('serialize');
+      await work();
+    })).toEqual({ uploaded: 1, rejected: 0 });
+    expect(serialized).toBe(1);
+    expect(events).toEqual(['put', 'serialize']);
     expect(await pendingImages(store)).toBe(1);
   });
 

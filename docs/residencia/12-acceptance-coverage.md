@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**349 de 954 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**352 de 957 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -676,6 +676,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Workshop quote flow in the native application | Local round trip | Edge `docs/residencia/evidence/E-520-cotizar-web.md` “WebKit móvil y Edge recuperaron ambas opciones tras cerrar y volver a abrir la página.” |
 | Workshop quote flow in the native application | Guarded access | Edge `docs/residencia/evidence/E-520-cotizar-web.md` “El bloqueo ocultó la propuesta hasta desbloquear el almacén.” |
 | Workshop quote flow in the native application | Save failure | Edge `docs/residencia/evidence/E-520-cotizar-web.md` “Abortar la escritura de la cola conservó la edición para el reintento.” |
+| Private references in the web quote editor | Persist two independent references | Edge `docs/residencia/evidence/E-522-foto-privada-web.md` “Tras reabrir, cada opción recuperó su foto y su precio.” |
+| Private references in the web quote editor | Replace or undo removal | Edge `docs/residencia/evidence/E-522-foto-privada-web.md` “Cancelar mantuvo la foto anterior y Deshacer recuperó la retirada.” |
+| Private references in the web quote editor | Ignore an obsolete selection | Edge `docs/residencia/evidence/E-522-foto-privada-web.md` “La selección tardía no cambió ninguna de las dos opciones.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

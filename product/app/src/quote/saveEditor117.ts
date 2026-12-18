@@ -6,7 +6,7 @@ import {pairedFields117, readPaired117, type Header117} from '../../../shared/sr
 import {prepare117} from './readEditor117';
 import {transition117, type Details117} from '../../../shared/src/domain/quote-details117';
 
-export type Port117={deps:CatalogDeps;current:(ctx:Catalog117)=>boolean};
+export type Port117={deps:CatalogDeps;current:(ctx:Catalog117)=>boolean;staged?:ReadonlyMap<string,string>};
 const STAMP117:unique symbol=Symbol('quoteBaseStamp117');
 type Stamp117={readonly pending:string}|{readonly revision:number;readonly lastOpId:string|null};
 export type Stored117={state:Binding117;base:Fields;details?:Details117};
@@ -59,7 +59,7 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   if(saved===null)return null;
   const next=sanitizedState117(saved,ctx);
   if(!transition117(null,next.pair,saved.details))return null;
-  const op=await deps.engine.create('quote',proposal,fields,async()=>{if(!port.current(ctx))throw new Error('stale');},()=>{if(!port.current(ctx))throw new Error('stale');});
+  const op=await deps.engine.create('quote',proposal,fields,async()=>{if(!port.current(ctx))throw new Error('stale');},()=>{if(!port.current(ctx))throw new Error('stale');},port.staged);
   if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }
@@ -88,7 +88,7 @@ const op=await deps.engine.update('quote',proposal,fields,(existing,pending)=>{
  if(expected===null||!port.current(ctx)||existing.id!==proposal||existing.deleted||!sameFields(existing.fields,expectedBase))throw new Error('stale');
  if('pending' in expected){if(expected.pending!==(pending??existing.lastOpId))throw new Error('stale');}
  else if(pending!==null||existing.revision!==expected.revision||existing.lastOpId!==expected.lastOpId)throw new Error('stale');
-});
+},port.staged);
  if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }catch{return null;}

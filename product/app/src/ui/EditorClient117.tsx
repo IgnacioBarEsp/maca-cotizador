@@ -324,6 +324,7 @@ export function EditorPhoto117({
   const ui = ui117(look);
   const panelGap = look.width >= 851 ? 13 : 12;
   const attached = opt.attached;
+  const retryPhoto = opt.retryPhoto;
   const safePhoto = attached
     ? safeHomePhoto117(opt.photo ?? undefined)
     : undefined;
@@ -375,7 +376,31 @@ export function EditorPhoto117({
           }}
         />
       ) : null}
-
+      {attached && !photoSource && retryPhoto ? (
+        <>
+          <EText
+            look={look}
+            size={13.68}
+            line={20.25}
+            face="body"
+            color={ui.muted}
+            style={{ flexShrink: 1 }}
+          >
+            Foto guardada. No se pudo cargar la vista previa.
+          </EText>
+          <EButton
+            look={look}
+            label="Reintentar"
+            id="editor-photo-retry"
+            onPress={retryPhoto}
+            style={{ minHeight: 56, alignSelf: "center" }}
+          >
+            <LinkText117 look={look} color={ui.link}>
+              Reintentar
+            </LinkText117>
+          </EButton>
+        </>
+      ) : null}
       {attached ? (
         <EButton
           look={look}

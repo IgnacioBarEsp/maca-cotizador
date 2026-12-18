@@ -87,7 +87,7 @@ export async function saveWorkspace117(
     const details: Details117 = { job: shown.job ?? '', channel, names };
     if (withdrawn !== undefined) details.withdrawn = withdrawn;
     if (!transition117(previous, binding.pair, details)) return null;
-    const wrapped: Port117 = { deps: port.deps, current: (ctx) => port.current(ctx) && current() === shown };
+    const wrapped: Port117 = { ...port, current: (ctx) => port.current(ctx) && current() === shown };
     if (!wrapped.current(shown.ctx)) return null;
     const stored = await saveEditor117(wrapped, shown.ctx, binding, scope, entry, base, details);
     if (stored === null) return null;

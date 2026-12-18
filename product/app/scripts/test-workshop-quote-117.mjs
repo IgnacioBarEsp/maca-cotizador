@@ -252,7 +252,100 @@ async function addMaterial(page) {
   await testId(page, 'supply-row-s1').click();
   await testId(page, 'supply-dialog').waitFor({ state: 'detached' });
 }
+async function waitForPhoto(page, expected, changedFrom) {
+  await page.waitForFunction(({ wanted, previous }) => {
+    const preview = document.querySelector('[data-testid=editor-photo-preview]');
+    if (!preview) return false;
+    const extract = (text) => {
+      const start = text.indexOf('data:image/');
+      if (start < 0) return '';
+      const rest = text.slice(start);
+      const end = rest.search(/["')\s]/);
+      return end < 0 ? rest : rest.slice(0, end);
+    };
+    const nodes = [preview, ...Array.from(preview.querySelectorAll('*'))];
+    for (const node of nodes) {
+      const values = [
+        node.getAttribute('src') || '',
+        node.getAttribute('style') || '',
+        getComputedStyle(node).backgroundImage || '',
+      ];
+      for (const value of values) {
+        const url = extract(value);
+        if (!url) continue;
+        if (wanted !== null) {
+          if (url === wanted) return true;
+        } else if (url !== previous) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }, { wanted: expected ?? null, previous: changedFrom ?? null });
+}
 
+async function readPhoto(page, previous) {
+  return await page.evaluate((before) => {
+    const preview = document.querySelector('[data-testid=editor-photo-preview]');
+    if (!preview) return '';
+    const extract = (text) => {
+      const start = text.indexOf('data:image/');
+      if (start < 0) return '';
+      const rest = text.slice(start);
+      const end = rest.search(/["')\s]/);
+      return end < 0 ? rest : rest.slice(0, end);
+    };
+    const nodes = [preview, ...Array.from(preview.querySelectorAll('*'))];
+    for (const node of nodes) {
+      const values = [
+        node.getAttribute('src') || '',
+        node.getAttribute('style') || '',
+        getComputedStyle(node).backgroundImage || '',
+      ];
+      for (const value of values) {
+        const url = extract(value);
+        if (!url) continue;
+        if (before === null || url !== before) return url;
+      }
+    }
+    return '';
+  }, previous ?? null);
+}
+
+async function choosePhoto(page, color, previous, beforeSetFiles) {
+  const dataUrl = await page.evaluate((fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 50;
+    canvas.height = 50;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('canvas 2d unavailable');
+    context.fillStyle = fill;
+    context.fillRect(0, 0, 50, 50);
+    return canvas.toDataURL('image/png');
+  }, color);
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  if (!base64) throw new Error('synthetic photo missing');
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    testId(page, 'editor-photo').click(),
+  ]);
+  if (!chooser) throw new Error('file chooser unavailable');
+  if (beforeSetFiles) await beforeSetFiles();
+  await chooser.setFiles({
+    name: 'fixture.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(base64, 'base64'),
+  });
+  await waitForPhoto(page, null, previous);
+  return await readPhoto(page, previous);
+}
+async function waitForEnabled(page, id) {
+  await page.waitForFunction((testId) => {
+    const el = document.querySelector(`[data-testid="${testId}"]`);
+    if (!el) return false;
+    return !el.hasAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true';
+  }, id, { timeout: 10_000 });
+}
 async function saveDraft(page) {
   await testId(page, 'editor-save').click();
   await testId(page, 'draft-resume').waitFor({ state: 'visible' });
@@ -427,6 +520,22 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'editor-price').fill('20');
     await testId(page, 'editor-price').blur();
     await waitForPrice(page, 20);
+    const firstPhoto = await choosePhoto(page, '#e53935', undefined);
+    if (captureDir) {
+      await testId(page, 'editor-photo-preview').scrollIntoViewIfNeeded();
+      await capture(page, captureDir, `${target.key}-photo`);
+    }
+
+    const [cancelChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      testId(page, 'editor-photo').click(),
+    ]);
+    if (!cancelChooser) throw new Error('file chooser unavailable');
+    await cancelChooser.setFiles([]);
+    await nextPaint(page);
+    await nextPaint(page);
+    assert.ok((await readPhoto(page, null)) === firstPhoto, 'cancelled photo changed preview');
+    assert.equal(await testId(page, 'editor-undo').isVisible(), false, 'cancelled photo exposed undo');
 
     await testId(page, 'editor-compare').click();
     await testId(page, 'second-dialog').waitFor({ state: 'visible' });
@@ -439,6 +548,19 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
 
     const otherPrice = numberFromInput(await testId(page, 'editor-price').inputValue());
     assert.ok(Number.isFinite(otherPrice) && otherPrice > 0, 'other price invalid');
+    const stalePhoto = await choosePhoto(page, '#43a047', undefined, async () => {
+      await testId(page, 'editor-option-0').click();
+      await waitForPressed(page, 'editor-option-0', 'true');
+    });
+    assert.ok(stalePhoto === firstPhoto, 'stale photo attached');
+    await waitForPhoto(page, firstPhoto);
+    await waitForEnabled(page, 'editor-photo');
+    await testId(page, 'editor-option-1').click();
+    await waitForPressed(page, 'editor-option-1', 'true');
+    await waitForEnabled(page, 'editor-photo');
+    assert.ok((await readPhoto(page, null)) === '', 'stale photo preview visible');
+    assert.equal(await testId(page, 'editor-photo').isEnabled(), true, 'photo control disabled');
+    const secondPhoto = await choosePhoto(page, '#1e88e5', firstPhoto);
 
     await assertNoHorizontalOverflow(page, `${target.key} editor`);
     await capture(page, captureDir, `${target.key}-editor`);
@@ -520,7 +642,46 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
     }
     await testId(page, 'home-start').waitFor({ state: 'visible' });
-
+    const setImageQueueParked = async (parked) => {
+      await page.evaluate(async ({ appId, storeEntryUrl, cryptoEntryUrl, parked }) => {
+        const { IndexedDbRecordStore } = await import(storeEntryUrl);
+        const { openWithDeviceKey } = await import(cryptoEntryUrl);
+        const { codec } = await openWithDeviceKey(appId);
+        const store = await IndexedDbRecordStore.open(appId, indexedDB, codec);
+        try {
+          const queue = JSON.parse(await store.getMeta('imageQueue'));
+          const keys = Array.isArray(queue) ? queue : [];
+          if (keys.length !== 2) {
+            throw new Error(`Expected two imageQueue keys, got ${keys.length}`);
+          }
+          const updates = {};
+          for (const key of keys) {
+            const normal = `img:${key}`;
+            const temp = `test-only:${normal}`;
+            if (parked) {
+              updates[temp] = await store.getMeta(normal);
+              updates[normal] = null;
+            } else {
+              updates[normal] = await store.getMeta(temp);
+              updates[temp] = null;
+            }
+          }
+          await store.setMeta(updates);
+        } finally {
+          if (typeof store.close === 'function') {
+            await store.close();
+          }
+        }
+      }, {
+        appId: APP_ID,
+        storeEntryUrl: `/${String(entryFiles.store).replace(/^\/+/, '')}`,
+        cryptoEntryUrl: `/${String(entryFiles.crypto).replace(/^\/+/, '')}`,
+        parked,
+      });
+    };
+    if (target.key === 'webkit') {
+      await setImageQueueParked(true);
+    }
     await clickQuotes(page);
 
     const draftRow = page.locator('[data-testid^="draft-row-"]').filter({ hasText: QUOTE_JOB });
@@ -534,10 +695,17 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'editor-option-0').click();
     await waitForPressed(page, 'editor-option-0', 'true');
     await waitForPrice(page, 20);
+    if (target.key === 'webkit') {
+      await testId(page, 'editor-photo-retry').waitFor({ state: 'visible' });
+      await setImageQueueParked(false);
+      await testId(page, 'editor-photo-retry').click();
+    }
+    await waitForPhoto(page, firstPhoto);
 
     await testId(page, 'editor-option-1').click();
     await waitForPressed(page, 'editor-option-1', 'true');
     await waitForPrice(page, otherPrice);
+    await waitForPhoto(page, secondPhoto);
 
     const qty = testId(page, 'editor-qty-0');
     await qty.waitFor({ state: 'visible' });
@@ -553,6 +721,14 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     }, previousQty);
 
     await assertNoHorizontalOverflow(page, `${target.key} reopened`);
+    const thirdPhoto = await choosePhoto(page, '#43a047', secondPhoto);
+    await testId(page, 'editor-undo').waitFor({ state: 'visible' });
+    await testId(page, 'editor-undo').waitFor({ state: 'hidden' });
+    await testId(page, 'editor-noPhoto').click();
+    const photoUndo = page.getByRole('button', { name: /deshacer/i });
+    await photoUndo.waitFor({ state: 'visible' });
+    await photoUndo.click();
+    await waitForPhoto(page, thirdPhoto);
     await saveDraft(page);
     await assertNoHorizontalOverflow(page, `${target.key} resaved`);
     await capture(page, captureDir, `${target.key}-saved`);

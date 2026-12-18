@@ -160,6 +160,10 @@ Los accesos sin destino en este corte muestran un aviso. Quedan pendientes las f
 
 Guardar la referencia de trabajo no autoriza adjuntarla a una tarjeta ni publicarla. La copia mensual excluye las referencias y la cola de limpieza. La imagen del catálogo y la elegida para el cliente siguen siendo decisiones separadas. El selector web se conecta en #522.
 
+### #522 · Foto del ramo en la web
+
+El panel conserva el texto y los controles del HTML. La aplicación necesita contemplar el caso en que la referencia existe y su imagen aún no llegó a este equipo. Si falla su lectura muestra aviso y permite reintentar. La foto privada sigue excluida por defecto de la tarjeta para clientes. La selección pública se aborda en #524. La carga nativa y la prueba en un teléfono quedan aplazadas.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, View, type ImageSourcePropType } from 'react-native';
+import { AppState, Text, View, type ImageSourcePropType } from 'react-native';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { QuoteHome117 } from './QuoteHomeScreen117';
 import { BudgetScreen117 } from './BudgetScreen117';
@@ -7,6 +7,7 @@ import { EditorScreen117 } from './EditorScreen117';
 import { SupplyPicker117, SecondPicker117 } from './SupplyPicker117';
 import { EditorUndo117 } from './EditorUndo117';
 import { useSecondFocus117 } from './useSecondFocus117';
+import { useQuotePhoto117 } from './useQuotePhoto117';
 import { read117, type Head117 } from '../quote/readEditor117';
 import { begin117, step117 } from '../quote/workspace117';
 import type { Handoff117, Input117, Offers117, Workspace117 } from '../quote/workspace117';
@@ -55,12 +56,14 @@ type QuoteWorkspace117Props = {
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
   offers?: Offers117;
   onEditing117?: (editing: boolean) => void;
+  photos?: Parameters<typeof useQuotePhoto117>[0]['photos'];
 };
 
 export function QuoteWorkspace117({
   ctx,
   night,
   offers,
+  photos,
   textScale,
   accountName,
   alerts,
@@ -119,7 +122,7 @@ export function QuoteWorkspace117({
   const lastDraftRef = useRef<Draft117>(null);
   const pendingSuspendRef = useRef<Workspace117 | null>(null);
   const undoLabelRef = useRef('Opción retirada');
-  const lastUndoKindRef = useRef<'line' | 'option' | 'size' | null>(null);
+  const lastUndoKindRef = useRef<'line' | 'option' | 'size' | 'photo' | null>(null);
   const undoKeyRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -249,7 +252,13 @@ export function QuoteWorkspace117({
         const name = removedLine(prevDraft, draft);
         if (name !== null) undoLabelRef.current = `Quitaste ${name}`;
       }
-      if (state.undo === 'size') {
+      if (state.undo === 'photo') {
+        const option = draft.options.find((option) => option.id === draft.active);
+        const prevOption = prevDraft.options.find((option) => option.id === prevDraft.active);
+        undoLabelRef.current =
+          option?.attached === true ? 'Foto cambiada' : 'Foto retirada';
+        if (prevOption?.attached !== option?.attached) undoKeyRef.current += 1;
+      } else if (state.undo === 'size') {
         const option = draft.options.find((option) => option.id === draft.active);
         if (option !== undefined) undoLabelRef.current = `Receta de tamaño ${option.size}`;
         const prevOption = prevDraft.options.find((option) => option.id === prevDraft.active);
@@ -348,6 +357,36 @@ export function QuoteWorkspace117({
     return true;
   };
 
+  const {
+    uri: photoUri,
+    handle: handlePhoto,
+    message: photoMessage,
+    retry: retryPhoto,
+  } = useQuotePhoto117({
+    photos,
+    state,
+    live: () =>
+      mountedRef.current && !lockedRef.current ? currentRef.current : null,
+    locked,
+    busy,
+    run,
+  });
+  const editorDraft =
+    photos !== undefined && draft !== null
+      ? {
+          ...draft,
+          options: draft.options.map((option) =>
+            option.id === draft.active
+              ? {
+                  ...option,
+                  photo: photoUri,
+                  ...(retryPhoto ? { retryPhoto } : {}),
+                }
+              : option,
+          ),
+        }
+      : draft;
+
   const close = (dialog: 'supply' | 'second' | 'discount' | 'missing'): void => {
     if (currentRef.current.dialog !== dialog) return;
     run({ kind: 'close' });
@@ -396,10 +435,17 @@ export function QuoteWorkspace117({
         />
       ) : draft !== null ? (
         <EditorScreen117
-          draft={draft}
+          draft={editorDraft ?? draft}
           night={night}
           textScale={scale}
           onEvent={(event) => {
+            if (
+              photos !== undefined &&
+              (event.kind === 'photo' || event.kind === 'noPhoto')
+            ) {
+              handlePhoto(event.kind);
+              return;
+            }
             run({ kind: 'editor', event });
           }}
         />
@@ -446,6 +492,24 @@ export function QuoteWorkspace117({
           onClose={() => close('second')}
           onPick={(choice) => run({ kind: 'second', choice })}
         />
+      ) : null}
+
+      {photoMessage !== null && !locked ? (
+        <View
+          accessible
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{
+            backgroundColor: '#153253',
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            marginHorizontal: 16,
+            marginBottom: 8,
+          }}
+        >
+          <Text style={{ color: '#ffffff' }}>{photoMessage}</Text>
+        </View>
       ) : null}
 
       {state.page === 'editor' && undoVisible && state.undo !== null ? (

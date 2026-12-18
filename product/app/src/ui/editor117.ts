@@ -51,6 +51,7 @@ export type Option117 = {
   size: string;
   sizes: readonly { id: string | null; label: string }[];
   photo: string | null;
+  retryPhoto?: () => void;
   attached: boolean;
   custom: boolean;
   cost: number;
