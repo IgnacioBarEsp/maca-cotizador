@@ -154,7 +154,7 @@ function difference117(
       }
     }
 
-    if (priceResult !== null && final < priceResult.costCents) {
+    if ((priceResult !== null && final < priceResult.costCents) || check?.belowPlainCost === true) {
       text += ' Este precio queda por debajo del costo.';
     }
     paragraphs.push(text);
@@ -175,9 +175,6 @@ function difference117(
     }
   }
 
-  if (final !== null && priceResult?.needsReason && !priceResult.canAccept) {
-    paragraphs.push('Para usar este precio, escribe el motivo en Ajustes y descuentos.');
-  }
 
   return paragraphs.join('\n\n');
 }
@@ -316,16 +313,12 @@ function build117(state: Binding117, ctx: Catalog117, expected: Scope117): Built
     const reason = typeof part.intent.reason === 'string' ? part.intent.reason : '';
     const description = typeof part.description === 'string' ? part.description : '';
 
-    let reviewable =
+    const reviewable =
       !empty &&
       part.status === 'ready' &&
       priceResult !== null &&
       priceResult.canAccept &&
       final !== null;
-
-    if (reviewable && priceResult !== null && priceResult.needsReason && reason.trim().length === 0) {
-      reviewable = false;
-    }
 
     if (!reviewable) allReviewable = false;
 

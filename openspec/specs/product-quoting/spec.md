@@ -51,7 +51,7 @@ Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet 
 
 ### Requirement: Reference prices and the final price
 
-The quote SHALL show, directly under the final price and without a disclosure, the cost and one reference price for each configured price, using the workshop's independent multipliers when the quote takes its price snapshot. The reference prices SHALL be a single-choice group without dividers between them, and the reference the final price stands on SHALL carry the only ink check; choosing another reference SHALL take one tap and SHALL set the final price to it. A chosen reference, including the one already checked, SHALL keep the final price linked to its rule, so that later quantity, line, size or season changes recalculate the final price with that same reference; only a final price the florist writes SHALL stay fixed and offer the new reference price. The final price SHALL be prefilled with the complete price at 100 %, and the florist SHALL be able to edit it. When the final price matches no reference, no reference SHALL be checked and the editor SHALL show the effective factor in the florist's words, as «tu costo ×» with two decimals, with its position between the reference prices, and SHALL store it with four decimals. The editor SHALL NOT repeat the list price beside the final price, because the reference prices are in sight. A reason SHALL be optional, chosen from «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» or «Otro» with text. The reason SHALL be required when the final price is below the lowest reference price, or below the cost of the lines charged at their own price. When no line carries the factor, the effective factor SHALL be neither shown nor stored.
+The quote SHALL show, directly under the final price and without a disclosure, the cost and one reference price for each configured price, using the workshop's independent multipliers when the quote takes its price snapshot. The reference prices SHALL be a single-choice group without dividers between them, and the reference the final price stands on SHALL carry the only ink check; choosing another reference SHALL take one tap and SHALL set the final price to it. A chosen reference, including the one already checked, SHALL keep the final price linked to its rule, so that later quantity, line, size or season changes recalculate the final price with that same reference; only a final price the florist writes SHALL stay fixed and offer the new reference price. The final price SHALL be prefilled with the complete price at 100 %, and the florist SHALL be able to edit it. When the final price matches no reference, no reference SHALL be checked and the editor SHALL show the effective factor in the florist's words, as «tu costo ×» with two decimals, with its position between the reference prices, and SHALL store it with four decimals. The editor SHALL NOT repeat the list price beside the final price, because the reference prices are in sight. A reason SHALL be optional, chosen from «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» or «Otro» with text. A discount, promotion or charge below the lowest reference or the cost of the lines charged at their own price SHALL NOT require a reason. A supplied reason SHALL remain private. When no line carries the factor, the effective factor SHALL be neither shown nor stored.
 
 #### Scenario: References and the effective factor
 - **WHEN** a quote costs 100.00, every line carries the factor, and the prices in «Como en tu Excel» are ×2.6, ×1.8 and ×1.75
@@ -73,7 +73,7 @@ The quote SHALL show, directly under the final price and without a disclosure, t
 
 #### Scenario: A discount below the lowest reference
 - **WHEN** the final price of that quote is 170.00, below the lowest reference price of 175.00
-- **THEN** the product asks for a reason before the quote can be sent.
+- **THEN** the price can be reviewed without a reason.
 
 #### Scenario: Only lines charged at their own price
 - **WHEN** every line of a quote is charged at its own price
@@ -81,7 +81,7 @@ The quote SHALL show, directly under the final price and without a disclosure, t
 
 #### Scenario: Below the cost of the lines charged at their own price
 - **WHEN** the final price is below the cost of the lines charged at their own price
-- **THEN** the product warns the florist and requires a reason.
+- **THEN** the product warns the florist and permits a valid positive price without a reason.
 
 #### Scenario: Independent references in a new quote
 - **WHEN** a florist starts a quote for a bouquet costing $200 entirely subject to the factor, with base × 2.6 and the legacy «80 %» price at × 1.8
@@ -852,7 +852,7 @@ The v1.17 editor price reader SHALL keep the pricing intent independent for each
 
 #### Scenario: Respect a fixed amount
 - **WHEN** the user fixes an amount or explicitly applies a discount or promotion
-- **THEN** recalculation preserves the chosen cents and requires a reason for a discount, promotion or price below the regular minimum or the exact cost of lines without a factor.
+- **THEN** recalculation preserves the chosen cents and accepts an omitted reason even below the regular minimum or the exact cost of lines without a factor.
 
 #### Scenario: Stop on incomplete costs
 - **WHEN** costs are pending, stale or invalid
@@ -891,7 +891,7 @@ The in-memory v1.17 draft SHALL scope operations to a workshop, session, proposa
 - **THEN** a new option inherits the budget, a removal leaves one option and an immediate undo restores the prior order, active option and values.
 
 #### Scenario: Refuse invalid transitions
-- **WHEN** a stale or foreign event arrives or any option has pending costs or a missing mandatory reason
+- **WHEN** a stale or foreign event arrives or any option has pending costs or a nonpositive final amount
 - **THEN** the invalid event cannot change the draft and an incomplete draft cannot produce a review version.
 
 #### Scenario: Review without private fields

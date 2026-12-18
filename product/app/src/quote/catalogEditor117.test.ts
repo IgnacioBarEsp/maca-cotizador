@@ -227,23 +227,49 @@ it('keeps a pending lirio size as the null option', () => {
   }));
   expect(activeOption(readNow(state, ctx, state.pair.scope)).sizes.map((size) => size.id)).toEqual([null]);
 });
+it('flags a rounded auto price below the exact plain cost', () => {
+  const ctx = makeCatalog();
+  const original = ctx.data.supplies.get('rosa');
+  if (original === undefined) throw new Error('rosa supply missing');
+  ctx.data.supplies.set('rosa', {
+    ...original,
+    packagePriceCents: 2,
+    unitsPerPackage: 3,
+    applyFactor: false,
+  });
+  const state = openOrFail(ctx, makeSource({
+    pick: { kind: 'bouquet', id: 'b1', sizeId: null },
+    amountCents: null,
+    priceCents: null,
+  }));
+  const draft = readNow(state, ctx, state.pair.scope);
+  expect(activeOption(draft).difference).toContain('Este precio queda por debajo del costo.');
+  expect(prepare117(state, ctx, state.pair.scope, 'v')?.options[0]?.priceCents).toBe(1);
+});
 
-it('clears the price reason requirement after a manual price and rule are valid', () => {
+it('allows an optional price reason, hides it from prepared output, and blocks incomplete manual prices', () => {
   const ctx = makeCatalog();
   let state = openOrFail(ctx, makeSource());
   let draft = readNow(state, ctx, state.pair.scope);
-  state = update117(state, ctx, state.pair.scope, uiEvent(draft, 'price', null, '20'))!;
+  state = update117(state, ctx, state.pair.scope, uiEvent(draft, 'price', null, '10'))!;
   draft = readNow(state, ctx, state.pair.scope);
-  expect(activeOption(draft).difference).toContain('Para usar este precio, escribe el motivo en Ajustes y descuentos.');
-  expect(prepare117(state, ctx, state.pair.scope, 'v')).toBeNull();
+  expect(activeOption(draft).difference).toContain('Este precio queda por debajo del costo.');
+  expect(activeOption(draft).difference).not.toContain('Para usar este precio, escribe el motivo en Ajustes y descuentos.');
+  const prepared = prepare117(state, ctx, state.pair.scope, 'v');
+  expect(prepared).not.toBeNull();
+  expect(prepared!.options[0]?.priceCents).toBe(1000);
   state = update117(state, ctx, state.pair.scope, uiEvent(draft, 'reason', null, 'Descuento'))!;
   draft = readNow(state, ctx, state.pair.scope);
+  expect(activeOption(draft).reason).toBe('Descuento');
+  const withReason = prepare117(state, ctx, state.pair.scope, 'v');
+  expect(withReason).not.toBeNull();
+  expect(JSON.stringify(withReason)).not.toContain('Descuento');
   expect(activeOption(draft).difference).not.toContain('Para usar este precio, escribe el motivo en Ajustes y descuentos.');
-  expect(prepare117(state, ctx, state.pair.scope, 'v')).not.toBeNull();
   state = update117(state, ctx, state.pair.scope, uiEvent(draft, 'rule', 'p'))!;
   draft = readNow(state, ctx, state.pair.scope);
   state = update117(state, ctx, state.pair.scope, uiEvent(draft, 'price', null, '12.'))!;
   draft = readNow(state, ctx, state.pair.scope);
+  expect(prepare117(state, ctx, state.pair.scope, 'v')).toBeNull();
   expect(activeOption(draft).selected).toBeNull();
   expect(activeOption(draft).manual).toBe(true);
   expect(activeOption(draft).final).toBeNull();

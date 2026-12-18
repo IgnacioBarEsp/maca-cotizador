@@ -98,6 +98,11 @@ Fuente de comparación local del [flujo F-11](ux/10-flujos.md) con las vistas de
 - Se descarta guardar una cotización independiente por cada opción. Un fallo a mitad de operación podría dejar una sola. El formato privado conserva ambas o rechaza todo el conjunto.
 - El formato no conserva la sesión ni la posibilidad de deshacer de una edición anterior. Sigue pendiente enlazarlo al almacenamiento protegido y comprobar el registro completo.
 
+## Motivo de ajuste opcional · #494
+
+- Se descarta el bloqueo temporal de #482, #488, #490 y #492. Coinciden v1.17, D-013 y D-044. La florista puede anotar el motivo o dejarlo vacío incluso en descuentos y promociones.
+- Se conserva el aviso de costo, también cuando una fracción queda oculta por el redondeo. El motivo escrito sigue en la opción privada. La versión para compartir lo excluye.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

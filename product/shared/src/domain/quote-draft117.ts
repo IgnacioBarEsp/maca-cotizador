@@ -508,10 +508,6 @@ function buildEncoded117(pair: Pair117, expected: Scope117): JsonObject | null {
     const result = editorPrice117(build.lines, factorBuild.factors, budget, build.intent, 'ready');
     if (!result) return null;
     if (result.canAccept !== true) return null;
-    if (result.needsReason) {
-      const reason = build.intentCanon['reason'];
-      if (!(typeof reason === 'string' && reason.trim().length > 0)) return null;
-    }
     const priceCents = result.priceCents;
     if (!isNonNegInt(priceCents)) return null;
     build.canon['priceCents'] = priceCents;
