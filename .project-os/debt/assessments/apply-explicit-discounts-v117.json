@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "apply-explicit-discounts-v117",
+  "date": "2026-12-17",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Nueva operación aislada con cálculo exacto y contrato de revisión. Conserva el escritor, el lector y la estructura privada de las opciones."
+}
