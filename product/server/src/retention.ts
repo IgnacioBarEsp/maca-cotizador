@@ -325,12 +325,23 @@ function imageKeysOf(fields: Fields): string[] {
  */
 async function protectedKeys(env: Env, keys: string[], except: readonly number[] = []): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
-  const single = IMAGE_KEY_FIELDS.single.map((field) => `SELECT json_extract(fields, '$.${field}') AS key FROM records WHERE deleted_at IS NULL`);
+  // D1 admite como mucho cinco términos en un compound SELECT; los dos campos `single` van en uno solo con json_each.
+  const single = [`SELECT item.value AS key FROM records, json_each(json_array(${IMAGE_KEY_FIELDS.single
+    .map((field) => `json_extract(fields, '$.${field}')`).join(', ')})) AS item WHERE deleted_at IS NULL`];
   const lists = IMAGE_KEY_FIELDS.list.map((field) => `SELECT item.value AS key FROM records,
        json_each(CASE WHEN json_valid(json_extract(records.fields, '$.${field}')) THEN json_extract(records.fields, '$.${field}') ELSE '[]' END) AS item
      WHERE records.deleted_at IS NULL AND records.rowid NOT IN (SELECT value FROM json_each(?2))`);
+  // Mi página (#565): Nosotras, reseñas (también ocultas) y fotos de entradas del ajuste.
+  const pageJson = (path: string) => `CASE WHEN json_valid(json_extract(fields, '$.page117')) THEN json_extract(json_extract(fields, '$.page117'), '${path}') END`;
+  const page = [
+    `SELECT item.value AS key FROM records, json_each(COALESCE(${pageJson('$.nosotras')}, '{}')) AS item WHERE entity = 'setting' AND deleted_at IS NULL`,
+    `SELECT json_extract(item.value, '$.key') AS key FROM records, json_each(COALESCE(${pageJson('$.reviews')}, '[]')) AS item WHERE entity = 'setting' AND deleted_at IS NULL`,
+    `SELECT json_extract(item.value, '$.photoKey') AS key FROM records,
+       json_each(CASE WHEN json_valid(json_extract(fields, '$.pagePosts117')) THEN json_extract(fields, '$.pagePosts117') ELSE '[]' END) AS item
+     WHERE entity = 'setting' AND deleted_at IS NULL`,
+  ];
   const { results } = await env.DB.prepare(
-    `SELECT DISTINCT key FROM (${[...single, ...lists].join(' UNION ALL ')}) WHERE key IN (SELECT value FROM json_each(?1))`,
+    `SELECT DISTINCT key FROM (${[...single, ...lists, ...page].join(' UNION ALL ')}) WHERE key IN (SELECT value FROM json_each(?1))`,
   ).bind(JSON.stringify(keys), JSON.stringify(except)).all<{ key: unknown }>();
   return new Set(results.map(({ key }) => key).filter((key): key is string => typeof key === 'string'));
 }

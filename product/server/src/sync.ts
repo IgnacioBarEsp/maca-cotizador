@@ -22,6 +22,8 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
+import { readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
+import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
@@ -406,6 +408,11 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      // Mi página (#565): una foto de referencia de una cotización o un pedido nunca se publica.
+      if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {
+        const pageKeys = settingPageImageKeys117(readSettingPage117(merged.page117), readPagePosts117(merged.pagePosts117));
+        if ((await referencePhotoKeys(env, pageKeys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+      }
       const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       const reservation117: D1PreparedStatement[] = [];
       if (op.entity === 'quote') {

@@ -167,6 +167,7 @@ jobs:
           config.kv_namespaces[0].id = env.QA_KV_NAMESPACE_ID;
           config.vars.FIREBASE_PROJECT_ID = env.QA_FIREBASE_PROJECT_ID;
           config.vars.WORKSHOP_ID = env.QA_WORKSHOP_ID;
+          config.vars.PUBLIC_PAGE_WORKSHOP = env.QA_WORKSHOP_ID;
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
           # Llave pública del respaldo (BACKUP_PUBLIC_JWK) en la copia, antes de empaquetar y de tocar D1. Si falta o no

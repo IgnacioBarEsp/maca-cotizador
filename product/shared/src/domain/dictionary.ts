@@ -12,6 +12,7 @@ import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentations';
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
+import { checkModelPage117, checkPagePosts117, checkSettingPage117 } from './page117';
 
 export const SHORT_TEXT_MAX = 120;
 export const NOTE_MAX = 500;
@@ -408,6 +409,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     retentionRecipientDays: req(integer(1, 3650)),
     retentionOpenQuoteDays: req(integer(1, 3650)),
     quoteValidDays: opt(integer(1, 60)),
+    // Mi página (#565): opcionales; ausentes significan «como hoy» y precios apagados.
+    page117: opt(checkSettingPage117),
+    pagePosts117: opt(checkPagePosts117),
   },
   material: {
     ...common,
@@ -444,6 +448,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     sizeName: opt(text(SHORT_TEXT_MAX)),
     active: req(bool),
     favorite117: opt(bool),
+    page117: opt(checkModelPage117),
   },
   client: {
     ...common,

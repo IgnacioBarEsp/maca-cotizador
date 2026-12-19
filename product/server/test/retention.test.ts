@@ -7,7 +7,7 @@ import { decodePayload, decryptChunk, importPrivateKey, manifestKey, parseManife
 import { runBackup, runRetention } from '../src/backup';
 import { countingDb, D1_QUERY_LIMIT, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
-import { RETENTION_PAGE, RETENTION_STATUS_KEY, retentionCutoffs, retentionPage } from '../src/retention';
+import { PENDING_IMAGES_KEY, RETENTION_PAGE, RETENTION_STATUS_KEY, pendingImageStatements, retentionCutoffs, retentionPage } from '../src/retention';
 import { push } from '../src/sync';
 import { deviceOf, newClient, serverRecord } from './helpers';
 
@@ -277,6 +277,29 @@ describe('retención y anonimización (#97)', () => {
     expect((await fieldsOf('order', 'p-cupo-2')).recipientName).toBe('Destinataria Ficticia');
     expect(await retentionPage(env, 'order', cut, 0, new Date().toISOString(), 2)).toMatchObject({ anonymized: 1, outOfBudget: false });
     expect(await env.KV.get(`img:${keys[2]}`)).toBeNull();
+  });
+
+  it('la retención respeta las fotos de Mi página en Nosotras, reseñas ocultas y blog (#565)', async () => {
+    const [k, k2, k3] = [imageKey(), imageKey(), imageKey()];
+    const settingFields = (page117: unknown, pagePosts117: unknown): Fields => ({
+      ...author, createdAt: ago(10), page117: JSON.stringify(page117), pagePosts117: JSON.stringify(pagePosts117),
+    });
+    await put('setting', 'taller', settingFields(
+      { prices: 'off', nosotras: { 'las-dos': k }, reviews: [{ id: 'r1', key: k2, alt: 'Reseña ficticia', visible: false }] },
+      [{ id: 'b1', kind: 'blog', title: 'Nota ficticia', date: '2026-12-18', photoKey: k3, visible: false }],
+    ));
+    for (const key of [k, k2, k3]) await env.KV.put(`img:${key}`, 'imagen');
+    await env.DB.batch(pendingImageStatements(env, [k, k2, k3].map((key) => `${key}.${crypto.randomUUID().replaceAll('-', '')}`)));
+
+    await runRetention(env, step);
+    for (const key of [k, k2, k3]) expect(await env.KV.get(`img:${key}`)).toBe('imagen');
+
+    await env.DB.prepare("UPDATE records SET fields = json_set(fields, '$.page117', '{\"prices\":\"off\"}', '$.pagePosts117', '[]') WHERE entity = 'setting' AND id = 'taller'").run();
+    await env.DB.batch(pendingImageStatements(env, [k, k2, k3].map((key) => `${key}.${crypto.randomUUID().replaceAll('-', '')}`)));
+    await runRetention(env, step);
+    for (const key of [k, k2, k3]) expect(await env.KV.get(`img:${key}`)).toBeNull();
+    expect(await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>())
+      .toEqual({ value: '[]' });
   });
 
   it('resta meses de calendario sin desbordarse al final del mes', () => {
