@@ -387,7 +387,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     if (!now) return false;
     return canWriteAccount117(now.linkedCode, accountRef.current, permission);
   };
-  const blockedByLock = (): boolean => phaseRef.current === 'bloqueada' || phaseRef.current === 'frase';
+  // El bloqueo por PIN también frena las escrituras en vuelo y los autoguardados antes de encolar.
+  const pinLockedRef = useRef(pinLocked);
+  pinLockedRef.current = pinLocked;
+  const blockedByLock = (): boolean => phaseRef.current === 'bloqueada' || phaseRef.current === 'frase' || pinLockedRef.current;
   const writeGuard = (): WriteGuard117 => ({
     start: {
       store: port.deps.store,
