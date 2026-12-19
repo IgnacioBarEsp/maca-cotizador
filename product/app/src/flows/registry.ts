@@ -47,6 +47,8 @@ export const FLOWS: FlowRegistry = {
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
     Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
     Dates117: { file: 'src/ui/Dates117.web.tsx', name: 'Fechas y promociones' },
+    Preferences117: { file: 'src/ui/Preferences117.web.tsx', name: 'Preferencias' },
+    PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
   },
   flows: [
     {
@@ -407,6 +409,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'El filtro y los faltantes marcados mientras la pantalla está abierta; el total registrado se conserva',
       exit: '‹ Atrás; se puede deshacer el total registrado',
       endState: 'La florista ve los faltantes y el desglose, y dejó registrado el total de la compra con su deducción',
+    },
+    {
+      id: 'F-21', name: 'Preferencias y PIN', tab: 'ajustes',
+      trigger: 'Más › «Preferencias» (P-113); al abrir con PIN o tras 15 minutos sin actividad',
+      steps: [
+        { screen: 'Preferences117', action: 'Cambiar apariencia, sonido, vibración, movimiento reducido o texto grande', result: 'La opción se guarda en este dispositivo y se aplica al momento en toda la app; Probar entrega reproduce el sonido y la vibración de entrega si están activados', place: 'dato' },
+        { screen: 'Preferences117', action: 'Activar «Bloqueo con PIN» y crear el PIN en la hoja «Crear PIN local»', result: 'El PIN se guarda en este dispositivo y avisa que los datos locales no están cifrados', place: 'hoja' },
+        { screen: 'Preferences117', action: '«Bloquear ahora»', result: 'La pantalla de PIN cubre el taller sin desmontarlo ni perder borradores', place: 'pantalla' },
+        { screen: 'PinLock117', action: 'Ingresar el PIN o «Olvidé mi PIN» y confirmar', result: 'Desbloquea el taller; olvidarlo cierra la sesión y quita el PIN sin borrar datos del taller; tras 5 intentos espera y la espera se duplica por tandas', place: 'pantalla' },
+      ],
+      taps: { usual: 4, long: 8, source: 'codigo' },
+      remember: 'La apariencia, sonido, vibración, movimiento reducido, texto grande y PIN viven solo en este dispositivo; los borradores no se pierden al bloquear',
+      exit: '«Volver» regresa a Más; quitar el PIN pide confirmación; «Olvidé mi PIN» pide confirmar y cierra la sesión sin borrar datos del taller',
+      endState: 'Preferencias guardadas en este dispositivo y taller desbloqueado o sesión cerrada sin perder datos',
     }
   ],
   guarded: [
@@ -480,5 +496,8 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
     { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45). En la receta del editor de cotización, el − desde un paso quita la flor y el aviso ofrece «Deshacer» 5 s (P-50)' },
+    { label: 'Borrar dígito', file: 'src/ui/PinLock117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 548, how: 'Se vuelve a escribir el dígito antes de completar el PIN' },
+    { label: 'Quitar bloqueo con PIN', file: 'src/ui/Preferences117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 548, how: 'Pide confirmar antes de quitar el PIN de este dispositivo' },
+    { label: 'Quitar PIN', file: 'src/ui/Preferences117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 548, how: 'Pide confirmar antes de quitar el PIN de este dispositivo' },
   ],
 };

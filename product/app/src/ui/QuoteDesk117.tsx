@@ -16,7 +16,7 @@ import type { Handoff117, Workspace117 } from '../quote/workspace117';
 import { ReviewQuote117 } from './ReviewQuote117';
 import { Answer117 } from './Answer117';
 import type { ReviewProps117 } from './reviewProps117';
-import type { ReviewFactory117 } from '../shell/reviewFactory117';
+import { sameReviewScope117, type ReviewFactory117 } from '../shell/reviewFactory117';
 
 type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117; initialList?: boolean };
 type ListMode117 = { back: boolean; waiting: boolean };
@@ -166,11 +166,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     const active = (): boolean => mountedRef.current
       && !lockedRef.current
       && reviewTokenRef.current === token
-      && generationRef.current === generation
-      && ctxRef.current === ctx
-      && ctxRef.current.key === key
-      && portRef.current === port
-      && port.current(ctx);
+      && sameReviewScope117(ctxRef.current, portRef.current, ctx, port);
     const close = (result: 'draft' | 'sent' | 'undo' | 'answered'): void => {
       if (!active()) return;
       reviewTokenRef.current += 1;
@@ -186,7 +182,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       return false;
     }
     setToast(null);
-    setReview({ ...made, port, ctx, proposal, base, current: () => active() && made.current(), close });
+    setReview({ ...made, ctx, proposal, base, current: () => active() && made.current(), close });
     return true;
   }, [openList]);
 
@@ -382,13 +378,17 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   }, []);
 
   useLayoutEffect(() => {
-    const ctxChanged = prevCtxRef.current !== props.ctx || prevKeyRef.current !== props.ctx.key;
-    const keyChanged = prevKeyRef.current !== props.ctx.key;
+    const previousCtx = prevCtxRef.current;
+    const previousKey = prevKeyRef.current;
+    const previousPort = prevPortRef.current;
+    const ctxChanged = previousCtx !== props.ctx || previousKey !== props.ctx.key;
+    const keyChanged = previousKey !== props.ctx.key;
     const storeChanged =
-      prevPortRef.current.deps.store !== props.port.deps.store ||
-      prevPortRef.current.deps.author !== props.port.deps.author;
-    const portChanged = prevPortRef.current !== props.port;
+      previousPort.deps.store !== props.port.deps.store ||
+      previousPort.deps.author !== props.port.deps.author;
+    const portChanged = previousPort !== props.port;
     const lockEngaged = props.locked && !prevLockedRef.current;
+    const reviewScopeKept = sameReviewScope117(previousCtx, previousPort, props.ctx, props.port);
 
     prevCtxRef.current = props.ctx;
     prevKeyRef.current = props.ctx.key;
@@ -408,8 +408,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       generationRef.current += 1;
       ticketRef.current += 1;
       readSeqRef.current += 1;
-      reviewTokenRef.current += 1;
-      setReview(null);
+      if (reviewScopeKept) {
+        setReview(prev => prev === null ? null : { ...prev, ctx: props.ctx });
+      } else {
+        reviewTokenRef.current += 1;
+        setReview(null);
+      }
       busyRef.current = false;
       setBusy(false);
       setToast(null);
@@ -457,7 +461,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     ? rowsState.rows
     : EMPTY_DRAFTS117;
 
-  const answering = review !== null && review.base.sent117 != null && !props.locked && props.ctx === review.ctx && props.port === review.port && review.current() ? review : null;
+  const answering = review !== null && review.base.sent117 != null && !props.locked && sameReviewScope117(props.ctx, props.port, review.ctx, review.port) && review.current() ? review : null;
 
   const rawScale = props.textScale;
   const scale = Platform.OS === 'web' && typeof rawScale === 'number' && Number.isFinite(rawScale) && rawScale > 0
@@ -529,7 +533,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           onDesk={receive}
         />
       )}
-      {answering === null && review !== null && !props.locked && props.ctx === review.ctx && props.port === review.port && review.current() ? (
+      {answering === null && review !== null && !props.locked && sameReviewScope117(props.ctx, props.port, review.ctx, review.port) && review.current() ? (
         <ReviewQuote117 {...review} />
       ) : null}
       {!props.locked && toast !== null ? (

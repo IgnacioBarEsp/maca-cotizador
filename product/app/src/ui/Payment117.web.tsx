@@ -92,7 +92,7 @@ export function Payment117({ props, h, item, mode, close }: {
   const isPayment = mode === 'pay' || mode === 'settle';
 
   async function submit(): Promise<void> {
-    if (h.busy) return;
+    if (h.busy || item.reloading) return;
     setErr('');
     const nowMs = Date.parse(props.port.deps.now());
     if (!Number.isFinite(nowMs)) {
@@ -255,7 +255,7 @@ export function Payment117({ props, h, item, mode, close }: {
             className="btn"
             data-testid={mode === 'deliver' ? 'delivery-confirm' : isPayment ? 'order-payment-confirm' : undefined}
             onClick={() => void submit()}
-            disabled={h.busy}
+            disabled={h.busy || Boolean(item.reloading)}
           >
             {h.busy ? 'Guardando…' : CONFIRMS[mode]}
           </button>
