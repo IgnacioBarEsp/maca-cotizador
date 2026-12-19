@@ -11,6 +11,7 @@ import { NO_CATALOGO_PERMISSION117, type TrackSetting117 } from '../order/track1
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import {
   PublicTrack117,
+  TRACK_ACCESS_KEY117,
   TRACK_API117,
   TRACK_NETWORK117,
   TRACK_NOT_FOUND117,
@@ -83,7 +84,7 @@ const fakeDoc: NodeT = {
 };
 
 const globals = globalThis as Record<string, unknown>;
-const previous = { act: globals.IS_REACT_ACT_ENVIRONMENT, document: globals.document, window: globals.window };
+const previous = { act: globals.IS_REACT_ACT_ENVIRONMENT, document: globals.document, window: globals.window, sessionStorage: globals.sessionStorage };
 let createRoot: (target: unknown) => { render(node: ReactNode): void; unmount(): void };
 let root: { render(node: ReactNode): void; unmount(): void } | null = null;
 let container: NodeT;
@@ -97,6 +98,8 @@ afterAll(() => {
   globals.IS_REACT_ACT_ENVIRONMENT = previous.act;
   globals.document = previous.document;
   globals.window = previous.window;
+  if (previous.sessionStorage === undefined) delete globals.sessionStorage;
+  else globals.sessionStorage = previous.sessionStorage;
 });
 
 afterEach(async () => {
@@ -105,6 +108,8 @@ afterEach(async () => {
   globals.document = previous.document;
   globals.window = previous.window;
   globals.IS_REACT_ACT_ENVIRONMENT = previous.act;
+  if (previous.sessionStorage === undefined) delete globals.sessionStorage;
+  else globals.sessionStorage = previous.sessionStorage;
 });
 
 async function mount(element: ReactNode): Promise<NodeT> {
@@ -154,6 +159,23 @@ async function toggle(id: string, checked: boolean): Promise<void> {
   await settle();
 }
 
+async function fill(id: string, value: string): Promise<void> {
+  const node = byTestId(id);
+  if (!node) throw new Error(`sin ${id}`);
+  await act(async () => reactProps(node)?.onChange?.({ target: { value } }));
+  await settle();
+}
+
+async function submit(): Promise<void> {
+  let form: NodeT | null = null;
+  walk(container, (node) => {
+    if (!form && node.nodeType === 1 && node.tagName === 'FORM') form = node;
+  });
+  if (!form) throw new Error('sin formulario');
+  await act(async () => reactProps(form!)?.onSubmit?.({ preventDefault() {} }));
+  await settle();
+}
+
 const PHOTO = 'c'.repeat(32);
 const CODE = 'BCDFGHJKMN';
 
@@ -181,7 +203,6 @@ function settingsProps(overrides: Partial<TrackSettingsProps117> = {}): TrackSet
     load: vi.fn(async () => base),
     saveNew: vi.fn(async (_base: TrackSetting117, on: boolean) => ({ ...base, on, revision: 5 })),
     saveOrder: vi.fn(async () => undefined),
-    photoFor: vi.fn(async () => PHOTO),
     openOrder: vi.fn(),
     openTracker: vi.fn(),
     back: vi.fn(),
@@ -270,16 +291,23 @@ describe('Ajustes del taller › Seguimiento de pedidos (v1.17)', () => {
     expect(props.saveOrder).toHaveBeenCalledWith(props.orders[1], { on: false, photoKey: PHOTO });
   });
 
-  it('encender un pedido anterior guarda la foto del ramo; sin permiso no escribe', async () => {
+  it('encender un pedido anterior conserva su foto si la tenía y no pone el ramo si ya eligió «Sin foto»; sin permiso no escribe', async () => {
     const props = settingsProps({ initialSearch: 'D3-0142' });
     await mount(createElement(TrackSettings117, props));
     await toggle('track-existing', true);
-    expect(props.photoFor).toHaveBeenCalledWith(props.orders[0]);
-    expect(props.saveOrder).toHaveBeenCalledWith(props.orders[0], { on: true, photoKey: PHOTO });
+    expect(props.saveOrder).toHaveBeenCalledWith(props.orders[0], { on: true });
     await click('track-order');
     expect(props.openOrder).toHaveBeenCalledWith('id-D3-0142');
     await click('track-lookup');
     expect(props.openTracker).toHaveBeenCalledWith(null, null);
+    await act(async () => root?.unmount());
+    root = null;
+
+    const withPhoto = order('D3-0160', { track117: JSON.stringify({ on: false, photoKey: PHOTO }) });
+    const keeps = settingsProps({ initialSearch: 'D3-0160', orders: [withPhoto] });
+    await mount(createElement(TrackSettings117, keeps));
+    await toggle('track-existing', true);
+    expect(keeps.saveOrder).toHaveBeenCalledWith(withPhoto, { on: true, photoKey: PHOTO });
     await act(async () => root?.unmount());
     root = null;
 
@@ -403,6 +431,52 @@ describe('el pedido › Seguimiento (v1.17)', () => {
     const select = byTestId('track-order-photo');
     expect(reactProps(select!)?.value).toBe('Foto del ramo');
   });
+
+  it('no relee la base local en cada render: solo cuando cambian el pedido o el ramo', async () => {
+    const { props, item } = ordersProps({ track117: JSON.stringify({ on: true, photoKey: PHOTO }), trackCode117: CODE });
+    const listRecords = props.port.deps.store.listRecords as unknown as ReturnType<typeof vi.fn>;
+    await mount(createElement(TrackOrder117, { props, item, refresh: () => undefined, initialOpen: true }));
+    expect(listRecords).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      root?.render(createElement(TrackOrder117, { props, item, refresh: () => undefined, initialOpen: true }));
+    });
+    await settle();
+    expect(listRecords).toHaveBeenCalledTimes(1);
+    const changedItem = {
+      ...item,
+      order: { ...item.order, fields: { ...item.order.fields, modelId: 'otro-ramo' } },
+    } as AgendaItem117;
+    await act(async () => {
+      root?.render(createElement(TrackOrder117, { props, item: changedItem, refresh: () => undefined, initialOpen: true }));
+    });
+    await settle();
+    expect(listRecords).toHaveBeenCalledTimes(2);
+  });
+
+  it('al volver a encender conserva «Sin foto» y la foto elegida, sin poner la del ramo', async () => {
+    const capture = async (fields: Record<string, unknown>): Promise<string | undefined> => {
+      const { props, item } = ordersProps(fields);
+      const written: string[] = [];
+      props.mutate = vi.fn(async (work: (deps: unknown, live?: () => boolean) => Promise<unknown>) => {
+        await work({
+          ...props.port.deps,
+          engine: {
+            update: async (_entity: string, _id: string, patch: { track117?: string }) => {
+              if (patch.track117 !== undefined) written.push(patch.track117);
+            },
+          },
+        }, () => true);
+        return true;
+      }) as unknown as OrdersProps117['mutate'];
+      await mount(createElement(TrackOrder117, { props, item, refresh: () => undefined }));
+      await toggle('track-order-switch', true);
+      await act(async () => root?.unmount());
+      root = null;
+      return written.at(-1);
+    };
+    expect(await capture({ track117: '{"on":false}' })).toBe('{"on":true}');
+    expect(await capture({ track117: JSON.stringify({ on: false, photoKey: PHOTO }) })).toBe(`{"on":true,"photoKey":"${PHOTO}"}`);
+  });
 });
 
 function response(status: number, body: unknown = null): Response {
@@ -445,6 +519,18 @@ describe('¿Cómo va tu ramo? (página pública)', () => {
     expect(byTestId('track-folio')).not.toBeNull();
   });
 
+  it('«Consultar otro folio» vacía el código para no gastar un intento del folio nuevo', async () => {
+    const fetcher = vi.fn(async () => response(200, sample));
+    await mount(createElement(PublicTrack117 as (props: PublicTrackProps117) => ReactNode, { hash: `#acceso=${CODE}&folio=D3-0150`, fetcher: fetcher as unknown as typeof fetch }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await click('track-again');
+    await fill('track-folio', 'D3-0151');
+    await submit();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const [, init] = fetcher.mock.calls[1] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ folio: 'D3-0151', code: '' });
+  });
+
   it('404, 429 y la red caída dicen su aviso, sin revelar por qué', async () => {
     for (const [answer, message] of [
       [async () => response(404), TRACK_NOT_FOUND117],
@@ -473,6 +559,43 @@ describe('¿Cómo va tu ramo? (página pública)', () => {
     const html = renderToStaticMarkup(createElement(TrackCard117, { data: { ...sample, description: '<img src=x onerror=alert(1)>' }, photoUrl: null }));
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('guarda el código en la pestaña antes de quitarlo de la URL y lo lee al recargar', async () => {
+    const values = new Map<string, string>();
+    const session = {
+      getItem: vi.fn((key: string) => values.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { values.set(key, String(value)); }),
+      removeItem: vi.fn((key: string) => { values.delete(key); }),
+    } as unknown as Storage;
+    const replaceState = vi.fn();
+    const prevWindow = globals.window;
+    const prevStorage = globals.sessionStorage;
+    globals.sessionStorage = session;
+    globals.window = {
+      location: { pathname: '/seguimiento', search: '', hash: `#acceso=${CODE}&folio=D3-0150` },
+      history: { replaceState },
+    };
+    try {
+      clearTrackAccessFromUrl117();
+      expect(session.setItem).toHaveBeenCalledWith(TRACK_ACCESS_KEY117, CODE);
+      expect(replaceState).toHaveBeenCalledWith(null, '', '/seguimiento#folio=D3-0150');
+      globals.window = { document: fakeDoc, HTMLIFrameElement: function FakeIframe() {} };
+      const fetcher = vi.fn(async () => response(200, sample));
+      await mount(createElement(PublicTrack117 as (props: PublicTrackProps117) => ReactNode, {
+        hash: '#folio=D3-0150',
+        fetcher: fetcher as unknown as typeof fetch,
+      }));
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(String(init.body))).toEqual({ folio: 'D3-0150', code: CODE });
+      await act(async () => root?.unmount());
+      root = null;
+    } finally {
+      globals.window = prevWindow;
+      if (prevStorage === undefined) delete globals.sessionStorage;
+      else globals.sessionStorage = prevStorage;
+    }
   });
 
   it('quita #acceso de la URL después de leerlo', () => {

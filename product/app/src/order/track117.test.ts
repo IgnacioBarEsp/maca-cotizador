@@ -130,6 +130,10 @@ describe('seguimiento del pedido en el dispositivo (#560)', () => {
     expect(trackExpired117({ state: 'entregado', deliveredAt: '2026-11-01T12:00:00.000Z' }, 30, at)).toBe(true);
     expect(trackExpired117({ state: 'cancelado' }, 30, at)).toBe(true);
     expect(trackExpired117({ state: 'entregado', deliveredAt: '2026-12-10T12:00:00.000Z' }, null, at)).toBe(true);
+    const late = JSON.stringify({ deliveredAt: { v: '2026-11-01T12:00:00.000Z', at: '2026-12-10T12:00:00.000Z' } });
+    expect(trackExpired117({ state: 'entregado', deliveredAt: '2026-11-01T12:00:00.000Z' }, 30, at, late)).toBe(false);
+    expect(orderTrack117({ state: 'entregado', deliveredAt: '2026-11-01T12:00:00.000Z' }, 30, at, late).expired).toBe(false);
+    expect(orderTrack117({ state: 'entregado', deliveredAt: '2026-11-01T12:00:00.000Z' }, 30, at).expired).toBe(true);
   });
 
   it('nombra el estado como v1.17 y arma los enlaces con el código en el fragmento', () => {

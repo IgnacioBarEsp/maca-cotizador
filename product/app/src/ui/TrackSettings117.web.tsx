@@ -26,8 +26,6 @@ export type TrackSettingsProps117 = {
   load: () => Promise<TrackSetting117>;
   saveNew: (base: TrackSetting117, on: boolean) => Promise<TrackSetting117>;
   saveOrder: (order: OrderRecord, next: Track117) => Promise<void>;
-  /** La foto del ramo que el seguimiento muestra al encender, o null. */
-  photoFor: (order: OrderRecord) => Promise<string | null>;
   /** «Ver pedido y elegir foto»: abre el pedido con su bloque de seguimiento abierto. */
   openOrder: (id: string) => void;
   /** «Ver seguimiento de …» con folio y código, o «Abrir consulta de folio» sin ellos. */
@@ -136,8 +134,7 @@ export function TrackSettings117(props: TrackSettingsProps117) {
       return;
     }
     void run(async () => {
-      const photoKey = await props.photoFor(order);
-      await props.saveOrder(order, photoKey ? { on: true, photoKey } : { on: true });
+      await props.saveOrder(order, current.photoKey ? { on: true, photoKey: current.photoKey } : { on: true });
     });
   };
 

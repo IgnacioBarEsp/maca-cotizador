@@ -304,6 +304,54 @@ export interface TrackOrder117 {
 /** One day in milliseconds; the same constant for the device and the Worker (#560). */
 export const TRACK_DAY_MS117 = 24 * 60 * 60 * 1000;
 
+const TRACK_ENDED_FIELD117 = { entregado: 'deliveredAt', cancelado: 'cancelledAt' } as const;
+
+function parseStoredObject117(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * When a delivered or cancelled order ended, as the daily retention counts it: the later of the phone's date and the
+ * instant the server received that date (`records.received`, #268). Without a readable instant it is null, and the
+ * tracking stays closed: stricter than the retention, which falls back to the last write.
+ */
+export function trackEndedAt117(fields: Fields, received: unknown): string | null {
+  const field = TRACK_ENDED_FIELD117[fields.state as keyof typeof TRACK_ENDED_FIELD117];
+  if (field === undefined) return null;
+  const value = fields[field];
+  const phone = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? Date.parse(value) : Number.NaN;
+  const entry = parseStoredObject117(received)?.[field];
+  const server = typeof entry === 'object' && entry !== null && (entry as { v?: unknown }).v === value
+    ? Date.parse(String((entry as { at?: unknown }).at)) : Number.NaN;
+  const later = Math.max(Number.isFinite(phone) ? phone : -Infinity, Number.isFinite(server) ? server : -Infinity);
+  return Number.isFinite(later) ? new Date(later).toISOString() : null;
+}
+
+/** Whether an ended order is past `retentionRecipientDays`; one rule for the device and the Worker. */
+export function trackExpiredAt117(endedAt: string | null, recipientDays: number | null, nowMs: number): boolean {
+  if (recipientDays === null) return true;
+  const ended = endedAt === null ? Number.NaN : Date.parse(endedAt);
+  if (!Number.isFinite(ended)) return true;
+  return nowMs - ended >= recipientDays * TRACK_DAY_MS117;
+}
+
+/**
+ * The device's view of the same rule as `trackOpen117`, with the server receipt when it is known. Anonymized records
+ * are always expired; an order still in progress never is.
+ */
+export function trackExpired117(fields: Fields, recipientDays: number | null, now: Date, received: unknown = null): boolean {
+  if (fields.anonymizedAt != null) return true;
+  if (fields.state !== 'entregado' && fields.state !== 'cancelado') return false;
+  if (recipientDays === null) return true;
+  return trackExpiredAt117(trackEndedAt117(fields, received), recipientDays, now.getTime());
+}
+
 /**
  * Whether a request with this code opens the order. The code is compared before anything else is looked at, in
  * constant time, so the answer time says nothing about the order's state. `recipientDays` is `retentionRecipientDays`
@@ -319,9 +367,7 @@ export function trackOpen117(order: TrackOrder117, code: string, recipientDays: 
   if (!isOrderState(order.fields.state) || !isDeliveryMode(order.fields.modality)) return { open: false, why: 'invalido' };
   if (order.fields.state === 'entregado' || order.fields.state === 'cancelado') {
     if (recipientDays === null) return { open: false, why: 'sin_plazo' };
-    const ended = order.endedAt === null ? Number.NaN : Date.parse(order.endedAt);
-    if (!Number.isFinite(ended)) return { open: false, why: 'caducado' };
-    if (Date.parse(now) - ended >= recipientDays * TRACK_DAY_MS117) return { open: false, why: 'caducado' };
+    if (trackExpiredAt117(order.endedAt, recipientDays, Date.parse(now))) return { open: false, why: 'caducado' };
   }
   return { open: true };
 }

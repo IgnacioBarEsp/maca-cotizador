@@ -46,7 +46,7 @@ import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117,
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
 import { TrackSettings117, openTrackerWindow117 } from '../ui/TrackSettings117.web';
-import { NO_CATALOGO_PERMISSION117, bouquetPhoto117, loadTrackSetting117, saveOrderTrack117, saveTrackNew117 } from '../order/track117';
+import { NO_CATALOGO_PERMISSION117, loadTrackSetting117, saveOrderTrack117, saveTrackNew117 } from '../order/track117';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
@@ -695,7 +695,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 const ok = await mutateOrders('pedidos', async (deps, live) => await saveOrderTrack117(deps, live, order, next));
                 if (ok !== true) throw new Error(canWritePermission('pedidos') ? 'No se pudo guardar. Intenta de nuevo.' : NO_PEDIDOS_PERMISSION117);
               }}
-              photoFor={order => bouquetPhoto117(port.deps, order.fields)}
               openOrder={id => openAgenda(id, true)}
               openTracker={openTrackerWindow117}
               back={() => openTools('more')}

@@ -6,15 +6,17 @@ import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { DeliveryMode, OrderState } from '../../../shared/src/domain/order';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import {
-  TRACK_DAY_MS117,
   allowedTrackPhoto117,
   encodeTrack117,
   findOrderByFolio117,
   readTrack117,
+  trackExpired117,
   trackImageKeys117,
   trackPhotoSources117,
   type Track117,
 } from '../../../shared/src/domain/tracking117';
+
+export { trackExpired117 };
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
@@ -83,27 +85,18 @@ export type OrderTrack117 = {
 };
 
 /**
- * Como la consulta pública (`trackOpen117`): se retiraron los datos de entrega, o la entrega o la cancelación es más
- * vieja que el plazo de Reglas y precios. Sin plazo o sin fecha legible, un pedido entregado o cancelado ya no abre.
+ * The same rule as the public query (`trackOpen117`): the tracking data was removed, or the delivery or cancellation
+ * is older than the Reglas y precios period. Without a period or a readable date, a delivered or cancelled order no
+ * longer opens.
  */
-export function trackExpired117(fields: Fields, recipientDays: number | null, now: Date): boolean {
-  if (fields.anonymizedAt != null) return true;
-  const ended = fields.state === 'entregado' ? fields.deliveredAt : fields.state === 'cancelado' ? fields.cancelledAt : undefined;
-  if (fields.state !== 'entregado' && fields.state !== 'cancelado') return false;
-  if (recipientDays === null) return true;
-  const at = typeof ended === 'string' ? Date.parse(ended) : Number.NaN;
-  if (!Number.isFinite(at)) return true;
-  return now.getTime() - at >= recipientDays * TRACK_DAY_MS117;
-}
-
-export function orderTrack117(fields: Fields, recipientDays: number | null, now: Date): OrderTrack117 {
+export function orderTrack117(fields: Fields, recipientDays: number | null, now: Date, received: unknown = null): OrderTrack117 {
   const track = readTrack117(fields.track117);
   const code = typeof fields.trackCode117 === 'string' && fields.trackCode117.length > 0 ? fields.trackCode117 : null;
   return {
     on: track?.on === true,
     photoKey: track?.photoKey ?? null,
     code,
-    expired: trackExpired117(fields, recipientDays, now),
+    expired: trackExpired117(fields, recipientDays, now, received),
   };
 }
 

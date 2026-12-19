@@ -7,6 +7,7 @@ import { trackStyle117 } from './trackStyle117';
 
 export const TRACK_API117 = '/api/v1/public/track';
 export const TRACK_PHOTO_API117 = '/api/v1/public/track/photo';
+export const TRACK_ACCESS_KEY117 = 'maca-track-access-v117';
 export const TRACK_NOT_FOUND117 = 'No pudimos consultar este folio. Revisa el número o pide al taller que active este pedido.';
 export const TRACK_NETWORK117 = 'No pudimos conectar con el taller. Intenta de nuevo.';
 export const TRACK_TOO_MANY117 = 'Demasiados intentos. Espera un momento e intenta de nuevo.';
@@ -30,7 +31,41 @@ export function readTrackHash117(hash: string): { code: string; folio: string } 
   return { code: (params.get('acceso') ?? '').slice(0, 40), folio: (params.get('folio') ?? '').slice(0, 40) };
 }
 
-/** Removes `acceso` from the URL fragment after reading it (#560 review M6), keeping any other parameter. */
+/** El código de esta pestaña sobrevive a la recarga y a Atrás sin salir de ella. */
+function trackSession117(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function storeTrackCode117(code: string): void {
+  if (!code) return;
+  try {
+    trackSession117()?.setItem(TRACK_ACCESS_KEY117, code.slice(0, 40));
+  } catch {
+    // Sin almacén de la pestaña, la consulta sigue con el código de la URL.
+  }
+}
+
+export function readStoredTrackCode117(): string {
+  try {
+    return (trackSession117()?.getItem(TRACK_ACCESS_KEY117) ?? '').slice(0, 40);
+  } catch {
+    return '';
+  }
+}
+
+export function clearStoredTrackCode117(): void {
+  try {
+    trackSession117()?.removeItem(TRACK_ACCESS_KEY117);
+  } catch {
+    // Sin almacén de la pestaña no hay nada que limpiar.
+  }
+}
+
+/** Saves `acceso` for this tab and removes it from the URL fragment after reading it (#560 review M6, m4). */
 export function clearTrackAccessFromUrl117(): void {
   try {
     const win = typeof window !== 'undefined' ? window : undefined;
@@ -40,6 +75,7 @@ export function clearTrackAccessFromUrl117(): void {
     const hash = typeof loc.hash === 'string' ? loc.hash : '';
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     if (!params.has('acceso')) return;
+    storeTrackCode117((params.get('acceso') ?? '').slice(0, 40));
     params.delete('acceso');
     const tail = params.toString();
     const pathname = typeof loc.pathname === 'string' ? loc.pathname : '';
@@ -118,6 +154,10 @@ export type PublicTrackProps117 = {
 
 export function PublicTrack117(props: PublicTrackProps117 = {}) {
   const initial = useRef(readTrackHash117(props.hash ?? (typeof location !== 'undefined' ? location.hash : '')));
+  if (!initial.current.code) {
+    const stored = readStoredTrackCode117();
+    if (stored) initial.current = { ...initial.current, code: stored };
+  }
   const [folio, setFolio] = useState(initial.current.folio);
   const [phase, setPhase] = useState<Phase117>({ kind: 'form' });
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -218,6 +258,8 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
 
   const again = (): void => {
     request.current += 1;
+    initial.current = { ...initial.current, code: '' };
+    clearStoredTrackCode117();
     setPhotoUrl(null);
     setFolio('');
     setPhase({ kind: 'form' });

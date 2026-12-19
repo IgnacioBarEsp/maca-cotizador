@@ -19,6 +19,9 @@ import {
   readTrack117,
   sameTrackCode117,
   shiftNames117,
+  trackEndedAt117,
+  trackExpired117,
+  trackExpiredAt117,
   trackOpen117,
   trackPhotoKey117,
   trackPhotoSources117,
@@ -350,6 +353,39 @@ describe('trackOpen117', () => {
   it('does not expire an order still in progress, whatever its age', () => {
     expect(trackOpen117(tracked({ state: 'listo' }, { endedAt: '2020-01-01T00:00:00.000Z' }), CODE, 1, NOW)).toEqual({ open: true });
     expect(trackOpen117(tracked({ state: 'listo' }), CODE, null, NOW)).toEqual({ open: true });
+  });
+});
+
+describe('trackEndedAt117 and trackExpired117', () => {
+  const delivered = (patch: Fields = {}): Fields => order({
+    state: 'entregado',
+    deliveredAt: '2026-11-08T18:00:00.000Z',
+    deliveryCapturedAt: '2026-11-08T18:00:00.000Z',
+    deliveryCapturedBy: 'uid-ficticio',
+    ...patch,
+  });
+  const receivedLater = JSON.stringify({
+    deliveredAt: { v: '2026-11-08T18:00:00.000Z', at: '2026-12-08T18:00:00.000Z' },
+  });
+
+  it('takes the later of the phone date and the server receipt', () => {
+    expect(trackEndedAt117(delivered(), null)).toBe('2026-11-08T18:00:00.000Z');
+    expect(trackEndedAt117(delivered(), receivedLater)).toBe('2026-12-08T18:00:00.000Z');
+    const newerPhone = delivered({ deliveredAt: '2026-12-10T18:00:00.000Z' });
+    expect(trackEndedAt117(newerPhone, receivedLater)).toBe('2026-12-10T18:00:00.000Z');
+    expect(trackEndedAt117(delivered({ deliveredAt: 'ayer' }), null)).toBeNull();
+    expect(trackEndedAt117(order(), null)).toBeNull();
+  });
+
+  it('expires with the same rule as the server, later receipt included', () => {
+    const now = new Date(NOW);
+    expect(trackExpiredAt117('2026-11-18T18:00:00.000Z', 30, now.getTime())).toBe(true);
+    expect(trackExpiredAt117('2026-11-18T18:00:00.000Z', 30, now.getTime() - 1)).toBe(false);
+    expect(trackExpired117(delivered(), 30, now)).toBe(true);
+    expect(trackExpired117(delivered(), 30, now, receivedLater)).toBe(false);
+    expect(trackExpired117(delivered({ anonymizedAt: NOW }), 30, now, receivedLater)).toBe(true);
+    expect(trackExpired117(delivered(), null, now, receivedLater)).toBe(true);
+    expect(trackExpired117(order({ state: 'listo' }), 30, now)).toBe(false);
   });
 });
 

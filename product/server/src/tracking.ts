@@ -14,6 +14,7 @@ import {
   normalizeTrackCode117,
   readTrack117,
   shiftNames117,
+  trackEndedAt117,
   trackImageKeys117,
   trackOpen117,
   trackPhotoKey117,
@@ -95,24 +96,8 @@ const parseObject = (text: unknown): Record<string, unknown> | null => {
 // Reading D1
 // ---------------------------------------------------------------------------------------------------------------
 
-const ENDED_FIELD = { entregado: 'deliveredAt', cancelado: 'cancelledAt' } as const;
-
-/**
- * When a delivered or cancelled order ended, as the daily retention counts it: the later of the phone's date and the
- * instant the server received that date (`records.received`, #268). Without a readable instant it is null, and the
- * tracking stays closed: stricter than the retention, which falls back to the last write.
- */
-export function endedAt(fields: Fields, received: unknown): string | null {
-  const field = ENDED_FIELD[fields.state as keyof typeof ENDED_FIELD];
-  if (field === undefined) return null;
-  const value = fields[field];
-  const phone = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? Date.parse(value) : Number.NaN;
-  const entry = parseObject(received)?.[field];
-  const server = typeof entry === 'object' && entry !== null && (entry as { v?: unknown }).v === value
-    ? Date.parse(String((entry as { at?: unknown }).at)) : Number.NaN;
-  const later = Math.max(Number.isFinite(phone) ? phone : -Infinity, Number.isFinite(server) ? server : -Infinity);
-  return Number.isFinite(later) ? new Date(later).toISOString() : null;
-}
+/** The shared rule of #268 and #560; exported under its old name for the server tests. */
+export const endedAt = trackEndedAt117;
 
 /** Every order with this folio, deleted ones included (they answer 404 too). Usually one. */
 export async function readTrackOrders(db: D1Database, folio: string): Promise<(TrackOrder117 & { id: string })[]> {
@@ -121,7 +106,7 @@ export async function readTrackOrders(db: D1Database, folio: string): Promise<(T
   ).bind(folio).all<{ id: string; fields: string; received: unknown; deleted_at: string | null }>();
   return results.flatMap((row) => {
     const fields = parseObject(row.fields);
-    return fields ? [{ id: row.id, fields: fields as Fields, deleted: row.deleted_at !== null, endedAt: endedAt(fields as Fields, row.received) }] : [];
+    return fields ? [{ id: row.id, fields: fields as Fields, deleted: row.deleted_at !== null, endedAt: trackEndedAt117(fields as Fields, row.received) }] : [];
   });
 }
 

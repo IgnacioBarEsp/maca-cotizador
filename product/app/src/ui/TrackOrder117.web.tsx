@@ -60,8 +60,8 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     };
   }, []);
 
-  // Re-check the allowed photo on every render of the block (#560 review M2): shareImage off or a deleted model
-  // removes it even when the order's own fields did not change.
+  // Re-check the allowed photo when the order or its bouquet changes (#560 review M2, m2). The setting and the
+  // allowed sources live in the local store, so each change of the order reads them again instead of every render.
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -82,7 +82,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     return () => {
       active = false;
     };
-  });
+  }, [deps, order.fields, order.modelId, order.quoteId]);
 
   const days = setting?.retentionRecipientDays;
   const recipientDays = Number.isInteger(days) && (days as number) >= 1 ? (days as number) : null;
@@ -164,7 +164,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
       setConfirmOff(true);
       return;
     }
-    const photoKey = shown ?? bouquet;
+    const photoKey = shown;
     void write(photoKey ? { on: true, photoKey } : { on: true });
   };
 
