@@ -26,21 +26,26 @@ Removing a client, bouquet or supply SHALL move it to the bin through the sheet 
 #### Scenario: Read the sheet
 
 - **WHEN** a florist chooses to remove a client, bouquet or supply
-- **THEN** the sheet shows «Conservar ficha» or «Conservar <tipo>», the red link «Mover a la papelera» and the note «Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este registro en Más → Papelera.»
+- **THEN** the sheet shows «Conservar ficha» or «Conservar <tipo>», the red link «Mover a la papelera» and the note «Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este cliente en Más → Papelera.» (or «este ramo», «este insumo» by type)
 
 #### Scenario: Move and undo
 
 - **WHEN** the florist confirms Mover a la papelera and then chooses Deshacer in the notice «En Más → Papelera.»
 - **THEN** the record leaves the active lists, and Deshacer returns it when no other write happened in between
 
+#### Scenario: Deshacer after 15 minutes
+
+- **WHEN** an account that is not an administrator chooses Deshacer 15 minutes or more after the move, by the server's clock of that write
+- **THEN** the server rejects it with `forbidden`, the notice says «Pasaron 15 minutos. Pide a una administradora que lo recupere.» and the record stays in the bin
+
 #### Scenario: Keep historical references
 
 - **WHEN** a client, bouquet or supply is in the bin
-- **THEN** its orders, payments and quotes still show it, and the server rejects a new order or quote for a client in the bin
+- **THEN** its orders, payments and quotes still show it, the server rejects a new quote for a client in the bin, and an order of a quote already accepted is still booked
 
 ### Requirement: Only an administrator recovers
 
-The server SHALL accept recovering a record from the bin or reactivating a cancelled order only from an administrator account, except Deshacer by the same account on the revision that moved it.
+The server SHALL accept recovering a record from the bin or reactivating a cancelled order only from an administrator account, except Deshacer by the same account on the revision that moved it and less than 15 minutes after that move.
 
 #### Scenario: An administrator recovers
 
@@ -79,6 +84,16 @@ A cancelled order SHALL return to its previous state and to Agenda with its date
 
 - **WHEN** an administrator reactivates a cancelled order without retired delivery data
 - **THEN** the order returns to its state before cancelling, appears in Agenda on its date and keeps its payments
+
+#### Scenario: The cancellation refunded the money
+
+- **WHEN** an administrator reactivates an order whose cancellation recorded a refund
+- **THEN** the order returns to «Falta anticipo», the confirmation says the advance is charged again and which amount it writes down as given back, the same confirmation appends the reversal of each positive payment still counted, with the note «Reembolso al cancelar», ahead of the order, «Recibido» reads 0, and confirming it later asks for a payment or a reason
+
+#### Scenario: A refund without its reversals
+
+- **WHEN** a reactivation of an order cancelled with a refund reaches the server while a positive payment of that order has no reversal
+- **THEN** the server rejects it with `refund_reversal_required` and the order stays cancelled
 
 #### Scenario: Delivery data already retired
 

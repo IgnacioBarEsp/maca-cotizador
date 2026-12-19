@@ -21,6 +21,7 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesBin555,
   changesDeliveryRules,
   formatFolio,
   isAppendOnly,
@@ -481,13 +482,28 @@ export class SyncEngine {
   }
 
   update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, photos, beforeCommit);
+  }
+
+  /**
+   * Deshacer of a move to the bin (#555): the write names the operation that moved the record as its predecessor, also
+   * when that operation already reached the server, so the server accepts it from this phone only while nothing else
+   * was written in between.
+   */
+  undoAfter555(entity: EntityName, id: string, patch: Fields, prevOpId: string, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, undefined, undefined, prevOpId);
+  }
+
+  private updateWith(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>, prevOverride?: string): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
+      const chain = prevOverride !== undefined
+        ? { baseRevision: existing.revision, prevOpId: prevOverride }
+        : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+          || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch) || changesBin555(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);

@@ -46,6 +46,8 @@ import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117,
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
 import { Rules117 } from '../ui/Rules117';
+import { Bin555 } from '../ui/Bin555';
+import { bouquetsLosingPrice555, moveToBin555, reactivateOrder555, readBin555, restoreFromBin555, type BinPort555, type BinScreenPort555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
@@ -343,7 +345,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'bin' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -644,7 +646,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'bin'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -671,9 +673,47 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return await writeChange117(api, guard, permission, work);
   };
 
-  const directoryClients = api.quoteData?.clients ?? [];
+  const allClients = api.quoteData?.clients ?? [];
+  // #555: a client in the bin leaves Clientes and the pickers of Cotizar and Apartar; orders and quotes still name her.
+  const directoryClients = allClients.filter((client) => client.binnedAt117 === undefined);
+  const isAdmin = !session.linkedCode || account?.role === 'admin';
+  const binPort = (permission: Permission | null): BinPort555 => ({
+    move: async (entity, id) => {
+      const opId = await mutateOrders(permission, (deps, live) => moveToBin555(deps, live, entity, id));
+      if (opId === null) throw new Error('No se pudo mover a la papelera. Revisa tus permisos.');
+      return opId;
+    },
+    undo: async (entity, id, moveOpId) => {
+      const result = await mutateOrders(permission, (deps, live) => restoreFromBin555(deps, live, entity, id, moveOpId));
+      if (result === null) throw new Error('No se pudo deshacer. Sigue en la papelera.');
+      if (result.status === 'duplicate') throw new Error(`Ya existe «${result.name}». La copia sigue en la papelera.`);
+    },
+    // M3 and m4: the active bouquets that lose their price while this supply is in the bin (not its alternatives).
+    affected: (entity, id) => entity === 'material' ? bouquetsLosingPrice555(api.catalog?.models ?? [], id) : [],
+    admin: isAdmin,
+  });
+  const binScreen: BinScreenPort555 = {
+    load: async () => {
+      const guard = writeGuard();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      return readBin555(await port.deps.store.listRecords());
+    },
+    admin: isAdmin,
+    restore: async (entry) => {
+      if (entry.kind === 'order') throw new Error('Un pedido se reactiva.');
+      const kind = entry.kind;
+      const result = await mutateOrders(kind === 'client' ? null : 'catalogo', (deps, live) => restoreFromBin555(deps, live, kind, entry.id));
+      if (result === null) throw new Error('No se pudo recuperar. Revisa tu conexión y tus permisos.');
+      return result;
+    },
+    reactivate: async (id) => {
+      const state = await mutateOrders('pedidos', (deps, live) => reactivateOrder555(deps, live, id));
+      if (state === null) throw new Error('No se pudo reactivar el pedido.');
+    },
+  };
   const people: ClientPort117 | null = session ? {
     clients: directoryClients,
+    bin: binPort(null),
     models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
       if (c.review || c.minimumCents === null) return [];
       const bouquet = ctx.data.bouquets.find(b => b.id === c.id);
@@ -694,9 +734,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const bouquetPort: BouquetPort117 = {
-    models: api.catalog?.models ?? [],
+    models: (api.catalog?.models ?? []).filter((model) => model.binnedAt117 === undefined),
     items: api.catalog?.materials ?? [],
     data: { ...ctx.data, photos: bouquetPhotos },
+    ...(canEdit ? { bin: binPort('catalogo') } : {}),
     photos,
     canEdit,
     leaveRef,
@@ -798,7 +839,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               access={{
                 admin: account?.role === 'admin',
                 canEditCatalog: canEdit,
-                hasBin: false,
+                hasBin: true,
                 pending: 0,
                 accountName: account?.name ?? null,
               }}
@@ -811,6 +852,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
                 else if (target === 'rules') openTools('rules');
+                else if (target === 'bin') openTools('bin');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
@@ -889,6 +931,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onGuide={() => setNotice(true)}
               onLockNow={lockNow}
             />
+          ) : tools.page === 'bin' ? (
+            <Bin555
+              key={screenScopeKey}
+              port={binScreen}
+              snapshot={JSON.stringify([
+                api.orderData?.orders.map((o) => [o.id, o.fields.state, o.pending]),
+                allClients.map((c) => [c.id, c.binnedAt117 ?? null]),
+                (api.catalog?.models ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
+                (api.catalog?.materials ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
+                api.conflicts, api.failed,
+              ])}
+              back={() => openTools('more')}
+            />
           ) : tools.page === 'rules' ? (
             <Rules117Page
               api={api}
@@ -900,7 +955,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : (
             <Materials117
               today={localDate(new Date())}
-              items={api.catalog?.materials ?? []}
+              items={(api.catalog?.materials ?? []).filter((item) => item.binnedAt117 === undefined)}
+              {...(canEdit ? { bin: binPort('catalogo') } : {})}
               sheet={canEdit ? {
                 load: () => {
                   const guard = writeGuard();

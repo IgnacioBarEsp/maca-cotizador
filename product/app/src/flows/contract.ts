@@ -178,7 +178,7 @@ export function discoverScreens(files: SourceFile[]): Found[] {
 export const GUARDED_VERBS = [
   'Borrar', 'Quitar', 'Eliminar', 'Anular', 'Descartar', 'Restaurar', 'Salir sin guardar', 'Cancelar pedido',
   'Cancelar cotización', 'Liquidar', 'Pagó todo', 'Guardar pago', 'Guardar venta', 'Registrar venta', 'Confirmar pedido', 'Apartar con', 'Apartar sin anticipo', 'Olvidé mi clave',
-  'Deshacer la carga', 'Canjear',
+  'Deshacer la carga', 'Canjear', 'Mover a la papelera', 'Reactivar',
 ];
 const STARTS = new RegExp(`^(?:${GUARDED_VERBS.join('|')})`);
 
