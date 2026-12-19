@@ -9,6 +9,8 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesBin555,
+  BIN_ENTITIES555,
   changesDeliveryRules,
   folioNumber,
   isProtected,
@@ -25,6 +27,7 @@ import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
+import { isBinned555, reactivationState555 } from '../../shared/src/domain/bin555';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -86,7 +89,10 @@ const RETRY = Symbol('retry');
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
-const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL)";
+const ACTIVE_PHONE_555 = `EXISTS (SELECT 1 FROM records AS d WHERE d.entity = 'client' AND d.id <> records.id AND d.deleted_at IS NULL
+  AND json_extract(d.fields, '$.binnedAt117') IS NULL AND json_extract(d.fields, '$.mergedInto') IS NULL
+  AND json_extract(d.fields, '$.anonymizedAt') IS NULL AND json_extract(d.fields, '$.phone') IN (SELECT value FROM json_each(?)))`;
+const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
@@ -378,8 +384,10 @@ async function planOperation(
       const delivery = changesDeliveryRules(op.entity, op.fields);
       const shelf = changesShelf541(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf || dates) {
-        if ((pricing || delivery || shelf || dates) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      // #555: moving to the bin and out of it lands only on the revision the phone read.
+      const bin = changesBin555(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery || shelf || dates || bin) {
+        if ((pricing || delivery || shelf || dates || bin) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
@@ -406,6 +414,15 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      const binProblem = binChangeProblem555(op, before, current, device, Date.parse(nowIso));
+      if (binProblem) return invalid(op, binProblem, current);
+      // Recovering a client from the bin never leaves two active clients with one phone, also when two phones recover
+      // copies at once: the write repeats the check (#555).
+      let restorePhones: string[] | null = null;
+      if (op.entity === 'client' && isBinned555(before) && !isBinned555(merged) && typeof before.phone === 'string' && normalizePhone(before.phone)) {
+        restorePhones = await samePhoneValues555(env, op.entityId, before.phone);
+        if (restorePhones === null) return invalid(op, 'duplicate_active', current);
+      }
       const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       const reservation117: D1PreparedStatement[] = [];
       if (op.entity === 'quote') {
@@ -525,7 +542,7 @@ async function planOperation(
         if (problem) return invalid(op, problem, current);
       }
       if (op.entity === 'order') {
-        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
+        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role);
         if (problem) return invalid(op, problem, current);
       }
       const removedImageStatements = (() => {
@@ -541,12 +558,13 @@ async function planOperation(
           applied,
           env.DB.prepare(
             `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
-             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
+             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restorePhones ? ` AND NOT ${ACTIVE_PHONE_555}` : ''}`,
           ).bind(
             JSON.stringify(merged),
             // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
             receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
             op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
+            ...(restorePhones ? [JSON.stringify(restorePhones)] : []),
           ),
           guard(),
           ...reservation117,
@@ -650,6 +668,9 @@ async function prepareOrder(
   const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
   if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
+  // #555: a new order for a client in the bin is refused; orders already written keep their client.
+  const binnedClient = typeof op.fields.clientId === 'string' ? await deletedClientProblem(env, op.fields.clientId) : null;
+  if (binnedClient === 'bad_fields:clientId:papelera') return invalid(op, binnedClient, null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
     return invalid(op, 'bad_state_transition', null);
   }
@@ -938,7 +959,7 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
   return null;
 }
 
-async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
+async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, role: DeviceContext['role']): Promise<string | null> {
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
@@ -950,7 +971,14 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
   }
   if (stateChanged) {
     const latest = nextHistory.at(-1);
-    const kind = orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
+    // #555: only an administrator reactivates a cancelled order, to the state it left, while it keeps its delivery data.
+    if (before.state === 'cancelado') {
+      if (role !== 'admin') return 'forbidden';
+      if (before.anonymizedAt != null) return 'anonymized';
+    }
+    const kind = before.state === 'cancelado'
+      ? (reactivationState555(before) === after.state ? 'reactivation' : null)
+      : orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
     if (!kind || !latest || latest.from !== before.state || latest.to !== after.state) return 'bad_state_transition';
     if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
     if (after.state === 'confirmado' && before.state === 'pendiente_anticipo' && !hasAdvanceOverride(overridesOf(before), overridesOf(after))) {
@@ -1109,7 +1137,7 @@ async function liveClientProblem(env: Env, clientId: string): Promise<string | n
   if (typeof fields !== 'object' || fields === null || Array.isArray(fields) || validateRecord('client', fields) !== null || fields.mergedInto != null || fields.anonymizedAt != null) {
     return 'bad_fields:clientId:borrada';
   }
-  return null;
+  return isBinned555(fields) ? 'bad_fields:clientId:papelera' : null;
 }
 /**
  * A quote never points at a client the account erased (sync-perdidas, m5). A client the server never saw is not checked:
@@ -1118,7 +1146,53 @@ async function liveClientProblem(env: Env, clientId: string): Promise<string | n
 async function deletedClientProblem(env: Env, clientId: Fields[string] | undefined): Promise<string | null> {
   if (typeof clientId !== 'string') return null;
   const client = await readRow(env, 'client', clientId);
-  return client?.deleted_at ? 'bad_fields:clientId:borrada' : null;
+  if (client?.deleted_at) return 'bad_fields:clientId:borrada';
+  // #555: a new quote or order never points at a client in the bin; what was already written keeps pointing at it.
+  return client && isBinned555(parseFields(client)) ? 'bad_fields:clientId:papelera' : null;
+}
+
+/**
+ * Who may move a client, bouquet or supply to the bin and take it out (#555). Moving and recovering are the only writes
+ * on a record in the bin, each alone in its operation. Recovering needs an administrator, except Deshacer: the same
+ * phone that moved it, on that same revision (no write can happen in between, as the bin refuses every other write).
+ */
+function binChangeProblem555(op: Operation, before: Fields, current: RecordRow, device: DeviceContext, now: number): string | null {
+  if (!BIN_ENTITIES555.includes(op.entity)) return null;
+  const touches = Object.hasOwn(op.fields, 'binnedAt117');
+  const wasBinned = isBinned555(before);
+  if (!touches) return wasBinned ? 'en_papelera' : null;
+  if (Object.keys(op.fields).length !== 1) return 'bad_fields:binnedAt117:solo';
+  const value = op.fields.binnedAt117;
+  if (wasBinned) {
+    if (value !== null) return 'en_papelera';
+    return device.role === 'admin' || current.updated_by === device.code ? null : 'forbidden';
+  }
+  if (value === null) return null;
+  return typeof value === 'string' && Date.parse(value) <= now + FUTURE_DATE_MARGIN_MS ? null : 'bad_fields:binnedAt117:futuro';
+}
+
+/**
+ * The stored phone values of every client with this phone once normalized, or null when one of them is active (#555).
+ * The write then refuses to recover if any of them became active meanwhile.
+ */
+async function samePhoneValues555(env: Env, id: string, phone: string): Promise<string[] | null> {
+  const target = normalizePhone(phone);
+  const { results } = await env.DB.prepare(
+    "SELECT id, fields FROM records WHERE entity = 'client' AND deleted_at IS NULL AND id <> ? AND json_extract(fields, '$.phone') IS NOT NULL",
+  ).bind(id).all<{ id: string; fields: string }>();
+  const values = new Set<string>([phone]);
+  for (const row of results) {
+    let fields: Fields;
+    try {
+      fields = JSON.parse(row.fields) as Fields;
+    } catch {
+      continue;
+    }
+    if (typeof fields.phone !== 'string' || normalizePhone(fields.phone) !== target) continue;
+    if (!isBinned555(fields) && fields.mergedInto == null && fields.anonymizedAt == null) return null;
+    values.add(fields.phone);
+  }
+  return [...values];
 }
 
 async function recordClientErasure(env: Env, op: Operation, at: string, retry = false): Promise<void> {

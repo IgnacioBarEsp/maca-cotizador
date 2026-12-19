@@ -20,6 +20,7 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesBin555,
   changesDeliveryRules,
   formatFolio,
   isAppendOnly,
@@ -485,7 +486,7 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch) || changesShelf541(entity, patch) || changesDates547(entity, patch)
+      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch) || changesShelf541(entity, patch) || changesDates547(entity, patch) || changesBin555(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);

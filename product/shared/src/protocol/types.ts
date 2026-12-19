@@ -147,6 +147,14 @@ export function changesDates547(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'dates117');
 }
 
+/** Entities that go to the workshop bin (#555) through `binnedAt117`. */
+export const BIN_ENTITIES555: readonly EntityName[] = ['client', 'model', 'material'];
+
+/** Moving to the bin or out of it (#555) is written with `baseRevision`, so it never lands on a record changed meanwhile. */
+export function changesBin555(entity: EntityName, fields: Fields): boolean {
+  return BIN_ENTITIES555.includes(entity) && Object.hasOwn(fields, 'binnedAt117');
+}
+
 /** Delivery rules (P-11, #95): written with `baseRevision` like prices, so a second phone never erases them silently. */
 export const DELIVERY_RULE_FIELDS = ['shifts', 'zones', 'noDeliveryWeekdays', 'noDeliveryDates'] as const;
 

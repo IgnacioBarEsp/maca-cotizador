@@ -50,6 +50,7 @@ export const FLOWS: FlowRegistry = {
     Preferences117: { file: 'src/ui/Preferences117.web.tsx', name: 'Preferencias' },
     PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
     Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
+    Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
   },
   flows: [
     {
@@ -438,6 +439,19 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'Los valores escritos hasta «Guardar reglas»; el plazo más corto pide confirmación',
       exit: '«Volver» regresa a Más; con cambios sin guardar pide confirmar; «Descartar cambios» pide confirmar en un diálogo y «Volver» conserva lo escrito',
       endState: 'Las reglas y los precios de referencia guardados en el taller',
+    },
+    {
+      id: 'F-25', name: 'Papelera', tab: 'ajustes',
+      trigger: 'En la ficha de un cliente, ramo o insumo: «Mover a la papelera»; Más › «Papelera» (P-121)',
+      steps: [
+        { screen: 'Bin555', action: 'Más › «Papelera»: filtrar por tipo o buscar por nombre o folio', result: 'Los clientes, ramos e insumos en la papelera y los pedidos cancelados del taller', place: 'pantalla' },
+        { screen: 'Bin555', action: '«Recuperar» (solo administradora)', result: 'El registro vuelve a su lista con todos sus campos, o el aviso de duplicado activo sin escribir', place: 'dato' },
+        { screen: 'Bin555', action: '«Reactivar» un pedido cancelado y confirmar', result: 'El pedido vuelve a su estado anterior y a Agenda con su fecha; la confirmación nombra el reembolso o crédito', place: 'hoja' },
+      ],
+      taps: { usual: 3, long: 5, source: 'codigo' },
+      remember: 'Mover a la papelera (hoja con «Conservar …» y el enlace rojo) no borra: el registro sale de las listas activas, el aviso «En Más → Papelera.» ofrece «Deshacer» y pedidos, pagos y cotizaciones lo siguen mostrando',
+      exit: '«Conservar …» cierra la hoja sin escribir; «Deshacer» devuelve el registro movido; «Conservar cancelado» cierra la confirmación',
+      endState: 'El registro en la papelera o de vuelta en su lista; el pedido reactivado en Agenda',
     }
   ],
   guarded: [

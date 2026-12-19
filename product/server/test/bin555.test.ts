@@ -1,0 +1,203 @@
+import { env } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import type { Fields, Operation } from '../../shared/src/protocol/types';
+import { countingDb, QueryBudget } from '../src/db-budget';
+import type { DeviceContext, Env } from '../src/env';
+import { push } from '../src/sync';
+import { acceptedQuote, clientFields, deviceOf, materialFields, newClient, orderFields, quoteFields, serverRecord, type TestClient } from './helpers';
+
+// Papelera del taller (#555). Fictitious data only: the repository is public (D-060).
+const asOf = Date.parse('2026-11-29T06:00:00Z');
+const at = '2026-11-29T05:00:00Z';
+const id = () => crypto.randomUUID();
+const op = (user: TestClient, entity: Operation['entity'], entityId: string, kind: Operation['kind'], fields: Fields, extras: Partial<Operation> = {}): Operation =>
+  ({ opId: id(), deviceId: user.link.deviceId, entity, entityId, kind, fields, protocolVersion: 1, ...extras });
+
+type Role = 'admin' | 'colaboradora';
+const device = (user: TestClient, role: Role = 'admin'): DeviceContext =>
+  role === 'admin' ? deviceOf(user) : { ...deviceOf(user), role: 'colaboradora', permissions: ['pedidos', 'catalogo'] };
+
+async function send(user: TestClient, operation: Operation, role: Role = 'admin', DB: D1Database = env.DB) {
+  const budget = new QueryBudget();
+  const { results } = await push({ ...env, DB: countingDb(DB, budget) } as Env, device(user, role), [operation], budget, asOf);
+  return results[0]!;
+}
+
+async function revision(entity: string, entityId: string): Promise<number> {
+  return (await serverRecord(entity, entityId))!.revision;
+}
+
+async function fields(entity: string, entityId: string): Promise<Fields> {
+  return JSON.parse((await serverRecord(entity, entityId))!.fields) as Fields;
+}
+
+async function created(user: TestClient, entity: 'client' | 'material', data: Fields): Promise<string> {
+  const entityId = id();
+  expect(await send(user, op(user, entity, entityId, 'create', data))).toMatchObject({ status: 'applied' });
+  return entityId;
+}
+
+const move = async (user: TestClient, entity: Operation['entity'], entityId: string, role: Role = 'admin') =>
+  send(user, op(user, entity, entityId, 'update', { binnedAt117: at }, { baseRevision: await revision(entity, entityId) }), role);
+const restore = async (user: TestClient, entity: Operation['entity'], entityId: string, role: Role = 'admin', DB: D1Database = env.DB) =>
+  send(user, op(user, entity, entityId, 'update', { binnedAt117: null }, { baseRevision: await revision(entity, entityId) }), role, DB);
+
+function raceBeforeBatch(): D1Database {
+  let arrivals = 0;
+  let release!: () => void;
+  const barrier = new Promise<void>((resolve) => { release = resolve; });
+  return new Proxy(env.DB, {
+    get(target, property) {
+      if (property === 'batch') {
+        return async (statements: D1PreparedStatement[]) => {
+          arrivals += 1;
+          if (arrivals === 2) release();
+          await barrier;
+          return target.batch(statements);
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+describe('papelera del taller (#555)', () => {
+  it('mueve un insumo a la papelera solo sobre la revisión leída y sin otros campos', async () => {
+    const user = await newClient();
+    const material = await created(user, 'material', materialFields({ createdBy: user.link.uid }));
+    const stale = await send(user, op(user, 'material', material, 'update', { binnedAt117: at }, { baseRevision: 0 }));
+    expect(stale).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    const missing = await send(user, op(user, 'material', material, 'update', { binnedAt117: at }));
+    expect(missing).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
+    const mixed = await send(user, op(user, 'material', material, 'update', { binnedAt117: at, name: 'Otro' }, { baseRevision: await revision('material', material) }));
+    expect(mixed).toMatchObject({ status: 'invalid', reason: 'bad_fields:binnedAt117:solo' });
+    expect(await move(user, 'material', material, 'colaboradora')).toMatchObject({ status: 'applied' });
+    expect(await fields('material', material)).toMatchObject({ binnedAt117: at, name: 'Material ficticio' });
+  });
+
+  it('un registro en la papelera no se edita: solo se recupera', async () => {
+    const user = await newClient();
+    const client = await created(user, 'client', clientFields(user));
+    await move(user, 'client', client);
+    const edit = await send(user, op(user, 'client', client, 'update', { notes: 'Nota ficticia' }));
+    expect(edit).toMatchObject({ status: 'invalid', reason: 'en_papelera' });
+    expect(await fields('client', client)).not.toHaveProperty('notes');
+  });
+
+  it('Deshacer de quien movió pasa sin ser administradora; otra colaboradora no recupera', async () => {
+    const mover = await newClient();
+    const other = await newClient();
+    const client = await created(mover, 'client', clientFields(mover));
+    expect(await move(mover, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
+    const foreign = await restore(other, 'client', client, 'colaboradora');
+    expect(foreign).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
+    expect(await restore(mover, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
+    expect(await fields('client', client)).toMatchObject({ binnedAt117: null, name: 'Cliente ficticio' });
+  });
+
+  it('Deshacer sobre una revisión obsoleta se rechaza y el registro sigue en la papelera', async () => {
+    const user = await newClient();
+    const client = await created(user, 'client', clientFields(user));
+    await move(user, 'client', client, 'colaboradora');
+    const base = (await revision('client', client)) - 1;
+    const result = await send(user, op(user, 'client', client, 'update', { binnedAt117: null }, { baseRevision: base }), 'colaboradora');
+    expect(result).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
+  });
+
+  it('una administradora recupera lo que movió otra persona', async () => {
+    const mover = await newClient();
+    const admin = await newClient();
+    const material = await created(mover, 'material', materialFields({ createdBy: mover.link.uid }));
+    await move(mover, 'material', material, 'colaboradora');
+    expect(await restore(admin, 'material', material)).toMatchObject({ status: 'applied' });
+    expect(await fields('material', material)).toMatchObject({ binnedAt117: null, active: true });
+  });
+
+  it('no recupera una clienta si otra activa tiene el mismo teléfono', async () => {
+    const user = await newClient();
+    const binned = await created(user, 'client', clientFields(user, { phone: '+525500000001' }));
+    await move(user, 'client', binned);
+    await created(user, 'client', clientFields(user, { phone: '+525500000001', name: 'Copia ficticia' }));
+    expect(await restore(user, 'client', binned)).toMatchObject({ status: 'invalid', reason: 'duplicate_active' });
+    expect(await fields('client', binned)).toMatchObject({ binnedAt117: at });
+  });
+
+  it('dos sesiones que recuperan copias del mismo teléfono: entra una y la otra sigue en la papelera', async () => {
+    const user = await newClient();
+    const first = await created(user, 'client', clientFields(user, { phone: '+525500000002' }));
+    const second = await created(user, 'client', clientFields(user, { phone: '+525500000002', name: 'Copia ficticia' }));
+    await move(user, 'client', first);
+    await move(user, 'client', second);
+    const race = raceBeforeBatch();
+    const results = await Promise.all([restore(user, 'client', first, 'admin', race), restore(user, 'client', second, 'admin', race)]);
+    expect(results.filter((result) => result.status === 'applied')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'invalid' && result.reason === 'duplicate_active')).toHaveLength(1);
+    const states = [await fields('client', first), await fields('client', second)].map((f) => f.binnedAt117 ?? null);
+    expect(states.filter((value) => value === null)).toHaveLength(1);
+  });
+
+  it('rechaza una cotización nueva con una clienta en la papelera y conserva las ya escritas', async () => {
+    const user = await newClient();
+    const client = await created(user, 'client', clientFields(user));
+    const before = id();
+    expect(await send(user, op(user, 'quote', before, 'create', quoteFields(user, 1000, { clientId: client })))).toMatchObject({ status: 'applied' });
+    await move(user, 'client', client);
+    const fresh = await send(user, op(user, 'quote', id(), 'create', quoteFields(user, 1000, { clientId: client })));
+    expect(fresh).toMatchObject({ status: 'invalid', reason: 'bad_fields:clientId:papelera' });
+    expect(await fields('quote', before)).toMatchObject({ clientId: client });
+  });
+
+  describe('pedido cancelado', () => {
+    async function cancelled(user: TestClient, patch: Fields = {}): Promise<{ oid: string; history: unknown[] }> {
+      const quote = id();
+      const accepted = await acceptedQuote(user, quote);
+      await user.engine.sync();
+      const oid = id();
+      const by = user.link.uid;
+      const create = orderFields(user, quote, accepted, { folio: `${user.link.deviceCode}-0${Math.floor(Math.random() * 900 + 100)}` });
+      expect(await send(user, op(user, 'order', oid, 'create', create))).toMatchObject({ status: 'applied' });
+      const history = [{ from: 'pendiente_anticipo', to: 'cancelado', at, by }];
+      const cancel = { state: 'cancelado', cancelledAt: at, cancelOutcome: 'ninguno', stateHistory: JSON.stringify(history), ...patch };
+      expect(await send(user, op(user, 'order', oid, 'update', cancel, { baseRevision: await revision('order', oid) }))).toMatchObject({ status: 'applied' });
+      return { oid, history };
+    }
+
+    const reactivate = async (user: TestClient, oid: string, history: unknown[], to = 'pendiente_anticipo', role: Role = 'admin') => send(user, op(user, 'order', oid, 'update', {
+      state: to,
+      stateHistory: JSON.stringify([...history, { from: 'cancelado', to, at, by: user.link.uid }]),
+    }, { baseRevision: await revision('order', oid) }), role);
+
+    it('una administradora lo reactiva al estado que dejó y conserva su cierre', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user);
+      expect(await reactivate(user, oid, history)).toMatchObject({ status: 'applied' });
+      expect(await fields('order', oid)).toMatchObject({ state: 'pendiente_anticipo', cancelOutcome: 'ninguno' });
+    });
+
+    it('a otro estado no se reactiva', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user);
+      expect(await reactivate(user, oid, history, 'confirmado')).toMatchObject({ status: 'invalid', reason: 'bad_fields:stateHistory:transicion' });
+      expect(await fields('order', oid)).toMatchObject({ state: 'cancelado' });
+    });
+
+    it('una colaboradora con permiso de pedidos no reactiva', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user);
+      expect(await reactivate(user, oid, history, 'pendiente_anticipo', 'colaboradora')).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+      expect(await fields('order', oid)).toMatchObject({ state: 'cancelado' });
+    });
+
+    it('con los datos de entrega ya retirados no se reactiva', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user);
+      const stored = await fields('order', oid);
+      await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'order' AND id = ?")
+        .bind(JSON.stringify({ ...stored, anonymizedAt: at }), oid).run();
+      expect(await reactivate(user, oid, history)).toMatchObject({ status: 'invalid', reason: 'anonymized' });
+    });
+  });
+});

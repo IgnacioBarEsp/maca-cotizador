@@ -91,7 +91,15 @@ const PINLOCK117_PERMITTED_TEXTS: readonly string[] = [
   'Se cerrará la sesión en este dispositivo y se quitará el PIN. Los cambios sin enviar quedan guardados en este dispositivo para cuando vuelva a entrar. Los datos del taller no se borran.',
 ];
 
+/** Textos literales de v1.17 de la Papelera (#555), copiados del SDD connect-workshop-bin-web-v117. */
+const BIN555_PERMITTED_TEXTS: readonly string[] = [
+  'Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este registro en Más → Papelera.',
+  'En Más → Papelera.',
+  'Pide a una administradora que recupere el registro.',
+];
+
 function bannedTexts(file: string, texts: readonly string[]): string[] {
+  const isBin555 = file === join('src', 'ui', 'MoveToBin555.web.tsx');
   const isWelcome = file === join('src', 'ui', 'Welcome117.tsx');
   const isMoreMenu117 = file === join('src', 'ui', 'moreMenu117.ts');
   const isMore117 = file === join('src', 'ui', 'More117.tsx');
@@ -109,7 +117,8 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización') &&
-      !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más')
+      !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más') &&
+      !(isBin555 && BIN555_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 
