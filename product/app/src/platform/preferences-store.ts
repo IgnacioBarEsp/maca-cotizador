@@ -5,19 +5,31 @@ export interface DevicePreferences {
   motion: 'sistema' | 'reducido';
 }
 
-export const DEFAULT_PREFERENCES: Readonly<DevicePreferences> = Object.freeze({
-  vibration: true,
-  sounds: true,
-  reminders: false,
-  motion: 'sistema',
-});
+export type PreferencesPlatform = 'web' | 'native';
+
+/** Una sola fuente de valores por defecto: web apagada (v1.17), nativo como hoy. */
+export function defaultPreferencesFor(platform: PreferencesPlatform): DevicePreferences {
+  const web = platform === 'web';
+  return {
+    vibration: !web,
+    sounds: !web,
+    reminders: false,
+    motion: 'sistema',
+  };
+}
+
+export const DEFAULT_PREFERENCES: Readonly<DevicePreferences> = Object.freeze(defaultPreferencesFor('native'));
+export const WEB_DEFAULT_PREFERENCES: Readonly<DevicePreferences> = Object.freeze(defaultPreferencesFor('web'));
 export const PREFERENCES_KEY = 'maca-device-preferences-v1';
 
-export function createPreferenceStore(storage: {
-  read(key: string): Promise<string | null>;
-  write(key: string, json: string): Promise<void>;
-}) {
-  let snapshot = DEFAULT_PREFERENCES;
+export function createPreferenceStore(
+  storage: {
+    read(key: string): Promise<string | null>;
+    write(key: string, json: string): Promise<void>;
+  },
+  defaults: Readonly<DevicePreferences> = DEFAULT_PREFERENCES,
+) {
+  let snapshot: Readonly<DevicePreferences> = defaults;
   let loading: Promise<void> | undefined;
   let writes: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
@@ -32,7 +44,7 @@ export function createPreferenceStore(storage: {
       const raw = await storage.read(PREFERENCES_KEY);
       if (raw === null) {
         if (await legacyReminders?.()) {
-          const migrated = { ...DEFAULT_PREFERENCES, reminders: true };
+          const migrated = { ...defaults, reminders: true };
           publish(migrated);
           await storage.write(PREFERENCES_KEY, JSON.stringify(migrated));
         }
@@ -40,10 +52,10 @@ export function createPreferenceStore(storage: {
       }
       const value = JSON.parse(raw) as Partial<DevicePreferences> | null;
       publish({
-        vibration: typeof value?.vibration === 'boolean' ? value.vibration : DEFAULT_PREFERENCES.vibration,
-        sounds: typeof value?.sounds === 'boolean' ? value.sounds : DEFAULT_PREFERENCES.sounds,
-        reminders: typeof value?.reminders === 'boolean' ? value.reminders : DEFAULT_PREFERENCES.reminders,
-        motion: value?.motion === 'reducido' ? 'reducido' : DEFAULT_PREFERENCES.motion,
+        vibration: typeof value?.vibration === 'boolean' ? value.vibration : defaults.vibration,
+        sounds: typeof value?.sounds === 'boolean' ? value.sounds : defaults.sounds,
+        reminders: typeof value?.reminders === 'boolean' ? value.reminders : defaults.reminders,
+        motion: value?.motion === 'reducido' ? 'reducido' : defaults.motion,
       });
     })().catch(() => undefined);
     return loading;

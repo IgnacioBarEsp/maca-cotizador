@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
@@ -39,7 +39,67 @@ import type { BouquetPort117 } from '../catalog/bouquetTypes117';
 import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { saveBouquet117, favorite117 } from '../catalog/bouquets117';
 import { useBouquetPhotos117 } from './useBouquetPhotos117';
+import { Preferences117 } from '../ui/Preferences117.web';
+import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
+import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
+import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
+
+const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
+
+function readLastPinActivity(): number | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(PIN_ACTIVITY_KEY);
+    if (raw === null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastPinActivity(value: number): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.setItem(PIN_ACTIVITY_KEY, String(value));
+  } catch {
+    // Sin sessionStorage la actividad sigue en memoria.
+  }
+}
+
+function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode }) {
+  const ref = useRef<View>(null);
+  const savedFocus = useRef<Element | null>(null);
+  const wasInert = useRef(false);
+  useLayoutEffect(() => {
+    const node = ref.current as unknown as HTMLElement | null;
+    if (!node) return;
+    if (inert) {
+      let active: Element | null = null;
+      try {
+        active = typeof document !== 'undefined' ? document.activeElement : null;
+      } catch {
+        active = null;
+      }
+      savedFocus.current = saveShellFocus117(node, active) as Element | null;
+      applyShellInert117(node, true);
+      wasInert.current = true;
+    } else {
+      applyShellInert117(node, false);
+      if (wasInert.current) {
+        wasInert.current = false;
+        const saved = savedFocus.current;
+        savedFocus.current = null;
+        restoreShellFocus117(node, saved);
+      }
+    }
+    return () => {
+      applyShellInert117(node, false);
+    };
+  }, [inert]);
+  return <View ref={ref} style={{ flex: 1 }}>{children}</View>;
+}
 
 type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
@@ -60,6 +120,10 @@ type PresetState117 = {
 };
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
+  const applied = usePrefs117Effect();
+  const night = applied.night;
+  const reducedMotion = applied.still;
+  const textScale = applied.amplio ? 1.4 : 1;
   const { session } = api;
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<boolean>(false);
@@ -67,12 +131,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'dates' | 'alerts' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
   const leaveRef = useRef<(() => void) | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [locked, setLocked] = useState<boolean>(() => {
+    if (api.phase !== 'lista') return false;
+    if (!hasPin117()) return false;
+    // Si «Máxima seguridad» acaba de desbloquear al montar el taller, el PIN no se pide otra vez seguido.
+    if (api.maxSecurity) return false;
+    return shouldLock117(null, Date.now());
+  });
+  const [forgotPin, setForgotPin] = useState(false);
+  const lastPinActivity = useRef<number>(Date.now());
+  const previousPhase = useRef(api.phase);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
   const sessionNowRef = useRef<SessionApi['session']>(session);
   sessionNowRef.current = session;
@@ -149,29 +223,155 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     }
   }, [editing]);
 
+  useEffect(() => {
+    if (api.phase === 'lista' && api.maxSecurity && hasPin117()) {
+      const now = Date.now();
+      lastPinActivity.current = now;
+      writeLastPinActivity(now);
+    }
+  }, []);
+
+  // El candado de Root («Máxima seguridad», 5 min) también corre en la web. Si AppLock acaba de
+  // desbloquear, el PIN registra actividad y no se piden dos desbloqueos seguidos.
+  useEffect(() => {
+    const previous = previousPhase.current;
+    previousPhase.current = api.phase;
+    if (api.phase !== 'lista') {
+      setLocked(false);
+      setForgotPin(false);
+      return;
+    }
+    if (previous === api.phase) return;
+    if (api.maxSecurity || previous === 'frase' || previous === 'bloqueada') {
+      const now = Date.now();
+      lastPinActivity.current = now;
+      writeLastPinActivity(now);
+      setForgotPin(false);
+      setLocked(false);
+      return;
+    }
+    if (hasPin117() && shouldLock117(null, Date.now())) setLocked(true);
+  }, [api.phase, api.maxSecurity]);
+
+  useEffect(() => {
+    if (locked || api.phase !== 'lista') return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const touch = (): void => {
+      const now = Date.now();
+      lastPinActivity.current = now;
+      writeLastPinActivity(now);
+    };
+    const check = (): void => {
+      if (!hasPin117()) return;
+      const stored = readLastPinActivity();
+      const last = stored !== null && stored > lastPinActivity.current ? stored : lastPinActivity.current;
+      lastPinActivity.current = last;
+      if (shouldLock117(last, Date.now())) setLocked(true);
+    };
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') {
+        writeLastPinActivity(lastPinActivity.current);
+        return;
+      }
+      check();
+    };
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    window.addEventListener('wheel', touch, { passive: true });
+    window.addEventListener('touchstart', touch, { passive: true });
+    window.addEventListener('scroll', touch, true);
+    document.addEventListener('scroll', touch, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    const timer = setInterval(check, 15000);
+    check();
+    return () => {
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+      window.removeEventListener('wheel', touch);
+      window.removeEventListener('touchstart', touch);
+      window.removeEventListener('scroll', touch, true);
+      document.removeEventListener('scroll', touch, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+      clearInterval(timer);
+    };
+  }, [locked, api.phase]);
+
+  const unlockPin = (): void => {
+    const now = Date.now();
+    lastPinActivity.current = now;
+    writeLastPinActivity(now);
+    setForgotPin(false);
+    setLocked(false);
+  };
+
+  const lockNow = (): void => {
+    const now = Date.now();
+    lastPinActivity.current = now;
+    writeLastPinActivity(now);
+    setForgotPin(false);
+    setLocked(true);
+  };
+
+  const confirmForgotPin = async (): Promise<boolean> => {
+    const ok = await signOutThenClearPin117(() => api.signOut());
+    if (!ok) return false;
+    setForgotPin(false);
+    setLocked(false);
+    return true;
+  };
+
+  const pinLocked = locked && api.phase === 'lista';
+  const pinOverlay = pinLocked ? (
+    <>
+      <PinLock117
+        name={api.account?.name ?? undefined}
+        onUnlock={unlockPin}
+        onForgot={() => setForgotPin(true)}
+      />
+      {forgotPin ? (
+        <PinForgot117
+          onConfirm={confirmForgotPin}
+          onCancel={() => setForgotPin(false)}
+        />
+      ) : null}
+    </>
+  ) : null;
+
   useEffect(() => () => { sessionNowRef.current = null; }, []);
 
   const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
 
-  if (ctx === undefined) return <Loading label="Cargando catálogo…" />;
+  if (ctx === undefined) return (
+    <View style={{ flex: 1 }}>
+      <ShellSurface inert={pinLocked}>
+        <Loading label="Cargando catálogo…" />
+      </ShellSurface>
+      {pinOverlay}
+    </View>
+  );
   if (ctx === null) return (
-    <View style={{ flex: 1, backgroundColor: '#FFF9EF', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <Text accessibilityRole="alert" style={{ marginBottom: 16 }}>No se pudo abrir el catálogo.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Reintentar"
-        style={{ backgroundColor: '#153253', minHeight: 48, borderRadius: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' }}
-        onPress={() => {
-          void (async () => {
-            try { await api.reread(); } catch {}
-            setRetry(n => n + 1);
-            if (session?.linkedCode) {
-              try { await api.sync(); } catch {}
-            }
-          })();
-        }}>
-        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Reintentar</Text>
-      </Pressable>
+    <View style={{ flex: 1 }}>
+      <ShellSurface inert={pinLocked}>
+        <View style={{ flex: 1, backgroundColor: '#FFF9EF', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <Text accessibilityRole="alert" style={{ marginBottom: 16 }}>No se pudo abrir el catálogo.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reintentar"
+            style={{ backgroundColor: '#153253', minHeight: 48, borderRadius: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => {
+              void (async () => {
+                try { await api.reread(); } catch {}
+                setRetry(n => n + 1);
+                if (session?.linkedCode) {
+                  try { await api.sync(); } catch {}
+                }
+              })();
+            }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Reintentar</Text>
+          </Pressable>
+        </View>
+      </ShellSurface>
+      {pinOverlay}
     </View>
   );
   if (!session || !port || !photos) return null;
@@ -201,7 +401,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'dates' | 'alerts'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -333,6 +533,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   return (
     <View style={{ flex: 1 }}>
+      <ShellSurface inert={pinLocked}>
       {toolsOn && tools !== null ? (
         <WorkshopFrame117
           current="more"
@@ -353,12 +554,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
             } else setNotice(true);
           }}
-          night={false}
-          reducedMotion={true}
+          night={night}
+          reducedMotion={reducedMotion}
+          textScale={textScale}
         >
           {tools.page === 'more' ? (
             <More117
-              night={false}
+              night={night}
+              textScale={textScale}
               installed={(require('../../app.json') as { expo: { version: string } }).expo.version}
               access={{
                 admin: account?.role === 'admin',
@@ -372,6 +575,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'supply') openTools('purchases');
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
+                else if (target === 'preferences') openTools('preferences');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
                 else if (target === 'quotes') {
@@ -435,6 +639,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
             />
+          ) : tools.page === 'preferences' ? (
+            <Preferences117
+              onBack={() => openTools('more')}
+              onGuide={() => setNotice(true)}
+              onLockNow={lockNow}
+            />
           ) : (
             <Materials117
               today={localDate(new Date())}
@@ -481,8 +691,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
             } else setNotice(true);
           }}
-          night={false}
-          reducedMotion={true}
+          night={night}
+          reducedMotion={reducedMotion}
+          textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
@@ -515,8 +726,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
             } else setNotice(true);
           }}
-          night={false}
-          reducedMotion={true}
+          night={night}
+          reducedMotion={reducedMotion}
+          textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
@@ -535,7 +747,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             ...(presetClient !== undefined && preset?.model !== undefined ? { presetModel: preset.model } : {}),
           } : {})}
           commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
-          locked={api.phase !== 'lista'} night={false} reducedMotion={true}
+          locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
           alerts={dateAlerts} late={0}
           head={{ job: '', channel: 'Instagram', clientName: null, channels: ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] }}
@@ -617,6 +829,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           </Text>
         </View>
       ) : null}
+      </ShellSurface>
+      {pinOverlay}
     </View>
   );
 }
