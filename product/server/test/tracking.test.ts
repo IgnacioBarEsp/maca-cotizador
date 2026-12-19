@@ -1,9 +1,13 @@
+/// <reference types="vite/client" />
 import { env } from 'cloudflare:test';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import migrationSource from '../migrations/0009_track_failures.sql?raw';
 import { FULL_RIGHTS, type AccountRights } from '../../shared/src/domain/accounts';
 import { PERSONAL_FIELDS } from '../../shared/src/domain/dictionary';
 import { encodeTrack117 } from '../../shared/src/domain/tracking117';
 import type { Fields } from '../../shared/src/protocol/types';
+import type { Env } from '../src/env';
+import worker from '../src/index';
 import {
   TRACK_FAILURES_PER_HOUR,
   TRACK_FAILURES_SQL,
@@ -30,10 +34,9 @@ const REFERENCE = 'b'.repeat(32);
 const MODEL_PHOTO = 'd'.repeat(32);
 const ORIGIN = 'https://maca.invalid';
 
-beforeAll(async () => {
-  // Migration 0009 lives in hot-patch.md until it is in main; the test applies the same text.
-  for (const statement of TRACK_FAILURES_SQL.split(';').map((s) => s.trim()).filter(Boolean)) await env.DB.prepare(statement).run();
-});
+async function apply0009(): Promise<void> {
+  for (const statement of migrationSource.split(';').map((s) => s.trim()).filter(Boolean)) await env.DB.prepare(statement).run();
+}
 
 async function put(entity: string, id: string, fields: Fields, options: { deleted?: boolean; received?: unknown } = {}): Promise<void> {
   await env.DB.batch([
@@ -161,6 +164,17 @@ describe('POST /api/v1/public/track', () => {
   it('answers null for any other path', async () => {
     const request = new Request(`${ORIGIN}/api/v1/public/page`, { method: 'POST' });
     expect(await publicTrack(request, trackEnv(), new URL(request.url), NOW)).toBeNull();
+  });
+
+  it('is mounted in index.ts before device authentication', async () => {
+    const request = new Request(`${ORIGIN}${TRACK_PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const response = await worker.fetch(request as Request<unknown, IncomingRequestCfProperties>, { ...(env as unknown as Env), PUBLIC_TRACK: '1' } as Env);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'not_found' });
   });
 
   it('expires with the workshop retention days, counting from the later receipt', async () => {
@@ -342,6 +356,39 @@ describe('prepareTrackWrite', () => {
   it('refuses an account without «pedidos»', async () => {
     expect(await write(orderFields(), { track117: '{"on":false}' }, { role: 'colaboradora', permissions: ['catalogo'] }))
       .toEqual({ ok: false, refusal: 'sin_permiso' });
+  });
+});
+
+describe('migration 0009', () => {
+  const ROLLBACK_0009 = ['DROP TABLE track_failures', 'DROP INDEX records_order_folio'];
+
+  it('applies forward with the failure counter and the folio index', async () => {
+    const applied = await env.DB.prepare("SELECT name FROM d1_migrations WHERE name = '0009_track_failures.sql'").first<{ name: string }>();
+    expect(applied?.name).toBe('0009_track_failures.sql');
+    const objects = await env.DB.prepare(
+      "SELECT type, name FROM sqlite_master WHERE name IN ('track_failures', 'records_order_folio') ORDER BY name",
+    ).all<{ type: string; name: string }>();
+    expect(objects.results).toEqual([
+      { type: 'index', name: 'records_order_folio' },
+      { type: 'table', name: 'track_failures' },
+    ]);
+  });
+
+  it('rolls back without touching records and can be applied forward again', async () => {
+    await put('order', 'seg-1', orderFields());
+    try {
+      await env.DB.batch(ROLLBACK_0009.map((statement) => env.DB.prepare(statement)));
+      const left = await env.DB.prepare(
+        "SELECT name FROM sqlite_master WHERE name IN ('track_failures', 'records_order_folio')",
+      ).all<{ name: string }>();
+      expect(left.results).toEqual([]);
+      expect((await env.DB.prepare("SELECT id FROM records WHERE id = 'seg-1'").first<{ id: string }>())?.id).toBe('seg-1');
+    } finally {
+      await apply0009();
+    }
+    expect(await folioFailures(env.DB, 'D3-0142', NOW)).toBe(0);
+    expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name IN ('track_failures', 'records_order_folio')").all<{ name: string }>()).results)
+      .toHaveLength(2);
   });
 });
 

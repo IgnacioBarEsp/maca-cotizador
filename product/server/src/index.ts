@@ -8,6 +8,7 @@ import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from '.
 import { getImage, putImage } from './images';
 import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
+import { publicTrack } from './tracking';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
@@ -78,6 +79,10 @@ export default {
       if (rawEnv.isolatedWorkshop !== undefined && rawEnv.KV === undefined) throw new HttpError('server_error');
       const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
       await guardIsolatedWorkshop(env);
+
+      // Seguimiento (#560): sin dispositivo, solo con folio y código; 404 salvo PUBLIC_TRACK=1.
+      const trackResponse = await publicTrack(request, env, url);
+      if (trackResponse) return trackResponse;
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));

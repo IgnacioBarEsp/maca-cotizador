@@ -17,6 +17,10 @@ export interface Env {
   RATE_LIMITER?: RateLimit;
   /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
   DIAGNOSTICS?: string;
+  /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
+  PUBLIC_TRACK?: string;
+  /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
+  TRACK_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
 }
