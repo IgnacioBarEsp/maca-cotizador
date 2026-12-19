@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BinKind555 } from '../../../shared/src/domain/bin555';
+import { UNDO_WINDOW_555_MS, type BinKind555 } from '../../../shared/src/domain/bin555';
 import type { BinPort555 } from '../catalog/bin555';
 
 /**
@@ -14,13 +14,17 @@ export const binNote555 = (kind: BinKind555): string =>
   `Se conservan pedidos, pagos y cotizaciones. Puedes recuperar ${THIS555[kind]} en Más → Papelera.`;
 export const BIN_NOTICE555 = 'En Más → Papelera.';
 export const BIN_ASK_ADMIN555 = 'Pide a una administradora que lo recupere.';
-/** For an account that is not an administrator: after Deshacer, only an administrator recovers it (m6). */
-export const BIN_ONLY_ADMIN555 = 'Después de Deshacer, solo una administradora puede recuperarlo.';
+/** For an account that is not an administrator: Deshacer lasts 15 minutes, then only an administrator recovers it (m6, m2). */
+export const BIN_ONLY_ADMIN555 = 'Puedes deshacerlo durante 15 minutos. Después, solo una administradora puede recuperarlo.';
+/** Deshacer pressed after those 15 minutes by an account that is not an administrator (m2, vuelta 3). */
+export const BIN_UNDO_LATE555 = 'Pasaron 15 minutos. Pide a una administradora que lo recupere.';
 
 /** «2 ramos quedan por revisar: Luna y Sol.» for the bouquets that use a supply moved to the bin (M3). */
 export function affectedText555(names: readonly string[]): string | null {
   if (names.length === 0) return null;
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  // m4 (vuelta 3): three names at most, then «y N más», so a supply used by many bouquets keeps a short sheet.
+  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} más`] : [...names];
+  const list = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} y ${shown[shown.length - 1]}`;
   return names.length === 1 ? `1 ramo queda por revisar: ${list}.` : `${names.length} ramos quedan por revisar: ${list}.`;
 }
 
@@ -124,7 +128,7 @@ export function BinNotice555({ undo, busy, error }: { undo: () => void; busy: bo
 }
 
 type Pending555 = { kind: BinKind555; id: string; name: string };
-type Moved555 = Pending555 & { opId: string };
+type Moved555 = Pending555 & { opId: string; at: number };
 
 /** State of the sheet and of the notice with Deshacer for one screen. */
 export function useBinMove555(port: BinPort555 | undefined) {
@@ -145,7 +149,7 @@ export function useBinMove555(port: BinPort555 | undefined) {
         move={async () => {
           const opId = await port.move(sheet.kind, sheet.id);
           setSheet(null);
-          setMoved({ ...sheet, opId });
+          setMoved({ ...sheet, opId, at: Date.now() });
         }}
       />
     ) : null,
@@ -155,6 +159,11 @@ export function useBinMove555(port: BinPort555 | undefined) {
         error={error}
         undo={() => {
           if (busy) return;
+          // m2 (vuelta 3): the server takes Deshacer from someone who is not an administrator only within 15 minutes.
+          if (!port.admin && Date.now() - moved.at >= UNDO_WINDOW_555_MS) {
+            setError(BIN_UNDO_LATE555);
+            return;
+          }
           setBusy(true);
           setError('');
           port.undo(moved.kind, moved.id, moved.opId).then(() => {

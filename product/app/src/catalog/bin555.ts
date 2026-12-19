@@ -1,8 +1,11 @@
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
-import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555, type BinKind555 } from '../../../shared/src/domain/bin555';
+import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555, refundablePayments555, REFUND_NOTE555, type BinKind555, type RefundPayment555 } from '../../../shared/src/domain/bin555';
+import { localDate } from '../../../shared/src/domain/quote';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { CancelOutcome, OrderState, StateChange } from '../../../shared/src/domain/order';
 import type { CatalogDeps } from './repository';
+import type { Model } from '../../../shared/src/domain/catalog';
 
 /**
  * Papelera del taller (#555): what the bin lists and its three writes. Moving and recovering write only `binnedAt117`
@@ -32,6 +35,8 @@ export type BinEntry555 = {
   returnsTo: OrderState | null;
   /** The cancellation refunded the money: reactivating asks for the advance again (M2). */
   advanceAgain: boolean;
+  /** Cancelled with a refund: what reactivating writes down as given back, one reversal per payment (M2, vuelta 3). */
+  refundCents: number;
   deliveryDate: string | null;
 };
 
@@ -52,8 +57,23 @@ export const BIN_FILTERS555: readonly { id: BinFilter555; label: string }[] = [
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim().length > 0 ? value.trim() : null);
 
+type StoredPayment555 = RefundPayment555 & { method: string };
+
+/** Payments as the store holds them, enough to know which ones a refund gave back. */
+function paymentsOf555(records: readonly LocalRecord[]): StoredPayment555[] {
+  return records.flatMap(({ entity, id, deleted, fields }) => {
+    if (entity !== 'payment' || deleted || validateRecord('payment', fields)) return [];
+    return [{
+      id, orderId: String(fields.orderId), amountCents: Number(fields.amountCents), method: String(fields.method),
+      reverses: typeof fields.reverses === 'string' ? fields.reverses : null,
+      replaces: typeof fields.replaces === 'string' ? fields.replaces : null,
+    }];
+  });
+}
+
 export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
   const entries: BinEntry555[] = [];
+  const payments = paymentsOf555(records);
   for (const record of records) {
     if (record.deleted) continue;
     const f = record.fields;
@@ -71,6 +91,9 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
         outcome,
         returnsTo: reactivationState555(f),
         advanceAgain: chargesAdvanceAgain555(f),
+        refundCents: outcome === 'reembolso'
+          ? refundablePayments555(record.id, payments).reduce((sum, payment) => sum + payment.amountCents, 0)
+          : 0,
         deliveryDate: text(f.deliveryDate),
       });
       continue;
@@ -92,6 +115,7 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
       outcome: null,
       returnsTo: null,
       advanceAgain: false,
+      refundCents: 0,
       deliveryDate: null,
     });
   }
@@ -181,6 +205,26 @@ export async function reactivateOrder555(deps: CatalogDeps, live: () => boolean,
   if (!record || record.deleted) return gone();
   const target = reactivationState555(record.fields);
   if (target === null) throw new Error(record.fields.anonymizedAt != null ? 'Se retiraron los datos de entrega por privacidad.' : 'Este pedido ya no se puede reactivar.');
+  // M2 (vuelta 3): a refund at cancellation gave the money back. Before the order returns to «Falta anticipo», each
+  // payment that still counts as received gets its reversal, in the same queue and ahead of the order, so the server
+  // sees them first and «Recibido» reads 0. A reversal already written by an earlier attempt is not written twice.
+  if (record.fields.cancelOutcome === 'reembolso') {
+    for (const payment of refundablePayments555(id, paymentsOf555(await deps.store.listRecords()))) {
+      const createdAt = deps.now();
+      const fields: Fields = {
+        orderId: id, amountCents: -payment.amountCents, method: payment.method, effectiveDate: localDate(new Date(createdAt)),
+        note: REFUND_NOTE555, createdAt, createdBy: deps.author, reverses: payment.id,
+      };
+      await deps.engine.appendPayment(deps.newId(), fields, async () => {
+        if (!live()) sessionChanged();
+        const current = await deps.store.getRecord('order', id);
+        if (!current || current.deleted || current.fields.state !== 'cancelado' || reactivationState555(current.fields) !== target) gone();
+        if (paymentsOf555(await deps.store.listRecords()).some((entry) => entry.reverses === payment.id || entry.replaces === payment.id)) {
+          throw new Error('Los pagos de este pedido cambiaron. Vuelve a intentarlo.');
+        }
+      });
+    }
+  }
   const history = JSON.parse(String(record.fields.stateHistory ?? '[]')) as StateChange[];
   const patch: Fields = {
     state: target,
@@ -191,6 +235,17 @@ export async function reactivateOrder555(deps: CatalogDeps, live: () => boolean,
     if (current.deleted || current.fields.state !== 'cancelado' || reactivationState555(current.fields) !== target) gone();
   });
   return target;
+}
+
+/**
+ * The active bouquets that lose their price while this supply is in the bin (m4, vuelta 3): a recipe line or a size
+ * recipe line that uses it as its own supply. A line that only lists it among its alternatives keeps its price.
+ */
+export function bouquetsLosingPrice555(models: readonly Model[], materialId: string): string[] {
+  const uses = (lines: readonly { materialId: string }[] | undefined) => (lines ?? []).some((line) => line.materialId === materialId);
+  return models
+    .filter((model) => model.active && (uses(model.recipe) || model.variants.some((variant) => uses(variant.recipe117))))
+    .map((model) => model.name);
 }
 
 /** What a screen needs to move one of its records to the bin and take it back with Deshacer. */

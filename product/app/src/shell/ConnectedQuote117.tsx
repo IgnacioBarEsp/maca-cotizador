@@ -47,12 +47,11 @@ import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
 import { Rules117 } from '../ui/Rules117';
 import { Bin555 } from '../ui/Bin555';
-import { moveToBin555, reactivateOrder555, readBin555, restoreFromBin555, type BinPort555, type BinScreenPort555 } from '../catalog/bin555';
+import { bouquetsLosingPrice555, moveToBin555, reactivateOrder555, readBin555, restoreFromBin555, type BinPort555, type BinScreenPort555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
 import { modelCost, type Catalog } from '../catalog/repository';
-import { modelsUsingMaterial } from '../../../shared/src/domain/catalog';
 import type { Fields } from '../../../shared/src/protocol/types';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
@@ -689,10 +688,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       if (result === null) throw new Error('No se pudo deshacer. Sigue en la papelera.');
       if (result.status === 'duplicate') throw new Error(`Ya existe «${result.name}». La copia sigue en la papelera.`);
     },
-    // M3: the active bouquets whose recipe uses this supply lose their price while it is in the bin.
-    affected: (entity, id) => entity === 'material'
-      ? modelsUsingMaterial((api.catalog?.models ?? []).filter((model) => model.active), id).map((model) => model.name)
-      : [],
+    // M3 and m4: the active bouquets that lose their price while this supply is in the bin (not its alternatives).
+    affected: (entity, id) => entity === 'material' ? bouquetsLosingPrice555(api.catalog?.models ?? [], id) : [],
     admin: isAdmin,
   });
   const binScreen: BinScreenPort555 = {

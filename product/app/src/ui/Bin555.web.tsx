@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BIN_FILTERS555, BIN_LABELS555, binEmptyText555, viewBin555, type BinEntry555, type BinFilter555, type BinScreenPort555 } from '../catalog/bin555';
-import { formatShopDate } from '../catalog/format';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import { ORDER_LABELS } from '../../../shared/src/domain/order';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
@@ -41,14 +41,14 @@ const detail555 = (entry: BinEntry555): string => {
   return parts.join(' · ');
 };
 
-/** What reactivating does with the money of the cancellation, named before writing (M2). */
-const outcomeText555 = (entry: BinEntry555): string | null =>
+/** What reactivating does with the money of the cancellation, named before writing (M2, vuelta 3). */
+export const outcomeText555 = (entry: BinEntry555): string | null =>
   entry.outcome === 'reembolso'
-    ? entry.advanceAgain
-      ? 'Al cancelar se registró un reembolso, así que vuelve a «Falta anticipo»: se cobrará el anticipo otra vez. Los pagos no cambian.'
-      : 'Al cancelar se registró un reembolso. Reactivar no cambia los pagos: el saldo se ve en el pedido.'
+    ? entry.refundCents > 0
+      ? `Al cancelar se devolvió el dinero. Reactivar anota ${formatMoney(entry.refundCents)} como devuelto y el pedido vuelve a «Falta anticipo»: se cobrará el anticipo otra vez.`
+      : 'Al cancelar se devolvió el dinero, así que vuelve a «Falta anticipo»: se cobrará el anticipo otra vez.'
     : entry.outcome === 'credito'
-      ? 'Al cancelar se registró un crédito a favor. Reactivar no cambia los pagos: el saldo se ve en el pedido.'
+      ? 'Al cancelar quedó un crédito a favor. Reactivar no cambia los pagos: el saldo se ve en el pedido.'
       : null;
 
 export function Bin555({ port, snapshot, back }: BinProps555) {

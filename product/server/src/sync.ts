@@ -27,7 +27,7 @@ import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
-import { isBinned555, reactivationState555 } from '../../shared/src/domain/bin555';
+import { isBinned555, reactivationState555, UNDO_WINDOW_555_MS } from '../../shared/src/domain/bin555';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -977,6 +977,16 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
       ? (reactivationState555(before) === after.state ? 'reactivation' : null)
       : orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
     if (!kind || !latest || latest.from !== before.state || latest.to !== after.state) return 'bad_state_transition';
+    // M2 (vuelta 3): an order cancelled with a refund comes back only once every payment the refund gave back has its
+    // reversal. The phone sends the reversals ahead of the order in the same push, so «Recibido» is 0 when it returns.
+    if (kind === 'reactivation' && before.cancelOutcome === 'reembolso') {
+      const unreversed = await env.DB.prepare(
+        `SELECT 1 FROM records p WHERE p.entity = 'payment' AND p.deleted_at IS NULL
+           AND json_extract(p.fields, '$.orderId') = ? AND json_extract(p.fields, '$.amountCents') > 0
+           AND NOT EXISTS (SELECT 1 FROM payment_reversal r WHERE r.reverses = p.id) LIMIT 1`,
+      ).bind(id).first();
+      if (unreversed) return 'refund_reversal_required';
+    }
     if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
     if (after.state === 'confirmado' && before.state === 'pendiente_anticipo' && !hasAdvanceOverride(overridesOf(before), overridesOf(after))) {
       const paid = await env.DB.prepare(
@@ -1151,7 +1161,8 @@ async function deletedClientProblem(env: Env, clientId: Fields[string] | undefin
 /**
  * Who may move a client, bouquet or supply to the bin and take it out (#555). Moving and recovering are the only writes
  * on a record in the bin, each alone in its operation. Recovering needs an administrator, except Deshacer: the same
- * phone that moved it, naming that move as its predecessor while it is still the record's last write.
+ * phone that moved it, naming that move as its predecessor while it is still the record's last write and less than
+ * 15 minutes old.
  */
 function binChangeProblem555(op: Operation, before: Fields, current: RecordRow, device: DeviceContext, now: number): string | null {
   if (!BIN_ENTITIES555.includes(op.entity)) return null;
@@ -1163,7 +1174,10 @@ function binChangeProblem555(op: Operation, before: Fields, current: RecordRow, 
   if (wasBinned) {
     if (value !== null) return 'en_papelera';
     // Deshacer names the move as its predecessor: the same phone, and its move is still the last write.
-    const undo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code;
+    // m2 (vuelta 3): and only within 15 minutes of the move, by the server's clock of that write, not the phone's.
+    const movedAt = current.last_write ? Date.parse(current.last_write) : Number.NaN;
+    const undo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code
+      && Number.isFinite(movedAt) && now - movedAt < UNDO_WINDOW_555_MS;
     return device.role === 'admin' || undo ? null : 'forbidden';
   }
   if (value === null) return null;

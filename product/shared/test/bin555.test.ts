@@ -1,6 +1,6 @@
 // Papelera del taller (#555). Datos ficticios.
 import { describe, expect, it } from 'vitest';
-import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555 } from '../src/domain/bin555';
+import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555, refundablePayments555 } from '../src/domain/bin555';
 import { validateRecord } from '../src/domain/dictionary';
 import { changesBin555 } from '../src/protocol/types';
 
@@ -66,5 +66,17 @@ describe('bin555', () => {
     expect(activeDuplicate555(supply, [supply, { entity: 'material', id: 'm-2', fields: { name: 'rosa', active: true } }])?.id).toBe('m-2');
     expect(activeDuplicate555(supply, [supply, { entity: 'material', id: 'm-3', fields: { name: 'rosa', active: false } }])).toBeNull();
     expect(foldText555('  Inés  Ficticia ')).toBe('ines ficticia');
+  });
+
+  it('reembolso: solo los pagos positivos que no tienen reversa ni reemplazo, de ese pedido (M2, vuelta 3)', () => {
+    const payments = [
+      { id: 'a', orderId: 'o', amountCents: 300 },
+      { id: 'b', orderId: 'o', amountCents: 100 },
+      { id: 'b-r', orderId: 'o', amountCents: -100, reverses: 'b' },
+      { id: 'c', orderId: 'o', amountCents: 200 },
+      { id: 'c-2', orderId: 'o', amountCents: 200, replaces: 'c' },
+      { id: 'x', orderId: 'otro', amountCents: 500 },
+    ];
+    expect(refundablePayments555('o', payments).map((payment) => payment.id)).toEqual(['a', 'c-2']);
   });
 });

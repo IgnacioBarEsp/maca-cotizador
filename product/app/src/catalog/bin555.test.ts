@@ -10,7 +10,9 @@ import { saveClient } from '../quote/repository';
 import { readQuotes } from '../quote/repository';
 import { saveMaterial117 } from './materials117';
 import { loadCatalog, type CatalogDeps, type MaterialInput } from './repository';
-import { moveToBin555, reactivateOrder555, readBin555, restoreFromBin555, viewBin555 } from './bin555';
+import { bouquetsLosingPrice555, moveToBin555, reactivateOrder555, readBin555, restoreFromBin555, viewBin555 } from './bin555';
+import type { Model } from '../../../shared/src/domain/catalog';
+import { paymentSummary, readPayments } from '../order/payments';
 
 const NOW = '2026-11-29T05:00:00.000Z';
 
@@ -129,6 +131,51 @@ describe('papelera (#555)', () => {
     const order = await d.store.getRecord('order', 'o-1');
     expect(order?.fields.state).toBe('pendiente_anticipo');
     expect(validateRecord('order', order!.fields)).toBeNull();
+  });
+
+  it('con reembolso escribe la reversa de cada pago que aún cuenta, antes del pedido, y «Recibido» queda en 0 (M2, vuelta 3)', async () => {
+    const d = await deps();
+    const payment = (id: string, amountCents: number, patch: Fields = {}) => record('payment', id, {
+      orderId: 'o-1', amountCents, method: 'efectivo', effectiveDate: '2026-11-20', createdAt: '2026-11-20T18:00:00Z', createdBy: 'uid-ficticio', ...patch,
+    });
+    await d.store.applyPullPage([
+      cancelledOrder('o-1', { totalCents: 50000 }),
+      payment('p-1', 30000),
+      payment('p-2', 10000),
+      payment('p-2r', -10000, { reverses: 'p-2' }),
+    ], {});
+    expect(readBin555(await d.store.listRecords())).toMatchObject([{ outcome: 'reembolso', refundCents: 30000 }]);
+    expect(await reactivateOrder555(d, () => true, 'o-1')).toBe('pendiente_anticipo');
+    const payments = readPayments(await d.store.listRecords()).filter((entry) => entry.orderId === 'o-1');
+    const reversals = payments.filter((entry) => entry.reverses === 'p-1');
+    expect(reversals).toHaveLength(1);
+    expect(reversals[0]).toMatchObject({ amountCents: -30000, method: 'efectivo', note: 'Reembolso al cancelar', createdBy: 'uid-ficticio' });
+    expect(payments.filter((entry) => entry.reverses === 'p-2')).toHaveLength(1);
+    expect(paymentSummary(50000, payments).paid).toBe(0n);
+    const queued = (await d.store.listPending()).map((entry) => `${entry.op.entity}:${entry.op.kind}`);
+    expect(queued).toEqual(['payment:append', 'order:update']);
+  });
+
+  it('con crédito no escribe reversas', async () => {
+    const d = await deps();
+    await d.store.applyPullPage([cancelledOrder('o-1', { cancelOutcome: 'credito' }), record('payment', 'p-1', {
+      orderId: 'o-1', amountCents: 300, method: 'efectivo', effectiveDate: '2026-11-20', createdAt: '2026-11-20T18:00:00Z', createdBy: 'uid-ficticio',
+    })], {});
+    expect(readBin555(await d.store.listRecords())).toMatchObject([{ refundCents: 0 }]);
+    await reactivateOrder555(d, () => true, 'o-1');
+    expect((await d.store.listPending()).map((entry) => entry.op.entity)).toEqual(['order']);
+  });
+
+  it('cuenta solo los ramos que usan el insumo como propio, no como alternativa (m4, vuelta 3)', () => {
+    const line = (materialId: string, alternatives: string[] = []) => ({ materialId, measure: 'unidad' as const, qty: '1', alternatives });
+    const model = (name: string, patch: Partial<Model>): Model => ({ id: name, name, recipe: [], variants: [], active: true, ...patch });
+    const models = [
+      model('Luna', { recipe: [line('rosa')] }),
+      model('Sol', { recipe: [line('tulipan', ['rosa'])] }),
+      model('Mar', { variants: [{ id: 'v', label: 'Grande', multiplier: '1.5', recipe117: [line('rosa')] }] }),
+      model('Brisa', { recipe: [line('rosa')], active: false }),
+    ];
+    expect(bouquetsLosingPrice555(models, 'rosa')).toEqual(['Luna', 'Mar']);
   });
 
   it('un pedido con los datos de entrega retirados no se reactiva', async () => {

@@ -65,6 +65,25 @@ export function chargesAdvanceAgain555(fields: Fields): boolean {
   return fields.cancelOutcome === 'reembolso' && before !== null && before !== 'pendiente_anticipo';
 }
 
+/** Deshacer without being an administrator works this long after the move (m2, vuelta 3). The server keeps its clock. */
+export const UNDO_WINDOW_555_MS = 15 * 60 * 1000;
+
+/** The note on each reversal written when an order cancelled with a refund is reactivated (M2, vuelta 3). */
+export const REFUND_NOTE555 = 'Reembolso al cancelar';
+
+export type RefundPayment555 = { id: string; orderId: string; amountCents: number; reverses?: string | null; replaces?: string | null };
+
+/**
+ * The payments of an order that a refund at cancellation gave back and that still count as received (M2): positive,
+ * not a reversal, and neither reversed nor replaced by another payment. Reactivating the order writes the reversal of
+ * each of them before it returns to «Falta anticipo», so «Recibido» reads 0 and confirming asks for the advance again.
+ */
+export function refundablePayments555<T extends RefundPayment555>(orderId: string, payments: readonly T[]): T[] {
+  const mine = payments.filter((payment) => payment.orderId === orderId);
+  const closed = new Set(mine.flatMap((payment) => [payment.reverses, payment.replaces].filter((value): value is string => typeof value === 'string')));
+  return mine.filter((payment) => payment.amountCents > 0 && payment.reverses == null && !closed.has(payment.id));
+}
+
 /** A client with this phone (normalized) or, without phone, this name; a bouquet or supply with this name. */
 export type BinRecord555 = { entity: string; id: string; deleted?: boolean; fields: Fields };
 

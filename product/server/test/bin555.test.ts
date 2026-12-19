@@ -17,9 +17,9 @@ type Role = 'admin' | 'colaboradora';
 const device = (user: TestClient, role: Role = 'admin'): DeviceContext =>
   role === 'admin' ? deviceOf(user) : { ...deviceOf(user), role: 'colaboradora', permissions: ['pedidos', 'catalogo'] };
 
-async function send(user: TestClient, operation: Operation, role: Role = 'admin', DB: D1Database = env.DB) {
+async function send(user: TestClient, operation: Operation, role: Role = 'admin', DB: D1Database = env.DB, now = asOf) {
   const budget = new QueryBudget();
-  const { results } = await push({ ...env, DB: countingDb(DB, budget) } as Env, device(user, role), [operation], budget, asOf);
+  const { results } = await push({ ...env, DB: countingDb(DB, budget) } as Env, device(user, role), [operation], budget, now);
   return results[0]!;
 }
 
@@ -42,8 +42,8 @@ const move = async (user: TestClient, entity: Operation['entity'], entityId: str
 const restore = async (user: TestClient, entity: Operation['entity'], entityId: string, role: Role = 'admin', DB: D1Database = env.DB) =>
   send(user, op(user, entity, entityId, 'update', { binnedAt117: null }, { baseRevision: await revision(entity, entityId) }), role, DB);
 /** Deshacer: names the move as its predecessor (m4). */
-const undo = async (user: TestClient, entity: Operation['entity'], entityId: string, prevOpId: string | null, role: Role = 'colaboradora') =>
-  send(user, op(user, entity, entityId, 'update', { binnedAt117: null }, { baseRevision: await revision(entity, entityId), prevOpId }), role);
+const undo = async (user: TestClient, entity: Operation['entity'], entityId: string, prevOpId: string | null, role: Role = 'colaboradora', now = asOf) =>
+  send(user, op(user, entity, entityId, 'update', { binnedAt117: null }, { baseRevision: await revision(entity, entityId), prevOpId }), role, env.DB, now);
 
 function raceBeforeBatch(): D1Database {
   let arrivals = 0;
@@ -108,6 +108,22 @@ describe('papelera del taller (#555)', () => {
     expect(await undo(mover, 'client', client, null)).toMatchObject({ status: 'invalid', reason: 'forbidden' });
     expect(await undo(mover, 'client', client, 'otra-operacion')).toMatchObject({ status: 'invalid', reason: 'forbidden' });
     expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
+  });
+
+  it('Deshacer de una no administradora vale menos de 15 minutos, por el reloj del servidor (m2, vuelta 3)', async () => {
+    const mover = await newClient();
+    const early = await created(mover, 'client', clientFields(mover));
+    const late = await created(mover, 'client', clientFields(mover));
+    await move(mover, 'client', early, 'colaboradora');
+    await move(mover, 'client', late, 'colaboradora');
+    const earlyOp = (await serverRecord('client', early))!.last_op_id;
+    const lateOp = (await serverRecord('client', late))!.last_op_id;
+    const minute = 60 * 1000;
+    expect(await undo(mover, 'client', early, earlyOp, 'colaboradora', asOf + 15 * minute - 1000)).toMatchObject({ status: 'applied' });
+    expect(await undo(mover, 'client', late, lateOp, 'colaboradora', asOf + 15 * minute)).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    expect(await fields('client', late)).toMatchObject({ binnedAt117: at });
+    // An administrator recovers it at any time.
+    expect(await undo(mover, 'client', late, lateOp, 'admin', asOf + 60 * minute)).toMatchObject({ status: 'applied' });
   });
 
   it('un registro sin binnedAt117, escrito antes de #555, se mueve y se recupera igual', async () => {
@@ -193,7 +209,7 @@ describe('papelera del taller (#555)', () => {
 
   describe('pedido cancelado', () => {
     let folio = 200;
-    async function cancelled(user: TestClient, opts: { confirm?: boolean; outcome?: 'ninguno' | 'reembolso' | 'credito'; paid?: number; refund?: boolean } = {}): Promise<{ oid: string; history: unknown[] }> {
+    async function cancelled(user: TestClient, opts: { confirm?: boolean; outcome?: 'ninguno' | 'reembolso' | 'credito'; paid?: number; refund?: boolean } = {}): Promise<{ oid: string; history: unknown[]; payment: string | null }> {
       const quote = id();
       const accepted = await acceptedQuote(user, quote);
       await user.engine.sync();
@@ -203,8 +219,9 @@ describe('papelera del taller (#555)', () => {
       const create = orderFields(user, quote, accepted, { folio: `${user.link.deviceCode}-0${folio}` });
       expect(await send(user, op(user, 'order', oid, 'create', create))).toMatchObject({ status: 'applied' });
       const history: unknown[] = [];
+      let payment: string | null = null;
       if (opts.paid) {
-        const payment = id();
+        payment = id();
         expect(await send(user, op(user, 'payment', payment, 'append', paymentFields(user, oid, opts.paid)))).toMatchObject({ status: 'applied' });
         if (opts.refund) {
           expect(await send(user, op(user, 'payment', id(), 'append', paymentFields(user, oid, -opts.paid, { reverses: payment })))).toMatchObject({ status: 'applied' });
@@ -219,13 +236,15 @@ describe('papelera del taller (#555)', () => {
       history.push({ from, to: 'cancelado', at, by });
       const cancel = { state: 'cancelado', cancelledAt: at, cancelOutcome: opts.outcome ?? 'ninguno', stateHistory: JSON.stringify(history) };
       expect(await send(user, op(user, 'order', oid, 'update', cancel, { baseRevision: await revision('order', oid) }))).toMatchObject({ status: 'applied' });
-      return { oid, history };
+      return { oid, history, payment };
     }
 
     const reactivate = async (user: TestClient, oid: string, history: unknown[], to = 'pendiente_anticipo', role: Role = 'admin') => send(user, op(user, 'order', oid, 'update', {
       state: to,
       stateHistory: JSON.stringify([...history, { from: 'cancelado', to, at, by: user.link.uid }]),
     }, { baseRevision: await revision('order', oid) }), role);
+
+    const received = async (oid: string) => (await env.DB.prepare("SELECT COALESCE(SUM(json_extract(fields, '$.amountCents')), 0) AS n FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?").bind(oid).first<{ n: number }>())?.n;
 
     const paymentsOf = async (oid: string) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?").bind(oid).first<{ n: number }>())?.n;
 
@@ -250,6 +269,23 @@ describe('papelera del taller (#555)', () => {
       expect(await reactivate(user, oid, history, 'confirmado')).toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
       expect(await reactivate(user, oid, history, 'pendiente_anticipo')).toMatchObject({ status: 'applied' });
       expect(await paymentsOf(oid)).toBe(2);
+      const next = JSON.parse(String((await fields('order', oid)).stateHistory)) as unknown[];
+      const confirm = await send(user, op(user, 'order', oid, 'update', {
+        state: 'confirmado', stateHistory: JSON.stringify([...next, { from: 'pendiente_anticipo', to: 'confirmado', at, by: user.link.uid }]),
+      }, { baseRevision: await revision('order', oid) }));
+      expect(confirm).toMatchObject({ status: 'invalid', reason: 'advance_reason_required' });
+    });
+
+    it('el caso real: cancelar con reembolso no escribe reversa; reactivar exige la reversa de cada pago y deja «Recibido» en 0 (M2, vuelta 3)', async () => {
+      const user = await newClient();
+      const { oid, history, payment } = await cancelled(user, { confirm: true, outcome: 'reembolso', paid: 300 });
+      expect(await received(oid)).toBe(300);
+      expect(await reactivate(user, oid, history)).toMatchObject({ status: 'invalid', reason: 'refund_reversal_required' });
+      expect(await fields('order', oid)).toMatchObject({ state: 'cancelado' });
+      const reversal = paymentFields(user, oid, -300, { reverses: payment, note: 'Reembolso al cancelar' });
+      expect(await send(user, op(user, 'payment', id(), 'append', reversal))).toMatchObject({ status: 'applied' });
+      expect(await reactivate(user, oid, history)).toMatchObject({ status: 'applied' });
+      expect(await received(oid)).toBe(0);
       const next = JSON.parse(String((await fields('order', oid)).stateHistory)) as unknown[];
       const confirm = await send(user, op(user, 'order', oid, 'update', {
         state: 'confirmado', stateHistory: JSON.stringify([...next, { from: 'pendiente_anticipo', to: 'confirmado', at, by: user.link.uid }]),
