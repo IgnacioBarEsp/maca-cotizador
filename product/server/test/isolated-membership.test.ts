@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:test';
 import { it, expect } from 'vitest';
+import { effectiveAccountStatus } from '../src/account-status';
+import { forgetRemovedAccounts } from '../src/accounts';
 import isolated from '../src/isolated';
 import { BASE_URL, signToken } from './helpers';
 import type { Env } from '../src/env';
@@ -91,7 +93,7 @@ async function addActiveMember(uid: string): Promise<void> {
 }
 
 async function pending(uid: string): Promise<PendingRow | null> {
-  return env.DB.prepare('SELECT status,email,email_verified FROM accounts WHERE uid=?')
+  return env.DB.prepare(`SELECT ${effectiveAccountStatus()} AS status,email,email_verified FROM accounts WHERE uid=?`)
     .bind(uid)
     .first<PendingRow>();
 }
@@ -171,20 +173,22 @@ it('readmisión sin resucitar credenciales', async () => {
     revoked: 'account',
   });
 
-  expect((await requestMembership(initialToken)).status).toBe(200);
-  expect((await pending(uid))?.status).toBe('pendiente');
+  // #557: quitar deja la cuenta en «Sin acceso»; no vuelve a pedir acceso por su cuenta,
+  // solo una administradora se lo devuelve.
+  const again = await requestMembership(initialToken);
+  expect(again.status).toBe(403);
+  expect(await again.json<Record<string, unknown>>()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
+  expect((await pending(uid))?.status).toBe('sin_acceso');
 
   expect((await adminAction(admin.token, uid, { action: 'quitar' })).status).toBe(404);
-  expect((await pending(uid))?.status).toBe('pendiente');
+  expect((await pending(uid))?.status).toBe('sin_acceso');
 
   const verifiedToken = await signToken({ sub: uid, email: 'changed@example.test', emailVerified: true });
   expect((await linkWith(verifiedToken)).status).toBe(403);
-  const elevated = await pending(uid);
-  expect(elevated?.status).toBe('pendiente');
-  expect(elevated?.email).toBe('changed@example.test');
-  expect(elevated?.email_verified).toBe(1);
+  expect((await pending(uid))?.status).toBe('sin_acceso');
 
-  expect((await approve()).status).toBe(200);
+  // Devolver rota las credenciales como aprobar: el teléfono viejo no resucita.
+  expect((await adminAction(admin.token, uid, { action: 'devolver' })).status).toBe(200);
   await expectJson(await getAccount(first.credential), 401, {
     error: 'unauthenticated',
   });
@@ -202,6 +206,38 @@ it('readmisión sin resucitar credenciales', async () => {
       })
     ).status,
   ).toBe(200);
+});
+
+it('rotación al readmitir tras olvido o baja propia (m1)', async () => {
+  await reset();
+  await seedBase();
+  const admin = await addAdmin();
+  for (const route of ['olvido', 'baja'] as const) {
+    const uid = crypto.randomUUID();
+    const email = `${route}@example.test`;
+    const token = await signToken({ sub: uid, email, emailVerified: true });
+    expect((await requestMembership(token)).status).toBe(200);
+    expect((await adminAction(admin.token, uid, { action: 'aprobar', role: 'colaboradora', permissions: ['pedidos'] })).status).toBe(200);
+    const first = await linkOk(token);
+    if (route === 'olvido') {
+      expect((await adminAction(admin.token, uid, { action: 'quitar' })).status).toBe(200);
+      await env.DB.prepare('UPDATE accounts SET removed_at = ? WHERE uid = ?')
+        .bind(new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString(), uid).run();
+      expect(await forgetRemovedAccounts(env)).toBe(1);
+      expect(await pending(uid)).toBeNull();
+    } else {
+      const deleted = await api('/account/delete', postJson({ idToken: token }));
+      expect(deleted.status).toBe(200);
+      expect(await pending(uid)).toBeNull();
+    }
+    expect((await requestMembership(token)).status).toBe(200);
+    expect((await pending(uid))?.status).toBe('pendiente');
+    expect((await adminAction(admin.token, uid, { action: 'aprobar', role: 'colaboradora', permissions: ['pedidos'] })).status).toBe(200);
+    await expectJson(await getAccount(first.credential), 401, { error: 'unauthenticated' });
+    const second = await linkOk(token);
+    expect(second.credential).not.toBe(first.credential);
+    expect((await getAccount(second.credential)).status).toBe(200);
+  }
 });
 
 it('una solicitud pendiente no sube por la lista', async () => {
@@ -240,6 +276,7 @@ it('una solicitud pendiente no sube por la lista', async () => {
       .first<{ uid: string }>(),
   ).toBeNull();
 
+  // #557: nadie cambia ni quita su propia cuenta desde Personas (antes llegaba al tope de la última administradora).
   expect(
     (
       await adminAction(admin.token, admin.uid, {
@@ -248,8 +285,8 @@ it('una solicitud pendiente no sube por la lista', async () => {
         permissions: [],
       })
     ).status,
-  ).toBe(400);
-  expect((await adminAction(admin.token, admin.uid, { action: 'quitar' })).status).toBe(400);
+  ).toBe(403);
+  expect((await adminAction(admin.token, admin.uid, { action: 'quitar' })).status).toBe(403);
 
   expect(
     await env.DB.prepare('SELECT role,status FROM accounts WHERE uid=?')

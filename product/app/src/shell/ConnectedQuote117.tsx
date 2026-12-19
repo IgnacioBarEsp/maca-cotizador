@@ -44,7 +44,35 @@ import { Preferences117 } from '../ui/Preferences117.web';
 import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
+import { loadPrefs117, savePrefs117 } from '../ui/prefs117';
 import { offerDates547 } from './offerDates117';
+import { WorkshopSettings117, type CopiaLista117, type ResultadoLote117 } from '../ui/WorkshopSettings117';
+import { People117 } from '../ui/People117';
+import { createBinBatch117 } from '../order/bin117';
+import {
+  entryPolicy117,
+  guestAccess117,
+  writeGuestPreference117,
+} from './entryPolicy117';
+import { readStock541, type Mode541 } from '../../../shared/src/domain/shelf117';
+import { SETTING_ID } from '../../../shared/src/domain/seed';
+import {
+  LISTAS_TALLER117,
+  aparienciaAPrefs117,
+  aparienciaDesdePrefs117,
+  contarActivos117,
+  crearBorradoLote117,
+  crearRecuperacionLote117,
+  guardarLoteMeta117,
+  loteMeta117,
+  modoDesdeStock117,
+  quedaronTrasEncolar117,
+  recuperablesLote117,
+  type EscrituraLote117,
+  type ListaTaller117,
+  type MetaLotes117,
+  type RegistroLista117,
+} from '../order/settings117';
 import { Rules117 } from '../ui/Rules117';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
@@ -65,6 +93,10 @@ function readLastPinActivity(): number | null {
     return null;
   }
 }
+
+const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
+
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people';
 
 function writeLastPinActivity(value: number): void {
   try {
@@ -106,6 +138,21 @@ function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode
     };
   }, [inert]);
   return <View ref={ref} style={{ flex: 1 }}>{children}</View>;
+}
+
+function registrosLista117(
+  records: Awaited<ReturnType<NonNullable<SessionApi['session']>['store']['listRecords']>>,
+  list: ListaTaller117,
+): RegistroLista117[] {
+  const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
+  return records
+    .filter((record) => record.entity === entity && !record.deleted)
+    .map((record) => ({
+      id: record.id,
+      deleted: record.deleted,
+      binnedAt117: typeof record.fields.binnedAt117 === 'string' ? record.fields.binnedAt117 : null,
+      binBatch117: typeof record.fields.binBatch117 === 'string' ? record.fields.binBatch117 : null,
+    }));
 }
 
 type AgendaState117 = {
@@ -343,11 +390,25 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117 }) | null>(null);
+  const [settingsState, setSettingsState] = useState<{
+    counts: Record<ListaTaller117, number>;
+    copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
+    meta: MetaLotes117;
+    shelfMode: Mode541;
+    guestAccess: boolean;
+  }>({
+    counts: { models: 0, stock: 0, clients: 0 },
+    copies: {},
+    meta: {},
+    shelfMode: 'Al entregar',
+    guestAccess: false,
+  });
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
   const leaveRef = useRef<(() => void) | null>(null);
+  const settingsMetaRef = useRef<MetaLotes117>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [locked, setLocked] = useState<boolean>(() => {
     if (api.phase !== 'lista') return false;
@@ -427,6 +488,57 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     const timer = setTimeout(() => setSavedNotice(null), 3000);
     return () => clearTimeout(timer);
   }, [savedNotice]);
+
+  useEffect(() => {
+    const guest = guestAccess117(entryPolicy117(
+      process.env.EXPO_PUBLIC_WORKSHOP_ID,
+      process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
+      process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
+    ));
+    setSettingsState((previous) => ({ ...previous, guestAccess: guest }));
+  }, []);
+
+  const readSettingsState = async (currentSession: NonNullable<SessionApi['session']>): Promise<void> => {
+    const records = await currentSession.store.listRecords();
+    const byList = Object.fromEntries(
+      LISTAS_TALLER117.map((list) => [list, registrosLista117(records, list)]),
+    ) as Record<ListaTaller117, RegistroLista117[]>;
+    const rawMeta = await currentSession.store.getMeta(SETTINGS_LOTES_KEY117);
+    let meta: MetaLotes117 = {};
+    if (rawMeta) {
+      try {
+        const parsed = JSON.parse(rawMeta) as MetaLotes117 | null;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) meta = parsed;
+      } catch {
+        meta = {};
+      }
+    }
+    settingsMetaRef.current = meta;
+    const copies: Partial<Record<ListaTaller117, CopiaLista117 | null>> = {};
+    for (const list of LISTAS_TALLER117) {
+      const lote = loteMeta117(meta, list);
+      const rows = recuperablesLote117(byList[list], lote).length;
+      copies[list] = lote && rows > 0 ? { rows, at: lote.at } : null;
+    }
+    const setting = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted);
+    const stock = readStock541(setting?.fields.shelf117 ?? null);
+    setSettingsState((previous) => ({
+      ...previous,
+      counts: {
+        models: contarActivos117(byList.models),
+        stock: contarActivos117(byList.stock),
+        clients: contarActivos117(byList.clients),
+      },
+      copies,
+      meta,
+      shelfMode: modoDesdeStock117(stock),
+    }));
+  };
+
+  useEffect(() => {
+    if (!session || tools?.page !== 'workshopSettings') return;
+    void readSettingsState(session).catch(() => undefined);
+  }, [session, tools?.page, api.quoteData, api.catalog]);
 
   useEffect(() => {
     if (editing) {
@@ -644,12 +756,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules'): void => {
+  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
-    setTools({ session, workshop, page });
+    setTools({ session, workshop, page, from });
     setListOnOpen(false);
   };
 
@@ -669,6 +781,51 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     guard: WriteGuard117 = writeGuard(),
   ): Promise<T | null> => {
     return await writeChange117(api, guard, permission, work);
+  };
+
+  const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
+    // TODO(#555): el lote cuenta lo encolado en local, no lo que confirma el servidor, y hace un api.change por registro.
+    const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
+    const encoladas: EscrituraLote117[] = [];
+    for (const write of writes) {
+      // Permiso por familia (#574): modelos y materiales son catálogo; clientas no piden permiso extra.
+      const saved = await mutateOrders(entity === 'client' ? null : 'catalogo', async (deps) => {
+        await deps.engine.update(entity, write.id, write.fields);
+        return true;
+      });
+      if (saved === true) encoladas.push(write);
+    }
+    return encoladas;
+  };
+
+  const onBatchList117 = async (list: ListaTaller117): Promise<ResultadoLote117> => {
+    const records = registrosLista117(await session.store.listRecords(), list);
+    const at = new Date().toISOString();
+    const batchId = createBinBatch117();
+    const plan = crearBorradoLote117(records, batchId, at);
+    const encoladas = await encolarLote117(list, plan.escrituras);
+    if (encoladas.length > 0) {
+      const nextMeta = guardarLoteMeta117(settingsMetaRef.current, list, { ...plan.lote, rows: encoladas.length });
+      settingsMetaRef.current = nextMeta;
+      await session.store.setMeta({ [SETTINGS_LOTES_KEY117]: JSON.stringify(nextMeta) });
+    }
+    const remaining = quedaronTrasEncolar117(records, encoladas);
+    await readSettingsState(session).catch(() => undefined);
+    return {
+      ok: encoladas.length > 0 && remaining === 0,
+      remaining,
+      ...(encoladas.length === 0 ? { message: 'No se pudo mover la lista.' } : {}),
+    };
+  };
+
+  const onRecoverList117 = async (list: ListaTaller117): Promise<ResultadoLote117> => {
+    const records = registrosLista117(await session.store.listRecords(), list);
+    const lote = loteMeta117(settingsMetaRef.current, list);
+    const plan = crearRecuperacionLote117(records, lote);
+    const encoladas = await encolarLote117(list, plan.escrituras);
+    const remaining = plan.escrituras.length - encoladas.length;
+    await readSettingsState(session).catch(() => undefined);
+    return { ok: remaining === 0, recovered: encoladas.length, remaining };
   };
 
   const directoryClients = api.quoteData?.clients ?? [];
@@ -799,7 +956,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 admin: account?.role === 'admin',
                 canEditCatalog: canEdit,
                 hasBin: false,
-                pending: 0,
+                pending: account?.role === 'admin' ? account?.pending ?? 0 : 0,
                 accountName: account?.name ?? null,
               }}
               onOpen={target => {
@@ -810,12 +967,65 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'preferences') openTools('preferences');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
+                else if (target === 'workshopSettings') openTools('workshopSettings');
+                else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
                 } else setNotice(true);
               }}
+            />
+          ) : tools.page === 'workshopSettings' ? (
+            <WorkshopSettings117
+              admin={account?.role === 'admin'}
+              canCatalog={canEdit}
+              back={() => openTools('more')}
+              appearance={aparienciaDesdePrefs117(applied.prefs.appearance)}
+              onAppearance={value => {
+                // Mismo almacén que Preferencias (#548): el shell repinta toda la web al momento.
+                savePrefs117({ ...loadPrefs117(), appearance: aparienciaAPrefs117(value) });
+              }}
+              allowGuest={entryPolicy117(
+                process.env.EXPO_PUBLIC_WORKSHOP_ID,
+                process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
+                process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
+              )?.allowGuest === true}
+              guestAccess={settingsState.guestAccess}
+              onGuestAccess={on => {
+                setSettingsState(previous => ({ ...previous, guestAccess: on }));
+                writeGuestPreference117(on);
+              }}
+              lists={settingsState.counts}
+              lastLists={settingsState.copies}
+              onBatch={onBatchList117}
+              onRecoverBatch={onRecoverList117}
+              shelfMode={settingsState.shelfMode}
+              onShelfMode={async mode => {
+                const result = await mutateOrders('catalogo', async (deps, live) => {
+                  const base = await loadPurchases117(deps, () => live());
+                  await savePurchases117(deps, () => live(), base, { kind: 'mode', mode });
+                  return { ok: true };
+                });
+                await readSettingsState(session).catch(() => undefined);
+                return result ?? { ok: false, message: 'No se pudo guardar el cambio. Inténtalo de nuevo.' };
+              }}
+              onStock={() => openTools('stock', 'workshopSettings')}
+              onRules={() => openTools('rules', 'workshopSettings')}
+              onPreferences={() => openTools('preferences', 'workshopSettings')}
+            />
+          ) : tools.page === 'people' ? (
+            <People117
+              admin={account?.role === 'admin'}
+              account={api.account ? { uid: api.account.uid, name: api.account.name } : null}
+              people={api.people}
+              busy={api.busy}
+              message={api.message}
+              back={() => openTools('more')}
+              // TODO(#562): abrir «Mi cuenta» cuando exista; mientras tanto, una colaboradora vuelve a Ajustes del taller.
+              onAccount={() => openTools('workshopSettings')}
+              loadPeople={api.loadPeople}
+              changePerson={api.changePerson}
             />
           ) : tools.page === 'season' ? (
             <Sales117
@@ -885,7 +1095,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           ) : tools.page === 'preferences' ? (
             <Preferences117
-              onBack={() => openTools('more')}
+              onBack={() => openTools(tools.from)}
               onGuide={() => setNotice(true)}
               onLockNow={lockNow}
             />
@@ -895,7 +1105,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               port={port}
               canEdit={canEdit}
               writeGuard={writeGuard}
-              onBack={() => openTools('more')}
+              onBack={() => openTools(tools.from)}
             />
           ) : (
             <Materials117
@@ -925,7 +1135,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                   if (ok !== true) throw new Error('No autorizado');
                 },
               } : null}
-              back={() => openTools('more')}
+              back={() => openTools(tools.from)}
               purchase={() => openTools('purchases')}
               save={async (id, input, base) => {
                 const guard = writeGuard();

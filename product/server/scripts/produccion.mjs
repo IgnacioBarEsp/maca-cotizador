@@ -732,18 +732,18 @@ export async function seedMarks(expected, { d1, kvGet, kvPut }) {
 export function allowlistSql(uid, allowLastAdmin = false) {
   if (!UID.test(uid ?? '')) throw new Error('uid_invalido: solo letras, números, - y _, hasta 128');
   // Como en accounts.ts, una fundadora en el allowlist sin fila en accounts cuenta como administradora.
-  const canRemove = `COALESCE((SELECT role FROM accounts WHERE uid = '${uid}'), 'admin') != 'admin'
+  const canRemove = `COALESCE((SELECT CASE WHEN removed_at IS NOT NULL THEN 'colaboradora' ELSE role END FROM accounts WHERE uid = '${uid}'), 'admin') != 'admin'
     OR EXISTS (SELECT 1 FROM allowlist l LEFT JOIN accounts a ON a.uid = l.uid
-      WHERE l.uid != '${uid}' AND COALESCE(a.role, 'admin') = 'admin')`;
+      WHERE l.uid != '${uid}' AND COALESCE(a.role, 'admin') = 'admin' AND a.removed_at IS NULL)`;
   return {
     insert: `INSERT INTO accounts (uid, role, status, decided_at) VALUES ('${uid}', 'admin', 'activa', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-      ON CONFLICT (uid) DO UPDATE SET role = excluded.role, status = excluded.status, decided_at = excluded.decided_at;
+      ON CONFLICT (uid) DO UPDATE SET role = excluded.role, status = excluded.status, removed_at = NULL, removed_by = NULL, decided_at = excluded.decided_at;
       INSERT INTO allowlist (uid) VALUES ('${uid}') ON CONFLICT (uid) DO NOTHING`.replace(/\n\s*/g, ' '),
     remove: `DELETE FROM allowlist WHERE uid = '${uid}'${allowLastAdmin ? '' : ` AND (${canRemove})`};
       DELETE FROM accounts WHERE uid = '${uid}' AND uid NOT IN (SELECT uid FROM allowlist)`.replace(/\n\s*/g, ' '),
     check: `SELECT COUNT(*) AS n FROM allowlist WHERE uid = '${uid}'`,
     profile: `SELECT COUNT(*) AS n FROM accounts WHERE uid = '${uid}'`,
-    admin: `SELECT COUNT(*) AS n FROM accounts a JOIN allowlist l ON l.uid = a.uid WHERE a.uid = '${uid}' AND a.role = 'admin' AND a.status = 'activa' AND a.decided_at IS NOT NULL`,
+    admin: `SELECT COUNT(*) AS n FROM accounts a JOIN allowlist l ON l.uid = a.uid WHERE a.uid = '${uid}' AND a.role = 'admin' AND a.status = 'activa' AND a.removed_at IS NULL AND a.decided_at IS NOT NULL`,
     devices: `SELECT COUNT(*) AS n FROM devices WHERE uid = '${uid}' AND revoked_at IS NULL`,
   };
 }

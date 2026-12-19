@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-settings-people-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Ajustes y Personas reutilizan las cuentas, la Papelera, la entrada sin cuenta y las preferencias del dispositivo. Se añade la migración 0006 para el estado sin_acceso y el olvido diario a los 90 días. Sin dependencias nuevas; etiquetas literales en las acciones guarded."
+}
