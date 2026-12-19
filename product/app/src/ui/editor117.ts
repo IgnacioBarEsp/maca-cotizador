@@ -235,9 +235,12 @@ export function event117(
     case 'noPhoto':
     case 'client':
     case 'history':
-    case 'book':
     case 'preview':
       return base;
+
+    // #597 · «Apartar» lleva la opción tal como la nombra el borrador, para que Apartar diga cuál se aparta.
+    case 'book':
+      return typeof value === 'string' && value.trim() !== '' ? { ...base, value } : base;
 
     case 'promo': {
       if (id != null && (draft.promos ?? []).some((promo) => promo.id === id)) {

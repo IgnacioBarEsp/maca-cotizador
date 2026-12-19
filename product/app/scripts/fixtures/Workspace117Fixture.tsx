@@ -10,6 +10,8 @@ import type { Port117 } from '../../src/quote/saveEditor117';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
+import { reviewFactory117 } from '../../src/shell/reviewFactory117';
+import type { SessionApi } from '../../src/shell/useSession';
 
 type Fields = Record<string, string | boolean | number | null>;
 
@@ -261,6 +263,8 @@ const writeFail = query.get('writeFail')==='1';
 
   const port = useMemo<Port117>(() => {
     const store = new MemoryRecordStore();
+    // #597 · Con ?review=1 la revisión lee el ajuste y los ramos del store, como en la entrada web.
+    if (query.get('review') === '1') void store.applyPullPage(records.map((item) => ({ ...item, fields: { ...item.fields } })), {});
     if (writeFail) {
       store.saveLocalMutation = () => {
         throw Error('synthetic write failure');
@@ -285,6 +289,27 @@ const writeFail = query.get('writeFail')==='1';
       current: (ctx) => epochRef.current === epoch && !lockedRef.current && ctx.data.workshop === 'w' + epoch && ctx.data.sessionKey === 's' + epoch,
     };
   }, [epoch, nextId, readFail, records, slow, storage, writeFail]);
+  // #597 · ?review=1 da al escritorio la fábrica de revisión, como en la entrada web: «Revisar mensaje» y «Apartar
+  // pedido» abren sus pantallas. ?noOrders=1 quita el permiso de pedidos.
+  const review = query.get('review') === '1';
+  const noOrders = query.get('noOrders') === '1';
+  const reviewFactory = useMemo(() => {
+    if (!review) return undefined;
+    const session = {
+      dataScope: 's' + epoch, store: port.deps.store, engine: port.deps.engine, author: AUTHOR,
+      linkedCode: null, images: null, accounts: null,
+    };
+    const api = {
+      session,
+      account: null,
+      people: [],
+      change: async <T,>(work: (deps: Port117['deps']) => Promise<T>, dataScope?: string): Promise<T> => {
+        if (dataScope !== undefined && dataScope !== session.dataScope) throw Error('otra sesión');
+        return await work(port.deps);
+      },
+    } as unknown as SessionApi;
+    return reviewFactory117(api, port, catalog, { can: (permission) => !(noOrders && permission === 'pedidos') });
+  }, [review, noOrders, port, catalog, epoch]);
   const promoDay = useMemo(() => ({ current: '2026-12-15' }), []);
   const promoOffers = useMemo(() => ({
     workshop: catalog.data.workshop,
@@ -446,6 +471,8 @@ const writeFail = query.get('writeFail')==='1';
             onHandoff={onHandoff}
             onSuspend={onSuspend}
             port={stablePort}
+            reviewFactory={reviewFactory}
+            {...(review ? { canBook117: !noOrders } : {})}
             offers={query.get('promo') === '1' ? promoOffers : undefined}
           />
         ) : (

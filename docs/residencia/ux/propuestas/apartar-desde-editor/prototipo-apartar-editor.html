@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#597 · Apartar desde el editor · ronda 1</title>
+<style>
+  :root {
+    --cream: #F5F1EA; --paper: #FFFDF9; --ink: #2E4A63; --blue: #4A6D8C; --text: #4A4A4A; --muted: #5E6873;
+    --line: #D9DAD7; --gold: #C9A227; --goldText: #755B00; --figure: #1C2630; --navy: #204766; --sage: #2F6B4F;
+    --serif: "Libre Caslon Text", Georgia, "Times New Roman", serif;
+    --sans: "Libre Franklin", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e4da; font-family: var(--sans); color: var(--text); }
+  header.top { position: sticky; top: 0; z-index: 9; background: var(--paper); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header.top h1 { font: 400 18px/24px var(--serif); color: var(--ink); margin: 0 12px 0 0; }
+  header.top button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); background: var(--cream); color: var(--ink); border-radius: 4px; font: 500 14px var(--sans); cursor: pointer; }
+  header.top button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  main { padding: 18px 16px 40px; }
+  section.variant { display: none; }
+  section.variant.on { display: block; }
+  .lead { max-width: 1100px; margin: 0 0 14px; font: 400 15px/22px var(--sans); color: var(--text); }
+  .lead b { color: var(--ink); }
+  .strip { display: flex; gap: 22px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+  .step { flex: 0 0 auto; }
+  .step p { width: 360px; margin: 8px 0 0; font: 400 13px/19px var(--sans); color: var(--muted); }
+  .phone { position: relative; width: 360px; height: 800px; overflow: hidden; background: var(--cream) center/360px 800px no-repeat; box-shadow: 0 6px 22px rgba(46, 74, 99, .22); border-radius: 18px; }
+  .tap { position: absolute; border: 3px solid var(--gold); border-radius: 10px; pointer-events: none; }
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px; max-width: 92%; background: #153253; color: #FFFDF9; padding: 14px 20px; border-radius: 15px; font: 600 14px/20px var(--sans); text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .toast .act { margin-left: 14px; color: #F1E5C3; text-decoration: underline; }
+  .cover { position: absolute; background: var(--paper); }
+  .label { position: absolute; display: flex; align-items: center; justify-content: center; font: 600 14.4px/18px var(--sans); color: var(--navy); text-decoration: underline; }
+  /* Pantalla Apartar (Booking117) */
+  .book { position: absolute; inset: 0; background: var(--cream); padding: 16px 20px; }
+  .book .back { min-height: 48px; display: flex; align-items: center; color: var(--navy); font: 600 15px var(--sans); }
+  .book h2.t { font: 400 28px/33px var(--serif); color: var(--ink); margin: 6px 0 14px; }
+  .panel { background: var(--paper); border-radius: 16px; padding: 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  .ph { width: 56px; height: 64px; border-radius: 28px 28px 8px 8px; background: #EFE5D8; flex: 0 0 auto; }
+  .panel b { display: block; font: 400 18px/24px var(--serif); color: var(--ink); }
+  .panel small { display: block; font: 400 13px/19px var(--sans); color: var(--muted); }
+  .panel .sum { font: 400 22px/28px var(--serif); color: var(--figure); }
+  .field { margin-top: 16px; }
+  .field span { display: block; font: 600 13px/19px var(--sans); color: var(--ink); }
+  .field i { display: block; height: 44px; border-bottom: 1px solid #7D8A96; font: normal 400 15px/44px var(--sans); color: var(--muted); }
+  .chips { display: flex; gap: 8px; margin-top: 8px; }
+  .chips em { font-style: normal; min-height: 48px; padding: 0 14px; display: flex; align-items: center; border: 1px solid #7D8A96; border-radius: 4px; color: var(--ink); font: 500 15px var(--sans); }
+  .chips em.on { background: #F1E5C3; border-color: var(--ink); }
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: var(--paper); border-top: 1px solid var(--line); }
+  .btn { min-height: 56px; border-radius: 4px; background: var(--navy); color: #FFFDF9; display: flex; align-items: center; justify-content: center; font: 400 17px/22px var(--serif); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+  .link { min-height: 48px; display: flex; align-items: center; justify-content: center; color: var(--navy); font: 500 16px var(--sans); text-decoration: underline; }
+  /* Diálogo Compartir / Apartar (C) */
+  .scrim { position: absolute; inset: 0; background: rgba(28, 38, 48, .35); }
+  .dialog { position: absolute; left: 0; right: 0; bottom: 0; top: 70px; background: var(--paper); border-radius: 24px 24px 0 0; padding: 18px 20px; }
+  .dialog .head { display: flex; justify-content: space-between; align-items: center; }
+  .dialog .head h3 { margin: 0; font: 400 22px/28px var(--serif); color: var(--ink); }
+  .card { margin-top: 14px; height: 300px; border-radius: 16px; background: linear-gradient(180deg, #EFE5D8, #E3D6C4); display: flex; align-items: flex-end; padding: 16px; }
+  .card div { background: rgba(255,253,249,.92); border-radius: 12px; padding: 10px 12px; width: 100%; }
+  .card b { font: 400 18px/24px var(--serif); color: var(--ink); }
+  .card small { display: block; font: 400 13px/19px var(--sans); color: var(--muted); }
+  /* Hoja (S3) */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 24px 24px 0 0; padding: 22px 20px 24px; box-shadow: 0 -6px 20px rgba(46,74,99,.18); }
+  .sheet h3 { margin: 0 0 6px; font: 400 22px/28px var(--serif); color: var(--ink); }
+  .sheet p { margin: 0 0 14px; font: 400 15px/22px var(--sans); color: var(--text); }
+  .path { width: 360px; min-height: 120px; background: var(--paper); border-radius: 16px; padding: 16px; font: 400 15px/22px var(--sans); color: var(--text); }
+  .path ol { margin: 6px 0 0; padding-left: 20px; }
+  .count { display: inline-block; margin-top: 10px; font: 600 13px var(--sans); color: var(--goldText); }
+</style>
+</head>
+<body>
+<header class="top" role="toolbar" aria-label="Variantes">
+  <h1>#597 · Apartar desde el editor</h1>
+  <button type="button" data-v="A" aria-pressed="true">A · Apartar directo</button>
+  <button type="button" data-v="B" aria-pressed="false">B · Sin atajo</button>
+  <button type="button" data-v="C" aria-pressed="false">C · Con la tarjeta</button>
+  <button type="button" data-v="S1" aria-pressed="false">S1 · Guarda al salir</button>
+  <button type="button" data-v="S2" aria-pressed="false">S2 · Aviso verdadero</button>
+  <button type="button" data-v="S3" aria-pressed="false">S3 · Hoja</button>
+</header>
+<main>
+  <section class="variant on" id="A">
+    <p class="lead"><b>A · Apartar directo.</b> «Apartar pedido» guarda la cotización, anota que la clienta aceptó la opción que se ve y abre Apartar. Con dos opciones, el botón dice cuál: «Apartar opción 2». En Apartar, «Volver» deshace la aceptación y regresa al borrador como estaba. Del borrador a Apartar: <b>1 toque</b> (hoy, 7).</p>
+    <div class="strip">
+      <div class="step"><div class="phone" style="background-image:url(antes-editor.png)"><div class="tap" style="left:28px;top:664px;width:140px;height:50px"></div></div><p>1 · Borrador con una opción. Se toca «Apartar pedido».</p></div>
+      <div class="step"><div class="phone"><div class="book">
+        <div class="back">← Volver</div>
+        <h2 class="t">Apartar el pedido</h2>
+        <div class="panel"><div style="display:flex;gap:12px;align-items:center"><div class="ph"></div><div><b>Aurora</b><small>Grande</small><small>Sin cliente</small></div></div><div class="sum">$31.20</div></div>
+        <div class="field"><span>Fecha</span><i>dd/mm/aaaa</i></div>
+        <div class="chips"><em class="on">Recoge en tienda</em><em>A domicilio</em></div>
+        <div class="field"><span>Quién encarga · Nombre</span><i></i></div>
+        <div class="field"><span>Anticipo recibido</span><i>$0</i></div>
+        <div class="foot"><div class="btn">Confirmar pedido</div></div>
+      </div></div><p>2 · Apartar (la pantalla de hoy, sin cambios). «Volver» regresa al borrador y quita la aceptación.</p></div>
+      <div class="step"><div class="phone" style="background-image:url(antes-editor-dos.png)"><div class="cover" style="left:30px;top:668px;width:160px;height:42px"></div><div class="label" style="left:30px;top:668px;width:160px;height:42px">Apartar opción 2</div><div class="tap" style="left:24px;top:662px;width:172px;height:54px"></div></div><p>3 · Con dos opciones, el botón nombra la que se ve. Para apartar la 1, se toca «Opción 1» primero.</p></div>
+    </div>
+  </section>
+
+  <section class="variant" id="B">
+    <p class="lead"><b>B · Sin atajo.</b> El borrador ya no ofrece «Apartar pedido»; «Revisar mensaje» queda solo en el pie. Para apartar se sigue el camino de hoy: compartir, anotar la respuesta y continuar. Del borrador a Apartar: <b>7 toques</b>.</p>
+    <div class="strip">
+      <div class="step"><div class="phone" style="background-image:url(b-sin-atajo.png)"></div><p>1 · Pie con una sola acción.</p></div>
+      <div class="step"><div class="path"><b style="font:400 18px/24px var(--serif);color:var(--ink)">Camino para apartar</b><ol><li>Revisar mensaje</li><li>Ya la envié</li><li>Listo</li><li>Abrir la cotización en Por responder</li><li>Ya aceptó</li><li>Continuar apartado</li></ol><span class="count">7 toques contando abrir la lista</span></div><p>2 · Sin cambios en Compartir ni en la respuesta.</p></div>
+    </div>
+  </section>
+
+  <section class="variant" id="C">
+    <p class="lead"><b>C · Con la tarjeta.</b> «Apartar pedido» abre la tarjeta de la cotización con el título «Apartar pedido» y un botón lleno «Ya aceptó · Apartar» (con dos opciones, uno por opción). La tarjeta queda anotada como enviada y aceptada, y se abre Apartar. «Cerrar» no anota nada. Del borrador a Apartar: <b>2 toques</b>.</p>
+    <div class="strip">
+      <div class="step"><div class="phone" style="background-image:url(antes-editor.png)"><div class="tap" style="left:28px;top:664px;width:140px;height:50px"></div></div><p>1 · Se toca «Apartar pedido».</p></div>
+      <div class="step"><div class="phone" style="background-image:url(antes-editor.png)"><div class="scrim"></div><div class="dialog">
+        <div class="head"><h3>Apartar pedido</h3><div class="link" style="min-height:48px">Cerrar</div></div>
+        <div class="card"><div><b>Aurora · $31.20</b><small>Anticipo $15.60 · 50 %</small></div></div>
+        <div class="field"><span>Foto de la tarjeta</span><i>Foto del catálogo</i></div>
+        <label style="display:flex;gap:10px;align-items:center;min-height:48px;font:400 15px var(--sans);color:var(--text)"><span style="width:20px;height:20px;border:1px solid #7D8A96;border-radius:4px;display:inline-block"></span>Incluir folio</label>
+        <div class="foot" style="border-radius:0"><div class="btn">Ya aceptó · Apartar</div><div class="link">Compartir</div></div>
+      </div></div><p>2 · La tarjeta que acepta, con folio opcional. «Ya aceptó · Apartar» abre Apartar.</p></div>
+    </div>
+  </section>
+
+  <section class="variant" id="S1">
+    <p class="lead"><b>S1 · Guarda al salir.</b> «Volver» y las pestañas de la barra guardan el borrador y llevan a donde se tocó, con el aviso «Borrador guardado en Mis cotizaciones». Si no se puede guardar, se queda en el borrador con «Sin guardar». Nada se pierde y nada se pregunta.</p>
+    <div class="strip">
+      <div class="step"><div class="phone" style="background-image:url(antes-editor.png)"><div class="tap" style="left:14px;top:96px;width:96px;height:50px"></div><div class="tap" style="left:96px;top:732px;width:84px;height:66px"></div></div><p>1 · Se toca «Volver» o una pestaña, por ejemplo Agenda.</p></div>
+      <div class="step"><div class="phone" style="background-image:url(antes-cotizar.png)"><div class="toast">Borrador guardado en Mis cotizaciones</div></div><p>2 · Llega a Cotizar (o a la pestaña tocada) con el aviso; el borrador está en Mis cotizaciones.</p></div>
+    </div>
+  </section>
+
+  <section class="variant" id="S2">
+    <p class="lead"><b>S2 · Aviso verdadero.</b> Se queda en el borrador como hoy, pero el aviso dice qué hacer: «Para salir, toca Guardar y salir.». «Volver» deja de mostrarse en el borrador para no ofrecer una salida que no sale.</p>
+    <div class="strip">
+      <div class="step"><div class="phone" style="background-image:url(antes-editor.png)"><div class="cover" style="left:14px;top:96px;width:110px;height:52px;background:#F7F2EB"></div><div class="tap" style="left:96px;top:732px;width:84px;height:66px"></div><div class="toast">Para salir, toca Guardar y salir.</div></div><p>1 · Se toca Agenda: el aviso explica la salida.</p></div>
+    </div>
+  </section>
+
+  <section class="variant" id="S3">
+    <p class="lead"><b>S3 · Hoja.</b> «Volver» y las pestañas abren una hoja «¿Guardar la cotización?» con «Guardar y salir» y «Seguir editando». Un toque más que S1, y la florista decide.</p>
+    <div class="strip">
+      <div class="step"><div class="phone" style="background-image:url(antes-editor.png)"><div class="scrim"></div><div class="sheet"><h3>¿Guardar la cotización?</h3><p>Queda en Mis cotizaciones.</p><div class="btn">Guardar y salir</div><div class="link">Seguir editando</div></div></div><p>1 · Hoja al tocar «Volver» o una pestaña.</p></div>
+    </div>
+  </section>
+</main>
+<script>
+  const buttons = document.querySelectorAll('header.top button');
+  for (const b of buttons) b.addEventListener('click', () => {
+    for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
+    for (const s of document.querySelectorAll('section.variant')) s.classList.toggle('on', s.id === b.dataset.v);
+  });
+</script>
+</body>
+</html>
