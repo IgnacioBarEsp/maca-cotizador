@@ -1,4 +1,4 @@
-# Cotizar y pedido más simples · rondas 1 a 6
+# Cotizar y pedido más simples · rondas 1 a 7
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
@@ -7,7 +7,34 @@ la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección. La [ron
 esa dirección a toda la app, en tres propuestas para elegir. La [ronda 4](#ronda-4-19-de-diciembre) trae tres variantes nuevas sobre la
 estructura de la B, con las notas de Ignacio sobre la ronda 3. Ignacio eligió la D, y la
 [ronda 5](#ronda-5-19-de-diciembre) le aplica sus notas, con cuatro ejes para comparar. Ignacio eligió en esos ejes, y la
-[ronda 6](#ronda-6-19-de-diciembre) suma el relieve y sus notas sobre filtros, hora, calendario y recibo.
+[ronda 6](#ronda-6-19-de-diciembre) suma el relieve y sus notas sobre filtros, hora, calendario y recibo. La [ronda 7](#ronda-7-19-de-diciembre)
+aplica dos notas más y compara el prototipo con producción ([AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md)); el
+camino completo está en [BITACORA.md](BITACORA.md).
+
+## Ronda 7 (19 de diciembre)
+
+**TLDR.**
+- Dos notas de Ignacio sobre la ronda 6:
+  - **«Por monto»** («Según el presupuesto») en lugar de «Por presupuesto» («Según el monto disponible»): las tres tarjetas
+    de Cotizar quedan del mismo tamaño, con un renglón cada una.
+  - **Sin cajas** en el sello de la fecha y en «Pagado» del pedido: «estaban bien sin ellas». La de «Pagado» venía de un
+    choque de nombres en el CSS (`.rt`, las fichas de rango, se llamaba igual que la cifra del pago); la del sello, del
+    relieve. Las fichas de rango pasan a `.rgt` y el sello vuelve a ir sin caja.
+- **Auditoría contra producción** (`dc5d5850`, v1.17), con calificación y veredicto: el prototipo 8.0 y producción 5.8 de 10.
+  Se adopta la D, con tres condiciones. Detalle en [AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md).
+- **Bitácora** de las siete rondas, con las decisiones y lo aprendido: [BITACORA.md](BITACORA.md).
+- Prototipo: [`prototipo-r7.html`](prototipo-r7.html). Capturas: [`capturas-r7/`](capturas-r7/).
+
+**Medido:**
+- Recorrido completo en teléfono: todas las comprobaciones pasan, sin mensajes en la consola.
+- Verificador: 55 de 55.
+- Mínimos de 08 en las 12 vistas que cambiaron (Cotizar, Por monto, el pedido apartado y en preparación; Día, Noche,
+  320, 360 y 200 %): ningún control bajo 48 y nada cortado.
+- Contraste: se volvió a correr; ninguno falla. El sello y «Pagado» quedan sobre el papel, como sin relieve (sello en Día
+  5.99:1 y en Noche 9.97:1).
+
+**Pregunta para Ignacio.** El sello de la fecha («MAR 22 dic») y la línea de al lado («Martes 22 de diciembre») dicen la
+fecha dos veces. Se dejó como pidió; una opción es que la línea diga solo la hora y la entrega.
 
 ## Ronda 6 (19 de diciembre)
 
