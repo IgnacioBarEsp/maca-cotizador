@@ -8,6 +8,7 @@ import {
   PULL_PAGE_LIMIT,
   changesPricing,
   changesShelf541,
+  changesDates547,
   changesDeliveryRules,
   folioNumber,
   isProtected,
@@ -384,8 +385,9 @@ async function planOperation(
       // and the device applies its row operations again on the newer list.
       const delivery = changesDeliveryRules(op.entity, op.fields);
       const shelf = changesShelf541(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf) {
-        if ((pricing || delivery || shelf) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      const dates = changesDates547(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery || shelf || dates) {
+        if ((pricing || delivery || shelf || dates) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
@@ -923,7 +925,10 @@ function paymentProblem(fields: Fields, uid: string, nowIso: string): string | n
   const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
-  return String(fields.effectiveDate) > localDate(new Date(nowIso)) ? 'bad_fields:effectiveDate:futuro' : null;
+  // Same device-clock margin as capture instants: a phone a few minutes ahead near
+  // the shop's midnight already lives on the next day.
+  const latestDay = localDate(new Date(Date.parse(nowIso) + FUTURE_DATE_MARGIN_MS));
+  return String(fields.effectiveDate) > latestDay ? 'bad_fields:effectiveDate:futuro' : null;
 }
 
 function orderAuditProblem(before: Fields, after: Fields, uid: string, now: number): string | null {
@@ -939,7 +944,7 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
   const cancelFields = ['cancelledAt', 'cancelOutcome', 'cancelNote'];
   if (delivering) {
     if (after.deliveryCapturedBy !== uid) return 'bad_fields:deliveryCapturedBy:autor';
-    if (Date.parse(String(after.deliveredAt)) > now) return 'bad_fields:deliveredAt:futuro';
+    if (Date.parse(String(after.deliveredAt)) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:deliveredAt:futuro';
     const problem = auditDateProblem(after, now, 'deliveryCapturedAt');
     if (problem) return problem;
     const prior = deliveriesOf(before);

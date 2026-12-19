@@ -260,7 +260,7 @@ export const purchaseStyle117: string = `
 .buy117 button:focus-visible,
 .buy117 a:focus-visible,
 .buy117 summary:focus-visible {
-  outline:3px solid rgba(24,62,118,.42);
+  outline:3px solid #155eef;
   outline-offset:2px;
 }
 .buy117 input[type="date"]:focus-visible,

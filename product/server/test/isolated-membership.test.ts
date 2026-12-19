@@ -171,20 +171,22 @@ it('readmisión sin resucitar credenciales', async () => {
     revoked: 'account',
   });
 
-  expect((await requestMembership(initialToken)).status).toBe(200);
-  expect((await pending(uid))?.status).toBe('pendiente');
+  // #557: quitar deja la cuenta en «Sin acceso»; no vuelve a pedir acceso por su cuenta,
+  // solo una administradora se lo devuelve.
+  const again = await requestMembership(initialToken);
+  expect(again.status).toBe(403);
+  expect(await again.json<Record<string, unknown>>()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
+  expect((await pending(uid))?.status).toBe('sin_acceso');
 
   expect((await adminAction(admin.token, uid, { action: 'quitar' })).status).toBe(404);
-  expect((await pending(uid))?.status).toBe('pendiente');
+  expect((await pending(uid))?.status).toBe('sin_acceso');
 
   const verifiedToken = await signToken({ sub: uid, email: 'changed@example.test', emailVerified: true });
   expect((await linkWith(verifiedToken)).status).toBe(403);
-  const elevated = await pending(uid);
-  expect(elevated?.status).toBe('pendiente');
-  expect(elevated?.email).toBe('changed@example.test');
-  expect(elevated?.email_verified).toBe(1);
+  expect((await pending(uid))?.status).toBe('sin_acceso');
 
-  expect((await approve()).status).toBe(200);
+  // Devolver rota las credenciales como aprobar: el teléfono viejo no resucita.
+  expect((await adminAction(admin.token, uid, { action: 'devolver' })).status).toBe(200);
   await expectJson(await getAccount(first.credential), 401, {
     error: 'unauthenticated',
   });
@@ -240,6 +242,7 @@ it('una solicitud pendiente no sube por la lista', async () => {
       .first<{ uid: string }>(),
   ).toBeNull();
 
+  // #557: nadie cambia ni quita su propia cuenta desde Personas (antes llegaba al tope de la última administradora).
   expect(
     (
       await adminAction(admin.token, admin.uid, {
@@ -248,8 +251,8 @@ it('una solicitud pendiente no sube por la lista', async () => {
         permissions: [],
       })
     ).status,
-  ).toBe(400);
-  expect((await adminAction(admin.token, admin.uid, { action: 'quitar' })).status).toBe(400);
+  ).toBe(403);
+  expect((await adminAction(admin.token, admin.uid, { action: 'quitar' })).status).toBe(403);
 
   expect(
     await env.DB.prepare('SELECT role,status FROM accounts WHERE uid=?')

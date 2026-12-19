@@ -1,9 +1,24 @@
-name: Desplegar QA
+name: Publicar taller (producción)
+
+# D-063 (#65): el entorno «qa» es la producción del taller. Solo se publica a mano (Actions → «Publicar taller
+# (producción)» → Run workflow, desde main); un push a main ya no publica nada. Los secretos siguen llamándose QA_*
+# y el entorno sigue siendo «qa»: solo cambió para qué se usa. Las pruebas van al laboratorio local, nunca aquí.
+# Las sondas y el rollback son los mismos de antes. deploy-produccion.yml y apk-produccion.yml quedan de reserva
+# para un segundo entorno.
+#
+# Publica la entrada aislada (decisión A1 de #65) con su propio QA_WORKSHOP_ID. Si faltan los demás secretos
+# es SKIP, como siempre; si solo falta QA_WORKSHOP_ID, o no tiene la forma de un ID de taller, es ERROR: publicar
+# sin él dejaría /api/v1 respondiendo server_error. Debe coincidir con las marcas workshop_id de meta (D1) y de KV
+# de QA (E-443).
+#
+# Llave pública del respaldo: la publicación pone BACKUP_PUBLIC_JWK en el Worker desde el secreto
+# QA_BACKUP_PUBLIC_JWK del entorno «qa», igual que deploy-produccion.yml con PROD_BACKUP_PUBLIC_JWK. Sin ella, el cron
+# diario escribe respaldo/estado = sin_llave. Si falta es ERROR, no SKIP; antes de migrar, produccion.mjs
+# llave-taller la comprueba como verificar-llave (pública, RSA de 3072 bits o más, sin parte privada) y la escribe
+# limpia en la copia de despliegue. Si no pasa, no se migra ni se publica nada. RESPALDO_TALLER_ACTIVO no cambia aquí:
+# se crea a mano después del primer respaldo/estado = ok (guía 07).
 
 on:
-  push:
-    branches: [main]
-    paths: ['product/**']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +48,8 @@ jobs:
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+          QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
         run: |
           missing=()
           for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID QA_WORKER_NAME QA_D1_DATABASE_NAME QA_D1_DATABASE_ID QA_KV_NAMESPACE_ID QA_FIREBASE_PROJECT_ID EXPO_PUBLIC_FIREBASE_API_KEY EXPO_PUBLIC_API_URL; do
@@ -42,6 +59,14 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::warning::SKIP QA: falta configuración: ${missing[*]}"
             echo "SKIP QA. Configuración faltante: ${missing[*]}. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
+            echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. La entrada aislada no se publica sin él."
+            echo "FAIL QA. Falta QA_WORKSHOP_ID o no es válido. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          elif [[ -z "${QA_BACKUP_PUBLIC_JWK//[[:space:]]/}" ]]; then
+            echo "::error::Falta QA_BACKUP_PUBLIC_JWK. Sin la llave pública de respaldo, el taller se publicaría sin copias cifradas."
+            echo "FAIL QA. Falta QA_BACKUP_PUBLIC_JWK. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -77,7 +102,26 @@ jobs:
         env:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
-        run: npm run export:web
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+        # La web de QA enciende los flujos v1.17 del taller QA_WORKSHOP_ID (#552), como el build del laboratorio.
+        # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. Sin EXPO_PUBLIC_WELCOME_WORKSHOP:
+        # el arte de bienvenida es privado y no está en el repositorio (E-467). La base del navegador pasa de «maca»
+        # a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
+        run: |
+          set -euo pipefail
+          if [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
+            echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. No se exportó la web."
+            exit 1
+          fi
+          export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL%/}"
+          export APP_VARIANT=aislado WORKSHOP_ID="$QA_WORKSHOP_ID"
+          export EXPO_PUBLIC_WORKSHOP_ID="$QA_WORKSHOP_ID" EXPO_PUBLIC_ENTRY_WORKSHOP="$QA_WORKSHOP_ID" \
+            EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID" \
+            EXPO_PUBLIC_GUEST_WORKSHOP="$QA_WORKSHOP_ID"
+          # app.config.js exige el paquete derivado en APP_VARIANT=aislado y lo vuelve a calcular: si no coincide, falla.
+          WORKSHOP_PACKAGE=$(node -e 'const e = process.env; process.stdout.write("com.residencia.maca.w" + require("node:crypto").createHash("sha256").update(JSON.stringify([e.WORKSHOP_ID, e.EXPO_PUBLIC_API_URL, e.EXPO_PUBLIC_FIREBASE_API_KEY]), "utf8").digest("hex").slice(0, 32))')
+          export WORKSHOP_PACKAGE
+          npm run export:web
       - name: Configurar, migrar y publicar
         working-directory: product/server
         env:
@@ -89,6 +133,8 @@ jobs:
           QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+          QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
         shell: bash
         run: |
           umask 077
@@ -104,7 +150,15 @@ jobs:
             console.error('EXPO_PUBLIC_API_URL debe ser un origen HTTPS.');
             process.exit(1);
           }
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(env.QA_WORKSHOP_ID ?? '')) {
+            console.error('Falta QA_WORKSHOP_ID o no es un ID de taller válido.');
+            process.exit(1);
+          }
           const config = JSON.parse(readFileSync('wrangler.app.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+          if (config.main !== 'src/isolated.ts') {
+            console.error('wrangler.app.jsonc no usa la entrada aislada src/isolated.ts.');
+            process.exit(1);
+          }
           config.name = env.QA_WORKER_NAME;
           config.account_id = env.CLOUDFLARE_ACCOUNT_ID;
           config.workers_dev = true;
@@ -112,10 +166,23 @@ jobs:
           config.d1_databases[0].database_id = env.QA_D1_DATABASE_ID;
           config.kv_namespaces[0].id = env.QA_KV_NAMESPACE_ID;
           config.vars.FIREBASE_PROJECT_ID = env.QA_FIREBASE_PROJECT_ID;
+          config.vars.WORKSHOP_ID = env.QA_WORKSHOP_ID;
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
+          # Llave pública del respaldo (BACKUP_PUBLIC_JWK) en la copia, antes de empaquetar y de tocar D1. Si falta o no
+          # es una llave pública que el Worker acepte, no se migra nada. La salida es solo PASS o FAIL con la huella.
+          if ! node scripts/produccion.mjs llave-taller --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
+            echo "::error::Falta QA_BACKUP_PUBLIC_JWK o no es una llave pública que el Worker acepte (el motivo está en el resumen). No se migró nada."
+            exit 1
+          fi
 
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
+          # Paquete de JavaScript de esta exportación: la sonda exige que la página sirva este y no el anterior.
+          if ! bundle=$(node scripts/produccion.mjs revisar-exportacion --dist ../app/dist); then
+            echo "::error::La exportación web no tiene raíz o paquete de JavaScript. No se migró nada."
+            exit 1
+          fi
+          bundle=${bundle#paquete=}
           if ! wrangler deploy --dry-run >"$temporary/dry-run" 2>&1; then
             echo "::error::Wrangler no pudo empaquetar el Worker y la web."
             exit 1
@@ -162,16 +229,31 @@ jobs:
             echo "::error::Fallaron las migraciones D1 de QA. El Worker no se publicó."
             exit 1
           fi
+          # Marcas E-443 de la entrada aislada: siembra solo las que faltan y falla, sin escribir, si alguna es distinta.
+          # Este paso no usa pipefail: la salida va directo al resumen para no perder el código de salida.
+          if ! node scripts/produccion.mjs sembrar-marcas --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
+            echo "::error::Las marcas del taller (E-443) de QA faltan o no coinciden con QA_WORKSHOP_ID y QA_FIREBASE_PROJECT_ID. El Worker no se publicó."
+            exit 1
+          fi
           qa_origin=${EXPO_PUBLIC_API_URL%/}
           probe() {
             local path=$1 output=$2
-            [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
+          }
+          # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
+          # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
+          probe_api() {
+            local output=$1
+            [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin/api/v1/account") == 401 ]] \
+              && grep -q '"error":"unauthenticated"' "$output"
           }
           if wrangler deploy >"$temporary/deploy" 2>&1; then
             for attempt in 1 2 3 4 5; do
               if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
-                && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page"; then
-                echo "PASS QA. Worker y página verificados." >> "$GITHUB_STEP_SUMMARY"
+                && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                && grep -qF "$bundle" "$temporary/page" \
+                && probe_api "$temporary/api"; then
+                echo "PASS QA. Worker, página con el paquete nuevo y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
               if [[ "$attempt" != 5 ]]; then sleep 4; fi

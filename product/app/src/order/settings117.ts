@@ -10,6 +10,21 @@ export function esApariencia117(value: unknown): value is Apariencia117 {
   return value === 'Día' || value === 'Noche' || value === 'Como mi dispositivo';
 }
 
+/** Valor `appearance` del almacén de preferencias de #548, el mismo que pinta toda la web. */
+export type AparienciaPrefs117 = 'day' | 'night' | 'device';
+
+export function aparienciaDesdePrefs117(value: AparienciaPrefs117): Apariencia117 {
+  if (value === 'night') return 'Noche';
+  if (value === 'device') return 'Como mi dispositivo';
+  return 'Día';
+}
+
+export function aparienciaAPrefs117(value: Apariencia117): AparienciaPrefs117 {
+  if (value === 'Noche') return 'night';
+  if (value === 'Como mi dispositivo') return 'device';
+  return 'day';
+}
+
 /** Hasta 850 px la opción del dispositivo se llama «Como en este teléfono»; conserva el mismo valor. */
 export function esTelefono117(width: number): boolean {
   return width <= 850;

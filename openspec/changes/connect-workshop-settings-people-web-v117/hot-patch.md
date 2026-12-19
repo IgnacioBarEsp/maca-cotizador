@@ -793,6 +793,13 @@ fusionados:
   usar el mismo valor en los `night={false}` de `WorkshopFrame117` y `QuoteDesk117`
   (`ConnectedQuote117.tsx:480`, `:485`, `:630`, `:661`, `:680`), sin tocar la preferencia de
   «Permitir entrar sin cuenta», que sigue en este navegador.
+  **Hecho al fusionar `main` con #548 (2026-12-18).** `APPEARANCE_KEY117`, `readLocal117` y
+  `writeLocal117` ya no existen. «Apariencia» lee `applied.prefs.appearance` de `usePrefs117Effect`
+  y guarda con `savePrefs117({ ...loadPrefs117(), appearance })` en la clave compartida de
+  Preferencias. `aparienciaDesdePrefs117` y `aparienciaAPrefs117` (`order/settings117.ts`) traducen
+  `day`/`night`/`device` a «Día», «Noche» y «Como mi dispositivo». `WorkshopFrame117`, `More117` y
+  `QuoteDesk117` reciben los `night`, `reducedMotion` y `textScale` que `main` ya pasaba desde ese
+  almacén. La entrada sin cuenta sigue con `readGuestPreference117` y `writeGuestPreference117`.
 - (b) «Reglas y precios»: `product/app/src/shell/ConnectedQuote117.tsx:67` no incluye `'rules'` en
   `ToolsPage117` y `:542` conecta `onRules={() => setNotice(true)}`. Al fusionar #549, importar
   `Rules117` de su pantalla y cambiar `onRules` a `() => openTools('rules')`, añadir `'rules'` al

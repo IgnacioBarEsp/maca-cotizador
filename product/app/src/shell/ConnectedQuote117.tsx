@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
 import { useCatalog117 } from './useCatalog117';
 import type { Port117 } from '../quote/saveEditor117';
+import type { CatalogDeps } from '../catalog/repository';
 import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
 import { reviewFactory117 } from './reviewFactory117';
@@ -12,6 +13,12 @@ import { QuoteDesk117 } from '../ui/QuoteDesk117';
 import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
+import { Dates117 } from '../ui/Dates117';
+import { loadDates547, saveDates547 } from '../order/dateStore117';
+import { datesChange117 } from './datesWrite117';
+import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { alerts547 } from '../order/dateRules117';
+import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
 import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
 import type { ClientPort117 } from '../quote/clientTypes117';
@@ -32,6 +39,12 @@ import type { BouquetPort117 } from '../catalog/bouquetTypes117';
 import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { saveBouquet117, favorite117 } from '../catalog/bouquets117';
 import { useBouquetPhotos117 } from './useBouquetPhotos117';
+import { Preferences117 } from '../ui/Preferences117.web';
+import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
+import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
+import { usePrefs117Effect } from '../ui/usePrefs117Effect';
+import { loadPrefs117, savePrefs117 } from '../ui/prefs117';
+import { offerDates547 } from './offerDates117';
 import { WorkshopSettings117, type CopiaLista117, type ResultadoLote117 } from '../ui/WorkshopSettings117';
 import { People117 } from '../ui/People117';
 import { createBinBatch117 } from '../order/bin117';
@@ -43,43 +56,81 @@ import {
 import { readStock541, type Mode541 } from '../../../shared/src/domain/shelf117';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import {
-  APARIENCIA_POR_DEFECTO117,
   LISTAS_TALLER117,
+  aparienciaAPrefs117,
+  aparienciaDesdePrefs117,
   contarActivos117,
   crearBorradoLote117,
   crearRecuperacionLote117,
-  esApariencia117,
   guardarLoteMeta117,
   loteMeta117,
   modoDesdeStock117,
   quedaronTrasEncolar117,
   recuperablesLote117,
-  type Apariencia117,
   type EscrituraLote117,
   type ListaTaller117,
   type MetaLotes117,
   type RegistroLista117,
 } from '../order/settings117';
 
-const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
-const APPEARANCE_KEY117 = 'maca-apariencia-117';
+const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'workshopSettings' | 'people';
-
-function readLocal117(key: string): string | null {
+function readLastPinActivity(): number | null {
   try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(PIN_ACTIVITY_KEY);
+    if (raw === null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
   } catch {
     return null;
   }
 }
 
-function writeLocal117(key: string, value: string): void {
+const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
+
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'workshopSettings' | 'people';
+
+function writeLastPinActivity(value: number): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.setItem(PIN_ACTIVITY_KEY, String(value));
   } catch {
-    // La preferencia local no bloquea el taller si el navegador no deja escribirla.
+    // Sin sessionStorage la actividad sigue en memoria.
   }
+}
+
+function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode }) {
+  const ref = useRef<View>(null);
+  const savedFocus = useRef<Element | null>(null);
+  const wasInert = useRef(false);
+  useLayoutEffect(() => {
+    const node = ref.current as unknown as HTMLElement | null;
+    if (!node) return;
+    if (inert) {
+      let active: Element | null = null;
+      try {
+        active = typeof document !== 'undefined' ? document.activeElement : null;
+      } catch {
+        active = null;
+      }
+      savedFocus.current = saveShellFocus117(node, active) as Element | null;
+      applyShellInert117(node, true);
+      wasInert.current = true;
+    } else {
+      applyShellInert117(node, false);
+      if (wasInert.current) {
+        wasInert.current = false;
+        const saved = savedFocus.current;
+        savedFocus.current = null;
+        restoreShellFocus117(node, saved);
+      }
+    }
+    return () => {
+      applyShellInert117(node, false);
+    };
+  }, [inert]);
+  return <View ref={ref} style={{ flex: 1 }}>{children}</View>;
 }
 
 function registrosLista117(
@@ -116,6 +167,11 @@ type PresetState117 = {
 };
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
+  const applied = usePrefs117Effect();
+  const night = applied.night;
+  const reducedMotion = applied.still;
+  const textScale = applied.amplio ? 1.4 : 1;
+  const { session } = api;
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<boolean>(false);
   const [editing, setEditing] = useState<boolean>(false);
@@ -128,14 +184,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
     meta: MetaLotes117;
     shelfMode: Mode541;
-    appearance: Apariencia117;
     guestAccess: boolean;
   }>({
     counts: { models: 0, stock: 0, clients: 0 },
     copies: {},
     meta: {},
     shelfMode: 'Al entregar',
-    appearance: APARIENCIA_POR_DEFECTO117,
     guestAccess: false,
   });
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
@@ -144,13 +198,38 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const leaveRef = useRef<(() => void) | null>(null);
   const settingsMetaRef = useRef<MetaLotes117>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [locked, setLocked] = useState<boolean>(() => {
+    if (api.phase !== 'lista') return false;
+    if (!hasPin117()) return false;
+    // Si «Máxima seguridad» acaba de desbloquear al montar el taller, el PIN no se pide otra vez seguido.
+    if (api.maxSecurity) return false;
+    return shouldLock117(null, Date.now());
+  });
+  const [forgotPin, setForgotPin] = useState(false);
+  const lastPinActivity = useRef<number>(Date.now());
+  const previousPhase = useRef(api.phase);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
+  const sessionNowRef = useRef<SessionApi['session']>(session);
+  sessionNowRef.current = session;
   const allowedRef = useRef(false);
+  const canEditRef = useRef(false);
   const canStart = useRef(false);
   const ctx = useCatalog117(api, workshop, retry, editing);
-  const { session } = api;
   const photos = useMemo(() => session ? privatePhotos117(session.store, session.images) : undefined, [session]);
   const bouquetPhotos = useBouquetPhotos117(photos, api.catalog?.models, api.phase === 'lista' && !api.viewStale);
+  const dates547 = useMemo(() => readDates547(api.catalog?.rawDates547), [api.catalog?.rawDates547]);
+  const offerDates = useMemo(() => offerDates547(api.catalog?.rawDates547, api.conflicts), [api.catalog?.rawDates547, api.conflicts]);
+  const dateAlerts = useMemo(() => dates547 ? alerts547(dates547, localDate(new Date())).length : 0, [dates547, localDate(new Date())]);
+  const offers = useMemo(() => {
+    if (!ctx || !offerDates || api.viewStale) return undefined;
+    return {
+      workshop: ctx.data.workshop,
+      sessionKey: ctx.data.sessionKey,
+      catalogKey: ctx.key,
+      items: offerDates.promos,
+      today: () => localDate(new Date()),
+    };
+  }, [ctx, offerDates, api.viewStale]);
   const port = useMemo<Port117 | null>(() => session ? {
     deps: {
       store: session.store, engine: session.engine, author: session.author,
@@ -196,13 +275,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [savedNotice]);
 
   useEffect(() => {
-    const appearance = readLocal117(APPEARANCE_KEY117);
     const guest = readGuestPreference117();
-    setSettingsState((previous) => ({
-      ...previous,
-      appearance: esApariencia117(appearance) ? appearance : previous.appearance,
-      guestAccess: guest,
-    }));
+    setSettingsState((previous) => ({ ...previous, guestAccess: guest }));
   }, []);
 
   const readSettingsState = async (currentSession: NonNullable<SessionApi['session']>): Promise<void> => {
@@ -256,23 +330,156 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       setSavedNotice(null);
     }
   }, [editing]);
-  if (ctx === undefined) return <Loading label="Cargando catálogo…" />;
+
+  useEffect(() => {
+    if (api.phase === 'lista' && api.maxSecurity && hasPin117()) {
+      const now = Date.now();
+      lastPinActivity.current = now;
+      writeLastPinActivity(now);
+    }
+  }, []);
+
+  // El candado de Root («Máxima seguridad», 5 min) también corre en la web. Si AppLock acaba de
+  // desbloquear, el PIN registra actividad y no se piden dos desbloqueos seguidos.
+  useEffect(() => {
+    const previous = previousPhase.current;
+    previousPhase.current = api.phase;
+    if (api.phase !== 'lista') {
+      setLocked(false);
+      setForgotPin(false);
+      return;
+    }
+    if (previous === api.phase) return;
+    if (api.maxSecurity || previous === 'frase' || previous === 'bloqueada') {
+      const now = Date.now();
+      lastPinActivity.current = now;
+      writeLastPinActivity(now);
+      setForgotPin(false);
+      setLocked(false);
+      return;
+    }
+    if (hasPin117() && shouldLock117(null, Date.now())) setLocked(true);
+  }, [api.phase, api.maxSecurity]);
+
+  useEffect(() => {
+    if (locked || api.phase !== 'lista') return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const touch = (): void => {
+      const now = Date.now();
+      lastPinActivity.current = now;
+      writeLastPinActivity(now);
+    };
+    const check = (): void => {
+      if (!hasPin117()) return;
+      const stored = readLastPinActivity();
+      const last = stored !== null && stored > lastPinActivity.current ? stored : lastPinActivity.current;
+      lastPinActivity.current = last;
+      if (shouldLock117(last, Date.now())) setLocked(true);
+    };
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') {
+        writeLastPinActivity(lastPinActivity.current);
+        return;
+      }
+      check();
+    };
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    window.addEventListener('wheel', touch, { passive: true });
+    window.addEventListener('touchstart', touch, { passive: true });
+    window.addEventListener('scroll', touch, true);
+    document.addEventListener('scroll', touch, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    const timer = setInterval(check, 15000);
+    check();
+    return () => {
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+      window.removeEventListener('wheel', touch);
+      window.removeEventListener('touchstart', touch);
+      window.removeEventListener('scroll', touch, true);
+      document.removeEventListener('scroll', touch, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+      clearInterval(timer);
+    };
+  }, [locked, api.phase]);
+
+  const unlockPin = (): void => {
+    const now = Date.now();
+    lastPinActivity.current = now;
+    writeLastPinActivity(now);
+    setForgotPin(false);
+    setLocked(false);
+  };
+
+  const lockNow = (): void => {
+    const now = Date.now();
+    lastPinActivity.current = now;
+    writeLastPinActivity(now);
+    setForgotPin(false);
+    setLocked(true);
+  };
+
+  const confirmForgotPin = async (): Promise<boolean> => {
+    const ok = await signOutThenClearPin117(() => api.signOut());
+    if (!ok) return false;
+    setForgotPin(false);
+    setLocked(false);
+    return true;
+  };
+
+  const pinLocked = locked && api.phase === 'lista';
+  const pinOverlay = pinLocked ? (
+    <>
+      <PinLock117
+        name={api.account?.name ?? undefined}
+        onUnlock={unlockPin}
+        onForgot={() => setForgotPin(true)}
+      />
+      {forgotPin ? (
+        <PinForgot117
+          onConfirm={confirmForgotPin}
+          onCancel={() => setForgotPin(false)}
+        />
+      ) : null}
+    </>
+  ) : null;
+
+  useEffect(() => () => { sessionNowRef.current = null; }, []);
+
+  const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
+  const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
+  canEditRef.current = canEdit;
+
+  if (ctx === undefined) return (
+    <View style={{ flex: 1 }}>
+      <ShellSurface inert={pinLocked}>
+        <Loading label="Cargando catálogo…" />
+      </ShellSurface>
+      {pinOverlay}
+    </View>
+  );
   if (ctx === null) return (
-    <View style={{ flex: 1, backgroundColor: '#FFF9EF', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <Text accessibilityRole="alert" style={{ marginBottom: 16 }}>No se pudo abrir el catálogo.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Reintentar"
-        style={{ backgroundColor: '#153253', minHeight: 48, borderRadius: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' }}
-        onPress={() => {
-          void (async () => {
-            try { await api.reread(); } catch {}
-            setRetry(n => n + 1);
-            if (session?.linkedCode) {
-              try { await api.sync(); } catch {}
-            }
-          })();
-        }}>
-        <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Reintentar</Text>
-      </Pressable>
+    <View style={{ flex: 1 }}>
+      <ShellSurface inert={pinLocked}>
+        <View style={{ flex: 1, backgroundColor: '#FFF9EF', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <Text accessibilityRole="alert" style={{ marginBottom: 16 }}>No se pudo abrir el catálogo.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reintentar"
+            style={{ backgroundColor: '#153253', minHeight: 48, borderRadius: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => {
+              void (async () => {
+                try { await api.reread(); } catch {}
+                setRetry(n => n + 1);
+                if (session?.linkedCode) {
+                  try { await api.sync(); } catch {}
+                }
+              })();
+            }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Reintentar</Text>
+          </Pressable>
+        </View>
+      </ShellSurface>
+      {pinOverlay}
     </View>
   );
   if (!session || !port || !photos) return null;
@@ -312,6 +519,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
+
+  const datesWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    const start = {
+      store: port.deps.store,
+      engine: port.deps.engine,
+      author: port.deps.author,
+      dataScope: session.dataScope,
+    };
+    return await datesChange117(api, {
+      start,
+      current: () => {
+        const now = sessionNowRef.current;
+        return now ? { store: now.store, engine: now.engine, author: now.author, dataScope: now.dataScope } : null;
+      },
+      allowed: () => allowedRef.current,
+      canEdit: () => canEditRef.current,
+    }, work);
+  };
 
   const mutateOrders = async <T,>(work: (deps: Port117['deps']) => Promise<T>): Promise<T | null> => {
     if (!isCurrent()) return null;
@@ -394,8 +619,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
   } : null;
 
-  const account = api.session !== null && api.account?.uid === port.deps.author ? (api.account ?? null) : null;
-  const canEdit = !session.linkedCode || (account !== null && can(account, 'catalogo'));
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const bouquetPort: BouquetPort117 = {
     models: api.catalog?.models ?? [],
@@ -460,11 +683,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   return (
     <View style={{ flex: 1 }}>
+      <ShellSurface inert={pinLocked}>
       {toolsOn && tools !== null ? (
         <WorkshopFrame117
           current="more"
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0}
+          alerts={dateAlerts}
           late={0}
           onOpen={target => {
             if (tools.page === 'catalog' && leaveRef.current) {
@@ -475,14 +699,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
-            else setNotice(true);
+            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+              if (editing) { setNotice(true); return; }
+              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+            } else setNotice(true);
           }}
-          night={false}
-          reducedMotion={true}
+          night={night}
+          reducedMotion={reducedMotion}
+          textScale={textScale}
         >
           {tools.page === 'more' ? (
             <More117
-              night={false}
+              night={night}
+              textScale={textScale}
               installed={(require('../../app.json') as { expo: { version: string } }).expo.version}
               access={{
                 admin: account?.role === 'admin',
@@ -496,6 +725,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'supply') openTools('purchases');
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
+                else if (target === 'preferences') openTools('preferences');
+                else if ((target as string) === 'dates') openTools('dates');
+                else if ((target as string) === 'alerts') openTools('alerts');
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'quotes') {
@@ -509,10 +741,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               admin={account?.role === 'admin'}
               canCatalog={canEdit}
               back={() => openTools('more')}
-              appearance={settingsState.appearance}
+              appearance={aparienciaDesdePrefs117(applied.prefs.appearance)}
               onAppearance={value => {
-                setSettingsState(previous => ({ ...previous, appearance: value }));
-                writeLocal117(APPEARANCE_KEY117, value);
+                // Mismo almacén que Preferencias (#548): el shell repinta toda la web al momento.
+                savePrefs117({ ...loadPrefs117(), appearance: aparienciaAPrefs117(value) });
               }}
               allowGuest={entryPolicy117(
                 process.env.EXPO_PUBLIC_WORKSHOP_ID,
@@ -561,6 +793,31 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               load={() => readSales117({ port, ctx, current: isCurrent })}
               back={() => openTools('more')}
             />
+          ) : tools.page === 'dates' || tools.page === 'alerts' ? (
+            <Dates117
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.page}`}
+              today={localDate(new Date())}
+              canEdit={canEdit}
+              load={() => loadDates547(port.deps, isCurrent)}
+              save={async (base, next) => {
+                const saved = await datesWrite((deps, live) => saveDates547(deps, live, base, next));
+                if (saved === null) throw new Error('No autorizado');
+                return saved;
+              }}
+              back={() => openTools('more')}
+              newId={Crypto.randomUUID}
+              alertsOnly={tools.page === 'alerts'}
+              openDates={() => openTools('dates')}
+              questions={api.deliveryQuestions.filter(question => question.conflict.kind === 'dates')}
+              answer={async (id, choice) => {
+                const result = await datesWrite(async (deps, live) => {
+                  if (!live()) return null;
+                  await answerDeliveryQuestion(deps, id, choice, localDate(new Date()));
+                  return true;
+                });
+                if (result !== true) throw new Error('No autorizado');
+              }}
+            />
           ) : tools.page === 'purchases' ? (
             <Purchases117
               key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}`}
@@ -583,6 +840,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               quote={model => { setStartRecipe(model); home(); }}
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
+            />
+          ) : tools.page === 'preferences' ? (
+            <Preferences117
+              onBack={() => openTools('more')}
+              onGuide={() => setNotice(true)}
+              onLockNow={lockNow}
             />
           ) : (
             <Materials117
@@ -625,12 +888,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') setClients({ session, workshop });
             else if (target === 'more') openTools('more');
-            else setNotice(true);
+            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+              if (editing) { setNotice(true); return; }
+              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+            } else setNotice(true);
           }}
-          night={false}
-          reducedMotion={true}
+          night={night}
+          reducedMotion={reducedMotion}
+          textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0}
+          alerts={dateAlerts}
           late={0}
         >
           <Clients117
@@ -656,12 +923,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
-            else setNotice(true);
+            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+              if (editing) { setNotice(true); return; }
+              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+            } else setNotice(true);
           }}
-          night={false}
-          reducedMotion={true}
+          night={night}
+          reducedMotion={reducedMotion}
+          textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0}
+          alerts={dateAlerts}
           late={0}
         >
           <Orders117 key={ctx.key + (agenda.initialId ?? '')} {...ordersProps} />
@@ -669,6 +940,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       ) : (
         <QuoteDesk117
           port={port} ctx={ctx} photos={photos} initialList={listOnOpen}
+          offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda),
@@ -677,9 +949,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             ...(presetClient !== undefined && preset?.model !== undefined ? { presetModel: preset.model } : {}),
           } : {})}
           commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
-          locked={api.phase !== 'lista'} night={false} reducedMotion={true}
+          locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
-          alerts={0} late={0}
+          alerts={dateAlerts} late={0}
           head={{ job: '', channel: 'Instagram', clientName: null, channels: ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] }}
           nextId={Crypto.randomUUID} onSuspend={() => {}}
           onEditing117={setEditing}
@@ -694,6 +966,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               } else if (h.input.target === 'clients') {
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openClients();
+              } else if (h.input.target === 'alerts') {
+                if (h.state.page === 'editor') { setNotice(true); return; }
+                openTools('alerts');
               } else setNotice(true);
           } else if (h.input.kind === 'editor' && h.input.event.kind === 'newModel') {
             if (!canEdit || !allowedRef.current || !isCurrent() || api.phase !== 'lista' || api.viewStale) { setNotice(true); return; }
@@ -756,6 +1031,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           </Text>
         </View>
       ) : null}
+      </ShellSurface>
+      {pinOverlay}
     </View>
   );
 }

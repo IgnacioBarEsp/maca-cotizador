@@ -7,6 +7,8 @@ import {
   MODOS_DESCUENTO117,
   NOTA_MODO_BLOQUEADO117,
   aclaracionConfirmacionLista117,
+  aparienciaAPrefs117,
+  aparienciaDesdePrefs117,
   aplicarEscriturasLote117,
   avisoLote117,
   ayudaModoDescuento117,
@@ -51,6 +53,15 @@ describe('settings117 · apariencia', () => {
     expect(esTelefono117(851)).toBe(false);
     expect(esApariencia117('Noche')).toBe(true);
     expect(esApariencia117('Oscuro')).toBe(false);
+  });
+
+  it('traduce ida y vuelta con el valor del almacén de preferencias de #548', () => {
+    expect(aparienciaDesdePrefs117('day')).toBe('Día');
+    expect(aparienciaDesdePrefs117('night')).toBe('Noche');
+    expect(aparienciaDesdePrefs117('device')).toBe('Como mi dispositivo');
+    for (const value of APARIENCIAS117) {
+      expect(aparienciaDesdePrefs117(aparienciaAPrefs117(value))).toBe(value);
+    }
   });
 });
 

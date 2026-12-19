@@ -79,6 +79,17 @@ const WELCOME_PERMITTED_TEXTS: readonly string[] = [
   'El taller requiere iniciar sesión. Con tu cuenta puedes entrar desde otros dispositivos.',
 ];
 
+/** Textos literales de v1.17 (#548): «Como en este dispositivo» y los avisos de PIN con ese término. */
+const PREFS117_PERMITTED_TEXTS: readonly string[] = [
+  'Como en este dispositivo',
+  'Depende del modo del dispositivo.',
+  'En este dispositivo',
+  '¿Quitar el bloqueo con PIN de este dispositivo?',
+];
+const PINLOCK117_PERMITTED_TEXTS: readonly string[] = [
+  'Solo en este dispositivo',
+  'Se cerrará la sesión en este dispositivo y se quitará el PIN. Los cambios sin enviar quedan guardados en este dispositivo para cuando vuelva a entrar. Los datos del taller no se borran.',
+];
 /** Textos exactos del HTML v1.17 aprobado para Ajustes del taller (#557). */
 const SETTINGS117_PERMITTED_TEXTS: readonly string[] = [
   'Como mi dispositivo',
@@ -94,11 +105,15 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isMore117 = file === join('src', 'ui', 'More117.tsx');
   const isWorkshopNav117 = file === join('src', 'ui', 'workshopNav117.ts');
   const isEditorScreen117 = file === join('src', 'ui', 'EditorScreen117.tsx');
+  const isPrefs117 = file === join('src', 'ui', 'Preferences117.web.tsx');
+  const isPinLock117 = file === join('src', 'ui', 'PinLock117.web.tsx');
   const isSettings117 = file === join('src', 'order', 'settings117.ts');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
       !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text)) &&
+      !(isPrefs117 && rule.word.source === 'dispositivo' && PREFS117_PERMITTED_TEXTS.includes(text)) &&
+      !(isPinLock117 && rule.word.source === 'dispositivo' && PINLOCK117_PERMITTED_TEXTS.includes(text)) &&
       !(isSettings117 && SETTINGS117_PERMITTED_TEXTS.includes(text)) &&
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&

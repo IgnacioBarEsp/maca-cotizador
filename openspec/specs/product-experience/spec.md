@@ -1572,3 +1572,61 @@ The workshop SHALL preserve the accepted bouquet, record optional additional ite
 
 - **WHEN** a previous order has no additional items
 - **THEN** its original total and material quantities are unchanged
+
+### Requirement: Manage workshop dates and optional promotions
+
+The workshop SHALL provide a shared calendar with annual reminders, peak periods, delivery exclusions and voluntary promotions in the connected web app.
+
+#### Scenario: Configure annual reminders
+
+- **WHEN** a florist enables a special date and chooses its notice period
+- **THEN** the next occurrence and reminder use the local calendar and the chosen lead time
+
+#### Scenario: Recover a removal
+
+- **WHEN** a saved entry is removed and the florist invokes undo on the same version
+- **THEN** the entry is restored and retained on reload
+
+#### Scenario: Warn on delivery
+
+- **WHEN** a booking falls on a day without shipping
+- **THEN** the delivery form notifies the florist and collection is still available
+
+#### Scenario: Choose an active offer
+
+- **WHEN** a valid promotion is current
+- **THEN** the quote editor offers the discount without applying it automatically or changing budget search
+
+#### Scenario: Reject unsafe changes
+
+- **WHEN** an invalid period, stale write or unauthorized update is submitted
+- **THEN** the workshop preserves the current settings
+
+### Requirement: Manage device preferences in the connected web app
+
+The connected web app SHALL store appearance, sound, vibration, reduced motion, large text and PIN lock on the device and apply them without syncing or changing workshop data.
+
+#### Scenario: Choose appearance
+
+- **WHEN** the florist chooses Día, Noche or Como en este dispositivo
+- **THEN** the class night applies immediately to the whole web app (following the system preference after a change while Como en este dispositivo is chosen) and the choice is restored after reload
+
+#### Scenario: Toggle sound, vibration, reduced motion and large text
+
+- **WHEN** the florist toggles sound, vibration, reduced motion or large text
+- **THEN** the choice is saved on the device, reduced motion removes animations and transitions across the web app, large text raises the root size to 140 %, sounds use HTMLAudioElement with the assets in assets/sounds when the browser can play audio, and vibration uses navigator.vibrate when it exists
+- **AND** «Probar entrega» plays the delivery sound and vibration when those preferences are on
+
+#### Scenario: Lock with PIN
+
+- **WHEN** the florist sets a PIN
+- **THEN** the app asks for it on open and after 15 minutes without activity, warns that local data is not encrypted and does not lock without a PIN
+- **AND** the PIN screen is a modal dialog that cannot be dismissed with Escape, traps focus and captures every key
+- **AND** after 5 wrong PINs the app waits 30 seconds, doubling the wait for each further group of 5 up to 15 minutes, persisted in localStorage
+- **AND** «Olvidé mi PIN» only removes the PIN and unlocks when signing out succeeded; unsent changes stay parked on the device for the next sign-in
+
+#### Scenario: Keep preferences on the device
+
+- **WHEN** preferences are saved
+- **THEN** they are not synced and do not change workshop data
+
