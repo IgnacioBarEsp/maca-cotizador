@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Regresión: un hook después de un return temprano rompe la web con «Rendered more hooks» (React #310)
 // cuando la sesión pasa de cargando a lista. Las pruebas montadas empiezan con la sesión lista y no lo ven.
 describe('ConnectedQuote117: orden de hooks', () => {
   it('no llama hooks después del primer return temprano del componente', () => {
-    const source = readFileSync(fileURLToPath(new URL('./ConnectedQuote117.tsx', import.meta.url)), 'utf8');
+    const source = readFileSync(join(__dirname, 'ConnectedQuote117.tsx'), 'utf8');
     const lines = source.split('\n');
     const start = lines.findIndex(line => /^export (default )?function ConnectedQuote117\b/.test(line));
     expect(start).toBeGreaterThanOrEqual(0);
