@@ -35,12 +35,22 @@ Each reference price row SHALL show its percentage over cost, its cost multiplie
 
 ### Requirement: Save rules without losing concurrent changes
 
-Guardar reglas SHALL write one setting update on the read revision, reapply shift and zone operations after a stale revision, and leave quotes already sent with their price.
+Guardar reglas SHALL write the scalar setting fields on the read revision and, when shifts or zones changed, a second setting write with row operations through `saveDeliveryOps` on the same read revision, leave quotes already sent with their price, and keep an accepted scalar write when the row write conflicts so only the conflicting row asks.
 
 #### Scenario: Another phone saved first
 
 - **WHEN** the server answers that the revision is stale
 - **THEN** the screen reads the newer revision, reapplies its shift and zone operations, and asks only when the same value was changed to a different one
+
+#### Scenario: Conservar la otra in prices after another rebase
+
+- **WHEN** a reference-price question survives another rebase that adds a conflict in a different price row and the florist chooses Conservar la otra
+- **THEN** the result keeps the other phone's value in every conflicting price row, including the earlier one, and does not keep a local value in any of them
+
+#### Scenario: The scalar write lands and the row write conflicts
+
+- **WHEN** the scalar setting write is accepted and the delivery row write with `saveDeliveryOps` then conflicts for a stale revision
+- **THEN** the scalar write stays saved as a valid intermediate state, the row operations rebase onto the newer list, and a question appears only for the conflicting row or value
 
 #### Scenario: A shift with orders is removed from the text
 
