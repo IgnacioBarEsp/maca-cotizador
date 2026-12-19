@@ -3,6 +3,7 @@ import { validDay547 } from '../../../shared/src/domain/dates117';
 import type { DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { calendarError547, alerts547, pretty547 } from '../order/dateRules117';
 import type { Calendar547 } from '../order/dateStore117';
+import { floristError } from '../shell/floristError';
 import { Annual117 } from './Annual117.web';
 import { questionText } from './deliveryRules';
 import { purchaseStyle117 } from './purchaseStyle117';
@@ -37,18 +38,19 @@ function validPct547(value: string): boolean {
   return Number.isFinite(n) && n > 0 && n < 100;
 }
 
-function DatesQuestionAlerts547({ questions, busy, answer }: {
+function DatesQuestionAlerts547({ questions, busy, answer, row = false }: {
   questions: readonly DeliveryQuestion[];
   busy: boolean;
   answer: (id: number, choice: 'theirs' | 'mine') => void;
+  row?: boolean;
 }) {
   if (questions.length === 0) return null;
   return (
-    <div className="stack">
+    <div className={row ? 'stack datesQuestionRow547' : 'stack'}>
       {questions.map((question) => {
         const words = questionText(question.conflict);
         return (
-          <div className="warn datesQuestion547" role="status" aria-live="polite" key={question.id} data-testid="dates-question">
+          <div className="warn datesQuestion547" key={question.id} data-testid="dates-question">
             <span>{words.text}</span>
             <div className="datesQuestionActions547">
               <button
@@ -103,9 +105,15 @@ export function Dates117(props: DatesProps547) {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expiredNotice, setExpiredNotice] = useState<string | null>(null);
+  const [liveText, setLiveText] = useState('');
   const [toast, setToast] = useState<Toast547 | null>(null);
   const toastRef = useRef<Toast547 | null>(null);
   toastRef.current = toast;
+  const seenQuestionIds = useRef<Set<number> | null>(null);
+  const answeredQuestionIds = useRef<Set<number>>(new Set());
+  const incomingQuestions = props.questions ?? [];
+  const questionsKey = incomingQuestions.map((question) => `${question.id}:${question.conflict.kind}`).join('|');
 
   const [closedInput, setClosedInput] = useState('');
   const [peakName, setPeakName] = useState('');
@@ -150,6 +158,30 @@ export function Dates117(props: DatesProps547) {
     };
   }, []);
 
+  useEffect(() => {
+    const ids = new Set(incomingQuestions.map((question) => question.id));
+    let expired = false;
+    if (seenQuestionIds.current) {
+      for (const id of seenQuestionIds.current) {
+        if (!ids.has(id) && !answeredQuestionIds.current.has(id)) {
+          expired = true;
+          break;
+        }
+      }
+    }
+    for (const id of [...answeredQuestionIds.current]) {
+      if (!ids.has(id)) answeredQuestionIds.current.delete(id);
+    }
+    seenQuestionIds.current = ids;
+    if (expired) setExpiredNotice('Esta pregunta ya no aplica: la lista cambió.');
+  }, [questionsKey]);
+
+  // The live region stays mounted and empty from the first render; the text is written after it exists.
+  useEffect(() => {
+    const announcement = expiredNotice ?? incomingQuestions.map((question) => questionText(question.conflict).text).join(' ');
+    setLiveText(announcement);
+  }, [questionsKey, expiredNotice]);
+
   async function commit547(next: Calendar547, opts: CommitOpts547 = {}): Promise<boolean> {
     if (!canEditRef.current || busyRef.current || loadingRef.current) return false;
     const base = calRef.current;
@@ -185,9 +217,9 @@ export function Dates117(props: DatesProps547) {
         setToast(null);
       }
       return true;
-    } catch {
+    } catch (caught) {
       if (aliveRef.current && seq === writeSeq.current) {
-        setError('No se pudo guardar. Intenta de nuevo.');
+        setError(floristError(caught, 'No se pudo guardar. Intenta de nuevo.'));
       }
       return false;
     } finally {
@@ -354,9 +386,11 @@ export function Dates117(props: DatesProps547) {
   async function answerQuestion(id: number, choice: 'theirs' | 'mine'): Promise<void> {
     const answer = answerRef.current;
     if (!answer || !canEditRef.current || busyRef.current || loadingRef.current) return;
+    answeredQuestionIds.current.add(id);
     busyRef.current = true;
     setBusy(true);
     setError(null);
+    setExpiredNotice(null);
     const seq = ++writeSeq.current;
     try {
       await answer(id, choice);
@@ -365,10 +399,8 @@ export function Dates117(props: DatesProps547) {
       await loadCalendar();
     } catch (caught) {
       if (aliveRef.current && seq === writeSeq.current) {
-        const message = caught instanceof Error && caught.message !== '' && caught.message !== 'No autorizado'
-          ? caught.message
-          : 'No se pudo guardar. Intenta de nuevo.';
-        setError(message);
+        setError(floristError(caught, 'No se pudo guardar. Intenta de nuevo.'));
+        if (incomingQuestions.some((question) => question.id === id)) answeredQuestionIds.current.delete(id);
       }
     } finally {
       busyRef.current = false;
@@ -389,26 +421,52 @@ export function Dates117(props: DatesProps547) {
     | Extract<DeliveryQuestion['conflict'], { kind: 'dates' }>
     | Extract<DeliveryQuestion['conflict'], { kind: 'full' }>;
   const dateConflicts: { question: DeliveryQuestion; conflict: DateQuestionConflict }[] = [];
-  for (const question of props.questions ?? []) {
+  for (const question of incomingQuestions) {
     const conflict = question.conflict;
     if (conflict.kind === 'dates') dateConflicts.push({ question, conflict });
-    else if (conflict.kind === 'full' && conflict.list === 'noDeliveryDates') dateConflicts.push({ question, conflict });
+    else if (conflict.kind === 'full' && (conflict.list === 'noDeliveryDates' || conflict.list === 'annual'
+      || conflict.list === 'peaks' || conflict.list === 'promos' || conflict.list === 'dates')) {
+      dateConflicts.push({ question, conflict });
+    }
   }
   const allDateQuestions = dateConflicts.map(({ question }) => question);
   const annualQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.kind === 'dates' && conflict.field === 'dates117'
+    .filter(({ conflict }) => (conflict.kind === 'dates' && conflict.field === 'dates117'
       && (conflict.list === undefined || conflict.list === 'annual' || conflict.list === 'enabled'))
+      || (conflict.kind === 'full' && (conflict.list === 'annual' || conflict.list === 'dates')))
     .map(({ question }) => question);
   const daysQuestions = dateConflicts
     .filter(({ conflict }) => (conflict.kind === 'dates' && conflict.field === 'noDeliveryDates')
       || (conflict.kind === 'full' && conflict.list === 'noDeliveryDates'))
     .map(({ question }) => question);
   const peaksQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === 'peaks')
+    .filter(({ conflict }) => (conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === 'peaks')
+      || (conflict.kind === 'full' && conflict.list === 'peaks'))
     .map(({ question }) => question);
   const promosQuestions = dateConflicts
-    .filter(({ conflict }) => conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === 'promos')
+    .filter(({ conflict }) => (conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === 'promos')
+      || (conflict.kind === 'full' && conflict.list === 'promos'))
     .map(({ question }) => question);
+  const isRowQuestion = (question: DeliveryQuestion, list: 'annual' | 'peaks' | 'promos', id: string) => {
+    const conflict = question.conflict;
+    return conflict.kind === 'dates' && conflict.field === 'dates117' && conflict.list === list && conflict.id === id;
+  };
+  const annualRowQuestions = (id: string) => annualQuestions.filter((question) => isRowQuestion(question, 'annual', id));
+  const annualLooseQuestions = annualQuestions.filter((question) =>
+    !(calendar !== null && calendar.dates.annual.some((item) => isRowQuestion(question, 'annual', item.id))));
+  const peakRowQuestions = (id: string) => peaksQuestions.filter((question) => isRowQuestion(question, 'peaks', id));
+  const peaksLooseQuestions = peaksQuestions.filter((question) =>
+    !(calendar !== null && calendar.dates.peaks.some((item) => isRowQuestion(question, 'peaks', item.id))));
+  const promoRowQuestions = (id: string) => promosQuestions.filter((question) => isRowQuestion(question, 'promos', id));
+  const promosLooseQuestions = promosQuestions.filter((question) =>
+    !(calendar !== null && calendar.dates.promos.some((item) => isRowQuestion(question, 'promos', item.id))));
+  const isDayRowQuestion = (question: DeliveryQuestion, day: string) => {
+    const conflict = question.conflict;
+    return conflict.kind === 'dates' && conflict.field === 'noDeliveryDates' && conflict.id === day;
+  };
+  const dayRowQuestions = (day: string) => daysQuestions.filter((question) => isDayRowQuestion(question, day));
+  const daysLooseQuestions = daysQuestions.filter((question) =>
+    !(calendar !== null && calendar.closed.some((day) => isDayRowQuestion(question, day))));
   const answerOnDates = (id: number, choice: 'theirs' | 'mine') => {
     void answerQuestion(id, choice);
   };
@@ -416,6 +474,9 @@ export function Dates117(props: DatesProps547) {
   return (
     <div className="buy117 dates547" data-testid="dates-page" data-workshop-screen="Dates117">
       <style>{purchaseStyle117 + dateStyle117}</style>
+      <div className="warn datesLive547" role="status" aria-live="polite" aria-atomic="true" data-testid="dates-live">
+        {liveText}
+      </div>
       <div className="wrap">
         <div className="head">
           <button type="button" className="link back" data-testid="dates-back" onClick={back}>
@@ -438,6 +499,12 @@ export function Dates117(props: DatesProps547) {
             >
               Recargar
             </button>
+          </div>
+        ) : null}
+
+        {expiredNotice ? (
+          <div className="warn datesExpired547" data-testid="dates-expired">
+            <span>{expiredNotice}</span>
           </div>
         ) : null}
 
@@ -466,36 +533,42 @@ export function Dates117(props: DatesProps547) {
           </div>
         ) : (
           <>
-            <DatesQuestionAlerts547 questions={annualQuestions} busy={busy} answer={answerOnDates} />
             <Annual117
               base={calendar}
               today={today}
               disabled={ro}
               newId={() => newIdRef.current()}
               change={changeAnnual}
+              topQuestions={<DatesQuestionAlerts547 questions={annualLooseQuestions} busy={busy} answer={answerOnDates} />}
+              rowQuestion={(id) => (
+                <DatesQuestionAlerts547 questions={annualRowQuestions(id)} busy={busy} answer={answerOnDates} row />
+              )}
             />
 
-            <DatesQuestionAlerts547 questions={daysQuestions} busy={busy} answer={answerOnDates} />
             <section className="panel stack">
+              <DatesQuestionAlerts547 questions={daysLooseQuestions} busy={busy} answer={answerOnDates} />
               <h2>Días sin envío</h2>
               <small>
                 Al agendar a domicilio verás un aviso. La recolección sigue disponible.
               </small>
               {calendar.closed.map((d) => (
-                <div className="spread" key={d}>
-                  <span>{pretty547(d)}</span>
-                  <button
-                    type="button"
-                    className="icon"
-                    data-testid="dates-remove-closed"
-                    disabled={ro}
-                    aria-label={`Quitar día ${pretty547(d)}`}
-                    onClick={() => {
-                      void removeClosed(d);
-                    }}
-                  >
-                    ×
-                  </button>
+                <div key={d}>
+                  <div className="spread">
+                    <span>{pretty547(d)}</span>
+                    <button
+                      type="button"
+                      className="icon"
+                      data-testid="dates-remove-closed"
+                      disabled={ro}
+                      aria-label={`Quitar día ${pretty547(d)}`}
+                      onClick={() => {
+                        void removeClosed(d);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <DatesQuestionAlerts547 questions={dayRowQuestions(d)} busy={busy} answer={answerOnDates} row />
                 </div>
               ))}
               <div className="stack">
@@ -523,30 +596,33 @@ export function Dates117(props: DatesProps547) {
               </div>
             </section>
 
-            <DatesQuestionAlerts547 questions={peaksQuestions} busy={busy} answer={answerOnDates} />
             <section className="panel stack">
+              <DatesQuestionAlerts547 questions={peaksLooseQuestions} busy={busy} answer={answerOnDates} />
               <h2>Fechas fuertes</h2>
               <small>Recibirás un aviso siete días antes y durante estas fechas.</small>
               {calendar.dates.peaks.map((p) => (
-                <div className="spread" key={p.id}>
-                  <div>
-                    <span>{p.name}</span>
-                    <small>
-                      {pretty547(p.from)} – {pretty547(p.to)}
-                    </small>
+                <div key={p.id}>
+                  <div className="spread">
+                    <div>
+                      <span>{p.name}</span>
+                      <small>
+                        {pretty547(p.from)} – {pretty547(p.to)}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon"
+                      data-testid="dates-remove-peaks"
+                      disabled={ro}
+                      aria-label={`Quitar ${p.name}`}
+                      onClick={() => {
+                        void removePeak(p.id);
+                      }}
+                    >
+                      ×
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="icon"
-                    data-testid="dates-remove-peaks"
-                    disabled={ro}
-                    aria-label={`Quitar ${p.name}`}
-                    onClick={() => {
-                      void removePeak(p.id);
-                    }}
-                  >
-                    ×
-                  </button>
+                  <DatesQuestionAlerts547 questions={peakRowQuestions(p.id)} busy={busy} answer={answerOnDates} row />
                 </div>
               ))}
               <div className="stack">
@@ -598,35 +674,38 @@ export function Dates117(props: DatesProps547) {
               </div>
             </section>
 
-            <DatesQuestionAlerts547 questions={promosQuestions} busy={busy} answer={answerOnDates} />
             <section className="panel stack">
+              <DatesQuestionAlerts547 questions={promosLooseQuestions} busy={busy} answer={answerOnDates} />
               <h2>Promociones</h2>
               <small>
                 Aplica el descuento desde la cotización cuando lo decidas. No cambia la
                 búsqueda por presupuesto.
               </small>
               {calendar.dates.promos.map((p) => (
-                <div className="spread" key={p.id}>
-                  <div>
-                    <span>
-                      {p.name} · {p.pct} %
-                    </span>
-                    <small>
-                      {pretty547(p.from)} – {pretty547(p.to)}
-                    </small>
+                <div key={p.id}>
+                  <div className="spread">
+                    <div>
+                      <span>
+                        {p.name} · {p.pct} %
+                      </span>
+                      <small>
+                        {pretty547(p.from)} – {pretty547(p.to)}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon"
+                      data-testid="dates-remove-promos"
+                      disabled={ro}
+                      aria-label={`Quitar ${p.name}`}
+                      onClick={() => {
+                        void removePromo(p.id);
+                      }}
+                    >
+                      ×
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="icon"
-                    data-testid="dates-remove-promos"
-                    disabled={ro}
-                    aria-label={`Quitar ${p.name}`}
-                    onClick={() => {
-                      void removePromo(p.id);
-                    }}
-                  >
-                    ×
-                  </button>
+                  <DatesQuestionAlerts547 questions={promoRowQuestions(p.id)} busy={busy} answer={answerOnDates} row />
                 </div>
               ))}
               <div className="stack">

@@ -83,7 +83,13 @@ export type DeliveryOp =
 export type DeliveryConflict =
   | { kind: 'changed'; op: DeliveryOp; id: string; label: string; theirs: ShiftHours | Omit<DeliveryZone, 'id'>; mine: ShiftHours | Omit<DeliveryZone, 'id'> }
   | { kind: 'removed'; op: DeliveryOp; id: string; label: string }
-  | { kind: 'full'; op: DeliveryOp; list: 'shifts' | 'zones' | 'noDeliveryDates' }
+  | {
+    kind: 'full';
+    op?: DeliveryOp;
+    list: 'shifts' | 'zones' | 'noDeliveryDates' | 'annual' | 'peaks' | 'promos' | 'dates';
+    /** Days without delivery that did not fit when the list was full. */
+    dates?: string[];
+  }
   /** Calendar fields (#547): both phones changed the same date or promotion to different values. */
   | {
     kind: 'dates';

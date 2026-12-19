@@ -9,6 +9,8 @@ export const dateStyle117: string = `
 .dates547 section.panel .spread{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;min-width:0}
 .dates547 section.panel .spread > *{min-width:0}
 .dates547 .datesQuestion547{display:flex;flex-direction:column;gap:8px}
+.dates547 .datesQuestionRow547{padding:0 0 4px}
+.dates547 .datesLive547{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .dates547 .datesQuestionActions547{display:flex;flex-wrap:wrap;gap:4px 16px}
 .dates547 .datesQuestion547 .link{min-height:48px;justify-content:flex-start;font-weight:600}
 .dates547 section.panel~section.panel{border-top:1px solid #dcd6c9;padding-top:22px}

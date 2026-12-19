@@ -1,7 +1,7 @@
 import { act, createElement, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultDates547 } from '../../../shared/src/domain/dates117';
-import type { DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { DeliveryRefusedError, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import type { Calendar547 } from '../order/dateStore117';
 import { Dates117 } from './Dates117.web';
 import { dateStyle117 } from './dateStyle117';
@@ -56,6 +56,7 @@ function makeNode(nodeType: number, tagName = ''): NodeT {
 
 const fakeDoc: NodeT = {
   nodeType: 9, activeElement: null, addEventListener() {}, removeEventListener() {},
+  querySelector() { return null; },
   createElement: (tag: string) => Object.assign(makeNode(1, tag.toUpperCase()), { ownerDocument: fakeDoc }),
   createElementNS: (_ns: string, tag: string) => Object.assign(makeNode(1, tag.toUpperCase()), { ownerDocument: fakeDoc }),
   createTextNode: (text = '') => Object.assign(makeNode(3), { ownerDocument: fakeDoc, nodeValue: String(text) }),
@@ -120,8 +121,17 @@ const question: DeliveryQuestion = {
   fields: { dates117: '{}' },
 };
 
-async function mountDates(answer = vi.fn(async () => undefined), questions: DeliveryQuestion[] = [question]) {
-  const load = vi.fn(async () => calendar);
+async function mountDates(
+  answer = vi.fn(async () => undefined),
+  questions: DeliveryQuestion[] = [question],
+  options: {
+    calendar?: Calendar547;
+    save?: (base: Calendar547, next: Calendar547) => Promise<Calendar547>;
+  } = {},
+) {
+  const loaded = options.calendar ?? calendar;
+  const load = vi.fn(async () => loaded);
+  const save = options.save ?? (async (_base: Calendar547, next: Calendar547) => next);
   container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
   root = createRoot(container);
   await act(async () => {
@@ -129,7 +139,7 @@ async function mountDates(answer = vi.fn(async () => undefined), questions: Deli
       today: '2026-12-18',
       canEdit: true,
       load,
-      save: async (_base: Calendar547, next: Calendar547) => next,
+      save,
       back() {},
       newId: () => 'nuevo-ficticio',
       alertsOnly: false,
@@ -139,7 +149,7 @@ async function mountDates(answer = vi.fn(async () => undefined), questions: Deli
     }));
   });
   await settle();
-  return { answer, load };
+  return { answer, load, save };
 }
 
 function buttons(): NodeT[] {
@@ -196,9 +206,74 @@ describe('Dates117: preguntas de los dos teléfonos', () => {
     const ok = buttons().find((node) => node.textContent.trim() === 'Entendido');
     expect(ok).toBeTruthy();
     expect(buttons().some((node) => node.textContent.trim() === 'Usar la mía')).toBe(false);
+    // The question lives inside its own section, above the heading and content it belongs to.
+    let daysSection: NodeT | null = null;
+    walk(container, (node) => {
+      if (node.nodeType === 1 && node.tagName === 'SECTION' && String(node.textContent).includes('Días sin envío')) daysSection = node;
+    });
+    expect(daysSection).toBeTruthy();
+    const sectionText = String((daysSection as unknown as NodeT).textContent);
+    expect(sectionText.indexOf('En el otro teléfono llenaron la lista de fechas sin envío y tu cambio no cupo.'))
+      .toBeLessThan(sectionText.indexOf('Días sin envío'));
     await act(async () => { await reactProps(ok!)!.onClick({ preventDefault() {}, stopPropagation() {} }); });
     await settle();
     expect(answer).toHaveBeenCalledWith(778, 'theirs');
+  });
+
+  it('muestra el rechazo del tope de 30 fechas con su texto y no un error crudo', async () => {
+    const withClosed: Calendar547 = { ...calendar, closed: ['2026-12-24'] };
+    const save = vi.fn(async () => {
+      throw new DeliveryRefusedError('Tienes 30 fechas propias; quita una para recuperar esta.');
+    });
+    await mountDates(vi.fn(async () => undefined), [], { calendar: withClosed, save });
+    const remove = buttons().find((node) => node.getAttribute('data-testid') === 'dates-remove-closed');
+    expect(remove).toBeTruthy();
+    await act(async () => { await reactProps(remove!)!.onClick({ preventDefault() {}, stopPropagation() {} }); });
+    await settle();
+    const text = container.textContent as string;
+    expect(text).toContain('Tienes 30 fechas propias; quita una para recuperar esta.');
+    expect(text).not.toContain('No se pudo guardar. Intenta de nuevo.');
+  });
+
+  it('en un fallo sin texto para la florista no muestra el mensaje crudo', async () => {
+    const withClosed: Calendar547 = { ...calendar, closed: ['2026-12-24'] };
+    const save = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await mountDates(vi.fn(async () => undefined), [], { calendar: withClosed, save });
+    const remove = buttons().find((node) => node.getAttribute('data-testid') === 'dates-remove-closed');
+    await act(async () => { await reactProps(remove!)!.onClick({ preventDefault() {}, stopPropagation() {} }); });
+    await settle();
+    const text = container.textContent as string;
+    expect(text).toContain('No se pudo guardar. Intenta de nuevo.');
+    expect(text).not.toContain('Failed to fetch');
+  });
+
+  it('avisa cuando una pregunta caduca en vez de perderla sin decir nada', async () => {
+    await mountDates(vi.fn(async () => undefined), [question]);
+    expect(container.textContent).toContain('En el otro teléfono cambió Promo P.');
+    await act(async () => {
+      root?.render(createElement(Dates117, {
+        today: '2026-12-18',
+        canEdit: true,
+        load: vi.fn(async () => calendar),
+        save: async (_base: Calendar547, next: Calendar547) => next,
+        back() {},
+        newId: () => 'nuevo-ficticio',
+        alertsOnly: false,
+        openDates() {},
+        questions: [],
+        answer: vi.fn(async () => undefined),
+      }));
+    });
+    await settle();
+    const text = container.textContent as string;
+    expect(text).toContain('Esta pregunta ya no aplica: la lista cambió.');
+    let expired: NodeT | null = null;
+    walk(container, (node) => {
+      if (node.nodeType === 1 && node.getAttribute('data-testid') === 'dates-expired') expired = node;
+    });
+    expect(expired).toBeTruthy();
   });
 
   it('conecta answerDeliveryQuestion: «Usar la mía» y «Conservar la otra» llaman con el id y la respuesta', async () => {

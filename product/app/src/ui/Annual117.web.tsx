@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { annualList547, lead547, parseAnnual547, pretty547 } from '../order/dateRules117';
 import type { Calendar547 } from '../order/dateStore117';
 
@@ -33,8 +33,10 @@ export function Annual117(props: {
   disabled: boolean;
   newId: () => string;
   change: (next: Calendar547, removed?: string) => Promise<boolean>;
+  topQuestions?: ReactNode;
+  rowQuestion?: (id: string) => ReactNode;
 }) {
-  const { base, today, disabled, change } = props;
+  const { base, today, disabled, change, topQuestions, rowQuestion } = props;
   const dates = base.dates;
 
   const [draft, setDraft] = useState<AnnualDraft547>(emptyDraft547);
@@ -279,6 +281,7 @@ export function Annual117(props: {
         </summary>
 
         <div className="annualBody">
+          {topQuestions}
           <div className="spread">
             <span>Avisarme en el taller</span>
             <label className="toggle">
@@ -299,36 +302,39 @@ export function Annual117(props: {
           <small>Toca una fecha para elegir con cuántos días de anticipación te avisamos cada año.</small>
 
           {list.map((item) => (
-            <div className="annualRow" key={item.id}>
-              <button
-                type="button"
-                className="editDate"
-                disabled={disabled || busy}
-                onClick={(event) => openEdit(item.id, event.currentTarget)}
-              >
-                <span>
-                  {item.name}
-                  <small>
-                    {pretty547(item.next)}
-                    {item.on ? ` · ${lead547(item.lead)}` : ' · Sin aviso'}
-                  </small>
-                </span>
-              </button>
+            <div key={item.id}>
+              <div className="annualRow">
+                <button
+                  type="button"
+                  className="editDate"
+                  disabled={disabled || busy}
+                  onClick={(event) => openEdit(item.id, event.currentTarget)}
+                >
+                  <span>
+                    {item.name}
+                    <small>
+                      {pretty547(item.next)}
+                      {item.on ? ` · ${lead547(item.lead)}` : ' · Sin aviso'}
+                    </small>
+                  </span>
+                </button>
 
-              {dates.enabled ? (
-                <label className="toggle">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    aria-label={`Aviso de ${item.name}`}
-                    checked={item.on}
-                    disabled={disabled || busy}
-                    onChange={(event) => {
-                      void updateAnnualOn(item.id, event.target.checked);
-                    }}
-                  />
-                </label>
-              ) : null}
+                {dates.enabled ? (
+                  <label className="toggle">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label={`Aviso de ${item.name}`}
+                      checked={item.on}
+                      disabled={disabled || busy}
+                      onChange={(event) => {
+                        void updateAnnualOn(item.id, event.target.checked);
+                      }}
+                    />
+                  </label>
+                ) : null}
+              </div>
+              {rowQuestion?.(item.id)}
             </div>
           ))}
 

@@ -403,7 +403,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               openDates={() => openTools('dates')}
               questions={api.deliveryQuestions.filter(question =>
                 question.conflict.kind === 'dates'
-                || (question.conflict.kind === 'full' && question.conflict.list === 'noDeliveryDates'))}
+                || (question.conflict.kind === 'full' && (question.conflict.list === 'noDeliveryDates'
+                  || question.conflict.list === 'annual' || question.conflict.list === 'peaks'
+                  || question.conflict.list === 'promos' || question.conflict.list === 'dates')))}
               answer={async (id, choice) => {
                 const result = await datesWrite(async (deps, live) => {
                   if (!live()) return null;

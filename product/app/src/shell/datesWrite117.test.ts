@@ -5,6 +5,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { UnlinkedTransport } from '../sync/http-transport';
 import type { CatalogDeps } from '../catalog/repository';
 import { loadDates547, saveDates547, type Calendar547 } from '../order/dateStore117';
+import { DeliveryRefusedError } from '../../../shared/src/protocol/delivery-sync';
 import { datesChange117, type DatesGuard117, type DatesSession117 } from './datesWrite117';
 
 function makeDeps(): CatalogDeps {
@@ -152,5 +153,23 @@ describe('datesWrite117: sesión estable de Dates117', () => {
     }
 
     expect(writes).toEqual(['write']);
+  });
+
+  it('deja pasar el rechazo con su texto mientras la sesión sigue viva', async () => {
+    const deps = makeDeps();
+    const start = sessionOf(deps, 'scope-1');
+    const guard: DatesGuard117 = {
+      start,
+      current: () => start,
+      allowed: allow,
+      canEdit: () => true,
+    };
+    const api = {
+      change: async () => {
+        throw new DeliveryRefusedError('Tienes 30 fechas propias; quita una para recuperar esta.');
+      },
+    };
+    await expect(datesChange117(api as never, guard, async () => true))
+      .rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
   });
 });

@@ -136,7 +136,13 @@ describe('textos de días y horas de envío (P-11)', () => {
     expect(questionText({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-p', label: 'Promo P', theirs: null, mine: promo }))
       .toEqual({ text: 'En el otro teléfono se quitó Promo P.', theirs: 'Quitarla también', mine: 'Conservarla' });
     expect(questionText({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-p', label: 'Promo P', theirs: promo, mine: null }))
-      .toEqual({ text: 'En el otro teléfono cambió Promo P. Tú la quitaste.', theirs: 'Conservarla', mine: 'Quitarla también' });
+      .toEqual({ text: 'En el otro teléfono cambió Promo P. Tú la quitaste.', theirs: 'Conservarla', mine: 'Dejarla quitada' });
+    expect(questionText({ kind: 'dates', field: 'noDeliveryDates', id: 'noDeliveryDates', label: 'Días sin envío', theirs: null, mine: JSON.stringify(['2026-12-24']) }))
+      .toEqual({ text: 'En el otro teléfono se quitaron los días sin envío.', theirs: 'Quitarlos también', mine: 'Conservarlos' });
+    expect(questionText({ kind: 'dates', field: 'noDeliveryDates', id: 'noDeliveryDates', label: 'Días sin envío', theirs: JSON.stringify(['2026-12-24']), mine: null }))
+      .toEqual({ text: 'En el otro teléfono cambiaron los días sin envío. Tú los quitaste.', theirs: 'Conservarlos', mine: 'Dejarlos quitados' });
+    expect(questionText({ kind: 'full', list: 'noDeliveryDates', dates: ['2026-12-24', '2026-12-25'] }))
+      .toEqual({ text: 'No cupieron: 24 dic y 25 dic. Quita días pasados para agregarlos.', theirs: 'Entendido', mine: '' });
   });
 });
 
