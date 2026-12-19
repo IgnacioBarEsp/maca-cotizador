@@ -47,6 +47,7 @@ export const FLOWS: FlowRegistry = {
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
     Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
     Dates117: { file: 'src/ui/Dates117.web.tsx', name: 'Fechas y promociones' },
+    MyPage117: { file: 'src/ui/MyPage117.web.tsx', name: 'Mi página' },
   },
   flows: [
     {
@@ -407,6 +408,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'El filtro y los faltantes marcados mientras la pantalla está abierta; el total registrado se conserva',
       exit: '‹ Atrás; se puede deshacer el total registrado',
       endState: 'La florista ve los faltantes y el desglose, y dejó registrado el total de la compra con su deducción',
+    },
+    {
+      id: 'F-21', name: 'Mi página del taller', tab: 'ajustes',
+      trigger: 'Más › «Mi página»; también «Ver en Mi página» en la ficha del ramo',
+      steps: [
+        { screen: 'MyPage117', action: '«Vista previa» en Mi página', result: 'La página pública en otra pestaña; controles de «Precios «Desde»» y las cinco filas con su miniatura', place: 'pantalla' },
+        { screen: 'MyPage117', action: '«Ocultar ramo» o «Mostrar ramo» y editar «Nombre público», «Descripción pública» o el campo de una sección con «Guardar cambios»', result: 'Lo oculto se conserva y los campos se guardan; el precio muestra su estado de page-prices117', place: 'dato' },
+        { screen: 'MyPage117', action: '«Elegir protagonista», «Subir modelo 3D», «Elegir imagen», «Agregar reseña», «Escribir en el blog» o «Agregar de redes»', result: 'La vitrina, las fotos, las reseñas y las publicaciones guardadas en Mi página', place: 'dato' },
+        { screen: 'MyPage117', action: 'Ver la vista previa local en el iframe sandbox mientras se edita', result: 'Los cambios en la vista previa local antes de guardar', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 7, source: 'codigo' },
+      remember: 'Lo guardado en Mi página y la revisión leída; las listas se reaplican sobre la revisión que ganó',
+      exit: '«Volver» regresa del editor a la sección y de la sección al inicio; ante un choque del mismo dato se muestran ambos y se elige «Conservar la otra» o «Usar la mía»',
+      endState: 'Ramos, vitrina, fotos de Nosotras, reseñas y publicaciones guardados para la página pública',
     }
   ],
   guarded: [
@@ -455,6 +470,9 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar foto …', file: 'src/ui/QuotePhotos.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar»; el mismo «Deshacer»', issue: 92 },
     { label: 'Borrar búsqueda', file: 'src/ui/Agenda117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'La × del buscador solo vacía la búsqueda; no se guarda nada' },
     { label: 'Quitar fecha', file: 'src/ui/Agenda117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita el filtro de fecha de la vista; no se guarda nada' },
+    { label: 'Quitar foto', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la foto del borrador de Mi página; no se guarda hasta «Guardar cambios»' },
+    { label: 'Quitar reseña', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la reseña quitada en Mi página' },
+    { label: 'Quitar publicación', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la publicación quitada en Mi página' },
     { label: 'Anular pago', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación con «Confirmar anulación» y «Volver» la cierra sin anular' },
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },

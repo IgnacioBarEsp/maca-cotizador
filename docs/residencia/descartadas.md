@@ -220,7 +220,10 @@ Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos 
 
 ### #565 · Mi página del taller
 
-«Probar publicación», «Restablecer página» y «Restablecer apartado» eran de la demo y no se programan. La página pública se actualiza al guardar, por una ruta de solo lectura con caché de 5 minutos, así que la nota «Solo tú ves los cambios en este navegador.» se cambia por «Los cambios se ven en tu página en unos minutos.». La regla «sin precios» de la landing pasa a ser el valor inicial: los precios empiezan apagados hasta que la florista pulse «Mostrar precios». «Subir modelo 3D» enlaza un modelo ya preparado en la PC por la vía v2 de la landing y no sube ni genera archivos. El diseño, el orden, los títulos, las políticas, los contactos y las luces de la landing siguen fuera de Mi página.
+- «Probar publicación» no se programa: la publicación es real por la ruta pública de solo lectura del Worker, con caché de 5 minutos; al guardar, los cambios se ven en la página pública en minutos.
+- «Restablecer página» y «Restablecer apartado» no se programan: restablecer va con #555 o la Papelera, no con la demo.
+- La nota del inicio de v1.17 «Solo tú ves los cambios en este navegador.» no se replica; se cambia por «Los cambios se ven en tu página en unos minutos.», porque los cambios se publican en la página pública.
+- La regla «sin precios» de la landing pasa a ser el valor inicial: los precios empiezan apagados hasta que la florista pulse «Mostrar precios». «Subir modelo 3D» enlaza un modelo ya preparado en la PC por la vía v2 de la landing y no sube ni genera archivos. El diseño, el orden, los títulos, las políticas, los contactos y las luces de la landing siguen fuera de Mi página.
 
 ## Decisión posterior
 

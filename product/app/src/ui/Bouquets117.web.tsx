@@ -52,7 +52,7 @@ type Detail117 = { id: string; sizeId: string | null };
 type Notice117 = { id: string; text: string; expected: boolean };
 type Edit117 = { base: ModelRecord; sizeId: string | null };
 
-export function Bouquets117({ port, back, quote, pending, stock, initialId }: BouquetsProps117) {
+export function Bouquets117({ port, back, quote, pending, stock, initialId, pageEdit }: BouquetsProps117) {
   const { width } = useWindowDimensions();
   const [detail, setDetail] = useState<Detail117 | null>(() => (initialId ? { id: initialId, sizeId: null } : null));
   const [edit, setEdit] = useState<Edit117 | null>(null);
@@ -252,15 +252,28 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
               </>
             ) : null}
             {port.canEdit ? (
-              <button
-                type='button'
-                className='btn'
-                data-testid='bouquet-edit'
-                onClick={() => setEdit({ base: model, sizeId: chosenId })}
-                style={touch}
-              >
-                Editar ramo
-              </button>
+              <div className='links'>
+                <button
+                  type='button'
+                  className='btn'
+                  data-testid='bouquet-edit'
+                  onClick={() => setEdit({ base: model, sizeId: chosenId })}
+                  style={touch}
+                >
+                  Editar ramo
+                </button>
+                {pageEdit ? (
+                  <button
+                    type='button'
+                    className='link'
+                    data-testid='bouquet-page-edit'
+                    onClick={() => pageEdit(model.id)}
+                    style={touch}
+                  >
+                    Ver en Mi página
+                  </button>
+                ) : null}
+              </div>
             ) : null}
             <div className='bouquetSplit'>
               <div className='beThumb'>

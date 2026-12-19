@@ -14,6 +14,8 @@ import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
+import { MyPage117 } from '../ui/MyPage117';
+import { loadPage117, savePage117 } from '../page/pageStore117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
 import { datesChange117 } from './datesWrite117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
@@ -67,7 +69,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'dates' | 'alerts' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'dates' | 'alerts' | 'manage'; pageEditId?: string | null }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -201,12 +203,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'dates' | 'alerts'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'dates' | 'alerts' | 'manage', pageEditId: string | null = null): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
-    setTools({ session, workshop, page });
+    setTools({ session, workshop, page, ...(pageEditId !== null ? { pageEditId } : {}) });
     setListOnOpen(false);
   };
 
@@ -371,6 +373,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'supply') openTools('purchases');
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
+                else if (target === 'manage') openTools('manage');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
                 else if (target === 'quotes') {
@@ -426,6 +429,28 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               stock={() => openTools('stock')}
               openOrder={id => openAgenda(id)}
             />
+          ) : tools.page === 'manage' ? (
+            <MyPage117
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.pageEditId ?? ''}`}
+              today={localDate(new Date())}
+              now={() => new Date().toISOString()}
+              canEdit={canEdit}
+              load={() => loadPage117(port.deps, isCurrent)}
+              save={async (base, change) => {
+                const saved = await datesWrite((deps, live) => savePage117(deps, live, base, change));
+                if (saved === null) throw new Error('No autorizado');
+                return saved;
+              }}
+              back={() => openTools('more')}
+              preview={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
+                  window.open('/', '_blank', 'noopener,noreferrer');
+                }
+              }}
+              editId={tools.pageEditId ?? null}
+              newId={Crypto.randomUUID}
+              photos={photos}
+            />
           ) : tools.page === 'catalog' ? (
             <Bouquets117
               port={bouquetPort}
@@ -433,6 +458,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               quote={model => { setStartRecipe(model); home(); }}
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
+              pageEdit={id => openTools('manage', id)}
             />
           ) : (
             <Materials117

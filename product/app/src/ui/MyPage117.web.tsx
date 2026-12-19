@@ -1,0 +1,1627 @@
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  NOSOTRAS_SLOTS_117,
+  glbPathOf117,
+  isPageImageKey117,
+  isSocialUrl117,
+  nosotrasRowLabel117,
+  visibleCount117,
+  visibleCountLabel117,
+  type NosotrasSlot117,
+  type PagePost117,
+  type PagePostKind117,
+  type PagePriceMode117,
+  type PageReview117,
+} from '../../../shared/src/domain/page117';
+import {
+  choosePrices117,
+  hidePrices117,
+  priceButtons117,
+  priceNeedsReview117,
+  priceStatus117,
+  publishesPrice117,
+  showAllPrices117,
+  type PriceAction117,
+} from '../../../shared/src/domain/page-prices117';
+import { resolveShowcase117, showcaseRowLabel117 } from '../../../shared/src/domain/public-page117';
+import { formatMoney } from '../catalog/format';
+import { MY_PAGE_COPY_117 } from '../page/myPageCopy117';
+import { pageSaveError117, priceRows117 } from '../page/pageStore117';
+import {
+  PAGE_STALE_117,
+  PageConflictError117,
+  type MyPageProps117,
+  type PageBouquet117,
+  type PageChange117,
+  type PageQuestion117,
+  type PageSource117,
+} from '../page/myPageTypes117';
+import { purchaseStyle117 } from './purchaseStyle117';
+import { myPageStyle117 } from './myPageStyle117';
+
+type View117 = 'home' | 'ramos' | 'vitrina' | 'fotos' | 'resenas' | 'redes';
+type DraftRamo117 = { kind: 'ramos'; id: string; name: string; description: string; visible: boolean; photoKey: string | null };
+type DraftFoto117 = { kind: 'fotos'; slot: NosotrasSlot117; key: string | null };
+type DraftResena117 = { kind: 'resenas'; id: string; key: string; alt: string; visible: boolean; isNew: boolean };
+type DraftPost117 = {
+  kind: 'redes';
+  id: string;
+  postKind: PagePostKind117;
+  title: string;
+  text: string;
+  url: string;
+  photoKey: string | null;
+  date: string;
+  visible: boolean;
+  isNew: boolean;
+};
+type Draft117 = DraftRamo117 | DraftFoto117 | DraftResena117 | DraftPost117;
+type ConflictState117 = { change: PageChange117; question: PageQuestion117 };
+type Toast117 = { text: string; undo?: () => void };
+
+const SLOT_LABEL117: Record<NosotrasSlot117, string> = {
+  'retrato-1': 'Retrato 1',
+  'retrato-2': 'Retrato 2',
+  'las-dos': 'Las dos',
+  'taller-1': 'Taller 1',
+  'taller-2': 'Taller 2',
+  'taller-3': 'Taller 3',
+  'taller-4': 'Taller 4',
+};
+
+const SECTION_TITLE117: Record<Exclude<View117, 'home'>, string> = {
+  ramos: 'Ramos y precios',
+  vitrina: 'Vitrina 3D',
+  fotos: 'Fotos de Nosotras',
+  resenas: 'Reseñas',
+  redes: 'Blog y redes',
+};
+
+function formatDay117(day: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return day;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function escapeHtml117(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function postSource117(post: PagePost117): string {
+  if (post.kind === 'blog') return 'Blog del taller';
+  try {
+    const host = new URL(post.url ?? '').hostname;
+    if (host === 'www.instagram.com') return 'Instagram';
+    if (host === 'www.facebook.com') return 'Facebook';
+  } catch {
+    // Invalid links never reach a saved post; keep a neutral label while editing.
+  }
+  return 'Redes';
+}
+
+function defaultNewId117(): string {
+  const raw = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return raw.slice(0, 64);
+}
+
+function ramoDraft117(b: PageBouquet117): DraftRamo117 {
+  return { kind: 'ramos', id: b.id, name: b.name, description: b.description, visible: b.page.visible, photoKey: b.photoKey };
+}
+
+function reviewDraft117(review: PageReview117, isNew: boolean): DraftResena117 {
+  return { kind: 'resenas', id: review.id, key: review.key, alt: review.alt, visible: review.visible, isNew };
+}
+
+function postDraft117(post: PagePost117, isNew: boolean): DraftPost117 {
+  return {
+    kind: 'redes',
+    id: post.id,
+    postKind: post.kind,
+    title: post.title,
+    text: post.text ?? '',
+    url: post.url ?? '',
+    photoKey: post.photoKey ?? null,
+    date: post.date,
+    visible: post.visible,
+    isNew,
+  };
+}
+
+function previewHtml117(
+  source: PageSource117,
+  draft: Draft117 | null,
+  photoUrls: ReadonlyMap<string, string>,
+): string {
+  const rows = priceRows117(source);
+  const anyVisibleUnreviewed = source.bouquets.some((b) => b.page.visible && b.costUnreviewed);
+  const photos = (key: string | null | undefined, alt: string): string => {
+    if (!key) return '';
+    const uri = photoUrls.get(key);
+    return uri ? `<img src="${escapeHtml117(uri)}" alt="${escapeHtml117(alt)}">` : '';
+  };
+  const ramos = source.bouquets
+    .map((b) => {
+      const visible = draft?.kind === 'ramos' && draft.id === b.id ? draft.visible : b.page.visible;
+      if (!visible) return '';
+      const name = draft?.kind === 'ramos' && draft.id === b.id ? draft.name : b.name;
+      const description = draft?.kind === 'ramos' && draft.id === b.id ? draft.description : b.description;
+      const price = b.page.price;
+      const published =
+        price &&
+        publishesPrice117(
+          source.page.prices,
+          { visible: true, costUnreviewed: b.costUnreviewed, price },
+          anyVisibleUnreviewed,
+        );
+      const from = published
+        ? `<strong class="price">Desde ${escapeHtml117(formatMoney(Math.min(...Object.values(price.sizes))))} MXN</strong><small>Envío aparte</small>`
+        : '';
+      return `<article class="card">${photos(draft?.kind === 'ramos' && draft.id === b.id ? draft.photoKey : b.photoKey, name)}<h2>${escapeHtml117(name)}</h2><p>${escapeHtml117(description)}</p>${from}</article>`;
+    })
+    .join('');
+
+  const nosotras = NOSOTRAS_SLOTS_117.map((slot) => {
+    const key = draft?.kind === 'fotos' && draft.slot === slot ? draft.key : source.page.nosotras?.[slot];
+    return `<figure>${photos(key, SLOT_LABEL117[slot])}<figcaption>${escapeHtml117(SLOT_LABEL117[slot])}</figcaption></figure>`;
+  }).join('');
+
+  let reviews = (source.page.reviews ?? []).map((review) => ({ ...review }));
+  if (draft?.kind === 'resenas') {
+    const found = reviews.findIndex((review) => review.id === draft.id);
+    const next: PageReview117 = { id: draft.id, key: draft.key, alt: draft.alt, visible: draft.visible };
+    if (found >= 0) reviews[found] = next;
+    else reviews = [next, ...reviews];
+  }
+  const reviewsHtml = reviews
+    .filter((review) => review.visible && isPageImageKey117(review.key))
+    .map((review) => `<figure>${photos(review.key, review.alt)}<figcaption>${escapeHtml117(review.alt)}</figcaption></figure>`)
+    .join('');
+
+  let posts = source.posts.map((post) => ({ ...post }));
+  if (draft?.kind === 'redes') {
+    const found = posts.findIndex((post) => post.id === draft.id);
+    const next: PagePost117 = {
+      id: draft.id,
+      kind: draft.postKind,
+      title: draft.title,
+      ...(draft.text.trim() ? { text: draft.text.trim() } : {}),
+      date: draft.date,
+      ...(draft.photoKey ? { photoKey: draft.photoKey } : {}),
+      ...(draft.postKind === 'red' && draft.url.trim() ? { url: draft.url.trim() } : {}),
+      visible: draft.visible,
+    };
+    if (found >= 0) posts[found] = next;
+    else posts = [next, ...posts];
+  }
+  const postsHtml = posts
+    .filter((post) => post.visible && post.title.trim())
+    .map((post) => `<article class="card">${photos(post.photoKey, post.title)}<small>${escapeHtml117(postSource117(post))} · ${escapeHtml117(formatDay117(post.date))}</small><h2>${escapeHtml117(post.title)}</h2><p>${escapeHtml117(post.text ?? '')}</p></article>`)
+    .join('');
+
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>MACA · Vista previa local</title><style>
+body{margin:0;padding:20px;background:#fffcf6;color:#183551;font:16px/1.5 system-ui,sans-serif}
+header{padding-bottom:12px;border-bottom:1px solid #dcd6c9;margin-bottom:18px}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.2}
+h1{font-size:2rem;margin:0} h2{margin:6px 0;font-size:1.35rem}
+section{margin:22px 0} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+.card{border-top:1px solid #e3e2dc;padding-top:10px} img{max-width:100%;height:auto;border-radius:8px}
+figure{margin:0} small,p{color:#516173} .price{display:block;color:#183551;font-family:Georgia,serif;font-size:1.1rem}
+</style></head><body><header><h1>Mi página</h1></header>
+<section><h2>Ramos y precios</h2><div class="grid">${ramos || '<p>Pronto tendremos ramos para mostrar.</p>'}</div></section>
+<section><h2>Fotos de Nosotras</h2><div class="grid">${nosotras}</div></section>
+<section><h2>Reseñas</h2><div class="grid">${reviewsHtml || '<p>Pronto compartiremos más reseñas.</p>'}</div></section>
+<section><h2>Blog y redes</h2><div class="grid">${postsHtml || '<p>Aún no hay publicaciones aquí.</p>'}</div></section>
+</body></html>`;
+}
+
+export function MyPage117(props: MyPageProps117) {
+  const { canEdit, back } = props;
+  const today = props.today ?? new Date().toISOString().slice(0, 10);
+  const newId = props.newId ?? defaultNewId117;
+  const photos = props.photos;
+
+  const loadRef = useRef(props.load);
+  loadRef.current = props.load;
+  const saveRef = useRef(props.save);
+  saveRef.current = props.save;
+  const canEditRef = useRef(canEdit);
+  canEditRef.current = canEdit;
+  const previewRef = useRef(props.preview);
+  previewRef.current = props.preview;
+  const pendingEditRef = useRef<string | null>(props.editId ?? null);
+
+  const aliveRef = useRef(true);
+  const busyRef = useRef(false);
+  const loadingRef = useRef(false);
+  const loadSeq = useRef(0);
+
+  const [source, setSource] = useState<PageSource117 | null>(null);
+  const sourceRef = useRef<PageSource117 | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<ConflictState117 | null>(null);
+  const [toast, setToast] = useState<Toast117 | null>(null);
+  const toastRef = useRef<Toast117 | null>(null);
+  toastRef.current = toast;
+
+  const [view, setView] = useState<View117>('home');
+  const [draft, setDraft] = useState<Draft117 | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [group, setGroup] = useState<0 | 1 | 2>(0);
+  const [showChooser, setShowChooser] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [glbModelId, setGlbModelId] = useState<string | null>(null);
+  const [glbSlug, setGlbSlug] = useState('');
+  const [photoUrls, setPhotoUrls] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const loadedPhotos = useRef(new Set<string>());
+  const [glbMessage, setGlbMessage] = useState<string | null>(null);
+
+  const applyNext = (next: PageSource117): void => {
+    sourceRef.current = next;
+    setSource(next);
+  };
+
+  async function loadScreen(): Promise<void> {
+    if (busyRef.current) return;
+    const seq = ++loadSeq.current;
+    loadingRef.current = true;
+    setLoading(true);
+    setLoadError(null);
+    setError(null);
+    setConflict(null);
+    setDraftError(null);
+    try {
+      const next = await loadRef.current();
+      if (!aliveRef.current || seq !== loadSeq.current) return;
+      applyNext(next);
+      setToast(null);
+      const pendingEdit = pendingEditRef.current;
+      if (pendingEdit) {
+        pendingEditRef.current = null;
+        const target = next.bouquets.find((b) => b.id === pendingEdit);
+        if (target) {
+          setView('ramos');
+          setDraft(ramoDraft117(target));
+        }
+      }
+    } catch {
+      if (!aliveRef.current || seq !== loadSeq.current) return;
+      setLoadError('No se pudo abrir Mi página.');
+    } finally {
+      if (seq === loadSeq.current) {
+        loadingRef.current = false;
+        if (aliveRef.current) setLoading(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    aliveRef.current = true;
+    pendingEditRef.current = props.editId ?? null;
+    void loadScreen();
+    return () => {
+      aliveRef.current = false;
+      loadSeq.current += 1;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => {
+      setToast((current) => (current === toast ? null : current));
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const photoKeys = (() => {
+    if (!source) return [] as string[];
+    const keys = new Set<string>();
+    for (const b of source.bouquets) if (b.photoKey) keys.add(b.photoKey);
+    for (const key of Object.values(source.page.nosotras ?? {})) if (key) keys.add(key);
+    for (const review of source.page.reviews ?? []) keys.add(review.key);
+    for (const post of source.posts) if (post.photoKey) keys.add(post.photoKey);
+    if (draft?.kind === 'ramos' && draft.photoKey) keys.add(draft.photoKey);
+    if (draft?.kind === 'fotos' && draft.key) keys.add(draft.key);
+    if (draft?.kind === 'resenas' && draft.key) keys.add(draft.key);
+    if (draft?.kind === 'redes' && draft.photoKey) keys.add(draft.photoKey);
+    for (const key of keys) if (!isPageImageKey117(key)) keys.delete(key);
+    return [...keys].sort();
+  })();
+  const photoSignature = photoKeys.join('|');
+  useEffect(() => {
+    if (!photos) return;
+    let cancelled = false;
+    const pending = photoKeys.filter((key) => !loadedPhotos.current.has(key));
+    if (pending.length === 0) return;
+    for (const key of pending) {
+      loadedPhotos.current.add(key);
+      void photos.preview(key).then((url) => {
+        if (cancelled || typeof url !== 'string' || url.length === 0) return;
+        setPhotoUrls((prev) => {
+          const next = new Map(prev);
+          next.set(key, url);
+          return next;
+        });
+      }).catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photos, photoSignature]);
+
+  const nowIso = (): string => (props.now ? props.now() : new Date().toISOString());
+
+  async function commit(change: PageChange117): Promise<boolean> {
+    if (!canEditRef.current || busyRef.current || loadingRef.current) return false;
+    const base = sourceRef.current;
+    if (!base) return false;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    setConflict(null);
+    setDraftError(null);
+    try {
+      const next = await saveRef.current(base, change);
+      if (!aliveRef.current) return false;
+      applyNext(next);
+      return true;
+    } catch (caught) {
+      if (!aliveRef.current) return false;
+      if (caught instanceof PageConflictError117) {
+        setConflict({ change, question: caught.question });
+        return false;
+      }
+      setError(pageSaveError117(caught));
+      return false;
+    } finally {
+      busyRef.current = false;
+      if (aliveRef.current) setBusy(false);
+    }
+  }
+
+  async function keepTheirs(): Promise<void> {
+    if (busyRef.current || !canEditRef.current) return;
+    setConflict(null);
+    setError(null);
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const next = await loadRef.current();
+      if (!aliveRef.current) return;
+      applyNext(next);
+    } catch {
+      if (aliveRef.current) setError(PAGE_STALE_117);
+    } finally {
+      busyRef.current = false;
+      if (aliveRef.current) setBusy(false);
+    }
+  }
+
+  async function useMine(): Promise<void> {
+    const current = conflict;
+    if (!current || busyRef.current || !canEditRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const latest = await loadRef.current();
+      if (!aliveRef.current) return;
+      sourceRef.current = latest;
+      setSource(latest);
+      const saved = await saveRef.current(latest, current.change);
+      if (!aliveRef.current) return;
+      applyNext(saved);
+      setConflict(null);
+    } catch (caught) {
+      if (!aliveRef.current) return;
+      if (caught instanceof PageConflictError117) {
+        setConflict({ change: current.change, question: caught.question });
+      } else {
+        setError(pageSaveError117(caught));
+      }
+    } finally {
+      busyRef.current = false;
+      if (aliveRef.current) setBusy(false);
+    }
+  }
+
+  const preparedPhotos = (keys: string[]): ReadonlyMap<string, string> | undefined => {
+    if (!photos) return undefined;
+    const prepared = photos.prepare(keys.filter((key) => isPageImageKey117(key)));
+    return prepared.size > 0 ? prepared : undefined;
+  };
+
+  async function pickPhotoKey(): Promise<string | null> {
+    if (!photos) {
+      setError('No se pudo abrir la foto.');
+      return null;
+    }
+    try {
+      const result = await photos.pick();
+      if ('cancelled' in result) return null;
+      if ('problem' in result) {
+        setError(result.problem);
+        return null;
+      }
+      if ('image' in result) {
+        const key = photos.stage(result.image);
+        loadedPhotos.current.delete(key);
+        return key;
+      }
+    } catch {
+      setError('No se pudo cargar la foto.');
+    }
+    return null;
+  }
+
+  const src = source;
+  if (!src) {
+    return (
+      <div className="buy117 mpOwner" data-testid="mypage-page" data-workshop-screen="MyPage117" aria-busy={busy || loading}>
+        <style>{purchaseStyle117 + myPageStyle117}</style>
+        <div className="wrap">
+          <header className="head">
+            <button type="button" className="link back" onClick={back}>Volver</button>
+            <h1>Mi página</h1>
+          </header>
+          {loadError ? (
+            <div className="warn" role="alert">
+              <span>{loadError}</span>{' '}
+              <button type="button" className="link" disabled={loading || busy} onClick={() => { void loadScreen(); }}>
+                Reintentar
+              </button>
+            </div>
+          ) : (
+            <p role="status">Cargando…</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const rows = priceRows117(src);
+  const priceMode = src.page.prices;
+  const visibleBouquets = src.bouquets.filter((b) => b.page.visible);
+  const showcaseId = resolveShowcase117(
+    visibleBouquets.map((b) => ({
+      id: b.id,
+      ...(b.page.glb !== undefined ? { glb: b.page.glb } : {}),
+    })),
+    src.page.featuredModelId,
+  );
+  const showcaseLead = showcaseId === null ? undefined : visibleBouquets.find((b) => b.id === showcaseId);
+  const reviews = src.page.reviews ?? [];
+  const reviewCount = visibleCount117(reviews);
+  const postCount = visibleCount117(src.posts);
+  const ramoCount = visibleCount117(src.bouquets.map((b) => ({ visible: b.page.visible })));
+  const filteredPosts = src.posts.filter((post) => (group === 0 ? true : group === 1 ? post.kind === 'blog' : post.kind === 'red'));
+  const ro = !canEdit || busy || loading;
+  const shownError = loadError ?? error ?? draftError;
+
+  const openSection = (next: View117): void => {
+    setDraft(null);
+    setDraftError(null);
+    setError(null);
+    setGlbModelId(null);
+    setGlbMessage(null);
+    setView(next);
+  };
+
+  const goBack = (): void => {
+    if (draft) {
+      setDraft(null);
+      setDraftError(null);
+      return;
+    }
+    if (view !== 'home') {
+      setView('home');
+      setError(null);
+      setGlbModelId(null);
+      setGlbMessage(null);
+      return;
+    }
+    back();
+  };
+
+  const openPreview = (): void => previewRef.current?.();
+
+  const pricePanel = (() => {
+    const buttons = priceButtons117(priceMode, rows);
+    const status = priceStatus117(priceMode, rows);
+    const openChooser = (): void => {
+      setChosen(rows.filter((row) => row.visible).map((row) => row.id));
+      setShowChooser(true);
+    };
+    const apply = async (action: PriceAction117): Promise<void> => {
+      const ok = await commit({ kind: 'prices', mode: action.mode, prices: action.prices });
+      if (ok) setShowChooser(false);
+    };
+    return (
+      <section className="stack" aria-label="Precios «Desde»">
+        <h2>Precios «Desde»</h2>
+        <div className="mpPriceRow">
+          <p role="status" data-testid="mypage-price-status">{status}</p>
+        </div>
+        <div className="mpActions">
+          {buttons.hide !== null ? (
+            <button
+              type="button"
+              className="link"
+              disabled={ro}
+              onClick={() => { void apply(hidePrices117()); }}
+            >
+              {buttons.hide}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="btn light"
+            data-testid="mypage-price-primary"
+            disabled={ro}
+            onClick={() => {
+              if (buttons.primary === 'Revisar autorización') openChooser();
+              else void apply(showAllPrices117(rows, nowIso()));
+            }}
+          >
+            {buttons.primary}
+          </button>
+          <button
+            type="button"
+            className="link"
+            data-testid="mypage-price-choose"
+            disabled={ro}
+            onClick={openChooser}
+          >
+            Elegir por ramo
+          </button>
+        </div>
+        {showChooser ? (
+          <div className="mpPriceChooser" data-testid="mypage-price-chooser">
+            <p className="mpNote">Elige los ramos que muestran su precio.</p>
+            {rows.map((row) => (
+              <label key={row.id} className="mpChoice">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(row.id)}
+                  disabled={ro || !row.visible}
+                  onChange={(event) => {
+                    const checked = event.currentTarget.checked;
+                    setChosen((prev) => (checked ? [...new Set([...prev, row.id])] : prev.filter((id) => id !== row.id)));
+                  }}
+                />
+                <span>
+                  {row.name}
+                  {row.visible ? '' : ' · Oculto'}
+                  {row.costUnreviewed ? ' · Costo por revisar' : ''}
+                </span>
+              </label>
+            ))}
+            <div className="mpActions">
+              <button
+                type="button"
+                className="btn"
+                disabled={ro}
+                onClick={() => { void apply(choosePrices117(rows, chosen, nowIso())); }}
+              >
+                Aplicar selección
+              </button>
+              <button type="button" className="link" disabled={ro} onClick={() => setShowChooser(false)}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    );
+  })();
+
+  const thumb = (key: string | null | undefined, alt: string, className = 'thumb') => {
+    const uri = key && isPageImageKey117(key) ? photoUrls.get(key) : undefined;
+    return uri
+      ? <img className={`mpImg ${className}`} src={uri} alt={alt} />
+      : <span className={`mpImg ${className} mpFallback`} aria-hidden="true" />;
+  };
+
+  const previewFrame = (): ReactElement => (
+    <aside id="mpSide" className="mpSide" aria-label="Vista previa local">
+      <div className="mpStrip">
+        <strong>Vista previa local</strong>
+        <button type="button" className="link" onClick={openPreview}>Ampliar</button>
+      </div>
+      <iframe
+        id="mpGlass"
+        title="Vista previa local de MACA"
+        sandbox="allow-same-origin"
+        referrerPolicy="no-referrer"
+        srcDoc={previewHtml117(src, draft, photoUrls)}
+        className="mpPreviewFrame"
+      />
+    </aside>
+  );
+
+  const ramoExtra = (b: PageBouquet117): string => {
+    const row = rows.find((r) => r.id === b.id);
+    if (!row) return '';
+    const anyVisibleUnreviewed = src.bouquets.some((x) => x.page.visible && x.costUnreviewed);
+    const review = priceNeedsReview117(row) ? ' · Revisar precio' : '';
+    if (b.page.price) {
+      const cents = Object.values(b.page.price.sizes);
+      const published = publishesPrice117(
+        priceMode,
+        { visible: b.page.visible, costUnreviewed: b.costUnreviewed, price: b.page.price },
+        anyVisibleUnreviewed,
+      );
+      return `Desde ${formatMoney(Math.min(...cents))}${review}${published ? '' : ' · Oculto'}`;
+    }
+    if (b.page.visible) return b.costUnreviewed ? 'Precio en pausa' : 'Sin precio';
+    return 'Sin precio';
+  };
+
+  const toggleModelVisible = async (b: PageBouquet117): Promise<void> => {
+    const nextVisible = !b.page.visible;
+    const ok = await commit({ kind: 'model', id: b.id, page: { visible: nextVisible } });
+    if (ok) setToast({ text: nextVisible ? 'Visible en la vista previa' : 'Oculto · Puedes volver a mostrarlo' });
+  };
+
+  const toggleReview = async (review: PageReview117): Promise<void> => {
+    await commit({ kind: 'review', action: 'visibility', id: review.id, visible: !review.visible });
+  };
+
+  const togglePost = async (post: PagePost117): Promise<void> => {
+    await commit({ kind: 'post', action: 'visibility', id: post.id, visible: !post.visible });
+  };
+
+  const chooseFeatured = async (b: PageBouquet117): Promise<void> => {
+    const ok = await commit({ kind: 'setting', patch: { featuredModelId: b.id } });
+    if (ok) setToast({ text: `${b.name} abre la vitrina` });
+  };
+
+  const saveGlb = async (b: PageBouquet117): Promise<void> => {
+    const slug = glbSlug.trim();
+    const path = glbPathOf117(slug);
+    if (path === null) {
+      setGlbMessage(MY_PAGE_COPY_117.slugError);
+      return;
+    }
+    setGlbMessage(null);
+    const ok = await commit({ kind: 'model', id: b.id, page: { slug, glb: path } });
+    if (ok) {
+      setGlbModelId(null);
+      setGlbSlug('');
+    }
+  };
+
+  const addModelPhoto = async (b: PageBouquet117): Promise<void> => {
+    const key = await pickPhotoKey();
+    if (!key) return;
+    const prepared = preparedPhotos([key]);
+    const ok = await commit({
+      kind: 'model',
+      id: b.id,
+      fields: { photoKey: key },
+      ...(prepared ? { photos: prepared } : {}),
+    });
+    if (ok) setToast({ text: 'Foto guardada.' });
+  };
+
+  const changeDraftPhoto = async (): Promise<void> => {
+    const key = await pickPhotoKey();
+    if (!key || !draft) return;
+    if (draft.kind === 'ramos' || draft.kind === 'redes') {
+      setDraft({ ...draft, photoKey: key });
+    } else if (draft.kind === 'resenas' || draft.kind === 'fotos') {
+      setDraft({ ...draft, key });
+    }
+  };
+
+  const removeDraftPhoto = (): void => {
+    if (!draft) return;
+    if (draft.kind === 'ramos' || draft.kind === 'redes') setDraft({ ...draft, photoKey: null });
+    else if (draft.kind === 'resenas' || draft.kind === 'fotos') setDraft({ ...draft, key: '' });
+  };
+
+  const saveDraftRamo = async (): Promise<void> => {
+    if (!draft || draft.kind !== 'ramos' || busyRef.current || !canEdit) return;
+    const name = draft.name.trim();
+    if (!name) {
+      setDraftError('Escribe el nombre público del ramo.');
+      return;
+    }
+    if (name.length > 120) {
+      setDraftError('El nombre puede tener hasta 120 caracteres.');
+      return;
+    }
+    const description = draft.description.trim();
+    if (description.length > 500) {
+      setDraftError('La descripción puede tener hasta 500 caracteres.');
+      return;
+    }
+    const baseB = src.bouquets.find((b) => b.id === draft.id);
+    if (!baseB) {
+      setDraftError('Este ramo ya no está disponible.');
+      return;
+    }
+    const fields: { name: string; description: string | null; photoKey?: string | null } = {
+      name,
+      description: description === '' ? null : description,
+    };
+    if (draft.photoKey !== baseB.photoKey) fields.photoKey = draft.photoKey;
+    const prepared = draft.photoKey && draft.photoKey !== baseB.photoKey ? preparedPhotos([draft.photoKey]) : undefined;
+    const change: PageChange117 = {
+      kind: 'model',
+      id: draft.id,
+      page: { visible: draft.visible },
+      fields,
+      ...(prepared ? { photos: prepared } : {}),
+    };
+    const ok = await commit(change);
+    if (ok) {
+      setDraft(null);
+      setToast({ text: draft.visible ? 'Visible en la vista previa' : 'Oculto · Puedes volver a mostrarlo' });
+    }
+  };
+
+  const saveDraftFoto = async (): Promise<void> => {
+    if (!draft || draft.kind !== 'fotos') return;
+    const key = draft.key && draft.key.trim() ? draft.key : null;
+    const prepared = key ? preparedPhotos([key]) : undefined;
+    const ok = await commit({
+      kind: 'nosotras',
+      slot: draft.slot,
+      key,
+      ...(prepared ? { photos: prepared } : {}),
+    });
+    if (ok) {
+      setDraft(null);
+      setToast({ text: 'Foto guardada.' });
+    }
+  };
+
+  const saveDraftReview = async (): Promise<void> => {
+    if (!draft || draft.kind !== 'resenas') return;
+    const alt = draft.alt.trim();
+    if (!alt) {
+      setDraftError('Describe la imagen de la reseña.');
+      return;
+    }
+    if (alt.length > 120) {
+      setDraftError('La descripción puede tener hasta 120 caracteres.');
+      return;
+    }
+    if (!isPageImageKey117(draft.key)) {
+      setDraftError('Elige una imagen antes de guardar.');
+      return;
+    }
+    const review: PageReview117 = { id: draft.id, key: draft.key, alt, visible: draft.visible };
+    const prepared = preparedPhotos([draft.key]);
+    const ok = await commit({
+      kind: 'review',
+      action: draft.isNew ? 'add' : 'update',
+      review,
+      ...(prepared ? { photos: prepared } : {}),
+    });
+    if (ok) {
+      setDraft(null);
+      setToast({ text: draft.visible ? 'Visible en la vista previa' : 'Oculto · Puedes volver a mostrarlo' });
+    }
+  };
+
+  const removeDraftReview = async (): Promise<void> => {
+    if (!draft || draft.kind !== 'resenas' || draft.isNew) return;
+    const previous = (src.page.reviews ?? []).find((review) => review.id === draft.id);
+    if (!previous) return;
+    const ok = await commit({ kind: 'review', action: 'remove', id: previous.id });
+    if (!ok) return;
+    setDraft(null);
+    setToast({
+      text: 'Reseña quitada.',
+      undo: () => {
+        void (async () => {
+          const restored = await commit({ kind: 'review', action: 'add', review: previous });
+          if (restored) setToast(null);
+        })();
+      },
+    });
+  };
+
+  const saveDraftPost = async (): Promise<void> => {
+    if (!draft || draft.kind !== 'redes') return;
+    const title = draft.title.trim();
+    if (!title) {
+      setDraftError('Escribe un título.');
+      return;
+    }
+    if (title.length > 80) {
+      setDraftError('El título puede tener hasta 80 caracteres.');
+      return;
+    }
+    const text = draft.text.trim();
+    if (text.length > 400) {
+      setDraftError('El texto puede tener hasta 400 caracteres.');
+      return;
+    }
+    if (draft.postKind === 'red' && !text) {
+      setDraftError('Escribe el texto de la publicación.');
+      return;
+    }
+    const url = draft.url.trim();
+    if (draft.postKind === 'red' && !isSocialUrl117(url)) {
+      setDraftError('Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.');
+      return;
+    }
+    const post: PagePost117 = {
+      id: draft.id,
+      kind: draft.postKind,
+      title,
+      ...(text ? { text } : {}),
+      date: draft.date,
+      ...(draft.photoKey && isPageImageKey117(draft.photoKey) ? { photoKey: draft.photoKey } : {}),
+      ...(draft.postKind === 'red' ? { url } : {}),
+      visible: draft.visible,
+    };
+    const prepared = draft.photoKey ? preparedPhotos([draft.photoKey]) : undefined;
+    const ok = await commit({
+      kind: 'post',
+      action: draft.isNew ? 'add' : 'update',
+      post,
+      ...(prepared ? { photos: prepared } : {}),
+    });
+    if (ok) {
+      setDraft(null);
+      setToast({ text: draft.visible ? 'Visible en la vista previa' : 'Oculto · Puedes volver a mostrarlo' });
+    }
+  };
+
+  const removeDraftPost = async (): Promise<void> => {
+    if (!draft || draft.kind !== 'redes' || draft.isNew) return;
+    const previous = src.posts.find((post) => post.id === draft.id);
+    if (!previous) return;
+    const ok = await commit({ kind: 'post', action: 'remove', id: previous.id });
+    if (!ok) return;
+    setDraft(null);
+    setToast({
+      text: 'Publicación quitada.',
+      undo: () => {
+        void (async () => {
+          const restored = await commit({ kind: 'post', action: 'add', post: previous });
+          if (restored) setToast(null);
+        })();
+      },
+    });
+  };
+
+  const fieldsBlock = (draftNode: Draft117) => (
+    <div className="mpLayout">
+      <div className="stack">
+        {draftNode.kind === 'ramos' ? (
+          <>
+            <label>
+              <span>Nombre público</span>
+              <input
+                type="text"
+                data-testid="mypage-ramo-name"
+                maxLength={120}
+                value={draftNode.name}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'ramos' ? { ...current, name: value } : current));
+                }}
+              />
+            </label>
+            <label>
+              <span>Descripción pública</span>
+              <textarea
+                rows={5}
+                data-testid="mypage-ramo-description"
+                maxLength={500}
+                value={draftNode.description}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'ramos' ? { ...current, description: value } : current));
+                }}
+              />
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                data-testid="mypage-ramo-visible"
+                checked={draftNode.visible}
+                disabled={ro}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraft((current) => (current && current.kind === 'ramos' ? { ...current, visible: checked } : current));
+                }}
+              />
+              <span>Mostrar en mi página</span>
+            </label>
+            <small id="mpPrice">
+              {(() => {
+                const row = priceRows117(src).find((r) => r.id === draftNode.id);
+                if (!row) return '';
+                if (row.price) {
+                  const sizes = Object.values(row.price.sizes);
+                  return `Desde ${formatMoney(Math.min(...sizes))} MXN${priceNeedsReview117(row) ? ' · Revisar precio' : ''}`;
+                }
+                return row.currentSizes && Object.keys(row.currentSizes).length > 0
+                  ? `Desde ${formatMoney(Math.min(...Object.values(row.currentSizes)))} MXN · Oculto`
+                  : 'Sin precio';
+              })()}
+            </small>
+            <h2>Foto</h2>
+            <div className="mpPhoto">
+              {thumb(
+                draftNode.photoKey,
+                draftNode.name || 'Ramo',
+                'mpSquare',
+              )}
+              <div>
+                <button type="button" className="link" disabled={ro} onClick={() => { void changeDraftPhoto(); }}>
+                  {draftNode.photoKey ? 'Cambiar foto' : 'Elegir imagen'}
+                </button>
+                {draftNode.photoKey ? (
+                  <button type="button" className="link" disabled={ro} onClick={removeDraftPhoto}>
+                    Quitar foto
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <small className="mpFieldHelp">Las fotos privadas no se publican. Elige una foto pública o deja la flor de MACA.</small>
+          </>
+        ) : null}
+
+        {draftNode.kind === 'fotos' ? (
+          <>
+            <p>{SLOT_LABEL117[draftNode.slot]}</p>
+            <div className="mpPhoto">
+              {thumb(draftNode.key, SLOT_LABEL117[draftNode.slot], 'mpSquare')}
+              <div>
+                <button type="button" className="link" disabled={ro} onClick={() => { void changeDraftPhoto(); }}>
+                  {draftNode.key ? 'Cambiar foto' : 'Elegir imagen'}
+                </button>
+                {draftNode.key ? (
+                  <button type="button" className="link" disabled={ro} onClick={removeDraftPhoto}>
+                    Quitar foto
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <small className="mpFieldHelp">Sin una foto renovada, la landing conserva la foto del paquete de esa ranura.</small>
+          </>
+        ) : null}
+
+        {draftNode.kind === 'resenas' ? (
+          <>
+            <label>
+              <span>Describe la reseña para quien no la ve</span>
+              <textarea
+                rows={5}
+                data-testid="mypage-review-alt"
+                maxLength={120}
+                value={draftNode.alt}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, alt: value } : current));
+                }}
+              />
+            </label>
+            <small className="mpFieldHelp">Recorta la imagen para que no se vean nombres, teléfonos ni datos del pedido.</small>
+            <div className="mpPhoto">
+              {thumb(draftNode.key ? draftNode.key : null, draftNode.alt || 'Imagen de reseña', 'mpSquare')}
+              <div>
+                <button type="button" className="link" disabled={ro} onClick={() => { void changeDraftPhoto(); }}>
+                  {draftNode.key ? 'Cambiar foto' : 'Elegir imagen'}
+                </button>
+                {draftNode.key ? (
+                  <button type="button" className="link" disabled={ro} onClick={removeDraftPhoto}>
+                    Quitar foto
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                data-testid="mypage-review-visible"
+                checked={draftNode.visible}
+                disabled={ro}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, visible: checked } : current));
+                }}
+              />
+              <span>Mostrar en mi página</span>
+            </label>
+          </>
+        ) : null}
+
+        {draftNode.kind === 'redes' ? (
+          <>
+            {draftNode.postKind === 'red' ? (
+              <label>
+                <span>Enlace de la publicación</span>
+                <input
+                  type="text"
+                  data-testid="mypage-post-url"
+                  maxLength={300}
+                  value={draftNode.url}
+                  disabled={ro}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setDraft((current) => (current && current.kind === 'redes' ? { ...current, url: value } : current));
+                  }}
+                />
+              </label>
+            ) : null}
+            <label>
+              <span>Título</span>
+              <input
+                type="text"
+                data-testid="mypage-post-title"
+                maxLength={80}
+                value={draftNode.title}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'redes' ? { ...current, title: value } : current));
+                }}
+              />
+            </label>
+            <label>
+              <span>{draftNode.postKind === 'blog' ? 'Texto de tu entrada' : 'Texto para tu página'}</span>
+              <textarea
+                rows={5}
+                data-testid="mypage-post-text"
+                maxLength={400}
+                value={draftNode.text}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'redes' ? { ...current, text: value } : current));
+                }}
+              />
+            </label>
+            {draftNode.postKind === 'blog' ? (
+              <>
+                <h2>Foto</h2>
+                <div className="mpPhoto">
+                  {thumb(draftNode.photoKey, draftNode.title || 'Publicación', 'mpSquare')}
+                  <div>
+                    <button type="button" className="link" disabled={ro} onClick={() => { void changeDraftPhoto(); }}>
+                      {draftNode.photoKey ? 'Cambiar foto' : 'Agregar foto'}
+                    </button>
+                    {draftNode.photoKey ? (
+                      <button type="button" className="link" disabled={ro} onClick={removeDraftPhoto}>
+                        Quitar foto
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : null}
+            <label className="toggle">
+              <input
+                type="checkbox"
+                data-testid="mypage-post-visible"
+                checked={draftNode.visible}
+                disabled={ro}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraft((current) => (current && current.kind === 'redes' ? { ...current, visible: checked } : current));
+                }}
+              />
+              <span>Mostrar en mi página</span>
+            </label>
+          </>
+        ) : null}
+
+        <div className="mpActions">
+          <button
+            type="button"
+            className="btn"
+            data-testid="mypage-save"
+            disabled={ro}
+            onClick={() => {
+              if (!draft) return;
+              if (draft.kind === 'ramos') void saveDraftRamo();
+              else if (draft.kind === 'fotos') void saveDraftFoto();
+              else if (draft.kind === 'resenas') void saveDraftReview();
+              else void saveDraftPost();
+            }}
+          >
+            Guardar cambios
+          </button>
+          <button type="button" className="link" onClick={openPreview}>Vista previa</button>
+          {draftNode.kind === 'resenas' && draftNode.isNew ? null : draftNode.kind === 'resenas' ? (
+            <button
+              type="button"
+              className="link"
+              data-testid="mypage-review-remove"
+              disabled={ro}
+              onClick={() => { void removeDraftReview(); }}
+            >
+              Quitar reseña
+            </button>
+          ) : null}
+          {draftNode.kind === 'redes' && !draftNode.isNew ? (
+            <button
+              type="button"
+              className="link"
+              data-testid="mypage-post-remove"
+              disabled={ro}
+              onClick={() => { void removeDraftPost(); }}
+            >
+              Quitar publicación
+            </button>
+          ) : null}
+        </div>
+        <small className="mpFieldHelp">Los cambios se ven en tu página en unos minutos.</small>
+      </div>
+      {previewFrame()}
+    </div>
+  );
+
+  const editor = draft ? (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>
+          {draft.kind === 'ramos'
+            ? src.bouquets.find((b) => b.id === draft.id)?.name ?? 'Ramo'
+            : draft.kind === 'fotos'
+              ? SLOT_LABEL117[draft.slot]
+              : draft.kind === 'resenas'
+                ? 'Imagen de reseña'
+                : draft.postKind === 'blog'
+                  ? 'Blog del taller'
+                  : 'Publicación de redes'}
+        </h1>
+      </header>
+      {fieldsBlock(draft)}
+    </>
+  ) : null;
+
+  const home = (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>Mi página</h1>
+      </header>
+      <div className="stack">
+        <div className="mpActions">
+          <button type="button" className="btn mini" data-testid="mypage-preview" onClick={openPreview}>Vista previa</button>
+        </div>
+        <p className="mpNote">Los cambios se ven en tu página en unos minutos.</p>
+        {pricePanel}
+        <div className="mpList">
+          <button type="button" className="item" data-testid="mypage-open-ramos" onClick={() => openSection('ramos')}>
+            {thumb(src.bouquets.find((b) => b.id !== showcaseLead?.id)?.photoKey ?? showcaseLead?.photoKey, 'Ramos y precios')}
+            <span className="grow">
+              <b>Ramos y precios</b>
+              <small>{visibleCountLabel117(ramoCount.shown, ramoCount.total)}</small>
+            </span>
+          </button>
+          <button type="button" className="item" data-testid="mypage-open-vitrina" onClick={() => openSection('vitrina')}>
+            {thumb(showcaseLead?.photoKey, 'Vitrina 3D')}
+            <span className="grow">
+              <b>Vitrina 3D</b>
+              <small>{showcaseRowLabel117(showcaseLead?.name ?? null)}</small>
+            </span>
+          </button>
+          <button type="button" className="item" data-testid="mypage-open-fotos" onClick={() => openSection('fotos')}>
+            {thumb(src.page.nosotras?.['las-dos'], 'Fotos de Nosotras')}
+            <span className="grow">
+              <b>Fotos de Nosotras</b>
+              <small>{nosotrasRowLabel117()}</small>
+            </span>
+          </button>
+          <button type="button" className="item" data-testid="mypage-open-resenas" onClick={() => openSection('resenas')}>
+            {thumb(reviews[0]?.key, 'Reseñas')}
+            <span className="grow">
+              <b>Reseñas</b>
+              <small>{visibleCountLabel117(reviewCount.shown, reviewCount.total)}</small>
+            </span>
+          </button>
+          <button type="button" className="item" data-testid="mypage-open-redes" onClick={() => openSection('redes')}>
+            {thumb(src.posts.find((post) => post.photoKey)?.photoKey, 'Blog y redes')}
+            <span className="grow">
+              <b>Blog y redes</b>
+              <small>{visibleCountLabel117(postCount.shown, postCount.total)}</small>
+            </span>
+          </button>
+        </div>
+        <details className="mpHelp">
+          <summary>¿Qué puedo cambiar?</summary>
+          <p>Elige qué se ve y qué guardas para después. Ocultar conserva el contenido. El orden, los títulos de cada sección, las políticas, los contactos y el diseño se mantienen.</p>
+        </details>
+      </div>
+    </>
+  );
+
+  const ramosView = (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>Ramos y precios</h1>
+        <button type="button" className="link" onClick={openPreview}>Vista previa</button>
+      </header>
+      <div className="stack">
+        {pricePanel}
+        <p className="mpNote">
+          Costos revisados: {src.bouquets.filter((b) => !b.costUnreviewed).length} de {src.bouquets.length}.
+        </p>
+        <div>
+          {src.bouquets.length === 0 ? <p>Aún no hay publicaciones aquí.</p> : null}
+          {src.bouquets.map((b) => (
+            <div className="mpRow" key={b.id} data-testid={`mypage-ramo-${b.id}`}>
+              <button type="button" className="item" data-testid={`mypage-ramo-edit-${b.id}`} onClick={() => { setDraftError(null); setDraft(ramoDraft117(b)); }}>
+                {thumb(b.photoKey, b.name)}
+                <span className="grow">
+                  <b>{b.name}</b>
+                  <small>{ramoExtra(b)}</small>
+                  <span className="tag-row">
+                    <span className={b.page.visible ? 'mpStatusTag' : 'mpOffTag'}>{b.page.visible ? 'Visible' : 'Oculto'}</span>
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="link"
+                data-testid={`mypage-ramo-toggle-${b.id}`}
+                disabled={ro}
+                aria-label={`${b.page.visible ? 'Ocultar' : 'Mostrar'} ramo ${b.name}`}
+                onClick={() => { void toggleModelVisible(b); }}
+              >
+                {b.page.visible ? 'Ocultar ramo' : 'Mostrar ramo'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+
+  const vitrinaView = (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>Vitrina 3D</h1>
+        <button type="button" className="link" onClick={openPreview}>Vista previa</button>
+      </header>
+      <div className="stack">
+        {showcaseLead ? (
+          <div className="mpFeature">
+            {thumb(showcaseLead.photoKey, showcaseLead.name, 'mpHero')}
+            <div>
+              <small>Abre la vitrina</small>
+              <h2>{showcaseLead.name}</h2>
+              <p>{showcaseLead.page.glb ? MY_PAGE_COPY_117.modelLocal : 'Se verá la foto hasta que esté lista la vista 3D.'}</p>
+            </div>
+          </div>
+        ) : (
+          <p>Todavía no tienes ramos visibles.</p>
+        )}
+        <p className="mpNote">{MY_PAGE_COPY_117.showcaseNote}</p>
+        <div className="mpActions">
+          <button type="button" className="link" onClick={() => openSection('ramos')}>Elegir ramos visibles</button>
+        </div>
+        {glbMessage ? <div className="warn" role="alert">{glbMessage}</div> : null}
+        <div>
+          {visibleBouquets.map((b) => {
+            const lead = showcaseLead?.id === b.id || src.page.featuredModelId === b.id;
+            return (
+              <div className="mpEntry" key={b.id} data-testid={`mypage-vitrina-${b.id}`}>
+                <div className="row">
+                  {thumb(b.photoKey, b.name)}
+                  <div className="grow">
+                    <b>{b.name}</b>
+                    <small>{b.page.glb ? MY_PAGE_COPY_117.modelLocal : 'Solo foto'}</small>
+                  </div>
+                </div>
+                <div className="mpActions">
+                  {lead ? (
+                    <span className="tag gold">Protagonista</span>
+                  ) : (
+                    <button type="button" className="link" disabled={ro} onClick={() => { void chooseFeatured(b); }}>
+                      Elegir protagonista
+                    </button>
+                  )}
+                  {b.page.glb ? (
+                    <button type="button" className="link" onClick={openPreview}>Girar el ramo</button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={ro}
+                      onClick={() => {
+                        setGlbModelId(glbModelId === b.id ? null : b.id);
+                        setGlbSlug(b.page.slug ?? '');
+                        setGlbMessage(null);
+                      }}
+                    >
+                      {MY_PAGE_COPY_117.uploadModel}
+                    </button>
+                  )}
+                  {!b.page.glb && b.photoKey === null ? (
+                    <button type="button" className="link" disabled={ro} onClick={() => { void addModelPhoto(b); }}>
+                      Agregar foto
+                    </button>
+                  ) : !b.page.glb ? (
+                    <button type="button" className="link" onClick={openPreview}>Probar 3D</button>
+                  ) : null}
+                </div>
+                {glbModelId === b.id ? (
+                  <div className="mpEditorFields" style={{ flexBasis: '100%' }}>
+                    <label>
+                      <span>{MY_PAGE_COPY_117.slugLabel}</span>
+                      <input
+                        type="text"
+                        data-testid="mypage-glb-slug"
+                        value={glbSlug}
+                        disabled={ro}
+                        onChange={(event) => setGlbSlug(event.target.value)}
+                      />
+                    </label>
+                    <div className="mpActions">
+                      <button type="button" className="btn light" disabled={ro} onClick={() => { void saveGlb(b); }}>
+                        {MY_PAGE_COPY_117.saveModel}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+
+  const fotosView = (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>Fotos de Nosotras</h1>
+        <button type="button" className="link" onClick={openPreview}>Vista previa</button>
+      </header>
+      <div className="stack">
+        <p>Renueva cada foto en su lugar. La foto de las dos también aparece en la portada de Ramos.</p>
+        <div>
+          {NOSOTRAS_SLOTS_117.map((slot) => {
+            const key = src.page.nosotras?.[slot] ?? null;
+            return (
+              <div className="mpRow" key={slot} data-testid={`mypage-foto-${slot}`}>
+                <button
+                  type="button"
+                  className="item"
+                  onClick={() => { setDraftError(null); setDraft({ kind: 'fotos', slot, key }); }}
+                >
+                  {thumb(key, SLOT_LABEL117[slot])}
+                  <span className="grow">
+                    <b>{SLOT_LABEL117[slot]}</b>
+                    <small>{key ? 'Foto renovada' : 'Foto del paquete de la landing'}</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="link"
+                  disabled={ro}
+                  onClick={() => { setDraftError(null); setDraft({ kind: 'fotos', slot, key }); }}
+                >
+                  Cambiar foto
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+
+  const resenasView = (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>Reseñas</h1>
+        <button type="button" className="link" onClick={openPreview}>Vista previa</button>
+      </header>
+      <div className="stack">
+        <div className="mpActions">
+          <button
+            type="button"
+            className="btn mini"
+            data-testid="mypage-add-review"
+            disabled={ro}
+            onClick={() => {
+              setDraftError(null);
+              setDraft(reviewDraft117({ id: newId(), key: '', alt: '', visible: true }, true));
+            }}
+          >
+            Agregar reseña
+          </button>
+        </div>
+        <p className="mpNote">Elige capturas con permiso y sin nombres, teléfonos ni fotos de perfil.</p>
+        <div>
+          {reviews.length === 0 ? <p>Aún no hay publicaciones aquí.</p> : null}
+          {reviews.map((review) => (
+            <div className="mpRow" key={review.id} data-testid={`mypage-review-${review.id}`}>
+              <button
+                type="button"
+                className="item"
+                onClick={() => { setDraftError(null); setDraft(reviewDraft117(review, false)); }}
+              >
+                {thumb(review.key, review.alt || 'Imagen de reseña')}
+                <span className="grow">
+                  <b>{review.alt || 'Imagen de reseña'}</b>
+                  <small>Imagen de reseña</small>
+                  <span className={review.visible ? 'mpStatusTag' : 'mpOffTag'}>{review.visible ? 'Visible' : 'Oculto'}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="link"
+                disabled={ro}
+                aria-label={`${review.visible ? 'Ocultar' : 'Mostrar'} ${review.alt || 'Imagen de reseña'}`}
+                onClick={() => { void toggleReview(review); }}
+              >
+                {review.visible ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+
+  const redesView = (
+    <>
+      <header className="head">
+        <button type="button" className="link back" onClick={goBack}>Volver</button>
+        <h1>Blog y redes</h1>
+        <button type="button" className="link" onClick={openPreview}>Vista previa</button>
+      </header>
+      <div className="stack">
+        <div className="mpActions">
+          <button
+            type="button"
+            className="btn mini"
+            data-testid="mypage-add-blog"
+            disabled={ro}
+            onClick={() => {
+              setDraftError(null);
+              setDraft(postDraft117({ id: newId(), kind: 'blog', title: '', text: '', date: today, visible: true }, true));
+            }}
+          >
+            Escribir en el blog
+          </button>
+          <button
+            type="button"
+            className="link"
+            data-testid="mypage-add-red"
+            disabled={ro}
+            onClick={() => {
+              setDraftError(null);
+              setDraft(postDraft117({ id: newId(), kind: 'red', title: '', text: '', date: today, url: '', visible: true }, true));
+            }}
+          >
+            Agregar de redes
+          </button>
+        </div>
+        <p className="mpNote">En «Redes» se pueden ver juntas las publicaciones o filtrar por Blog del taller y redes sociales.</p>
+        <div className="chips" role="group" aria-label="Publicaciones">
+          {(['Todo', 'Blog del taller', 'Redes'] as const).map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              className={`chip${group === index ? ' on' : ''}`}
+              aria-pressed={group === index}
+              onClick={() => setGroup(index as 0 | 1 | 2)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div>
+          {filteredPosts.length === 0 ? <p>Aún no hay publicaciones aquí.</p> : null}
+          {filteredPosts.map((post) => (
+            <div className="mpRow" key={post.id} data-testid={`mypage-post-${post.id}`}>
+              <button
+                type="button"
+                className="item"
+                onClick={() => { setDraftError(null); setDraft(postDraft117(post, false)); }}
+              >
+                {thumb(post.photoKey, post.title || postSource117(post))}
+                <span className="grow">
+                  <b>{post.title || 'Sin nombre'}</b>
+                  <small>{postSource117(post)} · {formatDay117(post.date)}</small>
+                  <span className={post.visible ? 'mpStatusTag' : 'mpOffTag'}>{post.visible ? 'Visible' : 'Oculto'}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="link"
+                disabled={ro}
+                aria-label={`${post.visible ? 'Ocultar' : 'Mostrar'} ${post.title || 'Sin nombre'}`}
+                onClick={() => { void togglePost(post); }}
+              >
+                {post.visible ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+
+  let body: ReactElement;
+  if (draft && editor) body = editor;
+  else if (view === 'ramos') body = ramosView;
+  else if (view === 'vitrina') body = vitrinaView;
+  else if (view === 'fotos') body = fotosView;
+  else if (view === 'resenas') body = resenasView;
+  else if (view === 'redes') body = redesView;
+  else body = home;
+
+  return (
+    <div className="buy117 mpOwner" data-testid="mypage-page" data-workshop-screen="MyPage117" aria-busy={busy || loading}>
+      <style>{purchaseStyle117 + myPageStyle117}</style>
+      <div className="wrap">
+        {shownError ? (
+          <div className="warn" role="alert" data-testid="mypage-error">
+            <span>{shownError}</span>{' '}
+            <button type="button" className="link" disabled={busy || loading} onClick={() => { void loadScreen(); }}>
+              Recargar
+            </button>
+          </div>
+        ) : null}
+        {conflict ? (
+          <div className="warn" role="alert" data-testid="mypage-conflict">
+            <span>En el otro teléfono cambió {conflict.question.label}.</span>
+            <span>Aquí: {conflict.question.mine} · Allá: {conflict.question.theirs}</span>
+            <div className="mpActions">
+              <button type="button" className="link" disabled={ro} onClick={() => { void keepTheirs(); }}>
+                Conservar la otra
+              </button>
+              <button type="button" className="link" disabled={ro} onClick={() => { void useMine(); }}>
+                Usar la mía
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {busy && source && loading ? <small role="status">Cargando…</small> : null}
+        {body}
+      </div>
+      {toast ? (
+        <div className="mpToasty" role="status" aria-live="polite" aria-atomic="true">
+          <span>{toast.text}</span>
+          {toast.undo ? (
+            <button
+              type="button"
+              className="link"
+              data-testid="mypage-undo"
+              disabled={ro}
+              onClick={() => {
+                const current = toastRef.current;
+                setToast(null);
+                current?.undo?.();
+              }}
+            >
+              Deshacer
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
