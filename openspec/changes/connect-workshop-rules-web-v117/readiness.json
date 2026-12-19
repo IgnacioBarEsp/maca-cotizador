@@ -13,191 +13,191 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se corre con el OpenSpec local fijado antes de aplicar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "opsx-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · project-os opsx-check en el gate local.",
+      "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "secret-scan",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Sin secretos ni datos reales en el diff; solo pruebas sintéticas.",
+      "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "authorization-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Solo miembros del taller activo guardan.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Guardar exige el permiso de catálogo con el guard de #574; sin permiso no escribe.",
+      "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "session-negative-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sesión revocada durante el guardado.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Sesión revocada o cambiada: no escribe (rulesStore117.test.ts).",
+      "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "openspec/changes/connect-workshop-rules-web-v117/design.md · Sin dependencias nuevas.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Sin dependencias nuevas.",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "contract-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Update de setting con baseRevision y factores del protocolo vigente.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Pruebas de servidor de entrega y precios (delivery, pricing, delivery-race) en verde.",
+      "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "error-path-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Valores inválidos y respuestas del servidor.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Errores por campo, sin conexión, choque al guardar y error general con foco en su aviso.",
+      "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "La app nativa sigue leyendo los mismos campos.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Las cotizaciones enviadas conservan su factor efectivo; el registro de reglas no cambia de forma.",
+      "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin señales nuevas; se revisa al aplicar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Recorrido web 549-web-2 sin errores de consola en Edge y WebKit.",
+      "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "migration-forward-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin migración de esquema: mismos campos de setting; se confirma al aplicar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Sin migración: el registro de reglas no cambia de forma.",
+      "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin migración de esquema; la reversión se prueba desactivando la edición web.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Sin migración: revertir la PR no deja datos huérfanos.",
+      "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "data-integrity-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Turnos con pedidos apagados y conservados, cotizaciones enviadas con su precio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · El guardado reaplica solo los campos editados sobre la revisión vigente; los choques se preguntan por fila.",
+      "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Revisión obsoleta entre dos sesiones y reaplicación de operaciones.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Dos sesiones con revisión obsoleta, dos choques seguidos de precios y «Conservar la otra» tras otro rebase.",
+      "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Índice de residencia, spec product-experience y evidencia E-549.",
+      "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Enlaces de evidencia, PR y recorridos verificados.",
+      "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · E-549 a un salto del README de residencia.",
+      "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Textos neutros en evidencia y especificación.",
+      "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "constructor-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Gate local de archivo del constructor.",
+      "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "sync-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · project-os sync sin deriva tras el archivo.",
+      "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "capability-matrix-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Matriz de capacidades sin cambios.",
+      "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "doctor-json-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Doctor del constructor en el gate local.",
+      "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "second-run-idempotence",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se verifica al aplicar el cambio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Segunda corrida del sync sin cambios.",
+      "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Campos, botón de prueba, descartar, guardar y confirmación.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Pruebas montadas de Rules117 y recorrido web 549-web-2 en Edge y WebKit.",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Etiquetas, controles de 48 px y texto al 200 %.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Errores por campo enfocados, estado anunciado una vez y texto al 200 % en WebKit.",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Contraste con Reglas y precios del HTML v1.17.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Capturas del recorrido 549-web-2 contra P-114 de v1.17.",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "WebKit móvil, ampliación y escritorio Edge.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-workshop-rules-web-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y texto al 200 %.",
+      "justification": null,
       "profileCondition": "ui"
     }
   ],
@@ -206,156 +206,164 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/549",
-      "justification": "#549 con historia original, sección enriquecida y bloque pre-propose.",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "#549 con DoR en PASS.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Correspondencia de campos y riesgos; se revisa al aplicar.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "App web: Reglas y precios del taller.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Textos de v1.17 y responsable por delegación.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Cada campo dice su efecto y los choques nombran la fila y el valor de cada teléfono.",
       "profileCondition": "documentation"
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Pregunta abierta del texto de retiro en design.md.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Diferencias con v1.17 en descartadas.md.",
       "profileCondition": "documentation"
     },
     {
       "id": "review-of-declared-degradations",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Se revisan avisos al aplicar.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Sin conexión el guardado se rechaza con su aviso y el borrador se conserva.",
       "profileCondition": "harness-tooling"
     },
     {
       "id": "recovery-rehearsal-for-one-transaction",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Restaurar valores con otra escritura sobre la revisión vigente.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Revisión obsoleta: el borrador se reaplica sobre la revisión vigente sin perder campos.",
       "profileCondition": "harness-tooling"
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Contraste con el HTML v1.17.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "P-114 contra Reglas y precios del HTML v1.17.",
       "profileCondition": "ui"
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Foco, etiquetas y lector de pantalla.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Foco en el error, estado solo para lectores y confirmación visible junto a Guardar.",
       "profileCondition": "ui"
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Carga, error de guardado y sin conexión.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Carga, sin cambios, sin conexión, choque y error general.",
       "profileCondition": "ui"
     },
     {
       "id": "threat-model",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Escritura obsoleta, sesión revocada y retiro irreversible en design.md.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Escritura solo con permiso de catálogo y sesión vigente; sin entradas públicas nuevas.",
       "profileCondition": "auth-security"
     },
     {
       "id": "privilege-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Escritura limitada al taller activo.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Una colaboradora sin catálogo ve en solo lectura y no puede guardar.",
       "profileCondition": "auth-security"
     },
     {
       "id": "recovery-path-verification",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Recuperar tras un conflicto o una sesión revocada.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Lo guardado se restaura con otra escritura sobre la revisión vigente.",
       "profileCondition": "auth-security"
     },
     {
       "id": "contract-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Update de setting sin campos nuevos.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "El registro de reglas y la versión del protocolo no cambian.",
       "profileCondition": "backend-api"
     },
     {
       "id": "operational-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Guardar y recargar en laboratorio.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Recorrido web 549-web-2 completo en verde.",
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-decision",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Sin cambio de protocolo.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Compatible con la app de teléfono: misma forma del registro.",
       "profileCondition": "backend-api"
     },
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Ignacio por delegación.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Delegación de Ignacio (D-051). Solo datos sintéticos.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Restaurar la revisión anterior.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Sin migración ni borrado; el respaldo de producción no cambia.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-workshop-rules-web-v117/design.md",
-      "justification": "Plazo de retiro de datos de entrega y su confirmación.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "El plazo de retiro más corto pide confirmación y dice de cuánto a cuánto.",
       "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+      "justification": "Revisiones independientes de código y diseño en ocho vueltas; la última, 0 Blocker y 0 Major.",
+      "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Desactivar la edición web de Reglas y precios. Lo guardado sigue siendo válido y se restaura con otra escritura sobre la revisión vigente.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Se verifica al aplicar."
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-549-reglas-precios-web.md",
+    "justification": "Revertir la PR; el registro de reglas no cambia de forma."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-549-reglas-precios-web.md",
     "blockers": 0,
     "majors": 0
   },

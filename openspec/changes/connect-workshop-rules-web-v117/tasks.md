@@ -6,7 +6,7 @@
 - [x] 2.3 Conectar Más con la pantalla, el ejemplo con un ramo del taller, el botón de prueba, Descartar cambios y Guardar reglas con la revisión leída.
 - [x] 2.4 Pedir confirmación al bajar el plazo de retiro, diciendo de cuánto a cuánto. Pruebas en `rules117.test.ts`: bajarlo pide confirmación y subirlo no.
 - [x] 3.1 Probar revisión obsoleta entre dos sesiones, sesión revocada y una cotización enviada que conserva su precio. Pruebas en `rulesStore117.test.ts`.
-- [ ] 3.2 Verificar en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 con datos ficticios.
-- [ ] 4.1 Revisar código y diseño de forma independiente y documentar la reversión.
+- [x] 3.2 Verificar en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 con datos ficticios.
+- [x] 4.1 Revisar código y diseño de forma independiente y documentar la reversión.
 
 [Pruebas, hallazgos y reversión](../../../../docs/residencia/evidence/E-549-reglas-precios-web.md).
