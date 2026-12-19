@@ -537,6 +537,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
 
   const pinLocked = locked && api.phase === 'lista';
+  // El bloqueo por PIN también frena las escrituras en vuelo y los autoguardados antes de encolar.
+  // Va antes de cualquier return temprano: los hooks deben llamarse siempre en el mismo orden.
+  const pinLockedRef = useRef(pinLocked);
+  pinLockedRef.current = pinLocked;
   const pinOverlay = pinLocked ? (
     <>
       <PinLock117
@@ -598,9 +602,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     if (!now) return false;
     return canWriteAccount117(now.linkedCode, accountRef.current, permission);
   };
-  // El bloqueo por PIN también frena las escrituras en vuelo y los autoguardados antes de encolar.
-  const pinLockedRef = useRef(pinLocked);
-  pinLockedRef.current = pinLocked;
   const blockedByLock = (): boolean => phaseRef.current === 'bloqueada' || phaseRef.current === 'frase' || pinLockedRef.current;
   const writeGuard = (): WriteGuard117 => ({
     start: {
