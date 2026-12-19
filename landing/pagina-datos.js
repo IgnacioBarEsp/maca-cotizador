@@ -36,27 +36,52 @@
   // Enlaces de redes (m8 de #565): la misma regla, caso por caso, que normalizeSocialUrl117 de
   // product/shared/src/domain/page117.ts; la tabla de product/shared/test/social-url117.test.ts prueba las dos.
   var IG_HOSTS = ['www.instagram.com', 'instagram.com'];
-  var FB_HOSTS = ['www.facebook.com', 'facebook.com'];
-  var IG_USUARIO = /^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$/;
-  var FB_USUARIO = /^[A-Za-z0-9][A-Za-z0-9.]{3,48}[A-Za-z0-9]$/;
-  var FB_ID = /^[0-9]{1,20}$/;
-  var IG_RESERVADAS = [
-    'p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 'about', 'legal', 'developer', 'web', 'api',
-    'challenge', 'emails', 'oauth', 'graphql', 'session', 'login', 'logout', 'privacy', 'terms', 'help', 'press', 'jobs',
-    'directory', 'topics', 'locations', 'tags', 'ar', 'lite', 'download',
-  ];
-  var FB_RESERVADAS = [
-    'sharer', 'dialog', 'plugins', 'groups', 'events', 'pages', 'watch', 'photo', 'photos', 'policies', 'privacy',
-    'settings', 'marketplace', 'gaming', 'business', 'messages', 'notifications', 'friends', 'login', 'logout', 'recover',
-    'checkpoint', 'hashtag', 'search', 'people', 'public', 'reels', 'stories', 'videos', 'media', 'legal', 'terms', 'about',
-    'careers', 'developers', 'bookmarks', 'profile', 'story', 'permalink', 'share', 'help', 'home', 'ads',
-  ];
+  var FB_HOSTS = ['www.facebook.com', 'facebook.com', 'm.facebook.com'];
+  var IG_PUBLICACION = /^\/(?:[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?\/)?(p|reel)\/([A-Za-z0-9_-]{1,64})\/?$/;
+  var FB_ID = /^[A-Za-z0-9_-]{1,100}$/;
+  var FB_PUBLICACION_USUARIO = /^\/([A-Za-z0-9](?:[A-Za-z0-9.]{0,48}[A-Za-z0-9])?)\/(posts|videos)\/([A-Za-z0-9_-]{1,100})\/?$/;
+  var FB_REEL = /^\/reel\/([A-Za-z0-9_-]{1,100})\/?$/;
+  var FB_COMPARTIDA = /^\/share\/(p|r|v)\/([A-Za-z0-9_-]{1,100})\/?$/;
+  var FB_BASE = 'https://www.facebook.com';
+
+  /** Los parámetros de la lista, cada uno un id válido; null si falta o no es válido alguno. */
+  function parametrosFacebook(url, nombres) {
+    var partes = [];
+    for (var i = 0; i < nombres.length; i++) {
+      var valor = url.searchParams.get(nombres[i]);
+      if (valor === null || !FB_ID.test(valor)) return null;
+      partes.push(nombres[i] + '=' + valor);
+    }
+    return partes.join('&');
+  }
+
+  function publicacionFacebook(url) {
+    var ruta = url.pathname;
+    var usuario = FB_PUBLICACION_USUARIO.exec(ruta);
+    if (usuario && !/\.php$/i.test(usuario[1])) return FB_BASE + '/' + usuario[1] + '/' + usuario[2] + '/' + usuario[3];
+    var reel = FB_REEL.exec(ruta);
+    if (reel) return FB_BASE + '/reel/' + reel[1];
+    var compartida = FB_COMPARTIDA.exec(ruta);
+    if (compartida) return FB_BASE + '/share/' + compartida[1] + '/' + compartida[2] + '/';
+    function conParametros(rutaCanonica, nombres) {
+      var consulta = parametrosFacebook(url, nombres);
+      return consulta === null ? undefined : FB_BASE + rutaCanonica + '?' + consulta;
+    }
+    if (ruta === '/watch' || ruta === '/watch/') return conParametros('/watch/', ['v']);
+    if (ruta === '/photo' || ruta === '/photo/') return conParametros('/photo/', ['fbid']);
+    if (ruta === '/photo.php') return conParametros('/photo.php', ['fbid']);
+    if (ruta === '/permalink.php') return conParametros('/permalink.php', ['story_fbid', 'id']);
+    if (ruta === '/story.php') return conParametros('/story.php', ['story_fbid', 'id']);
+    return undefined;
+  }
 
   /**
-   * Enlace de redes en su forma canónica, o undefined. Solo https, sin usuario, clave ni puerto, y solo una cuenta:
-   * instagram.com/<usuario> → https://www.instagram.com/<usuario>/ (minúsculas, sin query ni hash); facebook.com/<usuario>
-   * → https://www.facebook.com/<usuario> (sin query ni hash); o facebook.com/profile.php?id=<número> con solo el id.
-   * Cualquier otra ruta, como l.php (el redirector de Facebook), una publicación, sharer o un diálogo, se rechaza.
+   * Enlace de una publicación en su forma canónica, o undefined. Solo https, sin usuario, clave ni puerto. Instagram:
+   * /p/<código>/, /reel/<código>/ o /<usuario>/p|reel/<código>/ → https://www.instagram.com/p|reel/<código>/. Facebook:
+   * /<usuario>/posts|videos/<id>, /reel/<id>, /share/p|r|v/<id>/, /watch/?v=, /photo/?fbid=, /photo.php?fbid=,
+   * /permalink.php?story_fbid=&id= o /story.php?story_fbid=&id= → la misma en www.facebook.com, con solo esos
+   * parámetros. Sin hash ni otros parámetros. Perfiles, l.php (el redirector de Facebook), profile.php, sharer, diálogos
+   * y cualquier otra ruta se rechazan.
    */
   function enlaceRed(valor) {
     if (typeof valor !== 'string' || valor.length > 300 || /[\s\u0000-\u001f\u007f-\u009f]/.test(valor)) return undefined;
@@ -67,21 +92,11 @@
       return undefined;
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return undefined;
-    var ruta = /^\/([^/]+)\/?$/.exec(url.pathname);
-    var usuario = ruta ? ruta[1] : undefined;
     if (IG_HOSTS.indexOf(url.hostname) !== -1) {
-      if (usuario === undefined || !IG_USUARIO.test(usuario) || IG_RESERVADAS.indexOf(usuario.toLowerCase()) !== -1) return undefined;
-      return 'https://www.instagram.com/' + usuario.toLowerCase() + '/';
+      var publicacion = IG_PUBLICACION.exec(url.pathname);
+      return publicacion ? 'https://www.instagram.com/' + publicacion[1] + '/' + publicacion[2] + '/' : undefined;
     }
-    if (FB_HOSTS.indexOf(url.hostname) !== -1) {
-      if (url.pathname === '/profile.php') {
-        var id = url.searchParams.get('id');
-        return id !== null && FB_ID.test(id) ? 'https://www.facebook.com/profile.php?id=' + id : undefined;
-      }
-      if (usuario === undefined || !FB_USUARIO.test(usuario) || /\.php$/i.test(usuario)) return undefined;
-      if (FB_RESERVADAS.indexOf(usuario.toLowerCase()) !== -1) return undefined;
-      return 'https://www.facebook.com/' + usuario;
-    }
+    if (FB_HOSTS.indexOf(url.hostname) !== -1) return publicacionFacebook(url);
     return undefined;
   }
 

@@ -100,7 +100,7 @@ const response = {
   reviews: [{ key: KEY('c'), alt: `Reseña ${ATTACK}` }, { key: 'x', alt: 'mala' }],
   posts: [
     { id: 'p1', kind: 'blog', title: `Entrada ${ATTACK}`, text: 'Texto ficticio', date: '2026-12-18', photoKey: KEY('d') },
-    { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/taller_ficticio/?igsh=Ficticio' },
+    { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/?igsh=Ficticio' },
     { id: 'p3', kind: 'red', title: 'Red mala', date: '2026-12-17', url: 'javascript:alert(1)' },
   ],
 };
@@ -137,7 +137,7 @@ describe('landing/pagina-datos.js', () => {
     expect(page.nosotras).toEqual({ 'las-dos': KEY('a') });
     expect(page.resenas).toEqual([{ foto: KEY('c'), alt: `Reseña ${ATTACK}` }]);
     expect(page.entradas.map((e) => e.id)).toEqual(['p1', 'p2']);
-    expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/taller_ficticio/');
+    expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/p/Ficticio1/');
     expect(page.ramos[0]?.precios).toEqual({ desde: 85000, tamanos: [{ etiqueta: 'Chico', centavos: 85000 }, { etiqueta: 'Grande', centavos: 123450 }] });
   });
 
@@ -157,7 +157,7 @@ describe('landing/pagina-datos.js', () => {
     const api = load();
     const page = api.normalizarPagina(response)!;
     const link = api.crearEntrada(doc, page.entradas[1]).children.find((child) => child.tagName === 'a');
-    expect(link?.attributes.get('href')).toBe('https://www.instagram.com/taller_ficticio/');
+    expect(link?.attributes.get('href')).toBe('https://www.instagram.com/p/Ficticio1/');
     expect(link?.attributes.get('rel')).toBe('noopener noreferrer');
     expect(api.formatoPrecio(123450)).toBe('$1,234.50');
     expect(api.rutaImagen(KEY('a'))).toBe(`/datos/img/${KEY('a')}`);
@@ -208,15 +208,15 @@ describe('landing/pagina-datos.js', () => {
     expect(never).toBeNull();
   });
 
-  it('los enlaces de redes son solo cuentas por https de los hosts permitidos, también al pintar (m8; tabla en social-url117)', () => {
+  it('los enlaces de redes son solo publicaciones por https de los hosts permitidos, también al pintar (m8; tabla en social-url117)', () => {
     const api = load();
-    for (const bad of ['http://www.instagram.com/taller_ficticio/', 'https://www.instagram.com/p/Ficticio1/', 'https://www.instagram.com.evil.example/x/',
-      'javascript:alert(1)', 'https://otro.example/x', 'https://www.facebook.com/', 'https://usuario@www.facebook.com/maca.ficticia',
-      'https://www.instagram.com/stories/x/', 'https://www.facebook.com/l.php?u=https%3A%2F%2Fmalo.example']) {
+    for (const bad of ['http://www.instagram.com/p/Ficticio1/', 'https://www.instagram.com/taller_ficticio/', 'https://www.instagram.com.evil.example/p/x/',
+      'javascript:alert(1)', 'https://otro.example/x', 'https://www.facebook.com/', 'https://usuario@www.facebook.com/maca/posts/1',
+      'https://www.instagram.com/stories/x/', 'https://www.facebook.com/l.php?u=https%3A%2F%2Fmalo.example', 'https://www.facebook.com/maca.ficticia']) {
       expect(api.enlaceSeguro(bad), bad).toBeUndefined();
     }
-    expect(api.enlaceSeguro('https://www.facebook.com/maca.ficticia')).toBe('https://www.facebook.com/maca.ficticia');
-    expect(api.enlaceSeguro('https://instagram.com/taller_ficticio?igsh=x#y')).toBe('https://www.instagram.com/taller_ficticio/');
+    expect(api.enlaceSeguro('https://www.facebook.com/maca.ficticia/posts/1')).toBe('https://www.facebook.com/maca.ficticia/posts/1');
+    expect(api.enlaceSeguro('https://instagram.com/reel/Ficticio2?igsh=x#y')).toBe('https://www.instagram.com/reel/Ficticio2/');
     const sinEnlace = api.crearEntrada(doc, { id: 'p9', tipo: 'red', titulo: 'Red ficticia', fecha: '2026-12-17', enlace: 'javascript:alert(1)' });
     expect(sinEnlace.children.some((child) => child.tagName === 'a')).toBe(false);
   });

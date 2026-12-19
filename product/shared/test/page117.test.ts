@@ -146,9 +146,9 @@ describe('pagePosts117 (#565, tarea 2.1)', () => {
     expect(checkPagePosts117(js([]))).toBeNull();
     expect(checkPagePosts117(js([
       blog('b1', { text: 'Texto ficticio\ncon salto', photoKey: KEY_B }),
-      red('r1', 'https://www.instagram.com/taller_ficticio/'),
-      red('r2', 'https://www.facebook.com/taller.ficticio'),
-      red('r3', 'https://www.facebook.com/profile.php?id=100000000000001'),
+      red('r1', 'https://www.instagram.com/p/AbC_123-x/'),
+      red('r2', 'https://www.instagram.com/reel/XyZ/'),
+      red('r3', 'https://www.facebook.com/taller.ficticio/posts/1'),
     ]))).toBeNull();
   });
 
@@ -169,8 +169,8 @@ describe('pagePosts117 (#565, tarea 2.1)', () => {
     expect(checkPagePosts117(js([blog('b1', { title: 'Con\u0007control' })]))).toBe('titulo');
   });
 
-  it('un blog no lleva enlace y una red pide una cuenta de instagram.com o facebook.com por https (m8)', () => {
-    expect(checkPagePosts117(js([blog('b1', { url: 'https://www.instagram.com/taller_ficticio/' })]))).toBe('enlace');
+  it('un blog no lleva enlace y una red pide una publicación de instagram.com o facebook.com por https (m8)', () => {
+    expect(checkPagePosts117(js([blog('b1', { url: 'https://www.instagram.com/p/x/' })]))).toBe('enlace');
     expect(checkPagePosts117(js([{ ...red('r1', ''), url: undefined }]))).toBe('enlace');
     for (const url of [
       'http://www.instagram.com/p/x/',
@@ -180,9 +180,10 @@ describe('pagePosts117 (#565, tarea 2.1)', () => {
       'https://usuario:clave@www.facebook.com/x',
       'https://www.facebook.com:8443/x',
       'https://www.facebook.com/',
-      'https://www.instagram.com/p/AbC_123-x/',
+      'https://www.instagram.com/taller_ficticio/',
+      'https://www.facebook.com/taller.ficticio',
+      'https://www.facebook.com/profile.php?id=100000000000001',
       'https://www.facebook.com/l.php?u=https%3A%2F%2Fmalo.example',
-      'https://www.facebook.com/taller.ficticio/posts/1',
       'https://www.youtube.com/watch?v=x',
       'javascript:alert(1)',
     ]) {

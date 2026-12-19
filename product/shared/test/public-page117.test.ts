@@ -147,7 +147,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
         },
         [
           { id: 'p1', kind: 'blog', title: 'Entrada ficticia', text: 'Texto ficticio', date: '2026-12-18', photoKey: KEY('e'), visible: true },
-          { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/taller_ficticio/', visible: true },
+          { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: true },
           { id: 'p3', kind: 'blog', title: 'Oculta', date: '2026-12-16', visible: false },
         ],
       ),
@@ -156,7 +156,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
     expect(page.reviews).toEqual([{ key: KEY('c'), alt: 'Reseña ficticia uno' }]);
     expect(page.posts).toEqual([
       { id: 'p1', kind: 'blog', title: 'Entrada ficticia', text: 'Texto ficticio', date: '2026-12-18', photoKey: KEY('e') },
-      { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/taller_ficticio/' },
+      { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/' },
     ]);
     expect(JSON.stringify(page)).not.toContain(KEY('d'));
     expect(JSON.stringify(page)).not.toContain('Oculta');

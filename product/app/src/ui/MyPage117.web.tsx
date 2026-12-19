@@ -98,7 +98,7 @@ function postSource117(post: PagePost117): string {
   try {
     const host = new URL(post.url ?? '').hostname;
     if (host === 'www.instagram.com' || host === 'instagram.com') return 'Instagram';
-    if (host === 'www.facebook.com' || host === 'facebook.com') return 'Facebook';
+    if (host === 'www.facebook.com' || host === 'facebook.com' || host === 'm.facebook.com') return 'Facebook';
   } catch {
     // Invalid links never reach a saved post; keep a neutral label while editing.
   }
@@ -854,10 +854,10 @@ export function MyPage117(props: MyPageProps117) {
       setDraftError('Escribe el texto de la publicación.');
       return;
     }
-    // m8 de #565: se guarda la forma canónica (sin query ni hash); solo una cuenta de Instagram o Facebook.
+    // m8 de #565: se guarda la forma canónica (sin hash ni parámetros ajenos); solo publicaciones de Instagram o Facebook.
     const url = draft.postKind === 'red' ? normalizeSocialUrl117(draft.url.trim()) ?? '' : '';
     if (draft.postKind === 'red' && !isSocialUrl117(url)) {
-      setDraftError('Pega el enlace de tu perfil de Instagram o Facebook, por ejemplo https://www.instagram.com/tu_usuario/.');
+      setDraftError('Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.');
       return;
     }
     const post: PagePost117 = {
@@ -1052,7 +1052,7 @@ export function MyPage117(props: MyPageProps117) {
           <>
             {draftNode.postKind === 'red' ? (
               <label>
-                <span>Enlace de tu perfil de Instagram o Facebook</span>
+                <span>Enlace de la publicación</span>
                 <input
                   type="text"
                   data-testid="mypage-post-url"
