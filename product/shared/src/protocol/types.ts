@@ -147,6 +147,12 @@ export function changesDates547(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'dates117');
 }
 
+/** Mi página (#565): page117 and pagePosts117 are written over the read revision so a stale phone never overwrites. */
+export function changesPage117(entity: EntityName, fields: Fields): boolean {
+  if (entity === 'setting') return Object.hasOwn(fields, 'page117') || Object.hasOwn(fields, 'pagePosts117');
+  return entity === 'model' && Object.hasOwn(fields, 'page117');
+}
+
 /** Delivery rules (P-11, #95): written with `baseRevision` like prices, so a second phone never erases them silently. */
 export const DELIVERY_RULE_FIELDS = ['shifts', 'zones', 'noDeliveryWeekdays', 'noDeliveryDates'] as const;
 

@@ -321,6 +321,7 @@
   const dialogTitle = document.getElementById("dialog-title");
   const dialogDesc = document.getElementById("dialog-desc");
   const dialogJumbo = document.getElementById("dialog-jumbo");
+  const dialogPrices = document.getElementById("dialog-prices");
   const dialogWhatsapp = document.getElementById("dialog-whatsapp");
 
   const UNIFORM_POSE = {
@@ -976,19 +977,23 @@
       const estiloKey = classifyStyle(item.tecnica);
       const fotoUniforme = item.fotoNormalizada || item.foto || "";
       const { modelo3d, encuadre } = modeloDeRamo(modelosMap, item.id);
+      const descripcion = item.publicado
+        ? (item.descripcion || "")
+        : (polish.descripcion || item.descripcion || "");
       return {
         id: item.id,
         nombre: item.nombre,
         foto: fotoUniforme,
         tecnica: item.tecnica || "Ramo",
         estiloKey,
-        estiloLabel: polish.estilo || item.tecnica || "Ramo",
-        descripcion: polish.descripcion || item.descripcion || "",
+        estiloLabel: item.publicado ? (item.tecnica || "Ramo") : (polish.estilo || item.tecnica || "Ramo"),
+        descripcion,
         tieneJumbo: Boolean(item.tieneJumbo),
         modelo3d,
         encuadre,
         vitrina: item.vitrina === true, // RT-C07 (10 dic): la vitrina abre en este ramo aunque no sea el primero.
-        mood: polish.mood || "cream"
+        mood: polish.mood || "cream",
+        precios: item.precios || null
       };
     });
   }
@@ -1014,6 +1019,94 @@
     } finally {
       window.clearTimeout(timer);
     }
+  }
+
+  function paginaDatos117() {
+    return window.MacaPaginaDatos || null;
+  }
+
+  function ponerTextoPagina117(elemento, valor) {
+    const api = paginaDatos117();
+    if (api && typeof api.ponerTexto === "function") return api.ponerTexto(elemento, valor);
+    elemento.textContent = valor === undefined || valor === null ? "" : String(valor);
+    return elemento;
+  }
+
+  function formatoPrecioPagina117(cents) {
+    const api = paginaDatos117();
+    if (api && typeof api.formatoPrecio === "function") return api.formatoPrecio(cents);
+    const pesos = cents / 100;
+    return "$" + pesos.toLocaleString("es-MX", { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+  }
+
+  function rutaImagenPagina117(llave) {
+    const api = paginaDatos117();
+    if (api && typeof api.rutaImagen === "function") return api.rutaImagen(llave);
+    return "/datos/img/" + llave;
+  }
+
+  async function cargarPaginaPublicada117() {
+    const api = paginaDatos117();
+    if (!api || typeof api.cargarPagina !== "function") return null;
+    try {
+      return await api.cargarPagina();
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  // Con la respuesta pública válida: ordena y completa ramos por slug, oculta los no publicados y arma tarjetas nuevas.
+  // Sin ramos en la respuesta conserva el catálogo del paquete.
+  function aplicarPaginaPublicada117(rawRamos, pagina) {
+    if (!pagina || !Array.isArray(pagina.ramos) || pagina.ramos.length === 0) {
+      return { raw: rawRamos, modelosExtra: {}, vitrinaId: null };
+    }
+    const empaquetados = new Map(rawRamos.map((r) => [r.id, r]));
+    const usados = new Set();
+    const raw = [];
+    const modelosExtra = {};
+    const idPorModelo = new Map();
+    for (const publicado of pagina.ramos) {
+      const base = publicado.slug ? empaquetados.get(publicado.slug) : null;
+      let id = base ? base.id : (publicado.slug || publicado.id);
+      if (usados.has(id)) id = `pagina-${publicado.id}`;
+      let sufijo = 1;
+      const raiz = id;
+      while (usados.has(id)) id = `${raiz}-${sufijo++}`;
+      usados.add(id);
+      idPorModelo.set(publicado.id, id);
+      const foto = publicado.foto ? rutaImagenPagina117(publicado.foto) : (base ? (base.fotoNormalizada || base.foto || "") : "");
+      const item = {
+        ...(base || {}),
+        id,
+        nombre: publicado.nombre,
+        descripcion: publicado.descripcion !== undefined ? publicado.descripcion : (base ? base.descripcion || "" : ""),
+        tecnica: publicado.tecnica !== undefined ? publicado.tecnica : (base ? base.tecnica || "Ramo" : "Ramo"),
+        fotoNormalizada: foto,
+        publicado: true,
+        ...(publicado.precios ? { precios: publicado.precios } : {})
+      };
+      if (base) {
+        item.foto = base.foto;
+        item.tieneJumbo = base.tieneJumbo;
+        item.vitrina = base.vitrina === true;
+      }
+      raw.push(item);
+      if (publicado.slug && publicado.glb) {
+        modelosExtra[publicado.slug] = { glb: publicado.glb };
+      }
+    }
+    const vitrinaId = pagina.vitrina && idPorModelo.has(pagina.vitrina) ? idPorModelo.get(pagina.vitrina) : null;
+    return { raw, modelosExtra, vitrinaId };
+  }
+
+  function aplicarNosotrasEnInicio117(pagina) {
+    const key = pagina && pagina.nosotras ? pagina.nosotras["las-dos"] : null;
+    if (!key) return;
+    const img = document.querySelector("#home-nosotras img.maca-team-photo");
+    if (!img) return;
+    for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    img.src = rutaImagenPagina117(key);
   }
 
   async function loadModelos3dMap() {
@@ -1288,14 +1381,20 @@
 
     const title = document.createElement("h3");
     title.className = "bouquet-name";
-    title.textContent = ramo.nombre;
+    ponerTextoPagina117(title, ramo.nombre);
 
     // The card names the style only; the full description, cut off at two lines here, lives in the detail (#142, A).
     const desc = document.createElement("p");
     desc.className = "bouquet-desc";
-    desc.textContent = ramo.estiloLabel;
+    ponerTextoPagina117(desc, ramo.estiloLabel);
 
     body.append(title, desc);
+    if (ramo.precios) {
+      const price = document.createElement("p");
+      price.className = "bouquet-price";
+      ponerTextoPagina117(price, `Desde ${formatoPrecioPagina117(ramo.precios.desde)}`);
+      body.append(price);
+    }
 
     // #195 (Ignacio, 6 dic): sin el aviso de versión jumbo en la tarjeta; todas miden lo mismo.
     // La ficha del ramo lo sigue diciendo (showcase-jumbo y dialog-jumbo).
@@ -2378,9 +2477,9 @@
     activeShowcaseId = ramo.id;
     showcaseImg.src = ramo.foto;
     showcaseImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
-    showcaseStyle.textContent = ramo.estiloLabel;
-    showcaseName.textContent = ramo.nombre;
-    showcaseDesc.textContent = descripcionVisible(ramo);
+    ponerTextoPagina117(showcaseStyle, ramo.estiloLabel);
+    ponerTextoPagina117(showcaseName, ramo.nombre);
+    ponerTextoPagina117(showcaseDesc, descripcionVisible(ramo));
     showcaseJumbo.hidden = !ramo.tieneJumbo;
     showcaseWhatsapp.href = buildWhatsAppHref(ramo.nombre);
 
@@ -2945,10 +3044,21 @@
     resetDialog3DView();
     dialogImg.src = ramo.foto;
     dialogImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
-    dialogStyle.textContent = ramo.estiloLabel;
-    dialogTitle.textContent = ramo.nombre;
-    dialogDesc.textContent = descripcionVisible(ramo);
+    ponerTextoPagina117(dialogStyle, ramo.estiloLabel);
+    ponerTextoPagina117(dialogTitle, ramo.nombre);
+    ponerTextoPagina117(dialogDesc, descripcionVisible(ramo));
     dialogJumbo.hidden = !ramo.tieneJumbo;
+    if (dialogPrices) {
+      dialogPrices.replaceChildren();
+      const tamanos = ramo.precios && Array.isArray(ramo.precios.tamanos) ? ramo.precios.tamanos : [];
+      dialogPrices.hidden = tamanos.length === 0;
+      for (const tamano of tamanos) {
+        const linea = document.createElement("span");
+        linea.className = "dialog-price-line";
+        ponerTextoPagina117(linea, `${tamano.etiqueta}: ${formatoPrecioPagina117(tamano.centavos)}`);
+        dialogPrices.appendChild(linea);
+      }
+    }
     dialog3dToggle.hidden = !ramo.modelo3d;
     dialogWhatsapp.href = buildWhatsAppHref(ramo.nombre);
     document.body.setAttribute("data-mood", ramo.mood);
@@ -3333,12 +3443,25 @@
     setupScrollMotion();
     setupRevealObserver(Array.from(document.querySelectorAll(".steps-list .step-card, .zones-panel")));
 
-    // Los dos archivos se piden juntos, pero los ramos se pintan en cuanto llega ramos.json (#269).
+    // Los archivos se piden juntos, pero los ramos se pintan en cuanto llega ramos.json (#269); Mi página espera
+    // como mucho 3 s y, si falla, la landing sigue con su catálogo y sus fotos del paquete.
     const modelosPromise = loadModelos3dMap();
-    catalog = await loadCatalog();
+    const paginaPromise = cargarPaginaPublicada117();
+    const [rawRamos, pagina] = await Promise.all([loadRawRamos(), paginaPromise]);
+    const ajuste = aplicarPaginaPublicada117(rawRamos, pagina);
+    catalog = enrichRamos(ajuste.raw, modelos3dMap);
+    aplicarNosotrasEnInicio117(pagina);
     updateFilterCounts();
     buildInitialCatalog();
     modelos3dMap = await modelosPromise;
+    for (const [id, extra] of Object.entries(ajuste.modelosExtra)) {
+      const previo = modelos3dMap[id];
+      modelos3dMap[id] = previo && typeof previo === "object" ? { ...previo, glb: extra.glb } : { glb: extra.glb };
+    }
+    if (ajuste.vitrinaId) {
+      for (const ramo of catalog) ramo.vitrina = ramo.id === ajuste.vitrinaId;
+      vitrina3dConfig = { ...(vitrina3dConfig || {}), ramo: ajuste.vitrinaId };
+    }
     aplicarModelos(catalog, modelos3dMap);
     refrescarDialogo3D();
     initShowcase3D();

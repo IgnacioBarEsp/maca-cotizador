@@ -69,6 +69,46 @@
     }
   };
 
+  // Mi página (#565, tarea 3.2): respuesta pública de /datos/pagina.json. Si no llega o falla, todo queda como hoy.
+  let paginaPublicada = null;
+
+  function apiPaginaDatos() {
+    return typeof window !== "undefined" ? window.MacaPaginaDatos : null;
+  }
+
+  function textoPagina(elemento, valor) {
+    const api = apiPaginaDatos();
+    if (api && typeof api.ponerTexto === "function") return api.ponerTexto(elemento, valor);
+    elemento.textContent = valor === undefined || valor === null ? "" : String(valor);
+    return elemento;
+  }
+
+  function rutaImagenPagina(llave) {
+    const api = apiPaginaDatos();
+    if (api && typeof api.rutaImagen === "function") return api.rutaImagen(llave);
+    return "/datos/img/" + llave;
+  }
+
+  function ranuraPublicada(slot) {
+    return paginaPublicada && paginaPublicada.nosotras ? paginaPublicada.nosotras[slot] : "";
+  }
+
+  function ranuraSrc(slot, fallback) {
+    const key = ranuraPublicada(slot);
+    return key ? rutaImagenPagina(key) : fallback;
+  }
+
+  function ranuraSrcsetAttr(slot, fallback) {
+    return ranuraPublicada(slot) ? "" : ` data-founder-srcset="${fallback}"`;
+  }
+
+  const paginaLista = (() => {
+    const api = apiPaginaDatos();
+    return api && typeof api.cargarPagina === "function"
+      ? api.cargarPagina().catch(() => null)
+      : Promise.resolve(null);
+  })();
+
   const FEED_FALLBACK = [
     {
       id: "ig-dia-hombre",
@@ -1377,7 +1417,51 @@
     `).join("");
   }
 
+  function renderResenasPublicadas(container, resenas) {
+    container.replaceChildren();
+    const section = document.createElement("section");
+    section.className = "reviews-masthead";
+    section.setAttribute("aria-labelledby", "res-titulo");
+    const wrap = document.createElement("div");
+    wrap.className = "container";
+    const kicker = document.createElement("span");
+    kicker.className = "chroma-kicker";
+    textoPagina(kicker, "Clientes reales · Zamora y Jacona");
+    const title = document.createElement("h1");
+    title.id = "res-titulo";
+    title.className = "monograph-title chroma-display";
+    textoPagina(title, "Clientes felices");
+    const lead = document.createElement("p");
+    lead.className = "monograph-lead";
+    textoPagina(lead, "Reseñas compartidas por nuestras clientas.");
+    const grid = document.createElement("div");
+    grid.className = "pagina-resenas-grid";
+    const api = apiPaginaDatos();
+    for (const resena of resenas) {
+      let figura;
+      if (api && typeof api.crearResena === "function") {
+        figura = api.crearResena(document, resena);
+      } else {
+        figura = document.createElement("figure");
+        figura.className = "pagina-resena";
+        const img = document.createElement("img");
+        img.setAttribute("src", rutaImagenPagina(resena.foto));
+        img.setAttribute("alt", resena.alt || "");
+        img.setAttribute("loading", "lazy");
+        figura.appendChild(img);
+      }
+      grid.appendChild(figura);
+    }
+    wrap.append(kicker, title, lead, grid);
+    section.appendChild(wrap);
+    container.appendChild(section);
+  }
+
   function renderResenasView(container) {
+    if (paginaPublicada && paginaPublicada.resenas && paginaPublicada.resenas.length > 0) {
+      renderResenasPublicadas(container, paginaPublicada.resenas);
+      return;
+    }
     const line1 = [
       "«No cualquiera atiende como ustedes»",
       "«Después de una semana siguen hermosas»",
@@ -1623,6 +1707,9 @@
 
   function buildFounderProfile({ id, name, native, oneX, crop, alt, quote, notes }) {
     const photo = `assets/fotos/maca-ig/web/${id}-retrato`;
+    const retratoSlot = id === "daniela" ? "retrato-1" : "retrato-2";
+    const retratoSrc = ranuraSrc(retratoSlot, `${photo}-1x.webp`);
+    const retratoSrcset = ranuraSrcsetAttr(retratoSlot, `${photo}-1x.webp 1x, ${photo}-2x.webp 2x`);
     // L-04 (13 dic): la nota 3 lleva la flecha larga (escritorio), la corta (640–679 px) y, aparte, la de lado del
     // teléfono, que antes se encogía a 19 px dentro del cuadro de 94 de alto.
     const noteHtml = notes.map(([label, copy], idx) => `
@@ -1650,7 +1737,7 @@
         </svg>
         <figure class="founder-portrait">
           <div class="founder-photo-crop" style="--portrait-ratio:${native[0]} / ${native[1]}">
-            <img data-founder-src="${photo}-1x.webp" data-founder-srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
+            <img data-ranura117="${retratoSlot}" data-founder-src="${retratoSrc}"${retratoSrcset} width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
           </div>
           ${quote ? `<figcaption class="founder-portrait-quote">«${quote}»</figcaption>` : ""}
         </figure>
@@ -1735,16 +1822,16 @@
                 </header>
                 <div class="workshop-photos">
                   <figure class="workshop-photo workshop-photo-maker" data-drift="-16">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-a-1.webp" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-1" data-founder-src="${ranuraSrc("taller-1", "assets/fotos/maca-ig/web/taller-a-1.webp")}" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-orders" data-drift="19">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-2.webp" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-2" data-founder-src="${ranuraSrc("taller-2", "assets/fotos/maca-ig/web/taller-b-2.webp")}" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-bouquet" data-drift="-11">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-3.webp" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-3" data-founder-src="${ranuraSrc("taller-3", "assets/fotos/maca-ig/web/taller-b-3.webp")}" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-counter" data-drift="12">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-5.webp" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-4" data-founder-src="${ranuraSrc("taller-4", "assets/fotos/maca-ig/web/taller-b-5.webp")}" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
                   </figure>
                 </div>
               </section>
@@ -1759,7 +1846,7 @@
                   </blockquote>
                 </div>
                 <figure class="founder-finale-photo">
-                  <img class="maca-team-photo" data-founder-src="assets/fotos/maca-ig/web/taller-b-1-680.webp" data-founder-srcset="assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w" sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
+                  <img class="maca-team-photo" data-ranura117="las-dos" data-founder-src="${ranuraSrc("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp")}"${ranuraSrcsetAttr("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w")} sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
                 </figure>
               </section>
             </div>
@@ -2104,6 +2191,21 @@
     const matching = postsForFilter(state.posts, state.filter);
     const visible = matching.slice(0, state.limit);
     const from = append ? grid.children.length : 0;
+    if (state.publicadas) {
+      const nodos = visible.slice(from).map((post, idx) => crearTarjetaPublicada(document, post, from + idx));
+      if (append) {
+        for (const nodo of nodos) grid.appendChild(nodo);
+      } else {
+        releaseFeedStages(grid);
+        grid.replaceChildren(...nodos);
+      }
+      grid.setAttribute("aria-busy", "false");
+      button.hidden = visible.length === matching.length;
+      refreshFeedCardCache(container);
+      requestScrubTick();
+      if (announce) textoPagina(container.querySelector("#feed-status"), `Mostrando ${visible.length} de ${matching.length} publicaciones.`);
+      return grid.children[from];
+    }
     if (append) {
       grid.insertAdjacentHTML("beforeend", buildInstagramEmbedCardsHtml(visible.slice(from), from));
     } else {
@@ -2119,6 +2221,77 @@
       container.querySelector("#feed-status").textContent = `Mostrando ${visible.length} de ${matching.length} publicaciones.`;
     }
     return grid.children[from];
+  }
+
+  function entradaAPostPublicada(entrada) {
+    const esRed = entrada.tipo === "red";
+    let red = "blog";
+    let categoria = "fotos";
+    let url = entrada.enlace || "";
+    if (esRed) {
+      try {
+        const host = new URL(url).hostname;
+        red = host === "www.facebook.com" ? "facebook" : "instagram";
+      } catch (_err) {
+        red = "instagram";
+      }
+      categoria = /\/reel\//.test(url) ? "reels" : "fotos";
+    }
+    return {
+      id: entrada.id,
+      tipo: esRed ? (red === "facebook" ? "Publicación" : (categoria === "reels" ? "Reel" : "Publicación")) : "Blog",
+      red,
+      categoria,
+      fecha: entrada.fecha,
+      titulo: entrada.titulo,
+      texto: entrada.texto || "",
+      foto: entrada.foto || "",
+      enlace: url,
+      publicado: true
+    };
+  }
+
+  // Tarjeta de una entrada publicada: todo el texto de la respuesta entra con textContent, nunca como HTML.
+  function crearTarjetaPublicada(doc, post, indice) {
+    const article = doc.createElement("article");
+    article.className = "ig-embed-card";
+    article.dataset.scrub = "feed-card";
+    article.dataset.scrubCol = String(indice % 3);
+    article.dataset.feedNetwork = post.red;
+    const summary = doc.createElement("div");
+    summary.className = "ig-card-summary";
+    if (post.foto) {
+      const img = doc.createElement("img");
+      img.className = "pagina-entrada-foto";
+      img.setAttribute("src", rutaImagenPagina(post.foto));
+      img.setAttribute("alt", "");
+      img.setAttribute("loading", "lazy");
+      img.setAttribute("decoding", "async");
+      summary.appendChild(img);
+    }
+    const kicker = doc.createElement("span");
+    kicker.className = "ig-fallback-kicker";
+    const redLabel = post.red === "facebook" ? "Facebook" : post.red === "instagram" ? "Instagram" : "Blog del taller";
+    textoPagina(kicker, `${post.fecha} · ${redLabel} · ${post.tipo}`);
+    const titulo = doc.createElement("h3");
+    textoPagina(titulo, post.titulo);
+    summary.append(kicker, titulo);
+    if (post.texto) {
+      const texto = doc.createElement("p");
+      textoPagina(texto, post.texto);
+      summary.appendChild(texto);
+    }
+    if (post.enlace) {
+      const enlace = doc.createElement("a");
+      enlace.className = "btn-secondary ig-fallback-cta";
+      enlace.setAttribute("href", post.enlace);
+      enlace.setAttribute("target", "_blank");
+      enlace.setAttribute("rel", "noopener noreferrer");
+      textoPagina(enlace, `Abrir en ${redLabel}`);
+      summary.appendChild(enlace);
+    }
+    article.appendChild(summary);
+    return article;
   }
 
   // L-03 B: el esqueleto copia la forma de una publicación (encabezado, foto 4:5 y dos renglones) para que nada
@@ -2203,10 +2376,11 @@
     }).join("");
   }
 
-  function renderRedesView(container, initialPosts = FEED_FALLBACK) {
-    const state = {posts: sortRedesPosts(initialPosts), filter: "todas", limit: REDES_PAGE_SIZE};
+  function renderRedesView(container, initialPosts = FEED_FALLBACK, publicadas = false) {
+    const state = {posts: sortRedesPosts(initialPosts), filter: "todas", limit: REDES_PAGE_SIZE, publicadas};
     feedBrowsers.set(container, state);
     const posts = state.posts.slice(0, state.limit);
+    const gridInicial = publicadas ? "" : buildInstagramEmbedCardsHtml(posts);
 
     container.innerHTML = `
       <section class="midnight-hero" aria-labelledby="redes-titulo">
@@ -2265,7 +2439,7 @@
           </div>
           <p id="feed-status" class="sr-only" aria-live="polite">Cargando publicaciones…</p>
 
-          <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${buildInstagramEmbedCardsHtml(posts)}</div>
+          <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${gridInicial}</div>
 
           <div class="redes-feed-more">
             <button class="btn-secondary" type="button" id="feed-more" aria-controls="feed-grid" hidden>Ver más publicaciones</button>
@@ -2301,11 +2475,13 @@
         </div>
       </section>
     `;
+    if (publicadas) paintRedesPosts(container, { announce: false });
   }
 
   const FEED_LIST_TIMEOUT_MS = 8000;
 
   async function hydrateFeedFromJson(container) {
+    if (paginaPublicada && paginaPublicada.entradas.length > 0) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS);
     try {
@@ -2315,6 +2491,7 @@
       if (!Array.isArray(data?.publicaciones) || data.publicaciones.length === 0) return;
 
       const state = feedBrowsers.get(container);
+      if (!state || state.publicadas || (paginaPublicada && paginaPublicada.entradas.length > 0)) return;
       const posts = sortRedesPosts(data.publicaciones);
       if (JSON.stringify(posts) !== JSON.stringify(state.posts)) {
         state.posts = posts;
@@ -3077,21 +3254,81 @@
     if (event.persisted) finishCurtainImmediately();
   });
 
+  function aplicarBlogPublicado(container, entradas) {
+    const blog = container.querySelector("#blog-integrado");
+    if (!blog) return;
+    blog.hidden = false;
+    blog.replaceChildren();
+    const section = document.createElement("div");
+    section.className = "blog-seccion";
+    const wrap = document.createElement("div");
+    wrap.className = "container";
+    const header = document.createElement("header");
+    header.className = "container r3-blog-cabecera";
+    const h2 = document.createElement("h2");
+    h2.id = "blog-titulo";
+    textoPagina(h2, "Blog de MACA");
+    const sub = document.createElement("p");
+    textoPagina(sub, "Publicaciones del taller.");
+    header.append(h2, sub);
+    wrap.appendChild(header);
+    const cuerpo = document.createElement("div");
+    cuerpo.className = "container";
+    const blogs = entradas.filter((entrada) => entrada.tipo === "blog");
+    if (blogs.length === 0) {
+      const vacio = document.createElement("p");
+      textoPagina(vacio, "Aún no hay publicaciones aquí.");
+      cuerpo.appendChild(vacio);
+    } else {
+      const api = apiPaginaDatos();
+      for (const entrada of blogs) {
+        let nodo;
+        if (api && typeof api.crearEntrada === "function") {
+          nodo = api.crearEntrada(document, entrada);
+        } else {
+          nodo = document.createElement("article");
+          nodo.className = "pagina-entrada";
+          const titulo = document.createElement("h3");
+          textoPagina(titulo, entrada.titulo);
+          nodo.appendChild(titulo);
+          if (entrada.texto) {
+            const texto = document.createElement("p");
+            textoPagina(texto, entrada.texto);
+            nodo.appendChild(texto);
+          }
+        }
+        cuerpo.appendChild(nodo);
+      }
+    }
+    section.append(header, cuerpo);
+    blog.appendChild(section);
+  }
+
   let redesBlogUI;
   function conectarBlogEnRedes(container) {
     const blog = container.querySelector("#blog-integrado");
     let mounted = false;
     blog.hidden = false;
     container.dataset.redesModo = "debajo";
-
+    if (paginaPublicada && paginaPublicada.entradas.length > 0) {
+      aplicarBlogPublicado(container, paginaPublicada.entradas);
+      redesBlogUI = { mostrar: () => {} };
+      return;
+    }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) mount();
     }, {rootMargin: "420px"});
 
-    function mount() {
-      if (mounted || !window.MacaBlog) return;
+    async function mount() {
+      if (mounted) return;
       mounted = true;
       observer.disconnect();
+      if (!paginaPublicada) await paginaLista;
+      if (paginaPublicada && paginaPublicada.entradas.length > 0) {
+        aplicarBlogPublicado(container, paginaPublicada.entradas);
+        return;
+      }
+      if (!window.MacaBlog) return;
       MacaBlog.montar(blog, {
         integrado: true, redes: REDES_MACA, flecha, waUrl,
         sonido: nombre => appApi().playSound(nombre)
@@ -3112,17 +3349,70 @@
     if (viewId === "resenas") renderResenasView(container);
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
-      renderRedesView(container, FEED_FALLBACK);
+      const publicadas = Boolean(paginaPublicada && paginaPublicada.entradas.length > 0);
+      if (publicadas) renderRedesView(container, paginaPublicada.entradas.map(entradaAPostPublicada), true);
+      else renderRedesView(container, FEED_FALLBACK);
       conectarBlogEnRedes(container);
       initFeedLoading(container);
       refreshFeedCardCache(container);
       // embed.js se pide ya, sin esperar publicaciones.json: el plazo de cada tarjeta no corre en vacío (#269).
-      ensureInstagramEmbeds();
-      hydrateFeedFromJson(container);
+      if (!publicadas) {
+        ensureInstagramEmbeds();
+        hydrateFeedFromJson(container);
+      }
     }
 
     builtViews.add(viewId);
     bindSubViewInteractions(container);
+  }
+
+  function aplicarNosotrasEnInicio() {
+    const key = ranuraPublicada("las-dos");
+    if (!key) return;
+    const img = document.querySelector("#home-nosotras img.maca-team-photo");
+    if (!img || img.dataset.ranuraAplicada117 === "1") return;
+    for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    img.src = rutaImagenPagina(key);
+    img.dataset.ranuraAplicada117 = "1";
+  }
+
+  function aplicarNosotrasPublicadas() {
+    if (!paginaPublicada) return;
+    aplicarNosotrasEnInicio();
+    for (const img of document.querySelectorAll("img[data-ranura117]")) {
+      const slot = img.getAttribute("data-ranura117");
+      const key = ranuraPublicada(slot);
+      if (!key) continue;
+      const url = rutaImagenPagina(key);
+      img.removeAttribute("data-founder-srcset");
+      img.dataset.founderSrc = url;
+      img.src = url;
+    }
+  }
+
+  function aplicarPaginaPublicada() {
+    if (!paginaPublicada) return;
+    aplicarNosotrasPublicadas();
+    if (builtViews.has("resenas") && paginaPublicada.resenas.length > 0) {
+      const resenas = document.getElementById("view-resenas");
+      if (resenas) renderResenasPublicadas(resenas, paginaPublicada.resenas);
+    }
+    if (builtViews.has("redes") && paginaPublicada.entradas.length > 0) {
+      const redes = document.getElementById("view-redes");
+      if (redes) {
+        const actual = feedBrowsers.get(redes);
+        const posts = sortRedesPosts(paginaPublicada.entradas.map(entradaAPostPublicada));
+        if (actual) {
+          actual.posts = posts;
+          actual.publicadas = true;
+          actual.limit = REDES_PAGE_SIZE;
+        } else {
+          feedBrowsers.set(redes, { posts, filter: "todas", limit: REDES_PAGE_SIZE, publicadas: true });
+        }
+        paintRedesPosts(redes, { announce: false });
+        aplicarBlogPublicado(redes, paginaPublicada.entradas);
+      }
+    }
   }
 
   function makeCurtainSvg(vb, w, h, cls, innerHtml) {
@@ -5275,6 +5565,12 @@
     isTransitioning = false;
     const route = resolveInitialRoute();
     activateViewDOM(route.view, route.focus, { animateEntry: false });
+  });
+
+  paginaLista.then((pagina) => {
+    if (!pagina) return;
+    paginaPublicada = pagina;
+    aplicarPaginaPublicada();
   });
 
   const initialRoute = resolveInitialRoute();

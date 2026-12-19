@@ -9,7 +9,7 @@ import type { Fields } from '../../../shared/src/protocol/types';
 import { UnlinkedTransport } from '../sync/http-transport';
 import type { CatalogDeps } from '../catalog/repository';
 import { loadPage117, priceRows117, savePage117 } from './pageStore117';
-import { PageConflictError117, type PageChange117, type PageSource117 } from './myPageTypes117';
+import { PageConflictError117, PageStaleError117, type PageChange117, type PageSource117 } from './myPageTypes117';
 
 const NOW = '2026-12-18T22:00:00Z';
 const BEFORE = '2026-12-01T00:00:00Z';
@@ -208,5 +208,44 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(second.bouquets[0]!.page.visible).toBe(false);
     const rows: PriceRow117[] = priceRows117(second);
     expect(rows).toHaveLength(1);
+  });
+
+  it('guarda page117 con la revisión leída para que el servidor rechace una escritura obsoleta', async () => {
+    const { deps, store } = await setup();
+    const base = await loadPage117(deps, live, NOW);
+    await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op).toMatchObject({
+      entity: 'model',
+      entityId: 'r-luna',
+      baseRevision: 1,
+      fields: { page117: JSON.stringify({ visible: true }) },
+    });
+  });
+
+  it('un ramo en la Papelera no aparece en Mi página aunque diga visible', async () => {
+    const { deps } = await setup({
+      binnedAt117: '2026-12-17T00:00:00Z',
+      page117: JSON.stringify({ visible: true }),
+    });
+    const source = await loadPage117(deps, live, NOW);
+    expect(source.bouquets).toEqual([]);
+    const rows = priceRows117(source);
+    expect(rows).toEqual([]);
+    expect(priceStatus117(source.page.prices, rows)).toBe('Primero elige qué ramos mostrar.');
+  });
+
+  it('una sesión revocada no carga ni guarda Mi página y conserva los registros', async () => {
+    const { deps, store } = await setup();
+    const base = await loadPage117(deps, live, NOW);
+    const revoked = () => false;
+    await expect(loadPage117(deps, revoked, NOW)).rejects.toBeInstanceOf(PageStaleError117);
+    await expect(savePage117(deps, revoked, base, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW))
+      .rejects.toBeInstanceOf(PageStaleError117);
+    expect(await store.listPending()).toEqual([]);
+    const stored = await store.getRecord('model', 'r-luna');
+    expect(stored?.fields.page117).toBeUndefined();
+    expect(stored?.revision).toBe(1);
   });
 });

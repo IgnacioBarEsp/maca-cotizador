@@ -56,6 +56,7 @@ async function seedWorkshop(prices: 'off' | 'all' | 'some' = 'off'): Promise<voi
   await insert('model', 'modelo-visible', modelFields('Ramo visible', { visible: true, slug: 'ramo-visible', glb: 'assets/3d-web-v2/ramo-visible.glb', price }));
   await insert('model', 'modelo-oculto', modelFields('Ramo oculto', { visible: false, price }));
   await insert('model', 'modelo-borrado', modelFields('Ramo borrado', { visible: true }), true);
+  await insert('model', 'modelo-papelera', modelFields('Ramo en Papelera', { visible: true, slug: 'ramo-papelera' }, { binnedAt117: '2026-12-17T00:00:00Z' }));
   await insert('setting', 'global', settingFields(
     {
       prices,
@@ -138,7 +139,7 @@ describe('GET /api/v1/public/page', () => {
   it('no sale ningún dato privado ni foto de referencia', async () => {
     await seedWorkshop('all');
     const text = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).text();
-    for (const secret of [...Object.values(PRIVATE), 'Ramo oculto', 'Ramo borrado', 'Cotización privada', '4321', 'mat-1',
+    for (const secret of [...Object.values(PRIVATE), 'Ramo oculto', 'Ramo borrado', 'Ramo en Papelera', 'ramo-papelera', 'Cotización privada', '4321', 'mat-1',
       'recipe', 'factors', 'Envoltura privada', 'prepMinutes', 'Turno ficticio', 'uid-ficticio', KEY('c'), KEY('d'), 'authorizedAt']) {
       expect(text, secret).not.toContain(secret);
     }

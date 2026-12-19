@@ -9,6 +9,7 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesPage117,
   changesDeliveryRules,
   folioNumber,
   isProtected,
@@ -380,8 +381,9 @@ async function planOperation(
       const delivery = changesDeliveryRules(op.entity, op.fields);
       const shelf = changesShelf541(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf || dates) {
-        if ((pricing || delivery || shelf || dates) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      const page = changesPage117(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery || shelf || dates || page) {
+        if ((pricing || delivery || shelf || dates || page) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.

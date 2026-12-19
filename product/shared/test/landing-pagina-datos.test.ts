@@ -2,6 +2,8 @@
 // nunca con innerHTML. Corre landing/pagina-datos.js con un documento falso que falla si alguien escribe innerHTML.
 import { describe, expect, it } from 'vitest';
 import source from '../../../landing/pagina-datos.js?raw';
+import appSource from '../../../landing/app.js?raw';
+import landingsSource from '../../../landing/landings.js?raw';
 
 class FakeElement {
   readonly children: FakeElement[] = [];
@@ -37,6 +39,13 @@ interface Api {
     resenas: { foto: string; alt: string }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string; texto?: string; foto?: string; enlace?: string }[];
   };
+  cargarPagina(opciones?: { fetch?: (url: string, init?: unknown) => Promise<unknown>; timeoutMs?: number }): Promise<null | {
+    ramos: { id: string; nombre: string; slug?: string }[];
+    vitrina: string | null;
+    nosotras: Record<string, string>;
+    resenas: { foto: string; alt: string }[];
+    entradas: { id: string; tipo: string; titulo: string; fecha: string }[];
+  }>;
   ponerTexto(el: FakeElement, valor: unknown): FakeElement;
   formatoPrecio(cents: number): string;
   rutaImagen(llave: string): string;
@@ -91,6 +100,13 @@ describe('landing/pagina-datos.js', () => {
     expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   });
 
+  it('app.js y landings.js compilan y leen /datos/pagina.json con respaldo', () => {
+    expect(() => new Function(appSource)).not.toThrow();
+    expect(() => new Function(landingsSource)).not.toThrow();
+    expect(appSource).toContain('cargarPagina');
+    expect(landingsSource).toContain('cargarPagina');
+  });
+
   it('revisa de nuevo la respuesta y descarta lo que no cumple', () => {
     const page = load().normalizarPagina(response)!;
     expect(page.ramos.map((r) => r.id)).toEqual(['modelo-1', 'modelo-2']);
@@ -123,5 +139,32 @@ describe('landing/pagina-datos.js', () => {
     expect(link?.attributes.get('rel')).toBe('noopener noreferrer');
     expect(api.formatoPrecio(123450)).toBe('$1,234.50');
     expect(api.rutaImagen(KEY('a'))).toBe(`/datos/img/${KEY('a')}`);
+  });
+
+  it('carga /datos/pagina.json con tope y devuelve null si la ruta falla o no responde (respaldo fijo)', async () => {
+    const api = load();
+    const calls: { url: string; init: unknown }[] = [];
+    const ok = await api.cargarPagina({
+      fetch: async (url, init) => {
+        calls.push({ url, init });
+        return { ok: true, json: async () => response };
+      },
+    });
+    expect(calls[0]?.url).toBe('/datos/pagina.json');
+    expect(ok?.ramos.map((r) => r.id)).toEqual(['modelo-1', 'modelo-2']);
+    for (const fetchFn of [
+      async () => ({ ok: false, json: async () => response }),
+      async () => { throw new Error('ruta caída'); },
+      async () => ({ ok: true, json: async () => ({ version: 9 }) }),
+    ]) {
+      expect(await api.cargarPagina({ fetch: fetchFn })).toBeNull();
+    }
+    const never = await api.cargarPagina({
+      timeoutMs: 10,
+      fetch: (_url, init) => new Promise((_resolve, reject) => {
+        (init as { signal?: AbortSignal }).signal?.addEventListener('abort', () => reject(new Error('abortado')));
+      }),
+    });
+    expect(never).toBeNull();
   });
 });

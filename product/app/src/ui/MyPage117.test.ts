@@ -397,4 +397,31 @@ describe('MyPage117: Mi página del taller montada', () => {
     expect(reactProps(byTestId('mypage-save'))?.disabled).toBe(true);
     expect(save).not.toHaveBeenCalled();
   });
+
+  it('una sesión revocada al guardar no guarda y conserva lo escrito en pantalla', async () => {
+    const save = vi.fn(async () => { throw new Error('No autorizado'); });
+    await mountPage({ save });
+
+    await click(byTestId('mypage-open-ramos'));
+    await click(byTestId('mypage-ramo-edit-r-luna'));
+    await changeInput(byTestId('mypage-ramo-name'), 'Ramo Luna sin guardar');
+    await click(byTestId('mypage-save'));
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(byTestId('mypage-error').textContent).toContain('No autorizado');
+    expect(reactProps(byTestId('mypage-ramo-name'))?.value).toBe('Ramo Luna sin guardar');
+    expect(reactProps(byTestId('mypage-save'))?.disabled).toBe(false);
+  });
+
+  it('si la ruta falla al cargar muestra el aviso y Reintentar vuelve a abrir Mi página', async () => {
+    const initial = baseSource();
+    const load = vi.fn()
+      .mockRejectedValueOnce(new Error('ruta caída'))
+      .mockResolvedValue(cloneSource(initial));
+    await mountPage({ source: initial, load });
+    expect(byTestId('mypage-page').textContent).toContain('No se pudo abrir Mi página.');
+    await click(buttonByText('Reintentar'));
+    expect(text()).toContain('Precios «Desde»');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });

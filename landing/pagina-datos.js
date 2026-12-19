@@ -13,6 +13,8 @@
   var FECHA = /^\d{4}-\d{2}-\d{2}$/;
   var RANURAS = ['retrato-1', 'retrato-2', 'las-dos', 'taller-1', 'taller-2', 'taller-3', 'taller-4'];
   var MAX = { ramos: 200, tamanos: 11, resenas: 24, entradas: 20 };
+  var RUTA_PAGINA = '/datos/pagina.json';
+  var ESPERA_MS = 3000;
 
   function esObjeto(valor) {
     return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -112,6 +114,56 @@
     return { ramos: ramos, vitrina: vitrina, nosotras: nosotras, resenas: resenas, entradas: entradas };
   }
 
+  /**
+   * Pide /datos/pagina.json con 3 segundos de espera. Devuelve la respuesta normalizada o null; nunca lanza ni deja
+   * ver un aviso: la landing sigue con sus JSON fijos y sus fotos del paquete.
+   */
+  function cargarPagina(opciones) {
+    var op = opciones || {};
+    var buscar = op.fetch || (typeof fetch === 'function' ? fetch : null);
+    if (!buscar) return Promise.resolve(null);
+    var espera = typeof op.timeoutMs === 'number' && op.timeoutMs > 0 ? op.timeoutMs : ESPERA_MS;
+    var controlador = typeof AbortController === 'function' ? new AbortController() : null;
+    var temporizador = 0;
+    var terminado = false;
+    function limpiar() {
+      if (temporizador && typeof clearTimeout === 'function') clearTimeout(temporizador);
+      temporizador = 0;
+    }
+    return new Promise(function (resolver) {
+      function terminar(valor) {
+        if (terminado) return;
+        terminado = true;
+        limpiar();
+        resolver(valor);
+      }
+      if (controlador && typeof setTimeout === 'function') {
+        temporizador = setTimeout(function () {
+          if (terminado) return;
+          terminado = true;
+          temporizador = 0;
+          try { controlador.abort(); } catch (error) {}
+          resolver(null);
+        }, espera);
+      }
+      var peticion;
+      try {
+        peticion = buscar(RUTA_PAGINA, controlador ? { signal: controlador.signal, cache: 'no-store' } : { cache: 'no-store' });
+      } catch (error) {
+        terminar(null);
+        return;
+      }
+      Promise.resolve(peticion).then(function (respuesta) {
+        if (!respuesta || !respuesta.ok) return null;
+        return respuesta.json();
+      }).then(function (datos) {
+        terminar(normalizarPagina(datos));
+      }).catch(function () {
+        terminar(null);
+      });
+    });
+  }
+
   /** El único modo de poner texto de la respuesta: textContent. */
   function ponerTexto(elemento, valor) {
     elemento.textContent = valor === undefined || valor === null ? '' : String(valor);
@@ -182,6 +234,7 @@
 
   raiz.MacaPaginaDatos = {
     normalizarPagina: normalizarPagina,
+    cargarPagina: cargarPagina,
     ponerTexto: ponerTexto,
     formatoPrecio: formatoPrecio,
     rutaImagen: rutaImagen,
