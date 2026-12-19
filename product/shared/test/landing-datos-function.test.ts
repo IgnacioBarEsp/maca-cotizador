@@ -1,11 +1,11 @@
 // Tarea 3.2 (#565): la función de Pages functions/datos/[[ruta]].js reenvía solo las dos rutas públicas al Worker de
-// PAGINA_API; sin variable, con otra ruta o con método distinto responde 404 para que la landing use sus JSON fijos.
+// PAGINA_API; sin variable o con otra ruta responde 404 para que la landing use sus JSON fijos, y a otro método, 405.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import source from '../../../landing/functions/datos/[[ruta]].js?raw';
 
 interface HandlerContext {
   request: Request;
-  env: { PAGINA_API?: string };
+  env: { PAGINA_API?: string; PAGINA_API_SECRETO?: string };
 }
 type Handler = (context: HandlerContext) => Promise<Response>;
 interface Functions {
@@ -58,7 +58,7 @@ describe('landing/functions/datos/[[ruta]].js', () => {
     ]);
   });
 
-  it('sin PAGINA_API, con ruta inválida, llave mala o método distinto responde 404 sin tocar la red', async () => {
+  it('sin PAGINA_API, con ruta inválida o llave mala responde 404 sin tocar la red', async () => {
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     const { onRequestGet, onRequest } = load();
@@ -72,13 +72,81 @@ describe('landing/functions/datos/[[ruta]].js', () => {
       ctx('/datos/otra.json'),
       ctx('/datos/img/no-es-llave'),
       ctx('/datos/img/../img'),
-      ctx('/datos/pagina.json', { PAGINA_API: 'https://worker.example' }, { method: 'POST', body: '{}' }),
+      ctx('/datos/'),
     ]) {
-      const response = context.request.method === 'POST' ? await onRequest(context) : await onRequestGet(context);
-      expect(response.status).toBe(404);
+      const response = await onRequest(context);
+      expect(response.status, context.request.url).toBe(404);
       expect(await response.json()).toEqual({ error: 'not_found' });
     }
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a POST, PUT o DELETE responde 405 con Allow y sin tocar la red; HEAD responde sin cuerpo', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ version: 1 }), {
+      status: 200, headers: { 'content-type': 'application/json; charset=utf-8' },
+    }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const { onRequest } = load();
+    for (const method of ['POST', 'PUT', 'DELETE']) {
+      const response = await onRequest({
+        request: new Request('https://maca.example/datos/pagina.json', { method, body: '{}' }),
+        env: { PAGINA_API: 'https://worker.example' },
+      });
+      expect(response.status, method).toBe(405);
+      expect(response.headers.get('allow')).toBe('GET, HEAD');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    const head = await onRequest({
+      request: new Request('https://maca.example/datos/pagina.json', { method: 'HEAD' }),
+      env: { PAGINA_API: 'https://worker.example' },
+    });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(await head.text()).toBe('');
+  });
+
+  it('con PAGINA_API_SECRETO reenvía la dirección de la visitante firmada; sin él, nada', async () => {
+    const seen: Headers[] = [];
+    globalThis.fetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers));
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }) as typeof fetch;
+    const { onRequestGet } = load();
+    const secreto = 'x'.repeat(40);
+    const request = () => new Request('https://maca.example/datos/pagina.json', {
+      headers: { 'cf-connecting-ip': '198.51.100.9', 'x-maca-pagina-secreto': 'de-la-visitante', 'x-maca-ip-cliente': '1.2.3.4' },
+    });
+    await onRequestGet({ request: request(), env: { PAGINA_API: 'https://worker.example', PAGINA_API_SECRETO: secreto } });
+    await onRequestGet({ request: request(), env: { PAGINA_API: 'https://worker.example' } });
+    await onRequestGet({ request: request(), env: { PAGINA_API: 'https://worker.example', PAGINA_API_SECRETO: 'corto' } });
+    expect(seen[0]?.get('x-maca-pagina-secreto')).toBe(secreto);
+    expect(seen[0]?.get('x-maca-ip-cliente')).toBe('198.51.100.9');
+    for (const headers of seen.slice(1)) {
+      expect(headers.get('x-maca-pagina-secreto')).toBeNull();
+      expect(headers.get('x-maca-ip-cliente')).toBeNull();
+    }
+  });
+
+  it('corta la lectura al Worker con AbortController y responde 502', async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      globalThis.fetch = vi.fn((_url: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        signal = init?.signal ?? undefined;
+        signal?.addEventListener('abort', () => reject(new Error('abortado')));
+      })) as typeof fetch;
+      const { onRequestGet } = load();
+      const pending = onRequestGet({
+        request: new Request('https://maca.example/datos/pagina.json'),
+        env: { PAGINA_API: 'https://worker.example' },
+      });
+      await vi.advanceTimersByTimeAsync(2600);
+      const response = await pending;
+      expect(signal?.aborted).toBe(true);
+      expect(response.status).toBe(502);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('si el Worker falla responde 502 y la landing conserva su respaldo', async () => {

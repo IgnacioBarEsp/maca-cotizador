@@ -1,7 +1,8 @@
 // Read-only public data of Mi página (#565, design «Vía de publicación»). The only routes without a device besides
 // /health: GET /api/v1/public/page and GET /api/v1/public/page/img/<key>. Both answer 404 unless PUBLIC_PAGE_WORKSHOP
-// names the published workshop. The answer is built field by field (buildPublicPage117), cached 5 minutes in the
-// Worker cache, and its images are served only when their key is in that answer.
+// names the published workshop. The answer is built field by field (buildPublicPage117) and kept in KV under the
+// records revision (caches.default does nothing on workers.dev), and its images are served only when their key is in
+// that answer.
 
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import {
@@ -29,6 +30,26 @@ export const PUBLIC_PAGE_LIMIT_PER_MINUTE = 60;
  * browser keeps each one an hour, so images have their own, wider limit and never use up the page's.
  */
 export const PUBLIC_IMAGE_LIMIT_PER_MINUTE = 240;
+/**
+ * Seconds a built answer stays in KV. Its key carries the records revision (MAX(seq)), so a saved change is read at
+ * once; the TTL only bounds what depends on the clock (a cost review that expires) or on a purge. 300 s is the JSON's
+ * own max-age, and at most one write per 5 minutes (288 a day) leaves the free 1,000 KV writes to the photo uploads.
+ */
+export const PUBLIC_PAGE_KV_TTL = 300;
+const PUBLIC_PAGE_KV_PREFIX = 'public-page:v1:';
+
+/**
+ * Headers of the landing's Pages function (landing/functions/datos/[[ruta]].js). From Pages to workers.dev every
+ * request carries Cloudflare's address in cf-connecting-ip, so the function forwards the visitor's address in
+ * PROXY_CLIENT_IP_HEADER, signed with the shared PUBLIC_PAGE_PROXY_SECRET. Without that secret, or with a wrong one, the
+ * header is ignored and cf-connecting-ip counts, as before.
+ */
+export const PROXY_SECRET_HEADER = 'x-maca-pagina-secreto';
+export const PROXY_CLIENT_IP_HEADER = 'x-maca-ip-cliente';
+/** A shorter secret is treated as unset: the forwarded address would be too easy to forge. */
+export const PROXY_SECRET_MIN_LENGTH = 32;
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const IPV6 = /^[0-9a-f:.]{2,45}$/i;
 
 /** True for the two public paths: the caller answers them before any authentication. */
 export function isPublicPagePath(pathname: string): boolean {
@@ -50,16 +71,42 @@ function notFound(): never {
   throw new HttpError('not_found');
 }
 
+/** Same length and bytes, compared without stopping at the first difference. */
+function sameSecret(given: string, secret: string): boolean {
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(secret);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i += 1) diff |= (a[i] ?? 0) ^ b[i]!;
+  return diff === 0;
+}
+
+/**
+ * Client address for the rate limits. Only on the two public paths, and only with the shared secret, the address the
+ * landing's Pages function forwards replaces cf-connecting-ip; any other path, a missing or short secret, a wrong
+ * secret or a malformed address keeps cf-connecting-ip.
+ */
+export function clientAddress(request: Request, env: Pick<Env, 'PUBLIC_PAGE_PROXY_SECRET'>, pathname: string): string | null {
+  const direct = request.headers.get('cf-connecting-ip');
+  if (!isPublicPagePath(pathname)) return direct;
+  const secret = env.PUBLIC_PAGE_PROXY_SECRET;
+  if (typeof secret !== 'string' || secret.length < PROXY_SECRET_MIN_LENGTH) return direct;
+  const given = request.headers.get(PROXY_SECRET_HEADER);
+  if (given === null || !sameSecret(given, secret)) return direct;
+  const forwarded = (request.headers.get(PROXY_CLIENT_IP_HEADER) ?? '').trim();
+  const valid = IPV4.test(forwarded) || (forwarded.includes(':') && IPV6.test(forwarded));
+  return valid ? forwarded : direct;
+}
+
 /**
  * One token per request: the page JSON from PUBLIC_RATE_LIMITER, an image from PUBLIC_IMAGE_RATE_LIMITER, each with
  * its own key. Fails closed like the main limiter, except with DIAGNOSTICS=1.
  */
-async function limitPublic(env: Env, request: Request, image: boolean): Promise<void> {
+async function limitPublic(env: Env, address: string | null, image: boolean): Promise<void> {
   let success = env.DIAGNOSTICS === '1';
   const limiter = image ? env.PUBLIC_IMAGE_RATE_LIMITER : env.PUBLIC_RATE_LIMITER;
-  const address = ipKey(request.headers.get('cf-connecting-ip'));
+  const key = ipKey(address);
   try {
-    if (limiter) ({ success } = await limiter.limit({ key: `${image ? 'public-img' : 'public'}:${address}` }));
+    if (limiter) ({ success } = await limiter.limit({ key: `${image ? 'public-img' : 'public'}:${key}` }));
   } catch {
     // A failing limiter answers 429 below, as in index.ts.
   }
@@ -111,37 +158,60 @@ async function readPage(env: Env, now: string): Promise<PublicPage117> {
   return buildPublicPage117({ ...base, blockedKeys });
 }
 
-const cacheKey = (workshop: string) => new Request(`https://pagina-publica.maca.invalid/${workshop}/pagina.json`);
+type CachedPage117 = { page: PublicPage117; imageKeys: string[] };
 
-/** The current answer: from the Worker cache when it is there, else built and kept for PUBLIC_PAGE_MAX_AGE seconds. */
-async function currentPage(env: Env, workshop: string, now: string): Promise<PublicPage117> {
-  const cache = typeof caches === 'undefined' ? undefined : caches.default;
-  const key = cacheKey(workshop);
-  const hit = await cache?.match(key);
-  if (hit) {
-    try {
-      return (await hit.json()) as PublicPage117;
-    } catch {
-      // A broken entry is rebuilt below.
-    }
-  }
-  const page = await readPage(env, now);
-  await cache?.put(key, new Response(JSON.stringify(page), {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${PUBLIC_PAGE_MAX_AGE}` },
-  }));
-  return page;
+const isCachedPage = (value: unknown): value is CachedPage117 => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { page, imageKeys } = value as Partial<CachedPage117>;
+  return typeof page === 'object' && page !== null && Array.isArray(imageKeys) && imageKeys.every((key) => typeof key === 'string');
+};
+
+/** Revision of everything the answer reads: any write moves MAX(seq), and records_seq answers it from the index. */
+async function recordsRevision(env: Env): Promise<string> {
+  const row = await env.DB.prepare('SELECT MAX(seq) AS seq FROM records').first<{ seq: unknown }>();
+  return typeof row?.seq === 'number' ? String(row.seq) : '0';
 }
 
 /**
- * Answers the public routes, or returns null for any other path. Read-only: no write, no device, no personal data.
- * Any method other than GET, an unpublished key and a missing variable all answer 404 without saying more.
+ * The current answer and its allowed image keys: from KV when this revision was built in the last PUBLIC_PAGE_KV_TTL
+ * seconds, else built (reference photo check included) and kept. A KV failure, a full write quota included, only
+ * costs the rebuild.
  */
-export async function publicPage(request: Request, env: Env, url: URL, now = new Date().toISOString()): Promise<Response | null> {
+async function currentPage(env: Env, workshop: string, now: string): Promise<{ page: PublicPage117; imageKeys: Set<string> }> {
+  const key = `${PUBLIC_PAGE_KV_PREFIX}${workshop}:${await recordsRevision(env)}`;
+  try {
+    const hit: unknown = await env.KV.get(key, 'json');
+    if (isCachedPage(hit)) return { page: hit.page, imageKeys: new Set(hit.imageKeys) };
+  } catch {
+    // A broken or unreadable entry is rebuilt below.
+  }
+  const page = await readPage(env, now);
+  const imageKeys = publicPageImageKeys117(page);
+  try {
+    const entry: CachedPage117 = { page, imageKeys: [...imageKeys] };
+    await env.KV.put(key, JSON.stringify(entry), { expirationTtl: PUBLIC_PAGE_KV_TTL });
+  } catch {
+    // Without the entry the next request builds again.
+  }
+  return { page, imageKeys };
+}
+
+/**
+ * Gate of the public routes, before any D1 or KV read (guardIsolatedWorkshop included): null for any other path, else
+ * the published workshop. A missing variable or any method other than GET answers 404 without saying more; then
+ * comes the route's own rate limit.
+ */
+export async function openPublicPage(request: Request, env: Env, url: URL, address: string | null): Promise<string | null> {
   if (!isPublicPagePath(url.pathname)) return null;
   const workshop = publishedWorkshop(env);
   if (workshop === null || request.method !== 'GET') notFound();
-  await limitPublic(env, request, url.pathname !== PUBLIC_PAGE_PATH);
-  const page = await currentPage(env, workshop!, now);
+  await limitPublic(env, address, url.pathname !== PUBLIC_PAGE_PATH);
+  return workshop;
+}
+
+/** Answers a public route already opened by openPublicPage. Read-only: no write, no device, no personal data. */
+export async function answerPublicPage(env: Env, url: URL, workshop: string, now = new Date().toISOString()): Promise<Response> {
+  const { page, imageKeys } = await currentPage(env, workshop, now);
 
   if (url.pathname === PUBLIC_PAGE_PATH) {
     return new Response(JSON.stringify(page), {
@@ -155,7 +225,7 @@ export async function publicPage(request: Request, env: Env, url: URL, now = new
   }
 
   const key = PUBLIC_IMAGE_PATH.exec(url.pathname)?.[1] ?? '';
-  if (!IMAGE_KEY.test(key) || !publicPageImageKeys117(page).has(key)) notFound();
+  if (!IMAGE_KEY.test(key) || !imageKeys.has(key)) notFound();
   const found = await env.KV.getWithMetadata<{ type?: string }>(`img:${key}`, 'arrayBuffer');
   if (found.value === null) notFound();
   const type = found.metadata?.type;

@@ -1,7 +1,8 @@
 // Mi página (#565, tarea 3.2): lectura segura de /datos/pagina.json para la landing.
 // Todo texto de la respuesta entra al DOM con textContent y nunca como HTML: un nombre, una descripción, un alt
-// o una entrada con «<img onerror=…>» se ve como texto. Este archivo no cambia nada visible por sí solo; app.js y
-// landings.js lo usarán al conectar la lectura (3.2). Lo prueba product/shared/test/landing-pagina-datos.test.ts.
+// o una entrada con «<img onerror=…>» se ve como texto. app.js y landings.js comparten una sola lectura (cargarPagina
+// sin opciones) y las reglas puras de aquí: combinar ramos, separar entradas por tipo y el respaldo de una imagen de
+// /datos/img que no carga. Lo prueba product/shared/test/landing-pagina-datos.test.ts.
 (function (raiz) {
   'use strict';
 
@@ -15,6 +16,10 @@
   var MAX = { ramos: 200, tamanos: 11, resenas: 24, entradas: 20 };
   var RUTA_PAGINA = '/datos/pagina.json';
   var ESPERA_MS = 3000;
+  // Tarjeta de un ramo publicado sin foto, o cuya foto no carga y no tiene una del paquete (está en Git).
+  var RESPALDO_RAMO = 'assets/maca-wordmark-440.webp';
+  var RUTA_IMAGEN = '/datos/img/';
+  var lecturaCompartida = null;
 
   function esObjeto(valor) {
     return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -116,10 +121,18 @@
 
   /**
    * Pide /datos/pagina.json con 3 segundos de espera. Devuelve la respuesta normalizada o null; nunca lanza ni deja
-   * ver un aviso: la landing sigue con sus JSON fijos y sus fotos del paquete.
+   * ver un aviso: la landing sigue con sus JSON fijos y sus fotos del paquete. Sin opciones, app.js y landings.js
+   * reciben la misma promesa: el JSON se pide una sola vez por visita.
    */
   function cargarPagina(opciones) {
-    var op = opciones || {};
+    if (opciones === undefined) {
+      if (!lecturaCompartida) lecturaCompartida = leerPagina({});
+      return lecturaCompartida;
+    }
+    return leerPagina(opciones || {});
+  }
+
+  function leerPagina(op) {
     var buscar = op.fetch || (typeof fetch === 'function' ? fetch : null);
     if (!buscar) return Promise.resolve(null);
     var espera = typeof op.timeoutMs === 'number' && op.timeoutMs > 0 ? op.timeoutMs : ESPERA_MS;
@@ -137,12 +150,15 @@
         limpiar();
         resolver(valor);
       }
-      if (controlador && typeof setTimeout === 'function') {
+      // El tope corre aunque el navegador no tenga AbortController: entonces la petición sigue, pero ya no se espera.
+      if (typeof setTimeout === 'function') {
         temporizador = setTimeout(function () {
           if (terminado) return;
           terminado = true;
           temporizador = 0;
-          try { controlador.abort(); } catch (error) {}
+          if (controlador) {
+            try { controlador.abort(); } catch (error) {}
+          }
           resolver(null);
         }, espera);
       }
@@ -162,6 +178,90 @@
         terminar(null);
       });
     });
+  }
+
+  /**
+   * Ramos del paquete con la respuesta encima: ordena y completa por slug, oculta los no publicados y arma tarjetas
+   * nuevas. Cada ramo publicado lleva fotoRespaldo: la foto del paquete si tiene slug, si no la del respaldo general; un
+   * ramo sin foto usa ese respaldo desde el inicio. Sin ramos en la respuesta conserva el catálogo del paquete.
+   */
+  function combinarRamos(rawRamos, pagina) {
+    var lista = Array.isArray(rawRamos) ? rawRamos : [];
+    if (!pagina || !Array.isArray(pagina.ramos) || pagina.ramos.length === 0) {
+      return { raw: lista, modelosExtra: {}, vitrinaId: null };
+    }
+    var empaquetados = new Map(lista.map(function (r) { return [r.id, r]; }));
+    var usados = new Set();
+    var raw = [];
+    var modelosExtra = {};
+    var idPorModelo = new Map();
+    pagina.ramos.forEach(function (publicado) {
+      var base = publicado.slug ? empaquetados.get(publicado.slug) || null : null;
+      var id = base ? base.id : (publicado.slug || publicado.id);
+      if (usados.has(id)) id = 'pagina-' + publicado.id;
+      var raiz = id;
+      var sufijo = 1;
+      while (usados.has(id)) id = raiz + '-' + sufijo++;
+      usados.add(id);
+      idPorModelo.set(publicado.id, id);
+      var local = base ? (base.fotoNormalizada || base.foto || '') : '';
+      var respaldo = local || RESPALDO_RAMO;
+      var item = Object.assign({}, base || {}, {
+        id: id,
+        nombre: publicado.nombre,
+        descripcion: publicado.descripcion !== undefined ? publicado.descripcion : (base ? base.descripcion || '' : ''),
+        tecnica: publicado.tecnica !== undefined ? publicado.tecnica : (base ? base.tecnica || 'Ramo' : 'Ramo'),
+        fotoNormalizada: publicado.foto ? rutaImagen(publicado.foto) : respaldo,
+        fotoRespaldo: respaldo,
+        publicado: true,
+      });
+      if (publicado.precios) item.precios = publicado.precios;
+      if (base) {
+        item.foto = base.foto;
+        item.tieneJumbo = base.tieneJumbo;
+        item.vitrina = base.vitrina === true;
+      }
+      raw.push(item);
+      if (publicado.slug && publicado.glb) modelosExtra[publicado.slug] = { glb: publicado.glb };
+    });
+    var vitrinaId = pagina.vitrina && idPorModelo.has(pagina.vitrina) ? idPorModelo.get(pagina.vitrina) : null;
+    return { raw: raw, modelosExtra: modelosExtra, vitrinaId: vitrinaId };
+  }
+
+  /**
+   * Entradas por tipo: las de redes sustituyen a publicaciones.json y las del blog a blog.json, cada una solo si hay al
+   * menos una de su tipo. Una entrada de un tipo nunca vacía ni duplica la otra sección.
+   */
+  function dividirEntradas(entradas) {
+    var lista = Array.isArray(entradas) ? entradas : [];
+    return {
+      redes: lista.filter(function (entrada) { return entrada && entrada.tipo === 'red'; }),
+      blogs: lista.filter(function (entrada) { return entrada && entrada.tipo === 'blog'; }),
+    };
+  }
+
+  /**
+   * Respaldo de una imagen de /datos/img que no carga: con data-respaldo117 vuelve a esa foto local; con el atributo
+   * vacío se oculta. Se aplica una sola vez por imagen.
+   */
+  function respaldoDeImagen(evento) {
+    var img = evento && evento.target;
+    if (!img || typeof img.getAttribute !== 'function' || String(img.tagName || '').toUpperCase() !== 'IMG') return false;
+    var respaldo = img.getAttribute('data-respaldo117');
+    if (respaldo === null) return false;
+    var actual = img.currentSrc || img.getAttribute('src') || '';
+    if (actual.indexOf(RUTA_IMAGEN) === -1) return false;
+    img.removeAttribute('data-respaldo117');
+    img.removeAttribute('srcset');
+    if (respaldo) img.setAttribute('src', respaldo);
+    else img.setAttribute('hidden', '');
+    return true;
+  }
+
+  /** Un solo oyente en captura: el error de una imagen no sube, pero se ve al bajar. */
+  function instalarRespaldoImagenes(doc) {
+    if (!doc || typeof doc.addEventListener !== 'function') return;
+    doc.addEventListener('error', respaldoDeImagen, true);
   }
 
   /** El único modo de poner texto de la respuesta: textContent. */
@@ -185,12 +285,13 @@
 
   /** Ruta de una imagen publicada, por la función de Pages del mismo dominio. */
   function rutaImagen(llave) {
-    return '/datos/img/' + llave;
+    return RUTA_IMAGEN + llave;
   }
 
   function crearImagen(doc, llave, alt) {
     var img = doc.createElement('img');
     img.setAttribute('src', rutaImagen(llave));
+    img.setAttribute('data-respaldo117', '');
     img.setAttribute('alt', alt || '');
     img.setAttribute('loading', 'lazy');
     img.setAttribute('decoding', 'async');
@@ -222,9 +323,11 @@
     fecha.setAttribute('datetime', dato.fecha);
     articulo.appendChild(fecha);
     if (dato.texto) articulo.appendChild(crear(doc, 'p', 'pagina-entrada-texto', dato.texto));
-    if (dato.enlace) {
+    // Solo https y los hosts de redes permitidos, aunque el dato ya venga revisado por normalizarPagina.
+    var seguro = dato.enlace ? enlaceRed(dato.enlace) : undefined;
+    if (seguro) {
       var enlace = crear(doc, 'a', 'pagina-entrada-enlace', 'Ver publicación');
-      enlace.setAttribute('href', dato.enlace);
+      enlace.setAttribute('href', seguro);
       enlace.setAttribute('target', '_blank');
       enlace.setAttribute('rel', 'noopener noreferrer');
       articulo.appendChild(enlace);
@@ -238,8 +341,15 @@
     ponerTexto: ponerTexto,
     formatoPrecio: formatoPrecio,
     rutaImagen: rutaImagen,
+    enlaceSeguro: enlaceRed,
+    respaldoRamo: RESPALDO_RAMO,
+    combinarRamos: combinarRamos,
+    dividirEntradas: dividirEntradas,
+    respaldoDeImagen: respaldoDeImagen,
     crearRamo: crearRamo,
     crearResena: crearResena,
     crearEntrada: crearEntrada,
   };
+
+  if (raiz.document) instalarRespaldoImagenes(raiz.document);
 })(typeof window !== 'undefined' ? window : globalThis);

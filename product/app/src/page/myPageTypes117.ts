@@ -100,6 +100,22 @@ export class PageStaleError117 extends Error {
   }
 }
 
+/** A save the page itself refuses (missing name, long text, invalid photo, item gone): its message is for the florist. */
+export class PageValidationError117 extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PageValidationError117';
+  }
+}
+
+/**
+ * Errors of a Mi página save that reach the screen while the write is live (M4 of #565): the conflict opens the
+ * «Elegir» dialog, a stale revision and a validation show their own text. Anything else stays «No autorizado».
+ */
+export function pageSaveFailure117(error: unknown): boolean {
+  return error instanceof PageConflictError117 || error instanceof PageStaleError117 || error instanceof PageValidationError117;
+}
+
 export type MyPageProps117 = {
   today?: string;
   now?: () => string;

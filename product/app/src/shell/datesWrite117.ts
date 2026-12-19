@@ -19,14 +19,22 @@ export function datesLive117(
   return writeLive117(guard, permission, deps);
 }
 
+/** Which errors of the work reach the screen while the write is still live; any other one becomes null. */
+export type Rethrow117 = (error: unknown) => boolean;
+
+/** Fechas (#572): only the calendar refusal (cap or full list, before queuing) carries a text for the florist. */
+export const deliveryRefused117: Rethrow117 = (error) => error instanceof DeliveryRefusedError;
+
 export async function datesChange117<T>(
   api: Pick<SessionApi, 'change'>,
   guard: DatesGuard117,
   work: (deps: CatalogDeps, live: () => boolean) => Promise<T>,
   permission: Permission | null,
+  rethrow: Rethrow117 = deliveryRefused117,
 ): Promise<T | null> {
-  // Guard estable con permiso de #574; a diferencia de writeChange117, un rechazo del calendario
-  // (tope o lista llena, antes de encolar) se propaga mientras la escritura siga viva (#572).
+  // Guard estable con permiso de #574; a diferencia de writeChange117, los errores que elige `rethrow` (para Fechas,
+  // el rechazo del calendario; para Mi página, conflicto, revisión obsoleta y validación) se propagan mientras la
+  // escritura siga viva (#572, #565).
   if (!writeLive117(guard, permission)) return null;
   try {
     const result = await api.change(async (deps) => {
@@ -36,8 +44,8 @@ export async function datesChange117<T>(
     }, guard.start.dataScope);
     return result ?? null;
   } catch (error) {
-    // Solo el rechazo del calendario lleva un texto para la florista; lo demás (otra sesión, bloqueo) es null.
-    if (error instanceof DeliveryRefusedError && writeLive117(guard, permission)) throw error;
+    // Solo lo que elige `rethrow` lleva un texto para la florista; lo demás (otra sesión, bloqueo) es null.
+    if (rethrow(error) && writeLive117(guard, permission)) throw error;
     return null;
   }
 }

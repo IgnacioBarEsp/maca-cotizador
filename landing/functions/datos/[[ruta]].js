@@ -1,12 +1,41 @@
 // Mi página (#565, tarea 3.2): función de Pages que reenvía /datos/pagina.json y /datos/img/<llave> al Worker de
 // PAGINA_API. Así la landing pide todo a su mismo dominio y la CSP sigue en 'self', sin hosts nuevos. Sin PAGINA_API
-// (o con una ruta que no es de Mi página) responde 404 y la landing se queda con sus JSON fijos.
+// (o con una ruta que no es de Mi página) responde 404 y la landing se queda con sus JSON fijos; otro método que no sea
+// GET o HEAD, 405. De Pages a workers.dev toda petición llega con la dirección de Cloudflare: con PAGINA_API_SECRETO
+// (el mismo valor que PUBLIC_PAGE_PROXY_SECRET del Worker) la función reenvía la de la visitante para el límite por IP.
 const RUTA_IMAGEN = /^\/datos\/img\/([0-9a-f]{32})$/;
+// Tope de la lectura al Worker: la landing espera 3 s, así que más allá de 2.5 s ya no sirve la respuesta.
+const ESPERA_MS = 2500;
+const SECRETO_MIN = 32;
 const SEGURIDAD = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
 };
+
+function metodoNoPermitido() {
+  return new Response(JSON.stringify({ error: "method_not_allowed" }), {
+    status: 405,
+    headers: {
+      Allow: "GET, HEAD",
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+// Cabeceras hacia el Worker: nunca copia las de la visitante; solo su dirección, firmada con el secreto compartido.
+function cabecerasDestino(request, env) {
+  const cabeceras = { accept: "application/json" };
+  const secreto = env && typeof env.PAGINA_API_SECRETO === "string" ? env.PAGINA_API_SECRETO : "";
+  const ip = request.headers.get("cf-connecting-ip");
+  if (secreto.length >= SECRETO_MIN && ip) {
+    cabeceras["x-maca-pagina-secreto"] = secreto;
+    cabeceras["x-maca-ip-cliente"] = ip;
+  }
+  return cabeceras;
+}
 
 function noEncontrado() {
   return new Response(JSON.stringify({ error: "not_found" }), {
@@ -61,10 +90,13 @@ export async function onRequestGet({ request, env }) {
   const destinoUrl = destino(url, base);
   if (!destinoUrl) return noEncontrado();
   let respuesta;
+  const controlador = new AbortController();
+  const temporizador = setTimeout(() => controlador.abort(), ESPERA_MS);
   try {
-    respuesta = await fetch(destinoUrl, { method: "GET", headers: { accept: "application/json" } });
+    respuesta = await fetch(destinoUrl, { method: "GET", headers: cabecerasDestino(request, env), signal: controlador.signal });
   } catch (_err) {
-    return new Response(JSON.stringify({ error: "not_found" }), {
+    // El Worker no respondió (o pasó el tope): 502; la landing sigue con su paquete igual que con un 404.
+    return new Response(JSON.stringify({ error: "unavailable" }), {
       status: 502,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
@@ -73,6 +105,8 @@ export async function onRequestGet({ request, env }) {
         ...SEGURIDAD,
       },
     });
+  } finally {
+    clearTimeout(temporizador);
   }
   return new Response(respuesta.body, { status: respuesta.status, headers: cabeceras(respuesta) });
 }
@@ -85,5 +119,5 @@ export async function onRequestHead(contexto) {
 export async function onRequest(contexto) {
   if (contexto.request.method === "GET") return onRequestGet(contexto);
   if (contexto.request.method === "HEAD") return onRequestHead(contexto);
-  return noEncontrado();
+  return metodoNoPermitido();
 }

@@ -4,12 +4,21 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import type { Env } from '../src/env';
-import { PUBLIC_IMAGE_LIMIT_PER_MINUTE, PUBLIC_PAGE_LIMIT_PER_MINUTE, publishedWorkshop, referencePhotoKeys } from '../src/public-page';
+import {
+  PROXY_CLIENT_IP_HEADER,
+  PROXY_SECRET_HEADER,
+  PUBLIC_IMAGE_LIMIT_PER_MINUTE,
+  PUBLIC_PAGE_KV_TTL,
+  PUBLIC_PAGE_LIMIT_PER_MINUTE,
+  clientAddress,
+  publishedWorkshop,
+  referencePhotoKeys,
+} from '../src/public-page';
 
 const KEY = (c: string) => c.repeat(32);
 const js = (value: unknown) => JSON.stringify(value);
 let workshopCount = 0;
-/** A new workshop name per test: the Worker cache keeps an answer 5 minutes per workshop. */
+/** A new workshop name per test: KV keeps an answer per workshop and records revision. */
 const nextWorkshop = () => `taller-ficticio-${Date.now().toString(36)}-${workshopCount++}`;
 
 const PRIVATE = {
@@ -160,13 +169,44 @@ describe('GET /api/v1/public/page', () => {
     expect(body).toEqual({ version: 1, bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [] });
   });
 
-  it('guarda la respuesta 5 minutos en la caché del Worker', async () => {
+  it('guarda la respuesta en KV por revisión: un cambio sin guardar no se ve, uno guardado sí', async () => {
     await seedWorkshop();
     const workshop = nextWorkshop();
     const first = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: workshop })).text();
-    await env.DB.prepare('DELETE FROM records').run();
+    // Same revision (seq unchanged): the kept answer comes back.
+    await env.DB.prepare("UPDATE records SET fields = json_set(fields, '$.name', 'Nombre sin revisión') WHERE id = 'modelo-visible'").run();
     const second = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: workshop })).text();
     expect(second).toBe(first);
+    // A saved change moves MAX(seq): the next read builds again.
+    await insert('model', 'modelo-nuevo', modelFields('Ramo nuevo', { visible: true }));
+    const third = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: workshop })).json() as { bouquets: { name: string }[] };
+    expect(third.bouquets.map((b) => b.name)).toEqual(['Nombre sin revisión', 'Ramo nuevo']);
+  });
+
+  it('la segunda lectura no vuelve a recorrer cotizaciones ni pedidos (M2)', async () => {
+    await seedWorkshop();
+    await env.KV.put(`img:${KEY('a')}`, new Uint8Array([1, 2, 3]), { metadata: { type: 'image/png' } });
+    const seen: string[] = [];
+    const DB = new Proxy(env.DB, {
+      get(target, property) {
+        if (property === 'prepare') return (query: string) => { seen.push(query); return target.prepare(query); };
+        const value = Reflect.get(target, property, target) as unknown;
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const patch = { PUBLIC_PAGE_WORKSHOP: nextWorkshop(), DB };
+    const walks = () => seen.filter((query) => query.includes('imageKeys')).length;
+    expect((await call('/api/v1/public/page', patch)).status).toBe(200);
+    expect(walks()).toBe(1);
+    const stored = await env.KV.list({ prefix: 'public-page:v1:' });
+    expect(stored.keys.some((key) => key.name.startsWith(`public-page:v1:${patch.PUBLIC_PAGE_WORKSHOP}:`))).toBe(true);
+    expect((await call('/api/v1/public/page', patch)).status).toBe(200);
+    const image = await call(`/api/v1/public/page/img/${KEY('a')}`, patch);
+    expect(image.status).toBe(200);
+    await image.arrayBuffer();
+    expect(walks()).toBe(1);
+    expect(seen.filter((query) => query.includes("entity = 'model'")).length).toBe(1);
+    expect(PUBLIC_PAGE_KV_TTL).toBeGreaterThanOrEqual(60);
   });
 
   it('es de solo lectura: otro método responde 404 y no cambia nada', async () => {
@@ -196,6 +236,17 @@ describe('GET /api/v1/public/page', () => {
     const blocked = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: workshop, PUBLIC_RATE_LIMITER: limiter });
     expect(blocked.status).toBe(429);
     expect([...counts.keys()]).toEqual(['public:ip:203.0.113.7']);
+  });
+
+  it('su límite va antes de las lecturas del taller aislado', async () => {
+    const deny = { limit: async () => ({ success: false }) } as unknown as RateLimit;
+    // Without the meta rows the isolated guard would answer server_error; the public limit answers first.
+    const response = await call('/api/v1/public/page', {
+      PUBLIC_PAGE_WORKSHOP: 'lab-sin-filas', isolatedWorkshop: { id: 'lab-sin-filas' }, PUBLIC_RATE_LIMITER: deny,
+    });
+    expect(response.status).toBe(429);
+    const open = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: 'lab-sin-filas', isolatedWorkshop: { id: 'lab-sin-filas' } });
+    expect(open.status).toBe(500);
   });
 
   it('sin el limitador público y fuera de diagnóstico, falla cerrado con 429', async () => {
@@ -276,5 +327,43 @@ describe('límite propio de las imágenes (respuesta 3 del orquestador)', () => 
       PUBLIC_PAGE_WORKSHOP: nextWorkshop(), DIAGNOSTICS: undefined, RATE_LIMITER: allow, PUBLIC_RATE_LIMITER: allow,
     });
     expect(response.status).toBe(429);
+  });
+});
+
+describe('dirección de la visitante desde la función de Pages (M1)', () => {
+  const SECRET = 's'.repeat(40);
+  const viaPages = (path: string, secret: string | null, ip = '198.51.100.9') => {
+    const headers: Record<string, string> = { 'cf-connecting-ip': '203.0.113.200', [PROXY_CLIENT_IP_HEADER]: ip };
+    if (secret !== null) headers[PROXY_SECRET_HEADER] = secret;
+    return new Request(`https://api.ficticia.example${path}`, { headers });
+  };
+
+  it('con el secreto compartido cuenta la dirección reenviada, cada visitante en su cubeta', async () => {
+    const page = countingLimiter(PUBLIC_PAGE_LIMIT_PER_MINUTE);
+    const main = countingLimiter(300);
+    const patch = { PUBLIC_PAGE_WORKSHOP: nextWorkshop(), PUBLIC_PAGE_PROXY_SECRET: SECRET, PUBLIC_RATE_LIMITER: page.limiter, RATE_LIMITER: main.limiter };
+    for (const ip of ['198.51.100.9', '198.51.100.10', '2001:db8:1:2:3:4:5:6']) {
+      const response = await worker.fetch(viaPages('/api/v1/public/page', SECRET, ip), { ...env, ...patch } as Env);
+      expect(response.status).toBe(200);
+    }
+    expect([...page.counts.keys()]).toEqual(['public:ip:198.51.100.9', 'public:ip:198.51.100.10', 'public:ip:2001:db8:1:2::/64']);
+    expect([...main.counts.keys()]).toEqual(['ip:198.51.100.9', 'ip:198.51.100.10', 'ip:2001:db8:1:2::/64']);
+  });
+
+  it('sin secreto, con uno corto o uno equivocado, la cabecera no cuenta', () => {
+    const path = '/api/v1/public/page';
+    expect(clientAddress(viaPages(path, SECRET), {}, path)).toBe('203.0.113.200');
+    expect(clientAddress(viaPages(path, 'corto'), { PUBLIC_PAGE_PROXY_SECRET: 'corto' }, path)).toBe('203.0.113.200');
+    expect(clientAddress(viaPages(path, `${SECRET}x`), { PUBLIC_PAGE_PROXY_SECRET: SECRET }, path)).toBe('203.0.113.200');
+    expect(clientAddress(viaPages(path, null), { PUBLIC_PAGE_PROXY_SECRET: SECRET }, path)).toBe('203.0.113.200');
+    expect(clientAddress(viaPages(path, SECRET, 'no-es-ip'), { PUBLIC_PAGE_PROXY_SECRET: SECRET }, path)).toBe('203.0.113.200');
+    expect(clientAddress(viaPages(path, SECRET), { PUBLIC_PAGE_PROXY_SECRET: SECRET }, path)).toBe('198.51.100.9');
+    expect(clientAddress(viaPages(`/api/v1/public/page/img/${KEY('a')}`, SECRET), { PUBLIC_PAGE_PROXY_SECRET: SECRET }, `/api/v1/public/page/img/${KEY('a')}`)).toBe('198.51.100.9');
+  });
+
+  it('fuera de las rutas públicas la cabecera nunca cuenta', () => {
+    for (const path of ['/api/v1/pull', '/api/v1/push', '/api/v1/link', `/api/v1/images/${KEY('a')}`]) {
+      expect(clientAddress(viaPages(path, SECRET), { PUBLIC_PAGE_PROXY_SECRET: SECRET }, path), path).toBe('203.0.113.200');
+    }
   });
 });

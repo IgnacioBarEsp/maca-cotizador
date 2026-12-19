@@ -19,6 +19,8 @@ import { loadPage117, savePage117 } from '../page/pageStore117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
 import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
 import { datesChange117 } from './datesWrite117';
+import { pageSaveFailure117 } from '../page/myPageTypes117';
+import { landingUrl117 } from '../page/landingUrl117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
@@ -452,6 +454,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return await datesChange117(api, writeGuard(), work, 'catalogo');
   };
 
+  // Mi página usa el mismo guard con permiso 'catalogo', pero deja pasar su conflicto (diálogo «Elegir»), la revisión
+  // obsoleta y la validación con su propio texto en vez de «No autorizado» (M4 de #565). Fechas no cambia.
+  const pageWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    return await datesChange117(api, writeGuard(), work, 'catalogo', pageSaveFailure117);
+  };
+
   const ordersCurrent = (): boolean => writeLive117(writeGuard(), null);
 
   const mutateOrders = async <T,>(
@@ -676,14 +684,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 return loadPage117(port.deps, () => writeLive117(guard, null));
               }}
               save={async (base, change) => {
-                const saved = await datesWrite((deps, live) => savePage117(deps, live, base, change));
+                const saved = await pageWrite((deps, live) => savePage117(deps, live, base, change));
                 if (saved === null) throw new Error('No autorizado');
                 return saved;
               }}
               back={() => openTools('more')}
               preview={() => {
                 if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
-                  window.open('/', '_blank', 'noopener,noreferrer');
+                  window.open(landingUrl117(), '_blank', 'noopener,noreferrer');
                 }
               }}
               editId={tools.pageEditId ?? null}

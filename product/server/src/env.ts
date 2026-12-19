@@ -26,6 +26,12 @@ export interface Env {
   PUBLIC_RATE_LIMITER?: RateLimit;
   /** Workers Rate Limiting binding of the public page images, 240 requests a minute per address (hot-patch.md of #565). */
   PUBLIC_IMAGE_RATE_LIMITER?: RateLimit;
+  /**
+   * Secret shared with the landing's Pages function (its PAGINA_API_SECRETO, same value; set with `wrangler secret put`,
+   * never in the repository). With it, and only on the two public paths, the visitor address the function forwards
+   * counts for the rate limits instead of Cloudflare's own address. Unset or shorter than 32: cf-connecting-ip counts.
+   */
+  PUBLIC_PAGE_PROXY_SECRET?: string;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
 }

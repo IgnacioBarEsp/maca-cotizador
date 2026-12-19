@@ -16,6 +16,8 @@ import { saveMaterial117 } from '../catalog/materials117';
 import type { RecipeLine } from '../../../shared/src/domain/catalog';
 import type { SheetRow117 } from '../catalog/sheet117';
 import { fakeScreen } from '../ui/mountedDom';
+import { PageConflictError117, PageStaleError117, PageValidationError117 } from '../page/myPageTypes117';
+import { LANDING_URL_DEFAULT_117, landingUrl117 } from '../page/landingUrl117';
 
 type Props = Record<string, any>;
 const photos = vi.hoisted(() => ({
@@ -38,6 +40,7 @@ const ui = vi.hoisted(() => ({
   saveBouquet: null as Props | null,
   more: null as Props | null,
   frame: null as Props | null,
+  myPage: null as Props | null,
   orderMounts: 0,
   clientMounts: 0,
   reset() {
@@ -51,6 +54,7 @@ const ui = vi.hoisted(() => ({
     this.saveBouquet = null;
     this.more = null;
     this.frame = null;
+    this.myPage = null;
     this.orderMounts = 0;
     this.clientMounts = 0;
   },
@@ -85,6 +89,7 @@ vi.mock('../ui/Clients117', async () => {
   return { Clients117: (props: Props) => { ui.clients = props; React.useState(() => { ui.clientMounts += 1; return null; }); return null; } };
 });
 vi.mock('../ui/Materials117', () => ({ Materials117: (props: Props) => { ui.materials = props; return null; } }));
+vi.mock('../ui/MyPage117', () => ({ MyPage117: (props: Props) => { ui.myPage = props; return null; } }));
 vi.mock('../ui/Bouquets117', () => ({
   Bouquets117: (props: Props) => { ui.bouquets = props; return null; },
   SaveBouquet117: (props: Props) => { ui.saveBouquet = props; return null; },
@@ -313,6 +318,57 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     expect(ui.dates!.canEdit).toBe(true);
     await expect(ui.dates!.save({}, {})).rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
     await expect(ui.dates!.answer('pregunta-1', 'mine')).rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
+  });
+
+  it('Mi página recibe su conflicto, la revisión obsoleta y la validación con su tipo, no «No autorizado» (M4 de #565)', async () => {
+    const world = await makeWorld(['catalogo']);
+    let failure: unknown = null;
+    (world.api as unknown as { change: unknown }).change = async () => { throw failure; };
+    await openMore();
+    await frameOpen('more');
+    await act(async () => { ui.more!.onOpen('manage'); });
+    await redraw();
+    const page = ui.myPage!;
+    expect(page.canEdit).toBe(true);
+    const question = { field: 'name', label: 'Nombre público', theirs: 'Ramo del otro teléfono', mine: 'Ramo de este' };
+    failure = new PageConflictError117(question);
+    // El conflicto llega a MyPage117, que con él abre el diálogo «Elegir» (MyPage117.test.ts).
+    const conflict = await page.save({}, { kind: 'prices', mode: 'off' }).catch((error: unknown) => error);
+    expect(conflict).toBeInstanceOf(PageConflictError117);
+    expect((conflict as PageConflictError117).question).toEqual(question);
+    failure = new PageStaleError117();
+    await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toBeInstanceOf(PageStaleError117);
+    failure = new PageValidationError117('Escribe el nombre público del ramo.');
+    await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toThrow('Escribe el nombre público del ramo.');
+    // Cualquier otro error sigue siendo «No autorizado».
+    failure = new Error('otra sesión');
+    await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toThrow('No autorizado');
+    // Sin permiso de catálogo el guard corta antes de encolar, aunque el trabajo fuera a lanzar un conflicto.
+    failure = new PageConflictError117(question);
+    await world.setPermissions(['pedidos']);
+    await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toThrow('No autorizado');
+  });
+
+  it('la vista previa de Mi página abre la landing pública, no la app (M5 de #565)', async () => {
+    await makeWorld(['catalogo']);
+    await openMore();
+    await frameOpen('more');
+    await act(async () => { ui.more!.onOpen('manage'); });
+    await redraw();
+    const open = vi.fn();
+    vi.stubGlobal('window', { open });
+    try {
+      ui.myPage!.preview();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(open).toHaveBeenCalledWith(landingUrl117(), '_blank', 'noopener,noreferrer');
+    expect(open.mock.calls[0]?.[0]).not.toBe('/');
+    expect(landingUrl117(undefined)).toBe(LANDING_URL_DEFAULT_117);
+    expect(landingUrl117('https://maca.example/')).toBe('https://maca.example/');
+    for (const bad of ['', 'http://maca.example/', 'javascript:alert(1)', 'no es url', 'https://u:p@maca.example/']) {
+      expect(landingUrl117(bad), bad).toBe(LANDING_URL_DEFAULT_117);
+    }
   });
 
   it('una colaboradora en solo lectura ve agenda, Fechas, Alertas y Compras', async () => {

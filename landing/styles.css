@@ -830,6 +830,16 @@ html[data-intro] body.has-wa-cta-visible .wa-fab {
   transition: transform 240ms var(--ease-enter);
 }
 
+/* Mi página (#565): ramo publicado sin foto, o cuya foto no carga y no tiene una del paquete: el sello de MACA, centrado
+   y suave, ocupa el marco en lugar de una imagen rota. */
+.bouquet-frame img[src$="maca-wordmark-440.webp"] {
+  width: 58%;
+  height: auto;
+  align-self: center;
+  opacity: 0.5;
+  filter: none;
+}
+
 .bouquet-body {
   position: relative;
   z-index: 2;

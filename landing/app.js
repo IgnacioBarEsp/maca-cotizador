@@ -993,7 +993,8 @@
         encuadre,
         vitrina: item.vitrina === true, // RT-C07 (10 dic): la vitrina abre en este ramo aunque no sea el primero.
         mood: polish.mood || "cream",
-        precios: item.precios || null
+        precios: item.precios || null,
+        fotoRespaldo: item.fotoRespaldo || ""
       };
     });
   }
@@ -1055,49 +1056,18 @@
     }
   }
 
-  // Con la respuesta pública válida: ordena y completa ramos por slug, oculta los no publicados y arma tarjetas nuevas.
-  // Sin ramos en la respuesta conserva el catálogo del paquete.
+  // Con la respuesta pública válida: ordena y completa ramos por slug, oculta los no publicados y arma tarjetas nuevas
+  // (pagina-datos.js, combinarRamos). Sin ramos en la respuesta conserva el catálogo del paquete.
   function aplicarPaginaPublicada117(rawRamos, pagina) {
-    if (!pagina || !Array.isArray(pagina.ramos) || pagina.ramos.length === 0) {
-      return { raw: rawRamos, modelosExtra: {}, vitrinaId: null };
-    }
-    const empaquetados = new Map(rawRamos.map((r) => [r.id, r]));
-    const usados = new Set();
-    const raw = [];
-    const modelosExtra = {};
-    const idPorModelo = new Map();
-    for (const publicado of pagina.ramos) {
-      const base = publicado.slug ? empaquetados.get(publicado.slug) : null;
-      let id = base ? base.id : (publicado.slug || publicado.id);
-      if (usados.has(id)) id = `pagina-${publicado.id}`;
-      let sufijo = 1;
-      const raiz = id;
-      while (usados.has(id)) id = `${raiz}-${sufijo++}`;
-      usados.add(id);
-      idPorModelo.set(publicado.id, id);
-      const foto = publicado.foto ? rutaImagenPagina117(publicado.foto) : (base ? (base.fotoNormalizada || base.foto || "") : "");
-      const item = {
-        ...(base || {}),
-        id,
-        nombre: publicado.nombre,
-        descripcion: publicado.descripcion !== undefined ? publicado.descripcion : (base ? base.descripcion || "" : ""),
-        tecnica: publicado.tecnica !== undefined ? publicado.tecnica : (base ? base.tecnica || "Ramo" : "Ramo"),
-        fotoNormalizada: foto,
-        publicado: true,
-        ...(publicado.precios ? { precios: publicado.precios } : {})
-      };
-      if (base) {
-        item.foto = base.foto;
-        item.tieneJumbo = base.tieneJumbo;
-        item.vitrina = base.vitrina === true;
-      }
-      raw.push(item);
-      if (publicado.slug && publicado.glb) {
-        modelosExtra[publicado.slug] = { glb: publicado.glb };
-      }
-    }
-    const vitrinaId = pagina.vitrina && idPorModelo.has(pagina.vitrina) ? idPorModelo.get(pagina.vitrina) : null;
-    return { raw, modelosExtra, vitrinaId };
+    const api = paginaDatos117();
+    if (!pagina || !api || typeof api.combinarRamos !== "function") return { raw: rawRamos, modelosExtra: {}, vitrinaId: null };
+    return api.combinarRamos(rawRamos, pagina);
+  }
+
+  // Una foto de /datos/img que no carga vuelve a la del paquete (pagina-datos.js, respaldoDeImagen).
+  function marcarRespaldo117(img, ramo) {
+    if (ramo && ramo.fotoRespaldo) img.dataset.respaldo117 = ramo.fotoRespaldo;
+    else delete img.dataset.respaldo117;
   }
 
   function aplicarNosotrasEnInicio117(pagina) {
@@ -1105,7 +1075,9 @@
     if (!key) return;
     const img = document.querySelector("#home-nosotras img.maca-team-photo");
     if (!img) return;
+    const local = img.getAttribute("data-src") || img.getAttribute("src") || "";
     for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
     img.src = rutaImagenPagina117(key);
   }
 
@@ -1130,12 +1102,43 @@
     }
   }
 
-  async function loadCatalog() {
-    const rawRamos = await loadRawRamos();
-    const enriched = enrichRamos(rawRamos, modelos3dMap);
+  // Lo único que llena catalogById, del que leen los ramos del hero ([data-open-ramo]) y la ficha: toda lista nueva del
+  // catálogo pasa por aquí (B1 de #565).
+  function ponerCatalogo(enriched) {
+    catalog = enriched;
     catalogById.clear();
     for (const ramo of enriched) catalogById.set(ramo.id, ramo);
     return enriched;
+  }
+
+  // Pinta el catálogo del paquete en cuanto llega ramos.json, sin esperar a Mi página; devuelve la lista cruda para
+  // aplicar Mi página encima cuando llegue.
+  async function loadCatalog() {
+    const rawRamos = await loadRawRamos();
+    ponerCatalogo(enrichRamos(rawRamos, modelos3dMap));
+    return rawRamos;
+  }
+
+  // Mi página encima del catálogo ya pintado: Nosotras del inicio y, si publica ramos, el catálogo, sus modelos 3D y el
+  // ramo de la vitrina. Sin respuesta (o sin ramos) el catálogo del paquete se queda como está.
+  function aplicarPaginaAlCatalogo117(rawRamos, pagina) {
+    if (!pagina) return;
+    aplicarNosotrasEnInicio117(pagina);
+    const ajuste = aplicarPaginaPublicada117(rawRamos, pagina);
+    if (ajuste.raw === rawRamos) return;
+    for (const [id, extra] of Object.entries(ajuste.modelosExtra)) {
+      const previo = modelos3dMap[id];
+      modelos3dMap[id] = previo && typeof previo === "object" ? { ...previo, glb: extra.glb } : { glb: extra.glb };
+    }
+    const lista = enrichRamos(ajuste.raw, modelos3dMap);
+    if (ajuste.vitrinaId) {
+      for (const ramo of lista) ramo.vitrina = ramo.id === ajuste.vitrinaId;
+      vitrina3dConfig = { ...(vitrina3dConfig || {}), ramo: ajuste.vitrinaId };
+    }
+    ponerCatalogo(lista);
+    updateFilterCounts();
+    buildInitialCatalog();
+    if (activeFilter !== "todos") applyFilterDOM(getFilteredCatalog());
   }
 
   /* ---------------- Aparición al hacer scroll (rápida, progresiva) ---------------- */
@@ -1354,6 +1357,7 @@
     img.addEventListener("error", () => {
       if (img.hasAttribute("srcset")) img.removeAttribute("srcset");
     });
+    marcarRespaldo117(img, ramo);
     const srcset = bouquetSrcset(ramo.foto);
     const sizes = "(max-width: 640px) 46vw, 280px";
     const eager = index < 2 && document.body.dataset.activeView === "home";
@@ -2475,6 +2479,7 @@
 
   function updateShowcaseMeta(ramo, announce = false) {
     activeShowcaseId = ramo.id;
+    marcarRespaldo117(showcaseImg, ramo);
     showcaseImg.src = ramo.foto;
     showcaseImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
     ponerTextoPagina117(showcaseStyle, ramo.estiloLabel);
@@ -2713,6 +2718,7 @@
 
       const thumbImg = document.createElement("img");
       const thumbSrc = bouquetThumbUrl(ramo.foto);
+      marcarRespaldo117(thumbImg, ramo);
       if ("IntersectionObserver" in window) {
         thumbImg.src = TRANSPARENT_PIXEL;
         thumbImg.dataset.src = thumbSrc;
@@ -3042,6 +3048,7 @@
   function populateDialog(ramo) {
     currentRamo = ramo;
     resetDialog3DView();
+    marcarRespaldo117(dialogImg, ramo);
     dialogImg.src = ramo.foto;
     dialogImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
     ponerTextoPagina117(dialogStyle, ramo.estiloLabel);
@@ -3443,27 +3450,19 @@
     setupScrollMotion();
     setupRevealObserver(Array.from(document.querySelectorAll(".steps-list .step-card, .zones-panel")));
 
-    // Los archivos se piden juntos, pero los ramos se pintan en cuanto llega ramos.json (#269); Mi página espera
-    // como mucho 3 s y, si falla, la landing sigue con su catálogo y sus fotos del paquete.
+    // Los archivos se piden juntos, pero los ramos del paquete se pintan en cuanto llega ramos.json (#269) y llenan
+    // catalogById sin esperar a Mi página (B1 de #565). Mi página tiene como mucho 3 s; al llegar se aplica encima y, si
+    // falla, la landing sigue con su catálogo y sus fotos del paquete.
     const modelosPromise = loadModelos3dMap();
     const paginaPromise = cargarPaginaPublicada117();
-    const [rawRamos, pagina] = await Promise.all([loadRawRamos(), paginaPromise]);
-    const ajuste = aplicarPaginaPublicada117(rawRamos, pagina);
-    catalog = enrichRamos(ajuste.raw, modelos3dMap);
-    aplicarNosotrasEnInicio117(pagina);
+    const rawRamos = await loadCatalog();
     updateFilterCounts();
     buildInitialCatalog();
     modelos3dMap = await modelosPromise;
-    for (const [id, extra] of Object.entries(ajuste.modelosExtra)) {
-      const previo = modelos3dMap[id];
-      modelos3dMap[id] = previo && typeof previo === "object" ? { ...previo, glb: extra.glb } : { glb: extra.glb };
-    }
-    if (ajuste.vitrinaId) {
-      for (const ramo of catalog) ramo.vitrina = ramo.id === ajuste.vitrinaId;
-      vitrina3dConfig = { ...(vitrina3dConfig || {}), ramo: ajuste.vitrinaId };
-    }
     aplicarModelos(catalog, modelos3dMap);
     refrescarDialogo3D();
+    // La vitrina se arma una sola vez, con el ramo que elija Mi página: espera lo que quede de su tope.
+    aplicarPaginaAlCatalogo117(rawRamos, await paginaPromise);
     initShowcase3D();
   }
 

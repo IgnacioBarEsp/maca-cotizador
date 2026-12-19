@@ -102,6 +102,30 @@
     return ranuraPublicada(slot) ? "" : ` data-founder-srcset="${fallback}"`;
   }
 
+  // Si la foto publicada de una ranura no carga, vuelve a la del paquete (pagina-datos.js, respaldoDeImagen). La ruta
+  // es fija del paquete, nunca un dato de la respuesta.
+  function ranuraRespaldoAttr(slot, fallback) {
+    return ranuraPublicada(slot) ? ` data-respaldo117="${fallback}"` : "";
+  }
+
+  // Entradas publicadas por tipo (M3 de #565): las de redes sustituyen a publicaciones.json y las del blog a blog.json,
+  // cada una solo si hay al menos una de su tipo; una nunca vacía ni duplica la otra sección.
+  function entradasPorTipo() {
+    const entradas = paginaPublicada && Array.isArray(paginaPublicada.entradas) ? paginaPublicada.entradas : [];
+    const api = apiPaginaDatos();
+    if (api && typeof api.dividirEntradas === "function") return api.dividirEntradas(entradas);
+    return {
+      redes: entradas.filter((entrada) => entrada && entrada.tipo === "red"),
+      blogs: entradas.filter((entrada) => entrada && entrada.tipo === "blog")
+    };
+  }
+
+  // Enlace de una entrada de redes: https y solo los hosts permitidos (pagina-datos.js); otro, ninguno.
+  function enlaceSeguroPagina(url) {
+    const api = apiPaginaDatos();
+    return api && typeof api.enlaceSeguro === "function" ? api.enlaceSeguro(url) || "" : "";
+  }
+
   const paginaLista = (() => {
     const api = apiPaginaDatos();
     return api && typeof api.cargarPagina === "function"
@@ -1737,7 +1761,7 @@
         </svg>
         <figure class="founder-portrait">
           <div class="founder-photo-crop" style="--portrait-ratio:${native[0]} / ${native[1]}">
-            <img data-ranura117="${retratoSlot}" data-founder-src="${retratoSrc}"${retratoSrcset} width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
+            <img data-ranura117="${retratoSlot}" data-founder-src="${retratoSrc}"${retratoSrcset}${ranuraRespaldoAttr(retratoSlot, `${photo}-1x.webp`)} width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
           </div>
           ${quote ? `<figcaption class="founder-portrait-quote">«${quote}»</figcaption>` : ""}
         </figure>
@@ -1822,16 +1846,16 @@
                 </header>
                 <div class="workshop-photos">
                   <figure class="workshop-photo workshop-photo-maker" data-drift="-16">
-                    <img data-ranura117="taller-1" data-founder-src="${ranuraSrc("taller-1", "assets/fotos/maca-ig/web/taller-a-1.webp")}" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-1" data-founder-src="${ranuraSrc("taller-1", "assets/fotos/maca-ig/web/taller-a-1.webp")}"${ranuraRespaldoAttr("taller-1", "assets/fotos/maca-ig/web/taller-a-1.webp")} alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-orders" data-drift="19">
-                    <img data-ranura117="taller-2" data-founder-src="${ranuraSrc("taller-2", "assets/fotos/maca-ig/web/taller-b-2.webp")}" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-2" data-founder-src="${ranuraSrc("taller-2", "assets/fotos/maca-ig/web/taller-b-2.webp")}"${ranuraRespaldoAttr("taller-2", "assets/fotos/maca-ig/web/taller-b-2.webp")} alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-bouquet" data-drift="-11">
-                    <img data-ranura117="taller-3" data-founder-src="${ranuraSrc("taller-3", "assets/fotos/maca-ig/web/taller-b-3.webp")}" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-3" data-founder-src="${ranuraSrc("taller-3", "assets/fotos/maca-ig/web/taller-b-3.webp")}"${ranuraRespaldoAttr("taller-3", "assets/fotos/maca-ig/web/taller-b-3.webp")} alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-counter" data-drift="12">
-                    <img data-ranura117="taller-4" data-founder-src="${ranuraSrc("taller-4", "assets/fotos/maca-ig/web/taller-b-5.webp")}" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-4" data-founder-src="${ranuraSrc("taller-4", "assets/fotos/maca-ig/web/taller-b-5.webp")}"${ranuraRespaldoAttr("taller-4", "assets/fotos/maca-ig/web/taller-b-5.webp")} alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
                   </figure>
                 </div>
               </section>
@@ -1846,7 +1870,7 @@
                   </blockquote>
                 </div>
                 <figure class="founder-finale-photo">
-                  <img class="maca-team-photo" data-ranura117="las-dos" data-founder-src="${ranuraSrc("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp")}"${ranuraSrcsetAttr("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w")} sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
+                  <img class="maca-team-photo" data-ranura117="las-dos" data-founder-src="${ranuraSrc("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp")}"${ranuraRespaldoAttr("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp")}${ranuraSrcsetAttr("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w")} sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
                 </figure>
               </section>
             </div>
@@ -2264,6 +2288,7 @@
       const img = doc.createElement("img");
       img.className = "pagina-entrada-foto";
       img.setAttribute("src", rutaImagenPagina(post.foto));
+      img.setAttribute("data-respaldo117", "");
       img.setAttribute("alt", "");
       img.setAttribute("loading", "lazy");
       img.setAttribute("decoding", "async");
@@ -2281,10 +2306,11 @@
       textoPagina(texto, post.texto);
       summary.appendChild(texto);
     }
-    if (post.enlace) {
+    const enlaceSeguro = post.enlace ? enlaceSeguroPagina(post.enlace) : "";
+    if (enlaceSeguro) {
       const enlace = doc.createElement("a");
       enlace.className = "btn-secondary ig-fallback-cta";
-      enlace.setAttribute("href", post.enlace);
+      enlace.setAttribute("href", enlaceSeguro);
       enlace.setAttribute("target", "_blank");
       enlace.setAttribute("rel", "noopener noreferrer");
       textoPagina(enlace, `Abrir en ${redLabel}`);
@@ -2481,7 +2507,7 @@
   const FEED_LIST_TIMEOUT_MS = 8000;
 
   async function hydrateFeedFromJson(container) {
-    if (paginaPublicada && paginaPublicada.entradas.length > 0) return;
+    if (entradasPorTipo().redes.length > 0) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS);
     try {
@@ -2491,7 +2517,7 @@
       if (!Array.isArray(data?.publicaciones) || data.publicaciones.length === 0) return;
 
       const state = feedBrowsers.get(container);
-      if (!state || state.publicadas || (paginaPublicada && paginaPublicada.entradas.length > 0)) return;
+      if (!state || state.publicadas || entradasPorTipo().redes.length > 0) return;
       const posts = sortRedesPosts(data.publicaciones);
       if (JSON.stringify(posts) !== JSON.stringify(state.posts)) {
         state.posts = posts;
@@ -3254,9 +3280,10 @@
     if (event.persisted) finishCurtainImmediately();
   });
 
-  function aplicarBlogPublicado(container, entradas) {
+  // Solo con al menos una entrada del blog; sin ellas el blog de blog.json se queda (M3 de #565).
+  function aplicarBlogPublicado(container, blogs) {
     const blog = container.querySelector("#blog-integrado");
-    if (!blog) return;
+    if (!blog || !Array.isArray(blogs) || blogs.length === 0) return false;
     blog.hidden = false;
     blog.replaceChildren();
     const section = document.createElement("div");
@@ -3274,34 +3301,28 @@
     wrap.appendChild(header);
     const cuerpo = document.createElement("div");
     cuerpo.className = "container";
-    const blogs = entradas.filter((entrada) => entrada.tipo === "blog");
-    if (blogs.length === 0) {
-      const vacio = document.createElement("p");
-      textoPagina(vacio, "Aún no hay publicaciones aquí.");
-      cuerpo.appendChild(vacio);
-    } else {
-      const api = apiPaginaDatos();
-      for (const entrada of blogs) {
-        let nodo;
-        if (api && typeof api.crearEntrada === "function") {
-          nodo = api.crearEntrada(document, entrada);
-        } else {
-          nodo = document.createElement("article");
-          nodo.className = "pagina-entrada";
-          const titulo = document.createElement("h3");
-          textoPagina(titulo, entrada.titulo);
-          nodo.appendChild(titulo);
-          if (entrada.texto) {
-            const texto = document.createElement("p");
-            textoPagina(texto, entrada.texto);
-            nodo.appendChild(texto);
-          }
+    const api = apiPaginaDatos();
+    for (const entrada of blogs) {
+      let nodo;
+      if (api && typeof api.crearEntrada === "function") {
+        nodo = api.crearEntrada(document, entrada);
+      } else {
+        nodo = document.createElement("article");
+        nodo.className = "pagina-entrada";
+        const titulo = document.createElement("h3");
+        textoPagina(titulo, entrada.titulo);
+        nodo.appendChild(titulo);
+        if (entrada.texto) {
+          const texto = document.createElement("p");
+          textoPagina(texto, entrada.texto);
+          nodo.appendChild(texto);
         }
-        cuerpo.appendChild(nodo);
       }
+      cuerpo.appendChild(nodo);
     }
     section.append(header, cuerpo);
     blog.appendChild(section);
+    return true;
   }
 
   let redesBlogUI;
@@ -3310,8 +3331,7 @@
     let mounted = false;
     blog.hidden = false;
     container.dataset.redesModo = "debajo";
-    if (paginaPublicada && paginaPublicada.entradas.length > 0) {
-      aplicarBlogPublicado(container, paginaPublicada.entradas);
+    if (aplicarBlogPublicado(container, entradasPorTipo().blogs)) {
       redesBlogUI = { mostrar: () => {} };
       return;
     }
@@ -3324,10 +3344,7 @@
       mounted = true;
       observer.disconnect();
       if (!paginaPublicada) await paginaLista;
-      if (paginaPublicada && paginaPublicada.entradas.length > 0) {
-        aplicarBlogPublicado(container, paginaPublicada.entradas);
-        return;
-      }
+      if (aplicarBlogPublicado(container, entradasPorTipo().blogs)) return;
       if (!window.MacaBlog) return;
       MacaBlog.montar(blog, {
         integrado: true, redes: REDES_MACA, flecha, waUrl,
@@ -3349,8 +3366,9 @@
     if (viewId === "resenas") renderResenasView(container);
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
-      const publicadas = Boolean(paginaPublicada && paginaPublicada.entradas.length > 0);
-      if (publicadas) renderRedesView(container, paginaPublicada.entradas.map(entradaAPostPublicada), true);
+      const redesPublicadas = entradasPorTipo().redes;
+      const publicadas = redesPublicadas.length > 0;
+      if (publicadas) renderRedesView(container, redesPublicadas.map(entradaAPostPublicada), true);
       else renderRedesView(container, FEED_FALLBACK);
       conectarBlogEnRedes(container);
       initFeedLoading(container);
@@ -3371,7 +3389,9 @@
     if (!key) return;
     const img = document.querySelector("#home-nosotras img.maca-team-photo");
     if (!img || img.dataset.ranuraAplicada117 === "1") return;
+    const local = img.getAttribute("data-src") || img.getAttribute("src") || "";
     for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
     img.src = rutaImagenPagina(key);
     img.dataset.ranuraAplicada117 = "1";
   }
@@ -3384,6 +3404,8 @@
       const key = ranuraPublicada(slot);
       if (!key) continue;
       const url = rutaImagenPagina(key);
+      const local = img.dataset.founderSrc || img.getAttribute("src") || "";
+      if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
       img.removeAttribute("data-founder-srcset");
       img.dataset.founderSrc = url;
       img.src = url;
@@ -3397,22 +3419,21 @@
       const resenas = document.getElementById("view-resenas");
       if (resenas) renderResenasPublicadas(resenas, paginaPublicada.resenas);
     }
-    if (builtViews.has("redes") && paginaPublicada.entradas.length > 0) {
-      const redes = document.getElementById("view-redes");
-      if (redes) {
-        const actual = feedBrowsers.get(redes);
-        const posts = sortRedesPosts(paginaPublicada.entradas.map(entradaAPostPublicada));
-        if (actual) {
-          actual.posts = posts;
-          actual.publicadas = true;
-          actual.limit = REDES_PAGE_SIZE;
-        } else {
-          feedBrowsers.set(redes, { posts, filter: "todas", limit: REDES_PAGE_SIZE, publicadas: true });
-        }
-        paintRedesPosts(redes, { announce: false });
-        aplicarBlogPublicado(redes, paginaPublicada.entradas);
+    const { redes: redesPublicadas, blogs } = entradasPorTipo();
+    const redes = builtViews.has("redes") ? document.getElementById("view-redes") : null;
+    if (redes && redesPublicadas.length > 0) {
+      const actual = feedBrowsers.get(redes);
+      const posts = sortRedesPosts(redesPublicadas.map(entradaAPostPublicada));
+      if (actual) {
+        actual.posts = posts;
+        actual.publicadas = true;
+        actual.limit = REDES_PAGE_SIZE;
+      } else {
+        feedBrowsers.set(redes, { posts, filter: "todas", limit: REDES_PAGE_SIZE, publicadas: true });
       }
+      paintRedesPosts(redes, { announce: false });
     }
+    if (redes) aplicarBlogPublicado(redes, blogs);
   }
 
   function makeCurtainSvg(vb, w, h, cls, innerHtml) {

@@ -31,6 +31,7 @@ import {
   PAGE_STALE_117,
   PageConflictError117,
   PageStaleError117,
+  PageValidationError117,
   type PageBouquet117,
   type PageChange117,
   type PageModelFields117,
@@ -133,7 +134,7 @@ function assertBound117(base: PageSource117, deps: CatalogDeps, author: string):
 
 function readLatest117(records: readonly LocalRecord[], now: string): Latest117 {
   const setting = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted);
-  if (!setting) throw new Error('No se pudo abrir Mi página.');
+  if (!setting) throw new PageValidationError117('No se pudo abrir Mi página.');
   const catalog = readCatalog([...records]);
   const rawModels = new Map<string, LocalRecord>();
   for (const record of records) {
@@ -249,7 +250,7 @@ function conflict117(label: string, field: string, theirs: string, mine: string)
 function validatePage117(value: unknown, check: (text: string) => string | null, name: string): string {
   const json = JSON.stringify(value);
   const problem = check(json);
-  if (problem !== null) throw new Error(`No se pudo guardar Mi página (${name}: ${problem}).`);
+  if (problem !== null) throw new PageValidationError117(`No se pudo guardar Mi página (${name}: ${problem}).`);
   return json;
 }
 
@@ -264,7 +265,7 @@ function applyReview117(
   const action = change.action;
   if (action === 'add') {
     const review = change.review;
-    if (!review) throw new Error('Falta la reseña.');
+    if (!review) throw new PageValidationError117('Falta la reseña.');
     const latestItem = list.find((item) => item.id === review.id);
     if (latestItem) {
       if (same(latestItem, review)) return list;
@@ -273,7 +274,7 @@ function applyReview117(
     return [cloneReview(review), ...list];
   }
   const id = change.id ?? change.review?.id;
-  if (!id) throw new Error('Falta la reseña.');
+  if (!id) throw new PageValidationError117('Falta la reseña.');
   const baseItem = base.find((item) => item.id === id);
   const latestAt = list.findIndex((item) => item.id === id);
   const latestItem = latestAt >= 0 ? list[latestAt] : undefined;
@@ -297,7 +298,7 @@ function applyReview117(
     return list;
   }
   const wanted = change.review;
-  if (!wanted) throw new Error('Falta la reseña.');
+  if (!wanted) throw new PageValidationError117('Falta la reseña.');
   if (!latestItem) {
     if (baseItem) conflict117(labelOf(baseItem), 'reseña', 'Quitada', labelOf(wanted));
     return [cloneReview(wanted), ...list];
@@ -323,7 +324,7 @@ function applyPost117(
   const action = change.action;
   if (action === 'add') {
     const post = change.post;
-    if (!post) throw new Error('Falta la publicación.');
+    if (!post) throw new PageValidationError117('Falta la publicación.');
     const latestItem = list.find((item) => item.id === post.id);
     if (latestItem) {
       if (same(latestItem, post)) return list;
@@ -332,7 +333,7 @@ function applyPost117(
     return [{ ...post }, ...list];
   }
   const id = change.id ?? change.post?.id;
-  if (!id) throw new Error('Falta la publicación.');
+  if (!id) throw new PageValidationError117('Falta la publicación.');
   const baseItem = base.find((item) => item.id === id);
   const latestAt = list.findIndex((item) => item.id === id);
   const latestItem = latestAt >= 0 ? list[latestAt] : undefined;
@@ -356,7 +357,7 @@ function applyPost117(
     return list;
   }
   const wanted = change.post;
-  if (!wanted) throw new Error('Falta la publicación.');
+  if (!wanted) throw new PageValidationError117('Falta la publicación.');
   if (!latestItem) {
     if (baseItem) conflict117(labelOf(baseItem), 'publicación', 'Quitada', labelOf(wanted));
     return [{ ...wanted }, ...list];
@@ -421,7 +422,7 @@ function planModelFields117(
   let nextName = latest.name;
   if (Object.hasOwn(fields, 'name') && fields.name !== undefined) {
     const trimmed = fields.name.trim();
-    if (trimmed.length === 0 || trimmed.length > 120) throw new Error('Escribe el nombre público del ramo.');
+    if (trimmed.length === 0 || trimmed.length > 120) throw new PageValidationError117('Escribe el nombre público del ramo.');
     nextName = mergeScalar(
       `Nombre público de ${name}`,
       'model:name',
@@ -434,7 +435,7 @@ function planModelFields117(
   let nextDescription = latest.description;
   if (Object.hasOwn(fields, 'description')) {
     const mine = (fields.description ?? '').trim();
-    if (mine.length > 500) throw new Error('La descripción puede tener hasta 500 caracteres.');
+    if (mine.length > 500) throw new PageValidationError117('La descripción puede tener hasta 500 caracteres.');
     nextDescription = mergeScalar(
       `Descripción pública de ${name}`,
       'model:description',
@@ -580,7 +581,7 @@ function planChange117(base: PageSource117, latest: PageSource117, change: PageC
 
   // Model change: merge its page117 and editable catalog fields over the latest model.
   const latestBouquet = latest.bouquets.find((b) => b.id === change.id);
-  if (!latestBouquet) throw new Error('Este ramo ya no está disponible.');
+  if (!latestBouquet) throw new PageValidationError117('Este ramo ya no está disponible.');
   const baseBouquet = base.bouquets.find((b) => b.id === change.id) ?? latestBouquet;
   const nextPage = change.page
     ? applyPagePatch117(latestBouquet.name, baseBouquet.page, latestBouquet.page, change.page, `model:${change.id}`)
@@ -612,12 +613,12 @@ function planChange117(base: PageSource117, latest: PageSource117, change: PageC
 async function storePrepared117(store: CatalogDeps['store'], prepared: ReadonlyMap<string, string> | undefined): Promise<void> {
   if (!prepared || prepared.size === 0) return;
   for (const [key, value] of prepared) {
-    if (!isPageImageKey117(key)) throw new Error('La foto no es válida.');
+    if (!isPageImageKey117(key)) throw new PageValidationError117('La foto no es válida.');
     const split = value.indexOf(';');
     const type = split < 0 ? '' : value.slice(0, split);
     const base64 = split < 0 ? '' : value.slice(split + 1);
     if ((type !== 'image/jpeg' && type !== 'image/png' && type !== 'image/webp') || base64.length === 0) {
-      throw new Error('La foto no es válida.');
+      throw new PageValidationError117('La foto no es válida.');
     }
     await keepImage(store, key, { type, base64 });
   }
@@ -655,7 +656,7 @@ async function attemptSave117(
       const expectedPostsRaw = latest.setting.fields.pagePosts117 ?? null;
       const checkCurrent = (existing: LocalRecord): void => {
         ensureLive117(deps, current, author);
-        if (existing.deleted) throw new Error('El ajuste global ya no existe.');
+        if (existing.deleted) throw new PageValidationError117('El ajuste global ya no existe.');
         if (
           !same(existing.fields.page117 ?? null, expectedPageRaw) ||
           !same(existing.fields.pagePosts117 ?? null, expectedPostsRaw)
@@ -671,7 +672,7 @@ async function attemptSave117(
     const patch: Fields = { pagePosts117: validatePage117(plan.posts, checkPagePosts117, 'publicaciones') };
     const checkCurrent = (existing: LocalRecord): void => {
       ensureLive117(deps, current, author);
-      if (existing.deleted) throw new Error('El ajuste global ya no existe.');
+      if (existing.deleted) throw new PageValidationError117('El ajuste global ya no existe.');
       if (
         !same(existing.fields.page117 ?? null, expectedPageRaw) ||
         !same(existing.fields.pagePosts117 ?? null, expectedPostsRaw)
@@ -685,7 +686,7 @@ async function attemptSave117(
   for (const modelPlan of plan.models) {
     const latestBouquet = latest.source.bouquets.find((b) => b.id === modelPlan.id);
     const rawModel = latest.models.get(modelPlan.id);
-    if (!latestBouquet || !rawModel) throw new Error('Este ramo ya no está disponible.');
+    if (!latestBouquet || !rawModel) throw new PageValidationError117('Este ramo ya no está disponible.');
     const patch: Fields = {};
     if (!same(modelPlan.page, latestBouquet.page)) {
       patch.page117 = validatePage117(modelPlan.page, checkModelPage117, 'ramo');
@@ -702,7 +703,7 @@ async function attemptSave117(
     const expectedPhotoKey = rawModel.fields.photoKey ?? null;
     const checkCurrent = (existing: LocalRecord): void => {
       ensureLive117(deps, current, author);
-      if (existing.deleted) throw new Error('Este ramo ya no está disponible.');
+      if (existing.deleted) throw new PageValidationError117('Este ramo ya no está disponible.');
       if (
         !same(existing.fields.page117 ?? null, expectedPageRaw) ||
         !same(existing.fields.name ?? null, expectedName) ||
