@@ -35,8 +35,10 @@ export function Annual117(props: {
   change: (next: Calendar547, removed?: string) => Promise<boolean>;
   topQuestions?: ReactNode;
   rowQuestion?: (id: string) => ReactNode;
+  /** Questions of the other phone waiting inside this section: the summary says so and the section opens by itself. */
+  questionCount?: number;
 }) {
-  const { base, today, disabled, change, topQuestions, rowQuestion } = props;
+  const { base, today, disabled, change, topQuestions, rowQuestion, questionCount = 0 } = props;
   const dates = base.dates;
 
   const [draft, setDraft] = useState<AnnualDraft547>(emptyDraft547);
@@ -61,6 +63,15 @@ export function Annual117(props: {
     : !nextActive
       ? 'Ningún aviso activo'
       : `${active.length}${active.length === 1 ? ' aviso' : ' avisos'} · Próximo, ${nextActive.name} · ${pretty547(nextActive.next)}`;
+
+  const pendingLabel = questionCount === 1 ? '1 pregunta del otro teléfono' : `${questionCount} preguntas del otro teléfono`;
+
+  // A closed section would hide them: it opens each time new questions arrive, and she may close it again.
+  const shownQuestions = useRef(0);
+  useEffect(() => {
+    if (questionCount > shownQuestions.current && detailsRef.current) detailsRef.current.open = true;
+    shownQuestions.current = questionCount;
+  }, [questionCount]);
 
   const customCount = dates.annual.filter((item) => item.custom).length;
   const existing = draft.id !== '' ? dates.annual.find((item) => item.id === draft.id) : undefined;
@@ -278,6 +289,9 @@ export function Annual117(props: {
         <summary>
           Fechas especiales
           <small>{summaryLabel}</small>
+          {questionCount > 0 ? (
+            <small className="annualPending547" data-testid="dates-annual-pending">{pendingLabel}</small>
+          ) : null}
         </summary>
 
         <div className="annualBody">

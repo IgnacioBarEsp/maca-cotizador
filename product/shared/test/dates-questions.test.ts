@@ -10,8 +10,10 @@ import {
 import { SEED_SETTINGS, SETTING_ID } from '../src/domain/seed';
 import {
   answerDeliveryQuestion,
+  DELIVERY_NOTICES_META,
   DELIVERY_OPS_META,
   DELIVERY_QUESTIONS_META,
+  MAX_DELIVERY_NOTICES,
   MAX_DELIVERY_QUESTIONS,
   readDeliveryNotices,
   readDeliveryQuestions,
@@ -155,7 +157,7 @@ describe('#572 preguntas de fechas sin escribir el JSON completo sobre lo ajeno'
     expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 0, questions: 1 });
     const [question] = await readDeliveryQuestions(store);
     expect(question!.conflict).toMatchObject({
-      kind: 'dates', field: 'dates117', list: 'enabled', id: 'enabled', theirs: false, mine: true,
+      kind: 'dates', field: 'dates117', list: 'enabled', id: 'enabled', theirs: false, mine: true, noBase: true,
     });
     expect(await store.listPending()).toEqual([]);
     const record = await store.getRecord('setting', SETTING_ID);
@@ -463,5 +465,249 @@ describe('#572 la lista llena guarda lo que cabe y deja huella', () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]!.conflict).toMatchObject({ kind: 'full', list: 'noDeliveryDates', dates: [day(61), day(62)] });
     expect(await store.listPending()).toHaveLength(1);
+  });
+});
+
+async function withBaseConflict(baseFields: Fields, theirsFields: Fields, mineFields: Fields) {
+  const store = new MemoryRecordStore();
+  let next = 0;
+  const engine = new SyncEngine(store, offlineTransport(), { deviceId: 'dev-572', deviceCode: 'D5' }, () => `op-${++next}`);
+  await store.applyPullPage(
+    [{
+      entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: 'OTRO', seq: 1, deleted: false,
+      fields: { ...SEED_SETTINGS, dates117: encodeDates547(defaultDates547()), noDeliveryDates: JSON.stringify([]), ...baseFields },
+    }],
+    {},
+  );
+  const deps = { store, engine };
+  await saveDatesWrite(deps, mineFields);
+  const pending = (await store.listPending()).find(({ op }) => op.entity === 'setting')!;
+  const local = (await store.getRecord('setting', SETTING_ID))!;
+  const remote = {
+    ...local, revision: local.revision + 1, seq: local.seq + 1, updatedBy: 'OTRO',
+    fields: { ...local.fields, ...baseFields, ...theirsFields },
+  };
+  await store.applyPushResults({
+    removeOpIds: [pending.op.opId], records: [remote], failed: [],
+    conflicts: [{ opId: pending.op.opId, op: pending.op, current: remote }],
+  });
+  return { store, engine, deps };
+}
+
+const daysFrom = (from: string, count: number): string[] => {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  return Array.from({ length: count }, (_, index) => new Date(start + index * 86_400_000).toISOString().slice(0, 10));
+};
+
+async function noDeliveryDays(store: MemoryRecordStore): Promise<string[]> {
+  const record = await store.getRecord('setting', SETTING_ID);
+  return JSON.parse(String(record!.fields.noDeliveryDates)) as string[];
+}
+
+describe('#572 lista llena de días: los del otro teléfono siempre se quedan (re-revisión)', () => {
+  it('el otro llenó 3 ene–3 mar y aquí se agregó 1 ene: el 3 mar ajeno se queda y la pregunta nombra solo el 1 ene', async () => {
+    const theirsDays = daysFrom('2027-01-03', 60);
+    expect(theirsDays[59]).toBe('2027-03-03');
+    const { store, deps } = await withBaseConflict(
+      {},
+      { noDeliveryDates: JSON.stringify(theirsDays) },
+      { noDeliveryDates: JSON.stringify(['2027-01-01']) },
+    );
+
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 0, questions: 1 });
+    expect(await store.listPending()).toEqual([]);
+    expect(await noDeliveryDays(store)).toEqual(theirsDays);
+    const [question] = await readDeliveryQuestions(store);
+    expect(question!.conflict).toMatchObject({ kind: 'full', list: 'noDeliveryDates', dates: ['2027-01-01'] });
+  });
+
+  it('con días ajenos antes y después de los propios, entran los propios que caben y se nombran los demás', async () => {
+    const theirsDays = [...daysFrom('2027-01-01', 29), ...daysFrom('2027-03-01', 29)];
+    const mineDays = daysFrom('2027-02-01', 4);
+    const { store, deps } = await withBaseConflict(
+      {},
+      { noDeliveryDates: JSON.stringify(theirsDays) },
+      { noDeliveryDates: JSON.stringify(mineDays) },
+    );
+
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 1, questions: 1 });
+    const [pending] = await store.listPending();
+    const written = JSON.parse(String(pending!.op.fields.noDeliveryDates)) as string[];
+    expect(written).toHaveLength(60);
+    for (const day of theirsDays) expect(written).toContain(day);
+    expect(written).toContain('2027-02-01');
+    expect(written).toContain('2027-02-02');
+    const [question] = await readDeliveryQuestions(store);
+    expect(question!.conflict).toMatchObject({ kind: 'full', list: 'noDeliveryDates', dates: ['2027-02-03', '2027-02-04'] });
+  });
+
+  it('con días pasados y futuros: los ajenos se quedan todos y los propios futuros entran antes que los pasados', async () => {
+    const theirsDays = [...daysFrom('2026-12-01', 10), ...daysFrom('2027-01-01', 48)];
+    const mineDays = ['2026-12-11', '2026-12-12', '2027-03-01', '2027-03-02'];
+    const { store, deps } = await withBaseConflict(
+      {},
+      { noDeliveryDates: JSON.stringify(theirsDays) },
+      { noDeliveryDates: JSON.stringify(mineDays) },
+    );
+
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 1, questions: 1 });
+    const [pending] = await store.listPending();
+    const written = JSON.parse(String(pending!.op.fields.noDeliveryDates)) as string[];
+    expect(written).toEqual([...theirsDays, '2027-03-01', '2027-03-02'].sort());
+    const [question] = await readDeliveryQuestions(store);
+    expect(question!.conflict).toMatchObject({ kind: 'full', list: 'noDeliveryDates', dates: ['2026-12-11', '2026-12-12'] });
+  });
+
+  it('un día que este teléfono quitó deja lugar a uno propio', async () => {
+    const baseDays = daysFrom('2027-01-01', 30);
+    const theirsDays = [...baseDays, ...daysFrom('2027-03-01', 30)];
+    const mineDays = [...baseDays.slice(1), '2027-02-10'];
+    const { store, deps } = await withBaseConflict(
+      { noDeliveryDates: JSON.stringify(baseDays) },
+      { noDeliveryDates: JSON.stringify(theirsDays) },
+      { noDeliveryDates: JSON.stringify(mineDays) },
+    );
+
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 1, questions: 0 });
+    const [pending] = await store.listPending();
+    const written = JSON.parse(String(pending!.op.fields.noDeliveryDates)) as string[];
+    expect(written).toHaveLength(60);
+    expect(written).not.toContain('2027-01-01');
+    expect(written).toContain('2027-02-10');
+    expect(written).toContain('2027-03-30');
+  });
+});
+
+describe('#572 lista llena de fechas: nombra la fila y conserva lo demás (re-revisión)', () => {
+  it('la fecha propia que no cabe se nombra y el cambio de una promoción sí se guarda', async () => {
+    const base = defaultDates547();
+    for (let index = 1; index <= 29; index += 1) {
+      base.annual.push({ id: `custom-${index}`, name: `Propia ${index}`, m: 1, d: index, lead: 7, on: true, custom: true });
+    }
+    base.promos = [promo('promo-p', 'Promo P', '10')];
+    const theirs = { ...base, annual: [...base.annual, { id: 'custom-theirs', name: 'Ajena', m: 2, d: 1, lead: 7, on: true, custom: true }] };
+    const mine = {
+      ...base,
+      annual: [...base.annual, { id: 'custom-mine', name: 'Mía', m: 2, d: 2, lead: 7, on: true, custom: true }],
+      promos: [promo('promo-p', 'Promo P', '25')],
+    };
+    const { store, deps } = await withBaseConflict(
+      { dates117: encodeDates547(base) },
+      { dates117: encodeDates547(theirs) },
+      { dates117: encodeDates547(mine) },
+    );
+
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 1, questions: 1 });
+    const [question] = await readDeliveryQuestions(store);
+    expect(question!.conflict).toMatchObject({ kind: 'full', list: 'annual', names: ['Mía'] });
+    const [pending] = await store.listPending();
+    const written = readDates547(pending!.op.fields.dates117)!;
+    expect(written.annual.map((entry) => entry.id)).toContain('custom-theirs');
+    expect(written.annual.map((entry) => entry.id)).not.toContain('custom-mine');
+    expect(written.promos[0]!.pct).toBe('25');
+  });
+
+  it('con varias promociones propias de más entran las primeras y se nombran las últimas', async () => {
+    const base = defaultDates547();
+    base.promos = Array.from({ length: 58 }, (_, index) => promo(`base-${index}`, `Base ${index}`));
+    const theirs = { ...base, promos: [...base.promos, promo('ajena-1', 'Ajena 1')] };
+    const mine = { ...base, promos: [...base.promos, promo('mia-1', 'Mía 1'), promo('mia-2', 'Mía 2')] };
+    const { store, deps } = await withBaseConflict(
+      { dates117: encodeDates547(base) },
+      { dates117: encodeDates547(theirs) },
+      { dates117: encodeDates547(mine) },
+    );
+
+    expect(await rebaseDeliveryConflicts(deps, today)).toEqual({ rebased: 1, questions: 1 });
+    const [question] = await readDeliveryQuestions(store);
+    expect(question!.conflict).toMatchObject({ kind: 'full', list: 'promos', names: ['Mía 2'] });
+    const [pending] = await store.listPending();
+    const ids = readDates547(pending!.op.fields.dates117)!.promos.map((entry) => entry.id);
+    expect(ids).toHaveLength(60);
+    expect(ids).toContain('ajena-1');
+    expect(ids).toContain('mia-1');
+  });
+});
+
+describe('#572 pregunta de campo completo (re-revisión)', () => {
+  const theirsRaw = encodeDates547({ ...defaultDates547(), promos: [promo('promo-b', 'Promo B', '20')] });
+  const mineRaw = encodeDates547({ ...defaultDates547(), promos: [promo('promo-b', 'Promo B', '30')] });
+  const wholeQuestion = (theirsBy: string): DeliveryQuestion => ({
+    id: FIRST + 600,
+    conflict: { kind: 'dates', field: 'dates117', id: 'dates117', label: 'Fechas', theirs: theirsRaw, mine: mineRaw },
+    restore: null,
+    fields: { dates117: mineRaw },
+    theirsRevision: 1,
+    theirsBy,
+  });
+
+  async function pullVersion(store: MemoryRecordStore, updatedBy: string, dates: Dates547) {
+    const record = (await store.getRecord('setting', SETTING_ID))!;
+    await store.applyPullPage(
+      [{ ...record, revision: record.revision + 1, seq: record.seq + 1, updatedBy, fields: { ...record.fields, dates117: encodeDates547(dates) } }],
+      {},
+    );
+  }
+
+  it('no caduca al subir la edición propia y caduca con la versión nueva del otro teléfono', async () => {
+    const { store } = await fixture(readDates547(theirsRaw)!);
+    await putQuestions(store, [wholeQuestion('OTRO')]);
+
+    await pullVersion(store, 'D5', { ...defaultDates547(), enabled: false, promos: [promo('promo-b', 'Promo B', '20')] });
+    expect((await readDeliveryQuestions(store)).map((entry) => entry.id)).toEqual([FIRST + 600]);
+
+    await pullVersion(store, 'OTRO', { ...defaultDates547(), promos: [promo('promo-b', 'Promo B', '40')] });
+    expect(await readDeliveryQuestions(store)).toEqual([]);
+  });
+
+  it('«Usar la mía» sin cambios desde la pregunta escribe la versión de este teléfono', async () => {
+    const { store, deps } = await fixture(readDates547(theirsRaw)!);
+    await putQuestions(store, [wholeQuestion('OTRO')]);
+
+    await answerDeliveryQuestion(deps, FIRST + 600, 'mine', today);
+    const [pending] = await store.listPending();
+    expect(pending!.op.fields.dates117).toBe(mineRaw);
+    expect(await readDeliveryQuestions(store)).toEqual([]);
+  });
+
+  it('«Usar la mía» después de una edición propia la conserva y aplica lo de este teléfono encima', async () => {
+    const { store, engine, deps } = await fixture(readDates547(theirsRaw)!);
+    await putQuestions(store, [wholeQuestion('OTRO')]);
+    const edited = { ...defaultDates547(), promos: [promo('promo-b', 'Promo B', '20'), promo('promo-c', 'Promo C', '5')] };
+    await engine.update('setting', SETTING_ID, { dates117: encodeDates547(edited) });
+
+    await answerDeliveryQuestion(deps, FIRST + 600, 'mine', today);
+    const record = await store.getRecord('setting', SETTING_ID);
+    const promos = readDates547(record!.fields.dates117)!.promos;
+    expect(promos.map((entry) => [entry.id, entry.pct])).toEqual([['promo-b', '30'], ['promo-c', '5']]);
+  });
+
+  it('«Usar la mía» vieja con la versión ajena ya cambiada caduca con su aviso y no escribe', async () => {
+    const { store, deps } = await fixture(readDates547(theirsRaw)!);
+    await putQuestions(store, [wholeQuestion('OTRO')]);
+    await pullVersion(store, 'OTRO', { ...defaultDates547(), promos: [promo('promo-b', 'Promo B', '40')] });
+
+    await expect(answerDeliveryQuestion(deps, FIRST + 600, 'mine', today))
+      .rejects.toThrow('Esta pregunta ya no aplica: en el otro teléfono cambiaron estas fechas otra vez.');
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.getMeta(DELIVERY_QUESTIONS_META)).toBeNull();
+  });
+});
+
+describe('#572 avisos de lista llena (re-revisión)', () => {
+  it('guarda y lee como máximo los 20 más nuevos', async () => {
+    const { store, deps } = await fixture(defaultDates547());
+    const conflict = { kind: 'full' as const, op: { kind: 'date-add' as const, date: '2027-01-01' }, list: 'noDeliveryDates' as const, dates: ['2027-01-01'] };
+    const old = Array.from({ length: 25 }, (_, index) => ({ id: FIRST + index, at: today, conflict }));
+    await store.setMeta({ [DELIVERY_NOTICES_META]: JSON.stringify([...old, { broken: true }]) });
+    const read = await readDeliveryNotices(store);
+    expect(read).toHaveLength(MAX_DELIVERY_NOTICES);
+    expect(read[0]!.id).toBe(FIRST + 5);
+
+    await putQuestions(store, [{ id: FIRST + 900, conflict, restore: null }]);
+    await answerDeliveryQuestion(deps, FIRST + 900, 'theirs', today);
+    const stored = JSON.parse((await store.getMeta(DELIVERY_NOTICES_META))!) as { id: number }[];
+    expect(stored).toHaveLength(MAX_DELIVERY_NOTICES);
+    expect(stored.at(-1)!.id).toBe(FIRST + 900);
   });
 });

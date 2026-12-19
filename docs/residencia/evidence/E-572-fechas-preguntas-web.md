@@ -23,11 +23,19 @@
 - Cuando el otro teléfono quitó una fila, el texto dice «En el otro teléfono se quitó X.» y los botones son «Quitarla también» y «Conservarla» («Quitarlos también» para varias filas).
 - La pregunta se anuncia una vez como estado cortés y el filete entre secciones se conserva.
 - Si la relectura falla después de encolar, el cambio queda guardado, no se duplica y no se informa un falso error.
+- Con la lista de días sin envío llena se conservan siempre los días del otro teléfono, los propios entran mientras quepan, primero los de hoy en adelante, y la pregunta nombra solo los propios que no cupieron.
+- Con una lista de fechas propias, fechas fuertes o promociones llena se nombra la fila que no cupo y el resto del cambio sí se guarda.
+- El resumen de «Fechas especiales» dice cuántas preguntas del otro teléfono esperan dentro y la sección se abre sola cuando llegan.
+- Sin base, la pregunta dice lo que hay en cada teléfono y no afirma quién quitó o agregó; los días sin envío dicen si son día sin envío en cada teléfono.
+- Una pregunta de campo completo ya no caduca al subir una edición propia, solo con una versión nueva del otro teléfono; su «Usar la mía» vieja avisa que ya no aplica.
+- La región viva lee solo las preguntas nuevas y el aviso de caducada dice cuál ya no aplica.
+- Los avisos de lista llena guardan y leen como máximo los 20 más nuevos.
 
 ## Pruebas
 
 - Pruebas de app y shared en verde en la vuelta 2: app 2441 y shared 617, con `tsc` en app y shared; después de fusionar main, `src/flows` y `src/shell` en verde.
 - Pruebas de pantalla de Dates117 para la lista llena, la pregunta pegada a su fila y el aviso de pregunta caducada; pruebas de la fusión por campo y por fila sin base.
+- Vuelta 3: app 2505, shared 628 y server 362 en verde, con tsc en app, shared y server y src/flows en verde; pruebas nuevas de lista llena con días ajenos antes y después y con días pasados, de la fila que no cupo, de la pregunta de campo completo, de los avisos, del resumen de Fechas especiales y de la región viva.
 
 ## Recorrido web
 
@@ -42,6 +50,7 @@ Paquete de laboratorio 572-web-2, recorrido completo de `test-workshop-quote-117
 ## Revisión
 
 - Revisión independiente de la PR #581: 0 Blocker, 6 Major y 5 Minor, corregidos en la vuelta 2.
+- Re-revisión: 0 Blocker, 3 Major y 6 Minor, corregidos en la vuelta 3.
 
 ## Vuelta atrás
 

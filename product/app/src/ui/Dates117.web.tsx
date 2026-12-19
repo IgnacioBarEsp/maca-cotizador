@@ -5,7 +5,7 @@ import { calendarError547, alerts547, pretty547 } from '../order/dateRules117';
 import type { Calendar547 } from '../order/dateStore117';
 import { floristError } from '../shell/floristError';
 import { Annual117 } from './Annual117.web';
-import { questionText } from './deliveryRules';
+import { expiredQuestionsText, newQuestionsText, questionText } from './deliveryRules';
 import { purchaseStyle117 } from './purchaseStyle117';
 import { dateStyle117 } from './dateStyle117';
 
@@ -110,7 +110,7 @@ export function Dates117(props: DatesProps547) {
   const [toast, setToast] = useState<Toast547 | null>(null);
   const toastRef = useRef<Toast547 | null>(null);
   toastRef.current = toast;
-  const seenQuestionIds = useRef<Set<number> | null>(null);
+  const seenQuestions = useRef<Map<number, DeliveryQuestion> | null>(null);
   const answeredQuestionIds = useRef<Set<number>>(new Set());
   const incomingQuestions = props.questions ?? [];
   const questionsKey = incomingQuestions.map((question) => `${question.id}:${question.conflict.kind}`).join('|');
@@ -158,29 +158,26 @@ export function Dates117(props: DatesProps547) {
     };
   }, []);
 
+  // The live region stays mounted and empty from the first render; the text is written after it exists. It reads only
+  // what changed: the questions that just arrived and, by name, those that ended before she answered them.
   useEffect(() => {
-    const ids = new Set(incomingQuestions.map((question) => question.id));
-    let expired = false;
-    if (seenQuestionIds.current) {
-      for (const id of seenQuestionIds.current) {
-        if (!ids.has(id) && !answeredQuestionIds.current.has(id)) {
-          expired = true;
-          break;
-        }
-      }
-    }
+    const previous = seenQuestions.current;
+    const current = new Map(incomingQuestions.map((question) => [question.id, question] as const));
+    const ended = previous
+      ? [...previous.values()].filter((question) => !current.has(question.id) && !answeredQuestionIds.current.has(question.id))
+      : [];
+    const arrived = incomingQuestions.filter((question) => !previous?.has(question.id));
     for (const id of [...answeredQuestionIds.current]) {
-      if (!ids.has(id)) answeredQuestionIds.current.delete(id);
+      if (!current.has(id)) answeredQuestionIds.current.delete(id);
     }
-    seenQuestionIds.current = ids;
-    if (expired) setExpiredNotice('Esta pregunta ya no aplica: la lista cambió.');
+    seenQuestions.current = current;
+    const notice = ended.length > 0 ? expiredQuestionsText(ended.map((question) => question.conflict)) : null;
+    if (notice) setExpiredNotice(notice);
+    const parts: string[] = notice ? [notice] : [];
+    if (arrived.length === 1) parts.push(questionText(arrived[0]!.conflict).text);
+    else if (arrived.length > 1) parts.push(newQuestionsText(arrived.length));
+    setLiveText(parts.join(' '));
   }, [questionsKey]);
-
-  // The live region stays mounted and empty from the first render; the text is written after it exists.
-  useEffect(() => {
-    const announcement = expiredNotice ?? incomingQuestions.map((question) => questionText(question.conflict).text).join(' ');
-    setLiveText(announcement);
-  }, [questionsKey, expiredNotice]);
 
   async function commit547(next: Calendar547, opts: CommitOpts547 = {}): Promise<boolean> {
     if (!canEditRef.current || busyRef.current || loadingRef.current) return false;
@@ -539,6 +536,7 @@ export function Dates117(props: DatesProps547) {
               disabled={ro}
               newId={() => newIdRef.current()}
               change={changeAnnual}
+              questionCount={annualQuestions.length}
               topQuestions={<DatesQuestionAlerts547 questions={annualLooseQuestions} busy={busy} answer={answerOnDates} />}
               rowQuestion={(id) => (
                 <DatesQuestionAlerts547 questions={annualRowQuestions(id)} busy={busy} answer={answerOnDates} row />

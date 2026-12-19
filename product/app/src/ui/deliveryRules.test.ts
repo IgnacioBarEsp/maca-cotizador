@@ -143,6 +143,44 @@ describe('textos de días y horas de envío (P-11)', () => {
       .toEqual({ text: 'En el otro teléfono cambiaron los días sin envío. Tú los quitaste.', theirs: 'Conservarlos', mine: 'Dejarlos quitados' });
     expect(questionText({ kind: 'full', list: 'noDeliveryDates', dates: ['2026-12-24', '2026-12-25'] }))
       .toEqual({ text: 'No cupieron: 24 dic y 25 dic. Quita días pasados para agregarlos.', theirs: 'Entendido', mine: '' });
+    expect(questionText({ kind: 'full', list: 'noDeliveryDates', dates: ['2027-01-01'] }).text)
+      .toBe('No cupo: 1 ene. Quita días pasados para agregarlo.');
+    expect(questionText({ kind: 'full', list: 'annual', names: ['Aniversario'] }))
+      .toEqual({ text: 'No cupo en fechas propias: Aniversario. Quita una para agregarla.', theirs: 'Entendido', mine: '' });
+    expect(questionText({ kind: 'full', list: 'promos', names: ['Promo A', 'Promo B'] }).text)
+      .toBe('No cupieron en promociones: Promo A y Promo B. Quita una para agregar cada una.');
+  });
+
+  it('sin base no dice quién quitó o agregó: dice lo que hay en cada teléfono (re-revisión #581)', () => {
+    const promo = { id: 'promo-p', name: 'Promo P', from: '2026-12-01', to: '2026-12-31', pct: '10' };
+    const row = { kind: 'dates' as const, field: 'dates117' as const, list: 'promos' as const, id: 'promo-p', label: 'Promo P', noBase: true as const };
+    expect(questionText({ ...row, theirs: null, mine: promo }))
+      .toEqual({ text: 'Promo P se guardó en este teléfono y no está en el otro.', theirs: 'Dejarla fuera', mine: 'Agregarla' });
+    expect(questionText({ ...row, theirs: promo, mine: null }))
+      .toEqual({ text: 'Promo P está en el otro teléfono y no se guardó en este.', theirs: 'Conservarla', mine: 'Quitarla' });
+    expect(questionText({ ...row, theirs: promo, mine: { ...promo, pct: '20' } }))
+      .toEqual({ text: 'Promo P quedó distinta en cada teléfono.', theirs: 'Conservar la otra', mine: 'Usar la mía' });
+    expect(questionText({ kind: 'dates', field: 'dates117', list: 'enabled', id: 'enabled', label: 'Avisos anuales', theirs: true, mine: false, noBase: true }))
+      .toEqual({ text: 'Los avisos anuales están encendidos en el otro teléfono y apagados en este.', theirs: 'Dejarlos encendidos', mine: 'Dejarlos apagados' });
+    const day = { kind: 'dates' as const, field: 'noDeliveryDates' as const, id: '2027-01-05', label: '2027-01-05', noBase: true as const };
+    expect(questionText({ ...day, theirs: true, mine: false }))
+      .toEqual({ text: 'El 5 de enero es día sin envío en el otro teléfono y en este no.', theirs: 'Dejarlo sin envío', mine: 'Dejarlo con envío' });
+    expect(questionText({ ...day, theirs: false, mine: true }))
+      .toEqual({ text: 'El 5 de enero es día sin envío en este teléfono y en el otro no.', theirs: 'Dejarlo con envío', mine: 'Dejarlo sin envío' });
+    expect(questionText({ kind: 'dates', field: 'noDeliveryDates', id: 'noDeliveryDates', label: 'Días sin envío', theirs: '[', mine: '[]', noBase: true }).text)
+      .toBe('Los días sin envío son distintos en cada teléfono.');
+  });
+
+  it('nombra las preguntas que ya no aplican', async () => {
+    const rules = await import('./deliveryRules');
+    const promo = { id: 'promo-p', name: 'Promo P', from: '2026-12-01', to: '2026-12-31', pct: '10' };
+    expect(rules.expiredQuestionsText([{ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-p', label: 'Promo P', theirs: promo, mine: null }]))
+      .toBe('Ya no aplica la pregunta sobre Promo P: la lista cambió.');
+    expect(rules.expiredQuestionsText([
+      { kind: 'dates', field: 'noDeliveryDates', id: '2027-01-05', label: '2027-01-05', theirs: true, mine: false },
+      { kind: 'full', list: 'peaks', names: ['Fuerte'] },
+    ])).toBe('Ya no aplican las preguntas sobre el 5 de enero y la lista de fechas fuertes: la lista cambió.');
+    expect(rules.newQuestionsText(3)).toBe('3 preguntas del otro teléfono esperan tu respuesta.');
   });
 });
 

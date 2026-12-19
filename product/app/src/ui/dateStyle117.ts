@@ -38,6 +38,7 @@ export const dateStyle117: string = `
 .dates547 .annual{border-block:1px solid #ad9f89}
 .dates547 .annual summary{min-height:48px;padding:12px 0;cursor:pointer;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .dates547 .annual summary small{margin:4px 0 0 19px;font-weight:400}
+.dates547 .annual summary .annualPending547{color:#8a3a1f;font-weight:600}
 .dates547 .annualBody{padding-bottom:14px}
 .dates547 .annualBody>small{margin:0 0 14px}
 .dates547 .annualRow{display:flex;align-items:center;border-bottom:1px solid var(--line);gap:8px;min-width:0}

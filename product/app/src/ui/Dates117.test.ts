@@ -268,7 +268,7 @@ describe('Dates117: preguntas de los dos teléfonos', () => {
     });
     await settle();
     const text = container.textContent as string;
-    expect(text).toContain('Esta pregunta ya no aplica: la lista cambió.');
+    expect(text).toContain('Ya no aplica la pregunta sobre Promo P: la lista cambió.');
     let expired: NodeT | null = null;
     walk(container, (node) => {
       if (node.nodeType === 1 && node.getAttribute('data-testid') === 'dates-expired') expired = node;
@@ -290,5 +290,87 @@ describe('Dates117: preguntas de los dos teléfonos', () => {
     await act(async () => { await reactProps(theirs)!.onClick({ preventDefault() {}, stopPropagation() {} }); });
     await settle();
     expect(answer).toHaveBeenCalledWith(777, 'theirs');
+  });
+  it('con preguntas de fechas especiales el resumen las cuenta y la sección se abre sola', async () => {
+    const annualQuestion: DeliveryQuestion = {
+      id: 779,
+      conflict: {
+        kind: 'dates', field: 'dates117', list: 'annual', id: 'navidad', label: 'Navidad',
+        theirs: { id: 'navidad', name: 'Navidad', m: 12, d: 25, lead: 10, on: true, custom: false },
+        mine: { id: 'navidad', name: 'Navidad', m: 12, d: 25, lead: 3, on: true, custom: false },
+      },
+      restore: null,
+    };
+    const enabledQuestion: DeliveryQuestion = {
+      id: 780,
+      conflict: { kind: 'dates', field: 'dates117', list: 'enabled', id: 'enabled', label: 'Avisos anuales', theirs: false, mine: true, noBase: true },
+      restore: null,
+    };
+    await mountDates(vi.fn(async () => undefined), [annualQuestion, enabledQuestion]);
+    let details: NodeT | null = null;
+    let summary: NodeT | null = null;
+    walk(container, (node) => {
+      if (node.nodeType === 1 && node.tagName === 'DETAILS') details = node;
+      if (node.nodeType === 1 && node.tagName === 'SUMMARY') summary = node;
+    });
+    expect(details).toBeTruthy();
+    expect((details as unknown as NodeT).open).toBe(true);
+    expect(String((summary as unknown as NodeT).textContent)).toContain('2 preguntas del otro teléfono');
+    expect(container.textContent).toContain('Los avisos anuales están apagados en el otro teléfono y encendidos en este.');
+    expect(dateStyle117).toContain('.dates547 .annual summary .annualPending547{');
+
+    // Closed again by her, it stays closed until another question arrives.
+    (details as unknown as NodeT).open = false;
+    const third: DeliveryQuestion = { ...annualQuestion, id: 781, conflict: { ...annualQuestion.conflict, id: 'valentin', label: 'San Valentín' } as DeliveryQuestion['conflict'] };
+    await act(async () => {
+      root?.render(createElement(Dates117, {
+        today: '2026-12-18', canEdit: true, load: vi.fn(async () => calendar), save: async (_base: Calendar547, next: Calendar547) => next,
+        back() {}, newId: () => 'nuevo-ficticio', alertsOnly: false, openDates() {},
+        questions: [annualQuestion, enabledQuestion, third], answer: vi.fn(async () => undefined),
+      }));
+    });
+    await settle();
+    expect((details as unknown as NodeT).open).toBe(true);
+    expect(String((summary as unknown as NodeT).textContent)).toContain('3 preguntas del otro teléfono');
+  });
+
+  it('sin preguntas de fechas especiales el resumen no muestra aviso', async () => {
+    await mountDates(vi.fn(async () => undefined), [question]);
+    let summary: NodeT | null = null;
+    walk(container, (node) => {
+      if (node.nodeType === 1 && node.tagName === 'SUMMARY') summary = node;
+    });
+    expect(String((summary as unknown as NodeT).textContent)).not.toContain('pregunta');
+  });
+
+  it('la región viva lee solo lo nuevo y nombra la pregunta que ya no aplica', async () => {
+    const other: DeliveryQuestion = {
+      id: 782,
+      conflict: { kind: 'dates', field: 'noDeliveryDates', id: '2027-01-05', label: '2027-01-05', theirs: true, mine: false, noBase: true },
+      restore: null,
+    };
+    await mountDates(vi.fn(async () => undefined), [question]);
+    const live = (): string => {
+      let found = '';
+      walk(container, (node) => {
+        if (node.nodeType === 1 && node.getAttribute('data-testid') === 'dates-live') found = String(node.textContent);
+      });
+      return found;
+    };
+    expect(live()).toBe('En el otro teléfono cambió Promo P.');
+    const rerender = async (questions: DeliveryQuestion[]) => {
+      await act(async () => {
+        root?.render(createElement(Dates117, {
+          today: '2026-12-18', canEdit: true, load: vi.fn(async () => calendar), save: async (_base: Calendar547, next: Calendar547) => next,
+          back() {}, newId: () => 'nuevo-ficticio', alertsOnly: false, openDates() {}, questions, answer: vi.fn(async () => undefined),
+        }));
+      });
+      await settle();
+    };
+    await rerender([question, other]);
+    expect(live()).toBe('El 5 de enero es día sin envío en el otro teléfono y en este no.');
+    await rerender([other]);
+    expect(live()).toBe('Ya no aplica la pregunta sobre Promo P: la lista cambió.');
+    expect(container.textContent).toContain('El 5 de enero es día sin envío en el otro teléfono y en este no.');
   });
 });
