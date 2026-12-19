@@ -232,7 +232,7 @@ La pantalla «Arreglo sorpresa» de la web dirá «El regalo queda guardado en e
 
 El día para recoger el regalo sigue `giftDate()` de v1.17: empieza dos días después de hoy y salta el domingo, los días sin envío y los días dentro de una temporada alta de #547. Una fecha anual por sí sola no bloquea nada. La web salta además los días de descanso del taller (días de la semana sin turno de entrega), que v1.17 no tiene: generalizan su domingo para un taller que no entrega otro día y evitan ofrecer un día en que nadie atiende. Sin `dates117` legible, las tres semanas de #199 hacen de temporadas altas. El orquestador aprobó esta diferencia el 18 de diciembre de 2026.
 
-Pantalla web (P-114), diferencias decididas por delegación el 18 de diciembre de 2026; Ignacio puede cambiarlas:
+Pantalla web (P-118), diferencias decididas por delegación el 18 de diciembre de 2026; Ignacio puede cambiarlas:
 
 - Hasta que exista la entidad `redemption`, «Confirmar canje» guarda el canje y la entrega elegida en este navegador y vuelve a la ficha con «Canje guardado · Nuevo jardín». No crea el pedido de regalo, no lo pone en la agenda ni abre su detalle, y no suena ni celebra como v1.17.
 - El regalo se recoge en tienda: no se ofrece «A domicilio» (fuera de alcance de #566), así que tampoco hay turno, dirección ni cobro de envío. «Por cobrar» siempre es $0.

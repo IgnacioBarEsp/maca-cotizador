@@ -1,7 +1,7 @@
 # Tareas
 
 - [x] 1.0 Anotar en `descartadas.md` «en el taller» contra «en este teléfono» y «sellos» contra «d'tallitos», aprobados por el orquestador el 18 de diciembre. Evidencia: sección «#566 · Club Florece» de `docs/residencia/descartadas.md`.
-- [x] 1.1 Registrar en la galería la variante web del renglón «Club Florece» y de «Arreglo sorpresa» del HTML v1.17. Evidencia: fila P-114 de `docs/residencia/ux/11-galeria.md` («Elegido por Ignacio: réplica del HTML v1.17») y `docs/residencia/evidence/E-566-club-web.md`.
+- [x] 1.1 Registrar en la galería la variante web del renglón «Club Florece» y de «Arreglo sorpresa» del HTML v1.17. Evidencia: fila P-118 de `docs/residencia/ux/11-galeria.md` («Elegido por Ignacio: réplica del HTML v1.17») y `docs/residencia/evidence/E-566-club-web.md`.
 - [x] 1.2 Actualizar F-10 Clientas en `10-flujos.md` y `registry.ts` con el canje web y su «Deshacer». Evidencia: pantalla `Reward117` y su paso en F-10, «Canjear arreglo sorpresa» en `guarded` (dinero, deshacer, #566) y «El registro declara 74» con 23 «Deshacer»; `npx vitest run src/flows` PASS (11).
 - [ ] 2.1 App que tolera la entidad `redemption`: el motor de sync la acepta y la ignora sin romper la ficha. Prueba de compatibilidad con una versión sin la entidad.
 - [ ] 2.2 Worker: migración de D1 que solo agrega `redemption`, entidad protegida con el permiso de pedidos. Pruebas de rol y de sesión revocada.

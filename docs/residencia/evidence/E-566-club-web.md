@@ -6,7 +6,7 @@
 
 | Revisión visual | Decisión |
 |---|---|
-| Elegido por Ignacio | P-114. Club Florece y Arreglo sorpresa: réplica del HTML v1.17 (v1.17 único diseño). |
+| Elegido por Ignacio | P-118. Club Florece y Arreglo sorpresa: réplica del HTML v1.17 (v1.17 único diseño). |
 | Huecos | La ficha web muestra el jardín después de sus datos y antes de Pedidos, como v1.17. «Arreglo sorpresa» se abre desde «Canjear arreglo sorpresa» y vuelve a la ficha. |
 | Alcance | El regalo se recoge en tienda. Hasta que el taller guarde los canjes, el canje vive en este navegador, como en la app (#199). |
 | Símbolo | Los ocho botones del jardín y el loto de v1.17, con «n sellos de 8» como nombre accesible. |
