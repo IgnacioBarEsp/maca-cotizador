@@ -1,9 +1,294 @@
-# Cotizar y pedido más simples · rondas 1 y 2
+# Cotizar y pedido más simples · rondas 1, 2 y 3
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
 [F-01, F-02, F-05, F-06 y F-08](../../10-flujos.md). La ronda 1 trajo tres variantes; Ignacio eligió el 19 de diciembre y
-la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección.
+la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección. La [ronda 3](#ronda-3-19-de-diciembre) lleva
+esa dirección a toda la app, en tres propuestas para elegir.
+
+## Ronda 3 (19 de diciembre)
+
+**TLDR.**
+- Tres direcciones para **toda la app**, en un solo prototipo, [`prototipo-r3.html`](prototipo-r3.html):
+  - **A · Libreta:** papel y tinta. Filetes y aire, sin cajas; los títulos, los nombres y el dinero van en Caslon.
+  - **B · Mostrador:** contenedores sobre arena y el total anclado abajo, que se ve mientras se edita la receta.
+  - **C · Escaparate:** lo que ve la clienta va al frente, y el día y el pedido se leen como un hilo.
+- Cada una se aplica a Inicio, Cotización, la hoja «¿Para quién es?», Apartar, Pedido y Agenda, en Día y Noche, en
+  teléfono y escritorio. La opción «Las tres, lado a lado» las compara en la misma pantalla.
+- **Apartar ya tiene sus preguntas** (P-103, que la ronda 2 dejó fuera), en una sola pantalla:
+  - el día de entrega, que es obligatorio;
+  - la hora, la entrega y el anticipo, que ya viene puesto en el 50 %;
+  - un pie con «Faltará $X».
+- Una crítica independiente de código y diseño encontró 21 Major y ningún Blocker. Se corrigieron en el prototipo antes
+  de presentarlo. Una segunda revisión independiente los verificó y halló 2 Major nuevos, que también se corrigieron
+  (abajo).
+- Las tres direcciones pasan los mínimos de 08:
+  - los 413 pares de colores pasan AA;
+  - ningún control mide menos de 48 en 129 vistas;
+  - nada se corta a 360 ni con el texto al 200 %.
+- El recorrido automático pasa sus 39 comprobaciones por dirección (117 en total), en teléfono y en escritorio.
+- **Toques:** de cotizar a apartar, el caso usual baja de 13 toques y 1 campo a **12 y 1**, y a **11 y 1** si deja el
+  anticipo que ya viene puesto. Del pedido apartado a entregado siguen siendo 4.
+- **Recomendación: A · Libreta** como base, igual que la crítica. B queda segunda; C no se recomienda.
+
+### Qué pidió Ignacio
+
+En [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), el 19 de diciembre, sobre la ronda 2: «Está
+mejor que el cotizador en producción, pero aún puede mejorar en la ronda 3 con todo lo que viste». La ronda 3 toma tres
+fuentes:
+- la síntesis de los videos de referencia;
+- la carpeta «Investigaciones valiosas»;
+- una investigación nueva en línea: 9 entradas, en la sección 16 de la biblioteca de su PC.
+
+Las decisiones de las rondas 1 y 2 se conservan en las tres direcciones:
+- una receta, una sección de dinero y un solo precio final;
+- la tarjeta en vivo con «Compartir cotización»;
+- el pie «Guardar y salir» y «Apartar pedido»;
+- la hoja «¿Para quién es?»;
+- el pedido con la clienta como título.
+
+### Cómo verlo
+
+- **Prototipo:** [`prototipo-r3.html`](prototipo-r3.html), un solo archivo de unos 300 KB.
+  - Trae sus letras incrustadas, todas OFL 1.1: Libre Caslon Text, Plus Jakarta Sans, Instrument Serif, Public Sans y
+    Manrope.
+  - Los datos son 100 % ficticios y los ramos son ilustraciones SVG.
+  - El reloj está fijo en el sábado 19 de diciembre a las 11:20 a. m.
+- **Barra de arriba** (no es parte de la app):
+  - **Dirección:** A · B · C.
+  - **Pantalla:** Inicio · Cotización · ¿Para quién es? · Cliente nuevo · Cliente existente · Apartar · Pedido apartado ·
+    En preparación · Agenda.
+  - **Modo:** Día · Noche.
+  - **Dispositivo:** Teléfono (360 × 800) · Escritorio (1280 × 800) · **Las tres, lado a lado** (los tres teléfonos).
+  - **Texto:** 100 % · 200 %.
+  - Todo queda en la URL: `?v=a|b|c&p=…&m=dia|noche&d=telefono|escritorio|tres&t=200`.
+- **Se navega con clics de verdad.** Desde Inicio se abre un ramo, se comparte y se aparta. También funcionan:
+  - **En el pedido:** avanzar, anotar un pago y cobrar al entregar, anular un pago, editar la entrega y la nota,
+    corregir el estado, cancelar con saldo a favor o con la devolución anotada, y reabrir un pedido cancelado.
+  - **Deshacer:** al apartar, al pagar, al anular un pago, al avanzar, al editar la entrega, al cancelar y al quitar
+    una flor.
+  - **Un solo registro de pedidos:** lo que cambia en el pedido se ve en Inicio y en la Agenda; un pedido cancelado
+    sale de las dos.
+  - **Mis cotizaciones:** «Guardar y salir» y «Compartir» la dejan ahí, y se reabre como quedó.
+  - **Pestañas:** Cotizar y Agenda llevan a su pantalla; Clientes y Más avisan que quedan fuera de esta ronda.
+- **Capturas:** [`capturas-r3/`](capturas-r3/), en orden.
+  - 01 a 12: las tres direcciones lado a lado, en cada pantalla, en Día, en Noche y con el texto al 200 %.
+  - 13 a 21: escritorio, al 100 %.
+  - 22 y 23: Apartar y el pedido con el texto al 200 %.
+  - 24 a 32: las hojas «Anotar pago», «¿Anular este pago?» y «¿Cancelar el pedido?», por dirección.
+
+### Las tres direcciones
+
+| | A · Libreta | B · Mostrador | C · Escaparate |
+|---|---|---|---|
+| **Idea** | Un cuaderno de taller: un documento continuo, como una nota de venta | Un punto de venta: piezas en contenedores, el total siempre a la vista | Lo que ve la clienta, al frente; el tiempo, como un hilo |
+| **Letra** | Caslon en títulos, nombres y dinero (cifras tabulares); Plus Jakarta en lo demás | Instrument Serif solo en el título de pantalla; Public Sans con cifras tabulares en todo lo demás | Solo Manrope, con cifras tabulares |
+| **Color y forma** | Los tokens de la ronda 2 (Día de v1.17). Sin cajas: filetes, aire y doble filete en «Resta» | Arena con contenedores blancos, radio 16. En Noche, contenedores por tono | Rubor con contenedores tonales rosa y salvia. Botón lleno en ciruela, en píldora; radios mayores |
+| **Inicio** | «Sigue»: la próxima entrega con su hora grande. «Te toca hoy»: preparar y cobrar, con nombres. «Mis cotizaciones» y ramos, en lista | Mosaico: «Por cobrar hoy» con la cifra en ocre, «Por preparar hoy» y «Esperan respuesta». Entregas de hoy, «Mis cotizaciones» y ramos | «Tu día», un hilo con la marca «Ahora». «Mis cotizaciones» en carrusel de tarjetas. Ramos en cuadrícula |
+| **Cotización** | Receta en filas de dos ejes. Abajo, el precio como libro de cuentas: costo, ganancias, precio final a la derecha, «Ganas» y anticipo | La misma receta en contenedor. **Tarjeta del total anclada abajo**, con el precio final, «Ganas», el anticipo y los dos botones; «Ganas» y el anticipo ya no se repiten arriba. En escritorio va fija a la derecha | **Lo que ve la clienta, al frente:** en teléfono, una tarjeta compacta con «Compartir» y «Ajustar tarjeta»; en escritorio, la tarjeta grande a la izquierda. Receta y precio, abajo |
+| **Pedido** | Una nota: estado y folio, entrega, y pagos como recibo (total, anticipo, resta) y sus movimientos | Contenedor de estado, y luego entrega, pagos y receta | Estado, entrega y pagos primero; después, **un hilo de eventos:** cotizada, compartida, apartada, cada pago, preparación, lista y entregada |
+| **Agenda** | Pestañas Hoy, Mañana y Próximos. Lista continua; los días vacíos, en una línea | Tira de dos semanas que se desliza, con cuántas entregas hay cada día, y la lista del día elegido con «Por cobrar» al pie | Hilo continuo de días, con saltos a Hoy, Mañana, Martes y Nochebuena |
+| **Excepciones a 08** | Ninguna nueva; la deriva de la ronda 2 sigue: tokens de v1.17, Jakarta en lugar de Libre Franklin | **Regla 2** (contenedores) y dinero en sans; controles con radio 8 y botón lleno con radio 10. Sería `[Global]` | Dinero en sans, una sola familia y radios 12, 20 y 28, con el botón en píldora. La marca de la pestaña activa es una píldora. Sería `[Global]` |
+
+### Lo que comparten
+
+- **Apartar es una pantalla, no una hoja apilada.** NN/g desaconseja apilar hojas, y F-06 pide varias respuestas. Es el
+  paso 2 de 2 y tiene estas partes:
+  - **Día:** «Hoy», «Mañana», «Lun 21», «Mar 22» y «Otra fecha». Es obligatorio.
+  - **Hora acordada:** de entrada, «Sin hora acordada».
+  - **Entrega:** «Recoge en tienda» o «A domicilio», con su dirección.
+  - **Anticipo:** la mitad (50 %, ya puesto), «Todo», «Sin anticipo por ahora» u «Otro importe», con la forma de pago.
+  - **Pie:** el total y «Faltará $X». El botón dice cuánto y cómo: «Apartar con $566.48 en efectivo» o «Apartar sin
+    anticipo». Así la forma de pago se ve aunque quede abajo, fuera de la pantalla.
+  - **Sin día,** el botón se ve apagado y debajo dice «Elige el día de entrega.». Si se toca igual, el error va
+    junto al día y el foco vuelve ahí.
+  - **No aparta** con una fecha pasada, «A domicilio» sin dirección, un anticipo mayor que el total o un precio de
+    $0. Cada error va junto a su campo, marcado como inválido.
+  - **Volver a la cotización** conserva lo elegido; Apartar solo empieza en blanco con otra cotización.
+  - **Cambiar:** junto al nombre de la clienta, regresa a «¿Para quién es?».
+  - **Fuentes:** Jobber y Square piden el depósito al aprobar; Shopify muestra lo pagado y lo que falta. De ahí salen
+    el 50 % ya puesto y «Faltará» antes de confirmar.
+- **El pico está al apartar,** y solo ahí. El pedido abre con «Pedido apartado», una palomita que se dibuja, y Deshacer
+  regresa a Apartar con todo lo elegido. Con «Reducir movimiento», no se anima.
+- **Las cifras que ruedan:** «Ganas» y el anticipo ruedan al cambiar el precio, como NumberFlow. Solo se animan las
+  salidas, nunca lo que se escribe, y con «Reducir movimiento» se quedan quietas.
+- **La barra de pestañas se oculta en detalle:** Cotización, Apartar y Pedido. Así se gana alto para el pie de acción.
+  En escritorio queda el riel. Es candidata a `[Global]`.
+- **«Guardar y salir»** guarda en «Mis cotizaciones» y vuelve a Inicio. En la ronda 2 solo avisaba.
+- **El dinero se puede revertir** (regla 9 y F-07):
+  - «Anular» va junto a cada pago, en «Movimientos y anular un pago», y pide confirmar en una ventana cuyo foco
+    empieza en «Conservar pago»;
+  - el pago anulado queda tachado en los movimientos y vuelve a sumar en «Resta»;
+  - al cancelar, lo pagado queda como saldo a favor o se anota la devolución, con la forma del último pago ya puesta;
+  - un pedido cancelado se reabre desde «Más acciones» (⋮), con confirmación; si había devolución, queda anulada.
+- **Entregar con saldo** es posible, pero el pedido sigue en «Por cobrar» en Inicio y en la Agenda, y su botón dice
+  «Cobrar $X».
+- **Un precio escrito a mano se queda** aunque cambie la receta o la temporada, y lo dice: «Lo escribiste a mano y no
+  cambia con la receta», con «Usar +160 %» para volver al automático. Con descuento hay un solo precio final.
+- **Inicio responde «¿qué sigue?»** en las tres. En v1.17 abría con los dos mosaicos de inicio y el catálogo. Ahora:
+  - «Cotizar desde cero» es el único botón lleno, fijo abajo;
+  - «Por presupuesto» es un enlace junto al título;
+  - la próxima entrega, lo que hay por cobrar y lo que espera respuesta van al frente.
+
+### Lo que se tomó de la investigación
+
+| Fuente | Qué se aprendió | Dónde se usa |
+|---|---|---|
+| Jobber, Square Invoices, Shopify | Depósito al aprobar, calendario de pagos, «pagado» y «falta» a la vista | Anticipo ya puesto al 50 %, «Faltará» en el pie, recibo de pagos |
+| Jobber Home, Housecall Pro, screensdesign | El inicio de una app de trabajo responde qué sigue hoy y cuánto falta cobrar | Inicio de las tres |
+| Hund, Dowell y Müller: lista contra cuadrícula | La lista se recorre mejor para leer y comparar; la cuadrícula sirve para reconocer imágenes | Agenda en lista en las tres; ramos en lista (A y B) y en cuadrícula (C), para comparar |
+| NN/g, hojas inferiores | Una hoja sirve para una tarea corta; no se apilan hojas | «¿Para quién es?» es una hoja; Apartar, una pantalla |
+| Apple HIG Dark Mode, Radix, Flexoki | En oscuro, la elevación va por tono y se evitan las áreas grandes brillantes | Noche sin sombras en las tres, también en el aviso y la tarjeta de A |
+| M3 Expressive | Las formas y los contenedores expresivos ayudan a encontrar la acción principal | La forma de C |
+| NumberFlow | Cifras que ruedan con el formato de moneda, apagadas con Reducir movimiento | «Ganas» y el anticipo |
+| Fontsource (Newsreader, Source Serif 4, Instrument Sans, Fraunces) | Qué letras libres traen cifras tabulares | Revisado con fontTools: Caslon, Jakarta, Public Sans y Manrope sí las traen; Instrument Serif no, por eso va solo en títulos |
+
+### Mínimos de 08, medidos
+
+Se midieron en Edge sin ventana, con los guiones de la carpeta privada.
+
+| Mínimo | A | B | C |
+|---|---|---|---|
+| **Contraste:** texto 4.5, bordes y marcas 3. Se midieron fondos, tintes del degradado, contenedores, campo, texto de ejemplo en los campos, barra, selección, apagado, navegación, aviso, interruptor encendido y apagado (pista y perilla) y peligro | Pasa. Mínimos: 4.98 texto y 3.53 marca en Día; 6.63 y 3.53 en Noche | Pasa. 4.80 y 3.25 en Día; 6.32 y 3.56 en Noche | Pasa. 4.71 y 3.52 en Día; 7.12 y 3.53 en Noche. Los controles de C ya llevan borde |
+| **Objetivo táctil de 48** en las 9 pantallas, las 5 hojas y el menú, a 360 y 1280, al 100 y al 200 % (129 vistas) | Pasa | Pasa: cada día de la tira mide 52 × 72 | Pasa |
+| **Margen de 20** | Pasa | Pasa: la tira empieza en el margen y se desliza hacia la derecha | Pasa |
+| **Texto al 200 %:** nada se corta ni desborda a 360 | Pasa. Los pies fijos pasan a estáticos | Pasa. Las filas de pedido bajan a tres líneas | Pasa |
+| **Radios:** hoja 24, tarjeta 16, control 4 | Pasa | Controles 8 y lleno 10: excepción | Hoja 28, tarjeta 20, control 12 y lleno en píldora: excepción |
+| **Anchos de P-42:** riel desde 1024 y columna de 720 | Riel desde 1024. La cotización usa dos columnas hasta 1040: es la deriva de la ronda 2 | Igual | Igual |
+| **Noche sin sombras** | Pasa: tono y filete | Pasa | Pasa |
+
+La tabla de los 413 pares está en [`contraste-r3.md`](contraste-r3.md).
+
+### Toques
+
+Los contó el recorrido automático: cada toque, selección o campo suma 1, y un campo escrito se cuenta aparte.
+
+| Caso | Hoy (v1.17) | Ronda 2 | Ronda 3 (A, B y C) |
+|---|---|---|---|
+| Cotizar hasta apartar, usual: existente, en tienda, sin anticipo | 15 y 2 | 13 y 1 | **12 y 1**: en Apartar son 3 toques (el día, «Sin anticipo» y «Apartar sin anticipo»), y la cotización guardada se reabre con 1 desde «Mis cotizaciones» |
+| El mismo, con el anticipo del 50 % en efectivo | — | — | **11 y 1**: el anticipo ya va puesto |
+| Del pedido apartado a entregado, efectivo | 6 | 4 | **4** |
+
+Reabrir una cotización cuesta 1 toque en las tres, porque «Mis cotizaciones» muestra cada una en Inicio. En el caso largo, Apartar baja de 7 toques y
+1 campo a 5 y 1: día, hora, «A domicilio», la dirección, la forma de pago y «Apartar».
+
+### Las cuatro preguntas, por dirección
+
+| Pregunta | A · Libreta | B · Mostrador | C · Escaparate |
+|---|---|---|---|
+| ¿Huecos muertos o acciones lejos de lo que mueven? | No. Cada acción va junto a su sección; «Anular» va junto a su pago | No. El total y sus dos botones quedan juntos y siempre a la vista | No. En teléfono, la tarjeta compacta deja la receta a 400 px de 800; antes quedaba a 671 |
+| ¿Algún patrón fuera de su alcance? | La fila que abre la hoja de la tarjeta (`[Local]`, igual que en la ronda 2) | Los contenedores rompen la regla 2; justificado si es `[Global]` | El hilo es un patrón nuevo en Inicio, Pedido y Agenda; justificado si es `[Global]` |
+| ¿Algún símbolo dice dos cosas? | No. El ocre dice elegido o falta; el verde, hecho | No. «Por cobrar hoy» ya no es un segundo lleno, y el día elegido lleva anillo | No. El hilo usa rombos y el estado, el círculo por cuartos de P-53. «Ahora» lleva su palabra |
+| ¿Se siente de la misma familia? | Sí: es la familia de v1.17 | Es una familia nueva; Clientes y Precios tendrían que seguirla | Es una familia nueva; Clientes y Precios tendrían que seguirla |
+
+### Crítica independiente
+
+Dos revisiones en contexto limpio, de las dos mitades, código y diseño, con las cuatro preguntas y los mínimos de 08.
+
+**Primera crítica.** 0 Blocker, 21 Major, 32 Minor y 4 Question. Recomendó A, con B segunda y sin C. Los Major y cómo
+se resolvieron:
+
+| Major | Qué fallaba | Cómo quedó |
+|---|---|---|
+| G1 | Con descuento había dos «precio final» distintos | Un solo precio: el campo, la tarjeta y el anticipo usan el mismo |
+| G2 | El precio escrito a mano se perdía con − / + o con temporada | Se queda, lo dice y ofrece volver al automático |
+| G3 | Volver de Apartar borraba lo elegido | Se conserva |
+| G4 | Apartar aceptaba fecha pasada, domicilio sin dirección, anticipo mayor que el total y precio $0 | No aparta; el error va junto al campo |
+| G5 | Un pago solo se revertía con el Deshacer de 6.5 s | «Anular» con confirmación en los movimientos; devolución anotada al cancelar; reabrir el pedido |
+| G6 | A 360, el anticipo y la forma de pago quedaban bajo el pie | El botón dice cuánto y cómo: «Apartar con $566.48 en efectivo» |
+| G7 y G8 | El estado del pedido no pasaba entre pantallas y la Agenda usaba el precio del catálogo | Un solo registro de pedidos que leen Inicio, la Agenda y el pedido, con el precio cotizado |
+| G9 | «Mis cotizaciones» no llevaba a ningún lado | Sección en Inicio que guarda y reabre |
+| G10 | Sin estados vacíos | Cada sección dice cuando no hay nada |
+| G11 | En escritorio, Inicio y la Agenda empezaban pegados arriba | 32 px de aire |
+| G12 | El texto de ejemplo de las búsquedas no llegaba a 4.5 | Usa `--dim`: 6.24 o más |
+| B1 | El dinero se partía entre «Ganancia» y el total anclado | «Ganas» y el anticipo viven solo en el total. El precio final se ve en su campo y en el total: es la idea de B |
+| B2 | «Por cobrar hoy» y el día elegido eran dos llenos | Contenedor con filete y anillo |
+| B3 | La tira de la semana quedaba a 4 px de la orilla | Empieza en el margen de 20 y se desliza |
+| B4 y C5 | Sin fila de excepción | Borradores abajo; entran a 11 solo si se elige esa dirección |
+| C1 | La tarjeta dejaba la receta a 671 px | Tarjeta compacta: receta a 400 px |
+| C2 | El hilo iba antes de la entrega y los pagos | Va después |
+| C3 | El punto del hilo y el glifo de estado eran dos círculos | Rombos en el hilo |
+| C4 | Controles sin borde (1.06 a 1.18) y perilla de Noche en 2.91 | Bordes de 3.52 o más; perilla en 4.40 |
+
+Los Minor baratos también se corrigieron:
+- el foco tras Deshacer;
+- las flechas en los grupos de opciones;
+- una sola región que anuncia;
+- los nombres escritos como texto;
+- «Pierdes» en rojo cuando el precio queda bajo el costo;
+- «Editar entrega» con «Guardar»;
+- sin sombras en Noche.
+
+**Segunda revisión.** Verificó los 21 Major: 17 cerrados, G5 y B1 parciales, y B4 y C5 abiertos. Halló 2 Major nuevos:
+
+- **N1.** Un pedido entregado con saldo desaparecía de «Por cobrar». Ahora sigue en Inicio y en la Agenda, con
+  «Resta», y su botón es «Cobrar $X».
+- **N2.** La devolución siempre se anotaba en efectivo y no se podía revertir. Ahora pregunta «Cómo lo devolviste»,
+  con la forma del pago ya puesta, y el pedido se puede reabrir, lo que anula la devolución. Con esto se cierra G5.
+
+También corrigió N3: ver un ramo sin cambiarlo ya no deja borrador. Y N4: la flecha deja el foco en su grupo. Y N6: en
+B, el ocre va en la palabra «Por cobrar», no en la cifra. Y N8: un error en línea se anuncia una vez, no en cada tecla.
+
+**Quedan, como Minor:**
+- En B y C, el color del botón lleno se repite en el interruptor encendido, en el aviso de B Día y en el rombo «Ahora» de C.
+- La tarjeta de la clienta mide 16 px fijos, porque es la imagen que ella recibe.
+- A 360, el bloque del anticipo queda junto al pie, pero el botón ya dice el importe y la forma de pago.
+
+### Excepciones que pediría cada dirección
+
+Entran a [11](../../11-galeria.md) solo si se elige esa dirección.
+
+| Dirección | Regla o patrón | Alcance | Razón | Evidencia |
+|---|---|---|---|---|
+| B · Mostrador | Regla 2: contenedores blancos sobre arena en lugar de filetes; dinero en Public Sans; radios 8 (control) y 10 (lleno); la etiqueta del lleno en sans | `[Global]` | Un mostrador de venta: cada pieza en su contenedor y el total siempre a la vista mientras se edita | Capturas 01 a 12, 14, 17 y 20 |
+| C · Escaparate | Una sola familia (Manrope) con el dinero en sans; radios 12, 20 y 28 y el lleno en píldora; contenedores en rosa y salvia; la pestaña activa como píldora; el hilo como patrón de Inicio, Pedido y Agenda | `[Global]` | Lo que ve la clienta va al frente y el tiempo se lee como un hilo | Capturas 01 a 12, 15, 18 y 21 |
+
+A no pide excepciones nuevas. Sigue la deriva de la ronda 2: los tokens de v1.17 y Plus Jakarta en lugar de Libre
+Franklin.
+
+### Recomendación
+
+**A · Libreta**, como base para toda la app.
+- Es de la misma familia que v1.17, Clientes y Precios. No pide excepciones nuevas a 08, y Clientes y Precios no
+  tendrían que cambiar de forma.
+- La receta y el dinero se leen como una nota de venta: dos ejes por fila, el precio final a la derecha y «Resta» con
+  doble filete. Es lo que piden los videos de referencia.
+- La crítica la pone primero, y sus hallazgos propios (A1 a A5) fueron todos Minor. La verificación no halló Major
+  propios de A.
+- Lo que ganan B y C se puede traer a A sin cambiar de familia:
+  - el total anclado de B, como `[Local]` de Cotización, si se quiere ver «Ganas» mientras se edita la receta;
+  - la historia del pedido de C, plegada debajo de los pagos.
+
+B es una buena segunda opción si se prefiere el mostrador: es la más rápida de leer en teléfono, pero cambia la
+familia de toda la app. C es la más expresiva, pero pide la mayor excepción y su color no siempre dice algo.
+
+### Preguntas para Ignacio
+
+- **¿Qué dirección eliges?** También vale tomar una base y traer una pieza de otra; por ejemplo, el total anclado
+  de B.
+- **Día y Noche dentro de la app.** Apple pide no ofrecer un ajuste de apariencia propio de la app: debe seguir al
+  sistema. MACA decidió tener el interruptor Día/Noche en [#136](https://github.com/IgnacioBarEsp/maca-cotizador/issues/136).
+  ¿Se queda, o se agrega «Como el teléfono»?
+- **El anticipo ya puesto en 50 %.** ¿Es lo que más pasa en el taller, o debe empezar en «Sin anticipo»?
+- **Fecha y hora:** hoy son un día y una hora acordada. ¿Hace falta una franja, como «de 2 a 4»?
+- **Precio a mano con descuento.** Si escribes $700 con un descuento de $100 y luego quitas el descuento, el precio
+  sube a $800: el descuento se aplica sobre lo que escribiste. ¿O el precio escrito debe quedarse fijo?
+- **«Seguimiento con folio» y «Llegó por Instagram»** van arriba en el pedido. ¿Se quedan ahí o bajan a un pliegue?
+- **Noche por tonos.** Las tres direcciones separan los contenedores con tono y filete, sin sombra; 08 pide solo
+  filete. ¿Se acepta el tono como `[Global]`?
+- **Radios.** 08 pide hoja 24, tarjeta 16 y control 4. ¿Son un mínimo o la forma de la casa? B y C dependen de esa
+  respuesta.
+
+### Qué sigue
+
+1. Ignacio elige la dirección, o la mezcla, en el prototipo.
+2. Esa elección entra en [11](../../11-galeria.md) como fila P-NN, y la tira y los toques en [10](../../10-flujos.md)
+   (F-01, F-02, F-05, F-06 y F-08).
+3. Se abre el change SDD de #596. Sus superficies son `ui` y `backend-api`:
+   - `booking117` cambia `matchesAgreed117`;
+   - `answer117` se queda sin la respuesta explícita;
+   - «Falta apartar» cuenta mal.
+4. Se programa pantalla por pantalla, con revisión adversaria de código y diseño.
 
 ## Ronda 2 (19 de diciembre)
 
