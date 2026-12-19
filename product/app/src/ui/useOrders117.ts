@@ -19,6 +19,8 @@ export type PendingPayment117 = DeferredPaymentIntent117 & {
   /** Read from the order's payment, never from localStorage; null when that payment is not on screen. */
   amountCents: number | null;
   effectiveDate: string;
+  /** The loaded order the notice belongs to, so «Anular ahora» works even when it is not in the visible rows. */
+  item: AgendaItem117 | null;
 };
 
 type Snap117 = { rows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
@@ -521,6 +523,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
 
   const visible = isCurrent && snap.scope === scopeKey;
   const ready = visible && snap.ready;
+  const staleIntents: Array<Pick<DeferredPaymentIntent117, "orderId" | "paymentId" | "kind">> = [];
   const pending: PendingPayment117[] = isCurrent && pendingStored.scope === deferredScope
     ? pendingStored.intents.flatMap((intent) => {
         const row = snap.rows.find((entry) => entry.order.id === intent.orderId)
@@ -529,7 +532,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
           ?? null;
         // A saved void or correction whose payment is already closed is stale: drop it without a notice (#550).
         if (row && row.payments.some((entry) => entry.reverses === intent.paymentId || entry.replaces === intent.paymentId)) {
-          removeDeferredPaymentIntent117(deferredScope, { orderId: intent.orderId, paymentId: intent.paymentId, kind: intent.kind });
+          staleIntents.push({ orderId: intent.orderId, paymentId: intent.paymentId, kind: intent.kind });
           return [];
         }
         const payment = row?.payments.find((entry) => entry.id === intent.paymentId) ?? null;
@@ -539,9 +542,19 @@ export function useOrders117(props: OrdersProps117): Hook117 {
           buyer: rawBuyer || "Cliente",
           amountCents: payment ? payment.amountCents : null,
           effectiveDate: payment?.effectiveDate ?? "",
+          item: row,
         }];
       })
     : [];
+  // Dropping a stale intention is a side effect: it runs after render, never during it (#550 v11).
+  const staleKey = staleIntents.map((entry) => `${entry.orderId}:${entry.paymentId}:${entry.kind}`).join("|");
+  useEffect(() => {
+    if (staleKey === "") return;
+    for (const entry of staleKey.split("|")) {
+      const [orderId = "", paymentId = "", kind = ""] = entry.split(":");
+      removeDeferredPaymentIntent117(deferredScope, { orderId, paymentId, kind: kind as DeferredPaymentIntent117["kind"] });
+    }
+  }, [staleKey, deferredScope]);
   return {
     rows: ready ? snap.rows : EMPTY117,
     selected: ready ? snap.selected : null,

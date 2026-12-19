@@ -23,12 +23,13 @@ export function PendingPayment117({ notice, now, disabled, onApply, onDiscard }:
       <p>{notice.buyer} · Folio {notice.folio}</p>
       {payment !== '' ? <p data-testid="orders-pending-payment">{payment}</p> : null}
       <div className="msg warn">{message}</div>
+      {notice.amountCents === null ? <p data-testid="orders-pending-missing">Abre el pedido desde la agenda para revisarlo.</p> : null}
       <div className="row">
         <button
           type="button"
           className="btn"
           data-testid="orders-pending-apply"
-          disabled={disabled}
+          disabled={disabled || notice.amountCents === null}
           onClick={() => { void onApply(notice); }}
         >
           {notice.kind === 'void' ? 'Anular ahora' : 'Corregir ahora'}

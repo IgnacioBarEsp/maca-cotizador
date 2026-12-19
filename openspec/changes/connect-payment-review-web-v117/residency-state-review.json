@@ -3,7 +3,7 @@
   "change": "connect-payment-review-web-v117",
   "issue": 550,
   "reviewedOn": "2026-12-18",
-  "evidenceRef": "openspec/changes/connect-payment-review-web-v117/design.md",
+  "evidenceRef": "docs/residencia/evidence/E-550-revisar-pagos-web.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",

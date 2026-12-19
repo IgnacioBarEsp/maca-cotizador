@@ -21,7 +21,7 @@ export function Orders117(props: OrdersProps117) {
     if (h.busy) return;
     const item = h.selected?.order.id === intent.orderId
       ? h.selected
-      : h.rows.find((entry) => entry.order.id === intent.orderId) ?? null;
+      : h.rows.find((entry) => entry.order.id === intent.orderId) ?? intent.item ?? null;
     const payment = item?.payments.find((entry) => entry.id === intent.paymentId) ?? null;
     if (!item || !payment) return;
     setPendingConfirm({ intent, item, payment });

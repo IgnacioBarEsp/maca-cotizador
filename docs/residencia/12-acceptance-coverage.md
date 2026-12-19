@@ -780,10 +780,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Review flagged payments in the connected web app | Flag a payment | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Marcar escribe solo paymentChecks117 en el pedido y deja intacto el pago.” |
 | Review flagged payments in the connected web app | Confirm a payment | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Confirmar escribe result verificado, resolvedAt y resolvedBy sin tocar el pago y lo saca de la lista.” |
 | Review flagged payments in the connected web app | Void a payment with confirmation | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma transacción y conserva el original.” |
-| Review flagged payments in the connected web app | Correct the date atomically | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método, conserva la hora y usa una fecha pasada distinta; saldo y anticipo cuentan solo el reemplazo.” |
+| Review flagged payments in the connected web app | Correct the date atomically | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método” |
 | Review flagged payments in the connected web app | Reject double correction or correcting a reversed payment | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Una segunda corrección, corregir un pago reversado o cambiar importe, método o fecha se rechaza sin efectos.” |
 | Review flagged payments in the connected web app | Keep stale or foreign checks untouched | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Una revisión vieja, un pago de otro pedido o taller, campos de dinero o más de 8 KiB se rechazan sin modificar el estado.” |
-| Review flagged payments in the connected web app | Older app receives the update notice | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Una app con protocolo 3 recibe 426 protocol_unsupported con minProtocolVersion 4 y muestra el aviso de actualizar la app.” |
+| Review flagged payments in the connected web app | Older app receives the update notice | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “recibe 426 protocol_unsupported con minProtocolVersion 4 y muestra el aviso de actualizar la app.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

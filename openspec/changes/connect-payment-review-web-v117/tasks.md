@@ -14,5 +14,5 @@
 - [x] 3.1 Probar marcar, confirmar, anular con confirmación, corregir fecha atómica, doble corrección, pago ya reversado, importe distinto, saldo y anticipo.
 - [x] 3.2 Rechazar cambios de otra revisión, taller o pago ajeno sin modificar el estado.
 - [x] 3.3 Verificar que la app vieja recibe 426 y que no hay cobro doble ni campos de dinero o `void`/`issue` en pagos.
-- [ ] 4.1 Completar la evidencia de documentación, harness-tooling, ui, data-migration-sync y backend-api.
-- [ ] 4.2 Resolver la revisión adversarial de código y diseño antes de archivar.
+- [x] 4.1 Completar la evidencia de documentación, harness-tooling, ui, data-migration-sync y backend-api.
+- [x] 4.2 Resolver la revisión adversarial de código y diseño antes de archivar.
