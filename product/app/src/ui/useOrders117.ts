@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from "../order/orderTypes117";
 import { readAgenda117 } from "../order/agenda117";
-import { applyOrder117 } from "../order/actions117";
+import { applyOrder117, preservedRedemptionNotice } from "../order/actions117";
 import { money117 } from "../quote/publicCard117";
 import { NO_PEDIDOS_PERMISSION117 } from "../shell/writeLive117";
 
@@ -39,6 +39,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   scopeRef.current = scopeKey;
   const selectedIdRef = useRef<string | null>(props.initialId ?? null);
   const pendingActionRef = useRef<OrderAction117 | null>(null);
+  const pendingNoticeRef = useRef("");
   const syncRef = useRef(false);
   const snapRef = useRef<Snap117>({ rows: EMPTY117, selected: null, scope: scopeKey, ready: false });
   const [snap, setSnap] = useState<Snap117>(snapRef.current);
@@ -65,7 +66,9 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       const pending = pendingActionRef.current;
       if (pending !== null) {
         pendingActionRef.current = null;
-        setNotice(notice117(pending, keepId ?? selected?.order.id ?? "", selected, rows));
+        const extra = pendingNoticeRef.current;
+        pendingNoticeRef.current = "";
+        setNotice(notice117(pending, keepId ?? selected?.order.id ?? "", selected, rows) || extra);
       }
       if (busyRef.current === token) {
         busyRef.current = 0;
@@ -186,6 +189,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const orderId = shown.order.id;
     selectedIdRef.current = orderId;
     pendingActionRef.current = null;
+    pendingNoticeRef.current = "";
     syncRef.current = false;
     setNotice("");
     setError("");
@@ -196,6 +200,18 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     try {
       const updated = await applyOrder117(p, shown, action);
       if (!aliveRef.current) return false;
+      let kept = "";
+      if (action.kind === "cancel" && (updated.order.fields.gift === true || updated.order.id.startsWith("cf-"))) {
+        const store = p.port.deps.store;
+        if (store && typeof store.listRecords === "function") {
+          try {
+            kept = preservedRedemptionNotice(await store.listRecords(), updated.order.id) ?? "";
+          } catch {
+            kept = "";
+          }
+        }
+      }
+      pendingNoticeRef.current = kept;
       const now = liveRef.current;
       if (scopeRef.current !== scope) {
         pendingActionRef.current = null;

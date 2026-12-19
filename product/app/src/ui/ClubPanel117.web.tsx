@@ -105,6 +105,7 @@ export function ClubPanel117({ club, state, status, busy, writable, reward, undo
           <div className="item" key={row.id}><span className="grow">{row.folio}<small>{row.note}</small></span></div>
         ))}
       </details>
+      {club.notice ? <p className="notice warn" role="status">{club.notice}</p> : null}
       {status ? <p role="status">{status}</p> : null}
       <dialog ref={undoRef} className="clientDialog" aria-label="¿Deshacer el canje?">
         <h2>¿Deshacer el canje?</h2>

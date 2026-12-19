@@ -242,6 +242,12 @@ describe('ClubPanel117: el jardín en la ficha web', () => {
     expect(() => byTestId('club-undo')).toThrow('sin club-undo');
   });
 
+  it('muestra el aviso único cuando un canje anterior no se pudo pasar (M2)', async () => {
+    const notice = 'Un canje anterior de esta tarjeta no se pudo pasar. Revisa los sellos.';
+    await mount(createElement(ClubPanel117, { ...base, club: { ...clubOf(3), notice } }));
+    expect(text()).toContain(notice);
+  });
+
   it('los estilos replican las medidas de v1.17 y la vuelta mide 48', () => {
     expect(clubStyle117).toContain('.blooms{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}');
     expect(clubStyle117).toContain('.tag.gold{background:#fbf1dc;color:#81561a}');

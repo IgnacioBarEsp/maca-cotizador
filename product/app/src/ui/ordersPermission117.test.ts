@@ -23,7 +23,7 @@ function item(): AgendaItem117 {
   };
 }
 
-function markup(canOrders: boolean): string {
+function markup(canOrders: boolean, spy = item()): string {
   const props = {
     port: { deps: { author: 'uid-ficticio' }, current: () => true },
     ctx: {},
@@ -34,10 +34,22 @@ function markup(canOrders: boolean): string {
     home: () => {},
   } as unknown as OrdersProps117;
   const h = {
-    rows: [item()], selected: item(), open() {}, back() {}, refresh() {}, busy: false, error: '', notice: '',
+    rows: [spy], selected: spy, open() {}, back() {}, refresh() {}, busy: false, error: '', notice: '',
     run: async () => false,
   } as unknown as ReturnType<typeof import('./useOrders117').useOrders117>;
-  return renderToStaticMarkup(createElement(OrderDetail117, { props, h, item: item() }));
+  return renderToStaticMarkup(createElement(OrderDetail117, { props, h, item: spy }));
+}
+
+function giftItem(): AgendaItem117 {
+  const base = item();
+  return {
+    ...base,
+    order: {
+      ...base.order, id: 'cf-c1-1-r1', description: 'Arreglo sorpresa · Club Florece',
+      itemsCents: 0, shippingCents: 0, totalCents: 0, modality: 'recoleccion',
+      fields: { gift: true, receiverName: null, receiverRelation: null } as unknown as OrderRecord['fields'],
+    },
+  };
 }
 
 describe('OrderDetail117: botones según permisos', () => {
@@ -56,5 +68,13 @@ describe('OrderDetail117: botones según permisos', () => {
     expect(html).toContain('Anotar pago');
     expect(html).toContain('Cancelar pedido');
     expect(html).toContain('Empezar a preparar');
+  });
+
+  it('un regalo del Club muestra modalidad y envío en solo lectura (m-b)', () => {
+    const html = markup(true, giftItem());
+    expect(html).toContain('data-testid="gift-delivery-readonly"');
+    expect(html).toContain('Modalidad: <b>Recoge en tienda</b>');
+    expect(html).toContain('Envío: <b>$0</b>');
+    expect(html).not.toContain('<select');
   });
 });

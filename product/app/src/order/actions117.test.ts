@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const readAgenda = vi.hoisted(() => vi.fn());
 vi.mock('./agenda117', () => ({ readAgenda117: readAgenda }));
 
-import { applyOrder117 } from './actions117';
+import { applyOrder117, KEPT_REDEMPTION_NOTICE117, preservedRedemptionNotice } from './actions117';
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
 import type { OrderRecord } from './repository';
 
@@ -32,6 +32,25 @@ function item(paid: number, balance: number): AgendaItem117 {
     turn: '1', stage: 'Confirmado', photoKey: null, blocked: false,
   };
 }
+
+describe('preservedRedemptionNotice (m-a)', () => {
+  const redemption = (id: string, card: number, giftOrderId: string, undoneAt: string | null = null) => ({
+    entity: 'redemption', id, deleted: false, fields: { clientId: 'c1', cardNumber: card, giftOrderId, undoneAt },
+  });
+
+  it('avisa cuando el canje se conserva porque ya hay una tarjeta nueva', () => {
+    const records = [redemption('cf-c1-1', 1, 'cf-c1-1-r1'), redemption('cf-c1-2', 2, 'cf-c1-2-r1')];
+    expect(preservedRedemptionNotice(records, 'cf-c1-1-r1')).toBe(KEPT_REDEMPTION_NOTICE117);
+    expect(KEPT_REDEMPTION_NOTICE117).toBe('El canje se conserva porque ya hay una tarjeta nueva.');
+  });
+
+  it('no avisa si la tarjeta cancelada era la última o si su canje ya se deshizo', () => {
+    expect(preservedRedemptionNotice([redemption('cf-c1-1', 1, 'cf-c1-1-r1')], 'cf-c1-1-r1')).toBeNull();
+    const records = [redemption('cf-c1-1', 1, 'cf-c1-1-r1', now), redemption('cf-c1-2', 2, 'cf-c1-2-r1')];
+    expect(preservedRedemptionNotice(records, 'cf-c1-1-r1')).toBeNull();
+    expect(preservedRedemptionNotice(records, 'otro-pedido')).toBeNull();
+  });
+});
 
 describe('applyOrder117 después de encolar', () => {
   beforeEach(() => {

@@ -101,13 +101,14 @@ describe('readClientGroup', () => {
 });
 
 describe('the server validates the stamps with its own data', () => {
-  it('accepts a full garden spread over merged cards, with the titular card', async () => {
+  it('accepts a full garden spread over merged cards from either card and normalizes the absorbed titular (M1)', async () => {
     await put('client', 'club-a', { name: 'Clienta ficticia A' });
     await put('client', 'club-b', { name: 'Clienta ficticia B' });
     await merge('club-b', 'club-a');
     await paidOrders(8, ['club-a', 'club-b']);
     expect(await check('club-b', redemption('club-a'))).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
-    expect(await check('club-b', redemption('club-b'))).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
+    expect(await check('club-b', redemption('club-b'))).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
+    expect(await check('club-b', redemption('otra'))).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
   });
 
   it('never counts an order twice: an order edited many times is one stamp', async () => {

@@ -66,3 +66,17 @@ Migración de D1 que solo agrega la entidad `redemption`; ningún registro exist
 ## Decisiones resueltas
 
 El orquestador resolvió el 18 de diciembre las tres preguntas de la propuesta: el texto dice «en el taller» (regla 6), la web dice «sellos» (regla 1) y los días de alta demanda y los días sin envío bloquean la fecha del regalo como `giftDate()` de v1.17, con el servidor repitiendo la regla (regla 5). No quedan preguntas abiertas.
+
+## Vuelta 3 (re-revisión v2, 18 de diciembre de 2026)
+
+### 8. El grupo de fichas unidas llega también a la app (M1)
+
+El Worker acepta cualquier id del grupo como titular del canje y normaliza el titular, el canje y el pedido de regalo al id canónico del grupo (el menor) antes de validar, de modo que una operación armada desde la ficha absorbida se guarda con los ids del titular. La app arma `clientIds` con `resolveClubClientIds`: lee los enlaces `mergedInto` de fichas sincronizadas si existen y, como `accept_merge` borra la ficha absorbida y los alias viven solo en el servidor, pide `GET /api/v1/club/group?clientId=…` (transporte `clubClientIds` del engine) y cachea el último grupo conocido para usarlo sin red. `loadClub117`, `useClubFlorece`, `redeemClub117` y `undoClub117` usan ese grupo.
+
+### 9. La meta vieja se sube como canje histórico (M2)
+
+Cada canje activo de `clubFloreceRedemptions` sube una sola vez con `historical: true` y su pedido de regalo a $0 ya entregado (`state: entregado`, `deliveredAt = redeemedAt`, conserva `pickup117` si existe) en la misma escritura. El Worker acepta el histórico sin validar `fuera_de_fechas` ni el día u hora de recolección, pero sigue validando titular, grupo, sellos, `id_in_use` y la forma del regalo; `historical` se guarda en la entidad `redemption` y en `toRedemption`. Un canje histórico nunca aparece en «Por recoger» ni en la agenda futura, y cancelar o borrar su regalo se rechaza con `regalo_historico` para no devolver sellos. Si el servidor rechaza la subida de una meta vieja, la app borra `clubFloreceRedemptions`, deja de contar esos sellos y muestra una sola vez «Un canje anterior de esta tarjeta no se pudo pasar. Revisa los sellos.».
+
+### 10. Cancelar el regalo de una tarjeta anterior y campos del regalo (m-a, m-b)
+
+Cancelar el regalo de una tarjeta anterior cuando ya hay otra activa ya no devuelve `no_es_la_ultima`: el regalo se cancela, el canje y la tarjeta nueva se conservan, y la app avisa «El canje se conserva porque ya hay una tarjeta nueva.» (`combineRedemptions` da prioridad a la entidad `redemption` sobre un pedido cancelado para no deshacer el conteo). En el servidor un pedido de regalo no puede cambiar de modalidad (`recoleccion`) ni de `shippingCents` (`0`); la fecha de recolección sí se puede mover. En Pedidos la modalidad y el envío de un regalo se muestran en solo lectura.

@@ -81,6 +81,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const locked = busy || paused || stale;
   const why = stale ? REREAD : paused ? 'Los pedidos están en pausa' : undefined;
   const shipping = order.modality === 'envio';
+  const gift = order.fields.gift === true || order.id.startsWith('cf-');
   const text = (key: string) => (typeof order.fields[key] === 'string' ? String(order.fields[key]).trim() : '');
   const when = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
   const recipient = text('recipientName');
@@ -195,6 +196,11 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {problem ? <Notice tone="terracota" text={problem} /> : null}
 
         <Section title={shipping ? 'A domicilio' : 'Recoge en tienda'}>
+          {gift ? (
+            <View>
+              <Text style={[t.meta, { color: c.meta }]}>Modalidad: Recoge en tienda · Envío: $0</Text>
+            </View>
+          ) : null}
           {address ? (
             <View>
               <Text selectable style={[t.body, { color: c.ink }]}>{address}</Text>

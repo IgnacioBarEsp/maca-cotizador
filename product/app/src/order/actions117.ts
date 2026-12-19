@@ -8,6 +8,21 @@ import { localDate } from '../../../shared/src/domain/quote';
 type Row = AgendaItem117;
 type Deps = Parameters<typeof savePayment>[0];
 const CHANGED = 'El pedido cambió. Vuelve a intentarlo.';
+export const KEPT_REDEMPTION_NOTICE117 = 'El canje se conserva porque ya hay una tarjeta nueva.';
+
+/** m-a: cancelling the gift of an earlier card keeps its redemption when a later card is active. */
+export function preservedRedemptionNotice(
+  records: readonly { entity: string; id: string; deleted: boolean; fields: Record<string, unknown> }[],
+  giftOrderId: string,
+): string | null {
+  const redemptions = records.filter((record) => record.entity === 'redemption' && !record.deleted);
+  const linked = redemptions.find((record) => record.fields.giftOrderId === giftOrderId);
+  if (!linked || linked.fields.undoneAt != null) return null;
+  const card = Number(linked.fields.cardNumber);
+  const active = redemptions.filter((record) => record.id !== linked.id && record.fields.undoneAt == null
+    && record.fields.clientId === linked.fields.clientId);
+  return active.some((record) => Number(record.fields.cardNumber) > card) ? KEPT_REDEMPTION_NOTICE117 : null;
+}
 
 function sameIds(a: Row, b: Row): boolean {
   if (a.payments.length !== b.payments.length) return false;

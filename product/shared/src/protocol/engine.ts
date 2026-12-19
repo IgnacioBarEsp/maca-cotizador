@@ -74,6 +74,8 @@ export interface TransportResponse<T> {
 export interface Transport {
   push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
   pull(cursor: number, epoch: string, pricingReceipts?: readonly string[]): Promise<TransportResponse<PullResponse>>;
+  /** #566 M1(b): the group of merged client cards the server resolved for one client id. */
+  clubClientIds?(clientId: string): Promise<TransportResponse<{ clientIds: string[] }>>;
 }
 
 export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -223,6 +225,21 @@ export class SyncEngine {
 
   async ordersEnabled(): Promise<boolean> {
     return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
+  }
+
+  /** #566 M1(b): the client group from the transport when it offers one; null offline or on an older transport. */
+  async clubClientIds(clientId: string): Promise<readonly string[] | null> {
+    const call = this.transport.clubClientIds;
+    if (typeof call !== 'function') return null;
+    try {
+      const response = await call.call(this.transport, clientId);
+      if (response.status !== 200 || response.body === null || typeof response.body !== 'object') return null;
+      const ids = (response.body as { clientIds?: unknown }).clientIds;
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) return null;
+      return ids.length > 0 ? ids as string[] : null;
+    } catch {
+      return null;
+    }
   }
 
   private async requireOrders(entity: EntityName): Promise<void> {

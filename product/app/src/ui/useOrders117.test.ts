@@ -8,10 +8,11 @@ import { useOrders117 } from './useOrders117';
 const mocked = vi.hoisted(() => ({
   read: vi.fn(),
   apply: vi.fn(),
+  preserved: vi.fn(),
 }));
 
 vi.mock('../order/agenda117', () => ({ readAgenda117: mocked.read }));
-vi.mock('../order/actions117', () => ({ applyOrder117: mocked.apply }));
+vi.mock('../order/actions117', () => ({ applyOrder117: mocked.apply, preservedRedemptionNotice: mocked.preserved }));
 
 const now = '2026-01-31T12:00:00.000Z';
 
@@ -145,6 +146,37 @@ describe('useOrders117: pago después de encolar', () => {
     await act(async () => { second = await hook.run(action); });
     expect(second).toBe(false);
     expect(mocked.apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('al cancelar el regalo de una tarjeta anterior avisa que el canje se conserva (m-a)', async () => {
+    const shown = item(0, 1000);
+    const updated = { ...shown, order: { ...shown.order, fields: { gift: true } as unknown as OrderRecord['fields'] }, reloading: false };
+    const listRecords = vi.fn(async () => []);
+    const props = {
+      port: { deps: { now: () => now, store: { listRecords } }, current: () => true },
+      ctx: { data: { workshop: 'taller-ficticio', sessionKey: 'scope-1' } },
+      photos: {},
+      current: () => true,
+      mutate: async () => null,
+      canWrite: () => true,
+      home: () => {},
+      initialId: 'o1',
+      recorder: 'Ana Ficticia',
+      receivers: ['Ana Ficticia'],
+    } as unknown as OrdersProps117;
+    mocked.read.mockResolvedValue([updated]);
+    mocked.apply.mockResolvedValue(updated);
+    mocked.preserved.mockReturnValue('El canje se conserva porque ya hay una tarjeta nueva.');
+
+    await screen.mount(() => createElement(Probe, { props }));
+    await settle();
+    const action: OrderAction117 = { kind: 'cancel', note: 'Ya se entregó el nuevo', outcome: 'ninguno' };
+    await act(async () => { await hook.run(action); });
+    await settle();
+    await screen.redraw();
+
+    expect(mocked.preserved).toHaveBeenCalledWith([], 'o1');
+    expect(hook.notice).toBe('El canje se conserva porque ya hay una tarjeta nueva.');
   });
 
   it('si el permiso se retira a mitad, avisa de permiso y conserva las filas de la agenda', async () => {

@@ -28,6 +28,14 @@
 - `product/shared`: `npx tsc --noEmit` PASS; `npx vitest run` PASS con 47 archivos y 671 pruebas, entre ellas `test/club-redemption117.test.ts` (21).
 - Revisión independiente del PR #586 (0 Blocker, 4 Major, 9 Minor): los cuatro Major y los nueve Minor corregidos con pruebas; `EXPLAIN QUERY PLAN` local (SQLite 3.50) confirma que las lecturas del grupo usan los índices parciales de 0008. Diferencias anotadas en `descartadas.md` (#566).
 
+## Vuelta 3 (re-revisión v2, 18 de diciembre de 2026)
+
+- **M1 (fichas unidas):** el Worker acepta cualquier id del grupo como titular y normaliza el canje, el titular y el pedido de regalo al id canónico antes de validar (`normalizeOrderRedemptionOp` + `normalizeRedemption117`); la app resuelve el grupo con `resolveClubClientIds` (enlaces `mergedInto` si existen o `GET /api/v1/club/group` vía `engine.clubClientIds`, con caché para sin red) y lo usa al leer, canjear y deshacer. Prueba de punta a punta desde la ficha absorbida en `club117.test.ts` y prueba del Worker con la op normalizada en `club-sync.test.ts`.
+- **M2 (meta vieja):** los canjes activos de `clubFloreceRedemptions` suben una vez como históricos (`historical: true`) con su regalo a $0 ya entregado (`state: entregado`, `deliveredAt = redeemedAt`, conserva `pickup117`). El Worker acepta el histórico sin exigir fechas del Club ni día de recolección, pero valida titular, grupo, sellos e `id_in_use`; el histórico no aparece en «Por recoger» ni en la agenda futura y cancelar o borrar su regalo se rechaza con `regalo_historico` para no devolver sellos. Si el servidor rechaza la subida, la app borra la meta local y muestra una sola vez «Un canje anterior de esta tarjeta no se pudo pasar. Revisa los sellos.».
+- **m-a (regalo de tarjeta anterior):** cancelar el regalo de una tarjeta anterior conserva su canje y la tarjeta nueva; la app muestra «El canje se conserva porque ya hay una tarjeta nueva.» y la entidad manda sobre el pedido cancelado al contar.
+- **m-b (campos del regalo):** el Worker rechaza cambiar `modality` o `shippingCents` de un regalo (`immutable_field:modality`, `immutable_field:shippingCents`) y permite mover la fecha de recolección; Pedidos muestra modalidad y envío en solo lectura.
+- **Pruebas de la vuelta:** app `npx tsc --noEmit` PASS y `npx vitest run` PASS (214 archivos, 2673 pruebas); `src/flows` PASS (11); shared `npx tsc --noEmit` PASS y `npx vitest run` PASS (47 archivos, 673 pruebas); server `npx tsc --noEmit` PASS y `npx vitest run` PASS (37 archivos, 406 pruebas).
+
 ## Pendiente
 
 - Tarea 3.1: verificación manual en navegadores con datos ficticios.

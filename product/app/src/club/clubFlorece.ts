@@ -6,16 +6,18 @@ import {
   CLUB_FLORECE_CARD_SIZE, clubCard, flowerVerdict, giftOrderIdFor, isGiftOrderId, planRedemption,
   planUndoRedemption, type ClubOrder, type ClubPayment, type ClubRedemption, type ClubWindow, type GiftState,
 } from '../../../shared/src/domain/club-florece';
-import { firstGiftDay, giftCalendar117 } from '../../../shared/src/domain/club-gift-day117';
 import { CLUB_FLORECE_WINDOW } from '../../../shared/src/domain/club-redemption117';
 import { localDate } from '../../../shared/src/domain/quote';
-import { SETTING_ID } from '../../../shared/src/domain/seed';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 
 /** Legacy device meta with the redemptions made before the sync entity existed (#566, task 3.3.1). */
 export const CLUB_META = 'clubFloreceRedemptions';
+/** One-time notice after a legacy redemption the server refused could not be uploaded (#566 M2). */
+export const CLUB_META_NOTICE = 'clubFloreceMetaNotice';
+export const CLUB_META_NOTICE_TEXT = 'Un canje anterior de esta tarjeta no se pudo pasar. Revisa los sellos.';
+const CLUB_GROUP_META = 'clubFloreceGroup:';
 
 /**
  * The club dates of #199: purchases count from March and the club closes on 31 December 2026. Ajustes will keep them
@@ -49,7 +51,8 @@ function isRedemption(value: unknown): value is ClubRedemption {
   return typeof r === 'object' && r !== null && typeof r.id === 'string' && typeof r.clientId === 'string'
     && Number.isSafeInteger(r.cardNumber) && r.cardNumber >= 1 && Number.isSafeInteger(r.attempt) && r.attempt >= 1
     && typeof r.giftOrderId === 'string' && typeof r.redeemedAt === 'string' && typeof r.redeemedBy === 'string'
-    && (r.undoneAt === null || typeof r.undoneAt === 'string');
+    && (r.undoneAt === null || typeof r.undoneAt === 'string')
+    && (r.historical === undefined || typeof r.historical === 'boolean');
 }
 
 /** The redemptions kept in meta; anything unreadable is dropped instead of breaking the profile. */
@@ -128,6 +131,53 @@ export function redemptionFields117(redemption: ClubRedemption, createdBy: strin
     redeemedAt: redemption.redeemedAt,
     redeemedBy: redemption.redeemedBy,
     undoneAt: redemption.undoneAt,
+    ...(redemption.historical === true ? { historical: true } : {}),
+  };
+}
+
+/** #566 M2: the gift of a legacy redemption, already delivered in hand when it was uploaded as historical. */
+export function historicalGiftOrderFields117(input: {
+  clientId: string;
+  redeemedAt: string;
+  now: string;
+  by: string;
+  pickup?: GiftPickup;
+}): Fields {
+  const today = localDate(new Date(input.now));
+  const pickup = input.pickup;
+  const day = pickup?.date && /^\d{4}-\d{2}-\d{2}$/.test(pickup.date) && pickup.date <= today
+    ? pickup.date
+    : localDate(new Date(input.redeemedAt));
+  const time = pickup?.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(pickup.time) ? pickup.time : undefined;
+  const card = pickup?.card?.trim().slice(0, 280);
+  const event = {
+    deliveredAt: input.redeemedAt,
+    deliveryCapturedAt: input.redeemedAt,
+    deliveryCapturedBy: input.by,
+    receiverName: null,
+    receiverRelation: null,
+  };
+  return {
+    createdBy: input.by,
+    createdAt: input.now,
+    gift: true,
+    clientId: input.clientId,
+    description: 'Arreglo sorpresa · Club Florece',
+    lines: JSON.stringify([{ type: 'ajuste', label: 'Arreglo sorpresa · Club Florece', amountCents: 0, applyFactor: false }]),
+    itemsCents: 0,
+    shippingCents: 0,
+    totalCents: 0,
+    modality: 'recoleccion',
+    deliveryDate: day,
+    ...(time ? { deliveryTime: time } : {}),
+    ...(card ? { cardMessage: card } : {}),
+    origin: 'propio',
+    state: 'entregado',
+    stateHistory: '[]',
+    deliveredAt: input.redeemedAt,
+    deliveryCapturedAt: input.redeemedAt,
+    deliveryCapturedBy: input.by,
+    deliveryHistory: JSON.stringify([event]),
   };
 }
 
@@ -145,31 +195,52 @@ export function giftCancelFields117(before: Fields, author: string, now: string)
   };
 }
 
+interface StoredMeta extends ClubRedemption {
+  pickup117?: GiftPickup;
+}
+
+function readLegacyPickup(value: unknown): GiftPickup | undefined {
+  const pickup = value as GiftPickup;
+  if (typeof pickup !== 'object' || pickup === null || typeof pickup.date !== 'string') return undefined;
+  if (typeof pickup.time !== 'string' || typeof pickup.card !== 'string') return undefined;
+  return pickup;
+}
+
 /**
- * Uploads once the redemptions kept in the phone's legacy meta (#199). The Worker stores a redemption only with its $0
- * gift order in the same write (#566 M1), and a redemption made before the entity existed never created one, so each
- * active one goes up with its gift for pickup on the first day available, which Pedidos shows like any other gift. An
- * undone one spent nothing and is not sent. A card the server already knows (from this phone or another) is never
- * sent again. While a write waits or was refused it is not repeated, and the meta is cleared only after the server
- * confirmed every active one.
+ * Uploads once the redemptions kept in the phone's legacy meta (#199) as HISTORICAL redemptions (#566 M2): each old
+ * redemption is from before the entity existed and almost always was already delivered in hand, so it goes up with
+ * its $0 gift already delivered (`deliveredAt = redeemedAt`) instead of creating a ghost «Por recoger». An undone one
+ * spent nothing and is not sent. A card the server already knows is never sent again. If the server refuses one of
+ * these legacy uploads, the local meta is erased so it stops counting stamps here, and a one-time notice is left for
+ * the card to show. The meta is cleared only after the server confirmed every active one.
  */
 export async function uploadClubMeta(deps: ClubEngineDeps, live: () => boolean = () => true, now: () => Date = () => new Date()): Promise<ClubRedemption[]> {
-  const legacy = readClubRedemptions(await deps.store.getMeta(CLUB_META));
+  const legacy = readClubRedemptions(await deps.store.getMeta(CLUB_META)) as StoredMeta[];
   if (legacy.length === 0) return [];
   const active = legacy.filter((redemption) => redemption.undoneAt === null).sort((a, b) => a.cardNumber - b.cardNumber);
-  const waiting = [...await deps.store.listPending(), ...await deps.store.listFailed()]
+  const failed = await deps.store.listFailed();
+  const refused = active.some((redemption) => failed.some(({ op }) =>
+    op.redemption?.id === redemption.id
+    || (op.entity === 'redemption' && op.entityId === redemption.id)
+    || (op.entity === 'order' && op.kind === 'create' && (op.entityId === redemption.giftOrderId || op.redemption?.id === redemption.id))));
+  if (refused) {
+    if (live()) await deps.store.setMeta({ [CLUB_META]: null, [CLUB_META_NOTICE]: '1' });
+    return [];
+  }
+  const waiting = [...await deps.store.listPending(), ...failed]
     .map(({ op }) => op.redemption?.id ?? (op.entity === 'redemption' ? op.entityId : null));
-  const setting = await deps.store.getRecord('setting', SETTING_ID);
   const at = now();
-  const today = localDate(at);
-  const day = firstGiftDay(today, giftCalendar117(setting && !setting.deleted ? setting.fields : {}, today));
   for (const redemption of active) {
     if (!live()) return legacy;
-    if (await deps.store.getRecord('redemption', redemption.id) || waiting.includes(redemption.id) || day === null) continue;
+    if (await deps.store.getRecord('redemption', redemption.id) || waiting.includes(redemption.id)) continue;
     const iso = at.toISOString();
     const giftOrderId = giftOrderIdFor(redemption.id, 1);
-    const upload: ClubRedemption = { ...redemption, attempt: 1, giftOrderId, redeemedBy: deps.author, undoneAt: null };
-    const gift = giftOrderFields117({ clientId: redemption.clientId, now: iso, by: deps.author, pickup: { date: day, time: GIFT_PICKUP_TIME } });
+    const upload: ClubRedemption = { ...redemption, attempt: 1, giftOrderId, redeemedBy: deps.author, undoneAt: null, historical: true };
+    const pickup = readLegacyPickup(redemption.pickup117);
+    const gift = historicalGiftOrderFields117({
+      clientId: redemption.clientId, redeemedAt: redemption.redeemedAt, now: iso, by: deps.author,
+      ...(pickup ? { pickup } : {}),
+    });
     try {
       await deps.engine.createRedemptionGift(giftOrderId, gift, { id: redemption.id, kind: 'create', fields: redemptionFields117(upload, deps.author, iso) });
     } catch {
@@ -184,9 +255,68 @@ export async function uploadClubMeta(deps: ClubEngineDeps, live: () => boolean =
   return legacy;
 }
 
+/** The one-time notice left when a legacy redemption could not be uploaded; it is consumed on first read. */
+export async function takeClubNotice(store: Pick<RecordStore, 'getMeta' | 'setMeta'>): Promise<string | null> {
+  if (await store.getMeta(CLUB_META_NOTICE) !== '1') return null;
+  await store.setMeta({ [CLUB_META_NOTICE]: null });
+  return CLUB_META_NOTICE_TEXT;
+}
+
+/**
+ * #566 M1(b): the group of merged client cards. Synced records carry no alias today (accept_merge empties and
+ * deletes the absorbed card; `mergedInto` is server-only), so a client record with `mergedInto` is read first and,
+ * when there is none, the server's Club read gives the ids; the last known group stays cached for offline use.
+ */
+export async function resolveClubClientIds(
+  deps: Pick<ClubEngineDeps, 'store' | 'engine'>,
+  clientId: string,
+  live: () => boolean = () => true,
+): Promise<string[]> {
+  const records = await deps.store.listRecords();
+  const links = new Map<string, Set<string>>();
+  const link = (a: string, b: string) => {
+    links.set(a, (links.get(a) ?? new Set()).add(b));
+    links.set(b, (links.get(b) ?? new Set()).add(a));
+  };
+  for (const record of records) {
+    if (record.entity !== 'client') continue;
+    const merged = record.fields.mergedInto;
+    if (typeof merged === 'string' && merged !== record.id) link(record.id, merged);
+  }
+  const group = new Set<string>([clientId]);
+  const queue = [clientId];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const next of links.get(current) ?? []) {
+      if (group.has(next)) continue;
+      group.add(next);
+      queue.push(next);
+    }
+  }
+  if (group.size > 1) return [...group].sort();
+  const fromServer = await deps.engine.clubClientIds?.(clientId) ?? null;
+  if (fromServer && fromServer.length > 0) {
+    const ids = [...new Set([clientId, ...fromServer])].sort();
+    if (live()) await deps.store.setMeta({ [`${CLUB_GROUP_META}${clientId}`]: JSON.stringify(ids) });
+    return ids;
+  }
+  const cached = await deps.store.getMeta(`${CLUB_GROUP_META}${clientId}`);
+  if (cached) {
+    try {
+      const parsed: unknown = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.every((id) => typeof id === 'string') && parsed.includes(clientId)) {
+        return [...new Set([clientId, ...parsed as string[]])].sort();
+      }
+    } catch {
+      // Ignore unreadable cache and keep this client alone.
+    }
+  }
+  return [clientId];
+}
+
 /**
  * The entity redemptions, uploading the legacy meta first. An active legacy redemption the server has not confirmed
- * still counts on this phone, as in #199: a cut or a refusal never gives its stamps back here.
+ * still counts on this phone until a refusal erases it with the one-time notice.
  */
 export async function loadClubRedemptions(deps: ClubEngineDeps, live: () => boolean = () => true): Promise<ClubRedemption[]> {
   const legacy = await uploadClubMeta(deps, live);
@@ -249,10 +379,22 @@ export interface ClubInput {
   today: string;
   /** Whether nothing waits to be sent: only then a missing gift order means there is none. */
   synced: boolean;
+  /** One-time notice after a legacy redemption could not be uploaded (#566 M2). */
+  notice?: string | null;
+}
+
+/**
+ * Entity redemptions are authoritative for their id: a gift order cancelled while the workshop kept the redemption
+ * (m-a, an earlier card with a newer one active) never undoes the stamp count here. Gift orders only add cards that
+ * have no entity record.
+ */
+export function combineRedemptions(stored: readonly ClubRedemption[], orders: readonly ClubOrderInput[]): ClubRedemption[] {
+  const known = new Set(stored.map((redemption) => redemption.id));
+  return [...stored, ...redemptionsFromGiftOrders(orders).filter((redemption) => !known.has(redemption.id))];
 }
 
 function allRedemptions(input: ClubInput): ClubRedemption[] {
-  return [...input.stored, ...redemptionsFromGiftOrders(input.orders)];
+  return combineRedemptions(input.stored, input.orders);
 }
 
 function giftState(giftOrderId: string, orders: readonly ClubOrderInput[], synced: boolean): GiftState {
@@ -298,7 +440,7 @@ export function clubView(input: ClubInput): ClubView {
   return {
     cardNumber: card.cardNumber, title, count, countRest, rings, rule, full, canRedeem: card.canRedeem,
     // The redemption lives in the workshop's synced entity (#566): nothing stays only on this phone.
-    notice: null,
+    notice: input.notice ?? null,
     undo, owed: card.owed, label,
   };
 }
@@ -340,7 +482,7 @@ export async function redeemClubCard(
   const window = input.window ?? CLUB_WINDOW;
   const plan = planRedemption({
     clientIds: input.clientIds, orders: clubOrders(input.orders), payments: input.payments, window, today: input.today,
-    redemptions: [...stored, ...redemptionsFromGiftOrders(input.orders)], cardNumber: input.cardNumber, now: input.now, by: input.by,
+    redemptions: combineRedemptions(stored, input.orders), cardNumber: input.cardNumber, now: input.now, by: input.by,
   });
   if (!plan.ok) return { ok: false, reason: plan.reason };
   const redemption = plan.redemption;
@@ -370,7 +512,7 @@ export async function undoClubRedemption(
   input: Omit<ClubInput, 'stored'> & { id: string; now: string },
 ): Promise<ClubWrite> {
   const stored = await loadClubRedemptions(deps);
-  const redemptions = [...stored, ...redemptionsFromGiftOrders(input.orders)];
+  const redemptions = combineRedemptions(stored, input.orders);
   const current = redemptions.find((r) => r.id === input.id && r.undoneAt === null);
   const plan = planUndoRedemption({
     clientIds: input.clientIds, redemptions, id: input.id, now: input.now, orders: clubOrders(input.orders),
@@ -399,6 +541,7 @@ export const CLUB_PROBLEMS: Record<string, string> = {
   tarjeta_equivocada: 'La tarjeta cambió; revisa la ficha.',
   fuera_de_fechas: 'El Club ya cerró.',
   regalo_entregado: 'El regalo ya se entregó; no se deshace.',
+  regalo_historico: 'Un canje anterior ya se entregó; no se deshace.',
   regalo_desconocido: 'Sincroniza antes de deshacer.',
   no_es_la_ultima: 'Solo se deshace la última tarjeta.',
   no_existe: 'Ese canje ya no está.',

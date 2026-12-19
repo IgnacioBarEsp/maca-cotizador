@@ -562,6 +562,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     redeemedAt: req(auditInstant),
     redeemedBy: req(text(SHORT_TEXT_MAX)),
     undoneAt: opt(auditInstant),
+    // #566 M2: a redemption from the old phone meta, uploaded once with its already delivered $0 gift.
+    historical: opt(bool),
   },
 };
 

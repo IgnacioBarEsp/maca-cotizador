@@ -11,7 +11,7 @@ import {
   club117, clubNote117, clubProblem117, giftDayNote117, loadClub117, redeemClub117, undoClub117,
   type ClubData117, type ClubOrder117, type GiftPickup117,
 } from './club117';
-import { CLUB_META, CLUB_WINDOW, clubView, readEntityRedemptions } from './clubFlorece';
+import { CLUB_META, CLUB_META_NOTICE_TEXT, CLUB_WINDOW, clubView, readEntityRedemptions } from './clubFlorece';
 
 /** Thursday 17 December 2026: the first pickup day is Saturday 19. */
 const TODAY = '2026-12-17';
@@ -45,9 +45,9 @@ const transport: Transport = {
   pull: async () => ({ status: 200, body: { epoch: 'e', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }),
 };
 let nextOp = 0;
-function deps(store: MemoryRecordStore) {
+function deps(store: MemoryRecordStore, use: Transport = transport) {
   let tick = 0;
-  const engine = new SyncEngine(store, transport, { deviceId: 'dev-test', deviceCode: 'L0' }, () => `op-${++nextOp}`);
+  const engine = new SyncEngine(store, use, { deviceId: 'dev-test', deviceCode: 'L0' }, () => `op-${++nextOp}`);
   return { store, engine, author: 'florista-ficticia', now: () => `2026-12-17T18:00:0${tick++}Z` };
 }
 const live = () => true;
@@ -190,6 +190,72 @@ describe('club117: redeem and undo, kept in this browser like the native card (#
     const redo = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
     expect(redo).toEqual({ ok: true });
     expect(readEntityRedemptions(await store.listRecords())[0]!.attempt).toBe(2);
+  });
+
+  it('opens the absorbed card of two merged cards with the summed stamps and redeems it through the app (M1)', async () => {
+    const KEPT = 'cliente-ficticia-1';
+    const ABSORBED = 'cliente-ficticia-2';
+    const orders = [
+      ...Array.from({ length: 4 }, (_, i) => order(`k${i}`, { clientId: KEPT })),
+      ...Array.from({ length: 4 }, (_, i) => order(`a${i}`, { clientId: ABSORBED })),
+    ];
+    let asked = '';
+    const mergedTransport: Transport = {
+      ...transport,
+      clubClientIds: async (clientId) => {
+        asked = clientId;
+        return { status: 200, body: { clientIds: [KEPT, ABSORBED] } };
+      },
+    };
+    const store = new ShopStore();
+    const d = deps(store, mergedTransport);
+    const before = await loadClub117(d, live, ABSORBED, data(orders));
+    expect(asked).toBe(ABSORBED);
+    expect(before.count).toBe(8);
+    expect(before.full).toBe(true);
+    expect(await redeemClub117(d, live, { clientId: ABSORBED, cardNumber: before.cardNumber, pickup, data: data(orders) })).toEqual({ ok: true });
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op.entityId).toBe(`cf-${KEPT}-1-r1`);
+    expect(pending[0]?.op.fields.clientId).toBe(KEPT);
+    expect(pending[0]?.op.redemption).toMatchObject({ id: `cf-${KEPT}-1`, fields: { clientId: KEPT } });
+    expect(pending[0]?.op.redemption?.fields.historical).toBeUndefined();
+    const after = await loadClub117(d, live, ABSORBED, data(orders));
+    expect(after.count).toBe(0);
+  });
+
+  it('a legacy meta redemption goes up as historical and delivered, with nothing left «Por recoger» (M2)', async () => {
+    const store = new ShopStore();
+    const legacy = { id: `cf-${CLIENT}-1`, clientId: CLIENT, cardNumber: 1, attempt: 1, giftOrderId: `cf-${CLIENT}-1-r1`, redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista-ficticia', undoneAt: null };
+    await store.setMeta({ [CLUB_META]: JSON.stringify([legacy]) });
+    const club = await loadClub117(deps(store), live, CLIENT, data(eight));
+    expect(club.count).toBe(0);
+    expect(club.gift).toBeNull();
+    expect(club.undoId).toBeNull();
+    const [pending] = await store.listPending();
+    expect(pending?.op.redemption?.fields).toMatchObject({ historical: true });
+    expect(pending?.op.fields).toMatchObject({ gift: true, state: 'entregado', deliveredAt: '2026-12-14T18:00:00Z', itemsCents: 0, shippingCents: 0, totalCents: 0 });
+  });
+
+  it('a refused legacy meta is erased and shows the notice once (M2)', async () => {
+    const store = new ShopStore();
+    const legacy = { id: `cf-${CLIENT}-1`, clientId: CLIENT, cardNumber: 1, attempt: 1, giftOrderId: `cf-${CLIENT}-1-r1`, redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista-ficticia', undoneAt: null };
+    await store.setMeta({ [CLUB_META]: JSON.stringify([legacy]) });
+    await loadClub117(deps(store), live, CLIENT, data(eight));
+    const [entry] = await store.listPending();
+    await store.applyPushResults({
+      removeOpIds: [], conflicts: [], failed: [{ localSeq: entry!.localSeq, op: entry!.op, reason: 'jardin_incompleto', record: null }],
+      records: [
+        { entity: 'order', id: `cf-${CLIENT}-1-r1`, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} },
+        { entity: 'redemption', id: `cf-${CLIENT}-1`, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} },
+      ],
+    });
+    const withNotice = await loadClub117(deps(store), live, CLIENT, data(eight));
+    expect(withNotice.notice).toBe(CLUB_META_NOTICE_TEXT);
+    expect(withNotice.count).toBe(8);
+    expect(await store.getMeta(CLUB_META)).toBeNull();
+    const later = await loadClub117(deps(store), live, CLIENT, data(eight));
+    expect(later.notice).toBeNull();
   });
 
   it('says each refusal in plain words', () => {

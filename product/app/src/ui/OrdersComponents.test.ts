@@ -542,6 +542,17 @@ describe('El pedido en el árbol renderizado', () => {
       expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*value=""/);
     });
 
+  it('un regalo del Club enseña modalidad y envío en solo lectura (m-b)', () => {
+    const gift = {
+      ...order, id: 'cf-c1-1-r1', description: 'Arreglo sorpresa · Club Florece',
+      itemsCents: 0, shippingCents: 0, totalCents: 0, modality: 'recoleccion' as const,
+      fields: { gift: true, receiverName: null, receiverRelation: null },
+    };
+    const markup = renderToStaticMarkup(createElement(OrderDetail, { api, order: gift, onBack() {}, onDeliver() {}, onReceipt() {}, recovered: false }));
+    expect(markup).toContain('Modalidad: Recoge en tienda · Envío: $0');
+    expect(markup).not.toContain('>A domicilio<');
+  });
+
   it('presenta la hora y quién recoge, y lo entregado ya no se puede cancelar', () => {
     const pickup: OrderRecord = { ...order, modality: 'recoleccion', state: 'entregado',
       deliveryTime: '17:00', fields: { pickupByOther: true, recipientName: 'Lucía Romero' } };

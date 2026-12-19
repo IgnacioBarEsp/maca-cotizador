@@ -20,8 +20,8 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { mxn117 } from '../ui/budgetPanel117';
 import {
-  CLUB_PROBLEMS, CLUB_WINDOW, clubView, loadClubRedemptions, readClubRedemptions, redeemClubCard,
-  redemptionsFromGiftOrders, undoClubRedemption, CLUB_META,
+  CLUB_PROBLEMS, CLUB_WINDOW, clubView, combineRedemptions, loadClubRedemptions, readClubRedemptions, redeemClubCard,
+  resolveClubClientIds, takeClubNotice, undoClubRedemption, CLUB_META,
   type ClubOrderInput, type ClubPaymentInput,
 } from './clubFlorece';
 
@@ -74,6 +74,8 @@ export interface Club117 {
   calendar: GiftCalendar117;
   firstDay: string | null;
   notices: HighDemandWindow[];
+  /** One-time notice after a legacy redemption could not be uploaded (#566 M2). */
+  notice: string | null;
 }
 
 export type ClubResult117 = { ok: true } | { ok: false; reason: string };
@@ -102,8 +104,9 @@ function pickupFromGift(order: ClubOrder117 | undefined): GiftPickup117 | null {
   };
 }
 
-function own(clientId: string, data: ClubData117): ClubOrder117[] {
-  return data.orders.filter((order) => order.clientId === clientId);
+function own(clientIds: readonly string[], data: ClubData117): ClubOrder117[] {
+  const group = new Set(clientIds);
+  return data.orders.filter((order) => order.clientId !== null && group.has(order.clientId));
 }
 
 /** Why one order earns a stamp or not, in the words of v1.17 (`eligibility`), over the verdict of #199. */
@@ -133,37 +136,42 @@ export function clubNote117(
 /** The club of one client as the web shows it. Pure: `loadClub117` reads the meta and the setting record. */
 export function club117(input: {
   clientId: string;
+  /** The group of merged client cards known to the engine (M1); defaults to the open card alone. */
+  clientIds?: readonly string[];
   stored: readonly ClubRedemption[];
   setting: Fields;
   data: ClubData117;
   window?: ClubWindow;
+  notice?: string | null;
 }): Club117 {
   const window = input.window ?? CLUB_WINDOW;
   const { clientId, data } = input;
+  const clientIds = [...new Set([clientId, ...(input.clientIds ?? [])])].sort();
   const orders = data.orders;
-  const view = clubView({ clientIds: [clientId], orders, payments: data.payments, stored: input.stored, window, today: data.today, synced: data.synced });
-  const redemptions = [...input.stored, ...redemptionsFromGiftOrders(orders)];
-  const card = clubCard({ clientIds: [clientId], orders: clubOrders(orders), payments: data.payments, redemptions, window, today: data.today });
+  const view = clubView({ clientIds, orders, payments: data.payments, stored: input.stored, window, today: data.today, synced: data.synced });
+  const redemptions = combineRedemptions(input.stored, orders);
+  const card = clubCard({ clientIds, orders: clubOrders(orders), payments: data.payments, redemptions, window, today: data.today });
   const count = view.rings.filter((ring) => ring !== 'vacio').length;
+  const group = new Set(clientIds);
   const active = redemptions
-    .filter((redemption) => redemption.clientId === clientId && redemption.undoneAt === null)
+    .filter((redemption) => group.has(redemption.clientId) && redemption.undoneAt === null)
     .sort((a, b) => b.cardNumber - a.cardNumber || b.attempt - a.attempt)[0] ?? null;
   const giftOrder = active ? orders.find((order) => order.id === active.giftOrderId) : undefined;
-  // Once delivered there is nothing left «Por recoger» (m5).
-  const waiting = active !== null && giftOrder?.state !== 'entregado';
+  // Once delivered —or already delivered in hand, as a historical redemption— nothing is left «Por recoger» (m5, M2).
+  const waiting = active !== null && active.historical !== true && giftOrder?.state !== 'entregado';
   const pickup = active ? (isPickup((active as Stored117).pickup117) ? (active as Stored117).pickup117 : pickupFromGift(giftOrder)) : undefined;
   const giftOrderIds = new Set(redemptions.map((redemption) => redemption.giftOrderId));
-  const counting = own(clientId, data)
+  const counting = own(clientIds, data)
     .filter((order) => card.countingOrderIds.includes(order.id))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const used = new Set(counting.slice(0, card.redeemed * CLUB_FLORECE_CARD_SIZE).map((order) => order.id));
-  const rows = own(clientId, data)
+  const rows = own(clientIds, data)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .flatMap((order) => {
       const note = clubNote117(order, data.payments, window, giftOrderIds, used.has(order.id));
       return note === null ? [] : [{ id: order.id, folio: order.folio ?? 'Pedido', note }];
     });
-  const open = own(clientId, data).find((order) => order.state !== 'cancelado' && order.state !== 'entregado'
+  const open = own(clientIds, data).find((order) => order.state !== 'cancelado' && order.state !== 'entregado'
     && order.itemsCents >= CLUB_FLORECE_MIN_ITEMS_CENTS && !giftOrderIds.has(order.id));
   const soonNote = open ? clubNote117(open, data.payments, window, giftOrderIds, false) : null;
   const calendar = giftCalendar117(input.setting, data.today);
@@ -183,6 +191,7 @@ export function club117(input: {
     calendar,
     firstDay: firstGiftDay(data.today, calendar),
     notices: highDemandNotices(calendar, from, addDays(data.today, NOTICE_DAYS)),
+    notice: input.notice ?? null,
   };
 }
 
@@ -200,10 +209,12 @@ export async function loadClub117(
   data: ClubData117,
 ): Promise<Club117> {
   if (!live()) throw new Error(STALE);
-  const [stored, setting, raw] = await Promise.all([
-    loadClubRedemptions({ store: deps.store, engine: deps.engine, author: deps.author }, live),
+  const depsClub = { store: deps.store, engine: deps.engine, author: deps.author };
+  const [stored, setting, raw, clientIds] = await Promise.all([
+    loadClubRedemptions(depsClub, live),
     settingFields(deps),
     deps.store.getMeta(CLUB_META),
+    resolveClubClientIds(depsClub, clientId, live),
   ]);
   if (!live()) throw new Error(STALE);
   const legacy = readClubRedemptions(raw) as Stored117[];
@@ -211,7 +222,8 @@ export async function loadClub117(
     const old = legacy.find((entry) => entry.id === redemption.id && isPickup(entry.pickup117));
     return old?.pickup117 ? ({ ...redemption, pickup117: old.pickup117 } as ClubRedemption) : redemption;
   });
-  return club117({ clientId, stored: merged, setting, data });
+  const notice = await takeClubNotice(deps.store);
+  return club117({ clientId, clientIds, stored: merged, setting, data, notice });
 }
 
 /** v1.17 `dateNote`, over the reasons of rule 5. `null` means the day can be chosen. */
@@ -249,11 +261,15 @@ export async function redeemClub117(
   const calendar = giftCalendar117(setting, input.data.today);
   if (!giftDayVerdict(input.pickup.date, input.data.today, calendar).ok) return { ok: false, reason: 'dia' };
   if (!TIME.test(input.pickup.time)) return { ok: false, reason: 'hora' };
-  const stored = await loadClubRedemptions({ store: deps.store, engine: deps.engine, author: deps.author }, live);
+  const depsClub = { store: deps.store, engine: deps.engine, author: deps.author };
+  const [stored, clientIds] = await Promise.all([
+    loadClubRedemptions(depsClub, live),
+    resolveClubClientIds(depsClub, input.clientId, live),
+  ]);
   if (!live()) return { ok: false, reason: 'sesion' };
   const pickup117: GiftPickup117 = { date: input.pickup.date, time: input.pickup.time, card: input.pickup.card.trim().slice(0, GIFT_CARD_MAX) };
-  const result = await redeemClubCard({ store: deps.store, engine: deps.engine, author: deps.author }, {
-    clientIds: [input.clientId], orders: input.data.orders, payments: input.data.payments, window: CLUB_WINDOW,
+  const result = await redeemClubCard(depsClub, {
+    clientIds, orders: input.data.orders, payments: input.data.payments, window: CLUB_WINDOW,
     today: input.data.today, synced: input.data.synced, cardNumber: input.cardNumber, now: deps.now(), by: deps.author, pickup: pickup117,
   });
   if (!result.ok) return { ok: false, reason: result.reason };
@@ -267,8 +283,11 @@ export async function undoClub117(
   input: { clientId: string; id: string; data: ClubData117 },
 ): Promise<ClubResult117> {
   if (!live()) return { ok: false, reason: 'sesion' };
-  const result = await undoClubRedemption({ store: deps.store, engine: deps.engine, author: deps.author }, {
-    clientIds: [input.clientId], orders: input.data.orders, payments: input.data.payments, window: CLUB_WINDOW,
+  const depsClub = { store: deps.store, engine: deps.engine, author: deps.author };
+  const clientIds = await resolveClubClientIds(depsClub, input.clientId, live);
+  if (!live()) return { ok: false, reason: 'sesion' };
+  const result = await undoClubRedemption(depsClub, {
+    clientIds, orders: input.data.orders, payments: input.data.payments, window: CLUB_WINDOW,
     today: input.data.today, synced: input.data.synced, id: input.id, now: deps.now(),
   });
   if (!result.ok) return { ok: false, reason: result.reason };
@@ -282,5 +301,6 @@ export function clubProblem117(reason: string): string {
   if (reason === 'sesion') return STALE;
   if (reason === 'jardin_incompleto') return 'Revisa el jardín. No hay ocho sellos disponibles.';
   if (reason === 'regalo_desconocido') return 'Espera a que se guarden los cambios pendientes antes de deshacer.';
+  if (reason === 'regalo_historico') return 'Un canje anterior ya se entregó; no se deshace.';
   return CLUB_PROBLEMS[reason] ?? 'No se guardó el canje. Vuelve a intentar.';
 }

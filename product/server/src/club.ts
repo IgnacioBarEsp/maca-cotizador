@@ -79,10 +79,11 @@ function toPayment(row: Row): StoredClubPayment | null {
 export function toRedemption(row: Row): StoredClubRedemption | null {
   const fields = parse(row.fields);
   if (!fields) return null;
-  const { clientId, cardNumber, attempt, giftOrderId, redeemedAt, redeemedBy, undoneAt } = fields;
+  const { clientId, cardNumber, attempt, giftOrderId, redeemedAt, redeemedBy, undoneAt, historical } = fields;
   if (!isText(clientId) || !isInteger(cardNumber) || !isInteger(attempt) || !isText(redeemedAt) || !isText(redeemedBy)) return null;
   if (typeof giftOrderId !== 'string') return null;
   if (undoneAt !== undefined && undoneAt !== null && !isText(undoneAt)) return null;
+  if (historical !== undefined && typeof historical !== 'boolean') return null;
   const redemption: ClubRedemption = {
     id: row.id,
     clientId,
@@ -92,6 +93,7 @@ export function toRedemption(row: Row): StoredClubRedemption | null {
     redeemedAt,
     redeemedBy,
     undoneAt: isText(undoneAt) ? undoneAt : null,
+    ...(historical === true ? { historical: true } : {}),
   };
   return { ...redemption, revision: row.revision };
 }

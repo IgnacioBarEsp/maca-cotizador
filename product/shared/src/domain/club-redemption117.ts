@@ -12,6 +12,7 @@
 //   adopts it with `resolveRedemptionRace`; same id and attempt means the same gift order id, so nothing is cancelled.
 
 import {
+  CLUB_FLORECE_CARD_SIZE,
   cardHolder,
   clubCard,
   deliveredGiftOrderIds,
@@ -69,6 +70,8 @@ export interface GiftOrder117 {
   totalCents: number;
   state: OrderState | string;
   deliveryDate: string;
+  /** #566 M2: a historical gift was delivered when its legacy redemption was made. */
+  deliveredAt?: string | null;
 }
 
 export type RedemptionRejection =
@@ -140,16 +143,81 @@ export function redemptionOfGift(orderId: string): string | null {
   return /^(cf-.+-\d+)-r\d+$/.exec(orderId)?.[1] ?? null;
 }
 
-/** Whether `gift` is the $0 pickup order a redemption creates (design rule 3). */
-export function isClubGift117(gift: GiftOrder117, redemption: Pick<ClubRedemption, 'giftOrderId' | 'clientId'>): boolean {
+/** Whether `gift` is the $0 pickup order a redemption creates (design rule 3), or the delivered one of a historical redemption. */
+export function isClubGift117(
+  gift: GiftOrder117,
+  redemption: Pick<ClubRedemption, 'giftOrderId' | 'clientId' | 'historical'> & { redeemedAt?: string },
+): boolean {
+  const historical = redemption.historical === true;
   return gift.id === redemption.giftOrderId
     && gift.clientId === redemption.clientId
     && gift.origin === 'propio'
     && gift.modality === 'recoleccion'
-    && gift.state === 'confirmado'
+    && gift.state === (historical ? 'entregado' : 'confirmado')
+    && (!historical || gift.deliveredAt === redemption.redeemedAt)
     && gift.itemsCents === 0
     && gift.shippingCents === 0
     && gift.totalCents === 0;
+}
+
+/**
+ * #566 M1: the group may be named by any of its client ids (the server resolves `client_alias` both ways). Before
+ * validating, the titular is normalized to the group's canonical holder (its smallest id) and the redemption and gift
+ * ids to the canonical ones. Another group's client id or an id not derived from a group member is refused.
+ */
+export function normalizeRedemption117(input: {
+  group: ClubGroup117;
+  redemption: ClubRedemption;
+}): { ok: true; redemption: ClubRedemption; sameCard: StoredClubRedemption | null }
+  | { ok: false; reason: 'bad_fields:id:titular' | 'bad_redemption' } {
+  const group = dedupeGroup(input.group);
+  const { redemption } = input;
+  if (group.clientIds.length === 0 || !isCount(redemption.cardNumber) || !isCount(redemption.attempt)) {
+    return { ok: false, reason: 'bad_redemption' };
+  }
+  const incomingClient = redemption.clientId;
+  if (typeof incomingClient !== 'string' || !group.clientIds.includes(incomingClient)) {
+    return { ok: false, reason: 'bad_fields:id:titular' };
+  }
+  const holder = cardHolder(group.clientIds);
+  const sameCard = keptOf(group).find((stored) => stored.cardNumber === redemption.cardNumber) ?? null;
+  let expectedId: string;
+  let expectedClient: string;
+  let canonicalHolderId: string;
+  try {
+    expectedId = sameCard?.id ?? redemptionId(holder, redemption.cardNumber);
+    expectedClient = sameCard?.clientId ?? holder;
+    canonicalHolderId = redemptionId(holder, redemption.cardNumber);
+  } catch {
+    return { ok: false, reason: 'bad_redemption' };
+  }
+  let incomingIdMatches = false;
+  try {
+    incomingIdMatches = redemption.id === expectedId
+      || redemption.id === canonicalHolderId
+      || redemption.id === redemptionId(incomingClient, redemption.cardNumber);
+  } catch {
+    return { ok: false, reason: 'bad_redemption' };
+  }
+  if (!incomingIdMatches) return { ok: false, reason: 'bad_fields:id:titular' };
+  const expectedAttempt = sameCard ? sameCard.attempt + 1 : 1;
+  if (redemption.attempt !== expectedAttempt) return { ok: false, reason: 'bad_redemption' };
+  let expectedGift: string;
+  let incomingGift: string;
+  try {
+    expectedGift = giftOrderIdFor(expectedId, redemption.attempt);
+    incomingGift = giftOrderIdFor(redemption.id, redemption.attempt);
+  } catch {
+    return { ok: false, reason: 'bad_redemption' };
+  }
+  if (redemption.giftOrderId !== expectedGift && redemption.giftOrderId !== incomingGift) {
+    return { ok: false, reason: 'bad_redemption' };
+  }
+  return {
+    ok: true,
+    sameCard,
+    redemption: { ...redemption, id: expectedId, clientId: expectedClient, giftOrderId: expectedGift },
+  };
 }
 
 /**
@@ -188,37 +256,40 @@ export function checkRedemptionCreate(input: {
     || !isCount(redemption.cardNumber) || !isCount(redemption.attempt)
     || typeof redemption.giftOrderId !== 'string'
     || !isInstant(redemption.redeemedAt) || redemption.redeemedBy !== input.by || redemption.undoneAt !== null
+    || (redemption.historical !== undefined && typeof redemption.historical !== 'boolean')
   ) return { ok: false, reason: 'bad_redemption' };
 
   const sameCard = keptOf(group).find((stored) => stored.cardNumber === redemption.cardNumber);
   if (sameCard && sameCard.undoneAt === null) return { ok: false, reason: 'id_in_use', existing: sameCard };
 
-  const holder = cardHolder(group.clientIds);
-  let expectedId: string;
-  let expectedGift: string;
-  try {
-    expectedId = sameCard?.id ?? redemptionId(holder, redemption.cardNumber);
-    expectedGift = giftOrderIdFor(expectedId, redemption.attempt);
-  } catch {
-    return { ok: false, reason: 'bad_redemption' };
+  const normalized = normalizeRedemption117({ group, redemption });
+  if (!normalized.ok) return { ok: false, reason: normalized.reason };
+  const storedRedemption = normalized.redemption;
+  if (normalized.sameCard && input.baseRevision !== normalized.sameCard.revision) {
+    return { ok: false, reason: 'conflicto', existing: normalized.sameCard };
   }
-  const expectedClient = sameCard?.clientId ?? holder;
-  const expectedAttempt = sameCard ? sameCard.attempt + 1 : 1;
-  if (redemption.id !== expectedId || redemption.clientId !== expectedClient) return { ok: false, reason: 'bad_fields:id:titular' };
-  if (redemption.attempt !== expectedAttempt || redemption.giftOrderId !== expectedGift) return { ok: false, reason: 'bad_redemption' };
-  if (sameCard && input.baseRevision !== sameCard.revision) return { ok: false, reason: 'conflicto', existing: sameCard };
 
   const card = groupCard117(group, input.window, input.today);
-  // The dates are checked before the card, as `planRedemption` does: outside them nothing is redeemed.
-  if (!insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
-  if (card.cardNumber !== redemption.cardNumber) return { ok: false, reason: 'tarjeta_equivocada' };
-  if (!card.canRedeem) return { ok: false, reason: 'jardin_incompleto' };
+  const historical = storedRedemption.historical === true;
+  // The dates are checked before the card, as `planRedemption` does: outside them nothing is redeemed. A historical
+  // redemption was made before the old meta was uploaded, so the club dates and the pickup day do not apply to it.
+  if (!historical && !insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
+  if (card.cardNumber !== storedRedemption.cardNumber) return { ok: false, reason: 'tarjeta_equivocada' };
+  if (historical ? card.flowersOnCard < CLUB_FLORECE_CARD_SIZE : !card.canRedeem) return { ok: false, reason: 'jardin_incompleto' };
 
-  if (gift === null || !isClubGift117(gift, redemption)) return { ok: false, reason: 'bad_gift' };
-  const pickup = giftDayVerdict(gift.deliveryDate, input.today, input.calendar);
-  if (!pickup.ok) return { ok: false, reason: 'bad_pickup_date', pickup: pickup.reason };
+  const giftViews = [
+    storedRedemption,
+    { ...storedRedemption, clientId: redemption.clientId, giftOrderId: redemption.giftOrderId },
+    { ...storedRedemption, clientId: redemption.clientId },
+    { ...storedRedemption, giftOrderId: redemption.giftOrderId },
+  ];
+  if (gift === null || !giftViews.some((view) => isClubGift117(gift, view))) return { ok: false, reason: 'bad_gift' };
+  if (!historical) {
+    const pickup = giftDayVerdict(gift.deliveryDate, input.today, input.calendar);
+    if (!pickup.ok) return { ok: false, reason: 'bad_pickup_date', pickup: pickup.reason };
+  }
 
-  return { ok: true, kind: sameCard ? 'rehacer' : 'crear', card };
+  return { ok: true, kind: normalized.sameCard ? 'rehacer' : 'crear', card };
 }
 
 export type UndoRejection =
@@ -228,6 +299,7 @@ export type UndoRejection =
   | 'ya_deshecha'
   | 'no_es_la_ultima'
   | 'regalo_entregado'
+  | 'regalo_historico'
   | 'bad_gift';
 
 /** The gift order as the server stores it, for an undo. */
@@ -256,6 +328,7 @@ export function checkRedemptionUndo(input: {
   const group = dedupeGroup(input.group);
   const stored = group.redemptions.find((record) => record.id === input.redemption.id);
   if (!stored) return { ok: false, reason: 'no_existe' };
+  if (stored.historical === true) return { ok: false, reason: 'regalo_historico', existing: stored };
   if (input.baseRevision !== stored.revision) return { ok: false, reason: 'conflicto', existing: stored };
   const incoming = input.redemption;
   const undoneAt = incoming.undoneAt;

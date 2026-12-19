@@ -36,7 +36,7 @@ import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
 import { readClubGroup, readGiftCalendar } from './club';
-import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, redemptionOfGift, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
+import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
 import { giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
 import type { ClubRedemption } from '../../shared/src/domain/club-florece';
 
@@ -187,6 +187,14 @@ async function applyOperation(
     const readable = ENTITIES.includes(op.entity) && typeof op.entityId === 'string' && ID_PATTERN.test(op.entityId);
     return { opId: op.opId, status: 'invalid', record: readable ? await readRecord(env, op.entity, op.entityId) : null, reason: problem };
   }
+  // #566 M1(a): a gift with its redemption may arrive from a merged-away card. Normalize the titular and both ids to
+  // the group's canonical holder before reading or validating, so the stored records always use the canonical ids.
+  let preloadedGroup: ClubGroup117 | undefined;
+  if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
+    const normalized = await normalizeOrderRedemptionOp(env, op);
+    op = normalized.op;
+    preloadedGroup = normalized.group;
+  }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
     if (await isApplied(env, op.opId)) {
@@ -213,7 +221,7 @@ async function applyOperation(
     } else {
       current = await readRow(env, op.entity, op.entityId);
     }
-    const plan = await planOperation(env, device, op, current, nowIso);
+    const plan = await planOperation(env, device, op, current, nowIso, preloadedGroup);
     if (!('statements' in plan)) return plan;
     let extraRelated: RemoteRecord[] = [];
     try {
@@ -273,12 +281,41 @@ async function applyOperation(
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
 }
 
+async function normalizeOrderRedemptionOp(
+  env: Env,
+  op: Operation,
+): Promise<{ op: Operation; group?: ClubGroup117 }> {
+  const redemption = op.redemption;
+  if (redemption === undefined) return { op };
+  const rawClient = String(op.fields.clientId ?? redemption.fields.clientId ?? '');
+  if (!rawClient) return { op };
+  const group = await readClubGroup(env.DB, rawClient);
+  const incoming = { id: redemption.id, ...redemption.fields } as unknown as ClubRedemption;
+  const normalized = normalizeRedemption117({ group, redemption: incoming });
+  if (!normalized.ok) return { op, group };
+  const canonical = normalized.redemption;
+  const giftId = op.entityId === incoming.giftOrderId ? canonical.giftOrderId : op.entityId;
+  const fields = { ...op.fields };
+  if (typeof fields.clientId === 'string' && group.clientIds.includes(fields.clientId)) fields.clientId = canonical.clientId;
+  const redemptionFields = { ...redemption.fields, clientId: canonical.clientId, giftOrderId: canonical.giftOrderId };
+  return {
+    op: {
+      ...op,
+      entityId: giftId,
+      fields,
+      redemption: { ...redemption, id: canonical.id, fields: redemptionFields },
+    },
+    group,
+  };
+}
+
 async function planOperation(
   env: Env,
   device: DeviceContext,
   op: Operation,
   current: RecordRow | null,
   nowIso: string,
+  preloadedGroup?: ClubGroup117,
 ): Promise<Plan | OpResult> {
   const applied = env.DB.prepare('INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)').bind(
     op.opId,
@@ -364,7 +401,7 @@ async function planOperation(
       if (op.redemption) {
         const r = op.redemption;
         const clientId = String(op.fields.clientId ?? '');
-        const group = await readClubGroup(env.DB, clientId);
+        const group = preloadedGroup ?? await readClubGroup(env.DB, clientId);
         const { today, calendar } = await readGiftCalendar(env.DB, Date.parse(nowIso));
         const incoming = { id: r.id, ...r.fields } as unknown as ClubRedemption;
         const check = checkRedemptionCreate({
@@ -620,6 +657,10 @@ async function planOperation(
       }
       let giftUndo: GiftUndo | null = null;
       if (op.entity === 'order') {
+        if (before.gift === true && before.state !== 'cancelado' && merged.state === 'cancelado') {
+          const historical = await historicalGiftRedemption(env, op.entityId);
+          if (historical) return invalid(op, 'regalo_historico', current);
+        }
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
         if (problem) return invalid(op, problem, current);
         if (before.state !== 'cancelado' && merged.state === 'cancelado') {
@@ -808,6 +849,14 @@ type GiftUndo = { statements: D1PreparedStatement[]; returning: number };
  * conditional UPDATE whose RETURNING row goes back in `related`, its guard), the reason to refuse, or null when the
  * order is not the gift of an active redemption.
  */
+async function historicalGiftRedemption(env: Env, orderId: string): Promise<boolean> {
+  const id = redemptionOfGift(orderId);
+  if (id === null) return false;
+  const row = await readRow(env, 'redemption', id);
+  if (!row || row.deleted_at) return false;
+  return parseFields(row).historical === true;
+}
+
 async function giftRedemptionUndo(
   env: Env,
   device: DeviceContext,
@@ -821,8 +870,10 @@ async function giftRedemptionUndo(
 ): Promise<GiftUndo | { reason: string } | null> {
   const id = redemptionOfGift(orderId);
   const state = String(gift.state ?? '');
-  if (id === null || gift.gift !== true || state === 'entregado' || state === 'cancelado') return null;
+  if (id === null || gift.gift !== true) return null;
   const row = await readRow(env, 'redemption', id);
+  if (row && !row.deleted_at && parseFields(row).historical === true) return { reason: 'regalo_historico' };
+  if (state === 'entregado' || state === 'cancelado') return null;
   if (!row || row.deleted_at) return null;
   const before = parseFields(row);
   if (before.giftOrderId !== orderId || before.undoneAt != null) return null;
@@ -834,7 +885,12 @@ async function giftRedemptionUndo(
     gift: { id: orderId, state, revision: giftRevision },
     cancel: { orderId, state: 'cancelado', baseRevision: giftRevision },
   });
-  if (!check.ok) return { reason: check.reason === 'conflicto' ? 'conflict' : check.reason };
+  if (!check.ok) {
+    // m-a: cancelling the gift of an earlier card while a later one is active keeps the redemption and the newer card;
+    // the gift is cancelled like a delivered one, without undoing stamps. The app says the redemption is kept.
+    if (check.reason === 'no_es_la_ultima') return null;
+    return { reason: check.reason === 'conflicto' ? 'conflict' : check.reason };
+  }
   return {
     statements: [
       log('redemption', id, 'update'),
@@ -865,7 +921,9 @@ async function prepareOrder(
   if (op.redemption) {
     if (op.fields.quoteId !== undefined && op.fields.quoteId !== null) return invalid(op, 'bad_gift', null);
     if (op.fields.gift !== true) return invalid(op, 'bad_gift', null);
-    if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
+    const historical = op.redemption?.fields.historical === true;
+    const allowedStates = historical ? ['entregado'] : ['pendiente_anticipo', 'confirmado'];
+    if (!allowedStates.includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
       return invalid(op, 'bad_state_transition', null);
     }
     const now = Date.parse(nowIso);
@@ -1204,6 +1262,11 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
+  // m-b: a Club gift is picked up at the shop for $0. Its pickup date can move, but not its modality or shipping.
+  if (before.gift === true) {
+    if (after.modality !== 'recoleccion') return 'immutable_field:modality';
+    if (after.shippingCents !== 0) return 'immutable_field:shippingCents';
+  }
   const previousHistory = historyOf(before);
   const nextHistory = historyOf(after);
   const stateChanged = before.state !== after.state;

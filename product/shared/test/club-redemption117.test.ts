@@ -7,6 +7,7 @@ import {
   checkRedemptionUndo,
   dedupeGroup,
   groupCard117,
+  normalizeRedemption117,
   type ClubGroup117,
   type GiftOrder117,
   type StoredClubPayment,
@@ -144,7 +145,7 @@ describe('checkRedemptionCreate: idempotent per card and gift order', () => {
     expect(create(after, phoneB, { by: 'uid-ficticio-b' })).toMatchObject({ ok: false, reason: 'id_in_use', existing: { id: phoneA.id } });
   });
 
-  it('finds the active card through the merged group, whatever card is open', () => {
+  it('finds the active card through the merged group, whatever card is open, and normalizes the absorbed titular (M1)', () => {
     const g: ClubGroup117 = {
       clientIds: ['cli-ficticia-02', CLIENT],
       orders: Array.from({ length: 8 }, (_, i) => order(i + 1, { clientId: i % 2 ? CLIENT : 'cli-ficticia-02' })),
@@ -152,10 +153,17 @@ describe('checkRedemptionCreate: idempotent per card and gift order', () => {
       redemptions: [],
     };
     g.payments = g.orders.map(paid);
-    expect(create(g, redemption(1, 1, 'cli-ficticia-02'))).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
+    const absorbed = redemption(1, 1, 'cli-ficticia-02');
+    expect(create(g, absorbed)).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
+    expect(normalizeRedemption117({ group: g, redemption: absorbed })).toMatchObject({
+      ok: true,
+      redemption: { id: redemptionId(CLIENT, 1), clientId: CLIENT, giftOrderId: giftOrderIdFor(redemptionId(CLIENT, 1), 1) },
+    });
     const holder = redemption(1, 1, CLIENT);
     expect(create(g, holder)).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
-    expect(create({ ...g, redemptions: [stored(holder)] }, holder)).toMatchObject({ ok: false, reason: 'id_in_use' });
+    expect(create({ ...g, redemptions: [stored(holder)] }, absorbed)).toMatchObject({
+      ok: false, reason: 'id_in_use', existing: { id: holder.id },
+    });
   });
 
   it('rejects ids, attempts and authors that do not match the plan', () => {
@@ -214,6 +222,21 @@ describe('checkRedemptionCreate: the gift and its day', () => {
     expect(create(g, r, { gift: { deliveryDate: '2027-02-10' } })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
     expect(create(g, r, { gift: { deliveryDate: '2027-02-15' } })).toMatchObject({ ok: true });
   });
+
+  it('accepts a historical redemption outside the club dates and with no pickup day, still checking stamps, titular and id_in_use (M2)', () => {
+    const historical = { ...redemption(), historical: true };
+    const delivered = { state: 'entregado', deliveredAt: historical.redeemedAt };
+    expect(create(group(8), historical, { today: '2027-01-05', gift: { ...delivered, deliveryDate: '2027-01-07' } }))
+      .toMatchObject({ ok: true, kind: 'crear' });
+    expect(create(group(7), historical, { today: '2027-01-05', gift: delivered })).toEqual({ ok: false, reason: 'jardin_incompleto' });
+    expect(create(group(8), { ...historical, clientId: 'cli-otra' }, { today: '2027-01-05', gift: delivered }))
+      .toEqual({ ok: false, reason: 'bad_fields:id:titular' });
+    expect(create(group(8, { redemptions: [stored(historical)] }), historical, { today: '2027-01-05', gift: delivered }))
+      .toMatchObject({ ok: false, reason: 'id_in_use' });
+    expect(create(group(8), historical, { today: '2027-01-05', gift: { state: 'confirmado' } })).toEqual({ ok: false, reason: 'bad_gift' });
+    expect(create(group(8), historical, { today: '2027-01-05', gift: { ...delivered, deliveredAt: '2026-12-15T00:00:00.000Z' } }))
+      .toEqual({ ok: false, reason: 'bad_gift' });
+  });
 });
 
 describe('checkRedemptionUndo', () => {
@@ -271,5 +294,12 @@ describe('checkRedemptionUndo', () => {
       .toEqual({ ok: true, cancelGiftOrderId: null });
     expect(checkRedemptionUndo({ group: g, redemption: undone, baseRevision: 1, gift: null, cancel }))
       .toMatchObject({ ok: false, reason: 'bad_gift' });
+  });
+
+  it('never undoes a historical redemption: its gift was already delivered (M2)', () => {
+    const historical = { ...first, historical: true };
+    const g = group(8, { redemptions: [stored(historical, 2)], orders: [...group(8).orders, giftOrder('entregado')] });
+    expect(checkRedemptionUndo({ group: g, redemption: undone, baseRevision: 2, gift: { id: first.giftOrderId, state: 'entregado', revision: 4 }, cancel }))
+      .toMatchObject({ ok: false, reason: 'regalo_historico' });
   });
 });

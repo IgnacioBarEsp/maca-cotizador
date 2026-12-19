@@ -3,7 +3,7 @@ import type { ClubRedemption } from '../../../shared/src/domain/club-florece';
 import { firstGiftDay, giftCalendar117 } from '../../../shared/src/domain/club-gift-day117';
 import { localDate } from '../../../shared/src/domain/quote';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
-import { CLUB_PROBLEMS, GIFT_PICKUP_TIME, clubMotive, clubView, loadClubRedemptions, redeemClubCard, undoClubRedemption, type ClubView, type ClubWrite } from '../club/clubFlorece';
+import { CLUB_PROBLEMS, GIFT_PICKUP_TIME, clubMotive, clubView, loadClubRedemptions, redeemClubCard, resolveClubClientIds, takeClubNotice, undoClubRedemption, type ClubView, type ClubWrite } from '../club/clubFlorece';
 import type { SessionApi } from '../shell/useSession';
 
 export interface ClubOfClient {
@@ -26,21 +26,29 @@ export function useClubFlorece(api: SessionApi, clientId: string): ClubOfClient 
   const engine = api.session?.engine;
   const author = api.session?.author ?? 'local';
   const [stored, setStored] = useState<ClubRedemption[] | null>(null);
+  const [clientIds, setClientIds] = useState<string[]>([clientId]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!store || !engine) { setStored([]); return; }
+    if (!store || !engine) { setStored([]); setClientIds([clientId]); return; }
     let live = true;
-    void loadClubRedemptions({ store, engine, author }, () => live)
-      .then((list) => { if (live) setStored(list); })
-      .catch(() => { if (live) setStored([]); });
+    const deps = { store, engine, author };
+    void Promise.all([loadClubRedemptions(deps, () => live), resolveClubClientIds(deps, clientId, () => live)])
+      .then(async ([list, group]) => {
+        if (!live) return;
+        setStored(list);
+        setClientIds(group);
+        setNotice(await takeClubNotice(store));
+      })
+      .catch(() => { if (live) { setStored([]); setClientIds([clientId]); } });
     return () => { live = false; };
-  }, [store, engine, author, api.pending]);
+  }, [store, engine, author, clientId, api.pending]);
   const orders = api.orderData?.orders ?? [];
   const payments = api.orderData?.payments ?? [];
   if (!api.ordersEnabled || !store || !engine || stored === null) return null;
-  const base = { clientIds: [clientId], orders, payments, today: localDate(new Date()), synced: api.pending === 0 };
-  const view = clubView({ ...base, stored });
+  const base = { clientIds, orders, payments, today: localDate(new Date()), synced: api.pending === 0 };
+  const view = clubView({ ...base, stored, notice });
   async function write(action: () => Promise<ClubWrite>) {
     if (busy) return;
     setBusy(true);
