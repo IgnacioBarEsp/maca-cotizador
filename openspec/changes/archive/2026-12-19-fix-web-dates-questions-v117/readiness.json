@@ -1,0 +1,272 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 572,
+  "change": "fix-web-dates-questions-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Índice de residencia, spec product-experience y evidencia E-572.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Enlaces de evidencia, PR y recorridos verificados.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · E-572 a un salto del README de residencia.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Textos neutros en evidencia y especificación.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Sin secretos ni datos reales en el diff; solo pruebas sintéticas.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · project-os opsx-check en el gate local.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Gate local de archivo del constructor.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · project-os sync sin deriva tras el archivo.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Matriz de capacidades sin cambios.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Doctor del constructor en el gate local.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Segunda corrida del sync sin cambios.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Pruebas de pantalla de Dates117 y recorrido web 572-web-2 en Edge y WebKit.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Pregunta con role status y aria-live polite, botones con nombre y texto al 200 % en WebKit.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Capturas del recorrido 572-web-2 contra P-112 de v1.17.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y texto al 200 %.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Sin migración: el registro del calendario no cambia de forma.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Sin migración: revertir la PR no deja datos huérfanos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Responder escribe solo el campo o la fila en conflicto; nunca el JSON completo sobre cambios ajenos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-dates-questions-v117/tasks.md · Escritura vieja sin base, fila cambiada o quitada en el otro teléfono y relectura fallida tras encolar.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "#572 con DoR en PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "App web: preguntas entre teléfonos en Fechas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "El texto dice qué quitó el otro teléfono y qué hace cada botón.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Tope de 20 preguntas y de 30 fechas propias, anotados en la evidencia.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Preguntas viejas descartadas al pasar de 20.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Relectura fallida tras encolar: el cambio queda guardado sin duplicar.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "P-112 contra Fechas del HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Pregunta anunciada una vez como estado cortés; foco en sus botones.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Lista llena, tope de 30, pregunta caducada y relectura fallida.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Delegación de Ignacio (D-051). Solo datos sintéticos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Sin migración ni borrado; el respaldo de producción no cambia.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Sin datos nuevos ni retención nueva.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Revisiones independientes de código y diseño en cuatro vueltas; la última, 0 Blocker y 0 Major.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio en la pantalla web de Fechas, sus textos y el motor compartido. Los ajustes guardados siguen siendo válidos y se leen igual.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+    "justification": "Revertir la PR; el cambio es solo de la app y el registro del calendario no cambia."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

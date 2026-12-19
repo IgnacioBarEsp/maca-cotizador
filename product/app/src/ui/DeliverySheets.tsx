@@ -10,6 +10,7 @@ import {
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { localDate } from '../../../shared/src/domain/quote';
 import { answerDeliveryQuestion, saveDeliveryOps, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { floristError } from '../shell/floristError';
 import { formatShopClockTime } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -38,6 +39,9 @@ export function useDeliveryWrites(api: SessionApi) {
     api.setMessage('');
     try {
       return (await api.change(async (deps) => { await work(deps); return true; })) === true;
+    } catch (error) {
+      api.setMessage(floristError(error));
+      return false;
     } finally {
       writing.current = false;
       setBusy(false);

@@ -454,6 +454,28 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     await unmount();
   });
 
+  it('un rechazo con texto para la florista sale de change() con su mensaje, no como null', async () => {
+    const { DeliveryRefusedError } = await import('../../../shared/src/protocol/delivery-sync');
+    const { probe, act, until, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista');
+      let caught: unknown;
+      await act(async () => {
+        try {
+          await probe.api!.change(async () => {
+            throw new DeliveryRefusedError('Tienes 30 fechas propias; quita una para recuperar esta.');
+          });
+        } catch (error) {
+          caught = error;
+        }
+      });
+      expect(caught).toBeInstanceOf(DeliveryRefusedError);
+      expect((caught as Error).message).toBe('Tienes 30 fechas propias; quita una para recuperar esta.');
+    } finally {
+      await unmount();
+    }
+  });
+
   it('una lectura anterior que termina tarde no borra de la vista un pedido recién llegado', async () => {
     const { probe, server, reads, act, until, poll, unmount } = await mount();
     server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
