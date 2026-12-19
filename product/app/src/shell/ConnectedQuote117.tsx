@@ -15,7 +15,7 @@ import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
-import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
+import { NO_PEDIDOS_PERMISSION117, canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
@@ -44,6 +44,8 @@ import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
+import { TrackSettings117, openTrackerWindow117 } from '../ui/TrackSettings117.web';
+import { NO_CATALOGO_PERMISSION117, bouquetPhoto117, loadTrackSetting117, saveOrderTrack117, saveTrackNew117 } from '../order/track117';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
@@ -105,6 +107,7 @@ type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
   initialId?: string;
+  followOpen?: boolean;
 };
 
 type ClientsState117 = {
@@ -131,7 +134,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'workshopSettings' }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -413,13 +416,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setListOnOpen(false);
   };
 
-  const openAgenda = (id?: string): void => {
+  const openAgenda = (id?: string, followOpen?: boolean): void => {
     setEditing(false);
     setPreset(null);
     setClients(null);
     setTools(null);
     setListOnOpen(false);
-    setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id });
+    setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id, ...(followOpen ? { followOpen: true } : {}) });
   };
 
   const openClients = (): void => {
@@ -431,7 +434,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'workshopSettings'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -540,6 +543,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     canWrite: canWritePermission,
     home,
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
+    ...(agenda.followOpen === true ? { followOpen: true } : {}),
     snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed]),
     recorder,
     receivers,
@@ -592,6 +596,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
                 else if (target === 'preferences') openTools('preferences');
+                else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
                 else if (target === 'quotes') {
@@ -661,6 +666,31 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               quote={model => { setStartRecipe(model); home(); }}
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
+            />
+          ) : tools.page === 'workshopSettings' ? (
+            <TrackSettings117
+              key={`${workshop}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}`}
+              canEditSetting={canWritePermission('catalogo')}
+              canEditOrders={canWritePermission('pedidos')}
+              orders={api.orderData?.orders ?? []}
+              now={() => new Date()}
+              load={() => {
+                const guard = writeGuard();
+                return loadTrackSetting117(port.deps, () => writeLive117(guard, null));
+              }}
+              saveNew={async (base, on) => {
+                const saved = await mutateOrders('catalogo', async (deps, live) => await saveTrackNew117(deps, live, base, on));
+                if (saved === null) throw new Error(canWritePermission('catalogo') ? 'No se pudo guardar. Intenta de nuevo.' : NO_CATALOGO_PERMISSION117);
+                return saved;
+              }}
+              saveOrder={async (order, next) => {
+                const ok = await mutateOrders('pedidos', async (deps, live) => await saveOrderTrack117(deps, live, order, next));
+                if (ok !== true) throw new Error(canWritePermission('pedidos') ? 'No se pudo guardar. Intenta de nuevo.' : NO_PEDIDOS_PERMISSION117);
+              }}
+              photoFor={order => bouquetPhoto117(port.deps, order.fields)}
+              openOrder={id => openAgenda(id, true)}
+              openTracker={openTrackerWindow117}
+              back={() => openTools('more')}
             />
           ) : tools.page === 'preferences' ? (
             <Preferences117

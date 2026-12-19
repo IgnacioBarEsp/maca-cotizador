@@ -3,6 +3,7 @@ import { OrderDetail117 } from './OrderDetail117.web';
 import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
+import { trackStyle117 } from './trackStyle117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { useOrders117 } from './useOrders117';
 
@@ -13,7 +14,7 @@ export function Orders117(props: OrdersProps117) {
 
   return (
     <div className="answer117 book117 orders117" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117}</style>
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117}</style>
       <div className="wrap">
         {h.error !== '' ? (
           <div className="panel">

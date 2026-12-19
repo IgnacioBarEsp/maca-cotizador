@@ -9,6 +9,7 @@ import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
 import { addClientReadGap, clientReadGaps } from '../quote/unreadableClients';
 import { isRejectedOrder, paymentFields, readPayments, type PaymentInput } from './payments';
+import { bouquetPhoto117, newTrack117 } from './track117';
 
 export interface OrderRecord {
   id: string;
@@ -187,6 +188,11 @@ export async function convertOrder(deps: CatalogDeps, id: string, source: OrderS
     state: advanceReason || input.payment ? 'confirmado' : 'pendiente_anticipo', stateHistory: '[]',
     ruleOverrides: advanceReason ? JSON.stringify([{ rule: 'anticipo', reason: advanceReason, at, by: deps.author }]) : null,
   };
+  // #560: con «Activar en pedidos nuevos», el pedido nace con seguimiento; el código lo pone el Worker.
+  const setting = await deps.store.getRecord('setting', SETTING_ID);
+  const trackOn = setting !== null && !setting.deleted && setting.fields.trackNew117 === true;
+  const track117 = newTrack117(trackOn, trackOn ? await bouquetPhoto117(deps, fields) : null);
+  if (track117 !== undefined) fields.track117 = track117;
   const initial = input.payment ? { id: deps.newId(), fields: paymentFields(input.payment, id, deps.author, at) } : undefined;
   const op = await deps.engine.createOrder(id, fields, counter, initial);
   return readOrder({ entity: 'order', id, fields: op.fields, deleted: false, seq: 0, revision: 0, lastOpId: null, updatedBy: null })!;

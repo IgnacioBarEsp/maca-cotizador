@@ -9,6 +9,8 @@ Este change no edita archivos calientes: `sync.ts`, `registry.ts`, `ConnectedQuo
 
 Los números de línea son de main c1291c28 y aproximados. Orden: P1 y P2 juntos (sin P1 el diccionario rechaza los campos nuevos y sin P2 nadie genera el código), luego P3, y P5 en el despliegue. Mientras no se apliquen, nada cambia: ningún dispositivo puede guardar `track117` y la ruta no está montada.
 
+Estado (#560, rama `codex/seguimiento-web-v117-560`): P1 y P2 aplicados, con sus pruebas en `product/shared/test/order-dictionary.test.ts` y `product/server/test/tracking-sync.test.ts`. P3, P4 y P5 siguen pendientes.
+
 ## P1 · `product/shared/src/domain/dictionary.ts` (tarea 2.1)
 
 Línea ~14, con los imports de dominio:
