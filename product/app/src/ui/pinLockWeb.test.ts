@@ -284,3 +284,54 @@ describe('diálogos modales de PIN (#548)', () => {
     expect(root.getAttribute('tabindex')).toBeNull();
   });
 });
+
+describe('restoreShellFocus117 con diálogos abiertos', () => {
+  const node = (focusLog: unknown[]) => {
+    const el: Record<string, unknown> = {
+      isConnected: true,
+      getClientRects: () => [{}],
+      getAttribute: () => null,
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    el.focus = () => { focusLog.push(el); };
+    return el;
+  };
+
+  it('devuelve el foco aunque un diálogo del taller siga abierto al desbloquear', () => {
+    const log: unknown[] = [];
+    const saved = node(log);
+    const workshopDialog = {};
+    const shell = {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      contains: (other: unknown) => other === saved || other === workshopDialog,
+      querySelector: () => null,
+      ownerDocument: { querySelectorAll: () => [workshopDialog] },
+    };
+    const frames: Array<() => void> = [];
+    restoreShellFocus117(shell, saved, (callback) => { frames.push(callback); });
+    expect(log).toEqual([saved]);
+  });
+
+  it('espera al diálogo del PIN y, si no se cierra, devuelve el foco al agotar la espera', () => {
+    const log: unknown[] = [];
+    const saved = node(log);
+    const pinDialog = {};
+    const shell = {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      contains: (other: unknown) => other === saved,
+      querySelector: () => null,
+      ownerDocument: { querySelectorAll: () => [pinDialog] },
+    };
+    const frames: Array<() => void> = [];
+    restoreShellFocus117(shell, saved, (callback) => { frames.push(callback); });
+    expect(log).toEqual([]);
+    for (let i = 0; i < 60 && frames.length > 0; i += 1) frames.shift()?.();
+    expect(log.length).toBeGreaterThan(0);
+    expect(log[0]).toBe(saved);
+  });
+});

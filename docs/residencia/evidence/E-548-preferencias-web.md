@@ -41,11 +41,11 @@ F-21. Referencias del HTML `preferences`, `pin`, `pinDialog` y `pinScreen`. Pref
 - abre Más › Preferencias;
 - enciende Noche y comprueba que el título y el texto fino contrastan al menos 4,5:1 con su fondo;
 - enciende texto grande y reducir movimiento;
-- crea un PIN de prueba y adelanta 15 minutos con `page.clock`; el bloqueo aparece y deja el taller inerte;
+- crea un PIN de prueba, adelanta 10 minutos, pulsa una tecla y adelanta 14 más sin bloqueo (la actividad reinicia la cuenta), y al minuto 15 sin actividad bloquea con `page.clock`; el bloqueo aparece y deja el taller inerte;
 - a los 14 minutos no bloquea y a los 15 sí; comprueba que Escape y Atrás (close watcher) no lo cierran y que el foco sigue dentro del diálogo con el shell inerte;
 - rechaza un PIN equivocado y acepta el correcto; el foco vuelve al interruptor del PIN y se mantiene tras 2 frames;
 - recarga y vuelve a pedir el PIN; al desbloquear, el foco no queda en body y está dentro de la pantalla activa;
-- recorre la apariencia y cada interruptor con Tab, con foco visible, y comprueba que Espacio y Enter conmutan un interruptor;
+- recorre la apariencia y cada interruptor con Tab, con foco visible, y comprueba que Espacio conmuta un interruptor (el interruptor nativo no usa Enter);
 - al final quita el PIN y restaura el reloj falso sin retroceder.
 
 | Navegador | Resultado |

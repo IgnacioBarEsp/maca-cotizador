@@ -839,9 +839,14 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         document.activeElement?.getAttribute('data-testid') ?? null
       ));
       assert.equal(focusBeforeLock, 'prefs-pin', 'el foco debe quedar en el interruptor de PIN');
+      // La actividad reinicia la cuenta: 10 min, una tecla y 14 min más no bloquean.
+      await page.clock.fastForward(10 * 60 * 1000);
+      await nextPaint(page);
+      assert.equal(await dt('pin-lock').count(), 0, 'bloqueó a los 10 minutos');
+      await page.keyboard.press('Shift');
       await page.clock.fastForward(14 * 60 * 1000);
       await nextPaint(page);
-      assert.equal(await dt('pin-lock').count(), 0, 'bloqueó antes de los 15 minutos');
+      assert.equal(await dt('pin-lock').count(), 0, 'bloqueó antes de los 15 minutos desde la última actividad');
       await page.clock.fastForward(1 * 60 * 1000);
       await waitPinLock();
       await capture(page, captureDir, `${target.key}-prefs-pin-lock`);

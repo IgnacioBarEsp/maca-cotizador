@@ -329,6 +329,7 @@ type FocusNodeLike = {
   querySelectorAll?(selector: string): unknown;
   ownerDocument?: {
     querySelector?(selector: string): unknown;
+    querySelectorAll?(selector: string): ArrayLike<unknown>;
     defaultView?: { getComputedStyle?(node: unknown): { display?: string; visibility?: string; opacity?: string } } | null;
   } | null;
 };
@@ -505,9 +506,13 @@ export function focusShellTitle117(shell: ShellNodeLike | null): void {
 
 function modalDialogOpen117(shell: ShellNodeLike): boolean {
   try {
-    const doc = shell.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
-    if (!doc || typeof doc.querySelector !== 'function') return false;
-    return doc.querySelector('dialog[open]') !== null;
+    const doc: { querySelectorAll?(selector: string): ArrayLike<unknown> } | null =
+      shell.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+    if (!doc || typeof doc.querySelectorAll !== 'function') return false;
+    // Solo cuentan los diálogos fuera del taller (el del PIN). Un diálogo del taller abierto al bloquear
+    // (recibo, extras, clienta…) sigue abierto al desbloquear y no debe frenar la devolución del foco.
+    const open = Array.from(doc.querySelectorAll('dialog[open]'));
+    return open.some((dialog) => !(typeof shell.contains === 'function' && shell.contains(dialog)));
   } catch {
     return false;
   }
@@ -542,10 +547,13 @@ export function restoreShellFocus117(
         waitFrames -= 1;
         try {
           scheduleFocus(attempt);
+          return;
         } catch {
-          // Sin frame disponible queda pendiente para el siguiente intento.
+          // Sin frame disponible: devuelve el foco ya.
         }
       }
+      // Espera agotada: el foco vuelve igual para no quedar en body.
+      run();
       return;
     }
     run();
