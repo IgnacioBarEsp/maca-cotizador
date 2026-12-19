@@ -240,7 +240,7 @@ describe('rulesStore117', () => {
     expect(saved?.fields.depositPercent).toBe(70);
   });
 
-  it('etiquetas repetidas guardadas se rechazan al guardar', async () => {
+  it('las etiquetas repetidas guardadas no bloquean otros campos; crear o renombrar a repetido se rechaza', async () => {
     const d = makeDeps();
     const shifts = parseJson<Record<string, unknown>[]>(SEED_SETTINGS.shifts);
     shifts.push({ ...shifts[0], id: 'dup', weekdays: [6] });
@@ -249,11 +249,16 @@ describe('rulesStore117', () => {
     const form = { ...formFromRules117(loaded.values), advance: '60' };
     expect(loaded.values.turns.map((row) => row.label)).toEqual(['Turno 1', 'Turno 1 (lunes)', 'Turno 2', 'Turno 1']);
     const validation = validateRules117(loaded.values, form, { today: '2026-12-18' });
-    expect(validation.valid).toBe(false);
-    expect(validation.errors.turns).toBe('Ya existe un turno con ese nombre.');
+    expect(validation).toEqual({ valid: true, errors: {} });
 
-    await expect(saveRules117(d, allow, loaded.values, form, 1)).rejects.toThrow('Ya existe un turno con ese nombre.');
+    const added = { ...form, turns: [...form.turns, { id: 'nuevo', label: 'Turno 1' }] };
+    await expect(saveRules117(d, allow, loaded.values, added, 1)).rejects.toThrow('Ya existe un turno con ese nombre.');
     expect(await d.store.listPending()).toHaveLength(0);
+
+    const result = await saveRules117(d, allow, loaded.values, form, 1);
+    expect(result.status).toBe('saved');
+    const saved = await d.store.getRecord('setting', SETTING_ID);
+    expect(saved?.fields.depositPercent).toBe(60);
   });
 
   it('dos sesiones: otra cambia una promoción y aquí un factor; se conservan los dos', async () => {

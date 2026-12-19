@@ -111,14 +111,31 @@ describe('Rules117 web', () => {
     expect(html).toContain('data-testid="rules-zone-undo"');
   });
 
-  it('un turno apagado se lee «Apagado» y no «quitado»', () => {
-    const html = renderToStaticMarkup(createElement(RulesFieldConflict117, {
+  it('una fila quitada dice Quitado o Quitada y solo un turno con pedidos apagado dice Apagado', () => {
+    const removedTurn = renderToStaticMarkup(createElement(RulesFieldConflict117, {
       field: 'turns:t2',
       conflict: { field: 'turns:t2', theirs: '', mine: 'Tarde' },
       locked: false,
       onAnswer: () => undefined,
     }));
-    expect(html).toContain('La otra: Apagado');
-    expect(html).not.toContain('La otra: quitado');
+    expect(removedTurn).toContain('La otra: Quitado');
+    expect(removedTurn).not.toContain('La otra: Apagado');
+
+    const offTurn = renderToStaticMarkup(createElement(RulesFieldConflict117, {
+      field: 'turns:t2',
+      conflict: { field: 'turns:t2', theirs: '', mine: 'Tarde' },
+      locked: false,
+      onAnswer: () => undefined,
+      theirsOff: true,
+    }));
+    expect(offTurn).toContain('La otra: Apagado');
+
+    const removedZone = renderToStaticMarkup(createElement(RulesFieldConflict117, {
+      field: 'zones:z1',
+      conflict: { field: 'zones:z1', theirs: '', mine: 'Sur' },
+      locked: false,
+      onAnswer: () => undefined,
+    }));
+    expect(removedZone).toContain('La otra: Quitada');
   });
 });

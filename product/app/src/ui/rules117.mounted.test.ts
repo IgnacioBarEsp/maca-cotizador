@@ -282,11 +282,11 @@ describe('Rules117 montada', () => {
       onSave,
       conflicto: 'No se guardaron las reglas. Otra persona cambió estos datos.',
     }));
-    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('No se guardaron las reglas. Otra persona cambió estos datos.');
     expect(textOf(byTestId(container, 'rules-error'))).toContain('Otra persona cambió estos datos.');
   });
 
-  it('al rebasar mientras la confirmación del plazo está abierta avisa y la cierra', async () => {
+  it('al rebasar sin cambio de plazo cierra la confirmación sin avisar del plazo', async () => {
     const values = readRules117(SEED_SETTINGS, 1);
     const fresh = readRules117({ ...SEED_SETTINGS, depositPercent: 70 }, 2);
     const onSave = vi.fn(() => undefined);
@@ -296,7 +296,22 @@ describe('Rules117 montada', () => {
     expect(byTestId(container, 'rules-confirm-retain')).toBeTruthy();
     await rerender(createElement(Rules117, { valores: fresh, onSave }));
     expect(byTestId(container, 'rules-confirm-retain')).toBeUndefined();
+    expect(textOf(byTestId(container, 'rules-error'))).toBe('');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
+  });
+
+  it('al rebasar con cambio de plazo avisa y cierra la confirmación', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const fresh = readRules117({ ...SEED_SETTINGS, retentionRecipientDays: 10 }, 2);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-retain')!)!.onChange({ target: { value: '10' } }); });
+    await click(container, 'rules-save');
+    expect(byTestId(container, 'rules-confirm-retain')).toBeTruthy();
+    await rerender(createElement(Rules117, { valores: fresh, onSave }));
+    expect(byTestId(container, 'rules-confirm-retain')).toBeUndefined();
     expect(textOf(byTestId(container, 'rules-error'))).toBe('Otra persona cambió el plazo; revísalo.');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('Otra persona cambió el plazo; revísalo.');
   });
 
   it('las preguntas van junto a su fila, nombran la fila y bloquean Guardar con su causa', async () => {
@@ -357,5 +372,115 @@ describe('Rules117 montada', () => {
     }));
     expect(textOf(byId(container, 'rules-save-cause'))).toBe('Solo lectura: no puedes cambiar reglas.');
     expect(propsOf(byTestId(container, 'rules-save'))?.disabled).toBe(true);
+  });
+
+  it('al fallar Guardar escribe el error en la única región viva y enfoca el campo o el mensaje', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const onSave = vi.fn(async () => { throw new Error('Sin conexión.'); });
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-advance')!)!.onChange({ target: { value: 'abc' } }); });
+    await act(async () => {
+      propsOf(byTestId(container, 'rules-save')!)!.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(liveRegions(container)).toHaveLength(1);
+    expect(textOf(byTestId(container, 'rules-status'))).toContain('Escribe un anticipo entero de 0 a 100.');
+    expect(focused).toBe(byTestId(container, 'rules-advance'));
+    expect(focused).not.toBe(fakeDoc.body);
+
+    await act(async () => { propsOf(byTestId(container, 'rules-advance')!)!.onChange({ target: { value: '60' } }); });
+    await act(async () => {
+      propsOf(byTestId(container, 'rules-save')!)!.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('Sin conexión.');
+    expect(focused).toBe(byTestId(container, 'rules-error'));
+    expect(focused).not.toBe(fakeDoc.body);
+  });
+
+  it('al confirmar Descartar cambios el foco va al encabezado de la pantalla', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-advance')!)!.onChange({ target: { value: '60' } }); });
+    const discard = byTestId(container, 'rules-discard')!;
+    await act(async () => {
+      discard.focus?.();
+      propsOf(discard)!.onClick();
+    });
+    expect(byTestId(container, 'rules-confirm-discard')).toBeTruthy();
+    await click(container, 'rules-confirm-discard');
+    expect(focused).toBe(byTestId(container, 'rules-title'));
+    expect(focused).not.toBe(fakeDoc.body);
+  });
+
+  it('al responder una pregunta pasa el foco a la siguiente o a la fila respondida', async () => {
+    const values = readRules117({
+      ...SEED_SETTINGS,
+      zones: JSON.stringify([{ id: 'z1', name: 'Centro', suggestedCents: 9000 }]),
+    }, 1);
+    const pregunta = (id: number) => ({
+      id,
+      text: `Pregunta ${id}`,
+      theirs: 'Conservar la otra',
+      mine: 'Usar la mía',
+      row: { list: 'zones' as const, id: 'z1', kind: 'changed' as const },
+    });
+    const onAnswer = vi.fn(async () => undefined);
+    const container = await mount(createElement(Rules117, {
+      valores: values,
+      onSave: vi.fn(() => undefined),
+      preguntas: [pregunta(7), pregunta(8)],
+      onAnswer,
+    }));
+    await act(async () => {
+      propsOf(byTestId(container, 'rules-answer-theirs-7'))!.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(focused).toBe(byTestId(container, 'rules-question-8'));
+
+    await rerender(createElement(Rules117, {
+      valores: values,
+      onSave: vi.fn(() => undefined),
+      preguntas: [pregunta(8)],
+      onAnswer,
+    }));
+    await act(async () => {
+      propsOf(byTestId(container, 'rules-answer-theirs-8'))!.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(focused).toBe(byTestId(container, 'rules-zone0'));
+    expect(focused).not.toBe(fakeDoc.body);
+  });
+
+  it('una pregunta de lista llena lleva aria-label y quitar una fila vacía se anuncia por la región viva', async () => {
+    const values = readRules117({
+      ...SEED_SETTINGS,
+      zones: JSON.stringify([{ id: 'z1', name: 'Centro', suggestedCents: 9000 }]),
+    }, 1);
+    const container = await mount(createElement(Rules117, {
+      valores: values,
+      onSave: vi.fn(() => undefined),
+      preguntas: [{
+        id: 9,
+        text: 'En el otro teléfono llenaron la lista de zonas y tu cambio no cupo.',
+        theirs: 'Entendido',
+        mine: '',
+        row: { list: 'zones' as const, id: '', kind: 'changed' as const },
+      }],
+      onAnswer: vi.fn(),
+    }));
+    expect(propsOf(byTestId(container, 'rules-answer-theirs-9'))?.['aria-label']).toBe('Entendido: lista de zonas llena');
+
+    await act(async () => { propsOf(byTestId(container, 'rules-turn0')!)!.onChange({ target: { value: '' } }); });
+    expect(propsOf(byTestId(container, 'rules-turn-remove0'))?.['aria-label']).toBe('Quitar turno sin nombre');
+    await click(container, 'rules-turn-remove0');
+    expect(textOf(byTestId(container, 'rules-status'))).toContain('Se quitó el turno «». Deshacer');
+    expect(liveRegions(container)).toHaveLength(1);
   });
 });

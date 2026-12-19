@@ -15,6 +15,7 @@ import {
   percentLabel117,
   priceExample117,
   rebaseRulesDraft117,
+  rememberFactorConflictMeta117,
   removeTurnRow117,
   removeZoneRow117,
   resolveRulesFieldConflict117,
@@ -23,6 +24,7 @@ import {
   retentionChange117,
   retentionConfirmText117,
   rowErrorsRules117,
+  RULES117_FACTOR_COUNT,
   rulesFieldConflictSignature117,
   rulesFieldConflictValue117,
   SAMPLE_FACTORS117,
@@ -107,7 +109,11 @@ function sameForm117(a: Rules117Form, b: Rules117Form): boolean {
 type Rules117SectionKey = 'buy' | 'turns' | 'zones' | 'factors' | 'delivery';
 type Rules117FocusRequest =
   | { kind: 'conflict'; field: Rules117ConflictField; seq: number }
-  | { kind: 'heading'; section: Rules117SectionKey; seq: number };
+  | { kind: 'heading'; section: Rules117SectionKey; seq: number }
+  | { kind: 'field'; key: string; seq: number }
+  | { kind: 'error'; seq: number }
+  | { kind: 'question'; id: number; seq: number }
+  | { kind: 'row'; list: 'turns' | 'zones'; id: string; seq: number };
 
 function sectionForConflict117(field: Rules117ConflictField): Rules117SectionKey {
   const rowField = parseRulesRowConflictField117(field);
@@ -178,12 +184,16 @@ function conflictSignature117(conflict: Rules117FieldConflict117): string {
 
 function rowRemoveLabel117(kind: 'turno' | 'zona', label: string): string {
   const clean = label.trim();
-  return clean === '' ? `Quitar ${kind}` : `Quitar ${kind} ${clean}`;
+  return clean === '' ? `Quitar ${kind} sin nombre` : `Quitar ${kind} ${clean}`;
 }
 
-function ownValueText117(field: Rules117ConflictField, mine: string): string {
+function ownValueText117(field: Rules117ConflictField, mine: string, off = false): string {
   const rowField = parseRulesRowConflictField117(field);
-  if (rowField) return mine.trim() !== '' ? mine : rowField.list === 'zones' ? 'quitada' : 'Apagado';
+  if (rowField) {
+    if (mine.trim() !== '') return mine;
+    if (rowField.list === 'zones') return 'Quitada';
+    return off ? 'Apagado' : 'Quitado';
+  }
   switch (field) {
     case 'advance': return `${mine} %`;
     case 'days': return `${mine} días`;
@@ -234,22 +244,26 @@ function conflictFieldName117(field: Rules117ConflictField): string {
   return 'campo';
 }
 
-function conflictButtonLabel117(field: Rules117ConflictField, action: 'Conservar la otra' | 'Usar la mía', value: string): string {
-  const shown = ownValueText117(field, value).trim();
+function conflictButtonLabel117(field: Rules117ConflictField, action: 'Conservar la otra' | 'Usar la mía', value: string, off = false): string {
+  const shown = ownValueText117(field, value, off).trim();
   const name = conflictFieldName117(field);
   return shown === '' ? `${action}: ${name}` : `${action}: ${name} ${shown}`;
 }
 
 /** Pregunta junto al campo que chocó: los dos valores y las dos respuestas. */
-export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focusRef }: {
+export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focusRef, theirsOff, mineOff }: {
   field: Rules117ConflictField;
   conflict: Rules117FieldConflict117;
   locked: boolean;
   onAnswer: (field: Rules117ConflictField, answer: 'theirs' | 'mine') => void;
   focusRef?: Ref<HTMLDivElement>;
+  theirsOff?: boolean;
+  mineOff?: boolean;
 }) {
   const noticeId = conflictNoticeId117(field);
   const rowField = parseRulesRowConflictField117(field);
+  const theirsText = ownValueText117(field, conflict.theirs, theirsOff === true);
+  const mineText = ownValueText117(field, conflict.mine, mineOff === true);
   return (
     <div
       className="fieldConflict"
@@ -262,15 +276,15 @@ export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focus
       <div id={noticeId} className="fieldConflictNotice">
         <p>{conflictMessage117(field, conflict.theirs)}</p>
         {rowField ? (
-          <small className="ownValue" data-testid={`rules-theirs-value-${field}`}>La otra: {ownValueText117(field, conflict.theirs)}</small>
+          <small className="ownValue" data-testid={`rules-theirs-value-${field}`}>La otra: {theirsText}</small>
         ) : null}
-        <small className="ownValue" data-testid={`rules-own-${field}`}>El tuyo: {ownValueText117(field, conflict.mine)}</small>
+        <small className="ownValue" data-testid={`rules-own-${field}`}>El tuyo: {mineText}</small>
       </div>
       <div className="confirmActions">
         <button
           type="button"
           className="btn light"
-          aria-label={conflictButtonLabel117(field, 'Conservar la otra', conflict.theirs)}
+          aria-label={conflictButtonLabel117(field, 'Conservar la otra', conflict.theirs, theirsOff === true)}
           data-testid={`rules-theirs-${field}`}
           disabled={locked}
           onClick={() => onAnswer(field, 'theirs')}
@@ -280,7 +294,7 @@ export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focus
         <button
           type="button"
           className="btn light"
-          aria-label={conflictButtonLabel117(field, 'Usar la mía', conflict.mine)}
+          aria-label={conflictButtonLabel117(field, 'Usar la mía', conflict.mine, mineOff === true)}
           data-testid={`rules-mine-${field}`}
           disabled={locked}
           onClick={() => onAnswer(field, 'mine')}
@@ -293,18 +307,20 @@ export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focus
 }
 
 /** Aviso de fila quitada con «Deshacer», como el de Fechas. */
+function undoRowText117(kind: 'turns' | 'zones', label: string): string {
+  return kind === 'zones' ? `Se quitó la zona «${label}».` : `Se quitó el turno «${label}».`;
+}
+
 export function RulesRowUndo117({ kind, label, locked, onUndo }: {
   kind: 'turns' | 'zones';
   label: string;
   locked: boolean;
   onUndo: () => void;
 }) {
-  const noun = kind === 'zones' ? 'zona' : 'turno';
-  const article = kind === 'zones' ? 'la' : 'el';
   const testId = kind === 'zones' ? 'rules-zone-undo' : 'rules-turn-undo';
   return (
     <div className="undoNotice" data-testid={`${testId}-notice`}>
-      <span>Se quitó {article} {noun} «{label}».</span>
+      <span>{undoRowText117(kind, label)}</span>
       <button type="button" className="btn light" data-testid={testId} disabled={locked} onClick={onUndo}>
         Deshacer
       </button>
@@ -320,16 +336,17 @@ export function RulesTurnUndo117({ label, locked, onUndo }: { label: string; loc
   return <RulesRowUndo117 kind="turns" label={label} locked={locked} onUndo={onUndo} />;
 }
 
-function RulesQuestion117({ question, label, locked, onAnswer }: {
+function RulesQuestion117({ question, label, locked, onAnswer, focusRef }: {
   question: Rules117Question117;
   label: (question: Rules117Question117, text: string) => string | undefined;
   locked: boolean;
   onAnswer: (question: Rules117Question117, answer: 'theirs' | 'mine') => void;
+  focusRef?: Ref<HTMLDivElement>;
 }) {
   const theirsLabel = label(question, question.theirs || 'Conservar la otra');
   const mineLabel = label(question, question.mine);
   return (
-    <div className="fieldConflict" data-testid={`rules-question-${question.id}`}>
+    <div className="fieldConflict" tabIndex={-1} ref={focusRef} data-testid={`rules-question-${question.id}`}>
       <p>{question.text}</p>
       <div className="confirmActions">
         <button
@@ -467,6 +484,11 @@ export function Rules117(props: Rules117Props) {
   const conflictRefs = useRef(new Map<Rules117ConflictField, HTMLDivElement>());
   const previousConflictKeys = useRef<Set<string>>(new Set());
   const focusSeq = useRef(0);
+  const fieldRefs = useRef(new Map<string, HTMLInputElement>());
+  const questionRefs = useRef(new Map<number, HTMLDivElement>());
+  const errorNoticeRef = useRef<HTMLDivElement>(null);
+  const pageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const questionsRef = useRef<Rules117Question117[]>([]);
   const buyHeadingRef = useRef<HTMLHeadingElement>(null);
   const turnsHeadingRef = useRef<HTMLHeadingElement>(null);
   const zonesHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -513,7 +535,7 @@ export function Rules117(props: Rules117Props) {
       return [...next.values()];
     });
     setErrors({});
-    setSubmitError(hadRetentionConfirm ? 'Otra persona cambió el plazo; revísalo.' : '');
+    setSubmitError(hadRetentionConfirm && previousBaseline.retain !== fresh.retain ? 'Otra persona cambió el plazo; revísalo.' : '');
     setSavedNotice('');
     setConfirmOpen(false);
     setPendingPatch(null);
@@ -556,11 +578,22 @@ export function Rules117(props: Rules117Props) {
       const node = conflictRefs.current.get(focusRequest.field);
       if (node) node.focus?.();
       else sectionHeadingNode117(sectionForConflict117(focusRequest.field))?.focus?.();
-    } else {
+    } else if (focusRequest.kind === 'heading') {
       sectionHeadingNode117(focusRequest.section)?.focus?.();
+    } else if (focusRequest.kind === 'field') {
+      const node = fieldRefs.current.get(focusRequest.key) ?? errorNoticeRef.current;
+      node?.focus?.();
+    } else if (focusRequest.kind === 'error') {
+      errorNoticeRef.current?.focus?.();
+    } else if (focusRequest.kind === 'question') {
+      questionRefs.current.get(focusRequest.id)?.focus?.();
+    } else {
+      const node = focusRequest.id ? fieldRefs.current.get(`${focusRequest.list}:${focusRequest.id}`) : null;
+      if (node) node.focus?.();
+      else sectionHeadingNode117(focusRequest.list)?.focus?.();
     }
     setFocusRequest(null);
-    // El foco se mueve después de que la fila o el conflicto desapareció del DOM.
+    // El foco se mueve después de que la fila, la pregunta o el conflicto desapareció del DOM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest]);
 
@@ -582,6 +615,40 @@ export function Rules117(props: Rules117Props) {
   function requestHeadingFocus(section: Rules117SectionKey) {
     focusSeq.current += 1;
     setFocusRequest({ kind: 'heading', section, seq: focusSeq.current });
+  }
+
+  function requestFieldFocus(key: string) {
+    focusSeq.current += 1;
+    setFocusRequest({ kind: 'field', key, seq: focusSeq.current });
+  }
+
+  function requestErrorFocus() {
+    focusSeq.current += 1;
+    setFocusRequest({ kind: 'error', seq: focusSeq.current });
+  }
+
+  function requestQuestionFocus(id: number) {
+    focusSeq.current += 1;
+    setFocusRequest({ kind: 'question', id, seq: focusSeq.current });
+  }
+
+  function requestRowFocus(list: 'turns' | 'zones', id: string) {
+    focusSeq.current += 1;
+    setFocusRequest({ kind: 'row', list, id, seq: focusSeq.current });
+  }
+
+  function registerField(key: string) {
+    return (node: HTMLInputElement | null) => {
+      if (node) fieldRefs.current.set(key, node);
+      else fieldRefs.current.delete(key);
+    };
+  }
+
+  function registerQuestion(id: number) {
+    return (node: HTMLDivElement | null) => {
+      if (node) questionRefs.current.set(id, node);
+      else questionRefs.current.delete(id);
+    };
   }
 
   function conflictRefFor(field: Rules117ConflictField) {
@@ -682,16 +749,21 @@ export function Rules117(props: Rules117Props) {
 
   function updateFactor(index: number, patch: Partial<Rules117FactorRow>) {
     if (readOnly) return;
-    setForm((previous) => ({
-      ...previous,
-      factors: previous.factors.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
-    }));
+    setForm((previous) => {
+      const factors = previous.factors.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row));
+      rememberFactorConflictMeta117(previous, { factors });
+      return { ...previous, factors };
+    });
     clearProblems();
   }
 
   function trySample() {
     if (readOnly) return;
-    setForm((previous) => applySampleFactors117(previous));
+    setForm((previous) => {
+      const next = applySampleFactors117(previous);
+      rememberFactorConflictMeta117(previous, next);
+      return next;
+    });
     clearProblems();
   }
 
@@ -728,6 +800,7 @@ export function Rules117(props: Rules117Props) {
   }
 
   async function answerQuestion(question: Rules117Question117, answer: 'theirs' | 'mine') {
+    const initialIndex = questionsRef.current.findIndex((entry) => entry.id === question.id);
     if (answer === 'theirs' && question.row) {
       const fresh = baselineRef.current;
       const row = question.row;
@@ -754,12 +827,33 @@ export function Rules117(props: Rules117Props) {
         };
       });
     }
-    await props.onAnswer?.(question.id, answer);
+    const moveFocusAfterAnswer = () => {
+      const remaining = questionsRef.current.filter((entry) => entry.id !== question.id);
+      const next = initialIndex >= 0 ? remaining[initialIndex] ?? null : remaining[0] ?? null;
+      if (next) requestQuestionFocus(next.id);
+      else if (question.row?.list) requestRowFocus(question.row.list, question.row.id);
+      else requestHeadingFocus('delivery');
+    };
+    const pending = props.onAnswer?.(question.id, answer);
+    moveFocusAfterAnswer();
+    if (pending) {
+      await pending;
+      if (mounted.current) moveFocusAfterAnswer();
+    }
   }
 
   function fieldConflict(field: Rules117ConflictField): ReactNode {
     const conflict = fieldConflicts.find((entry) => entry.field === field);
     if (!conflict) return null;
+    const rowField = parseRulesRowConflictField117(field);
+    const turnOff = (value: string, side: 'theirs' | 'mine'): boolean => {
+      if (!rowField || rowField.list !== 'turns' || value.trim() !== '') return false;
+      if (side === 'theirs') {
+        const shift = props.valores.base.delivery.shifts.find((entry) => entry.id === rowField.id);
+        return shift?.off === true;
+      }
+      return (props.valores.usedShiftIds ?? []).includes(rowField.id);
+    };
     return (
       <RulesFieldConflict117
         field={field}
@@ -767,6 +861,8 @@ export function Rules117(props: Rules117Props) {
         locked={locked}
         onAnswer={answerField}
         focusRef={conflictRefFor(field)}
+        theirsOff={turnOff(conflict.theirs, 'theirs')}
+        mineOff={turnOff(conflict.mine, 'mine')}
       />
     );
   }
@@ -827,6 +923,29 @@ export function Rules117(props: Rules117Props) {
     setLeaveOpen(false);
   }
 
+  function fieldProblemOrder117(problemErrors: Rules117Errors): string[] {
+    const rowMap = rowErrorsRules117(form, problemErrors, props.valores);
+    const order: string[] = [];
+    if (problemErrors.advance) order.push('advance');
+    if (problemErrors.days) order.push('days');
+    for (const row of form.turns) {
+      if (rowMap[`turns:${row.id}`]) order.push(`turns:${row.id}`);
+    }
+    for (const row of form.zones) {
+      if (rowMap[`zones:${row.id}`]) order.push(`zones:${row.id}`);
+    }
+    if (problemErrors.cut) order.push('cut');
+    for (let index = 0; index < RULES117_FACTOR_COUNT; index += 1) {
+      const nameError = problemErrors[`name${index}` as 'name0' | 'name1' | 'name2'];
+      const multiplierError = problemErrors[`f${index}` as 'f0' | 'f1' | 'f2'];
+      if (nameError && !form.autoNames) order.push(`name${index}`);
+      if (multiplierError) order.push(`f${index}`);
+      if (nameError && form.autoNames) order.push(`f${index}`);
+    }
+    if (problemErrors.retain) order.push('retain');
+    return order;
+  }
+
   async function submit(patch: Fields, submittedForm: Rules117Form) {
     setSaving(true);
     setSubmitError('');
@@ -837,6 +956,7 @@ export function Rules117(props: Rules117Props) {
         if (result && result.status === 'conflict') {
           setSavedNotice('');
           setSubmitError('No se guardaron las reglas. Otra persona cambió estos datos.');
+          requestErrorFocus();
           return;
         }
         setBaseline(cloneForm117(submittedForm));
@@ -850,6 +970,7 @@ export function Rules117(props: Rules117Props) {
           ? error.message
           : 'No se pudieron guardar las reglas. Inténtalo de nuevo.';
         setSubmitError(message);
+        requestErrorFocus();
       }
     } finally {
       if (mounted.current) setSaving(false);
@@ -863,6 +984,9 @@ export function Rules117(props: Rules117Props) {
       setErrors(validation.errors);
       const firstProblem = Object.values(validation.errors).find((message): message is string => typeof message === 'string' && Boolean(message));
       setSubmitError(validation.errors.general ?? firstProblem ?? 'Revisa los campos marcados.');
+      const firstField = fieldProblemOrder117(validation.errors)[0] ?? null;
+      if (firstField) requestFieldFocus(firstField);
+      else requestErrorFocus();
       return;
     }
     let patch: Fields;
@@ -871,6 +995,7 @@ export function Rules117(props: Rules117Props) {
     } catch (error) {
       setErrors({});
       setSubmitError(error instanceof Error ? error.message : 'Revisa las reglas.');
+      requestErrorFocus();
       return;
     }
     if (retentionChange117(props.valores, form).needsConfirmation) {
@@ -903,6 +1028,7 @@ export function Rules117(props: Rules117Props) {
   const conflictText = typeof props.conflicto === 'string' ? props.conflicto.trim() : '';
   const errorText = fieldConflicts.length > 0 ? '' : (conflictText || submitError);
   const questions = props.preguntas ?? [];
+  questionsRef.current = questions;
   const saveBlockedReason = readOnly
     ? 'Solo lectura: no puedes cambiar reglas.'
     : hasFieldConflicts
@@ -910,9 +1036,16 @@ export function Rules117(props: Rules117Props) {
       : questions.length > 0
         ? 'Responde las preguntas antes de guardar.'
         : '';
-  // El aviso de guardado nunca convive con un conflicto ni con un error en la misma pantalla.
-  const statusText = conflictText !== '' || errorText !== '' || hasFieldConflicts ? '' : savedNotice;
-  const rowErrorMap = rowErrorsRules117(form, errors);
+  const undoAnnouncement = [
+    removedTurn ? `${undoRowText117('turns', removedTurn.row.label)} Deshacer` : '',
+    removedZone ? `${undoRowText117('zones', removedZone.row.label)} Deshacer` : '',
+  ].filter(Boolean).join(' ');
+  const conflictAlertText = hasFieldConflicts
+    ? `Hay ${fieldConflicts.length} ${fieldConflicts.length === 1 ? 'cambio' : 'cambios'} por elegir antes de guardar.`
+    : '';
+  // La única región viva anuncia el error, el conflicto, el guardado o el aviso de Deshacer.
+  const statusText = errorText || conflictAlertText || savedNotice || undoAnnouncement;
+  const rowErrorMap = rowErrorsRules117(form, errors, props.valores);
   const turnsListError = errors.turns && !hasRowErrors('turns') ? errors.turns : '';
   const zonesListError = errors.zones && !hasRowErrors('zones') ? errors.zones : '';
 
@@ -951,7 +1084,13 @@ export function Rules117(props: Rules117Props) {
   function questionButtonLabel(question: Rules117Question117, text: string): string | undefined {
     if (!text) return undefined;
     const rowName = questionRowLabel(question);
-    if (!rowName) return undefined;
+    if (!rowName) {
+      if (question.row?.id === '') {
+        const list = question.row.list === 'zones' ? 'zonas' : 'turnos';
+        return `${text}: lista de ${list} llena`;
+      }
+      return text;
+    }
     const kind = question.row?.list === 'zones' ? 'zona' : 'turno';
     return `${text}: ${kind} ${rowName}`;
   }
@@ -977,6 +1116,7 @@ export function Rules117(props: Rules117Props) {
         label={questionButtonLabel}
         locked={locked}
         onAnswer={(item, answer) => { void answerQuestion(item, answer); }}
+        focusRef={registerQuestion(question.id)}
       />
     );
   }
@@ -995,7 +1135,7 @@ export function Rules117(props: Rules117Props) {
             <BackIcon />
             <span>Volver a Más</span>
           </button>
-          <h1>Reglas y precios</h1>
+          <h1 tabIndex={-1} ref={pageHeadingRef} data-testid="rules-title">Reglas y precios</h1>
         </header>
 
         {readOnly ? (
@@ -1051,6 +1191,7 @@ export function Rules117(props: Rules117Props) {
               type="number"
               inputMode="numeric"
               data-testid="rules-advance"
+              ref={registerField('advance')}
               value={form.advance}
               disabled={readOnly}
               aria-invalid={errors.advance ? true : undefined}
@@ -1066,6 +1207,7 @@ export function Rules117(props: Rules117Props) {
               type="number"
               inputMode="numeric"
               data-testid="rules-days"
+              ref={registerField('days')}
               value={form.days}
               disabled={readOnly}
               aria-invalid={errors.days ? true : undefined}
@@ -1098,6 +1240,7 @@ export function Rules117(props: Rules117Props) {
                         type="text"
                         maxLength={SHORT_TEXT_MAX}
                         data-testid={`rules-turn${index}`}
+                        ref={registerField(`turns:${row.id}`)}
                         value={row.label}
                         disabled={readOnly}
                         aria-invalid={rowError ? true : undefined}
@@ -1157,6 +1300,7 @@ export function Rules117(props: Rules117Props) {
                         type="text"
                         maxLength={SHORT_TEXT_MAX}
                         data-testid={`rules-zone${index}`}
+                        ref={registerField(`zones:${row.id}`)}
                         value={row.label}
                         disabled={readOnly}
                         aria-invalid={rowError ? true : undefined}
@@ -1200,6 +1344,7 @@ export function Rules117(props: Rules117Props) {
               type="number"
               inputMode="numeric"
               data-testid="rules-cut"
+              ref={registerField('cut')}
               value={form.cut}
               disabled={readOnly}
               aria-invalid={errors.cut ? true : undefined}
@@ -1255,6 +1400,7 @@ export function Rules117(props: Rules117Props) {
                         maxLength={SHORT_TEXT_MAX}
                         data-testid={`rules-name${index}`}
                         aria-label={`Nombre ${index + 1}`}
+                        ref={registerField(`name${index}`)}
                         value={row.name}
                         disabled={readOnly}
                         aria-invalid={nameError ? true : undefined}
@@ -1272,6 +1418,7 @@ export function Rules117(props: Rules117Props) {
                       data-testid={`rules-f${index}`}
                       aria-label={`Multiplica el costo por, referencia ${index + 1}`}
                       aria-describedby={describedBy}
+                      ref={registerField(`f${index}`)}
                       value={row.multiplier}
                       disabled={readOnly}
                       aria-invalid={multiplierError ? true : undefined}
@@ -1302,6 +1449,7 @@ export function Rules117(props: Rules117Props) {
               type="number"
               inputMode="numeric"
               data-testid="rules-retain"
+              ref={registerField('retain')}
               value={form.retain}
               disabled={readOnly}
               aria-invalid={errors.retain ? true : undefined}
@@ -1312,7 +1460,7 @@ export function Rules117(props: Rules117Props) {
           </label>
           {fieldConflict('retain')}
           <small>Cada día se borran los datos de entrega de los pedidos que hayan cumplido ese plazo. No se pueden recuperar.</small>
-          <div className="error" data-testid="rules-error">{errorText}</div>
+          <div className="error" data-testid="rules-error" tabIndex={-1} ref={errorNoticeRef}>{errorText}</div>
         </section>
 
         {questions.filter((question) => !question.row).map(renderQuestion)}
@@ -1350,7 +1498,13 @@ export function Rules117(props: Rules117Props) {
         </div>
       </RulesDialog117>
 
-      <RulesDialog117 open={discardOpen} titleId="rulesDiscardTitle" busy={busy} onClose={cancelDiscard}>
+      <RulesDialog117
+        open={discardOpen}
+        titleId="rulesDiscardTitle"
+        busy={busy}
+        onClose={cancelDiscard}
+        restoreFallback={() => pageHeadingRef.current}
+      >
         <h2 id="rulesDiscardTitle">¿Descartar los cambios?</h2>
         <p>Se perderá lo que escribiste desde la última revisión leída. No se guarda nada.</p>
         <div className="confirmActions">

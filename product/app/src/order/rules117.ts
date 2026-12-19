@@ -330,9 +330,44 @@ export interface Rules117FactorRebase117 {
   conflict: boolean;
 }
 
+export interface Rules117FactorConflictRef117 {
+  mine: string;
+  theirs: string;
+}
+
+const factorConflictMeta = new WeakMap<object, Rules117FactorConflictRef117[]>();
+
+function factorRowKey117(row: Rules117FactorRow): string {
+  return row.id ? `id:${row.id}` : `name:${row.name}`;
+}
+
+/** Metadatos de las filas de precio que chocaron, para que «Conservar la otra» no reemplace las tres. */
+export function factorConflictMeta117(form: Pick<Rules117Form, 'factors'>): Rules117FactorConflictRef117[] | undefined {
+  return factorConflictMeta.get(form.factors);
+}
+
+/** Conserva los metadatos al editar otra parte del formulario sin tocar el arreglo de precios. */
+export function rememberFactorConflictMeta117(source: Pick<Rules117Form, 'factors'>, target: Pick<Rules117Form, 'factors'>): void {
+  const meta = factorConflictMeta.get(source.factors);
+  if (meta) factorConflictMeta.set(target.factors, meta);
+}
+
+function findFactorIndex117(
+  list: readonly Rules117FactorRow[],
+  used: ReadonlySet<number>,
+  row: Rules117FactorRow,
+): number {
+  if (row.id) {
+    const byId = list.findIndex((entry, index) => !used.has(index) && entry.id === row.id);
+    if (byId >= 0) return byId;
+    return list.findIndex((entry, index) => !used.has(index) && !entry.id && entry.name === row.name);
+  }
+  return list.findIndex((entry, index) => !used.has(index) && entry.name === row.name);
+}
+
 /**
- * Rebase de precios campo por campo: solo lo que cada teléfono cambió en una fila o nombre choca con lo que el otro
- * cambió en ese mismo campo. Una promoción ajena o un factor distinto se conserva.
+ * Rebase de precios campo por campo: empareja las filas por id (o por nombre si falta el id, nunca por índice)
+ * y solo marca conflicto en la fila cuyo campo cambió distinto en los dos teléfonos.
  */
 export function rebaseRulesFactorFields117(
   previous: Pick<Rules117Form, 'autoNames' | 'factors'>,
@@ -347,30 +382,80 @@ export function rebaseRulesFactorFields117(
     return mine;
   };
   const autoNames = mergeValue(previous.autoNames, draft.autoNames, fresh.autoNames);
-  const count = Math.max(previous.factors.length, draft.factors.length, fresh.factors.length);
+  type Slot = { previous?: Rules117FactorRow; draft?: Rules117FactorRow; fresh?: Rules117FactorRow };
+  const slots: Slot[] = [];
+  const usedPrevious = new Set<number>();
+  const usedFresh = new Set<number>();
+  for (const draftRow of draft.factors) {
+    const previousIndex = findFactorIndex117(previous.factors, usedPrevious, draftRow);
+    const freshIndex = findFactorIndex117(fresh.factors, usedFresh, draftRow);
+    if (previousIndex >= 0) usedPrevious.add(previousIndex);
+    if (freshIndex >= 0) usedFresh.add(freshIndex);
+    slots.push({
+      previous: previousIndex >= 0 ? previous.factors[previousIndex] : undefined,
+      draft: draftRow,
+      fresh: freshIndex >= 0 ? fresh.factors[freshIndex] : undefined,
+    });
+  }
+  for (let index = 0; index < fresh.factors.length; index += 1) {
+    if (usedFresh.has(index)) continue;
+    const freshRow = fresh.factors[index]!;
+    const previousIndex = findFactorIndex117(previous.factors, usedPrevious, freshRow);
+    if (previousIndex >= 0) usedPrevious.add(previousIndex);
+    slots.push({
+      previous: previousIndex >= 0 ? previous.factors[previousIndex] : undefined,
+      fresh: freshRow,
+    });
+  }
+  for (let index = 0; index < previous.factors.length; index += 1) {
+    if (usedPrevious.has(index)) continue;
+    slots.push({ previous: previous.factors[index] });
+  }
+
   const factors: Rules117FactorRow[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const draftRow = draft.factors[index];
-    const wantedId = draftRow?.id ?? previous.factors[index]?.id ?? fresh.factors[index]?.id;
-    const previousRow = (wantedId ? previous.factors.find((row) => row.id === wantedId) : undefined) ?? previous.factors[index];
-    const freshRow = (wantedId ? fresh.factors.find((row) => row.id === wantedId) : undefined) ?? fresh.factors[index]
-      ?? (previousRow?.id ? fresh.factors.find((row) => row.id === previousRow.id) : undefined);
-    const name = mergeValue(
+  const refs: Rules117FactorConflictRef117[] = [];
+  for (const slot of slots) {
+    const previousRow = slot.previous;
+    const draftRow = slot.draft;
+    const freshRow = slot.fresh;
+    if (!draftRow && freshRow) {
+      factors.push({ ...freshRow });
+      continue;
+    }
+    if (draftRow && !freshRow) {
+      factors.push({ ...draftRow });
+      continue;
+    }
+    if (!draftRow || !freshRow) {
+      if (previousRow) factors.push({ ...previousRow });
+      continue;
+    }
+    let rowConflict = false;
+    const mergeField = <T,>(was: T, mine: T, theirs: T, same: (a: T, b: T) => boolean = (a, b) => a === b): T => {
+      if (same(mine, was)) return theirs;
+      if (same(theirs, was) || same(theirs, mine)) return mine;
+      rowConflict = true;
+      conflict = true;
+      return mine;
+    };
+    const name = mergeField(
       previousRow?.name ?? '',
-      draftRow?.name ?? '',
-      freshRow?.name ?? '',
+      draftRow.name,
+      freshRow.name,
       (a, b) => sameFactorField('name', a, b),
     );
-    const multiplier = mergeValue(
+    const multiplier = mergeField(
       previousRow?.multiplier ?? '',
-      draftRow?.multiplier ?? '',
-      freshRow?.multiplier ?? '',
+      draftRow.multiplier,
+      freshRow.multiplier,
       (a, b) => sameFactorField('multiplier', a, b),
     );
-    const id = freshRow?.id ?? draftRow?.id ?? previousRow?.id;
-    if (!draftRow && !freshRow && !previousRow) continue;
-    factors.push({ ...(id ? { id } : {}), name, multiplier });
+    const id = freshRow.id ?? draftRow.id ?? previousRow?.id;
+    const merged: Rules117FactorRow = { ...(id ? { id } : {}), name, multiplier };
+    if (rowConflict) refs.push({ mine: factorRowKey117(merged), theirs: factorRowKey117(freshRow) });
+    factors.push(merged);
   }
+  if (conflict) factorConflictMeta.set(factors, refs);
   return { autoNames, factors, conflict };
 }
 
@@ -565,9 +650,25 @@ export function resolveRulesFieldConflict117(
   field: Rules117ConflictField,
   answer: 'theirs' | 'mine',
   fresh: Rules117Form,
+  factorRefs?: readonly Rules117FactorConflictRef117[],
 ): Rules117Form {
   if (answer !== 'theirs') return form;
-  if (field === 'factors') return { ...form, autoNames: fresh.autoNames, factors: fresh.factors.map((row) => ({ ...row })) };
+  if (field === 'factors') {
+    const refs = factorRefs ?? factorConflictMeta.get(form.factors) ?? [];
+    if (refs.length === 0) return { ...form, autoNames: fresh.autoNames, factors: form.factors.map((row) => ({ ...row })) };
+    const freshByKey = new Map(fresh.factors.map((row) => [factorRowKey117(row), row]));
+    const theirsByMine = new Map(refs.map((ref) => [ref.mine, ref.theirs]));
+    return {
+      ...form,
+      autoNames: fresh.autoNames,
+      factors: form.factors.map((row) => {
+        const theirsKey = theirsByMine.get(factorRowKey117(row));
+        if (!theirsKey) return { ...row };
+        const target = freshByKey.get(theirsKey);
+        return target ? { ...target } : { ...row };
+      }),
+    };
+  }
   if (field === 'advance' || field === 'days' || field === 'cut' || field === 'settle' || field === 'retain') {
     return { ...form, [field]: fresh[field] };
   }
@@ -920,6 +1021,31 @@ function nextPricing117(values: Rules117Values, form: Rules117Form, newId: () =>
   return { mode: 'independent', prices };
 }
 
+/** Un nombre repetido solo invalida la fila nueva o renombrada; dos repetidos ya guardados no bloquean otros campos. */
+function repeatedRowErrors117(
+  rows: readonly Rules117Row117[],
+  previous: readonly Rules117Row117[] | undefined,
+  message: string,
+): Record<string, string> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.label.trim() === '') continue;
+    const key = normalizeName(row.label);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const previousById = new Map((previous ?? []).map((row) => [row.id, row]));
+  const result: Record<string, string> = {};
+  for (const row of rows) {
+    if (row.label.trim() === '' || row.label.length > SHORT_TEXT_MAX) continue;
+    const key = normalizeName(row.label);
+    if ((counts.get(key) ?? 0) < 2) continue;
+    const base = previousById.get(row.id);
+    const changed = !previous || !base || normalizeName(base.label) !== key;
+    if (changed) result[row.id] = message;
+  }
+  return result;
+}
+
 /** Valida cada campo con los bordes del dominio; devuelve el error en el campo que le toca. */
 export function validateRules117(values: Rules117Values, form: Rules117Form = values, context: Rules117Context = {}): Rules117Validation {
   const errors: RulesErrors117 = {};
@@ -936,7 +1062,6 @@ export function validateRules117(values: Rules117Values, form: Rules117Form = va
   if (form.turns.length === 0) {
     errors.turns = 'Agrega al menos un turno.';
   } else {
-    const seenTurns = new Map<string, string>();
     for (const row of form.turns) {
       const clean = row.label.trim();
       if (clean === '') {
@@ -945,17 +1070,15 @@ export function validateRules117(values: Rules117Values, form: Rules117Form = va
       }
       if (row.label.length > SHORT_TEXT_MAX) {
         rowErrors[`turns:${row.id}`] ??= `Usa hasta ${SHORT_TEXT_MAX} caracteres por turno.`;
-        continue;
       }
-      const key = normalizeName(row.label);
-      if (seenTurns.has(key)) rowErrors[`turns:${row.id}`] ??= 'Ya existe un turno con ese nombre.';
-      else seenTurns.set(key, row.id);
+    }
+    for (const [id, message] of Object.entries(repeatedRowErrors117(form.turns, values.turns, 'Ya existe un turno con ese nombre.'))) {
+      rowErrors[`turns:${id}`] ??= message;
     }
     const turnError = Object.entries(rowErrors).find(([key]) => key.startsWith('turns:'));
     if (turnError) errors.turns = turnError[1];
   }
 
-  const seenZones = new Map<string, string>();
   for (const row of form.zones) {
     const clean = row.label.trim();
     if (clean === '') {
@@ -964,11 +1087,10 @@ export function validateRules117(values: Rules117Values, form: Rules117Form = va
     }
     if (row.label.length > SHORT_TEXT_MAX) {
       rowErrors[`zones:${row.id}`] ??= `Usa hasta ${SHORT_TEXT_MAX} caracteres por zona.`;
-      continue;
     }
-    const key = normalizeName(row.label);
-    if (seenZones.has(key)) rowErrors[`zones:${row.id}`] ??= 'Ya existe una zona con ese nombre.';
-    else seenZones.set(key, row.id);
+  }
+  for (const [id, message] of Object.entries(repeatedRowErrors117(form.zones, values.zones, 'Ya existe una zona con ese nombre.'))) {
+    rowErrors[`zones:${id}`] ??= message;
   }
   const zoneError = Object.entries(rowErrors).find(([key]) => key.startsWith('zones:'));
   if (zoneError) errors.zones = zoneError[1];
@@ -1038,7 +1160,11 @@ export function validateRules117(values: Rules117Values, form: Rules117Form = va
 }
 
 /** Errores que pertenecen a una fila concreta (vacía, larga o repetida), para no marcar todas si el error es de la lista. */
-export function rowErrorsRules117(form: Rules117Form, errors: RulesErrors117): Record<string, string> {
+export function rowErrorsRules117(
+  form: Rules117Form,
+  errors: RulesErrors117,
+  previous?: Pick<Rules117Form, 'turns' | 'zones'>,
+): Record<string, string> {
   const rowErrors: Record<string, string> = {};
   if (errors.turns) {
     let found = false;
@@ -1055,13 +1181,8 @@ export function rowErrorsRules117(form: Rules117Form, errors: RulesErrors117): R
       }
     }
     if (!found) {
-      const seen = new Set<string>();
-      for (const row of form.turns) {
-        const clean = row.label.trim();
-        if (clean === '') continue;
-        const key = normalizeName(row.label);
-        if (seen.has(key)) rowErrors[`turns:${row.id}`] = 'Ya existe un turno con ese nombre.';
-        else seen.add(key);
+      for (const [id, message] of Object.entries(repeatedRowErrors117(form.turns, previous?.turns, 'Ya existe un turno con ese nombre.'))) {
+        rowErrors[`turns:${id}`] = message;
       }
     }
   }
@@ -1080,13 +1201,8 @@ export function rowErrorsRules117(form: Rules117Form, errors: RulesErrors117): R
       }
     }
     if (!found) {
-      const seen = new Set<string>();
-      for (const row of form.zones) {
-        const clean = row.label.trim();
-        if (clean === '') continue;
-        const key = normalizeName(row.label);
-        if (seen.has(key)) rowErrors[`zones:${row.id}`] = 'Ya existe una zona con ese nombre.';
-        else seen.add(key);
+      for (const [id, message] of Object.entries(repeatedRowErrors117(form.zones, previous?.zones, 'Ya existe una zona con ese nombre.'))) {
+        rowErrors[`zones:${id}`] = message;
       }
     }
   }

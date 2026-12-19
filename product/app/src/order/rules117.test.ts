@@ -13,6 +13,7 @@ import {
   priceExample117,
   readRules117,
   rebaseRulesDraft117,
+  rebaseRulesFactorFields117,
   removeZoneRow117,
   resolveRulesFieldConflict117,
   restoreZoneRow117,
@@ -221,14 +222,26 @@ describe('rules117 · validar cada borde en su campo', () => {
     expect(repeated.errors.zones).toBe('Ya existe una zona con ese nombre.');
   });
 
-  it('rechaza etiquetas repetidas también cuando ya estaban guardadas', () => {
+  it('no bloquea otros campos por etiquetas repetidas ya guardadas; solo rechaza crear o renombrar a un nombre repetido', () => {
     const shifts = JSON.parse(String(SEED_SETTINGS.shifts));
     shifts.push({ ...shifts[0], id: 'dup', weekdays: [6] });
     const duplicated = baseValues({ shifts: JSON.stringify(shifts) });
     expect(duplicated.turns.map((row) => row.label)).toEqual(['Turno 1', 'Turno 1 (lunes)', 'Turno 2', 'Turno 1']);
-    const result = validateRules117(duplicated, edit(duplicated, { advance: '60' }), { today: '2026-12-18' });
-    expect(result.valid).toBe(false);
-    expect(result.errors.turns).toBe('Ya existe un turno con ese nombre.');
+    expect(validateRules117(duplicated, edit(duplicated, { advance: '60' }), { today: '2026-12-18' })).toEqual({ valid: true, errors: {} });
+
+    const added = edit(duplicated, {
+      turns: [...duplicated.turns, { id: 'nuevo', label: 'Turno 1' }],
+    });
+    const addedResult = validateRules117(duplicated, added, { today: '2026-12-18' });
+    expect(addedResult.valid).toBe(false);
+    expect(addedResult.errors.turns).toBe('Ya existe un turno con ese nombre.');
+
+    const renamed = edit(duplicated, {
+      turns: duplicated.turns.map((row) => (row.id === 't2' ? { ...row, label: 'Turno 1' } : row)),
+    });
+    const renamedResult = validateRules117(duplicated, renamed, { today: '2026-12-18' });
+    expect(renamedResult.valid).toBe(false);
+    expect(renamedResult.errors.turns).toBe('Ya existe un turno con ese nombre.');
   });
 
   it('valida que cada precio sea mayor que cero y con hasta 4 decimales', () => {
@@ -400,6 +413,79 @@ describe('rules117 · conflicto al releer sin perder el borrador', () => {
     const saved = JSON.parse(String(patch.factors)) as typeof prices;
     expect(saved.find((row) => row.id === 'p')).toMatchObject({ multiplier: '3', isPromo: false });
     expect(saved.find((row) => row.id === 'l')).toMatchObject({ multiplier: '1.7', isPromo: true });
+  });
+
+  it('el rebase de precios empareja por id y, si falta el id, por nombre, nunca por índice', () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const values = baseValues({ factors: JSON.stringify(prices), pricingMode: 'independent' });
+    const previous = formFromRules117(values);
+    const draft = { ...previous, factors: previous.factors.map((row) => (row.id === 'p' ? { ...row, multiplier: '3' } : row)) };
+    const fresh = {
+      autoNames: previous.autoNames,
+      factors: [previous.factors[2]!, previous.factors[1]!, { ...previous.factors[0]!, multiplier: '2.6' }],
+    };
+    const rebased = rebaseRulesFactorFields117(previous, draft, fresh);
+    expect(rebased.conflict).toBe(false);
+    expect(rebased.factors.map((row) => [row.id, row.multiplier])).toEqual([
+      ['p', '3'], ['m', '1.8'], ['l', '1.75'],
+    ]);
+
+    const noIds = {
+      autoNames: false,
+      factors: [
+        { name: 'Habitual', multiplier: '2.6' },
+        { name: 'Frecuente', multiplier: '1.8' },
+        { name: 'Especial', multiplier: '1.75' },
+      ],
+    };
+    const draftNoIds = {
+      autoNames: false,
+      factors: noIds.factors.map((row) => (row.name === 'Habitual' ? { ...row, multiplier: '3' } : row)),
+    };
+    const freshNoIds = {
+      autoNames: false,
+      factors: [
+        { name: 'Especial', multiplier: '1.7' },
+        { name: 'Frecuente', multiplier: '1.9' },
+        { name: 'Habitual', multiplier: '2.6' },
+      ],
+    };
+    const byName = rebaseRulesFactorFields117(noIds, draftNoIds, freshNoIds);
+    expect(byName.conflict).toBe(false);
+    expect(byName.factors.map((row) => [row.name, row.multiplier])).toEqual([
+      ['Habitual', '3'], ['Frecuente', '1.9'], ['Especial', '1.7'],
+    ]);
+  });
+
+  it('Conservar la otra en precios reemplaza solo la fila en conflicto, no las tres', () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const values = baseValues({ factors: JSON.stringify(prices), pricingMode: 'independent' });
+    const previous = formFromRules117(values);
+    const draft = {
+      ...previous,
+      factors: previous.factors.map((row) => {
+        if (row.id === 'p') return { ...row, multiplier: '3' };
+        if (row.id === 'm') return { ...row, multiplier: '2' };
+        return row;
+      }),
+    };
+    const freshValues = baseValues({
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row))),
+      pricingMode: 'independent',
+    });
+    const fresh = formFromRules117(freshValues);
+    const rebased = rebaseRulesDraft117(previous, draft, fresh);
+    expect(rebased.form.factors.map((row) => row.multiplier)).toEqual(['3', '2', '1.75']);
+    const resolved = resolveRulesFieldConflict117(rebased.form, 'factors', 'theirs', fresh);
+    expect(resolved.factors.map((row) => row.multiplier)).toEqual(['2.8', '2', '1.75']);
   });
 
   it('conserva un turno renombrado y adopta una zona nueva del otro teléfono', () => {
