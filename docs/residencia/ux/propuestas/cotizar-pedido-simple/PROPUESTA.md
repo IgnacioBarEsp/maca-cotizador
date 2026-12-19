@@ -1,4 +1,4 @@
-# Cotizar y pedido más simples · rondas 1 a 7
+# Cotizar y pedido más simples · rondas 1 a 8
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
@@ -9,7 +9,72 @@ estructura de la B, con las notas de Ignacio sobre la ronda 3. Ignacio eligió l
 [ronda 5](#ronda-5-19-de-diciembre) le aplica sus notas, con cuatro ejes para comparar. Ignacio eligió en esos ejes, y la
 [ronda 6](#ronda-6-19-de-diciembre) suma el relieve y sus notas sobre filtros, hora, calendario y recibo. La [ronda 7](#ronda-7-19-de-diciembre)
 aplica dos notas más y compara el prototipo con producción ([AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md)); el
-camino completo está en [BITACORA.md](BITACORA.md).
+camino completo está en [BITACORA.md](BITACORA.md). En la [ronda 8](#ronda-8-19-de-diciembre) Ignacio eligió filtros, calendario y
+hora, y se corrigió lo que encontró la crítica de esas piezas.
+
+## Ronda 8 (19 de diciembre)
+
+**TLDR.**
+- **Lo elegido.** Ignacio eligió los filtros **B · Ícono y hoja**, el calendario **C · Mes en la pantalla** y la hora
+  **D · Cuadro con flechas**. Ya son los valores por defecto del prototipo.
+- **La pregunta de la ronda 7.** Junto al sello de la fecha, la línea dice solo la hora y la entrega («12:00 p. m. · hoy»,
+  «Recoge en tienda»). El sello ya dice la fecha y el lector de pantalla la sigue oyendo entera.
+- **La crítica de las dos mitades** de lo elegido la hizo un agente en un contexto limpio, con teclado y ratón reales. Halló
+  1 Blocker, 8 Major, 21 Minor y 6 Preguntas. DeepSeek revisó la lógica y halló 6 Major: tres coinciden con la crítica, uno
+  es nuevo y dos la crítica los tenía como Minor. Todos los Blocker y Major están corregidos y vueltos a medir.
+- Prototipo: [`prototipo-r8.html`](prototipo-r8.html). Capturas: [`capturas-r8/`](capturas-r8/) (arriba, la ronda 7;
+  abajo, la 8).
+
+**Lo corregido.**
+
+| Id | Pieza | Qué pasaba | Cómo quedó | Medido |
+|---|---|---|---|---|
+| B1 | Hora | Al salir del cuadro, la pantalla se rehacía y el foco volvía al cuadro. Si se escribía «6» y se tocaba «Apartar», el toque se perdía; con Tab, había que pulsarlo dos veces. | La hora se guarda al salir, pero la pantalla se repinta cuando termina el toque, con el foco donde quedó. | «6» y «Apartar»: queda apartado a las 6:00 p. m. «4» y Tab: el foco pasa a la flecha. «5» y el día 22: queda el 22. |
+| M6 | Hora | Con «25» en rojo, «Apartar» apartaba con la última hora válida, que ya no se veía. | «Apartar» y «Guardar» se detienen con «Corrige la hora o bórrala.» y llevan el foco al cuadro. Con la hora en rojo no se habla de la anterior. | El botón queda apagado y muestra el motivo. |
+| M7 | Hora | «Quitar la hora» mandaba el foco al título. | El foco vuelve al cuadro. | El foco queda en el cuadro. |
+| M8 | Hora | Al 200 %, la hora se cortaba («12:30 p. ı»). | Al 200 %, las flechas bajan a su propia fila. | Campo de 289 px para un texto de 289 px. |
+| DS | Hora | Las flechas del teclado ignoraban lo recién escrito, y con 4:15 saltaban 15 o 45 minutos. | Parten de lo escrito y suman o restan media hora exacta. | 12:15 ↑ da 12:45. |
+| M1 | Filtros | El orden por precio vivía en la flecha y en la hoja. Al voltearlo, el ícono decía «1 activo» sin ficha. | En «Por monto», la flecha es el orden. La hoja ofrece «Precio, de mayor a menor» o el nombre, y el ícono no cuenta el precio. | Tras voltear, el ícono queda sin número. |
+| M2 | Filtros | Tras escribir un tope y elegir un rango, seguían «$ 700» y «Escribe el tope». | Elegir un rango borra el monto. Un «0» muestra «Escribe un monto mayor que 0». | El cuadro queda vacío. |
+| M3 | Calendario | «Mes anterior» era la flecha de volver (←) y «Mes siguiente», un ›. | Las dos son la misma pieza (‹ ›). | Captura 01. |
+| M4 | Calendario | Al aparecer «24 dic», el mes bajaba 20 px. | La fila del título reserva su alto. | El mes queda a 254 px en los cuatro casos. |
+| M5 | Calendario | El cambio de mes no se anunciaba. | Se anuncia «Enero 2027», y al volver también el día. | La región viva dice «Enero 2027». |
+
+De los Minor también quedaron resueltos:
+- La hoja pone la flor primero, y su botón siempre dice «Ver N ramos» (también «Ver 0 ramos»).
+- Los conteos son cifras («0», no «ninguno»).
+- «Sugeridos» ya no sale en «Por monto».
+- La hora entiende «4 30», «16h» y «mediodía», y «12 am» dice que queda fuera del horario.
+- Las flechas se apagan en 7 a. m. y en 9 p. m.
+- El cuadro se anuncia como selector de hora.
+- Se quitó la línea de ayuda «Escríbela o muévela con las flechas».
+- La insignia usa el peso 600.
+- El enlace «24 dic» empieza su nombre con lo que se ve.
+
+Quedan anotados:
+- Todos, Favoritos y Más vendidos miden distinto: del mismo ancho, «Más vendidos» se partiría en dos renglones a 360.
+- A 320 px, las fichas de rango y las celdas del mes miden 46 px, como ya se había anotado.
+- Al quitar un filtro, el número de ramos no se anuncia.
+- El mes se recorre con Tab, día por día.
+- Hoy va subrayado.
+- Al 200 %, los días crecen solo 1.5 veces.
+- En «Por monto» hay muchas cajas antes del primer ramo.
+
+**Medido:**
+- Recorrido en teléfono y en escritorio: todas las comprobaciones pasan, sin mensajes en la consola.
+- Verificador: 54 de 54.
+- Los guiones de la crítica, repetidos con ratón y teclado reales, dan los resultados de la tabla.
+- Mínimos en 9 vistas (Apartar, Por monto, Desde un ramo y el pedido; Día y Noche; 320, 360 y 200 %): nada cortado. Las
+  únicas piezas de menos de 48 px son las de 320 px ya anotadas.
+- Contraste: ninguno falla ([`contraste-r8.md`](contraste-r8.md)).
+
+**Preguntas para Ignacio** (de la crítica; se pueden probar con una florista):
+1. **«7» se lee como 7 p. m.** El horario empieza a las 7 a. m. ¿Qué quiere decir la florista cuando escribe «7»?
+2. **⌄ y ⌃ junto al cuadro** suelen decir «abre una lista». ¿Se entienden como media hora antes y después, o conviene
+   usar «−» y «+»?
+3. **«24 dic»** (volver al día elegido) va sin verbo. ¿Se entiende como «volver», o mejor «‹ 24 dic»?
+4. **Los conteos de los rangos no suman**, porque los rangos se traslapan. ¿Se entienden o se quitan?
+5. **«Precio ↓»** va junto a «¿Cuánto quiere gastar?» y no junto a la rejilla que ordena. ¿Se queda ahí?
 
 ## Ronda 7 (19 de diciembre)
 
@@ -34,7 +99,8 @@ camino completo está en [BITACORA.md](BITACORA.md).
   5.99:1 y en Noche 9.97:1).
 
 **Pregunta para Ignacio.** El sello de la fecha («MAR 22 dic») y la línea de al lado («Martes 22 de diciembre») dicen la
-fecha dos veces. Se dejó como pidió; una opción es que la línea diga solo la hora y la entrega.
+fecha dos veces. Se dejó como pidió; una opción es que la línea diga solo la hora y la entrega. *Respondida en la
+[ronda 8](#ronda-8-19-de-diciembre): solo la hora y la entrega.*
 
 ## Ronda 6 (19 de diciembre)
 

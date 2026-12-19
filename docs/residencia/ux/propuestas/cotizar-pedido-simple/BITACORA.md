@@ -1,6 +1,6 @@
 # Bitácora del rediseño de Cotizar y Pedido (#596)
 
-Cómo se llegó, del 18 al 19 de diciembre de 2026, de la app en producción a la D «Libreta en rejilla» de la ronda 7. Reúne
+Cómo se llegó, del 18 al 19 de diciembre de 2026, de la app en producción a la D «Libreta en rejilla» de la ronda 8. Reúne
 el camino, las decisiones con quién las tomó, lo que se tuvo que hacer y cómo, y lo que se aprendió. La comparación con
 producción, con calificación y veredicto, está en [AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md). El detalle de
 cada ronda está en [PROPUESTA.md](PROPUESTA.md) y cada elección, en la [galería 11](../../11-galeria.md) (P-116 a P-121).
@@ -30,8 +30,9 @@ las floristas, según el dictado:
 | 3 | 35fc303d | Tres direcciones para toda la app: A Libreta, B Mostrador, C Escaparate; Apartar con sus preguntas en una pantalla | La estructura de B (la más clara) con lo único de A; el avance como línea grande; profundidad; escritorio parejo |
 | 4 | ad90bf5e | Tres variantes sobre la B: D Libreta en rejilla, E Mostrador en capas, F Taller; sonido y vibración | **D** |
 | 5 | 12c9b01e | La D con sus notas, y ejes para comparar: avance (pie, ruta, anillo), día (tira, calendario que se abre, mes), secciones (juntas o con título), Agenda (lo que sigue o pestañas) | Avance A en el pie, día C mes en la pantalla, secciones B con título, Agenda las dos con preferencia en Más |
-| 6 | 93283fc4 | Relieve solo en lo elegido; filtros (B ícono y hoja, A a la vista); flores varias a la vez; rangos de precio; seis horas y cinco calendarios | Pendiente; usa B, C y D por defecto |
-| 7 | este | «Por monto» en lugar de «Por presupuesto»; sin cajas en la fecha y en «Pagado»; auditoría contra producción | — |
+| 6 | 93283fc4 | Relieve solo en lo elegido; filtros (B ícono y hoja, A a la vista); flores varias a la vez; rangos de precio; seis horas y cinco calendarios | Filtros B, calendario C y hora D (en la ronda 8) |
+| 7 | 80980329 | «Por monto» en lugar de «Por presupuesto»; sin cajas en la fecha y en «Pagado»; auditoría contra producción | Junto al sello de la fecha, solo la hora y la entrega |
+| 8 | este | Crítica de filtros B, calendario C y hora D, y sus arreglos | — |
 
 ### Qué cambió en cada vuelta, en una línea
 
@@ -52,6 +53,8 @@ las floristas, según el dictado:
   dejó de repetirse arriba del mes; movimientos alineados como los totales.
 - **Ronda 7.** «Por monto» («Según el presupuesto»), para que las tres tarjetas midan igual, y fuera las cajas del sello
   de la fecha y de «Pagado».
+- **Ronda 8.** Lo elegido (filtros B, calendario C y hora D), criticado con ratón y teclado reales y corregido: la hora ya
+  no se roba el toque al salir del cuadro ni deja apartar con una hora en rojo. Junto al sello, solo la hora y la entrega.
 
 ## Decisiones
 
@@ -71,9 +74,11 @@ las floristas, según el dictado:
 | Filtros comunes (buscar, ícono y hoja) y una diferencia a la vista por entrada | Ignacio sugirió, ronda 6 | Que valga la pena tener dos entradas |
 | «Por monto» y tarjetas del mismo tamaño | Ignacio, ronda 7 | Dos renglones en una sola tarjeta rompían la fila |
 | Sello de la fecha y «Pagado» sin caja | Ignacio, ronda 7 | «Estaban bien sin ellas» |
+| Filtros B, calendario C y hora D | Ignacio, ronda 8 | Lo recomendado de cada eje |
+| Junto al sello, solo la hora y la entrega | Ignacio, ronda 8 | Respetar su propia regla: no repetir lo que ya se ve |
 
-Pendientes de Ignacio: filtros (B o A), calendario (C, D, E, B o A), hora (D, E, F, B, C o A), si el relieve pasa a toda
-la app, los íconos de estado frente al círculo por cuartos de P-53 y el corazón en rojo de peligro.
+Pendientes de Ignacio: si el relieve pasa a toda la app, los íconos de estado frente al círculo por cuartos de P-53, el
+corazón en rojo de peligro y las cinco preguntas de la ronda 8.
 
 ## Lo que se tuvo que hacer y cómo
 
@@ -100,8 +105,9 @@ la app, los íconos de estado frente al círculo por cuartos de P-53 y el coraz�
 | 4 | Una revisión (414 estados) | 14 |
 | 5 | Una revisión y DeepSeek | 11 |
 | 6 | Una revisión del relieve | 4 |
+| 8 | Una revisión con ratón y teclado reales, y DeepSeek | 1 Blocker y 11 Major |
 
-Ninguna ronda tuvo un Blocker. Todas tuvieron Major: ninguna se habría podido mostrar sin crítica.
+Hasta la ronda 7, ninguna tuvo un Blocker; la 8 tuvo uno, que los toques simulados no veían. Todas tuvieron Major: ninguna se habría podido mostrar sin crítica.
 
 ## Lo que se aprendió
 
@@ -136,6 +142,11 @@ Ninguna ronda tuvo un Blocker. Todas tuvieron Major: ninguna se habría podido m
     no funcionan, no en el número de toques.
 14. **El prototipo también debe cargar el negocio.** La D se ve más simple en parte porque no pide turno, zona, costo de
     envío ni reglas de compra. Esas piezas se diseñan dentro de la D antes de programar.
+15. **Probar con toques de verdad, no solo con clics simulados.** El verificador pulsaba con `click()` y nunca vio el
+    Blocker de la ronda 8: al salir del cuadro de la hora, la pantalla se rehacía y el toque en «Apartar» se perdía. Solo
+    apareció con ratón y teclado reales. Una pantalla no se rehace mientras un toque está a medias.
+16. **Las propias reglas de Ignacio también lo corrigen a él.** Pidió dejar la fecha junto al sello; al ver la pregunta,
+    él mismo la quitó por no repetir. Conviene preguntar aunque la nota sea suya.
 
 ## La diferencia entre los dos diseños
 
@@ -155,8 +166,8 @@ En detalle, con la calificación, en [AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-P
 ## Qué sigue
 
 1. Arreglar en producción «Apartar pedido» del editor, que hoy no aparta. Es un cambio aparte del rediseño.
-2. Cuando Ignacio elija filtros, calendario y hora: una crítica de las piezas nuevas (ruedas, reloj, mes en tarjeta y
-   casillas de flores), sus valores por defecto y las filas P-117 y P-119.
+2. ~~Cuando Ignacio elija filtros, calendario y hora: crítica y filas P-117 y P-119.~~ Hecho en la ronda 8. Quedan sus
+   cinco preguntas (la «7», las flechas ⌄ ⌃, «24 dic», los conteos de los rangos y dónde va «Precio»).
 3. Diseñar dentro de la D lo que producción ya cubre y el prototipo no: reglas de compra, envío con turno, zona y costo,
    destinatario, mensaje de la tarjeta, dos opciones e imprimir.
 4. La tira en 10-flujos, el change SDD de #596 y la implementación pantalla por pantalla, con prueba en el S21.
