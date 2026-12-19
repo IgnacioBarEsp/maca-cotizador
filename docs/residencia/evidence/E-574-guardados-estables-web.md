@@ -14,8 +14,11 @@
 
 ## Resultado
 
-- Todos los guardados web del taller pasan por un guard estable con permiso por familia: clienta y cotización sin permiso extra; pedidos y pagos con `pedidos`; catálogo con `catalogo`; las lecturas no piden permiso de escritura.
+- Todos los guardados web del taller pasan por un guard estable con permiso por familia: clienta y cotización sin permiso extra; pedidos y pagos con el permiso de pedidos; catálogo con el permiso de catálogo; las lecturas no piden permiso de escritura.
 - Un refresh o una sync a mitad de un guardado ya no lo pierde ni lo reporta como fallido. Nada se marca como fallido después de encolarlo.
+- La carga de Fechas que cruza un refresh termina en la pantalla abierta y no se descarta.
+- Un catálogo nuevo a mitad de la pantalla no remonta Pedidos ni Clientas y conserva su estado.
+- Favorito y receta se guardan aunque un refresh llegue a mitad.
 - Con la sesión cerrada o cambiada, la fase bloqueada o frase, o el PIN puesto, la escritura se rechaza antes de encolar.
 - Si el permiso de pedidos se retira entre abrir y guardar, sale el aviso «No tienes permiso para pedidos y pagos. Pide a una administradora que te lo active.» y la agenda se conserva.
 - Si falla la relectura tras cobrar, la fila queda optimista con «Cambio guardado, recargando…» y sus acciones desactivadas: no se puede cobrar dos veces.
