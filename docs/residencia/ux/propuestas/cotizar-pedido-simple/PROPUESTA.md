@@ -1,11 +1,232 @@
-# Cotizar y pedido más simples · ronda 1
+# Cotizar y pedido más simples · rondas 1 y 2
 
-Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 de diciembre de 2026. Es un cambio estructural de
-[08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
-[F-01, F-02, F-05, F-06 y F-08](../../10-flujos.md). Esta ronda trae tres variantes. Falta la crítica independiente y
-elige Ignacio.
+Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
+estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
+[F-01, F-02, F-05, F-06 y F-08](../../10-flujos.md). La ronda 1 trajo tres variantes; Ignacio eligió el 19 de diciembre y
+la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección.
+
+## Ronda 2 (19 de diciembre)
 
 **TLDR.**
+- Un solo prototipo, [`prototipo-r2.html`](prototipo-r2.html): **B en Cotización y C en Pedido**, con la hoja «¿Para
+  quién es?» al apartar. Se navega con clics de verdad, en Día y Noche, en teléfono y escritorio.
+- Una regla junta las dos: **el lleno avanza la etapa** y **la acción de una pieza vive junto a ella**.
+- El modo Día usa los valores de Día de v1.17 por rol. Todos los pares pasan AA en los dos modos.
+- Ningún control mide menos de 48 y nada desborda a 360, ni con el texto al 200 %. El flujo pasa 56 comprobaciones.
+- Toques: cotizar hasta apartar sigue en 13 y 1 campo (hoy 15 y 2). Del pedido apartado a entregado baja de 6 a 4.
+
+### Qué eligió Ignacio
+
+Lo dijo en [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596) el 19 de diciembre:
+- **B en Cotización:** pensada para el teléfono. La tarjeta es una fila que abre una hoja y, en escritorio, queda fija al
+  lado.
+- **C en Pedido:** un solo botón lleno con el siguiente paso, y «Cancelar pedido» en el ⋮.
+- **Al apartar,** la hoja «¿Para quién es?». «Cliente nuevo» abre el mismo formulario de Clientes y «Cliente existente»,
+  la lista.
+- Las capturas sueltas lo confundieron y el prototipo HTML le sirvió más. Pidió modo Día para comparar. Si la dirección
+  le convence, se rediseña la app pantalla por pantalla.
+
+### Cómo verlo
+
+- **Prototipo:** [`prototipo-r2.html`](prototipo-r2.html), un solo archivo. Trae incrustadas sus letras, Libre Caslon
+  Text y Plus Jakarta Sans (OFL 1.1). Los datos son 100 % ficticios y el ramo es una ilustración SVG.
+- **Barra de arriba** (no es parte de la app):
+  - **Pantalla:** Cotización · Hoja «¿Para quién es?» · Cliente nuevo · Cliente existente · Pedido recién apartado ·
+    Pedido en preparación.
+  - **Modo:** Día · Noche. **Dispositivo:** Teléfono (360 × 800) · Escritorio (1280 × 800). **Texto:** 100 % · 200 %.
+  - Queda en la URL: `?p=cotizacion|para|nuevo|existente|apartado|preparacion&m=dia|noche&d=telefono|escritorio&t=200`.
+  - Modo, texto y dispositivo cambian sin perder lo que ya se tocó. Al avanzar con clics, la barra marca la pantalla.
+- **Marco:** la app corre en un marco del tamaño real. Si no cabe, se ve a escala y lo dice abajo. En un teléfono
+  ocupa todo el ancho.
+- **Capturas:** 16, en el orden del flujo, en [`capturas-r2/`](capturas-r2/). Cotización, la hoja de la tarjeta, las
+  dos ramas de «¿Para quién es?», el pedido, «Anotar pago» y «Cancelar pedido», en teléfono y escritorio, Día y Noche.
+
+### Una sola dirección
+
+Dos reglas juntan B y C:
+1. **El lleno avanza la etapa.** En Cotización es «Apartar pedido», que vuelve pedido la cotización. En Pedido es el
+   paso que sigue: «Empezar a preparar», «Marcar listo», «Cobrar $… y entregar» o «Confirmar recolección». Hay uno solo a
+   la vista (regla 4, P-51).
+2. **La acción de una pieza vive junto a ella** (regla 4).
+   - «Compartir cotización» va bajo la tarjeta, «Anotar pago» en Pagos y «Editar entrega» en Entrega.
+   - Lo raro va en el ⋮ (P-33): guardar como ramo, copiar, descargar, corregir estado y cancelar.
+
+Así se atiende el Major de B en la ronda 1 sin tocar el pie que eligió Ignacio. El lleno de la primera visita sigue
+siendo «Apartar pedido», pero compartir queda en la tarjeta que comparte, justo arriba del pie. Queda una Question
+abajo, por si prefiere el pie de C.
+
+### Qué cambió y por qué
+
+**Cotización**
+- **Escritorio:** las cuatro opciones de la tarjeta van a su lado, sin hoja y sin «Ajustar tarjeta». Hay espacio y se
+  ve el cambio en vivo (regla 9). A 1280 × 800, la tarjeta, sus opciones y «Compartir cotización» se ven sobre el pie.
+- **Teléfono:** la hoja de la tarjeta lleva su lleno fijo abajo, para que «Compartir» no quede bajo el pliegue. El pie
+  cabe en un renglón a 360: sus dos botones van sin ícono.
+- **Estado:** «Borrador»; «Compartida · 19 de diciembre», con palomita en `sage` (hecho); o «Con cambios sin compartir»,
+  en ocre (falta). Después de compartir, el secundario dice «Compartir otra vez».
+- **⋮:**
+  - «Guardar como ramo nuevo» abre una hoja corta con el nombre puesto.
+  - «Copiar mensaje» copia el texto para WhatsApp.
+  - «Descargar tarjeta» avisa que se descargó.
+  - «Descartar cotización» no se dibujó: no cambia en este issue.
+- **Detalles:** sin círculo en los íconos de sección (el Minor de la regla 2). Quitar una flor ofrece «Deshacer».
+
+**«¿Para quién es?»**
+- «Cliente nuevo» y «Cliente existente» reemplazan la hoja; no se apilan (hoja corta: «nunca una sobre otra»).
+  - Traen «Atrás» para volver a elegir.
+  - «Cerrar», Escape o el velo cierran todo, y el foco vuelve a «Apartar pedido».
+- **El formulario** es el de Clientes (`ClientForm117`): teléfono, nombre, canal y notas internas.
+  - Cada error va junto a su campo.
+  - Un teléfono repetido avisa «Este número ya está en Clientes» y ofrece «Usar ficha de …».
+- **La lista** busca por nombre o teléfono. Sin resultados lo dice, y «Nuevo cliente» abre el formulario con lo buscado.
+- **Al elegir o guardar** se aparta el pedido con su clienta, con «Deshacer». El prototipo salta las preguntas de
+  Apartar (día, entrega y anticipo, P-103), que este issue no cambia: el pedido sale con valores de ejemplo.
+
+**Pedido**
+- **Estado con glifo y palabra** (08 §5, P-53): un círculo que se llena por cuartos y «Apartado · paso 1 de 4».
+  - Sustituye la barra «1 de 5» de v1.17. En la ronda 1 esa barra contaba 5 pasos con solo 4 estados.
+  - Recoger en tienda tiene 4 pasos; a domicilio, 5, con «En camino».
+- **Un lleno, siempre el paso siguiente,** y cada avance ofrece «Deshacer».
+  - En «Listo», si queda saldo, el lleno dice «Cobrar $… y entregar». Abre «Anotar pago» con «Todo lo que resta» puesto,
+    y su lleno dice «Guardar pago y entregar».
+  - Entregado o cancelado, el pie solo lo dice.
+  - En escritorio el lleno va a la derecha, con 18 rem, y no a lo ancho de 1000.
+- **«Anotar pago»** es una hoja corta.
+  - Sus filas con check de tinta son anticipo 50 %, todo lo que resta u otro importe. Debajo va la forma de pago.
+  - Un importe fuera de rango se dice junto al campo.
+  - Guardar ofrece «Deshacer» y el pago entra al historial plegado.
+- **«Sin anticipo»** va en ocre bajo «Resta» (08 §5).
+- **⋮:** «Corregir estado», con una hoja de etapas; «Ver cotización»; y «Cancelar pedido».
+  - Cancelar abre la ventana de la casa. Si hubo anticipo, pregunta si queda como saldo a favor o se devuelve.
+  - Ofrece «Conservar pedido» o «Cancelar pedido», en el lleno de peligro.
+  - Después ofrece «Deshacer»: es grave y reversible (regla 9).
+- **La entrega manda:** «Martes 22 de diciembre · 12:00 p. m.» va en serif bajo su título, y la hora no se parte.
+- **La nota del pedido** se edita ahí mismo con su lápiz (regla 7).
+
+### Modo Día
+
+No es invertir colores. Son los valores de Día del prototipo v1.17 y de los estilos 117 de la app, por rol. Noche usa
+los de [`themeStyle117.ts`](../../../../../product/app/src/ui/themeStyle117.ts).
+
+| Rol | Día | Noche |
+|---|---|---|
+| Fondo | `#fbf8f1`, con luz durazno arriba a la izquierda y cielo a la derecha | `#16232d`, con luz azul y cálida arriba |
+| Tinta | `#183551` | `#f2e6d2` |
+| Secundario | `#516173` | `#c1cfce` |
+| Acción de texto | `#204766` | `#c8dfee` |
+| Lleno | `#2c5475` → `#173654`, etiqueta `#fffef9`, sombra teñida | `#f3e6d2` → `#e6d3b3`, etiqueta `#16232d`, sin sombra |
+| Campo y su borde | `#fffdf7` y `#778692` | `#1c2c38` y `#90a2aa` |
+| Selección | `#f5ebd5`, borde `#805820` y raya `#95652a` | `#38302b`, borde y raya `#efc17b` |
+| Ocre (falta, elegido) | `#805110` | `#efc17b` |
+| Hecho y peligro | `#286048` y `#972e31` | `#a9d8b7` y `#ffb5a8` |
+| Hoja y pie | papel de cálido a frío, sombra teñida de tinta | `#263946` → `#302f31`, filete en vez de sombra (regla 2) |
+| Aviso | `#183551`, «Deshacer» en `#f6dca8` | `#0b141b`, «Deshacer» en `#c8dfee` |
+| Foco | anillo de 2 px `#204766` | anillo de 2 px `#c8dfee` |
+
+El foco deja de ser dorado, porque el dorado dice «elegido» (regla 5). La tarjeta de la clienta es papel en los dos
+modos.
+
+**Contraste por par** (fórmula WCAG). Se mide sobre cada fondo real: las dos luces del fondo de Día y los dos extremos
+de la hoja. Todo pasa: texto ≥ 4.5:1 y bordes ≥ 3:1. Se anota el peor fondo de cada par:
+
+| Par | Día | Noche |
+|---|---|---|
+| Tinta | 10.43 (luz durazno) | 9.08 (claro del degradado) |
+| Secundario | 5.26 (luz durazno) | 6.98 (claro del degradado) |
+| Acción de texto | 8.07 (luz durazno) | 8.13 (claro del degradado) |
+| Ocre | 5.60 (luz durazno); 5.71 en la selección | 6.71 (claro del degradado); 7.74 en la selección |
+| Hecho / peligro | 6.10 / 7.20 | 10.05 / 7.62 |
+| Etiqueta del lleno / del lleno de peligro | 7.90 / 7.56 | 10.92 / 8.53 |
+| Aviso / «Deshacer» | 12.48 / 9.43 | 15.06 / 13.49 |
+| Borde de control | 3.11 (luz cielo); 3.68 en el campo | 5.41 (campo) |
+| Filete de la fila | 3.05 (luz cielo) | 4.35 |
+| Interruptor apagado / encendido | 4.02 / 5.94 | 3.75 / 9.59 |
+| Tarjeta: tinta, secundario, ocre | 9.08, 5.58 y 6.35 sobre papel | igual |
+
+### Mínimos de 08, medidos
+
+Se midieron con un recorrido automatizado en Edge sin ventana, por el protocolo de DevTools. Cubre 19 estados: las 6
+pantallas; las hojas de la tarjeta, ramo nuevo, pago, entrega y corregir estado; la ventana de cancelar; y los dos ⋮.
+Se midieron a 360 con el texto al 200 % y a 1280.
+- **Táctiles:** ningún control mide menos de 48 × 48. La única excepción es la casilla nativa de «Incluir folio»
+  (24 × 24), que va dentro de su fila de 48; la fila entera la marca.
+- **Desborde:** ningún estado desborda a 360, ni con el texto al 200 %. La página mide 360 de ancho, y hojas y menús
+  desbordan 0 px.
+- **Texto al 200 %:**
+  - El cuerpo crece al doble y los títulos en serif la mitad, como el escalado no lineal de Android 14.
+  - En la receta, el −/+ baja bajo el nombre.
+  - Las etiquetas del dock se topan en 1.2×: es el incumplimiento conocido de #392.
+  - La tarjeta no escala, porque es una imagen.
+- **Foco visible:**
+  - Es un anillo de 2 px.
+  - Al abrir una hoja, el foco va a su primera opción o campo. Al cerrarla con «Cerrar», Escape o el velo, vuelve al
+    control que la abrió.
+  - Tab no sale de la hoja y las flechas recorren el ⋮.
+- **Margen y radios:** margen de 20 a los lados en teléfono. Radios: hoja 24, ventana 16 y control 4.
+- **Conducta:** pasan 56 comprobaciones del flujo, sin errores en la consola. Cubren:
+  - en Cotización: el −/+, el precio, los márgenes, el descuento, la hoja de la tarjeta, compartir, «Con cambios sin
+    compartir» y el ⋮;
+  - en «¿Para quién es?»: las dos ramas, los errores y el teléfono repetido;
+  - en Pedido: avanzar y deshacer, anotar pago y su rechazo, cobrar y entregar, la entrega, la nota, el seguimiento,
+    corregir estado, y cancelar y deshacer.
+
+  La barra de control pasa 5 más: modo, dispositivo, pantalla, texto y que siga al flujo. El guion queda en la carpeta
+  privada.
+
+### Toques
+
+Se contaron en el prototipo y en el código de v1.17, igual que en la ronda 1. «Hoy» sale de esa cuenta y de
+[10](../../10-flujos.md) (F-09 y F-09b).
+
+| Caso | Hoy | Ronda 1 (B) | Ronda 2 |
+|---|---|---|---|
+| Cotizar hasta apartar, usual: clienta existente, en tienda, sin anticipo | 15 toques y 2 campos | 13 y 1 | **13 y 1**; se comparte desde la fila, sin abrir la hoja |
+| Cotizar hasta apartar, largo, en teléfono | 27 y 7 | 25 y 6 | **25 y 6** |
+| Cotizar hasta apartar, largo, en escritorio | 27 y 7 | 25 y 6 | **24 y 6**; las opciones de la tarjeta, sin hoja |
+| Del pedido apartado a entregado, sin anticipo, en efectivo | 6 | — | **4**: «Empezar a preparar», «Marcar listo», «Cobrar $… y entregar» y «Guardar pago y entregar». Otra forma de pago suma 1 |
+| El mismo, ya pagado | 4 | — | **3**: preparar, listo y «Confirmar recolección» |
+| Anotar el anticipo entre medias | — | — | **+2**: «Anotar pago» y «Guardar pago»; el anticipo y el efectivo ya van puestos |
+| Cancelar un pedido | 3 | — | **3**: ⋮, «Cancelar pedido» y confirmar. «Se devuelve» suma 1 |
+
+### Las cuatro preguntas
+
+| Pregunta | Ronda 2 |
+|---|---|
+| ¿Huecos muertos o acciones lejos de lo que mueven? | No. Compartir va con la tarjeta, justo arriba del pie. En escritorio, la tarjeta y sus opciones están a la vista. En el pedido, cada acción vive en su sección y el lleno es el paso siguiente. En escritorio, el pie del pedido deja aire a la izquierda: es el pie de acción alineado a la derecha, no un hueco del contenido |
+| ¿Algún patrón fuera de su alcance? | Sigue la fila entre filetes que abre una hoja (`[Local]`, como en la ronda 1). «Cobrar $… y entregar» abre una hoja desde el lleno, porque el paso siguiente pide un dato corto (regla 9) |
+| ¿Algún símbolo dice dos cosas? | No. El ocre dice elegido o falta, la palomita en `sage` dice hecho y el foco es azul. El glifo solo dice la etapa |
+| ¿Se siente de la misma familia? | Sí. Usa tokens, letras y piezas de v1.17 en sus dos modos, y el formulario y la lista son los de Clientes |
+
+### Deriva que se reporta
+
+No se elige aquí:
+- **Tokens:** Día de v1.17, que pidió Ignacio, frente a Día de 08 §1 y `theme.ts` (`ink #2E4A63`, `cream #F5F1EA`). La
+  sans es Jakarta y no Libre Franklin.
+- **Navegación y ancho:** la barra superior y la columna de 1000 de v1.17, frente al riel y los 720 de P-42.
+- **Estado del pedido:** este prototipo ya sigue a 08 (el glifo); v1.17 usa la barra.
+
+### Hallazgos de la ronda 2
+
+| Clase | Hallazgo | Qué se hace |
+|---|---|---|
+| Question | ¿El pie de B («Guardar y salir» y «Apartar pedido») o el de C, donde el lleno es compartir hasta compartir? | Se respetó B; lo justifica la regla «el lleno avanza la etapa» |
+| Question | ¿Se queda el interruptor «Seguimiento»? Solo existe en el prototipo privado v1.17 | Se dejó, como en el boceto |
+| Question | ¿Las preguntas de Apartar (P-103) pasan a la hoja o siguen en su pantalla? | Fuera de esta ronda |
+| Minor | La casilla de «Incluir folio» mide 24 dentro de su fila de 48 | Igual que en la app |
+| Pendiente | Crítica independiente de las dos mitades, código y diseño, en contexto limpio | Antes de aprobar la dirección |
+
+### Qué sigue
+
+1. Ignacio prueba el prototipo en Día y Noche, y aprueba la dirección o pide una ronda 3.
+2. Crítica independiente. Después, la fila entra en [11](../../11-galeria.md) y la tira y los toques, en
+   [10](../../10-flujos.md).
+3. Si la dirección convence, se aplica pantalla por pantalla.
+
+---
+
+*Desde aquí sigue la ronda 1 (18 de diciembre), sin cambios.*
+
+**TLDR de la ronda 1.**
 - La cotización queda en una vista: receta, precio y la tarjeta en vivo. Se quitan el estado aceptó o rechazó, la
   pantalla «Revisar mensaje» y la clienta.
 - La clienta se elige al tocar «Apartar pedido», con la hoja «¿Para quién es?» (decisión de Ignacio del 18 de
