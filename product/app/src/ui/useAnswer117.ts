@@ -54,7 +54,7 @@ export function useAnswer117(props: ReviewProps117) {
   const [notice, setNotice] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [undo, setUndo] = useState<UndoRecord | null>(null);
-  const [booking, setBooking] = useState(false);
+  const [booking, setBooking] = useState(props.fromEditor117 !== undefined);
   const aliveRef = useRef(true);
   const busyRef = useRef(false);
   const baseRef = useRef(base);
