@@ -415,6 +415,40 @@ describe('landing/app.js · catálogo (B1 y N1 de #565)', () => {
     expect(hero.length).toBeGreaterThan(0);
     for (const id of hero) expect(ids.has(id), id).toBe(true);
   });
+
+  it('si un ramo del hero está oculto en Mi página, su botón lleva al catálogo', () => {
+    const bloque = appSource.slice(
+      appSource.indexOf('/* ---------------- Clic en los 3 ramos recortados del hero'),
+      appSource.indexOf('/* ---------------- Parallax 2 capas'),
+    );
+    const abiertos: string[] = [];
+    const desplazamientos: unknown[] = [];
+    const botones = [
+      { id: 'frida', click: null as null | (() => void) },
+      { id: 'oculto', click: null as null | (() => void) },
+    ];
+    const documento = {
+      querySelectorAll: (selector: string) => (selector === '[data-open-ramo]'
+        ? botones.map((boton) => ({
+          getAttribute: (nombre: string) => (nombre === 'data-open-ramo' ? boton.id : null),
+          addEventListener: (evento: string, fn: () => void) => { if (evento === 'click') boton.click = fn; },
+        }))
+        : []),
+      getElementById: (id: string) => (id === 'catalogo'
+        ? { scrollIntoView: (opciones: unknown) => desplazamientos.push(opciones) }
+        : null),
+    };
+    new Function('document', 'catalogById', 'openRamoDetail', 'prefersReducedMotion', bloque)(
+      documento,
+      new Map([['frida', { id: 'frida' }]]),
+      (ramo: { id: string }) => abiertos.push(ramo.id),
+      () => false,
+    );
+    botones[0]!.click!();
+    botones[1]!.click!();
+    expect(abiertos).toEqual(['frida']);
+    expect(desplazamientos).toEqual([{ behavior: 'smooth', block: 'start' }]);
+  });
 });
 
 // m5 de #565: con reseñas publicadas, landings.js cambia solo las tarjetas y conserva la navegación del apartado.

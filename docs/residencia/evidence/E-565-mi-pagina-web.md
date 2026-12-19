@@ -9,7 +9,7 @@
 | Elegido por Ignacio | P-119. Mi página web v1.17: réplica del HTML v1.17, el único diseño aprobado. |
 | Huecos | En la vista previa local, una sección vacía dice «Pronto tendremos ramos para mostrar.», «Pronto compartiremos más reseñas.» o «Aún no hay publicaciones aquí.». En la landing, la sección sin nada publicado conserva lo del paquete, y sin Mi página siguen sus JSON fijos. Un ramo publicado sin foto lleva el sello de MACA. |
 | Alcance | Inicio con «Vista previa» y «Precios «Desde»», cinco secciones con mostrar u ocultar y sus editores, y la lectura pública en la landing. «Probar publicación» y «Restablecer» no se replican. |
-| Símbolo | Cada fila lleva su miniatura y «Visible» u «Oculto». En la landing, cada entrada de redes lleva «Abrir en Instagram» o «Abrir en Facebook». |
+| Símbolo | Cada fila lleva su miniatura y «Visible» u «Oculto». En la landing, cada entrada de redes lleva «Ver en Instagram» o «Ver en Facebook». |
 | Familia | La app conserva la familia de Más y de Compras: filas con miniatura, «Volver», «Guardar cambios» y avisos arriba. La landing conserva sus propias tarjetas, vistas y navegación. |
 | v1.17 · catálogo | Igual: foto, nombre, estilo y filtros Todos, Redondo y Abierto. Se acepta el precio «Desde $650» sin «MXN» ni «Envío aparte», porque es de la landing cerrada el 9 de diciembre (`descartadas.md`, #565). |
 | v1.17 · reseñas | Igual: «Clientes felices» y una tarjeta por imagen con su texto alternativo. Corregido: el subtítulo es «Mensajes auténticos de quienes ya enviaron un d'tallito.», como v1.17; decía «Reseñas compartidas por nuestras clientas.». Se acepta la navegación Redes y Volver a los ramos de la landing (`descartadas.md`). |

@@ -3227,6 +3227,14 @@
       const id = btn.getAttribute("data-open-ramo");
       const found = catalogById.get(id);
       if (found) openRamoDetail(found, btn);
+      else {
+        const catalogo = document.getElementById("catalogo");
+        if (catalogo && typeof catalogo.scrollIntoView === "function") {
+          catalogo.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        } else {
+          window.location.hash = "#catalogo";
+        }
+      }
     });
   });
 
