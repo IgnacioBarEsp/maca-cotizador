@@ -201,6 +201,8 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
     .filter((question) => {
       const conflict = question.conflict;
       if (conflict.kind === 'full') return conflict.list === 'shifts' || conflict.list === 'zones';
+      // Las preguntas de Fechas (#547) se responden en su propia pantalla.
+      if (conflict.kind === 'dates') return false;
       return conflict.op.kind.startsWith('shift') || conflict.op.kind.startsWith('zone');
     })
     .filter((question) => !answeredQuestions.includes(question.id))
@@ -211,6 +213,7 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
         const list: 'turns' | 'zones' | null = conflict.list === 'zones' ? 'zones' : conflict.list === 'shifts' ? 'turns' : null;
         return { id: question.id, ...words, ...(list ? { row: { list, id: '', kind: 'changed' as const } } : {}) };
       }
+      if (conflict.kind === 'dates') return { id: question.id, ...words };
       const list: 'zones' | 'turns' = conflict.op.kind.startsWith('zone') ? 'zones' : 'turns';
       return { id: question.id, ...words, row: { list, id: conflict.id, kind: conflict.kind, label: conflict.label } };
     }), [api.deliveryQuestions, answeredQuestions]);
