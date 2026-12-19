@@ -15,7 +15,8 @@ import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
-import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
+import { canWriteAccount117, NO_PEDIDOS_PERMISSION117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
+import { clubProblem117, loadClub117, redeemClub117, undoClub117, type ClubData117, type ClubResult117 } from '../club/club117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
@@ -457,6 +458,33 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
 
   const directoryClients = api.quoteData?.clients ?? [];
+  // Club Florece web (#566): the garden reads the session's orders and payments; a redemption needs «pedidos».
+  const orderData = api.orderData;
+  const clubData = (): ClubData117 => ({
+    orders: orderData?.orders ?? [],
+    payments: orderData?.payments ?? [],
+    today: localDate(new Date()),
+    synced: api.pending === 0,
+  });
+  const clubWrite = async (work: (deps: Port117['deps'], live: () => boolean) => Promise<ClubResult117>, fallback: string): Promise<void> => {
+    const guard = writeGuard();
+    if (!writeLive117(guard, 'pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    const result = await mutateOrders('pedidos', work, guard);
+    if (result === null) throw new Error(writeLive117(writeGuard(), 'pedidos') ? fallback : NO_PEDIDOS_PERMISSION117);
+    if (!result.ok) throw new Error(clubProblem117(result.reason));
+  };
+  const club: ClientPort117['club'] = orderData ? {
+    load: async (clientId) => {
+      const guard = writeGuard();
+      return await loadClub117(port.deps, () => writeLive117(guard, null), clientId, clubData());
+    },
+    redeem: async (clientId, cardNumber, pickup) => {
+      await clubWrite((deps, live) => redeemClub117(deps, live, { clientId, cardNumber, pickup, data: clubData() }), 'No se guardó el canje. Vuelve a intentar.');
+    },
+    undo: async (clientId, id) => {
+      await clubWrite((deps, live) => undoClub117(deps, live, { clientId, id, data: clubData() }), 'No se deshizo el canje. Vuelve a intentar.');
+    },
+  } : undefined;
   const people: ClientPort117 | null = session ? {
     clients: directoryClients,
     models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
@@ -475,6 +503,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       if (result === null) throw new Error('No se pudo guardar el cliente.');
       return result;
     },
+    ...(club !== undefined ? { club } : {}),
   } : null;
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';

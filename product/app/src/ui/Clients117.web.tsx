@@ -5,6 +5,9 @@ import { ClientForm117 } from './ClientForm117.web';
 import { ClientProfile117 } from './ClientProfile117.web';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
+import { clubStyle117 } from './clubStyle117';
+import { Reward117 } from './Reward117.web';
+import type { Club117, GiftPickup117 } from '../club/club117';
 
 const initials = (name: string): string => {
   const p = name.trim().split(/\s+/).filter(Boolean);
@@ -16,7 +19,7 @@ const initials = (name: string): string => {
 export function Clients117(props: ClientsProps117) {
   const picker = typeof props.pick === 'function';
   const history = !picker && props.selectedId != null;
-  const [mode, setMode] = useState<'list' | 'profile' | 'form'>(props.selectedId && !picker ? 'profile' : 'list');
+  const [mode, setMode] = useState<'list' | 'profile' | 'form' | 'reward'>(props.selectedId && !picker ? 'profile' : 'list');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(props.selectedId ?? null);
   const [ed, setEd] = useState<ClientRecord | null>(null);
@@ -24,8 +27,36 @@ export function Clients117(props: ClientsProps117) {
   const [live, setLive] = useState(false);
   const [err, setErr] = useState('');
   const dlg = useRef<HTMLDialogElement | null>(null);
+  // Club Florece (#566): the garden of the open profile, reloaded when the orders or this browser's redemptions change.
+  const clubPort = props.people.club;
+  const clubRef = useRef(clubPort);
+  clubRef.current = clubPort;
+  const [club, setClub] = useState<Club117 | null>(null);
+  const [clubState, setClubState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [clubTick, setClubTick] = useState(0);
+  const [clubBusy, setClubBusy] = useState(false);
+  const [clubStatus, setClubStatus] = useState('');
+  const hasClub = clubPort !== undefined;
 
   useEffect(() => { setLive(props.people.current()); }, [props.people, props.people.clients]);
+
+  useEffect(() => {
+    const port = clubRef.current;
+    if (!port || !live || sel === null || picker) { setClub(null); return; }
+    let on = true;
+    setClub((before) => (before !== null && before.clientId !== sel ? null : before));
+    setClubState('loading');
+    port.load(sel).then((next) => {
+      if (!on) return;
+      setClub(next);
+      setClubState('ready');
+    }).catch(() => {
+      if (!on) return;
+      setClub(null);
+      setClubState('error');
+    });
+    return () => { on = false; };
+  }, [hasClub, live, sel, picker, props.people.orders, clubTick]);
 
   const dialog = picker || history || mode === 'form';
 
@@ -44,7 +75,7 @@ export function Clients117(props: ClientsProps117) {
     props.cancel();
   };
   const choose = (id: string) => { if (props.pick) { props.pick(id); return; } setSel(id); setMode('profile'); };
-  const toList = () => { setEd(null); setSel(null); setMode('list'); };
+  const toList = () => { setEd(null); setSel(null); setClubStatus(''); setMode('list'); };
   const newClient = () => { setEd(null); setSeed(q); setMode('form'); };
   const saved = (id: string, channel?: ClientRecord['channel']) => { setEd(null); if (props.pick) { props.pick(id,channel); return; } setSel(id); setMode('profile'); };
 
@@ -63,6 +94,31 @@ export function Clients117(props: ClientsProps117) {
   const rows = live ? searchClients([...props.people.clients], q) : [];
   const selected = live && sel ? props.people.clients.find((c) => c.id === sel) : undefined;
   const startEdit = () => { if (!selected) { toList(); return; } setEd(selected); setSeed(selected.name); setMode('form'); };
+  const openReward = () => { setClubStatus(''); setMode('reward'); };
+  const toProfile = () => { setMode('profile'); };
+  const redeem = async (pickup: GiftPickup117): Promise<void> => {
+    const port = clubRef.current;
+    if (!port || !selected || club === null) throw new Error('No se guardó el canje. Vuelve a intentar.');
+    await port.redeem(selected.id, club.cardNumber, pickup);
+    setClubStatus('Canje guardado · Nuevo jardín');
+    setClubTick((tick) => tick + 1);
+    setMode('profile');
+  };
+  const undoRedeem = (id: string): void => {
+    const port = clubRef.current;
+    if (!port || !selected || clubBusy) return;
+    setClubBusy(true);
+    setClubStatus('');
+    port.undo(selected.id, id).then(() => {
+      setClubStatus('Canje deshecho · Jardín actualizado');
+      setClubTick((tick) => tick + 1);
+    }).catch((error: unknown) => {
+      setClubStatus(error instanceof Error && error.message ? error.message : 'No se deshizo el canje. Vuelve a intentar.');
+    }).finally(() => setClubBusy(false));
+  };
+  const clubProps = hasClub && selected
+    ? { club: club?.clientId === selected.id ? club : null, state: clubState, status: clubStatus, busy: clubBusy, reward: openReward, undo: undoRedeem }
+    : undefined;
 
   const listBody = (
     <>
@@ -91,7 +147,11 @@ export function Clients117(props: ClientsProps117) {
   const body = mode === 'form'
     ? <ClientForm117 people={props.people} original={ed} seed={seed} close={closeForm} saved={saved} />
     : mode === 'profile' && selected
-      ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} />
+      ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} club={clubProps} />
+      : mode === 'reward' && selected && hasClub
+        ? (clubState === 'loading' && club === null
+          ? <p role="status">Cargando el jardín…</p>
+          : <Reward117 key={`${selected.id}-${club?.cardNumber ?? 0}`} name={selected.name} club={club?.clientId === selected.id ? club : null} back={toProfile} confirm={redeem} />)
       : mode === 'profile' && history
         ? (
           <div className='msg warn' role='alert'>
@@ -103,7 +163,7 @@ export function Clients117(props: ClientsProps117) {
 
   return (
     <div className="answer117 people117">
-      <style>{answerStyle117 + clientStyle117}</style>
+      <style>{answerStyle117 + clientStyle117 + clubStyle117}</style>
       <div className="wrap">
         {dialog ? (
           <dialog ref={dlg} className='clientDialog' aria-label={mode === 'form' ? 'Formulario de cliente' : history ? 'Historial del cliente' : picker ? 'Selector de clientes' : 'Clientes'} style={{ maxHeight: '90vh', overflowY: 'auto' }} onCancel={(e) => { e.preventDefault(); dialogCancel(); }}>

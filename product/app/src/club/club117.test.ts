@@ -1,0 +1,160 @@
+// Club Florece web v1.17 (#566): the garden of the web profile, «Elige la entrega» and the redemption kept in meta.
+// Fictitious data only.
+import { describe, expect, it } from 'vitest';
+import { defaultDates547, encodeDates547 } from '../../../shared/src/domain/dates117';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import type { LocalRecord } from '../../../shared/src/protocol/store';
+import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { SETTING_ID } from '../../../shared/src/domain/seed';
+import {
+  club117, clubNote117, clubProblem117, giftDayNote117, loadClub117, redeemClub117, undoClub117,
+  type ClubData117, type ClubOrder117, type GiftPickup117,
+} from './club117';
+import { CLUB_META, CLUB_WINDOW, clubView, readClubRedemptions } from './clubFlorece';
+
+/** Thursday 17 December 2026: the first pickup day is Saturday 19. */
+const TODAY = '2026-12-17';
+const CLIENT = 'cliente-ficticia-1';
+
+function order(id: string, over: Partial<ClubOrder117> = {}): ClubOrder117 {
+  return {
+    id, clientId: CLIENT, state: 'entregado', itemsCents: 60_000, totalCents: 60_000,
+    createdAt: '2026-11-02T18:00:00Z', folio: `D1-${id}`, ...over,
+  };
+}
+const eight = Array.from({ length: 8 }, (_, index) => order(`p${index + 1}`, { createdAt: `2026-11-${String(index + 2).padStart(2, '0')}T18:00:00Z` }));
+function data(orders: ClubOrder117[], over: Partial<ClubData117> = {}): ClubData117 {
+  return { orders, payments: orders.map((o) => ({ orderId: o.id, amountCents: o.totalCents })), today: TODAY, synced: true, ...over };
+}
+const pickup: GiftPickup117 = { date: '2026-12-19', time: '12:00', card: '  Con cariño del taller  ' };
+
+/** A memory store whose `setting` record is the shop's calendar. */
+class ShopStore extends MemoryRecordStore {
+  constructor(private readonly setting: Fields = {}) { super(); }
+  override async getRecord(entity: EntityName, id: string): Promise<LocalRecord | null> {
+    if (entity === 'setting' && id === SETTING_ID) {
+      return { entity, id, fields: this.setting, deleted: false, seq: 1, revision: 1, lastOpId: null, updatedBy: null };
+    }
+    return super.getRecord(entity, id);
+  }
+}
+
+function deps(store: MemoryRecordStore) {
+  let tick = 0;
+  return { store, author: 'florista-ficticia', now: () => `2026-12-17T18:00:0${tick++}Z` };
+}
+const live = () => true;
+
+describe('club117: the garden of the web profile', () => {
+  it('3 of 8: progress, no redemption and why each order earns a stamp', () => {
+    const three = [...eight.slice(0, 3), order('p9', { state: 'confirmado', totalCents: 70_000, itemsCents: 70_000, createdAt: '2026-12-01T18:00:00Z' })];
+    const club = club117({ clientId: CLIENT, stored: [], setting: {}, data: data(three, { payments: eight.slice(0, 3).map((o) => ({ orderId: o.id, amountCents: o.totalCents })) }) });
+    expect(club.count).toBe(3);
+    expect(club.full).toBe(false);
+    expect(club.canRedeem).toBe(false);
+    expect(club.gift).toBeNull();
+    expect(club.rows.map((row) => row.note)).toEqual(['Falta liquidar $700 y entregar.', 'Sumó un sello', 'Sumó un sello', 'Sumó un sello']);
+    expect(club.soon).toEqual({ id: 'p9', folio: 'D1-p9', note: 'Falta liquidar $700 y entregar.' });
+  });
+
+  it('8 of 8 on a Thursday: the first day to pick up is Saturday, with the three weeks of #199 as notices', () => {
+    const club = club117({ clientId: CLIENT, stored: [], setting: {}, data: data(eight) });
+    expect(club.count).toBe(8);
+    expect(club.canRedeem).toBe(true);
+    expect(club.firstDay).toBe('2026-12-19');
+    expect(club.notices.map((notice) => notice.name)).toEqual(['San Valentín', 'Día de las Flores Amarillas', 'Día de las Madres']);
+  });
+
+  it('the high seasons of #547 and the no-delivery days move the first day and are named', () => {
+    const dates = { ...defaultDates547(), peaks: [{ id: 'temporada-ficticia', name: 'Temporada ficticia', from: '2026-12-19', to: '2026-12-21' }] };
+    const setting = { noDeliveryDates: '["2026-12-22"]', dates117: encodeDates547(dates) };
+    const club = club117({ clientId: CLIENT, stored: [], setting, data: data(eight) });
+    expect(club.firstDay).toBe('2026-12-23');
+    expect(club.notices).toEqual([{ name: 'Temporada ficticia', from: '2026-12-19', to: '2026-12-21' }]);
+    expect(giftDayNote117('2026-12-20', TODAY, club.calendar)).toBe('Elige un día hábil con dos días de anticipación.');
+    expect(giftDayNote117('2026-12-21', TODAY, club.calendar)).toBe('Elige una fecha fuera de la semana de alta demanda.');
+    expect(giftDayNote117('2026-12-22', TODAY, club.calendar)).toBe('Ese día el taller no entrega. Elige otro día.');
+    expect(giftDayNote117('2026-12-18', TODAY, club.calendar)).toBe('Elige un día hábil con dos días de anticipación.');
+    expect(giftDayNote117('2026-12-23', TODAY, club.calendar)).toBeNull();
+  });
+
+  it('notes in the words of v1.17: gift, cancelled, below the minimum and out of the club dates', () => {
+    const none = new Set<string>();
+    const payments = [{ orderId: 'x', amountCents: 10_000 }];
+    expect(clubNote117(order('cf-c-1-r1'), payments, CLUB_WINDOW, none, false)).toBe('Es un regalo del Club. No suma sello.');
+    expect(clubNote117(order('x', { state: 'cancelado' }), payments, CLUB_WINDOW, none, false)).toBe('Pedido cancelado.');
+    expect(clubNote117(order('x', { itemsCents: 32_000, totalCents: 32_000 }), payments, CLUB_WINDOW, none, false)).toBe('Faltan $180 en productos para llegar a $500.');
+    expect(clubNote117(order('x', { createdAt: '2026-01-10T18:00:00Z' }), payments, CLUB_WINDOW, none, false)).toBe('Fecha fuera de vigencia.');
+    expect(clubNote117(order('x'), [{ orderId: 'x', amountCents: 60_000 }], CLUB_WINDOW, none, true)).toBe('Sello canjeado');
+  });
+});
+
+describe('club117: redeem and undo, kept in this browser like the native card (#199)', () => {
+  it('redeems with the pickup, starts a new garden and offers «Deshacer canje»', async () => {
+    const store = new ShopStore();
+    const result = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    expect(result).toEqual({ ok: true });
+    const raw = await store.getMeta(CLUB_META);
+    const stored = readClubRedemptions(raw);
+    expect(stored).toHaveLength(1);
+    expect(JSON.parse(raw ?? '[]')[0].pickup117).toEqual({ date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' });
+    const club = await loadClub117({ store }, live, CLIENT, data(eight));
+    expect(club.count).toBe(0);
+    expect(club.gift).toEqual({ id: `cf-${CLIENT}-1`, cardNumber: 1, pickup: { date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' } });
+    expect(club.undoId).toBe(`cf-${CLIENT}-1`);
+    expect(club.rows.every((row) => row.note === 'Sello canjeado')).toBe(true);
+    // The native card reads the same meta and sees the same redemption.
+    expect(clubView({ clientIds: [CLIENT], orders: eight, payments: data(eight).payments, stored, today: TODAY, synced: true }).count).toBe('0 de 8');
+  });
+
+  it('a second tap meets the first redemption instead of a second gift', async () => {
+    const store = new ShopStore();
+    await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    const again = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    expect(again).toEqual({ ok: false, reason: 'ya_canjeada' });
+    expect(readClubRedemptions(await store.getMeta(CLUB_META))).toHaveLength(1);
+  });
+
+  it('refuses a forbidden day, a missing time, an incomplete garden and a stale session, writing nothing', async () => {
+    const store = new ShopStore({ noDeliveryWeekdays: '[1]' });
+    const at = (over: Partial<GiftPickup117>, orders = eight) =>
+      redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup: { ...pickup, ...over }, data: data(orders) });
+    expect(await at({ date: '2026-12-20' })).toEqual({ ok: false, reason: 'dia' });
+    expect(await at({ date: '2026-12-21' })).toEqual({ ok: false, reason: 'dia' });
+    expect(await at({ date: '2026-12-18' })).toEqual({ ok: false, reason: 'dia' });
+    expect(await at({ time: '' })).toEqual({ ok: false, reason: 'hora' });
+    expect(await at({}, eight.slice(0, 7))).toEqual({ ok: false, reason: 'jardin_incompleto' });
+    expect(await redeemClub117(deps(store), () => false, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) })).toEqual({ ok: false, reason: 'sesion' });
+    let calls = 0;
+    const late = () => { calls += 1; return calls === 1; };
+    expect(await redeemClub117(deps(store), late, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) })).toEqual({ ok: false, reason: 'sesion' });
+    expect(await store.getMeta(CLUB_META)).toBeNull();
+    await expect(loadClub117({ store }, () => false, CLIENT, data(eight))).rejects.toThrow('La sesión cambió');
+  });
+
+  it('undo returns the 8 stamps; with writes waiting to be sent it is not offered and is refused', async () => {
+    const store = new ShopStore();
+    await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    const pending = await loadClub117({ store }, live, CLIENT, data(eight, { synced: false }));
+    expect(pending.undoId).toBeNull();
+    expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight, { synced: false }) }))
+      .toEqual({ ok: false, reason: 'regalo_desconocido' });
+    expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) })).toEqual({ ok: true });
+    const club = await loadClub117({ store }, live, CLIENT, data(eight));
+    expect(club.count).toBe(8);
+    expect(club.gift).toBeNull();
+    expect(club.canRedeem).toBe(true);
+    expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) })).toEqual({ ok: false, reason: 'ya_deshecha' });
+    const redo = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    expect(redo).toEqual({ ok: true });
+    expect(readClubRedemptions(await store.getMeta(CLUB_META))[0]!.attempt).toBe(2);
+  });
+
+  it('says each refusal in plain words', () => {
+    expect(clubProblem117('dia')).toBe('Elige un día disponible con dos días de anticipación.');
+    expect(clubProblem117('jardin_incompleto')).toBe('Revisa el jardín. No hay ocho sellos disponibles.');
+    expect(clubProblem117('ya_canjeada')).toBe('Esta tarjeta ya se canjeó.');
+    expect(clubProblem117('regalo_entregado')).toBe('El regalo ya se entregó; no se deshace.');
+    expect(clubProblem117('otra')).toBe('No se guardó el canje. Vuelve a intentar.');
+  });
+});

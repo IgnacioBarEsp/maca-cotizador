@@ -49,6 +49,7 @@ export const FLOWS: FlowRegistry = {
     Dates117: { file: 'src/ui/Dates117.web.tsx', name: 'Fechas y promociones' },
     Preferences117: { file: 'src/ui/Preferences117.web.tsx', name: 'Preferencias' },
     PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
+    Reward117: { file: 'src/ui/Reward117.web.tsx', name: 'Arreglo sorpresa' },
   },
   flows: [
     {
@@ -229,6 +230,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'ClientaFormScreen', action: 'Nombre, teléfono y «Guardar»; si el teléfono ya tiene ficha, «Usar la ficha de …»', result: 'La ficha nueva o la que ya existía', place: 'pantalla' },
         { screen: 'ClientaScreen', action: '«Llamar», «Escribir», abrir un pedido, «Editar» o «Nueva cotización»', result: 'La llamada, el mensaje, el pedido, sus datos o una cotización nueva', place: 'dato' },
         { screen: 'ClientaScreen', action: "Tocar «Club Florece · 3 de 8»: por qué cada pedido suma o no; con 8 de 8, «Canjear d'tallito sorpresa»", result: 'La tarjeta siguiente en 0 de 8, con «Deshacer» mientras el regalo no se entregue', place: 'hoja' },
+        { screen: 'Reward117', action: 'Ficha web v1.17 › «Club Florece» con 8 de 8 › «Canjear arreglo sorpresa»; elegir el día, la hora y la tarjeta en «Elige la entrega» y «Confirmar canje»', result: 'La ficha con el jardín nuevo en 0 de 8 y «Regalo · tarjeta N» con «Deshacer canje», que pide confirmar, mientras el regalo no se entregue; sin jardín completo, «Ya no hay un jardín completo disponible.» y «Abrir la ficha»', place: 'pantalla' },
       ],
       taps: { usual: 4, long: 13, source: 'recorrido' },
       remember: 'La búsqueda',
@@ -492,6 +494,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar la opción …', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita una alternativa de la línea; nada se guarda hasta «Guardar»' },
     { label: 'Quitar tamaño', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita un tamaño de la ficha abierta; nada se guarda hasta «Guardar»' },
     { label: "Canjear d'tallito sorpresa", file: 'src/ui/ClubFloreceCard.tsx', kind: 'dinero', guard: 'deshacer', how: '«Deshacer» junto a «Tarjeta N canjeada» en la hoja del Club, solo en la última tarjeta y mientras el regalo no se entregue ni sea desconocido (#199, P-28)' },
+    { label: 'Canjear arreglo sorpresa', file: 'src/ui/ClubPanel117.web.tsx', kind: 'dinero', guard: 'deshacer', issue: 566, how: 'Abre «Arreglo sorpresa», que guarda el canje solo con «Confirmar canje»; en la ficha, «Deshacer canje» junto a «Regalo · tarjeta N» pide confirmar y devuelve los 8 sellos, solo en la última tarjeta y mientras el regalo no se entregue ni haya cambios por enviar (P-114)' },
     { label: 'Borrar búsqueda', file: 'src/ui/system/SearchField.tsx', kind: 'borra', guard: 'sin-guardar', how: 'La × del buscador del sistema base solo vacía el texto escrito; nada se guarda (lote 2, P-45)' },
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
