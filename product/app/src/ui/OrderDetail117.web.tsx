@@ -6,8 +6,10 @@ import { OrderPhoto117 } from './orderParts117.web';
 import { splitItems545 } from '../order/bundle117';
 import { Payment117 } from './Payment117.web';
 import { PaymentIssue117 } from './PaymentIssue117.web';
-import { paymentReasonLabel117 } from '../order/paymentReview117';
+import { paymentReasonLabel117, REVIEW_REASONS_117, type PaymentReviewReason117 } from '../order/paymentReview117';
+import { applyOrder117 } from '../order/actions117';
 import { Receipt117 } from './Receipt117.web';
+import { PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 import type { useOrders117 } from './useOrders117';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
@@ -21,7 +23,7 @@ const label = (v: unknown): string => { const n = norm(v); const raw = str(v); r
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 const fdate = (v: unknown): string => { const s = str(v); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (!m) return s; const y = m[1] ?? ''; const mo = Number(m[2] ?? '0'); const d = Number(m[3] ?? '0'); return `${d} ${MONTHS[mo - 1] ?? ''} ${y}`.trim(); };
 const fwhen = (v: unknown): string => { const s = str(v); if (!s) return ''; const d = new Date(s); return Number.isNaN(d.getTime()) ? s : d.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
-const actor = (v: unknown, author: unknown): string => { const s = str(v); return s ? (s === str(author) ? 'Tú' : 'Equipo') : ''; };
+const actor = (v: unknown, author: unknown): string => { const s = str(v); return s ? (s === str(author) ? 'Tú' : 'Otra persona') : ''; };
 const methodName = (m: string): string => (PAYMENT_NAMES as unknown as Record<string, string>)[m] ?? m;
 const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   const r = rec(raw);
@@ -31,14 +33,17 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
-export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H117; item: AgendaItem117 }) {
+export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProps117; h: H117; item: AgendaItem117; onReview?: () => void }) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
   const [mode, setMode] = useState<Mode117 | null>(null);
   const [receipt, setReceipt] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [voidReason, setVoidReason] = useState<PaymentReviewReason117 | ''>('');
+  const [undoNotice, setUndoNotice] = useState<string | null>(null);
   const [issueId, setIssueId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
+  const directUndo = usePaymentUndo117();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -51,7 +56,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
     };
   }, [confirmId]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
-  useEffect(() => { setMode(null); setConfirmId(null); }, [order.id, stage, paid, balance, payments.length]);
+  useEffect(() => { setMode(null); setConfirmId(null); setVoidReason(''); }, [order.id, stage, paid, balance, payments.length]);
   useEffect(() => { setIssueId(null); }, [order.id]);
   const fields = rec(order.fields);
   const state = order.state;
@@ -61,7 +66,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
   const collect = !cancel && step >= 2 && balance > 0;
-  const disabled = blocked || h.busy;
+  const disabled = blocked || h.busy || directUndo.pending;
   const address = str(fields['address']);
   const addressRefs = str(fields['addressRefs']);
   const recipientName = str(fields['recipientName']);
@@ -95,12 +100,36 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
     setCopied(ok);
     setManualCopy(!ok);
   };
-  const reverse = async (id: string) => {
-    if (disabled) return;
-    try {
-      const ok = await h.run({ kind: 'reverse', paymentId: id });
-      if (ok) setConfirmId(null);
-    } catch { return; }
+  const scheduleVoid = (id: string, reason: PaymentReviewReason117) => {
+    if (disabled || !reason) return;
+    setConfirmId(null);
+    setVoidReason('');
+    setUndoNotice(PAYMENT_VOID_NOTICE);
+    directUndo.schedule(async (leaving) => {
+      const action = { kind: 'reverse' as const, paymentId: id, reason };
+      try {
+        if (leaving) {
+          let queued = false;
+          try { queued = await h.run(action); } catch { queued = false; }
+          if (!queued) {
+            // The screen is already leaving and the hook no longer holds this order: write it directly,
+            // then refresh the agenda if it is still mounted.
+            await applyOrder117(props, item, action);
+            h.refresh();
+          }
+        } else {
+          await h.run(action);
+        }
+      } catch {
+        // Leaving the screen: the result belongs to the reloaded screen.
+      } finally {
+        if (!leaving) setUndoNotice(null);
+      }
+    });
+  };
+  const undoVoid = () => {
+    directUndo.undo();
+    setUndoNotice(null);
   };
   const runNext = async () => {
     if (disabled) return;
@@ -131,7 +160,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
         <small>{by ? `Lo anotó ${by} · ` : ''}{fwhen(p.createdAt)}</small>
         {p.note ? <p>{p.note}</p> : null}
         {reversal ? <p>Anulación registrada.</p> : replaced ? <p>Pago corregido con una fecha nueva.</p> : reversed ? <p>Pago anulado.</p> : null}
-        {canReverse ? <button type="button" className="link" disabled={disabled} onClick={(e) => { triggerRef.current = e.currentTarget; setConfirmId(p.id); }} aria-label={`Anular pago de ${money117(p.amountCents)} con ${method} del ${fdate(p.effectiveDate)}`}>Anular pago</button> : null}
+        {canReverse ? <button type="button" className="link" disabled={disabled} onClick={(e) => { triggerRef.current = e.currentTarget; setConfirmId(p.id); setVoidReason(''); }} aria-label={`Anular pago de ${money117(p.amountCents)} con ${method} del ${fdate(p.effectiveDate)}`}>Anular pago</button> : null}
         {canReview ? <button type="button" className="link" data-testid="order-pay-review" disabled={disabled} onClick={() => setIssueId(p.id)}>{issueLabel ? `Resolver · ${issueLabel}` : 'Revisar pago'}</button> : null}
       </details>
     );
@@ -143,7 +172,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   }) : <p>Sin cambios recientes.</p>;
   return (
     <div className="stack" data-testid="order-detail">
-      <div className="spread">
+      <div className="spread" data-testid="order-summary" tabIndex={-1}>
         <div className="row">
           <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label="Volver a la agenda">Agenda</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
@@ -216,6 +245,14 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
             )}
             {balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
             {paymentNodes.length ? paymentNodes : <p>Sin pagos registrados.</p>}
+            {undoNotice ? (
+              <div className="msg warn" role="status" data-testid="order-void-notice" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span>{undoNotice}</span>
+                <button type="button" className="link" data-testid="order-undo" disabled={h.busy} onClick={undoVoid}>
+                  Deshacer
+                </button>
+              </div>
+            ) : null}
             {confirmPayment ? (
               <dialog ref={dialogRef} className="panel stack" aria-label="Confirmar anulación de pago" onCancel={(e) => { e.preventDefault(); if (!h.busy) setConfirmId(null); }} style={{ width: 'min(32rem, calc(100vw - 2rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto', margin: 'auto', padding: '1rem', background: '#fff', color: '#111', border: '2px solid #111', boxSizing: 'border-box' }}>
                 <p>¿Anular el pago de <b>{money117(confirmPayment.amountCents)}</b> con <b>{methodName(confirmPayment.method)}</b> del <b>{fdate(confirmPayment.effectiveDate) || fwhen(confirmPayment.createdAt)}</b> del pedido <b>Folio {order.folio}</b>?</p>
@@ -226,8 +263,26 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
                 ) : (
                   <p>Saldo resultante: <b>{money117(balance + confirmPayment.amountCents)}</b></p>
                 )}
+                <label>
+                  ¿Por qué anulas este pago?
+                  <select
+                    data-testid="order-void-reason"
+                    value={voidReason}
+                    disabled={disabled}
+                    onChange={(e) => setVoidReason(e.currentTarget.value as PaymentReviewReason117 | '')}
+                    aria-describedby={voidReason === '' ? 'order-void-cause' : undefined}
+                  >
+                    <option value="">Elige un motivo</option>
+                    {REVIEW_REASONS_117.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+                {voidReason === '' ? (
+                  <p id="order-void-cause" data-testid="order-void-cause">Elige el motivo de la anulación.</p>
+                ) : null}
                 <div className="row">
-                  <button type="button" className="btn" disabled={disabled} onClick={() => { void reverse(confirmPayment.id); }}>Confirmar anulación</button>
+                  <button type="button" className="btn" data-testid="order-void-confirm" disabled={disabled || voidReason === ''} onClick={() => { if (voidReason !== '') scheduleVoid(confirmPayment.id, voidReason); }}>Confirmar anulación</button>
                   <button type="button" className="btn light" disabled={h.busy} onClick={() => setConfirmId(null)}>Volver</button>
                 </div>
               </dialog>
@@ -265,11 +320,15 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
           now={new Date(props.port.deps.now())}
           fromOrder
           close={() => setIssueId(null)}
+          lastError={() => h.lastError()}
           onMark={async (payment, reason) => await h.run({ kind: 'flag', paymentId: payment.id, reason })}
           onVoid={async (payment) => await h.run({ kind: 'reverse', paymentId: payment.id })}
           onCorrect={async (payment, date) => await h.run({ kind: 'correctDate', paymentId: payment.id, date })}
           onConfirm={async (payment) => await h.run({ kind: 'confirm', paymentId: payment.id })}
-          onReview={() => setIssueId(null)}
+          onReview={() => {
+            setIssueId(null);
+            onReview?.();
+          }}
         />
       ) : null}
       {receipt ? <Receipt117 item={item} close={() => setReceipt(false)} /> : null}

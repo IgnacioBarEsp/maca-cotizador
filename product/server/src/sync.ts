@@ -985,10 +985,12 @@ const samePaymentCheck = (a: PaymentCheck117, b: PaymentCheck117): boolean =>
 async function paymentChecksProblem(
   env: Env, orderId: string, beforeRaw: Fields[string] | undefined, raw: Fields[string] | undefined, uid: string, now: number,
 ): Promise<string | null> {
-  if (raw == null) return null;
+  const before = beforeRaw == null ? {} : readPaymentChecks117(beforeRaw) ?? {};
+  const resolvedBefore = Object.entries(before).filter(([, check]) => check.result !== undefined).map(([id]) => id);
+  if (raw == null) return resolvedBefore.length > 0 ? 'bad_fields:paymentChecks117:resolved' : null;
   const checks = readPaymentChecks117(raw);
   if (!checks) return 'bad_fields:paymentChecks117:datos';
-  const before = beforeRaw == null ? {} : readPaymentChecks117(beforeRaw) ?? {};
+  if (resolvedBefore.some((id) => !Object.hasOwn(checks, id))) return 'bad_fields:paymentChecks117:resolved';
   const entries = Object.entries(checks);
   if (entries.length === 0) return null;
   for (const [id, check] of entries) {

@@ -186,22 +186,22 @@ describe('payment review on the Worker (#550)', () => {
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:at' });
     expect(await attempt({ [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'verificado', resolvedAt: '2026-11-29T12:00:01Z', resolvedBy: user.link.uid } }))
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:resolvedAt' });
-    expect(await attempt({ [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'verificado', resolvedAt: '2026-11-29T11:59:00Z', resolvedBy: user.link.uid } }))
-      .toMatchObject({ status: 'applied' });
-    expect(await attempt({ [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'anulado', resolvedAt: at, resolvedBy: user.link.uid } }))
+    const verified = { issue: 'rechazado', by: user.link.uid, at, result: 'verificado', resolvedAt: '2026-11-29T11:59:00Z', resolvedBy: user.link.uid };
+    expect(await attempt({ [pid]: verified })).toMatchObject({ status: 'applied' });
+    expect(await attempt({ [pid]: { ...verified, result: 'anulado', resolvedAt: at } }))
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:result' });
-    expect(await attempt({ [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'corregido', resolvedAt: at, resolvedBy: user.link.uid } }))
+    expect(await attempt({ [pid]: { ...verified, result: 'corregido', resolvedAt: at } }))
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:result' });
 
     const reversalId = id();
     expect((await send(user, operation(user, 'payment', reversalId, 'append', paymentFields(user, oid, -500, { reverses: pid })))).results[0]?.status)
       .toBe('applied');
-    expect(await attempt({ [reversalId]: { issue: 'rechazado', by: user.link.uid, at } }))
+    expect(await attempt({ [pid]: verified, [reversalId]: { issue: 'rechazado', by: user.link.uid, at } }))
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:pago' });
-    expect(await attempt({ [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'corregido', resolvedAt: at, resolvedBy: user.link.uid } }))
+    expect(await attempt({ [pid]: { ...verified, result: 'corregido', resolvedAt: at } }))
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:result' });
-    expect(await attempt({ [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'anulado', resolvedAt: at, resolvedBy: user.link.uid } }))
-      .toMatchObject({ status: 'applied' });
+    const voided = { ...verified, result: 'anulado', resolvedAt: at };
+    expect(await attempt({ [pid]: voided })).toMatchObject({ status: 'applied' });
 
     const pid2 = id();
     expect((await send(user, operation(user, 'payment', pid2, 'append', paymentFields(user, oid, 500, { effectiveDate: '2026-11-13' })))).results[0]?.status)
@@ -210,14 +210,33 @@ describe('payment review on the Worker (#550)', () => {
     expect((await send(user, operation(user, 'payment', replacementId, 'append', paymentFields(user, oid, 500, {
       replaces: pid2, effectiveDate: '2026-11-12',
     })))).results[0]?.status).toBe('applied');
-    expect(await attempt({ [pid2]: { issue: 'rechazado', by: user.link.uid, at } }))
+    expect(await attempt({ [pid]: voided, [pid2]: { issue: 'rechazado', by: user.link.uid, at } }))
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:pago' });
-    expect(await attempt({ [replacementId]: { issue: 'fecha_incorrecta', by: user.link.uid, at } }))
+    expect(await attempt({ [pid]: voided, [replacementId]: { issue: 'fecha_incorrecta', by: user.link.uid, at } }))
       .toMatchObject({ status: 'applied' });
     expect(await attempt({
-      [pid]: { issue: 'rechazado', by: user.link.uid, at, result: 'anulado', resolvedAt: at, resolvedBy: user.link.uid },
+      [pid]: voided,
       [pid2]: { issue: 'rechazado', by: user.link.uid, at, result: 'corregido', resolvedAt: at, resolvedBy: user.link.uid },
     })).toMatchObject({ status: 'applied' });
+  });
+
+  it('Major: rejects clearing resolved paymentChecks entries with empty object or null', async () => {
+    const { user, oid, pid } = await capturedPayment(500);
+    const at = '2026-11-29T05:00:00Z';
+    const revision = async () => Number((await serverRecord('order', oid))!.revision);
+    const resolved = { issue: 'rechazado', by: user.link.uid, at, result: 'verificado', resolvedAt: at, resolvedBy: user.link.uid };
+    expect((await send(user, operation(user, 'order', oid, 'update', {
+      paymentChecks117: JSON.stringify({ [pid]: resolved }),
+    }, { baseRevision: 1 }))).results[0]).toMatchObject({ status: 'applied' });
+
+    for (const body of ['{}', null]) {
+      const result = (await send(user, operation(user, 'order', oid, 'update', {
+        paymentChecks117: body,
+      }, { baseRevision: await revision() }))).results[0];
+      expect(result).toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:resolved' });
+    }
+    expect(await checksField(oid)).toEqual({ [pid]: resolved });
+    expect(await revision()).toBe(2);
   });
 
   it('rejects correcting a reversed payment, a different amount, method or date, without side effects', async () => {

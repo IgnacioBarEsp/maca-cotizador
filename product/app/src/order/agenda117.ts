@@ -8,6 +8,7 @@ type OpLike = { opId?: string; op: { entity: string; kind?: string; entityId: st
 export const PAYMENT_REPLACED_CONFLICT_117 = 'Otra persona corrigió este pago primero. Revisa la fecha.';
 export const PAYMENT_REVERSED_CONFLICT_117 = 'Otra persona anuló este pago primero. Revisa el saldo.';
 export const ORDER_CHANGED_CONFLICT_117 = 'Otra persona cambió este pedido. Revisa los datos.';
+export const PAYMENT_REVIEW_CONFLICT_117 = 'No se guardó tu revisión del pago. Otra persona cambió este pedido.';
 const ORDER_EDIT_CONFLICT_117 = (field: 'estado' | 'entrega' | 'nota'): string =>
   `No se guardó tu cambio en ${field}. Otra persona cambió este pedido.`;
 const DELIVERY_CONFLICT_FIELDS = [
@@ -62,11 +63,13 @@ export function paymentConflictNotice117(
     const replaces = field(fields, 'replaces');
     const reverses = field(fields, 'reverses');
     if (typeof replaces !== 'string' && typeof reverses !== 'string') continue;
+    // The notice names what the other person did to the original: voided it or corrected its date.
+    const original = typeof replaces === 'string' ? replaces : reverses;
+    const reversedFirst = payments.some((payment) => payment.reverses === original);
+    const replacedFirst = payments.some((payment) => payment.replaces === original);
     const notice = typeof replaces === 'string'
-      ? (payments.some((payment) => payment.reverses === replaces) && !payments.some((payment) => payment.replaces === replaces)
-        ? PAYMENT_REVERSED_CONFLICT_117
-        : PAYMENT_REPLACED_CONFLICT_117)
-      : PAYMENT_REVERSED_CONFLICT_117;
+      ? (reversedFirst && !replacedFirst ? PAYMENT_REVERSED_CONFLICT_117 : PAYMENT_REPLACED_CONFLICT_117)
+      : (replacedFirst && !reversedFirst ? PAYMENT_REPLACED_CONFLICT_117 : PAYMENT_REVERSED_CONFLICT_117);
     const conflictOpId = typeof entry.opId === 'string' ? entry.opId : '';
     return { notice, conflictOpId };
   }
@@ -88,6 +91,7 @@ function orderConflictNotice(fields: unknown): string {
     if (NOTE_CONFLICT_FIELDS.some((key) => key in keys)) return ORDER_EDIT_CONFLICT_117('nota');
     if (DELIVERY_CONFLICT_FIELDS.some((key) => key in keys)) return ORDER_EDIT_CONFLICT_117('entrega');
     if ('state' in keys || 'stateHistory' in keys) return ORDER_EDIT_CONFLICT_117('estado');
+    if ('paymentChecks117' in keys) return PAYMENT_REVIEW_CONFLICT_117;
   }
   return ORDER_CHANGED_CONFLICT_117;
 }

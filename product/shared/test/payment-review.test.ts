@@ -3,6 +3,8 @@ import {
   PAYMENT_CORRECT_DATE_ERROR,
   PAYMENT_ISSUE_LABELS,
   correctPaymentDateError,
+  correctedPaymentCreatedAt,
+  normalizeCorrectedDate,
   paymentIssueKey,
   paymentIssueLabel,
   paymentReviewAllowed,
@@ -36,6 +38,12 @@ describe('payment review domain', () => {
     }
     expect(correctPaymentDateError('2026-12-09', '2026-12-10', now)).toBeNull();
     expect(correctPaymentDateError('2026-12-18T10:00', '2026-12-10', now)).toBeNull();
+  });
+
+  it('keeps the original time of day when correcting to another date and uses the chosen time when given', () => {
+    expect(normalizeCorrectedDate('2026-12-09T10:00')).toBe('2026-12-09');
+    expect(correctedPaymentCreatedAt('2026-12-09', '2026-12-10T18:00:00Z')).toBe('2026-12-09T18:00:00.000Z');
+    expect(correctedPaymentCreatedAt('2026-12-09T10:00', '2026-12-10T18:00:00Z')).toBe('2026-12-09T16:00:00.000Z');
   });
 
   it('invalidates stale revisions and foreign workshops', () => {

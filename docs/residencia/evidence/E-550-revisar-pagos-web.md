@@ -18,13 +18,13 @@ F-23. Los datos de las pruebas son sintéticos. No se usan valores reales.
 
 - Marcar escribe solo paymentChecks117 en el pedido y deja intacto el pago.
 - Confirmar escribe result verificado, resolvedAt y resolvedBy sin tocar el pago y lo saca de la lista.
-- Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma acción y conserva el original.
-- Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método y una fecha pasada distinta; saldo y anticipo cuentan solo el reemplazo.
+- Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma transacción y conserva el original. El «Anular pago» directo exige un motivo sin preselección, deshabilita el botón con su causa y deja el mismo rastro. Anular y corregir fecha muestran «Pago anulado.» / «Fecha corregida.» con «Deshacer» durante 8 s antes de encolar; «Deshacer» no escribe y vencer, salir o desmontar encola una sola vez.
+- Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método, conserva la hora y usa una fecha pasada distinta; saldo y anticipo cuentan solo el reemplazo.
 - Una segunda corrección, corregir un pago reversado o cambiar importe, método o fecha se rechaza sin efectos.
 - Una revisión vieja, un pago de otro pedido o taller, campos de dinero o más de 8 KiB se rechazan sin modificar el estado.
-- Una app con protocolo 3 recibe 426 protocol_unsupported con minProtocolVersion 4.
-- El rastro de auditoría de una entrada resuelta conserva issue, by y at; solo una re-marca con by === uid puede cambiarlos y reabrirla, sin dejar resolvedAt ni resolvedBy.
-- En la agenda, una edición propia rechazada de estado, entrega o nota muestra «No se guardó tu cambio en estado. Otra persona cambió este pedido.», «No se guardó tu cambio en entrega. Otra persona cambió este pedido.» o «No se guardó tu cambio en nota. Otra persona cambió este pedido.»; un conflicto de quote también muestra aviso. «Entendido» descarta el conflicto y recarga.
+- Una app con protocolo 3 recibe 426 protocol_unsupported con minProtocolVersion 4 y muestra el aviso de actualizar la app.
+- El rastro de auditoría es solo de agregar: conserva issue, by y at en entradas resueltas, no permite quitarlas con `{}` ni `null`, y solo una re-marca con by === uid puede reabrirlas sin dejar resolvedAt ni resolvedBy.
+- En la agenda, una edición propia rechazada de estado, entrega o nota muestra «No se guardó tu cambio en estado. Otra persona cambió este pedido.», «No se guardó tu cambio en entrega. Otra persona cambió este pedido.» o «No se guardó tu cambio en nota. Otra persona cambió este pedido.»; un conflicto de quote también muestra aviso. «Entendido» descarta solo el conflicto mostrado y recarga.
 
 e2e: `product/app/scripts/test-workshop-quote-117.mjs` con datos ficticios sobre el paquete de laboratorio 550-web-1, con main (#547) ya fusionado.
 
@@ -46,4 +46,4 @@ Revisión adversarial: 0 Blocker y 0 Major pendientes. Se corrigieron los dos Mi
 
 ## Recuperación
 
-Si un pago revisado debe revertirse, se anula el pago o se corrige la fecha con un movimiento nuevo; el original permanece en el historial. Ocultar «Pagos por revisar» conserva los pagos y `paymentChecks117`; volver a la versión anterior del Worker junto con la app restaura el aviso de actualizar sin borrar datos. Ver [límites](../descartadas.md).
+Si un pago revisado debe revertirse, se anula el pago o se corrige la fecha con un movimiento nuevo; el original permanece en el historial. Publicación: el Worker y la web se publican juntos con «Publicar taller»; la web en caché recibe 426 y muestra el aviso de actualizar; al recargar toma el paquete nuevo. Reversión: es solo de la interfaz; volver al Worker v3 después de guardar un `replaces` haría que las apps v3 cuenten doble, así que el Worker v4 se queda. Ocultar «Pagos por revisar» conserva los pagos y `paymentChecks117`. Ver [límites](../descartadas.md).

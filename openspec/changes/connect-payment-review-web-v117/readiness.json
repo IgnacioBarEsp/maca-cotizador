@@ -303,7 +303,7 @@
     }
   ],
   "rollback": {
-    "strategy": "Ocultar la pantalla y el enlace. Conservar los pagos marcados y el historial.",
+    "strategy": "Reversión solo de la interfaz: ocultar «Pagos por revisar» y su enlace; el Worker v4 se queda porque volver al v3 haría que las apps v3 cuenten doble los pagos con replaces. Conservar los pagos marcados y el historial.",
     "status": "pending",
     "evidence": null,
     "justification": null

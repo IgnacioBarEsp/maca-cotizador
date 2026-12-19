@@ -4,6 +4,7 @@ import {
   ORDER_CHANGED_CONFLICT_117,
   PAYMENT_REPLACED_CONFLICT_117,
   PAYMENT_REVERSED_CONFLICT_117,
+  PAYMENT_REVIEW_CONFLICT_117,
   paymentConflictNotice117,
   readAgenda117,
 } from './agenda117';
@@ -125,13 +126,26 @@ describe('paymentConflictNotice117', () => {
     expect(PAYMENT_REVERSED_CONFLICT_117).toBe('Otra persona anuló este pago primero. Revisa el saldo.');
   });
 
+  it('Minor: anular un pago que otra persona ya corrigió avisa de la corrección, no de una anulación', () => {
+    const replaced = [base, { ...base, id: 'p2', effectiveDate: '2026-01-29', replaces: 'p1' }];
+    expect(paymentConflictNotice117([conflict('c5', { reverses: 'p1' })], replaced)).toEqual({
+      notice: PAYMENT_REPLACED_CONFLICT_117, conflictOpId: 'c5',
+    });
+  });
+
   it('Minor: avisa de cualquier conflicto de pedido con el texto genérico', () => {
     const orderConflict = (opId: string, fields: Record<string, unknown>) => ({
       opId, op: { entity: 'order', kind: 'update', entityId: 'o1', fields },
     });
     const expected = { notice: ORDER_CHANGED_CONFLICT_117, conflictOpId: 'c4' };
     expect(ORDER_CHANGED_CONFLICT_117).toBe('Otra persona cambió este pedido. Revisa los datos.');
-    expect(paymentConflictNotice117([orderConflict('c4', { paymentChecks117: '{}' })], [base])).toEqual(expected);
+    expect(paymentConflictNotice117([orderConflict('c4', { folio: 'F-1' })], [base])).toEqual(expected);
+  });
+
+  it('Minor: una revisión de pago rechazada lo dice con su texto', () => {
+    const orderConflict = { opId: 'c6', op: { entity: 'order', kind: 'update', entityId: 'o1', fields: { paymentChecks117: '{}' } } };
+    expect(PAYMENT_REVIEW_CONFLICT_117).toBe('No se guardó tu revisión del pago. Otra persona cambió este pedido.');
+    expect(paymentConflictNotice117([orderConflict], [base])).toEqual({ notice: PAYMENT_REVIEW_CONFLICT_117, conflictOpId: 'c6' });
   });
 
   it('Minor 2: nombra el campo de la edición propia rechazada (estado, entrega o nota)', () => {

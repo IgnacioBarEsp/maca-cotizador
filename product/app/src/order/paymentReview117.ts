@@ -2,11 +2,13 @@
 // paymentChecks117. Voiding reuses the existing reversal entry; a date correction is one new payment carrying replaces.
 
 import { orderBalance, type PaymentMethod } from '../../../shared/src/domain/order';
+import { localDate } from '../../../shared/src/domain/quote';
 import {
   PAYMENT_CORRECT_DATE_ERROR,
   PAYMENT_ISSUE_LABELS,
   PAYMENT_ISSUES,
   correctPaymentDateError,
+  correctedPaymentCreatedAt,
   normalizeCorrectedDate,
   paymentChecks117Check,
   paymentIssueKey,
@@ -18,7 +20,7 @@ import {
 } from '../../../shared/src/domain/payment-review';
 import type { CatalogDeps } from '../catalog/repository';
 import { formatMoney, formatShopDate, formatShopTime } from '../catalog/format';
-import { PAYMENT_NAMES, paymentFields, readPayments, reversePayment, type Payment } from './payments';
+import { PAYMENT_NAMES, paymentFields, readPayments, type Payment } from './payments';
 import type { OrderRecord } from './repository';
 
 export type PaymentReviewReason117 = PaymentIssue;
@@ -272,15 +274,52 @@ export async function recordVoidResult117(deps: CatalogDeps, orderId: string, pa
   return updateCheckResult(deps, orderId, paymentId, 'anulado');
 }
 
+async function resolvedCheckPatch(
+  deps: CatalogDeps,
+  orderId: string,
+  paymentId: string,
+  result: 'anulado' | 'corregido',
+  reason?: unknown,
+): Promise<string> {
+  const record = await deps.store.getRecord('order', orderId);
+  if (!record || record.deleted) throw new Error('Este pedido ya no está disponible.');
+  const current = readPaymentChecks117(record.fields.paymentChecks117) ?? {};
+  const previous = current[paymentId];
+  const now = deps.now();
+  let entry: PaymentCheck117;
+  if (previous) {
+    entry = { ...previous, result, resolvedAt: now, resolvedBy: deps.author };
+  } else {
+    const issue = paymentIssueKey(reason);
+    if (!issue) throw new Error(result === 'anulado' ? 'Elige el motivo de la anulación.' : 'Elige el motivo de la corrección.');
+    entry = {
+      issue, by: deps.author, at: now, result, resolvedAt: now, resolvedBy: deps.author,
+    };
+  }
+  const next = JSON.stringify({ ...current, [paymentId]: entry });
+  if (paymentChecks117Check(next)) throw new Error('Revisa el pago antes de guardar.');
+  return next;
+}
+
 export async function voidPayment117(
   deps: CatalogDeps,
   order: OrderRecord,
   payment: Payment,
+  reason?: unknown,
   beforeCommit?: () => Promise<void>,
 ): Promise<true> {
   await originalPayment(deps, order, payment);
-  await reversePayment(deps, payment, beforeCommit);
-  await recordVoidResult117(deps, order.id, payment.id);
+  const orderCheck = await resolvedCheckPatch(deps, order.id, payment.id, 'anulado', reason);
+  const now = deps.now();
+  const fields = paymentFields({
+    amountCents: -payment.amountCents,
+    method: payment.method,
+    effectiveDate: localDate(new Date(now)),
+  }, payment.orderId, deps.author, now, payment.id);
+  await deps.engine.appendPaymentWithOrder117(deps.newId(), fields, order.id, { paymentChecks117: orderCheck }, async () => {
+    await originalPayment(deps, order, payment);
+    if (beforeCommit) await beforeCommit();
+  });
   return true;
 }
 
@@ -295,18 +334,29 @@ export async function correctPaymentDate117(
   if (error) throw new Error(error);
   await originalPayment(deps, order, payment);
   const effectiveDate = normalizeCorrectedDate(value);
+  const createdAt = correctedPaymentCreatedAt(value, payment.createdAt);
   const replacementId = deps.newId();
   const fields = paymentFields({
     amountCents: payment.amountCents,
     method: payment.method,
     effectiveDate,
     note: payment.note ?? undefined,
-  }, payment.orderId, deps.author, deps.now(), null, payment.id);
-  await deps.engine.appendPayment(replacementId, fields, async () => {
-    await originalPayment(deps, order, payment);
-    if (beforeCommit) await beforeCommit();
-  });
-  await updateCheckResult(deps, order.id, payment.id, 'corregido');
+  }, payment.orderId, deps.author, createdAt, null, payment.id);
+  const record = await deps.store.getRecord('order', order.id);
+  if (!record || record.deleted) throw new Error('Este pedido ya no está disponible.');
+  const current = readPaymentChecks117(record.fields.paymentChecks117) ?? {};
+  if (current[payment.id]) {
+    const orderCheck = await resolvedCheckPatch(deps, order.id, payment.id, 'corregido');
+    await deps.engine.appendPaymentWithOrder117(replacementId, fields, order.id, { paymentChecks117: orderCheck }, async () => {
+      await originalPayment(deps, order, payment);
+      if (beforeCommit) await beforeCommit();
+    });
+  } else {
+    await deps.engine.appendPayment(replacementId, fields, async () => {
+      await originalPayment(deps, order, payment);
+      if (beforeCommit) await beforeCommit();
+    });
+  }
   return true;
 }
 export const replacePaymentDate117 = correctPaymentDate117;

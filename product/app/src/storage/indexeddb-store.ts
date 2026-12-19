@@ -231,6 +231,31 @@ export class IndexedDbRecordStore implements RecordStore {
     });
   }
 
+  async saveBatch117(entries: ReadonlyArray<{ record: LocalRecord; op: Operation }>, meta: Record<string, string | null>, check: () => void): Promise<void> {
+    if (entries.length < 1 || entries.length > 250) throw new Error('batch_size');
+    if (new Set(entries.map(({ op }) => op.opId)).size !== entries.length) throw new Error('duplicate_operation');
+    const records = entries.map(({ record }) => record);
+    const stored = await Promise.all(entries.map(async ({ record, op }) => ({
+      record: await this.sealRecord(record),
+      op: await this.sealOp(op),
+      opId: op.opId,
+    })));
+    const sealedMeta = await this.sealMeta(meta);
+    await this.run(['records', 'outbox', 'failed', 'conflicts', 'meta'], 'readwrite', async (tx) => {
+      for (const { opId } of stored) {
+        const pending = await request(tx.objectStore('outbox').index('opId').getKey(opId));
+        const failed = await request(tx.objectStore('failed').getKey(opId));
+        if (pending !== undefined || failed !== undefined) throw new Error('duplicate_operation');
+      }
+      check();
+      for (const item of stored) tx.objectStore('records').put(item.record);
+      await purgeTraces(tx, tombstoneKeys(records));
+      writeMeta(tx, sealedMeta);
+      for (const item of stored) await request(tx.objectStore('outbox').add({ opId: item.opId, op: item.op } satisfies StoredOp));
+      check();
+    });
+  }
+
   async getRecord(entity: EntityName, id: string): Promise<LocalRecord | null> {
     const stored = await this.run(['records'], 'readonly', async (tx) => (await request(tx.objectStore('records').get(recordKey(entity, id)))) as StoredRecord | undefined);
     return stored ? this.openRecord(stored) : null;

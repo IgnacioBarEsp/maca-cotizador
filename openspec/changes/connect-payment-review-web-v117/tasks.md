@@ -1,10 +1,10 @@
 # Tareas
 
-- [ ] 1.1 Registrar el alcance de #550, la elección P-114 y el flujo F-16.
+- [ ] 1.1 Registrar el alcance de #550, la elección P-115 y el flujo F-23.
 - [ ] 1.2 Preparar el change y la evidencia pendiente de sus superficies.
 - [ ] 2.1 Mantener los pagos solo de agregar: quitar `review` y `void`/`issue` de `payment`; revertir lo que mutaba pagos.
 - [ ] 2.2 Añadir `paymentChecks117` al pedido con `baseRevision`, forma, tamaño y validación de pagos del mismo pedido y taller.
-- [ ] 2.3 Anular con confirmación en `<dialog>` modal: reversa existente y `result: 'anulado'` en la misma acción, sin «Deshacer».
+- [ ] 2.3 Anular con confirmación en `<dialog>` modal y motivo obligatorio en el flujo directo: reversa existente y `result: 'anulado'` en la misma transacción, con aviso de «Deshacer» durante 8 s antes de encolar.
 - [ ] 2.4 Corregir fecha con una sola operación `append` con `replaces` y transacción atómica en el servidor con marca en `payment_reversal`; saldo y anticipo cuentan solo el reemplazo.
 - [ ] 2.5 Subir `PROTOCOL_VERSION` para que una app vieja reciba 426 y el aviso de actualizar.
 - [ ] 2.6 Conectar el diálogo nativo de `PaymentIssue117` con foco inicial, Escape y devolución de foco; mostrar el resultado sin desmontar la hoja; dejar `PaymentReview117` exportado.

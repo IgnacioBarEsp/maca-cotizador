@@ -220,7 +220,7 @@ Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos 
 
 ### #550 · Pagos por revisar
 
-v1.17 anula sin confirmar; aquí se confirma porque no hay deshacer en dinero (ux/08). Los pagos siguen siendo solo de agregar: el motivo y el resultado de la revisión se guardan en el pedido (`paymentChecks117`) y no en el pago. Anular conserva la reversa y el original en el historial; corregir la fecha es un solo pago nuevo con `replaces`, atómico en el servidor, y sin cobro doble. La app vieja recibe el aviso de actualizar por la versión de protocolo.
+v1.17 anulaba sin confirmar y no tenía «Deshacer»; aquí se confirma y se agrega «Deshacer» durante 8 s antes de encolar la operación, por la regla 9 y el §1 de ux/08. Los pagos siguen siendo solo de agregar: el motivo y el resultado de la revisión se guardan en el pedido (`paymentChecks117`) y no en el pago. Anular conserva la reversa y el original en el historial; corregir la fecha es un solo pago nuevo con `replaces`, atómico en el servidor, y sin cobro doble. La app vieja recibe el aviso de actualizar por la versión de protocolo.
 
 ## Decisión posterior
 

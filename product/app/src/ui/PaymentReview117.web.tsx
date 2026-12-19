@@ -31,6 +31,9 @@ export interface PaymentReview117Props {
   recorder?: string;
   receiver?: string;
   author?: string;
+  authorName?: string;
+  authorId?: string;
+  lastError?: () => string;
   onAgenda?: () => void;
   onBack?: () => void;
   onOpenOrder?: (id: string) => void;
@@ -107,6 +110,13 @@ export function PaymentReview117(props: PaymentReview117Props) {
         return list.some((payment) => payment.id === selected.payment.id) ? list : [...list, selected.payment];
       })()
     : [];
+  const authorFor = (payment: Payment): string => {
+    if (props.authorId && payment.createdBy !== props.authorId) return 'Otra persona';
+    const name = [props.authorName, props.author]
+      .map((value) => (typeof value === 'string' ? value.trim() : ''))
+      .find((value) => value.length > 0 && value !== payment.createdBy);
+    return name ?? 'Otra persona';
+  };
 
   return (
     <div className="buy117 review550" data-workshop-screen="PaymentReview117" data-testid="review-page">
@@ -117,8 +127,8 @@ export function PaymentReview117(props: PaymentReview117Props) {
           className="link back"
           data-testid="review-back"
           onClick={() => {
-            if (props.onAgenda) props.onAgenda();
-            else props.onBack?.();
+            if (props.onBack) props.onBack();
+            else props.onAgenda?.();
           }}
         >
           <BackArrow />
@@ -133,8 +143,11 @@ export function PaymentReview117(props: PaymentReview117Props) {
         {count === 0 ? (
           <section className="reviewEmpty stack">
             <p>Todos los pagos están revisados.</p>
-            <button type="button" className="link" data-testid="review-agenda" onClick={props.onAgenda}>
-              Volver a la agenda
+            <button type="button" className="link" data-testid="review-agenda" onClick={() => {
+              if (props.onBack) props.onBack();
+              else props.onAgenda?.();
+            }}>
+              Volver
             </button>
           </section>
         ) : (
@@ -176,9 +189,10 @@ export function PaymentReview117(props: PaymentReview117Props) {
           buyer={buyerOf(selected.order.id, selected.order)}
           folio={selected.order.folio}
           receiver={props.receiver ?? props.recorder}
-          author={props.author}
+          author={authorFor(selected.payment)}
           now={now}
           close={() => setSelected(null)}
+          lastError={props.lastError}
           onOpenOrder={props.onOpenOrder}
           onReview={props.onReview}
           onMark={props.onMark}

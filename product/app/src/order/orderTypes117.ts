@@ -40,7 +40,7 @@ export type OrdersProps117 = {
 
 export type OrderAction117 =
   | { kind: 'pay'; cents: number; method: PaymentMethod; at: string; receiver: string }
-  | { kind: 'reverse'; paymentId: string }
+  | { kind: 'reverse'; paymentId: string; reason?: PaymentReviewReason117 }
   | { kind: 'flag'; paymentId: string; reason: PaymentReviewReason117 }
   | { kind: 'confirm'; paymentId: string }
   | { kind: 'correctDate'; paymentId: string; date: string }

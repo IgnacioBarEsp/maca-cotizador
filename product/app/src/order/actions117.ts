@@ -1,7 +1,7 @@
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
 import { readAgenda117 } from './agenda117';
-import { savePayment, reversePayment } from './payments';
-import { confirmPayment117, correctPaymentDate117, markPayment117, recordVoidResult117 } from './paymentReview117';
+import { savePayment } from './payments';
+import { confirmPayment117, correctPaymentDate117, markPayment117, voidPayment117 } from './paymentReview117';
 import { moveOrder, deliverOrder, cancelOrder } from './state';
 import { correctionStates } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
@@ -83,8 +83,7 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           if (target.reverses || target.amountCents <= 0) throw new Error('Elige el pago original.');
           if (fresh.payments.some((payment) => payment.reverses === action.paymentId)) throw new Error('Ya se anuló este pago.');
           if (fresh.payments.some((payment) => payment.replaces === action.paymentId)) throw new Error('Ya se corrigió este pago.');
-          await reversePayment(deps, target, beforeCommit);
-          await recordVoidResult117(deps, order.id, target.id);
+          await voidPayment117(deps, order, target, action.reason, beforeCommit);
           break;
         }
         case 'flag': {

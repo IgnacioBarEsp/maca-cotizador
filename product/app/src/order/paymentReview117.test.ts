@@ -13,7 +13,9 @@ import {
   voidPayment117,
 } from './paymentReview117';
 import { paymentSummary, readPayments, savePayment, type Payment as PaymentType } from './payments';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
+import { PROTOCOL_VERSION } from '../../../shared/src/protocol/types';
+import { savingDetail } from '../ui/saveStatus';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 
@@ -226,6 +228,41 @@ describe('paymentReview117', () => {
     })).rejects.toThrow('El pedido cambió.');
     expect(readPayments(await deps.store.listRecords())).toMatchObject([{ id: 'pay-1', amountCents: 400 }]);
     expect(paymentSummary(1000, readPayments(await deps.store.listRecords())).balance).toBe(600n);
+  });
+
+  it('Minor: voiding is atomic; a failed check leaves neither reversal nor review result', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const o = order();
+    const first = readPayments(await deps.store.listRecords())[0]!;
+    await markPayment117(deps, o, first, 'rechazado');
+    const checksBefore = await readChecks(deps);
+    const pendingBefore = (await deps.store.listPending()).length;
+
+    await expect(voidPayment117(deps, o, first, undefined, async () => {
+      throw new Error('El pedido cambió.');
+    })).rejects.toThrow('El pedido cambió.');
+
+    expect(readPayments(await deps.store.listRecords())).toMatchObject([{ id: 'pay-1', amountCents: 400 }]);
+    expect(await readChecks(deps)).toEqual(checksBefore);
+    expect((await deps.store.listPending()).length).toBe(pendingBefore);
+  });
+
+  it('Major 6: si la cuenta responde 426 (app con protocolo viejo) la anulación queda en este teléfono y sale el aviso de actualizar', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const o = order();
+    const first = readPayments(await deps.store.listRecords())[0]!;
+    await markPayment117(deps, o, first, 'rechazado');
+    await voidPayment117(deps, o, first);
+    const pending = (await deps.store.listPending()).length;
+    const refused = { status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } } as const;
+    const transport: Transport = { push: async () => refused, pull: async () => refused };
+    const old = new SyncEngine(deps.store, transport, { deviceId: 'dev-ficticio', deviceCode: 'D3' }, () => crypto.randomUUID());
+    const report = await old.sync();
+    expect(report.state).toBe('update_required');
+    expect((await deps.store.listPending()).length).toBe(pending);
+    expect(savingDetail({ linked: true, state: report.state, pending, notices: 0 })).toMatch(/^Actualiza la app para seguir guardando\./);
   });
 
   it('B2: voiding writes result anulado, rejects a later correction and never charges twice', async () => {

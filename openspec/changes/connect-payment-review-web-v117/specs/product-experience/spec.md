@@ -21,8 +21,9 @@ The connected web app SHALL let the florist flag payments from an order, void th
 - **WHEN** the florist chooses «Anular pago» on a flagged payment
 - **THEN** a native modal `<dialog>` asks «¿Anular pago?» with «Quedarán por cobrar <saldo>. El pago original seguirá en el historial.», «Anular pago» and «Volver»
 - **AND** only after confirming does the app append the existing reversal with `reverses` and a negative amount
-- **AND** in the same action it writes `result: 'anulado'` and `resolvedAt` in `paymentChecks117`
-- **AND** there is no «Deshacer» and the original payment remains in the history
+- **AND** in the same transaction it writes `result: 'anulado'` and `resolvedAt` in `paymentChecks117`
+- **AND** a notice with «Deshacer» is shown for 8 s before queueing; «Deshacer» cancels without writing and, when the timer ends, the screen is left or the component unmounts, the reversal is queued once
+- **AND** the original payment remains in the history
 
 #### Scenario: Correct the date atomically
 

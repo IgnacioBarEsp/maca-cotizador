@@ -1,6 +1,6 @@
 ## Context
 
-La app nativa ya marca y resuelve pagos. Referencias: P-55 A-R2, #429 y [OrderPayments.tsx](../../../product/app/src/ui/OrderPayments.tsx). La web v1.17 aún no ofrece «Pagos por revisar». La elección visual es P-114 y el flujo es F-16.
+La app nativa ya marca y resuelve pagos. Referencias: P-55 A-R2, #429 y [OrderPayments.tsx](../../../product/app/src/ui/OrderPayments.tsx). La web v1.17 aún no ofrece «Pagos por revisar». La elección visual es P-115 y el flujo es F-23.
 
 ## Goals / Non-Goals
 
@@ -11,20 +11,21 @@ Queda fuera cambiar la app nativa, cobrar con tarjeta, borrar pagos o reescribir
 ## Decisions
 
 - Los pagos solo se agregan. Se retira la operación `review` y los campos `void`/`issue` de `payment`; lo que mutaba pagos en shared, servidor y app se revierte.
-- El motivo de revisión es el campo opcional `paymentChecks117` del pedido: JSON de hasta 8 KiB con `{ [paymentId]: { issue, by, at, result?, resolvedAt? } }`, escrito con `baseRevision` y encadenado como los demás campos protegidos. Marcar y «El pago está bien» solo escriben ese campo. El servidor valida forma, tamaño, que cada pago exista en ese pedido y taller, y rechaza campos de dinero.
-- Anular reutiliza la reversa existente de #429 (`append` con `reverses` e importe negativo) y, en la misma acción, escribe `result: 'anulado'` en `paymentChecks117`. Antes pide confirmación en un `<dialog>` modal con «¿Anular pago?», «Quedarán por cobrar <saldo>. El pago original seguirá en el historial.», «Anular pago» y «Volver». No hay «Deshacer».
-- Corregir fecha es una sola operación `append` de un pago nuevo con `replaces: <id original>`. El servidor, en la misma transacción D1, valida que el original exista en el mismo pedido y taller, no esté reversado ni reemplazado, tenga el mismo importe y método, y que la fecha nueva sea pasada (con `FUTURE_DATE_MARGIN_MS`) y distinta; inserta la marca en `payment_reversal` para que el saldo y la verificación de anticipo cuenten solo el reemplazo. Si algo falla se rechaza sin efectos. Antes pide confirmación en un `<dialog>` modal con «¿Corregir fecha?» y «Se anula el original y se anota el pago con la fecha correcta.».
+- El motivo de revisión es el campo opcional `paymentChecks117` del pedido: JSON de hasta 8 KiB con `{ [paymentId]: { issue, by, at, result?, resolvedAt? } }`, escrito con `baseRevision` y encadenado como los demás campos protegidos. Marcar y «El pago está bien» solo escriben ese campo, y «El pago está bien» queda deshabilitado mientras el pago no tenga una marca pendiente. El rastro es solo de agregar: una escritura no puede quitar entradas resueltas con `{}`, `null` ni omitiéndolas. El servidor valida forma, tamaño, que cada pago exista en ese pedido y taller, y rechaza campos de dinero.
+- Anular reutiliza la reversa existente de #429 (`append` con `reverses` e importe negativo) y, en la misma transacción, escribe `result: 'anulado'` en `paymentChecks117`. Antes pide confirmación en un `<dialog>` modal con «¿Anular pago?», «Quedarán por cobrar <saldo>. El pago original seguirá en el historial.», «Anular pago» y «Volver». El «Anular pago» directo del pedido exige un motivo sin valor preseleccionado, con el botón deshabilitado y su causa a la vista, y deja el mismo rastro que el flujo de revisión. Anular y corregir fecha muestran un aviso «Pago anulado.» o «Fecha corregida.» con «Deshacer» durante 8 s antes de encolar la operación; «Deshacer» la cancela sin escribir nada y, al vencer el plazo, al salir de la pantalla o al desmontar, la operación se encola una sola vez.
+- Corregir fecha es una sola operación `append` de un pago nuevo con `replaces: <id original>` y conserva la hora del pago original cuando la fecha elegida no la cambia. El servidor, en la misma transacción D1, valida que el original exista en el mismo pedido y taller, no esté reversado ni reemplazado, tenga el mismo importe y método, y que la fecha nueva sea pasada (con `FUTURE_DATE_MARGIN_MS`) y distinta; inserta la marca en `payment_reversal` para que el saldo y la verificación de anticipo cuenten solo el reemplazo. Si algo falla se rechaza sin efectos. Antes pide confirmación en un `<dialog>` modal con «¿Corregir fecha?» y «Se anula el original y se anota el pago con la fecha correcta.».
 - Confirmar escribe `result: 'verificado'` en `paymentChecks117`; el pago sale de la lista sin tocar el registro de pago.
 - La lista «Pagos por revisar» se arma con los motivos pendientes de `paymentChecks117` sin resultado; un pago reversado o reemplazado no aparece.
 - `PROTOCOL_VERSION` sube para que las apps viejas reciban 426 `protocol_unsupported` y el aviso de actualizar en vez de descartar pagos con `replaces` o pedidos con `paymentChecks117`.
-- El diálogo de revisión es un `<dialog>` modal nativo (`showModal`), con foco inicial, Escape y devolución del foco. Tras anular o corregir muestra el resultado y la hoja no se desmonta al recargar el pedido. `PaymentReview117` queda exportado y listo, sin tocar `ConnectedQuote117`, `moreMenu117` ni el registro ahora.
-- La pantalla sigue P-114 y el flujo F-16. Ocultar la pantalla y su enlace no borra datos.
+- Orden de publicación: «Publicar taller» publica el Worker y la web juntos. Una web en caché recibe 426, muestra el aviso de actualizar y, al recargar, toma el paquete nuevo. Volver al Worker v3 después de guardar un `replaces` haría que las apps v3 cuenten doble, así que la reversión es solo de la interfaz: el Worker v4 se queda.
+- El diálogo de revisión es un `<dialog>` modal nativo (`showModal`), con foco inicial, Escape y devolución del foco al resumen del pedido. El error real de una acción se muestra dentro del diálogo abierto (`role=alert`), no detrás. Tras anular o corregir muestra el resultado con «Deshacer» durante 8 s y la hoja no se desmonta al recargar el pedido. «Ver pagos por revisar» abre `PaymentReview117` y «Volver» regresa al pedido.
+- La pantalla sigue P-115 y el flujo F-23. Ocultar la pantalla y su enlace no borra datos.
 
 ## Revisión visual
 
 | Revisión visual | Decisión |
 |---|---|
-| Elegido por delegación | P-114. Pagos por revisar de v1.17. |
+| Elegido por Ignacio | P-115. Pagos por revisar de v1.17. |
 | Huecos | La web conectada aún no muestra la lista de pagos marcados. La revisión queda junto a Pedidos. |
 | Alcance | Marcar, anular con confirmación, corregir fecha con confirmación y confirmar un pago desde la web. |
 | Símbolo | El motivo y el resultado de la revisión se leen junto al importe. |
@@ -32,8 +33,8 @@ Queda fuera cambiar la app nativa, cobrar con tarjeta, borrar pagos o reescribir
 
 ## Risks / Trade-offs
 
-Riesgos: anular un pago válido, doble cobro al corregir, saldo incorrecto, doble corrección y mezcla de talleres. Se mitiga con confirmación explícita, operación atómica con marca única en `payment_reversal`, validación en servidor, versión mínima de protocolo y pruebas negativas con datos sintéticos. La diferencia con v1.17 (que anula sin confirmar) se registra en `docs/residencia/descartadas.md` bajo «#550 · Pagos por revisar» porque aquí no hay «Deshacer» en dinero (ux/08).
+Riesgos: anular un pago válido, doble cobro al corregir, saldo incorrecto, doble corrección y mezcla de talleres. Se mitiga con confirmación explícita, «Deshacer» de 8 s antes de encolar, operación atómica con marca única en `payment_reversal`, validación en servidor, versión mínima de protocolo y pruebas negativas con datos sintéticos. v1.17 no tenía «Deshacer»: se agrega por la regla 9 y el §1 de `ux/08`, como se registra en `docs/residencia/descartadas.md` bajo «#550 · Pagos por revisar».
 
 ## Migration Plan
 
-Sin migración destructiva: `paymentChecks117` es un campo opcional del pedido y `payment_reversal` reutiliza su tabla para marcar reversas y reemplazos. La web usa los pagos existentes y la versión de protocolo 4 avisa a las apps anteriores. Reversión: ocultar la pantalla y el enlace, conservar los pagos y `paymentChecks117`, y volver a la versión anterior del Worker junto con la app. Verificar saldos y anticipos al activar y al revertir.
+Sin migración destructiva: `paymentChecks117` es un campo opcional del pedido y `payment_reversal` reutiliza su tabla para marcar reversas y reemplazos. La web usa los pagos existentes y la versión de protocolo 4 avisa a las apps anteriores. Publicación: el Worker y la web salen juntos con «Publicar taller»; la web en caché recibe 426, muestra el aviso de actualizar y, al recargar, toma el paquete nuevo. Reversión: solo de la interfaz; ocultar la pantalla y el enlace y conservar pagos y `paymentChecks117`, mientras el Worker v4 se queda porque volver al v3 haría que las apps v3 cuenten doble los pagos con `replaces`. Verificar saldos y anticipos al activar y al revertir.

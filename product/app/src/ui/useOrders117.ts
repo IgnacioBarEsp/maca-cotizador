@@ -15,8 +15,10 @@ type Hook117 = {
   error: string;
   notice: string;
   conflictId: string;
+  lastError: () => string;
   dismissNotice: (opId?: string) => Promise<boolean>;
   run: (action: OrderAction117) => Promise<boolean>;
+  runOn: (orderId: string, action: OrderAction117) => Promise<boolean>;
 };
 const EMPTY117: AgendaItem117[] = [];
 
@@ -48,6 +50,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   const [notice, setNotice] = useState("");
   const [conflictId, setConflictId] = useState("");
   const conflictRef = useRef("");
+  const failureRef = useRef("");
   const isCurrent = props.current();
   const snapshotSeenRef = useRef(props.snapshot);
 
@@ -181,20 +184,16 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     startLoad(id, true);
   };
 
-  const run = async (action: OrderAction117): Promise<boolean> => {
+  const executeAction = async (shown: AgendaItem117, action: OrderAction117, keepId: string, announce: boolean): Promise<boolean> => {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
     if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !p.current() || cur.scope !== scope) return false;
-    if (!cur.ready || !cur.selected) {
-      if (aliveRef.current && p.current() && cur.scope === scope && cur.ready && !cur.selected) setError("Selecciona un pedido.");
-      return false;
-    }
-    const shown = cur.selected;
     const orderId = shown.order.id;
-    selectedIdRef.current = orderId;
+    selectedIdRef.current = keepId;
     pendingActionRef.current = null;
     syncRef.current = false;
+    failureRef.current = "";
     showNotice("");
     setError("");
     const token = ++reqRef.current;
@@ -210,28 +209,30 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         syncRef.current = true;
         return false;
       }
-      pendingActionRef.current = action;
+      pendingActionRef.current = announce ? action : null;
       writeRef.current = 0;
-      selectedIdRef.current = orderId;
+      selectedIdRef.current = keepId;
       syncRef.current = false;
       const loadToken = ++reqRef.current;
       busyRef.current = loadToken;
       setBusy(true);
       setError("");
       // Keep the open order mounted while the agenda reloads so its sheet can show the result.
-      void load(loadToken, scope, orderId);
+      void load(loadToken, scope, keepId);
       return true;
-    } catch {
+    } catch (cause) {
+      const message = cause instanceof Error && cause.message ? cause.message : "No se pudo completar la acción. Intenta de nuevo.";
       if (aliveRef.current && scopeRef.current === scope && liveRef.current.current()) {
+        failureRef.current = message;
         pendingActionRef.current = null;
         syncRef.current = false;
         writeRef.current = 0;
         const loadToken = ++reqRef.current;
         busyRef.current = loadToken;
         setBusy(true);
-        await load(loadToken, scope, orderId);
+        await load(loadToken, scope, keepId);
         if (aliveRef.current && scopeRef.current === scope && liveRef.current.current()) {
-          setError("No se pudo completar la acción. Intenta de nuevo.");
+          setError(message);
         }
       }
       return false;
@@ -250,16 +251,37 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     }
   };
 
+  const run = async (action: OrderAction117): Promise<boolean> => {
+    const p = liveRef.current;
+    const cur = snapRef.current;
+    const scope = scopeRef.current;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !p.current() || cur.scope !== scope) return false;
+    if (!cur.ready || !cur.selected) {
+      if (aliveRef.current && p.current() && cur.scope === scope && cur.ready && !cur.selected) setError("Selecciona un pedido.");
+      return false;
+    }
+    return executeAction(cur.selected, action, cur.selected.order.id, true);
+  };
+
+  const runOn = async (orderId: string, action: OrderAction117): Promise<boolean> => {
+    const p = liveRef.current;
+    const cur = snapRef.current;
+    const scope = scopeRef.current;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !p.current() || cur.scope !== scope) return false;
+    if (!cur.ready) return false;
+    const shown = cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null;
+    if (!shown) return false;
+    const keepId = cur.selected?.order.id ?? orderId;
+    return executeAction(shown, action, keepId, cur.selected?.order.id === orderId);
+  };
+
   const dismissNotice = async (opId?: string): Promise<boolean> => {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
     const conflict = opId ?? conflictRef.current;
     if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !p.current() || cur.scope !== scope || !conflict || !p.dismissConflict) return false;
-    const matched = cur.rows.find((row) => row.conflictOpId === conflict || row.conflictOpIds?.includes(conflict))
-      ?? (cur.selected && (cur.selected.conflictOpId === conflict || cur.selected.conflictOpIds?.includes(conflict)) ? cur.selected : null);
     const keepId = selectedIdRef.current ?? p.initialId ?? null;
-    const orderId = matched?.order.id ?? keepId;
     pendingActionRef.current = null;
     syncRef.current = false;
     showNotice("");
@@ -269,32 +291,8 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     writeRef.current = token;
     setBusy(true);
     try {
-      const ids = new Set<string>([conflict]);
-      if (matched?.conflictOpId) ids.add(matched.conflictOpId);
-      for (const id of matched?.conflictOpIds ?? []) if (id) ids.add(id);
-      const store = p.port?.deps?.store as { listConflicts?: () => Promise<readonly { opId?: string; op: { entity: string; entityId: string; fields?: unknown }; current?: { id?: string; fields?: unknown } | null }[]> } | undefined;
-      if (orderId && typeof store?.listConflicts === 'function') {
-        try {
-          const paymentIds = new Set((matched?.payments ?? []).map((payment) => payment.id));
-          const quoteId = matched?.order.quoteId;
-          for (const entry of await store.listConflicts()) {
-            const op = entry.op;
-            const fields = typeof op.fields === 'object' && op.fields !== null ? op.fields as Record<string, unknown> : {};
-            const current = entry.current ?? null;
-            const affects = (op.entity === 'order' && (op.entityId === orderId || current?.id === orderId || (typeof quoteId === 'string' && fields.quoteId === quoteId)))
-              || ((op.entity === 'payment' || op.entity === 'payments') && (paymentIds.has(op.entityId) || op.entityId === orderId || fields.orderId === orderId))
-              || (['quote', 'quotation', 'sent', 'proposal', 'sentQuote'].includes(op.entity)
-                && (typeof quoteId === 'string' && (op.entityId === quoteId || fields.proposal === quoteId || fields.quoteId === quoteId)));
-            if (affects && typeof entry.opId === 'string' && entry.opId !== '') ids.add(entry.opId);
-          }
-        } catch {
-          // Keep the known conflict so it can still be dismissed.
-        }
-      }
-      let dismissed = true;
-      for (const id of ids) {
-        if (!(await p.dismissConflict(id))) dismissed = false;
-      }
+      // Only the conflict on screen is dismissed; other unseen conflicts of the order stay visible.
+      const dismissed = await p.dismissConflict(conflict);
       if (!aliveRef.current) return false;
       const now = liveRef.current;
       if (scopeRef.current !== scope || !now.current()) {
@@ -352,7 +350,9 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     error: visible ? error : "",
     notice: ready ? notice : "",
     conflictId: ready && notice !== "" ? conflictId : "",
+    lastError: () => failureRef.current,
     dismissNotice,
     run,
+    runOn,
   };
 }

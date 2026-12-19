@@ -57,7 +57,7 @@ describe('useOrders117', () => {
     await act(async () => { outcome = await latest!.run({ kind: 'flag', paymentId: 'pay-1', reason: 'duplicado' }); });
     await settle();
     expect(outcome).toBe(false);
-    expect(latest?.error).toBe('No se pudo completar la acción. Intenta de nuevo.');
+    expect(latest?.error).toBe('falló la acción');
   });
 
   it('Minor 3: muestra el aviso del reemplazo perdedor que trae la agenda', async () => {
@@ -160,10 +160,11 @@ describe('useOrders117', () => {
     expect(latest?.notice).toBe('');
   });
 
-  it('Minor: «Entendido» descarta todos los conflictos del pedido (pago y pedido) y recarga', async () => {
+  it('Minor: «Entendido» descarta solo el conflicto mostrado y recarga', async () => {
+    const notice = 'Otra persona cambió este pedido. Revisa los datos.';
     mocks.readAgenda
-      .mockResolvedValueOnce([row('o1', { blocked: true, notice: 'Otra persona cambió este pedido. Revisa los datos.', conflictOpId: 'c1' })])
-      .mockResolvedValueOnce([row('o1', { blocked: false })]);
+      .mockResolvedValueOnce([row('o1', { blocked: true, notice, conflictOpId: 'c1', conflictOpIds: ['c1', 'c2'] })])
+      .mockResolvedValueOnce([row('o1', { blocked: true, notice: 'Otra persona anuló este pago primero. Revisa el saldo.', conflictOpId: 'c2', conflictOpIds: ['c2'] })]);
     const listConflicts = vi.fn(async () => [
       { opId: 'c1', op: { entity: 'order', kind: 'update', entityId: 'o1', fields: { paymentChecks117: '{}' } } },
       { opId: 'c2', op: { entity: 'payment', kind: 'append', entityId: 'p1', fields: { orderId: 'o1', replaces: 'p0' } } },
@@ -183,11 +184,13 @@ describe('useOrders117', () => {
     await act(async () => { ok = await latest!.dismissNotice(); });
     await settle();
     expect(ok).toBe(true);
+    expect(mocks.dismissConflict).toHaveBeenCalledTimes(1);
     expect(mocks.dismissConflict).toHaveBeenCalledWith('c1');
-    expect(mocks.dismissConflict).toHaveBeenCalledWith('c2');
+    expect(mocks.dismissConflict).not.toHaveBeenCalledWith('c2');
     expect(mocks.dismissConflict).not.toHaveBeenCalledWith('c9');
     expect(mocks.readAgenda).toHaveBeenCalledTimes(2);
-    expect(latest?.notice).toBe('');
-    expect(latest?.selected?.blocked).toBe(false);
+    expect(latest?.notice).toBe('Otra persona anuló este pago primero. Revisa el saldo.');
+    expect(latest?.conflictId).toBe('c2');
+    expect(latest?.selected?.blocked).toBe(true);
   });
 });

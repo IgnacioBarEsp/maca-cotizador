@@ -84,6 +84,27 @@ export class MemoryRecordStore implements RecordStore {
     });
   }
 
+  async saveBatch117(entries: ReadonlyArray<{ record: LocalRecord; op: Operation }>, meta: Record<string, string | null>, check: () => void): Promise<void> {
+    return this.transaction((draft) => {
+      if (entries.length < 1 || entries.length > 250) throw new Error('batch_size');
+      if (new Set(entries.map(({ op }) => op.opId)).size !== entries.length) throw new Error('duplicate_operation');
+      const known = [...draft.outbox, ...draft.failed];
+      for (const { op } of entries) {
+        if (known.some((entry) => entry.op.opId === op.opId)) throw new Error('duplicate_operation');
+      }
+      check();
+      const records = entries.map(({ record }) => record);
+      for (const { record, op } of entries) {
+        draft.records.set(recordKey(record.entity, record.id), clone(record));
+        const localSeq = draft.nextLocalSeq++;
+        draft.outbox.push({ localSeq, op: clone(op) });
+      }
+      purgeTraces(draft, tombstoneKeys(records));
+      applyMeta(draft, meta);
+      check();
+    });
+  }
+
   async getRecord(entity: EntityName, id: string): Promise<LocalRecord | null> {
     const record = this.state.records.get(recordKey(entity, id));
     return record ? clone(record) : null;

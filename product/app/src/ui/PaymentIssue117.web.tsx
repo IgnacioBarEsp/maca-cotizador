@@ -8,16 +8,15 @@ import {
   REVIEW_REASONS_117,
   type PaymentReviewReason117,
 } from '../order/paymentReview117';
-import { normalizeCorrectedDate, paymentIssueKey, readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
+import { correctedPaymentCreatedAt, normalizeCorrectedDate, paymentIssueKey, readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import { purchaseStyle117 } from './purchaseStyle117';
+import { PAYMENT_CORRECT_NOTICE, PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 
 export const reviewStyle550: string = `
 .review550 {
   --review-ink:#152e52;
-  --review-muted:#516173;
   --review-line:#e3e2dc;
-  --review-danger:#a3261b;
   color:var(--review-ink);
 }
 .review550 > .wrap,
@@ -25,7 +24,7 @@ export const reviewStyle550: string = `
   width:100%;
   max-width:800px;
   margin:0 auto;
-  padding:20px;
+  padding:20px var(--book-gutter, 20px);
   display:flex;
   flex-direction:column;
   gap:18px;
@@ -164,6 +163,10 @@ export const reviewStyle550: string = `
   padding:10px 12px;
   margin:0;
 }
+.review550 .reviewNotice .link {
+  min-height:48px;
+  color:#152e52;
+}
 .review550 .reviewOthers {
   display:flex;
   flex-direction:column;
@@ -277,7 +280,7 @@ export const reviewStyle550: string = `
 }
 @media (max-width:520px) {
   .review550 > .wrap,
-  .review550 .wrap { padding:14px; }
+  .review550 .wrap { padding:20px var(--book-gutter, 20px); }
   .review550 h1 { font-size:2rem; }
   .review550 .issuePanel { padding:14px; }
 }
@@ -330,6 +333,7 @@ export interface PaymentIssue117Props {
   onConfirm?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onOk?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onSelectPayment?: (payment: Payment) => void;
+  lastError?: () => string;
 }
 
 export function PaymentIssue117(props: PaymentIssue117Props) {
@@ -354,23 +358,38 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     ?? 'Cliente';
   const folio = props.folio ?? order.folio ?? '—';
   const receiver = props.receiver ?? props.receiverName ?? props.receivedBy ?? meta?.receivedBy ?? props.recorder ?? 'Tú';
-  const author = props.author ?? props.authorName ?? (payment.createdBy || 'Tú');
+  const namedAuthor = [props.authorName, props.author]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .find((value) => value.length > 0);
+  // Never show a raw uid as the author: callers pass the account name or «Otra persona».
+  const author = namedAuthor && namedAuthor !== payment.createdBy
+    ? namedAuthor
+    : (props.recorder && props.recorder.trim() && props.recorder.trim() !== 'Tú' && props.recorder.trim() !== payment.createdBy
+      ? props.recorder.trim() : 'Otra persona');
   const fromOrder = props.fromOrder === true || props.inOrder === true;
 
   const checks = readPaymentChecks117(order.fields?.paymentChecks117) ?? {};
   const check = checks[payment.id] ?? null;
   const key = check && check.result === undefined ? paymentIssueKey(check.issue) : null;
 
-  const [reason, setReason] = useState<PaymentReviewReason117>('rechazado');
+  const [reason, setReason] = useState<PaymentReviewReason117 | ''>('');
   const [fixAt, setFixAt] = useState('');
   const [confirm, setConfirm] = useState<'void' | 'correct' | null>(null);
   const [result, setResult] = useState<{ kind: 'void' | 'correct'; text: string } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const undo = usePaymentUndo117();
+  const aliveRef = useRef(true);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const focusSummary = useRef(false);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -388,7 +407,17 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     return () => {
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       else dialog.removeAttribute?.('open');
-      previousFocus.current?.focus?.();
+      const summary = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+        ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
+        : null;
+      const origin = previousFocus.current;
+      if (focusSummary.current && summary) {
+        summary.focus?.();
+      } else if (origin && typeof origin.focus === 'function' && origin.isConnected !== false) {
+        origin.focus();
+      } else {
+        summary?.focus?.();
+      }
     };
   }, []);
 
@@ -402,9 +431,14 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     if (confirm) cancelRef.current?.focus?.();
   }, [confirm]);
 
-  const close = () => {
+  const closeNow = () => {
     if (props.close) props.close();
     else props.onClose?.();
+  };
+
+  const close = () => {
+    undo.flush();
+    closeNow();
   };
 
   const onDialogCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
@@ -420,12 +454,16 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setError('');
     try {
       const outcome = await work();
-      if (outcome === false) return;
-      close();
+      if (outcome === false) {
+        setError(props.lastError?.() || 'No se pudo completar la revisión.');
+        return;
+      }
+      focusSummary.current = true;
+      closeNow();
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : 'No se pudo completar la revisión.');
+      if (aliveRef.current) setError(cause instanceof Error && cause.message ? cause.message : props.lastError?.() || 'No se pudo completar la revisión.');
     } finally {
-      setBusy(false);
+      if (aliveRef.current) setBusy(false);
     }
   };
 
@@ -439,10 +477,16 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     && !reversedIds.has(entry.id)
     && !replacedIds.has(entry.id));
 
-  const mark = () => runAndClose(async () => {
-    const handler = props.onMark ?? props.onIssue;
-    return handler ? await handler(payment, reason, { ...payment }) : undefined;
-  });
+  const mark = () => {
+    if (!reason) {
+      setError('Elige qué quieres revisar.');
+      return;
+    }
+    return runAndClose(async () => {
+      const handler = props.onMark ?? props.onIssue;
+      return handler ? await handler(payment, reason, { ...payment }) : undefined;
+    });
+  };
 
   const confirmOk = () => runAndClose(async () => {
     const handler = props.onConfirm ?? props.onOk;
@@ -459,51 +503,75 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setConfirm('correct');
   };
 
-  const doVoid = async () => {
-    if (busy) return;
+  const commitDeferred = async (kind: 'void' | 'correct', date: string, leaving: boolean) => {
+    if (leaving) {
+      try {
+        if (kind === 'void') await props.onVoid?.(payment, { ...payment });
+        else if (props.onCorrect) {
+          const effectiveDate = normalizeCorrectedDate(date);
+          const createdAt = correctedPaymentCreatedAt(date, payment.createdAt);
+          await props.onCorrect(payment, date, { ...payment, effectiveDate, createdAt });
+        }
+      } catch {
+        // Leaving the screen: the error belongs to the reloaded screen, not to a gone component.
+      }
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      const outcome = props.onVoid ? await props.onVoid(payment, { ...payment }) : undefined;
-      if (outcome === false) return;
+      const outcome = kind === 'void'
+        ? (props.onVoid ? await props.onVoid(payment, { ...payment }) : undefined)
+        : (props.onCorrect
+            ? await props.onCorrect(payment, date, (() => {
+                const effectiveDate = normalizeCorrectedDate(date);
+                const createdAt = correctedPaymentCreatedAt(date, payment.createdAt);
+                return { ...payment, effectiveDate, createdAt };
+              })())
+            : undefined);
+      if (outcome === false) throw new Error(props.lastError?.() || 'No se pudo completar la revisión.');
+      setResult(null);
       setConfirm(null);
-      const reasonPart = reasonText117(check?.issue);
-      setResult({
-        kind: 'void',
-        text: `Pago anulado${reasonPart ? ` · ${reasonPart}` : ''} · ${formatMoney(payment.amountCents)}`,
-      });
+      focusSummary.current = true;
+      closeNow();
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : 'No se pudo completar la revisión.');
+      setResult(null);
+      setConfirm(null);
+      setError(cause instanceof Error && cause.message ? cause.message : props.lastError?.() || 'No se pudo completar la revisión.');
     } finally {
       setBusy(false);
     }
   };
 
-  const doCorrect = async () => {
-    if (busy) return;
+  const doVoid = () => {
+    if (busy || undo.pending) return;
+    setError('');
+    setConfirm(null);
+    setResult({ kind: 'void', text: PAYMENT_VOID_NOTICE });
+    undo.schedule((leaving) => commitDeferred('void', '', leaving));
+  };
+
+  const doCorrect = () => {
+    if (busy || undo.pending) return;
     const problem = correctDateError117(fixAt, payment.effectiveDate, now);
     if (problem) {
       setConfirm(null);
       setError(problem);
       return;
     }
-    setBusy(true);
     setError('');
-    try {
-      const effectiveDate = normalizeCorrectedDate(fixAt);
-      const next: Payment = { ...payment, effectiveDate };
-      const outcome = props.onCorrect ? await props.onCorrect(payment, fixAt, next) : undefined;
-      if (outcome === false) return;
-      setConfirm(null);
-      setResult({
-        kind: 'correct',
-        text: `Fecha corregida · ${formatMoney(payment.amountCents)} · ${formatShopDate(effectiveDate, now)}`,
-      });
-    } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : 'No se pudo completar la revisión.');
-    } finally {
-      setBusy(false);
-    }
+    const chosen = fixAt;
+    setConfirm(null);
+    setResult({ kind: 'correct', text: PAYMENT_CORRECT_NOTICE });
+    undo.schedule((leaving) => commitDeferred('correct', chosen, leaving));
+  };
+
+  const undoResult = () => {
+    if (busy) return;
+    undo.undo();
+    setResult(null);
+    setConfirm(null);
+    setError('');
   };
 
   const expectedBalance = balanceAfterVoidText117(
@@ -511,6 +579,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     payments,
     payment,
   );
+  const canConfirm = check !== null && check.result === undefined;
 
   const title = confirm === 'void' ? '¿Anular pago?' : confirm === 'correct' ? '¿Corregir fecha?' : 'Revisar pago';
 
@@ -550,6 +619,9 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
             data-testid={result.kind === 'void' ? 'issue-voided' : 'issue-corrected'}
           >
             <span>{result.text}</span>
+            <button type="button" className="link" data-testid="issue-undo" disabled={busy} onClick={undoResult}>
+              Deshacer
+            </button>
           </div>
         ) : confirm === 'void' ? (
           <>
@@ -626,16 +698,18 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
                 value={reason}
                 disabled={busy}
                 onChange={(event) => {
-                  setReason(event.currentTarget.value as PaymentReviewReason117);
+                  setReason(event.currentTarget.value as PaymentReviewReason117 | '');
                   if (error) setError('');
                 }}
               >
+                <option value="">Elige un motivo</option>
                 {REVIEW_REASONS_117.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" data-testid="issue-flag" disabled={busy} onClick={() => void mark()}>
+            {reason === '' ? <small data-testid="issue-mark-cause">Elige qué quieres revisar.</small> : null}
+            <button type="button" className="btn" data-testid="issue-flag" disabled={busy || reason === ''} onClick={() => void mark()}>
               Dejar por revisar
             </button>
           </>
@@ -644,13 +718,19 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
         <div role="alert" data-testid="issue-error" className="reviewError">{error}</div>
 
         {!result && !confirm ? (
-          <button type="button" className="btn light" data-testid="issue-ok" disabled={busy} onClick={() => void confirmOk()}>
-            El pago está bien
-          </button>
+          <>
+            <button type="button" className="btn light" data-testid="issue-ok" disabled={busy || !canConfirm} onClick={() => void confirmOk()}>
+              El pago está bien
+            </button>
+            {!canConfirm ? <small data-testid="issue-ok-cause">Primero marca el pago para revisarlo.</small> : null}
+          </>
         ) : null}
 
         {fromOrder ? (
-          <button type="button" className="link" onClick={() => props.onReview?.() ?? props.onClose?.()}>
+          <button type="button" className="link" onClick={() => {
+            if (props.onReview) props.onReview();
+            else props.onClose?.();
+          }}>
             Ver pagos por revisar
           </button>
         ) : (

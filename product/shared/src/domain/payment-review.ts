@@ -166,3 +166,23 @@ export function normalizeCorrectedDate(value: string): string {
   const instant = shopDateTime(text);
   return instant ? localDate(instant) : text.slice(0, 10);
 }
+
+function shopTimeOfDay(instant: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: SHOP_TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).format(instant);
+}
+
+/** The capture instant of a corrected payment: keeps the chosen time or the original payment's time of day. */
+export function correctedPaymentCreatedAt(value: string, originalCreatedAt: string): string {
+  const text = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+    const instant = shopDateTime(text);
+    if (instant) return instant.toISOString();
+  }
+  const original = new Date(originalCreatedAt);
+  const day = normalizeCorrectedDate(text);
+  if (!Number.isFinite(original.getTime()) || !validDay(day)) return originalCreatedAt;
+  const combined = shopDateTime(`${day}T${shopTimeOfDay(original)}`);
+  return combined ? combined.toISOString() : originalCreatedAt;
+}

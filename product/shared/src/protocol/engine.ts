@@ -598,6 +598,42 @@ export class SyncEngine {
     });
   }
 
+  /**
+   * Appends one payment and updates its order in a single transaction (voiding and date correction keep the
+   * reversal/replacement and the review trace together, so a failed write leaves neither behind).
+   */
+  appendPaymentWithOrder117(
+    paymentId: string,
+    paymentFields: Fields,
+    orderId: string,
+    orderPatch: Fields,
+    check?: () => Promise<void>,
+  ): Promise<void> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('payment');
+      if (await this.store.getRecord('payment', paymentId)) throw new Error(`El pago ${paymentId} ya existe.`);
+      const order = await this.store.getRecord('order', orderId);
+      if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
+      if (check) await check();
+      const paymentOp = this.op('payment', paymentId, 'append', paymentFields);
+      const orderOp = this.op('order', orderId, 'update', orderPatch, {
+        baseRevision: order.revision,
+        prevOpId: await this.lastPendingOpId('order', orderId),
+      });
+      const entries: Array<{ record: LocalRecord; op: Operation }> = [
+        { record: this.localRecord('payment', paymentId, paymentFields), op: paymentOp },
+        { record: { ...order, fields: { ...order.fields, ...orderPatch } }, op: orderOp },
+      ];
+      const save = this.store.saveBatch117;
+      if (save) {
+        await save.call(this.store, entries, {}, () => this.assertWritable());
+        return;
+      }
+      // Adapters without a multi-record transaction preserve the same two queued operations one after the other.
+      for (const entry of entries) await this.store.saveLocalMutation(entry.record, entry.op);
+    });
+  }
+
   /** Checks canonical payment records and appends inside the same mutation lock as sync pulls. */
   reconcilePaymentWrite(
     candidateIds: readonly string[],
