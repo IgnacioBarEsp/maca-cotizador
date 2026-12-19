@@ -1,7 +1,7 @@
 // Sync protocol shared by the Worker, the convergence simulator and the app (D-035, 10-data-model §8).
 // Ported from the ADR-001 spike; the product deltas are listed in docs/residencia/10-data-model.md §8.
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
@@ -145,6 +145,10 @@ export function changesPricing(entity: EntityName, fields: Fields): boolean {
 
 export function changesShelf541(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'shelf117');
+}
+
+export function changesPaymentChecks117(entity: EntityName, fields: Fields): boolean {
+  return entity === 'order' && Object.hasOwn(fields, 'paymentChecks117');
 }
 
 export function changesDates547(entity: EntityName, fields: Fields): boolean {

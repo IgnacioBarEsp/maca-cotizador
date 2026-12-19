@@ -17,6 +17,7 @@ import {
   ORDERS_CAPABILITY,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
+  changesPaymentChecks117,
   changesPricing,
   changesShelf541,
   changesDates547,
@@ -432,7 +433,7 @@ export class SyncEngine {
       const duplicate = (await this.store.listRecords()).some((entry) =>
         entry.entity === 'order' && !entry.deleted && entry.fields.quoteId === quoteId);
       const reserved = (await this.store.listConflicts()).some(({ op, current }) =>
-        op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === quoteId && current.id !== op.entityId);
+        op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === quoteId && current?.id !== op.entityId);
       if (duplicate || reserved) throw new Error('Esta cotización ya se convirtió en pedido.');
       if (counterQuote && existingQuote) throw new Error('Esta venta ya se guardó.');
       const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
@@ -459,7 +460,7 @@ export class SyncEngine {
         throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
       }
       if (initialPayment && (validateRecord('payment', initialPayment.fields)
-        || initialPayment.fields.orderId !== id || initialPayment.fields.reverses || fields.state !== 'confirmado'
+        || initialPayment.fields.orderId !== id || initialPayment.fields.reverses || initialPayment.fields.replaces || fields.state !== 'confirmado'
         || await this.store.getRecord('payment', initialPayment.id))) {
         throw new Error('Revisa el pago antes de guardar.');
       }
@@ -566,7 +567,8 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch) || changesShelf541(entity, patch) || changesDates547(entity, patch)
+      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
@@ -665,7 +667,7 @@ export class SyncEngine {
     });
   }
 
-  /** Payments are append-only; a correction is a new entry with `reverses` set to the original id. */
+  /** Payments are append-only: a reversal sets `reverses` and a date correction sets `replaces` on a new positive entry. */
   appendPayment(id: string, fields: Fields, check?: () => Promise<void>): Promise<Operation> {
     return this.serializeMutation(async () => {
       await this.requireOrders('payment');
@@ -674,6 +676,42 @@ export class SyncEngine {
       const op = this.op('payment', id, 'append', fields);
       await this.store.saveLocalMutation(this.localRecord('payment', id, fields), op);
       return op;
+    });
+  }
+
+  /**
+   * Appends one payment and updates its order in a single transaction (voiding and date correction keep the
+   * reversal/replacement and the review trace together, so a failed write leaves neither behind).
+   */
+  appendPaymentWithOrder117(
+    paymentId: string,
+    paymentFields: Fields,
+    orderId: string,
+    orderPatch: Fields,
+    check?: () => Promise<void>,
+  ): Promise<void> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('payment');
+      if (await this.store.getRecord('payment', paymentId)) throw new Error(`El pago ${paymentId} ya existe.`);
+      const order = await this.store.getRecord('order', orderId);
+      if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
+      if (check) await check();
+      const paymentOp = this.op('payment', paymentId, 'append', paymentFields);
+      const orderOp = this.op('order', orderId, 'update', orderPatch, {
+        baseRevision: order.revision,
+        prevOpId: await this.lastPendingOpId('order', orderId),
+      });
+      const entries: Array<{ record: LocalRecord; op: Operation }> = [
+        { record: this.localRecord('payment', paymentId, paymentFields), op: paymentOp },
+        { record: { ...order, fields: { ...order.fields, ...orderPatch } }, op: orderOp },
+      ];
+      const save = this.store.saveBatch117;
+      if (save) {
+        await save.call(this.store, entries, {}, () => this.assertWritable());
+        return;
+      }
+      // Adapters without a multi-record transaction preserve the same two queued operations one after the other.
+      for (const entry of entries) await this.store.saveLocalMutation(entry.record, entry.op);
     });
   }
 
@@ -924,8 +962,8 @@ export class SyncEngine {
         } else report.failed += 1;
       } else {
         removeOpIds.push(entry.op.opId);
-        if (result.status === 'conflict' && result.record) {
-          conflicts.push({ opId: entry.op.opId, op: entry.op, current: result.record });
+        if (result.status === 'conflict') {
+          conflicts.push({ opId: entry.op.opId, op: entry.op, current: result.record ?? null });
           report.conflicts += 1;
         } else if (result.status === 'gone') {
           report.gone += 1;
@@ -981,7 +1019,7 @@ export class SyncEngine {
     const redactedFailed = failed.map((entry) => redactFailed(entry, anonymized) ?? entry);
     const protectedFields: Fields[] = [
       ...redactedConflicts.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
-      ...redactedConflicts.map((entry) => entry.current.fields),
+      ...redactedConflicts.flatMap((entry) => entry.current ? [entry.current.fields] : []),
       ...redactedFailed.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
       ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
     ];
@@ -1044,12 +1082,12 @@ export class SyncEngine {
     const apart = [
       ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
       ...traces,
-      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
+      ...conflicts.flatMap(({ current }) => current ? [{ key: recordKey(current.entity, current.id), fields: current.fields }] : []),
     ];
     const activeApart = [
       ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
       ...activeTraces,
-      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
+      ...conflicts.flatMap(({ current }) => current ? [{ key: recordKey(current.entity, current.id), fields: current.fields }] : []),
     ];
     const replaced = new Set(shown.filter(({ key }) => {
       const next = incomingByKey.get(key);

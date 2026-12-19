@@ -99,7 +99,7 @@ describe('protocolo v1 contra el Worker', () => {
     const report = await b.engine.sync();
     expect(report.conflicts).toBe(1);
     const [conflict] = await b.store.listConflicts();
-    expect(conflict?.current.fields.finalPriceCents).toBe(110000);
+    expect(conflict?.current?.fields.finalPriceCents).toBe(110000);
     expect((await b.store.getRecord('quote', quote))?.fields.finalPriceCents).toBe(110000);
   });
 
@@ -135,7 +135,7 @@ describe('protocolo v1 contra el Worker', () => {
     // The conflict stays visible next to the local tombstone of the order the server never stored (N1).
     const conflicts = await b.store.listConflicts();
     expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.current.id).toBe(orderA);
+    expect(conflicts[0]?.current?.id).toBe(orderA);
   });
 
   it('conserva dos anticipos registrados sin conexión en cuentas distintas y bloquea una doble reversa', async () => {

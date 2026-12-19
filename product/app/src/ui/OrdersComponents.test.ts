@@ -585,6 +585,18 @@ describe('El pedido en el árbol renderizado', () => {
     expect(sheet([])).not.toContain('aria-checked="true"');
   });
 
+  it('en el historial, un original reemplazado dice «Corregido» y no ofrece «Anular pago»', () => {
+    const original = { ...payment(400), id: 'original', effectiveDate: '2026-11-29' };
+    const replacement = { ...payment(400), id: 'reemplazo', effectiveDate: '2026-11-28', replaces: 'original' };
+    const markup = renderToStaticMarkup(createElement(OrderPayments, {
+      api, order, payments: [original, replacement], historyFirst: true, onPaymentSaved() {}, onSavingChange() {},
+    }));
+    expect(markup).toContain('Corregido');
+    expect(markup.match(/>Anular pago</g) ?? []).toHaveLength(1);
+    expect(markup).toContain('28 de noviembre');
+    expect(markup).toContain('29 de noviembre');
+  });
+
   it('en un pedido cancelado el historial solo deja ver y anular, no anotar otro pago (lote 1, Major 12 de Astra)', () => {
     const history = (state: OrderRecord['state']) => renderToStaticMarkup(createElement(OrderPayments, { api, order: { ...order, state }, payments: [payment(400)],
       historyFirst: true, onPaymentSaved() {}, onSavingChange() {} }));
