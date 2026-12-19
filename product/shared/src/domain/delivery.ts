@@ -83,7 +83,15 @@ export type DeliveryOp =
 export type DeliveryConflict =
   | { kind: 'changed'; op: DeliveryOp; id: string; label: string; theirs: ShiftHours | Omit<DeliveryZone, 'id'>; mine: ShiftHours | Omit<DeliveryZone, 'id'>; theirsOff?: boolean }
   | { kind: 'removed'; op: DeliveryOp; id: string; label: string }
-  | { kind: 'full'; op: DeliveryOp; list: 'shifts' | 'zones' | 'noDeliveryDates' }
+  | {
+    kind: 'full';
+    op?: DeliveryOp;
+    list: 'shifts' | 'zones' | 'noDeliveryDates' | 'annual' | 'peaks' | 'promos' | 'dates';
+    /** Days without delivery of this phone that did not fit when the list was full. */
+    dates?: string[];
+    /** Names of this phone's calendar rows (own dates, strong dates, promotions) that did not fit. */
+    names?: string[];
+  }
   /** Calendar fields (#547): both phones changed the same date or promotion to different values. */
   | {
     kind: 'dates';
@@ -93,6 +101,11 @@ export type DeliveryConflict =
     label: string;
     theirs: unknown;
     mine: unknown;
+    /**
+     * Found without the base this phone read (an old queued write): the two sides are only compared, so the question
+     * cannot say which phone added or removed the row.
+     */
+    noBase?: true;
   };
 
 export interface ApplyResult {
