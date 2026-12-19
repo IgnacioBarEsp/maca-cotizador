@@ -179,8 +179,11 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
     reverse,
     photo,
     error,
-    busy,
+    busy: working,
   } = h;
+  // #597 · Mientras «Volver» deshace lo anotado desde el borrador, Apartar no acepta otra acción.
+  const busy = working || props.fromEditor117?.leaving === true;
+  const picked = props.fromEditor117?.label;
 
   useEffect(() => {
     if (saved && props.onOrder && props.current()) props.onOrder(saved.id);
@@ -413,13 +416,12 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
       }}
     >
       <div className="stack" aria-busy={busy}>
-        <h1>Apartar el pedido</h1>
+        <h1 tabIndex={-1}>Apartar el pedido</h1>
         <div className="panel spread wrap">
           <div className="row">
-            <Photo src={photo} alt={a.name} />
+            <Photo src={photo} alt={picked ?? a.name} />
             <div>
-              <b>{a.name}</b>
-              <small>{a.size}</small>
+              {picked !== undefined ? <b data-testid="book-option">{picked}</b> : <><b>{a.name}</b><small>{a.size}</small></>}
               <small>{b.buyer || 'Sin cliente'}</small>
             </div>
           </div>

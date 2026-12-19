@@ -15,11 +15,14 @@ export function EditorScreen117({
   draft,
   night,
   textScale,
+  canBook,
   onEvent,
 }: {
   draft: Editor117;
   night: boolean;
   textScale?: number;
+  /** #597 · Sin permiso de pedidos el pie solo ofrece «Revisar mensaje» (P-122, variante B para esa cuenta). */
+  canBook?: boolean;
   onEvent: (e: Event117) => void;
 }) {
   const window = useWindowDimensions();
@@ -51,6 +54,14 @@ export function EditorScreen117({
   const increased = scale > 1;
   const largeText = scale >= 1.25;
   const showTabs = draft.options.length === 2;
+  const bookIndex = showTabs ? draft.options.findIndex((option) => option.id === draft.active) : -1;
+  const bookLabel = bookIndex >= 0 ? `Apartar opción ${bookIndex + 1}` : 'Apartar pedido';
+  const bookOption = draft.options.find((option) => option.id === draft.active);
+  const bookWhat = bookOption === undefined
+    ? ''
+    : [bookIndex >= 0 ? `Opción ${bookIndex + 1}` : '', bookOption.name.trim() || 'Ramo a medida', bookOption.size]
+      .filter((part) => part.length > 0)
+      .join(' · ');
 
   const titleSize = width >= 1060 ? 43.52 : width <= 670 ? 30.56 : 33.28;
   const titleLine = titleSize * 1.22;
@@ -339,12 +350,12 @@ export function EditorScreen117({
         backgroundColor: ui.paper,
       }}
     >
-      <EButton
+      {canBook === false ? null : <EButton
         look={look}
-        label="Apartar pedido"
+        label={bookLabel}
         id="editor-book"
         onPress={() => {
-          emit('book');
+          emit('book', null, bookWhat);
         }}
         style={{
           flexGrow: 1,
@@ -365,9 +376,9 @@ export function EditorScreen117({
           color={ui.link}
           style={{ textDecorationLine: 'underline', textAlign: 'center' }}
         >
-          Apartar pedido
+          {bookLabel}
         </EText>
-      </EButton>
+      </EButton>}
       <EButton
         look={look}
         label="Revisar mensaje"

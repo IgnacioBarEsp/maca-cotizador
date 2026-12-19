@@ -22,10 +22,13 @@ type DraftList117Props = {
   textScale: number;
   back: boolean;
   waiting: boolean;
+  /** #597 · Filtro con el que abre, si no es Todas ni Por responder. */
+  filter?: DraftFilter117;
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
-  onFilter: () => void;
+  /** Avisa que la florista filtra; con el filtro elegido cuando toca una pestaña de la lista. */
+  onFilter: (filter?: DraftFilter117) => void;
   onHome: () => void;
   onPick: (id: string) => void;
 };
@@ -39,6 +42,8 @@ const FILTERS = [
   'Falta apartar',
 ] as const;
 
+export type DraftFilter117 = (typeof FILTERS)[number];
+
 export function DraftList117({
   rows,
   lastId,
@@ -46,6 +51,7 @@ export function DraftList117({
   textScale,
   back,
   waiting,
+  filter,
   loading,
   failed,
   onRetry,
@@ -66,7 +72,7 @@ export function DraftList117({
   const px = (value: number): number => (isWeb ? value * effectiveTextScale : value);
 
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<number>(waiting ? 2 : 0);
+  const [category, setCategory] = useState<number>(filter !== undefined ? FILTERS.indexOf(filter) : waiting ? 2 : 0);
   const [searchFocused, setSearchFocused] = useState(false);
 
   const contentWidth = Math.max(0, Math.min(width - 40, 760));
@@ -297,7 +303,7 @@ export function DraftList117({
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
-                onPress={() => { onFilter(); setCategory(index); }}
+                onPress={() => { onFilter(FILTERS[index]); setCategory(index); }}
                 style={({ pressed }) => [
                   styles.filterButton,
                   { borderBottomColor: active ? palette.gold : 'transparent' },
