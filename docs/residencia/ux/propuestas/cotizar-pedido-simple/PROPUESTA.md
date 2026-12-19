@@ -1,4 +1,4 @@
-# Cotizar y pedido más simples · rondas 1 a 5
+# Cotizar y pedido más simples · rondas 1 a 6
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
@@ -6,7 +6,160 @@ estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, qu
 la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección. La [ronda 3](#ronda-3-19-de-diciembre) lleva
 esa dirección a toda la app, en tres propuestas para elegir. La [ronda 4](#ronda-4-19-de-diciembre) trae tres variantes nuevas sobre la
 estructura de la B, con las notas de Ignacio sobre la ronda 3. Ignacio eligió la D, y la
-[ronda 5](#ronda-5-19-de-diciembre) le aplica sus notas, con cuatro ejes para comparar.
+[ronda 5](#ronda-5-19-de-diciembre) le aplica sus notas, con cuatro ejes para comparar. Ignacio eligió en esos ejes, y la
+[ronda 6](#ronda-6-19-de-diciembre) suma el relieve y sus notas sobre filtros, hora, calendario y recibo.
+
+## Ronda 6 (19 de diciembre)
+
+**TLDR.**
+- **Lo elegido en la ronda 5:** sobre la D, el avance **A · En el pie**, el día **C · Calendario en la pantalla**, las
+  secciones chicas **B · Cada una con su título** y la Agenda con sus dos modos, a elegir en **Más › Preferencias**.
+- **Relieve:** Ignacio armó con Gemini una receta para que la app deje de verse plana y la pidió en lo elegido. Es una
+  excepción a la regla 2 de 08, anotada abajo. La crítica independiente encontró 0 Blocker y 4 Major, ya corregidos.
+- **Las notas de la ronda 6**, todas en [`prototipo-r6.html`](prototipo-r6.html):
+  - el título vuelve a «¿Cómo quieres cotizar hoy?», con los colores de las tarjetas cambiados;
+  - la foto de «Tarjeta para la clienta» queda dentro de su margen;
+  - los movimientos del recibo van alineados como los totales y, si son muchos, se deslizan dentro del recibo;
+  - los filtros son comunes a «Desde un ramo» y «Por presupuesto»: buscar, un ícono que abre la hoja con el orden y la
+    flor (varias a la vez), y lo propio de cada una a la vista;
+  - en «Por presupuesto», los rangos, «Otro monto» como cuadro y la flecha de «Precio» van en el mismo bloque;
+  - la fecha elegida ya no se repite arriba del mes que la muestra.
+- **Por elegir:** la forma de los filtros (2 variantes), la del calendario (5) y la de la hora (6). Se recomiendan
+  **B · Ícono y hoja**, **D · Mes en tarjeta** y **D · Cuadro con flechas**.
+
+### Lo que se eligió en la ronda 5
+
+| Eje | Elegido | Lo que cambia en el prototipo |
+|---|---|---|
+| Avance del pedido | A · En el pie | El estado, «N de 4» y la línea van en el pie, sobre el botón que los mueve. Al 200 %, el estado se repite en la cabecera, porque el pie deja de flotar |
+| Día de entrega | C · Calendario en la pantalla | El mes con su carga queda en Apartar; es la misma pieza de «Cambiar la entrega» y de «Ir a una fecha» |
+| Secciones chicas | B · Cada una con su título | En Apartar, «¿Cómo se entrega?» es su propia sección. En el pedido, «Entrega» lleva título y «Cambiar» |
+| Agenda | Las dos, a elegir en Más | **Más › Preferencias › Cómo se ve la Agenda:** «Lo que sigue» (hoy, mañana y lo que viene) o «Por pestañas» (Hoy · Mañana · Semana · Todos). Por defecto, «Lo que sigue» |
+
+Los diseños que no se eligieron se siguen viendo con la dirección (`?av=ruta`, `?ent=junta`), por si Ignacio cambia de
+idea.
+
+### Las notas de la ronda 6, una por una
+
+| Nota de Ignacio | Qué cambió | Capturas |
+|---|---|---|
+| «como quieres cotizar hoy es mejor […] dejalo como estaba» | Vuelve «¿Cómo quieres cotizar hoy?», en dos líneas en el teléfono. Se quedan los colores cambiados: «Desde un ramo» es la tarjeta oscura | 01 |
+| «Bug/error con la imagen que se salió de su margen» | La foto de la fila «Tarjeta para la clienta» queda en su caja de 42 × 51 px. La causa: la miniatura no tenía medida y la foto real la desbordaba | (con fotos solo en la copia privada) |
+| Movimientos: «el precio se fue para abajo […] contemplar scroll dentro del ticket» | Cada movimiento es una fila de dos columnas: el concepto a la izquierda, y el importe y la fecha a la derecha, alineados como los totales. Uno anulado se tacha y lo dice. Con más de 4, la lista se desliza dentro del recibo con sombras arriba y abajo, y lo avisa: «N movimientos · desliza para ver todos». Al 200 %, cada fila pasa a una columna | 57, 58 |
+| Por presupuesto: rangos en vez de montos; «4 ramos caben» sobra | Los rangos «Hasta $500», «$500 a $1,000», «$1,000 a $1,500» y «Más de $1,500», con cuántos ramos deja cada uno. Ya no hay «N ramos caben» | 05, 52 a 55 |
+| «en vez de botones de mayor/menor precio […] poner flechas […] y que quepan en la misma fila […] lo de otro monto que sea el cuadro de texto» | Un solo bloque: «¿Cuánto quiere gastar?» y la flecha de «Precio» arriba (↓ de mayor a menor, ↑ de menor a mayor, se voltea con un toque); debajo, las seis fichas: «Todos», los cuatro rangos y «Otro monto», que es el cuadro donde se escribe el tope. En escritorio, las seis fichas y la flecha van en una sola fila | 05, 52, 53, 59 |
+| Filtros: «lo común […] la barra de búsqueda, por nombre asc o desc, precio may/men y por tipo de flor […] un ícono de filtro y abrir modal […] una diferencia clave en ambos» | Lo común: buscar y el ícono de filtro, que abre una hoja con «Ordenar» (sugeridos, nombre A a Z y Z a A, mayor y menor precio) y «Flor». Lo propio, a la vista: «Desde un ramo» trae «Todos · Favoritos · Más vendidos»; «Por presupuesto», los rangos y la flecha de precio. Cada filtro puesto queda como una ficha que se quita con su ×, y el ícono lleva el número de filtros | 02, 03, 43, 44, 50, 51 |
+| «en los filtros de flor podrían seleccionarse varios a la vez» | «Flor» pasa a casillas: se marcan varias y quedan los ramos que llevan todas las marcadas («lleva todas las que marques»). Cada casilla dice cuántos ramos quedarían si se marca | 50, 77 |
+| Hora: «podría mejorar, explorar más alternativas»; después, el cuadro con flechas, las ruedas «tipo Apple» y el reloj que se abre | Seis formas, abajo. Todas avisan si ese día ya hay una entrega a esa hora | 45 a 49, 60 a 67 |
+| Calendario: «lo veo algo aplanado […] se repite 19 de diciembre arriba a pesar de que en el calendario se esté viendo» | La fecha ya no se repite arriba del mes. Solo aparece, como atajo para volver, si el mes a la vista es otro. Hay dos calendarios nuevos, abajo | 68 a 76, 79 |
+
+### Por elegir: tres ejes
+
+**Filtros** («Filtros» en la barra del prototipo):
+
+| Variante | Qué es | Por qué |
+|---|---|---|
+| **B · Ícono y hoja (recomendada)** | Buscar y el ícono de filtro en una fila; el orden y la flor en una hoja; lo propio de cada entrada a la vista | Es la idea de Ignacio. Deja la pantalla con los ramos arriba y un solo lugar para todo lo que filtra |
+| A · Todo a la vista | Las flores y el orden en tiras, sin hoja | Un toque menos para filtrar, pero empuja los ramos hacia abajo |
+
+**Calendario** («Calendario» en la barra; «Lado a lado en Apartar › El calendario» los pone juntos):
+
+| Variante | Qué es | Por qué |
+|---|---|---|
+| C · Calendario en la pantalla (la elegida) | El mes con su carga, ya sin la fecha repetida | Lo que eligió Ignacio |
+| **D · Mes en tarjeta (recomendada)** | El mismo mes sobre una hoja con relieve: el día elegido es un disco de tinta, hoy es un anillo, el sábado y el domingo van en dorado y los puntos de carga quedan debajo del número | Responde a «aplanado» sin cambiar lo que Ignacio eligió: es la C con más cuerpo |
+| E · Ruedas de fecha y hora | El día, la hora, los minutos y «a. m. / p. m.» en ruedas, como el reloj del teléfono. Cada día lleva sus puntos de carga; «Otra fecha» abre el mes | Es rápido para hoy y los próximos días, pero no deja ver de un vistazo qué días están llenos |
+| B · Calendario que se abre | Un botón con el día y la hora que abre el mes en una hoja | Un toque más |
+| A · Tira de días | Los próximos 14 días en una tira | Lo de la ronda 4 |
+
+**Hora acordada** («Hora» en la barra; «Lado a lado en Apartar › La hora» las pone juntas):
+
+| Variante | Qué es | Por qué |
+|---|---|---|
+| **D · Cuadro con flechas (recomendada)** | Un cuadro donde se escribe la hora («4», «4:30», «10 am», «16:30») y dos flechas que la mueven de media hora en media hora; el número entra desde abajo o desde arriba. Si lo escrito no es una hora, lo dice y explica | Es la idea de Ignacio. La hora acordada por teléfono se escribe en un paso, y el ajuste fino son dos toques |
+| E · Ruedas | Hora, minutos (00, 15, 30, 45) y «a. m. / p. m.», como el reloj del teléfono, en la pantalla. Sin hora, las ruedas se ven tenues hasta moverlas | Se siente nativa en el teléfono; con mouse y teclado es más lenta |
+| F · Reloj que se abre | Un cuadro con la hora; al tocarlo, una hoja con las ruedas, «Sin hora» y «Listo» | Deja Apartar más corto, a costa de un toque para abrir y otro para cerrar |
+| B · Rejilla | Las doce horas a la vista, con un punto por cada entrega que ya hay | Muestra la carga, pero solo horas en punto |
+| C · Franja y hora | «En la mañana» o «En la tarde», y la hora exacta si la acordaron | Sirve cuando la clienta no da hora |
+| A · Tira (antes) | La tira de la ronda 4 | Lo de antes |
+
+### El relieve, pieza por pieza
+
+| Pieza | Día | Noche |
+|---|---|---|
+| Fondo | El papel de siempre: degradado leve con luz fría arriba a la derecha y grano | Igual |
+| Las tres tarjetas de Cotizar | Degradado a 135°, contorno de su tono, filete de luz arriba y sombra de su color en dos capas | Filete claro y luz arriba, sin sombra |
+| Círculos de los íconos | Sellos que sobresalen | Filete claro |
+| Ramos | Nicho: doble marco cálido, centro claro y sombra mínima | Doble filete dorado tenue |
+| «espera respuesta» | La frase un poco más cálida. Sin el punto dorado de la receta: la crítica lo marcó (RV2) porque un punto suelto no avisa y se confunde con el círculo del estado | Igual, en su tono |
+| Cifras | Los centavos, al 80 % del tamaño y al 82 % de tinta en todas partes (RV1: al 72 % no llegaban a 4.5:1 en las tarjetas de la Agenda) | Igual |
+| Barra de abajo y riel | Esquinas redondas arriba, ribete dorado, luz arriba y sombra hacia arriba. La pestaña activa se marca como lo elegido, crema con su raya dorada y la ramita (RV3: la píldora de tinta se veía igual que el botón lleno) | Fondo cálido con raya dorada, sin sombra |
+| Botón lleno | Tinta con luz arriba y sombra teñida; el apagado, hundido | Crema con luz arriba |
+| Fichas, días, horas y ruedas | Sobre el papel con luz arriba; la elegida, hundida y con su raya dorada | Filete claro; la elegida, con su fondo y su raya |
+| Campos | Hundidos | Sin cambio |
+| Agenda | Cada pedido, una tarjeta del color de su estado, con luz arriba y sombra de su tono | Filete del color de su estado |
+| Recibo y libreta | Papel con sombra que sigue el borde dentado | Sin sombra |
+
+Se mantiene: las secciones van sin cajas y hay un solo botón lleno a la vista. Las hojitas que sugirió Gemini en los
+encabezados no se agregaron: la ramita de la pestaña activa ya trae ese guiño, y más hojas competirían con los ramos.
+
+### Excepción anotada (regla 2 de 08)
+
+| Regla | Alcance | Motivo | Evidencia |
+|---|---|---|---|
+| 2 · Papel con luz: sombra solo en lo que flota | `[Global]` del rediseño #596: tarjetas, fichas, campos, sellos, ramos, ruedas, el mes en tarjeta y las filas de la Agenda | Ignacio pidió que la app deje de verse plana, con la receta que armó con Gemini (19 dic). En Noche se respeta la regla: solo filetes | Capturas 39 a 42 (antes y después) y 69, 70 |
+
+La crítica (RV4) recuerda que la pregunta 4 de 08 pide lo mismo en toda la familia: Clientes y Precios tendrían que
+llevar el mismo relieve. Antes de codificar, la regla 2 se reescribe con el relieve como regla de toda la app, y sus
+papeles se agregan a `theme.ts`. Eso lo decide Ignacio.
+
+### Crítica independiente del relieve
+
+Hecha en un contexto limpio, sobre las dos mitades: 0 Blocker, 4 Major, 15 Minor y 3 preguntas.
+
+| Id | Severidad | Hallazgo | Qué se hizo |
+|---|---|---|---|
+| RV1 | Major | Centavos bajo 4.5:1 en las tarjetas de la Agenda | Al 82 % en todas partes (pasa con 5.16:1 o más) |
+| RV2 | Major | Punto dorado suelto antes de «espera respuesta» | Quitado; vuelve el separador «·» |
+| RV3 | Major | La pestaña activa se veía igual que el botón lleno | Se marca como lo elegido: crema con raya dorada |
+| RV4 | Major | La excepción no estaba anotada | Anotada arriba, con la decisión pendiente de Ignacio |
+| RV5 | Minor | `.sep{display:none}` sin ámbito | Quitado |
+| RV8 | Minor | «espera respuesta» sin corte llegaba al margen a 320 px y 200 % | Corta como el resto |
+| RV13 | Minor | «Nuevo cliente» perdía su anillo azul | Recuperado |
+| RV6, RV7, RV9 a RV12, RV14 a RV19 | Minor | Dos tratamientos de centavos; los centavos al teclear el precio; objetivo de la pestaña de 78 × 52; nicho a 16 px; cuatro sentidos del hundido; márgenes planos; Noche casi plana; ribete dorado de más; dibujo de «Por presupuesto»; desenfoque que casi no se ve; nombre repetido en Más; la preferencia de la Agenda se pierde al cambiar de pantalla en la barra del prototipo | Anotados para llevarlo a la app |
+| RV20 a RV22 | Pregunta | ¿VoiceOver parte «$1,132» y «.95»? ¿Qué reemplaza desenfoque, máscaras y `:has()` en la app? ¿«Más» es Ajustes › Preferencias? | Abiertas |
+
+Las piezas nuevas de la ronda 6 (ruedas, reloj, mes en tarjeta, flores en casillas) llegaron después de esta crítica.
+Se midieron con la sonda, el verificador y el contraste; su crítica de dos mitades va con la variante que se elija.
+
+### Las cuatro preguntas de 08, para lo nuevo
+
+1. **¿Qué tarea?** Apartar con el día y la hora que se acordaron por teléfono, y encontrar un ramo por flor o por
+   presupuesto.
+2. **¿Cuántos toques?** La hora con D: un campo, o dos o tres toques de flecha. Con E: deslizar dos ruedas. Con F: abrir,
+   deslizar y «Listo». Filtrar por dos flores: abrir, marcar dos y «Ver N ramos» (4 toques).
+3. **¿Qué se ve primero?** El día con su carga. En «Por presupuesto», cuánto quiere gastar; los ramos quedan arriba,
+   sin tiras de más.
+4. **¿Es de la misma familia?** Las ruedas y el mes en tarjeta usan la franja y el disco del elegido de siempre (crema
+   con raya dorada, o tinta). El relieve está pendiente de la regla 2 (RV4).
+
+### Medido
+
+- **Recorrido:** `flow5` a 360 y a 1280, en los tres juegos de avance, calendario y Agenda: todas las comprobaciones
+  pasan y no hay errores en la consola.
+- **Verificador:** 55 de 55 comprobaciones pasan. Cubre:
+  - los movimientos alineados y su deslizamiento;
+  - la foto en su caja y los filtros, con su foco;
+  - las flores en casillas;
+  - las seis horas y los calendarios D y E;
+  - la fecha que no se repite;
+  - las ruedas: franjas de 44 px o más y columnas de 48 px o más.
+- **Sonda:** 214 vistas en Día y Noche, a 360, 320, 1280 y al 200 %, sin desbordes, sin ids repetidos y sin objetivos
+  bajo 48 px. La única excepción ya conocida son las celdas del mes a 320 px (46 px), en la C y en la D.
+- **Contraste:** 812 pares, ninguno falla ([`contraste-r6.md`](contraste-r6.md)). Los fondos teñidos de la Agenda se
+  tomaron aproximados; la crítica los midió píxel a píxel (5.32:1 y 5.16:1 al 80 %).
+- **Capturas:** [`capturas-r6/`](capturas-r6/), de la 01 a la 79, sin fotos de ramos (las fotos solo viven en la copia
+  privada).
 
 ## Ronda 5 (19 de diciembre)
 
