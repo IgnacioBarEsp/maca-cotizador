@@ -301,6 +301,34 @@ describe('payment review on the Worker (#550)', () => {
     })))).results[0]).toMatchObject({ status: 'applied' });
   });
 
+  it('Minor 4: createdAt shares one check and its edges are now+6h and original-6h (accepted exactly, refused by 1 ms)', async () => {
+    const { user, oid, pid } = await capturedPayment(500);
+    // asOf is 2026-11-29T06:00:00Z: the upper edge is exactly 2026-11-29T12:00:00Z.
+    const upperEdgeId = id();
+    expect((await send(user, operation(user, 'payment', upperEdgeId, 'append', paymentFields(user, oid, 500, {
+      replaces: pid, effectiveDate: '2026-11-12', createdAt: '2026-11-29T12:00:00.000Z',
+    })))).results[0]).toMatchObject({ status: 'applied' });
+    // A plain payment also uses the shared upper bound.
+    const plainFutureId = id();
+    expect((await send(user, operation(user, 'payment', plainFutureId, 'append', paymentFields(user, oid, 300, {
+      createdAt: '2026-11-29T12:00:00.001Z',
+    })))).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:futuro' });
+
+    // The original payment was created on 2026-11-13T18:00:00Z: its lower edge is 12:00:00Z.
+    const originalId = id();
+    expect((await send(user, operation(user, 'payment', originalId, 'append', paymentFields(user, oid, 400, {
+      createdAt: '2026-11-13T18:00:00Z',
+    })))).results[0]).toMatchObject({ status: 'applied' });
+    const lowerEdgeId = id();
+    expect((await send(user, operation(user, 'payment', lowerEdgeId, 'append', paymentFields(user, oid, 400, {
+      replaces: originalId, effectiveDate: '2026-11-12', createdAt: '2026-11-13T12:00:00.000Z',
+    })))).results[0]).toMatchObject({ status: 'applied' });
+    const beforeEdgeId = id();
+    expect((await send(user, operation(user, 'payment', beforeEdgeId, 'append', paymentFields(user, oid, 400, {
+      replaces: originalId, effectiveDate: '2026-11-12', createdAt: '2026-11-13T11:59:59.999Z',
+    })))).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:pasado' });
+  });
+
   it('M1: a batch whose order trace loses a conflict keeps the void with its reason, and it is not pending again', async () => {
     const a = await newClient();
     const b = await newClient();

@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { Payment } from '../order/payments';
@@ -76,12 +76,15 @@ const storage = () => globals.localStorage as ReturnType<typeof memoryStorage>;
 
 describe('Orders117 · Pagos por revisar', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-18T18:00:00.000Z'));
     mocks.readAgenda.mockReset();
     mocks.applyOrder.mockReset();
     mocks.readAgenda.mockResolvedValue([row()]);
     globals.localStorage = memoryStorage();
   });
   afterEach(() => {
+    vi.useRealTimers();
     globals.localStorage = previousStorage;
   });
 
@@ -144,12 +147,34 @@ describe('Orders117 · Pagos por revisar', () => {
     const pending = byTestId(screen.container, 'orders-pending')!;
     expect(pending.textContent).toContain('Rosa Ficticia');
     expect(pending.textContent).toContain('Folio D1-0001');
-    expect(pending.textContent).toContain('La anulación del pago del folio D1-0001 no alcanzó a guardarse.');
+    expect(pending.textContent).toContain('$4.00 · 10 de diciembre');
+    expect(pending.textContent).toContain('La anulación del pago no alcanzó a guardarse.');
     expect(byText(screen.container, 'Anular ahora', 'button')).toBeTruthy();
     expect(byText(screen.container, 'Descartar', 'button')).toBeTruthy();
     await click(byTestId(screen.container, 'orders-pending-discard')!);
     expect(byTestId(screen.container, 'orders-pending')).toBeNull();
     expect(readDeferredPaymentIntents117(scope)).toEqual([]);
+  });
+
+  it('Minor 2: el aviso muestra importe y fecha leídos del pedido, no repite el folio y usa role=status sin alert', async () => {
+    const stored = JSON.stringify([{
+      paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado',
+      at: '2026-12-18T18:00:00Z', buyer: 'Clienta falsa', amountCents: 999999, effectiveDate: '1999-01-01',
+    }]);
+    storage().setItem(deferredPaymentStorageKey117(scope), stored);
+    await screen.mount(() => createElement(Orders117, props()));
+    await settle(30);
+
+    const pending = byTestId(screen.container, 'orders-pending')!;
+    expect(pending.getAttribute('role')).toBe('status');
+    expect(pending.querySelector('[role="alert"]')).toBeNull();
+    expect(pending.querySelector('[role="status"]')).toBeNull();
+    expect(pending.textContent).toContain('Rosa Ficticia');
+    expect(pending.textContent).toContain('$4.00 · 10 de diciembre');
+    expect(pending.textContent).not.toContain('Clienta falsa');
+    expect(pending.textContent).not.toContain('999999');
+    expect(pending.textContent).not.toContain('1999');
+    expect((pending.textContent ?? '').split('D1-0001')).toHaveLength(2);
   });
 
   it('Major: programar guarda la intención en localStorage sin datos personales y «Deshacer» la borra', async () => {
@@ -171,7 +196,50 @@ describe('Orders117 · Pagos por revisar', () => {
     expect(storage().getItem(deferredPaymentStorageKey117(scope))).toBeNull();
   });
 
-  it('Major: simular recarga con la intención guardada muestra aviso con folio y clienta; «Anular ahora» escribe y borra', async () => {
+  it('Major v10: «Anular ahora» abre la confirmación con motivo y saldo resultante, y nada se escribe todavía', async () => {
+    saveDeferredPaymentIntent117(scope, {
+      paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', at: '2026-12-18T18:00:00Z',
+    });
+    await screen.mount(() => createElement(Orders117, props()));
+    await settle(30);
+
+    await click(byTestId(screen.container, 'orders-pending-apply')!);
+    const sheet = byTestId(screen.container, 'issue-sheet')!;
+    expect(sheet.open).toBe(true);
+    expect(sheet.textContent).toContain('¿Anular pago?');
+    expect(sheet.textContent).toContain('Motivo: Duplicado');
+    expect(sheet.textContent).toContain('Quedarán por cobrar $10.00. El pago original seguirá en el historial.');
+    expect(byText(screen.container, 'Confirmar anulación', 'button')).toBeTruthy();
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
+  });
+
+  it('Major v10: confirmar muestra «Pago anulado.» con «Deshacer» de 8 s y «Deshacer» no escribe y descarta la intención', async () => {
+    saveDeferredPaymentIntent117(scope, {
+      paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', at: '2026-12-18T18:00:00Z',
+    });
+    await screen.mount(() => createElement(Orders117, props()));
+    await settle(30);
+
+    await click(byTestId(screen.container, 'orders-pending-apply')!);
+    await click(byTestId(screen.container, 'issue-confirm-void')!);
+    expect(byTestId(screen.container, 'issue-voided')?.textContent).toContain('Pago anulado.');
+    expect(byTestId(screen.container, 'issue-undo')).toBeTruthy();
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
+
+    // Same as the normal flow: «Deshacer» drops the saved intention too.
+    await click(byTestId(screen.container, 'issue-undo')!);
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    expect(readDeferredPaymentIntents117(scope)).toEqual([]);
+    expect(storage().getItem(deferredPaymentStorageKey117(scope))).toBeNull();
+    expect(byTestId(screen.container, 'orders-pending')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
+    await settle(30);
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+  });
+
+  it('Major v10: pasados los 8 s, la anulación confirmada escribe una vez y borra la intención', async () => {
     saveDeferredPaymentIntent117(scope, {
       paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', at: '2026-12-18T18:00:00Z',
     });
@@ -181,11 +249,13 @@ describe('Orders117 · Pagos por revisar', () => {
 
     const pending = byTestId(screen.container, 'orders-pending')!;
     expect(pending.textContent).toContain('Rosa Ficticia');
-    expect(pending.textContent).toContain('La anulación del pago del folio D1-0001 no alcanzó a guardarse.');
-    expect(mocks.applyOrder).not.toHaveBeenCalled();
-
+    expect(pending.textContent).toContain('La anulación del pago no alcanzó a guardarse.');
     await click(byTestId(screen.container, 'orders-pending-apply')!);
+    await click(byTestId(screen.container, 'issue-confirm-void')!);
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
     await settle(30);
+
     expect(mocks.applyOrder).toHaveBeenCalledTimes(1);
     expect(mocks.applyOrder.mock.calls[0]![2]).toEqual({ kind: 'reverse', paymentId: 'p1', reason: 'duplicado' });
     expect(readDeferredPaymentIntents117(scope)).toEqual([]);
@@ -206,7 +276,7 @@ describe('Orders117 · Pagos por revisar', () => {
     expect(byTestId(screen.container, 'orders-pending')).toBeNull();
   });
 
-  it('Major: una intención de corrección muestra «Corregir ahora» y escribe la fecha guardada', async () => {
+  it('Major v10: una intención de corrección abre la confirmación con la fecha guardada y al vencer los 8 s escribe esa fecha', async () => {
     saveDeferredPaymentIntent117(scope, {
       paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'correct', reason: 'fecha_incorrecta', date: '2026-12-09',
       at: '2026-12-18T18:00:00Z',
@@ -216,9 +286,17 @@ describe('Orders117 · Pagos por revisar', () => {
     await settle(30);
 
     const pending = byTestId(screen.container, 'orders-pending')!;
-    expect(pending.textContent).toContain('La corrección de la fecha del pago del folio D1-0001 no alcanzó a guardarse.');
+    expect(pending.textContent).toContain('La corrección de la fecha del pago no alcanzó a guardarse.');
     const apply = byText(screen.container, 'Corregir ahora', 'button')!;
     await click(apply);
+    const sheet = byTestId(screen.container, 'issue-sheet')!;
+    expect(sheet.textContent).toContain('¿Corregir fecha?');
+    expect(sheet.textContent).toContain('Fecha correcta: 9 de diciembre');
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    await click(byTestId(screen.container, 'issue-confirm-correct')!);
+    expect(byTestId(screen.container, 'issue-corrected')?.textContent).toContain('Fecha corregida.');
+    expect(byTestId(screen.container, 'issue-undo')).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
     await settle(30);
     expect(mocks.applyOrder.mock.calls[0]![2]).toEqual({ kind: 'correctDate', paymentId: 'p1', date: '2026-12-09' });
     expect(readDeferredPaymentIntents117(scope)).toEqual([]);

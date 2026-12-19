@@ -45,6 +45,7 @@ import { messageAfter, REFRESH_FAILED, runSessionAction } from './session-action
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 import { localDate } from '../../../shared/src/domain/quote';
 import { createLastPullStore, deliveryRetryDue, remindersNeedReplan, syncChangedView, type ReminderPlan } from './syncRefresh';
+import { clearDeferredPaymentIntents117 } from '../order/deferredPayment117';
 
 function nativeApiBase(value: string | undefined): string | null {
   if (!value || /[\s\\?#]/.test(value)) return null;
@@ -1191,7 +1192,10 @@ export function useSession() {
         }
         if (!(await replaceSession(current, Crypto.randomUUID()))) throw new LocalWriteScopeError();
       });
-      if (ok) setAccountNote(mode === 'deleted' ? ACCOUNT_DELETED : parked ? SIGNED_OUT_PARKED : SIGNED_OUT);
+      if (ok) {
+        clearDeferredPaymentIntents117();
+        setAccountNote(mode === 'deleted' ? ACCOUNT_DELETED : parked ? SIGNED_OUT_PARKED : SIGNED_OUT);
+      }
       return ok;
     } finally {
       linking.current = false;

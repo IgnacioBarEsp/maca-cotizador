@@ -14,7 +14,12 @@ import {
 } from "../order/deferredPayment117";
 import type { PaymentReviewReason117 } from "../order/paymentReview117";
 
-export type PendingPayment117 = DeferredPaymentIntent117 & { buyer: string };
+export type PendingPayment117 = DeferredPaymentIntent117 & {
+  buyer: string;
+  /** Read from the order's payment, never from localStorage; null when that payment is not on screen. */
+  amountCents: number | null;
+  effectiveDate: string;
+};
 
 type Snap117 = { rows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
 type Hook117 = {
@@ -35,8 +40,8 @@ type Hook117 = {
   writeDeferred: (orderId: string, action: OrderAction117, leaving: boolean) => Promise<boolean>;
   /** Saved deferred writes for this account and workshop, with the buyer read from the order. */
   pending: PendingPayment117[];
-  /** Applies a saved deferred write now with the current guard (the florist asked for it). */
-  applyPending: (intent: DeferredPaymentIntent117) => Promise<boolean>;
+  /** Applies a saved deferred write with the current guard (after its confirmation and 8 s, or when leaving). */
+  applyPending: (intent: DeferredPaymentIntent117, leaving?: boolean) => Promise<boolean>;
   /** Drops a saved deferred write without writing anything. */
   discardPending: (intent: DeferredPaymentIntent117) => void;
 };
@@ -434,7 +439,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     }
   };
 
-  const applyPending = async (intent: DeferredPaymentIntent117): Promise<boolean> => {
+  const applyPending = async (intent: DeferredPaymentIntent117, leaving = false): Promise<boolean> => {
     const action: OrderAction117 = intent.kind === "void"
       ? {
           kind: "reverse",
@@ -442,7 +447,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
           ...(intent.reason ? { reason: intent.reason as PaymentReviewReason117 } : {}),
         }
       : { kind: "correctDate", paymentId: intent.paymentId, date: intent.date ?? "" };
-    return writeDeferred(intent.orderId, action, false);
+    return writeDeferred(intent.orderId, action, leaving);
   };
 
   const discardPending = (intent: DeferredPaymentIntent117): void => {
@@ -516,14 +521,27 @@ export function useOrders117(props: OrdersProps117): Hook117 {
 
   const visible = isCurrent && snap.scope === scopeKey;
   const ready = visible && snap.ready;
-  const pending: PendingPayment117[] = isCurrent ? (pendingStored.scope === deferredScope ? pendingStored.intents : []).map((intent) => {
-    const row = snap.rows.find((entry) => entry.order.id === intent.orderId)
-      ?? (snap.selected?.order.id === intent.orderId ? snap.selected : null)
-      ?? knownRef.current.get(intent.orderId)
-      ?? null;
-    const rawBuyer = row && typeof row.meta?.buyer === "string" ? row.meta.buyer.trim() : "";
-    return { ...intent, buyer: rawBuyer || "Cliente" };
-  }) : [];
+  const pending: PendingPayment117[] = isCurrent && pendingStored.scope === deferredScope
+    ? pendingStored.intents.flatMap((intent) => {
+        const row = snap.rows.find((entry) => entry.order.id === intent.orderId)
+          ?? (snap.selected?.order.id === intent.orderId ? snap.selected : null)
+          ?? knownRef.current.get(intent.orderId)
+          ?? null;
+        // A saved void or correction whose payment is already closed is stale: drop it without a notice (#550).
+        if (row && row.payments.some((entry) => entry.reverses === intent.paymentId || entry.replaces === intent.paymentId)) {
+          removeDeferredPaymentIntent117(deferredScope, { orderId: intent.orderId, paymentId: intent.paymentId, kind: intent.kind });
+          return [];
+        }
+        const payment = row?.payments.find((entry) => entry.id === intent.paymentId) ?? null;
+        const rawBuyer = row && typeof row.meta?.buyer === "string" ? row.meta.buyer.trim() : "";
+        return [{
+          ...intent,
+          buyer: rawBuyer || "Cliente",
+          amountCents: payment ? payment.amountCents : null,
+          effectiveDate: payment?.effectiveDate ?? "",
+        }];
+      })
+    : [];
   return {
     rows: ready ? snap.rows : EMPTY117,
     selected: ready ? snap.selected : null,

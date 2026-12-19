@@ -11,6 +11,8 @@
  */
 export const PAYMENT_UNDO_MS = 8000;
 export const DEFERRED_PAYMENT_STORAGE_PREFIX = 'maca-deferred-payment-v1:';
+/** A saved intention older than this is dropped when read (#550, ux/08: a stale retry must not surprise days later). */
+export const DEFERRED_PAYMENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Why a deferred write runs: its 8 s ended, its screen flushed it, or the page was hidden or left. */
 export type DeferredRun117 = 'timer' | 'flush' | 'page';
@@ -114,9 +116,14 @@ export function deferredPaymentStorageKey117(scope: string): string {
   return `${DEFERRED_PAYMENT_STORAGE_PREFIX}${scope}`;
 }
 
-function storage117(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null {
+type Storage117 = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & {
+  key?: (index: number) => string | null;
+  length?: number;
+};
+
+function storage117(): Storage117 | null {
   try {
-    const candidate = (globalThis as { localStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> }).localStorage;
+    const candidate = (globalThis as { localStorage?: Storage117 }).localStorage;
     return candidate && typeof candidate.getItem === 'function' && typeof candidate.setItem === 'function' && typeof candidate.removeItem === 'function'
       ? candidate
       : null;
@@ -156,7 +163,14 @@ export function readDeferredPaymentIntents117(scope: string): DeferredPaymentInt
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.map(cleanIntent117).filter((entry): entry is DeferredPaymentIntent117 => entry !== null);
+    const now = Date.now();
+    const intents = parsed.map(cleanIntent117).filter((entry): entry is DeferredPaymentIntent117 => entry !== null);
+    const live = intents.filter((entry) => {
+      const at = Date.parse(entry.at);
+      return Number.isFinite(at) && now - at < DEFERRED_PAYMENT_TTL_MS;
+    });
+    if (live.length !== intents.length) writeDeferredIntents117(scope, live);
+    return live;
   } catch {
     return [];
   }
@@ -198,4 +212,21 @@ export function removeDeferredPaymentIntent117(
   const intents = readDeferredPaymentIntents117(scope);
   const next = intents.filter((entry) => !sameIntentTarget117(entry, target));
   if (next.length !== intents.length) writeDeferredIntents117(scope, next);
+}
+
+/** Removes every saved intention of this browser (signing out or deleting the account). */
+export function clearDeferredPaymentIntents117(): void {
+  const store = storage117();
+  if (!store) return;
+  try {
+    const keys: string[] = [];
+    const length = typeof store.length === 'number' ? store.length : 0;
+    for (let index = 0; index < length; index += 1) {
+      const key = typeof store.key === 'function' ? store.key(index) : null;
+      if (typeof key === 'string' && key.startsWith(DEFERRED_PAYMENT_STORAGE_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) store.removeItem(key);
+  } catch {
+    // Sin almacenamiento no hay intenciones guardadas que borrar.
+  }
 }

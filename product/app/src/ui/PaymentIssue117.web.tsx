@@ -3,6 +3,7 @@ import type { Payment } from '../order/payments';
 import {
   balanceAfterVoidText117,
   correctDateError117,
+  isReason,
   paymentMethodText117,
   reasonText117,
   REVIEW_REASONS_117,
@@ -335,6 +336,10 @@ export interface PaymentIssue117Props {
   onOk?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onSelectPayment?: (payment: Payment) => void;
   lastError?: () => string;
+  /** Opens directly in the confirmation of a saved deferred write (#550), with its chosen reason or date. */
+  seed?: { kind: 'void'; reason?: string } | { kind: 'correct'; date?: string };
+  /** Hooks the saved deferred notice to «Deshacer» (the normal flow drops the persisted intent too). */
+  onUndo?: () => void;
 }
 
 export function PaymentIssue117(props: PaymentIssue117Props) {
@@ -378,9 +383,10 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
   const check = paymentResolution117(checks, payment.id, payments);
   const key = check && check.result === undefined ? paymentIssueKey(check.issue) : null;
 
-  const [reason, setReason] = useState<PaymentReviewReason117 | ''>('');
-  const [fixAt, setFixAt] = useState('');
-  const [confirm, setConfirm] = useState<'void' | 'correct' | null>(null);
+  const seedReason = props.seed?.kind === 'void' && isReason(props.seed.reason) ? props.seed.reason : '';
+  const [reason, setReason] = useState<PaymentReviewReason117 | ''>(seedReason);
+  const [fixAt, setFixAt] = useState(props.seed?.kind === 'correct' ? props.seed.date ?? '' : '');
+  const [confirm, setConfirm] = useState<'void' | 'correct' | null>(props.seed?.kind ?? null);
   const [result, setResult] = useState<{ kind: 'void' | 'correct'; text: string } | null>(null);
   const [error, setError] = useState('');
   const [dateInvalid, setDateInvalid] = useState(false);
@@ -430,7 +436,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
 
   useEffect(() => {
     setResult(null);
-    setConfirm(null);
+    setConfirm(props.seed?.kind ?? null);
     setError('');
     setDateInvalid(false);
   }, [payment.id]);
@@ -449,10 +455,15 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     closeNow();
   };
 
+  const cancelConfirm = () => {
+    if (props.seed) closeNow();
+    else setConfirm(null);
+  };
+
   const onDialogCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (confirm) setConfirm(null);
+    if (confirm) cancelConfirm();
     else close();
   };
 
@@ -555,6 +566,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setError('');
     setConfirm(null);
     setResult({ kind: 'void', text: PAYMENT_VOID_NOTICE });
+    const chosen = key ?? (reason !== '' ? reason : undefined);
     undo.schedule((leaving) => commitDeferred('void', '', leaving), {
       scope: props.scope ?? '',
       intent: {
@@ -562,7 +574,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
         orderId: orderId ?? '',
         folio,
         kind: 'void',
-        ...(key ? { reason: key } : {}),
+        ...(chosen ? { reason: chosen } : {}),
         at: now.toISOString(),
       },
     });
@@ -602,6 +614,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setResult(null);
     setConfirm(null);
     setError('');
+    props.onUndo?.();
   };
 
   const expectedBalance = balanceAfterVoidText117(
@@ -609,6 +622,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     payments,
     payment,
   );
+  const chosenReason: PaymentReviewReason117 | null = key ?? (reason !== '' ? reason : null);
   const canConfirm = check !== null && check.result === undefined;
 
   const title = confirm === 'void' ? '¿Anular pago?' : confirm === 'correct' ? '¿Corregir fecha?' : 'Revisar pago';
@@ -655,12 +669,13 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
           </div>
         ) : confirm === 'void' ? (
           <>
+            {chosenReason ? <p className="warn reviewNotice" role="status">Motivo: {reasonText117(chosenReason)}</p> : null}
             <p>Quedarán por cobrar {expectedBalance}. El pago original seguirá en el historial.</p>
             <div className="row">
               <button type="button" className="btn danger" data-testid="issue-confirm-void" disabled={busy} onClick={() => void doVoid()}>
-                Anular pago
+                Confirmar anulación
               </button>
-              <button type="button" className="btn light" data-testid="issue-confirm-cancel" ref={cancelRef} disabled={busy} onClick={() => setConfirm(null)}>
+              <button type="button" className="btn light" data-testid="issue-confirm-cancel" ref={cancelRef} disabled={busy} onClick={cancelConfirm}>
                 Volver
               </button>
             </div>
@@ -668,11 +683,12 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
         ) : confirm === 'correct' ? (
           <>
             <p>Se anula el original y se anota el pago con la fecha correcta.</p>
+            {fixAt !== '' ? <p>Fecha correcta: <b>{formatShopDate(normalizeCorrectedDate(fixAt), now)}</b></p> : null}
             <div className="row">
               <button type="button" className="btn" data-testid="issue-confirm-correct" disabled={busy} onClick={() => void doCorrect()}>
                 Corregir fecha
               </button>
-              <button type="button" className="btn light" data-testid="issue-confirm-cancel" ref={cancelRef} disabled={busy} onClick={() => setConfirm(null)}>
+              <button type="button" className="btn light" data-testid="issue-confirm-cancel" ref={cancelRef} disabled={busy} onClick={cancelConfirm}>
                 Volver
               </button>
             </div>

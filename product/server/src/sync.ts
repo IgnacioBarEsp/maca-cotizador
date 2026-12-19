@@ -621,15 +621,8 @@ async function planOperation(
         // #550: a replacement is recorded now; the corrected day travels in effectiveDate. Its createdAt may not claim it
         // was captured before the payment it replaces (beyond the same clock margin), nor in the future beyond the
         // server's clock tolerance, so it cannot backdate or postdate the audit.
-        const nowAt = Date.parse(nowIso);
-        const replacementAt = Date.parse(String(op.fields.createdAt));
-        if (Number.isFinite(nowAt) && Number.isFinite(replacementAt) && replacementAt > nowAt + FUTURE_DATE_MARGIN_MS) {
-          return invalid(op, 'bad_fields:createdAt:futuro', null);
-        }
-        const originalAt = Date.parse(String(originalFields.createdAt));
-        if (Number.isFinite(originalAt) && Number.isFinite(replacementAt) && replacementAt < originalAt - FUTURE_DATE_MARGIN_MS) {
-          return invalid(op, 'bad_fields:createdAt:pasado', null);
-        }
+        const createdAtProblem = paymentCreatedAtProblem(op.fields, Date.parse(nowIso), originalFields);
+        if (createdAtProblem) return invalid(op, createdAtProblem, null);
         if (
           replaces === op.entityId
           || originalFields.orderId !== orderId
@@ -951,8 +944,19 @@ function auditDateProblem(fields: Fields, now: number, ...names: string[]): stri
   return future ? `bad_fields:${future}:futuro` : null;
 }
 
+/** One shared createdAt check for payments and replacements: never future beyond 6 h, and never before the original minus 6 h. */
+function paymentCreatedAtProblem(fields: Fields, now: number, original?: Fields): string | null {
+  const createdAt = Date.parse(String(fields.createdAt));
+  if (!Number.isFinite(createdAt)) return null;
+  if (Number.isFinite(now) && createdAt > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:createdAt:futuro';
+  if (!original) return null;
+  const originalAt = Date.parse(String(original.createdAt));
+  if (Number.isFinite(originalAt) && createdAt < originalAt - FUTURE_DATE_MARGIN_MS) return 'bad_fields:createdAt:pasado';
+  return null;
+}
+
 function paymentProblem(fields: Fields, uid: string, nowIso: string): string | null {
-  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
+  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? paymentCreatedAtProblem(fields, Date.parse(nowIso));
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
   // Same device-clock margin as capture instants: a phone a few minutes ahead near

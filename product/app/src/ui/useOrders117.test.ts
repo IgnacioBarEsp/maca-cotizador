@@ -497,4 +497,26 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
     expect(latest?.lastError()).toBe('No se corrigió la fecha del pago de $4. Ya se anuló este pago.');
   });
+
+  it('Minor 1: la intención cuyo pago ya está anulado o corregido se filtra y borra en silencio', async () => {
+    const reversal = { ...paid, id: 'rev-1', amountCents: -400, reverses: 'pay-1' };
+    const resolvedRow = row('o1', { payments: [{ ...paid }, reversal], paid: 0, balance: 1000 });
+    mocks.readAgenda.mockImplementation(async () => [resolvedRow]);
+    saveDeferredPaymentIntent117(scope, intent);
+    await screen.mount(() => createElement(Harness, { props }));
+    await settle();
+
+    expect(latest?.pending).toEqual([]);
+    expect(readDeferredPaymentIntents117(scope)).toEqual([]);
+    expect(storage().getItem(deferredPaymentStorageKey117(scope))).toBeNull();
+
+    const replacement = { ...paid, id: 'rep-1', replaces: 'pay-1' };
+    const correctedRow = row('o1', { payments: [{ ...paid }, replacement], paid: 0, balance: 1000 });
+    mocks.readAgenda.mockImplementation(async () => [correctedRow]);
+    saveDeferredPaymentIntent117(scope, { ...intent, kind: 'correct', reason: 'fecha_incorrecta', date: '2026-12-09' });
+    await screen.mount(() => createElement(Harness, { props }));
+    await settle();
+    expect(latest?.pending).toEqual([]);
+    expect(readDeferredPaymentIntents117(scope)).toEqual([]);
+  });
 });

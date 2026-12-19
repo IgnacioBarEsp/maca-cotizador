@@ -6,14 +6,26 @@ import { PendingPayment117 } from './PendingPayment117.web';
 import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
-import type { OrdersProps117 } from '../order/orderTypes117';
+import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
+import type { Payment } from '../order/payments';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
-import { useOrders117 } from './useOrders117';
+import { PaymentIssue117 } from './PaymentIssue117.web';
+import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
 
 export function Orders117(props: OrdersProps117) {
   const h = useOrders117(props);
   const [review, setReview] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
+  const openPending = (intent: PendingNotice117): void => {
+    if (h.busy) return;
+    const item = h.selected?.order.id === intent.orderId
+      ? h.selected
+      : h.rows.find((entry) => entry.order.id === intent.orderId) ?? null;
+    const payment = item?.payments.find((entry) => entry.id === intent.paymentId) ?? null;
+    if (!item || !payment) return;
+    setPendingConfirm({ intent, item, payment });
+  };
   const initialLoading = h.busy && h.rows.length === 0 && h.error === '';
   const hideAgenda = h.selected !== null || initialLoading || (h.error !== '' && h.rows.length === 0);
   const showReview = review && h.selected !== null && (props.canWrite ? props.canWrite('pedidos') : true);
@@ -48,8 +60,9 @@ export function Orders117(props: OrdersProps117) {
               <PendingPayment117
                 key={`${notice.orderId}:${notice.paymentId}:${notice.kind}`}
                 notice={notice}
+                now={new Date(props.port.deps.now())}
                 disabled={h.busy}
-                onApply={h.applyPending}
+                onApply={openPending}
                 onDiscard={h.discardPending}
               />
             ))}
@@ -67,6 +80,36 @@ export function Orders117(props: OrdersProps117) {
               </div>
             ) : null}
           </div>
+        ) : null}
+
+        {pendingConfirm ? (
+          <PaymentIssue117
+            key={`${pendingConfirm.intent.orderId}:${pendingConfirm.intent.paymentId}:${pendingConfirm.intent.kind}`}
+            order={pendingConfirm.item.order}
+            payment={pendingConfirm.payment}
+            payments={pendingConfirm.item.payments}
+            buyer={pendingConfirm.intent.buyer}
+            folio={pendingConfirm.intent.folio}
+            scope={deferredScope}
+            now={new Date(props.port.deps.now())}
+            seed={pendingConfirm.intent.kind === 'void'
+              ? { kind: 'void', reason: pendingConfirm.intent.reason }
+              : { kind: 'correct', date: pendingConfirm.intent.date ?? '' }}
+            close={() => setPendingConfirm(null)}
+            lastError={() => h.lastError()}
+            onVoid={(payment, _next, leaving) => h.applyPending(
+              { ...pendingConfirm.intent, paymentId: payment.id },
+              leaving === true,
+            )}
+            onCorrect={(payment, date, _next, leaving) => h.applyPending(
+              { ...pendingConfirm.intent, paymentId: payment.id, date },
+              leaving === true,
+            )}
+            onUndo={() => {
+              h.discardPending(pendingConfirm.intent);
+              setPendingConfirm(null);
+            }}
+          />
         ) : null}
 
         {showReview ? (

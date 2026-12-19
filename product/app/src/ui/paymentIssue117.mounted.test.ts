@@ -214,4 +214,29 @@ describe('PaymentIssue117 montado', () => {
     expect(onVoid).toHaveBeenCalledTimes(1);
     expect(onVoid).toHaveBeenCalledWith(payment, payment, true);
   });
+
+  it('Major v10: con seed abre directo la confirmación con motivo, saldo y «Confirmar anulación»', async () => {
+    const onVoid = vi.fn(async () => true);
+    await screen.mount(() => createElement(PaymentIssue117, issueProps({
+      fields: fieldsWith(null), onVoid, seed: { kind: 'void', reason: 'duplicado' },
+    })));
+    const sheet = byTestId(screen.container, 'issue-sheet')!;
+    expect(sheet.open).toBe(true);
+    expect(sheet.textContent).toContain('¿Anular pago?');
+    expect(sheet.textContent).toContain('Motivo: Duplicado');
+    expect(sheet.textContent).toContain('Quedarán por cobrar $10.00.');
+    expect(byTestId(screen.container, 'issue-confirm-void')?.textContent).toBe('Confirmar anulación');
+    expect(onVoid).not.toHaveBeenCalled();
+  });
+
+  it('Major v10: con seed de corrección abre la confirmación con la fecha guardada', async () => {
+    const onCorrect = vi.fn(async () => true);
+    await screen.mount(() => createElement(PaymentIssue117, issueProps({
+      fields: fieldsWith(null), onCorrect, seed: { kind: 'correct', date: '2026-12-09' },
+    })));
+    const sheet = byTestId(screen.container, 'issue-sheet')!;
+    expect(sheet.textContent).toContain('¿Corregir fecha?');
+    expect(sheet.textContent).toContain('Fecha correcta: 9 de diciembre');
+    expect(byTestId(screen.container, 'issue-confirm-correct')).toBeTruthy();
+  });
 });

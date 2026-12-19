@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearDeferredPaymentIntents117,
   deferPayment117,
+  DEFERRED_PAYMENT_TTL_MS,
   deferredPaymentScope117,
   deferredPaymentStorageKey117,
   PAYMENT_UNDO_MS,
@@ -42,6 +44,7 @@ function memoryStorage() {
 describe('deferPayment117 (#550, M2)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-18T18:00:00Z'));
     win = fakeTarget();
     doc = fakeTarget();
     globals.window = win;
@@ -151,5 +154,52 @@ describe('deferPayment117 (#550, M2)', () => {
     ]);
     removeDeferredPaymentIntent117(scope, { orderId: 'o2', paymentId: 'p2', kind: 'correct' });
     expect(globalThis.localStorage.getItem(deferredPaymentStorageKey117(scope))).toBeNull();
+  });
+
+  it('Minor 3: una intención de 7 días o más caduca al leer y se borra; la reciente queda', () => {
+    const scope = deferredPaymentScope117('u1', 'taller');
+    const oldAt = new Date(Date.now() - DEFERRED_PAYMENT_TTL_MS).toISOString();
+    const freshAt = new Date(Date.now() - 60_000).toISOString();
+    saveDeferredPaymentIntent117(scope, {
+      paymentId: 'p-fresh', orderId: 'o-fresh', folio: 'D1-0002', kind: 'correct', reason: 'fecha_incorrecta',
+      date: '2026-12-09', at: freshAt,
+    });
+    saveDeferredPaymentIntent117(scope, {
+      paymentId: 'p-old', orderId: 'o-old', folio: 'D1-0001', kind: 'void', reason: 'duplicado',
+      at: oldAt,
+    });
+
+    expect(readDeferredPaymentIntents117(scope)).toEqual([
+      { paymentId: 'p-fresh', orderId: 'o-fresh', folio: 'D1-0002', kind: 'correct', reason: 'fecha_incorrecta', date: '2026-12-09', at: freshAt },
+    ]);
+    const stored = globalThis.localStorage.getItem(deferredPaymentStorageKey117(scope)) ?? '';
+    expect(stored).not.toContain('p-old');
+    expect(stored).toContain('p-fresh');
+
+    const other = deferredPaymentScope117('u2', 'taller');
+    saveDeferredPaymentIntent117(other, {
+      paymentId: 'p-old', orderId: 'o-old', folio: 'D1-0001', kind: 'void', at: oldAt,
+    });
+    expect(readDeferredPaymentIntents117(other)).toEqual([]);
+    expect(globalThis.localStorage.getItem(deferredPaymentStorageKey117(other))).toBeNull();
+  });
+
+  it('Minor 3: cerrar sesión borra todas las intenciones guardadas y no toca otras llaves', () => {
+    const a = deferredPaymentScope117('u1', 'taller');
+    const b = deferredPaymentScope117('u2', 'otro');
+    saveDeferredPaymentIntent117(a, {
+      paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', at: '2026-12-18T18:00:00Z',
+    });
+    saveDeferredPaymentIntent117(b, {
+      paymentId: 'p2', orderId: 'o2', folio: 'D1-0002', kind: 'correct', reason: 'fecha_incorrecta', date: '2026-12-09',
+      at: '2026-12-18T18:00:00Z',
+    });
+    globalThis.localStorage.setItem('otra-llave', 'se queda');
+
+    clearDeferredPaymentIntents117();
+
+    expect(globalThis.localStorage.getItem(deferredPaymentStorageKey117(a))).toBeNull();
+    expect(globalThis.localStorage.getItem(deferredPaymentStorageKey117(b))).toBeNull();
+    expect(globalThis.localStorage.getItem('otra-llave')).toBe('se queda');
   });
 });

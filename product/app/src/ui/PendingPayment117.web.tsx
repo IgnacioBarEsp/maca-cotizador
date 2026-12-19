@@ -1,19 +1,27 @@
-import type { DeferredPaymentIntent117 } from '../order/deferredPayment117';
+import { formatMoney, formatShopDate } from '../catalog/format';
+import type { PendingPayment117 as PendingNotice117 } from './useOrders117';
 
 export type PendingPaymentProps117 = {
-  notice: DeferredPaymentIntent117 & { buyer: string };
+  notice: PendingNotice117;
+  now?: Date;
   disabled?: boolean;
-  onApply: (intent: DeferredPaymentIntent117) => void | Promise<unknown>;
-  onDiscard: (intent: DeferredPaymentIntent117) => void;
+  onApply: (intent: PendingNotice117) => void | Promise<unknown>;
+  onDiscard: (intent: PendingNotice117) => void;
 };
 
-export function PendingPayment117({ notice, disabled, onApply, onDiscard }: PendingPaymentProps117) {
+export function PendingPayment117({ notice, now, disabled, onApply, onDiscard }: PendingPaymentProps117) {
+  const today = now ?? new Date();
   const message = notice.kind === 'void'
-    ? `La anulación del pago del folio ${notice.folio} no alcanzó a guardarse.`
-    : `La corrección de la fecha del pago del folio ${notice.folio} no alcanzó a guardarse.`;
+    ? 'La anulación del pago no alcanzó a guardarse.'
+    : 'La corrección de la fecha del pago no alcanzó a guardarse.';
+  const payment = [
+    notice.amountCents !== null ? formatMoney(notice.amountCents) : '',
+    notice.effectiveDate ? formatShopDate(notice.effectiveDate, today) : '',
+  ].filter((part) => part !== '').join(' · ');
   return (
-    <div className="panel" data-testid="orders-pending" role="alert">
+    <div className="panel" data-testid="orders-pending" role="status">
       <p>{notice.buyer} · Folio {notice.folio}</p>
+      {payment !== '' ? <p data-testid="orders-pending-payment">{payment}</p> : null}
       <div className="msg warn">{message}</div>
       <div className="row">
         <button
