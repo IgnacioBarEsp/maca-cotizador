@@ -1111,34 +1111,36 @@
     return enriched;
   }
 
-  // Pinta el catálogo del paquete en cuanto llega ramos.json, sin esperar a Mi página; devuelve la lista cruda para
-  // aplicar Mi página encima cuando llegue.
+  // Llena catalogById con el paquete en cuanto llega ramos.json, sin esperar a Mi página (B1), pero no pinta: la
+  // cuadrícula sigue con su esqueleto (N1). Devuelve la lista cruda para aplicar Mi página antes de pintar.
   async function loadCatalog() {
     const rawRamos = await loadRawRamos();
     ponerCatalogo(enrichRamos(rawRamos, modelos3dMap));
     return rawRamos;
   }
 
-  // Mi página encima del catálogo ya pintado: Nosotras del inicio y, si publica ramos, el catálogo, sus modelos 3D y el
-  // ramo de la vitrina. Sin respuesta (o sin ramos) el catálogo del paquete se queda como está.
+  // Mi página sobre la lista del paquete, antes de pintar (N1 de #565): Nosotras del inicio y, si publica ramos, el
+  // catálogo y el ramo de la vitrina. No pinta nada; devuelve los modelos 3D publicados, que se suman a modelos3dMap
+  // cuando llega modelos3d.json. Sin respuesta (o sin ramos) el catálogo del paquete se queda como está.
   function aplicarPaginaAlCatalogo117(rawRamos, pagina) {
-    if (!pagina) return;
+    if (!pagina) return {};
     aplicarNosotrasEnInicio117(pagina);
     const ajuste = aplicarPaginaPublicada117(rawRamos, pagina);
-    if (ajuste.raw === rawRamos) return;
-    for (const [id, extra] of Object.entries(ajuste.modelosExtra)) {
-      const previo = modelos3dMap[id];
-      modelos3dMap[id] = previo && typeof previo === "object" ? { ...previo, glb: extra.glb } : { glb: extra.glb };
-    }
+    if (ajuste.raw === rawRamos) return {};
     const lista = enrichRamos(ajuste.raw, modelos3dMap);
     if (ajuste.vitrinaId) {
       for (const ramo of lista) ramo.vitrina = ramo.id === ajuste.vitrinaId;
       vitrina3dConfig = { ...(vitrina3dConfig || {}), ramo: ajuste.vitrinaId };
     }
     ponerCatalogo(lista);
-    updateFilterCounts();
-    buildInitialCatalog();
-    if (activeFilter !== "todos") applyFilterDOM(getFilteredCatalog());
+    return ajuste.modelosExtra;
+  }
+
+  function sumarModelosPagina117(modelosExtra) {
+    for (const [id, extra] of Object.entries(modelosExtra || {})) {
+      const previo = modelos3dMap[id];
+      modelos3dMap[id] = previo && typeof previo === "object" ? { ...previo, glb: extra.glb } : { glb: extra.glb };
+    }
   }
 
   /* ---------------- Aparición al hacer scroll (rápida, progresiva) ---------------- */
@@ -1423,14 +1425,18 @@
     return card;
   }
 
+  // La única pintura del catálogo (N1 de #565): corre una vez en init, con Mi página o con el paquete. Si la visitante
+  // eligió un filtro mientras se veía el esqueleto, la cuadrícula sale ya filtrada.
   function buildInitialCatalog() {
     cardNodesById.clear();
     const fragment = document.createDocumentFragment();
     const created = [];
+    const visibles = new Set(getFilteredCatalog().map((ramo) => ramo.id));
 
     catalog.forEach((ramo, index) => {
       const card = createBouquetCard(ramo, index);
       cardNodesById.set(ramo.id, card);
+      if (!visibles.has(ramo.id)) return;
       fragment.appendChild(card);
       created.push(card);
     });
@@ -1438,7 +1444,7 @@
     gridEl.replaceChildren(fragment);
     gridEl.setAttribute("aria-busy", "false");
     document.querySelectorAll("#home-nosotras img[data-src]").forEach(observeLazyImage);
-    if (statusEl) statusEl.textContent = `Mostrando ${catalog.length} ramos.`;
+    if (statusEl) statusEl.textContent = `Mostrando ${created.length} ramos.`;
     setupRevealObserver(created);
   }
 
@@ -1485,6 +1491,8 @@
       b.classList.toggle("is-active", active);
       b.setAttribute("aria-pressed", String(active));
     });
+    // Mientras el esqueleto espera a Mi página la cuadrícula no se toca: buildInitialCatalog pinta ya con este filtro.
+    if (gridEl.getAttribute("aria-busy") === "true") return;
 
     const nextItems = getFilteredCatalog();
 
@@ -3450,19 +3458,20 @@
     setupScrollMotion();
     setupRevealObserver(Array.from(document.querySelectorAll(".steps-list .step-card, .zones-panel")));
 
-    // Los archivos se piden juntos, pero los ramos del paquete se pintan en cuanto llega ramos.json (#269) y llenan
-    // catalogById sin esperar a Mi página (B1 de #565). Mi página tiene como mucho 3 s; al llegar se aplica encima y, si
-    // falla, la landing sigue con su catálogo y sus fotos del paquete.
+    // Los archivos se piden juntos. Los ramos del paquete llenan catalogById en cuanto llega ramos.json, sin esperar a
+    // Mi página (B1 de #565), y la cuadrícula sigue con su esqueleto (index.html, L-03 B) hasta saber si hay Mi página:
+    // con ella se pinta una vez ya ordenada y sin los ramos ocultos; si no llega en su tope de 3 s o falla, una vez con
+    // el paquete (N1 de #565). Nunca se pinta dos veces.
     const modelosPromise = loadModelos3dMap();
     const paginaPromise = cargarPaginaPublicada117();
     const rawRamos = await loadCatalog();
+    const modelosPagina = aplicarPaginaAlCatalogo117(rawRamos, await paginaPromise);
     updateFilterCounts();
     buildInitialCatalog();
     modelos3dMap = await modelosPromise;
+    sumarModelosPagina117(modelosPagina);
     aplicarModelos(catalog, modelos3dMap);
     refrescarDialogo3D();
-    // La vitrina se arma una sola vez, con el ramo que elija Mi página: espera lo que quede de su tope.
-    aplicarPaginaAlCatalogo117(rawRamos, await paginaPromise);
     initShowcase3D();
   }
 

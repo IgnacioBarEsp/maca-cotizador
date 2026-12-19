@@ -42,8 +42,31 @@ La revisión confirmó que no hay fuga de datos ni XSS. Dejó 1 Blocker, 5 Major
 
 - Los otros 7 Minor de la revisión: este encargo no trajo su lista; quedan para la siguiente vuelta, con su motivo en la revisión.
 - Crear el secreto compartido (gate en «Te espera a ti» de `design.md`). Sin él, las visitas por Pages siguen en una sola cubeta de 60 por minuto.
-- Con Mi página lenta, la vitrina 3D espera lo que quede del tope de 3 s para armarse una sola vez con el ramo elegido; el catálogo ya no espera.
+- Con Mi página lenta, catálogo y vitrina 3D esperan lo que quede del tope de 3 s (N1 de la re-revisión v2).
 - El sello de MACA como respaldo de una tarjeta sin foto es un ajuste visible: su captura antes y después va en la QA de la tarea 4.2.
+
+## Re-revisión v2
+
+Otra silla dio 0 Blocker, 0 Major y 11 Minor. Se corrigieron 6 y se aceptaron 6 (N2 corrige solo un comentario).
+
+- **m5:** con reseñas publicadas, `renderResenasPublicadas` cambia solo las tarjetas. Las secciones de capturas del paquete (`data-resenas-paquete`) ceden su lugar una sola vez y la navegación del apartado (`chapter-next`: Redes y Volver a los ramos) se conserva, también si la vista se arma ya con reseñas publicadas. Prueba con DOM falso en `landing-pagina-datos.test.ts`.
+- **m8:** una sola regla para «Agregar de redes»: `normalizeSocialUrl117`/`isSocialUrl117` (`page117.ts`) y `enlaceRed` (`pagina-datos.js`). Solo `instagram.com/<usuario>`, `facebook.com/<usuario>` o `facebook.com/profile.php?id=<número>`; sin query ni hash; `l.php`, publicaciones, `sharer` y diálogos se rechazan. La app guarda la forma canónica. La tabla de `social-url117.test.ts` corre contra las dos. `design.md` se alineó: antes pedía enlaces de publicación (`/p/`, `/reel/`).
+- **N1:** el catálogo se pinta una sola vez. `catalogById` se llena con el paquete en cuanto llega `ramos.json` (B1 se conserva) y la cuadrícula sigue con su esqueleto de `index.html` (L-03 B, sin pulso con movimiento reducido). Con Mi página se pinta ya ordenada y sin ocultos; si no llega en 3 s o falla, con el paquete. Un filtro elegido durante el esqueleto se aplica en esa única pintura. Prueba: el `init` real de `app.js` con dependencias falsas en los tres casos.
+- **N4:** `deploy-qa.yml` fija `EXPO_PUBLIC_LANDING_URL=https://maca-floreria.pages.dev/` junto a las otras `EXPO_PUBLIC_*`. La landing no abre un ramo por dirección (ni hash ni query), así que «Girar el ramo» y «Probar 3D» abren la raíz. Prueba en `produccion-flujos.test.mjs`.
+- **N3:** antes de migrar, la publicación lee los nombres de secretos del Worker y, si falta `PUBLIC_PAGE_PROXY_SECRET`, deja `::warning::` y una línea en el resumen sin fallar. Si no puede leer la lista, también avisa. Nunca imprime valores. `PAGINA_API_SECRETO` de Pages no tiene flujo de publicación que lo lea, y el aviso lo nombra. Prueba con un `wrangler` falso en `produccion-flujos.test.mjs`.
+- **HEAD:** `[[ruta]].js` responde HEAD con el estado y las cabeceras de GET, sin cuerpo, y cancela el cuerpo del Worker sin leerlo. El Worker solo contesta GET. Prueba en `landing-datos-function.test.ts`.
+- **Revisión visual (08):** son ajustes, sin cambio de flujo: la navegación restaurada en Reseñas, la etiqueta y el error del enlace de redes en la app («Enlace de tu perfil de Instagram o Facebook») y una espera del esqueleto de hasta 3 s. Las capturas de antes y después van en la QA de la tarea 4.2.
+
+- **Pruebas:** `npx tsc --noEmit` en app, shared y server: PASS. `npx vitest run`: shared PASS (51 archivos, 766 pruebas, con las de la landing), server PASS (37 archivos, 388 pruebas) y app PASS (215 archivos, 2666 pruebas). `npx vitest run src/flows`: PASS (11). `node --test` de `product/server/scripts`: 175 PASS, 1 SKIP y 4 FAIL de `produccion-codex.test.mjs`. Esos 4 FAIL son del entorno: el equipo no tiene `keytool`, y ni la prueba ni los flujos de APK que lee cambiaron. El aviso de workerd «code had hung» es el WARN ya clasificado en E-054.
+
+### Minor aceptados (v2)
+
+- **m3:** glb por slug en choque. Solo pasa si dos ramos publicados comparten slug, y el efecto es visual: un ramo gira con el modelo del otro, sin exponer datos.
+- **m9:** tope de 32 KiB. Es el tope general de cada registro (`RECORD_MAX_BYTES`, `dictionary.ts`) y cambiarlo toca a todos. Si los dos campos de 16 KiB llegan juntos al máximo, el servidor rechaza el guardado (`registro:tamaño`) en vez de guardarlo a medias.
+- **m10:** colaboradora sin catálogo bloqueada por `imageKeys`. Es lo correcto por permisos, con mensaje claro.
+- **m12:** `PUBLIC_PAGE_WORKSHOP` va fijo en `deploy-qa.yml` porque el piloto tiene un solo taller (D-063).
+- **m13:** la prueba del cableado de `app.js` es por regex. La cubre la e2e de la landing.
+- **N2:** se corrigió el comentario de `PUBLIC_PAGE_KV_TTL` (y la misma frase de `design.md`): una escritura por revisión vista, como máximo una cada 300 s por revisión.
 
 ## Recuperación
 

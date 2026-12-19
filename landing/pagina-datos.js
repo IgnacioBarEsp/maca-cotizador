@@ -33,9 +33,33 @@
     return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0 ? valor : undefined;
   }
 
-  /** Enlace de redes: https, www.instagram.com con /p/ o /reel/, o www.facebook.com con ruta; nada más. */
+  // Enlaces de redes (m8 de #565): la misma regla, caso por caso, que normalizeSocialUrl117 de
+  // product/shared/src/domain/page117.ts; la tabla de product/shared/test/social-url117.test.ts prueba las dos.
+  var IG_HOSTS = ['www.instagram.com', 'instagram.com'];
+  var FB_HOSTS = ['www.facebook.com', 'facebook.com'];
+  var IG_USUARIO = /^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$/;
+  var FB_USUARIO = /^[A-Za-z0-9][A-Za-z0-9.]{3,48}[A-Za-z0-9]$/;
+  var FB_ID = /^[0-9]{1,20}$/;
+  var IG_RESERVADAS = [
+    'p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 'about', 'legal', 'developer', 'web', 'api',
+    'challenge', 'emails', 'oauth', 'graphql', 'session', 'login', 'logout', 'privacy', 'terms', 'help', 'press', 'jobs',
+    'directory', 'topics', 'locations', 'tags', 'ar', 'lite', 'download',
+  ];
+  var FB_RESERVADAS = [
+    'sharer', 'dialog', 'plugins', 'groups', 'events', 'pages', 'watch', 'photo', 'photos', 'policies', 'privacy',
+    'settings', 'marketplace', 'gaming', 'business', 'messages', 'notifications', 'friends', 'login', 'logout', 'recover',
+    'checkpoint', 'hashtag', 'search', 'people', 'public', 'reels', 'stories', 'videos', 'media', 'legal', 'terms', 'about',
+    'careers', 'developers', 'bookmarks', 'profile', 'story', 'permalink', 'share', 'help', 'home', 'ads',
+  ];
+
+  /**
+   * Enlace de redes en su forma canónica, o undefined. Solo https, sin usuario, clave ni puerto, y solo una cuenta:
+   * instagram.com/<usuario> → https://www.instagram.com/<usuario>/ (minúsculas, sin query ni hash); facebook.com/<usuario>
+   * → https://www.facebook.com/<usuario> (sin query ni hash); o facebook.com/profile.php?id=<número> con solo el id.
+   * Cualquier otra ruta, como l.php (el redirector de Facebook), una publicación, sharer o un diálogo, se rechaza.
+   */
   function enlaceRed(valor) {
-    if (typeof valor !== 'string' || valor.length > 300) return undefined;
+    if (typeof valor !== 'string' || valor.length > 300 || /[\s\u0000-\u001f\u007f-\u009f]/.test(valor)) return undefined;
     var url;
     try {
       url = new URL(valor);
@@ -43,8 +67,21 @@
       return undefined;
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return undefined;
-    if (url.hostname === 'www.instagram.com' && /^\/(?:p|reel)\/[A-Za-z0-9_-]{1,64}\/?$/.test(url.pathname)) return url.href;
-    if (url.hostname === 'www.facebook.com' && url.pathname.length > 1) return url.href;
+    var ruta = /^\/([^/]+)\/?$/.exec(url.pathname);
+    var usuario = ruta ? ruta[1] : undefined;
+    if (IG_HOSTS.indexOf(url.hostname) !== -1) {
+      if (usuario === undefined || !IG_USUARIO.test(usuario) || IG_RESERVADAS.indexOf(usuario.toLowerCase()) !== -1) return undefined;
+      return 'https://www.instagram.com/' + usuario.toLowerCase() + '/';
+    }
+    if (FB_HOSTS.indexOf(url.hostname) !== -1) {
+      if (url.pathname === '/profile.php') {
+        var id = url.searchParams.get('id');
+        return id !== null && FB_ID.test(id) ? 'https://www.facebook.com/profile.php?id=' + id : undefined;
+      }
+      if (usuario === undefined || !FB_USUARIO.test(usuario) || /\.php$/i.test(usuario)) return undefined;
+      if (FB_RESERVADAS.indexOf(usuario.toLowerCase()) !== -1) return undefined;
+      return 'https://www.facebook.com/' + usuario;
+    }
     return undefined;
   }
 

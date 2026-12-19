@@ -76,7 +76,7 @@ async function seedWorkshop(prices: 'off' | 'all' | 'some' = 'off'): Promise<voi
         { id: 'r2', key: KEY('c'), alt: 'Reseña ficticia oculta', visible: false },
       ],
     },
-    [{ id: 'p1', kind: 'red', title: 'Publicación ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: true }],
+    [{ id: 'p1', kind: 'red', title: 'Publicación ficticia', date: '2026-12-17', url: 'https://www.instagram.com/taller_ficticio/', visible: true }],
   ));
   await insert('client', 'cliente-1', { name: PRIVATE.clientName, phone: PRIVATE.clientPhone, channel: 'whatsapp' });
   await insert('quote', 'cotizacion-1', { title: 'Cotización privada', costCents: 4321, imageKeys: js([PRIVATE.referenceKey]) });
@@ -141,7 +141,7 @@ describe('GET /api/v1/public/page', () => {
       showcase: 'modelo-visible',
       nosotras: { 'las-dos': KEY('a') },
       reviews: [{ key: KEY('b'), alt: 'Reseña ficticia visible' }],
-      posts: [{ id: 'p1', kind: 'red', title: 'Publicación ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/' }],
+      posts: [{ id: 'p1', kind: 'red', title: 'Publicación ficticia', date: '2026-12-17', url: 'https://www.instagram.com/taller_ficticio/' }],
     });
   });
 

@@ -100,7 +100,7 @@ const response = {
   reviews: [{ key: KEY('c'), alt: `Reseña ${ATTACK}` }, { key: 'x', alt: 'mala' }],
   posts: [
     { id: 'p1', kind: 'blog', title: `Entrada ${ATTACK}`, text: 'Texto ficticio', date: '2026-12-18', photoKey: KEY('d') },
-    { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/' },
+    { id: 'p2', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/taller_ficticio/?igsh=Ficticio' },
     { id: 'p3', kind: 'red', title: 'Red mala', date: '2026-12-17', url: 'javascript:alert(1)' },
   ],
 };
@@ -137,7 +137,7 @@ describe('landing/pagina-datos.js', () => {
     expect(page.nosotras).toEqual({ 'las-dos': KEY('a') });
     expect(page.resenas).toEqual([{ foto: KEY('c'), alt: `Reseña ${ATTACK}` }]);
     expect(page.entradas.map((e) => e.id)).toEqual(['p1', 'p2']);
-    expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/p/Ficticio1/');
+    expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/taller_ficticio/');
     expect(page.ramos[0]?.precios).toEqual({ desde: 85000, tamanos: [{ etiqueta: 'Chico', centavos: 85000 }, { etiqueta: 'Grande', centavos: 123450 }] });
   });
 
@@ -157,7 +157,7 @@ describe('landing/pagina-datos.js', () => {
     const api = load();
     const page = api.normalizarPagina(response)!;
     const link = api.crearEntrada(doc, page.entradas[1]).children.find((child) => child.tagName === 'a');
-    expect(link?.attributes.get('href')).toBe('https://www.instagram.com/p/Ficticio1/');
+    expect(link?.attributes.get('href')).toBe('https://www.instagram.com/taller_ficticio/');
     expect(link?.attributes.get('rel')).toBe('noopener noreferrer');
     expect(api.formatoPrecio(123450)).toBe('$1,234.50');
     expect(api.rutaImagen(KEY('a'))).toBe(`/datos/img/${KEY('a')}`);
@@ -208,14 +208,15 @@ describe('landing/pagina-datos.js', () => {
     expect(never).toBeNull();
   });
 
-  it('los enlaces de redes son solo https y de los hosts permitidos, también al pintar', () => {
+  it('los enlaces de redes son solo cuentas por https de los hosts permitidos, también al pintar (m8; tabla en social-url117)', () => {
     const api = load();
-    for (const bad of ['http://www.instagram.com/p/Ficticio1/', 'https://instagram.com/p/Ficticio1/', 'https://www.instagram.com.evil.example/p/x/',
-      'javascript:alert(1)', 'https://otro.example/x', 'https://www.facebook.com/', 'https://usuario@www.facebook.com/maca', 'https://www.instagram.com/stories/x/']) {
+    for (const bad of ['http://www.instagram.com/taller_ficticio/', 'https://www.instagram.com/p/Ficticio1/', 'https://www.instagram.com.evil.example/x/',
+      'javascript:alert(1)', 'https://otro.example/x', 'https://www.facebook.com/', 'https://usuario@www.facebook.com/maca.ficticia',
+      'https://www.instagram.com/stories/x/', 'https://www.facebook.com/l.php?u=https%3A%2F%2Fmalo.example']) {
       expect(api.enlaceSeguro(bad), bad).toBeUndefined();
     }
     expect(api.enlaceSeguro('https://www.facebook.com/maca.ficticia')).toBe('https://www.facebook.com/maca.ficticia');
-    expect(api.enlaceSeguro('https://www.instagram.com/reel/Ficticio2/')).toBe('https://www.instagram.com/reel/Ficticio2/');
+    expect(api.enlaceSeguro('https://instagram.com/taller_ficticio?igsh=x#y')).toBe('https://www.instagram.com/taller_ficticio/');
     const sinEnlace = api.crearEntrada(doc, { id: 'p9', tipo: 'red', titulo: 'Red ficticia', fecha: '2026-12-17', enlace: 'javascript:alert(1)' });
     expect(sinEnlace.children.some((child) => child.tagName === 'a')).toBe(false);
   });
@@ -294,17 +295,81 @@ describe('landing/pagina-datos.js', () => {
   });
 });
 
-describe('landing/app.js · catálogo (B1 de #565)', () => {
+describe('landing/app.js · catálogo (B1 y N1 de #565)', () => {
   const init = appSource.slice(appSource.indexOf('async function init()'), appSource.indexOf('function refrescarDialogo3D()'));
 
-  it('pinta el catálogo del paquete sin esperar a Mi página y Mi página se aplica encima', () => {
-    expect(init).toContain('const rawRamos = await loadCatalog();');
-    expect(init).not.toMatch(/Promise\.all\(\[loadRawRamos\(\), paginaPromise\]\)/);
-    const pinta = init.indexOf('buildInitialCatalog();');
-    const espera = init.indexOf('await paginaPromise');
-    expect(pinta).toBeGreaterThan(-1);
-    expect(espera).toBeGreaterThan(pinta);
-    expect(init).toMatch(/aplicarPaginaAlCatalogo117\(rawRamos, await paginaPromise\)/);
+  /** Corre el init real de app.js con sus dependencias falsas y anota el orden de las llamadas. */
+  function runInit(pagina: Promise<unknown>) {
+    const calls: string[] = [];
+    const raw = [{ id: 'lyla' }, { id: 'frida' }];
+    const stubs: Record<string, unknown> = {
+      initEntryIntro: () => {}, initSoundControl: () => {}, initWhatsAppFabDedup: () => {},
+      setupStorySections: () => {}, setupScrollMotion: () => {}, setupRevealObserver: () => {},
+      document: { querySelectorAll: () => [] },
+      loadModelos3dMap: async () => { calls.push('modelos'); return {}; },
+      cargarPaginaPublicada117: () => pagina,
+      loadCatalog: async () => { calls.push('catalogById'); return raw; },
+      aplicarPaginaAlCatalogo117: (lista: unknown, datos: unknown) => {
+        expect(lista).toBe(raw);
+        calls.push(datos ? 'aplicar Mi página' : 'sin Mi página');
+        return {};
+      },
+      updateFilterCounts: () => calls.push('conteos'),
+      buildInitialCatalog: () => calls.push('pintar'),
+      modelos3dMap: {}, catalog: [],
+      sumarModelosPagina117: () => {}, aplicarModelos: () => {}, refrescarDialogo3D: () => {},
+      initShowcase3D: () => calls.push('vitrina'),
+    };
+    const names = Object.keys(stubs);
+    const factory = new Function(...names, `${init}\nreturn init;`) as (...args: unknown[]) => () => Promise<void>;
+    const done = factory(...names.map((name) => stubs[name]))();
+    return { calls, done };
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('con Mi página: catalogById se llena sin esperarla, el esqueleto se queda y el catálogo se pinta una vez', async () => {
+    let llegar!: (valor: unknown) => void;
+    const { calls, done } = runInit(new Promise((resolve) => { llegar = resolve; }));
+    await flush();
+    // B1: los ramos del hero ya abren su ficha; N1: la cuadrícula sigue con su esqueleto mientras espera.
+    expect(calls).toContain('catalogById');
+    expect(calls).not.toContain('pintar');
+    llegar(load().normalizarPagina(response));
+    await done;
+    expect(calls.filter((call) => call === 'pintar')).toHaveLength(1);
+    expect(calls.indexOf('aplicar Mi página')).toBeLessThan(calls.indexOf('pintar'));
+    expect(calls).not.toContain('sin Mi página');
+  });
+
+  it('sin Mi página a tiempo o con la ruta caída: el paquete se pinta una vez', async () => {
+    const api = load();
+    for (const pagina of [
+      api.cargarPagina({ timeoutMs: 10, fetch: () => new Promise(() => {}) }),
+      api.cargarPagina({ fetch: async () => { throw new Error('ruta caída'); } }),
+      api.cargarPagina({ fetch: async () => ({ ok: false, json: async () => response }) }),
+    ]) {
+      const { calls, done } = runInit(pagina);
+      await done;
+      expect(calls.filter((call) => call === 'pintar')).toHaveLength(1);
+      expect(calls.indexOf('sin Mi página')).toBeLessThan(calls.indexOf('pintar'));
+      expect(calls).not.toContain('aplicar Mi página');
+    }
+  });
+
+  it('nada más pinta el catálogo: aplicar Mi página no pinta y un filtro durante el esqueleto espera', () => {
+    expect(appSource.match(/buildInitialCatalog\(\);/g) ?? []).toHaveLength(1);
+    const aplicar = appSource.slice(appSource.indexOf('function aplicarPaginaAlCatalogo117('), appSource.indexOf('function sumarModelosPagina117('));
+    expect(aplicar).toContain('ponerCatalogo(lista);');
+    expect(aplicar).not.toMatch(/buildInitialCatalog|applyFilterDOM|updateFilterCounts/);
+    const filtro = appSource.slice(appSource.indexOf('function applyFilterWithFLIP('), appSource.indexOf('const nextItems = getFilteredCatalog();'));
+    expect(filtro).toContain('if (gridEl.getAttribute("aria-busy") === "true") return;');
+    expect(appSource).toMatch(/const visibles = new Set\(getFilteredCatalog\(\)\.map/);
+  });
+
+  it('el esqueleto que espera es el de index.html (L-03 B; styles.css ya le quita el pulso con movimiento reducido)', () => {
+    expect(indexSource).toMatch(/<div id="bouquet-grid" class="bouquet-grid" aria-busy="true">\s*<div class="bouquet-skeleton" aria-hidden="true">/);
+    expect(appSource).toMatch(/gridEl\.replaceChildren\(fragment\);\s+gridEl\.setAttribute\("aria-busy", "false"\);/);
   });
 
   it('toda lista del catálogo llena catalogById, del que leen los ramos del hero', () => {
@@ -315,7 +380,6 @@ describe('landing/app.js · catálogo (B1 de #565)', () => {
     expect(poner).toContain('catalog = enriched;');
     expect(poner).toContain('catalogById.set(ramo.id, ramo)');
     expect(appSource).toMatch(/async function loadCatalog\(\) \{\s+const rawRamos = await loadRawRamos\(\);\s+ponerCatalogo\(/);
-    expect(appSource).toMatch(/function aplicarPaginaAlCatalogo117[\s\S]*?ponerCatalogo\(lista\);[\s\S]*?buildInitialCatalog\(\);/);
     expect(appSource).toMatch(/const found = catalogById\.get\(id\);\s+if \(found\) openRamoDetail\(found, btn\);/);
   });
 
@@ -325,5 +389,105 @@ describe('landing/app.js · catálogo (B1 de #565)', () => {
     const hero = [...indexSource.matchAll(/data-open-ramo="([^"]+)"/g)].map((match) => match[1]!);
     expect(hero.length).toBeGreaterThan(0);
     for (const id of hero) expect(ids.has(id), id).toBe(true);
+  });
+});
+
+// m5 de #565: con reseñas publicadas, landings.js cambia solo las tarjetas y conserva la navegación del apartado.
+describe('landing/landings.js · reseñas publicadas (m5 de #565)', () => {
+  class Nodo {
+    readonly children: Nodo[] = [];
+    readonly attributes = new Map<string, string>();
+    parentNode: Nodo | null = null;
+    className = '';
+    id = '';
+    textContent = '';
+    constructor(readonly tagName: string) {}
+    setAttribute(name: string, value: string): void { this.attributes.set(name, String(value)); }
+    getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
+    removeAttribute(name: string): void { this.attributes.delete(name); }
+    private adopt(child: Nodo): Nodo {
+      child.parentNode?.children.splice(child.parentNode.children.indexOf(child), 1);
+      child.parentNode = this;
+      return child;
+    }
+    appendChild(child: Nodo): Nodo { this.children.push(this.adopt(child)); return child; }
+    append(...nodes: Nodo[]): void { for (const node of nodes) this.appendChild(node); }
+    insertBefore(child: Nodo, ref: Nodo): Nodo {
+      this.adopt(child);
+      this.children.splice(this.children.indexOf(ref), 0, child);
+      return child;
+    }
+    replaceChildren(...nodes: Nodo[]): void {
+      for (const child of this.children) child.parentNode = null;
+      this.children.length = 0;
+      this.append(...nodes);
+    }
+    remove(): void { this.parentNode?.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; }
+    private matches(selector: string): boolean {
+      if (selector.startsWith('.')) return this.className.split(/\s+/).includes(selector.slice(1));
+      const attr = /^\[([\w-]+)\]$/.exec(selector);
+      return attr ? this.attributes.has(attr[1]!) : false;
+    }
+    querySelectorAll(selector: string): Nodo[] {
+      return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+    }
+    querySelector(selector: string): Nodo | null { return this.querySelectorAll(selector)[0] ?? null; }
+  }
+
+  const fakeDoc = { createElement: (tag: string) => new Nodo(tag) };
+  const fuente = landingsSource.slice(landingsSource.indexOf('function tarjetaResenaPublicada('), landingsSource.indexOf('function renderResenasView('));
+  const api = load();
+  const render = new Function('document', 'textoPagina', 'apiPaginaDatos', 'rutaImagenPagina', `${fuente}\nreturn renderResenasPublicadas;`)(
+    fakeDoc,
+    (el: Nodo, valor: unknown) => { el.textContent = String(valor ?? ''); return el; },
+    () => api,
+    (llave: string) => `/datos/img/${llave}`,
+  ) as (container: Nodo, resenas: { foto: string; alt: string }[]) => void;
+
+  function vistaDelPaquete() {
+    const container = new Nodo('div');
+    const cabecera = new Nodo('section');
+    cabecera.setAttribute('data-resenas-paquete', '');
+    const mazo = new Nodo('section');
+    mazo.setAttribute('data-resenas-paquete', '');
+    const controlesMazo = new Nodo('div');
+    controlesMazo.className = 'deck-nav';
+    mazo.appendChild(controlesMazo);
+    const nav = new Nodo('section');
+    nav.className = 'chapter-next';
+    const aRedes = new Nodo('button');
+    aRedes.setAttribute('data-switch-view', 'redes');
+    nav.appendChild(aRedes);
+    container.append(cabecera, mazo, nav);
+    return { container, nav, aRedes };
+  }
+
+  it('cambia las capturas del paquete por las publicadas y conserva la navegación del apartado', () => {
+    const { container, nav, aRedes } = vistaDelPaquete();
+    render(container, [{ foto: KEY('a'), alt: 'Reseña ficticia uno' }, { foto: KEY('b'), alt: 'Reseña ficticia dos' }]);
+    expect(container.querySelectorAll('[data-resenas-paquete]')).toHaveLength(0);
+    expect(container.children).toHaveLength(2);
+    expect(container.children[1]).toBe(nav);
+    expect(nav.children[0]).toBe(aRedes);
+    const grid = container.querySelector('.pagina-resenas-grid')!;
+    expect(grid.children.map((figura) => figura.children[0]?.getAttribute('alt'))).toEqual(['Reseña ficticia uno', 'Reseña ficticia dos']);
+    const seccion = container.children[0];
+
+    // Otra respuesta: solo cambian las tarjetas; sección, cuadrícula y navegación son las mismas.
+    render(container, [{ foto: KEY('c'), alt: 'Reseña ficticia tres' }]);
+    expect(container.children).toHaveLength(2);
+    expect(container.children[0]).toBe(seccion);
+    expect(container.children[1]).toBe(nav);
+    expect(container.querySelector('.pagina-resenas-grid')).toBe(grid);
+    expect(grid.children).toHaveLength(1);
+    expect(grid.children[0]?.children[0]?.getAttribute('alt')).toBe('Reseña ficticia tres');
+  });
+
+  it('la vista armada ya con reseñas publicadas también lleva la navegación', () => {
+    const vista = landingsSource.slice(landingsSource.indexOf('function renderResenasView('), landingsSource.indexOf('const line1 = ['));
+    expect(vista).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, paginaPublicada\.resenas\);/);
+    expect(fuente).not.toMatch(/container\.replaceChildren\(\)|container\.innerHTML/);
+    expect(landingsSource).toMatch(/<\/section>\s+\$\{resenasNavHtml\(\)\}\s+`;\s+\}/);
+    expect(landingsSource.match(/data-resenas-paquete>/g) ?? []).toHaveLength(2);
   });
 });

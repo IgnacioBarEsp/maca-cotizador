@@ -111,22 +111,66 @@ export function isPageDate117(value: unknown): value is string {
 const isInstant = (value: unknown): value is string =>
   typeof value === 'string' && PAGE_INSTANT_117.test(value) && Number.isFinite(Date.parse(value));
 
+// Social links (m8 of #565). The same rule, case by case, lives in landing/pagina-datos.js (enlaceRed); the table of
+// product/shared/test/social-url117.test.ts runs against both, so they cannot drift apart.
+const INSTAGRAM_HOSTS_117 = ['www.instagram.com', 'instagram.com'];
+const FACEBOOK_HOSTS_117 = ['www.facebook.com', 'facebook.com'];
+const INSTAGRAM_USER_117 = /^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$/;
+const FACEBOOK_USER_117 = /^[A-Za-z0-9][A-Za-z0-9.]{3,48}[A-Za-z0-9]$/;
+const FACEBOOK_PROFILE_ID_117 = /^[0-9]{1,20}$/;
+/** First path segments that are Instagram pages, not accounts. */
+const INSTAGRAM_RESERVED_117 = new Set([
+  'p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 'about', 'legal', 'developer', 'web', 'api',
+  'challenge', 'emails', 'oauth', 'graphql', 'session', 'login', 'logout', 'privacy', 'terms', 'help', 'press', 'jobs',
+  'directory', 'topics', 'locations', 'tags', 'ar', 'lite', 'download',
+]);
+/** First path segments that are Facebook pages, dialogs or redirects, not accounts (any `.php` is refused apart). */
+const FACEBOOK_RESERVED_117 = new Set([
+  'sharer', 'dialog', 'plugins', 'groups', 'events', 'pages', 'watch', 'photo', 'photos', 'policies', 'privacy',
+  'settings', 'marketplace', 'gaming', 'business', 'messages', 'notifications', 'friends', 'login', 'logout', 'recover',
+  'checkpoint', 'hashtag', 'search', 'people', 'public', 'reels', 'stories', 'videos', 'media', 'legal', 'terms', 'about',
+  'careers', 'developers', 'bookmarks', 'profile', 'story', 'permalink', 'share', 'help', 'home', 'ads',
+]);
+
 /**
- * Link of «Agregar de redes»: https only, exactly www.instagram.com with a /p/ or /reel/ path, or www.facebook.com
- * with a path. No user, password or port, so the landing can embed it without a new host in its CSP.
+ * Canonical link of «Agregar de redes», or null. Only https, without user, password or port, and only an account:
+ * `instagram.com/<usuario>` → `https://www.instagram.com/<usuario>/` (lower case, query and hash removed);
+ * `facebook.com/<usuario>` → `https://www.facebook.com/<usuario>` (query and hash removed); or
+ * `facebook.com/profile.php?id=<número>` → that link with only `id`. Any other path, such as `l.php` (Facebook's
+ * redirect), a post, `sharer` or a dialog, is refused.
  */
-export function isSocialUrl117(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length > PAGE_POST_URL_MAX_117 || hasControl(value) || /\s/.test(value)) return false;
+export function normalizeSocialUrl117(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > PAGE_POST_URL_MAX_117 || hasControl(value) || /\s/.test(value)) return null;
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return false;
+    return null;
   }
-  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '') return false;
-  if (url.hostname === 'www.instagram.com') return /^\/(?:p|reel)\/[A-Za-z0-9_-]{1,64}\/?$/.test(url.pathname);
-  if (url.hostname === 'www.facebook.com') return url.pathname.length > 1;
-  return false;
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '') return null;
+  if (INSTAGRAM_HOSTS_117.includes(url.hostname)) {
+    const match = /^\/([^/]+)\/?$/.exec(url.pathname);
+    const user = match?.[1];
+    if (user === undefined || !INSTAGRAM_USER_117.test(user) || INSTAGRAM_RESERVED_117.has(user.toLowerCase())) return null;
+    return `https://www.instagram.com/${user.toLowerCase()}/`;
+  }
+  if (FACEBOOK_HOSTS_117.includes(url.hostname)) {
+    if (url.pathname === '/profile.php') {
+      const id = url.searchParams.get('id');
+      return id !== null && FACEBOOK_PROFILE_ID_117.test(id) ? `https://www.facebook.com/profile.php?id=${id}` : null;
+    }
+    const match = /^\/([^/]+)\/?$/.exec(url.pathname);
+    const user = match?.[1];
+    if (user === undefined || !FACEBOOK_USER_117.test(user) || /\.php$/i.test(user)) return null;
+    if (FACEBOOK_RESERVED_117.has(user.toLowerCase())) return null;
+    return `https://www.facebook.com/${user}`;
+  }
+  return null;
+}
+
+/** A link of «Agregar de redes» already in its canonical form (normalizeSocialUrl117); the app saves only that form. */
+export function isSocialUrl117(value: unknown): value is string {
+  return typeof value === 'string' && normalizeSocialUrl117(value) === value;
 }
 
 function parseJson(value: unknown, maxBytes: number): { ok: true; value: unknown } | { ok: false; reason: string } {

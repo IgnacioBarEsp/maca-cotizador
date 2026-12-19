@@ -21,6 +21,12 @@ function load(): Functions {
 }
 
 const KEY = 'a'.repeat(32);
+
+function cabecerasDe(respuesta: Response): [string, string][] {
+  const lista: [string, string][] = [];
+  respuesta.headers.forEach((valor, nombre) => lista.push([nombre, valor]));
+  return lista;
+}
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
@@ -103,6 +109,40 @@ describe('landing/functions/datos/[[ruta]].js', () => {
     expect(head.status).toBe(200);
     expect(head.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(await head.text()).toBe('');
+  });
+
+  it('HEAD responde el mismo estado y las mismas cabeceras que GET, sin cuerpo y sin leer el del Worker', async () => {
+    const cancelados: string[] = [];
+    const pedidos: string[] = [];
+    globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      pedidos.push(init?.method ?? 'GET');
+      // Sin leer, el cuerpo sigue abierto (highWaterMark 0): así se ve si HEAD lo cancela.
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.enqueue(new TextEncoder().encode('{"version":1,"bouquets":[]}'));
+          controller.close();
+        },
+        cancel() { cancelados.push(String(url)); },
+      }, { highWaterMark: 0 });
+      return new Response(body, {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'set-cookie': 'no=1' },
+      });
+    }) as typeof fetch;
+    const { onRequest } = load();
+    const env = { PAGINA_API: 'https://worker.example' };
+    for (const path of ['/datos/pagina.json', `/datos/img/${KEY}`, '/datos/otra.json']) {
+      const get = await onRequest({ request: new Request(`https://maca.example${path}`), env });
+      const head = await onRequest({ request: new Request(`https://maca.example${path}`, { method: 'HEAD' }), env });
+      expect(head.status, path).toBe(get.status);
+      expect(cabecerasDe(head), path).toEqual(cabecerasDe(get));
+      expect(head.body, path).toBeNull();
+      expect(await head.text(), path).toBe('');
+      expect(await get.text(), path).not.toBe('');
+    }
+    // El Worker solo contesta GET: HEAD le pide GET y cancela su cuerpo sin leerlo.
+    expect(pedidos).toEqual(['GET', 'GET', 'GET', 'GET']);
+    expect(cancelados).toEqual(['https://worker.example/api/v1/public/page', `https://worker.example/api/v1/public/page/img/${KEY}`]);
   });
 
   it('con PAGINA_API_SECRETO reenvía la dirección de la visitante firmada; sin él, nada', async () => {

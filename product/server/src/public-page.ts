@@ -33,7 +33,8 @@ export const PUBLIC_IMAGE_LIMIT_PER_MINUTE = 240;
 /**
  * Seconds a built answer stays in KV. Its key carries the records revision (MAX(seq)), so a saved change is read at
  * once; the TTL only bounds what depends on the clock (a cost review that expires) or on a purge. 300 s is the JSON's
- * own max-age, and at most one write per 5 minutes (288 a day) leaves the free 1,000 KV writes to the photo uploads.
+ * own max-age. Writes: one per revision that is viewed, at most one every 300 s per revision («una escritura por
+ * revisión vista, como máximo una cada 300 s por revisión»); a revision nobody views costs none.
  */
 export const PUBLIC_PAGE_KV_TTL = 300;
 const PUBLIC_PAGE_KV_PREFIX = 'public-page:v1:';

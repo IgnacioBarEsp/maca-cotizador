@@ -78,7 +78,9 @@ function cabeceras(origen) {
   return cabeceras;
 }
 
-export async function onRequestGet({ request, env }) {
+// Respuesta de GET y HEAD. El Worker solo contesta GET, así que HEAD también le pide GET para dar el mismo estado y las
+// mismas cabeceras; con conCuerpo en false cancela el cuerpo del Worker sin leerlo y responde sin cuerpo.
+async function responder({ request, env }, conCuerpo) {
   const base = baseApi(env && env.PAGINA_API);
   if (!base) return noEncontrado();
   let url;
@@ -108,12 +110,28 @@ export async function onRequestGet({ request, env }) {
   } finally {
     clearTimeout(temporizador);
   }
-  return new Response(respuesta.body, { status: respuesta.status, headers: cabeceras(respuesta) });
+  if (conCuerpo) return new Response(respuesta.body, { status: respuesta.status, headers: cabeceras(respuesta) });
+  if (respuesta.body) {
+    try {
+      await respuesta.body.cancel();
+    } catch (_err) {
+      // Un cuerpo ya cerrado no cambia la respuesta sin cuerpo.
+    }
+  }
+  return new Response(null, { status: respuesta.status, headers: cabeceras(respuesta) });
 }
 
-export async function onRequestHead(contexto) {
-  const respuesta = await onRequestGet(contexto);
+function sinCuerpo(respuesta) {
   return new Response(null, { status: respuesta.status, headers: respuesta.headers });
+}
+
+export async function onRequestGet(contexto) {
+  return responder(contexto, true);
+}
+
+// HEAD: los mismos estado y cabeceras que GET, sin cuerpo; el de 404 y 502 también se quita.
+export async function onRequestHead(contexto) {
+  return sinCuerpo(await responder(contexto, false));
 }
 
 export async function onRequest(contexto) {

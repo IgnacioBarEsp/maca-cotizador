@@ -118,6 +118,9 @@ jobs:
           export EXPO_PUBLIC_WORKSHOP_ID="$QA_WORKSHOP_ID" EXPO_PUBLIC_ENTRY_WORKSHOP="$QA_WORKSHOP_ID" \
             EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID" \
             EXPO_PUBLIC_GUEST_WORKSHOP="$QA_WORKSHOP_ID"
+          # Mi página (N4 de #565): «Vista previa», «Girar el ramo» y «Probar 3D» abren la landing pública del taller.
+          # Es pública, no es secreto; la misma dirección que usa la app si falta (LANDING_URL_DEFAULT_117).
+          export EXPO_PUBLIC_LANDING_URL="https://maca-floreria.pages.dev/"
           # app.config.js exige el paquete derivado en APP_VARIANT=aislado y lo vuelve a calcular: si no coincide, falla.
           WORKSHOP_PACKAGE=$(node -e 'const e = process.env; process.stdout.write("com.residencia.maca.w" + require("node:crypto").createHash("sha256").update(JSON.stringify([e.WORKSHOP_ID, e.EXPO_PUBLIC_API_URL, e.EXPO_PUBLIC_FIREBASE_API_KEY]), "utf8").digest("hex").slice(0, 32))')
           export WORKSHOP_PACKAGE
@@ -200,6 +203,19 @@ jobs:
           process.stdout.write(active[0].version_id);
           NODE
           ) || { echo "::error::QA debe tener una única versión activa para permitir rollback."; exit 1; }
+          # N3 de #565: el secreto del límite por visitante de Mi página se crea a mano (design.md, «Te espera a ti»):
+          # PUBLIC_PAGE_PROXY_SECRET en el Worker y el mismo valor como PAGINA_API_SECRETO en Pages. Si falta solo avisa,
+          # nunca falla: sin él todas las visitas por Pages comparten una cubeta de 60 por minuto. Solo se leen nombres.
+          proxy_secret="?"
+          if wrangler secret list --format json >"$temporary/secret-names" 2>/dev/null; then
+            proxy_secret=$(node -e 'try { const names = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).map((s) => s && s.name); process.stdout.write(names.includes("PUBLIC_PAGE_PROXY_SECRET") ? "si" : "no"); } catch { process.stdout.write("?"); }' "$temporary/secret-names")
+          fi
+          if [[ "$proxy_secret" == "no" ]]; then
+            echo "::warning::Falta PUBLIC_PAGE_PROXY_SECRET en el Worker. Mi página funciona, pero todas las visitas por Pages comparten el límite de 60 por minuto. Créalo con el mismo valor que PAGINA_API_SECRETO de Pages (landing/README.md)."
+            echo "AVISO: falta PUBLIC_PAGE_PROXY_SECRET en el Worker (y PAGINA_API_SECRETO en Pages, mismo valor). No bloquea la publicación." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$proxy_secret" != "si" ]]; then
+            echo "::warning::No se pudo comprobar si existe PUBLIC_PAGE_PROXY_SECRET en el Worker. La publicación sigue."
+          fi
           if ! wrangler d1 migrations list DB --remote >"$temporary/migrations" 2>&1; then
             echo "::error::No se pudieron listar las migraciones remotas pendientes. No se aplicó ninguna migración."
             exit 1

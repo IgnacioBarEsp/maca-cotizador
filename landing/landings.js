@@ -1441,48 +1441,78 @@
     `).join("");
   }
 
+  // Navegación del apartado: la misma con las capturas del paquete y con las reseñas publicadas (m5 de #565).
+  function resenasNavHtml() {
+    return `
+      <section class="chapter-next" aria-label="Siguiente apartado">
+        <div class="container chapter-next-grid">
+          <button type="button" class="chapter-next-link" data-switch-view="redes">
+            <span>
+              <span class="chapter-next-kicker is-handle">@maca_dtallitos</span>
+              <span class="chapter-next-title">Ver día a día en Redes</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
+          </button>
+          <button type="button" class="chapter-next-link" data-switch-view="home">
+            <span>
+              <span class="chapter-next-kicker">${totalRamosHtml()} diseños</span>
+              <span class="chapter-next-title">Volver a los ramos</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  function tarjetaResenaPublicada(api, resena) {
+    if (api && typeof api.crearResena === "function") return api.crearResena(document, resena);
+    const figura = document.createElement("figure");
+    figura.className = "pagina-resena";
+    const img = document.createElement("img");
+    img.setAttribute("src", rutaImagenPagina(resena.foto));
+    img.setAttribute("alt", resena.alt || "");
+    img.setAttribute("loading", "lazy");
+    figura.appendChild(img);
+    return figura;
+  }
+
+  // Reseñas publicadas (m5 de #565): cambia solo las tarjetas. Las capturas del paquete ([data-resenas-paquete]) ceden
+  // su lugar a la cuadrícula publicada una sola vez; la navegación del apartado (.chapter-next) nunca se borra.
   function renderResenasPublicadas(container, resenas) {
-    container.replaceChildren();
-    const section = document.createElement("section");
-    section.className = "reviews-masthead";
-    section.setAttribute("aria-labelledby", "res-titulo");
-    const wrap = document.createElement("div");
-    wrap.className = "container";
-    const kicker = document.createElement("span");
-    kicker.className = "chroma-kicker";
-    textoPagina(kicker, "Clientes reales · Zamora y Jacona");
-    const title = document.createElement("h1");
-    title.id = "res-titulo";
-    title.className = "monograph-title chroma-display";
-    textoPagina(title, "Clientes felices");
-    const lead = document.createElement("p");
-    lead.className = "monograph-lead";
-    textoPagina(lead, "Reseñas compartidas por nuestras clientas.");
-    const grid = document.createElement("div");
-    grid.className = "pagina-resenas-grid";
-    const api = apiPaginaDatos();
-    for (const resena of resenas) {
-      let figura;
-      if (api && typeof api.crearResena === "function") {
-        figura = api.crearResena(document, resena);
-      } else {
-        figura = document.createElement("figure");
-        figura.className = "pagina-resena";
-        const img = document.createElement("img");
-        img.setAttribute("src", rutaImagenPagina(resena.foto));
-        img.setAttribute("alt", resena.alt || "");
-        img.setAttribute("loading", "lazy");
-        figura.appendChild(img);
-      }
-      grid.appendChild(figura);
+    let grid = container.querySelector(".pagina-resenas-grid");
+    if (!grid) {
+      for (const paquete of container.querySelectorAll("[data-resenas-paquete]")) paquete.remove();
+      const section = document.createElement("section");
+      section.className = "reviews-masthead";
+      section.setAttribute("aria-labelledby", "res-titulo");
+      const wrap = document.createElement("div");
+      wrap.className = "container";
+      const kicker = document.createElement("span");
+      kicker.className = "chroma-kicker";
+      textoPagina(kicker, "Clientes reales · Zamora y Jacona");
+      const title = document.createElement("h1");
+      title.id = "res-titulo";
+      title.className = "monograph-title chroma-display";
+      textoPagina(title, "Clientes felices");
+      const lead = document.createElement("p");
+      lead.className = "monograph-lead";
+      textoPagina(lead, "Reseñas compartidas por nuestras clientas.");
+      grid = document.createElement("div");
+      grid.className = "pagina-resenas-grid";
+      wrap.append(kicker, title, lead, grid);
+      section.appendChild(wrap);
+      const nav = container.querySelector(".chapter-next");
+      if (nav) container.insertBefore(section, nav);
+      else container.appendChild(section);
     }
-    wrap.append(kicker, title, lead, grid);
-    section.appendChild(wrap);
-    container.appendChild(section);
+    const api = apiPaginaDatos();
+    grid.replaceChildren(...resenas.map((resena) => tarjetaResenaPublicada(api, resena)));
   }
 
   function renderResenasView(container) {
     if (paginaPublicada && paginaPublicada.resenas && paginaPublicada.resenas.length > 0) {
+      container.innerHTML = resenasNavHtml();
       renderResenasPublicadas(container, paginaPublicada.resenas);
       return;
     }
@@ -1534,7 +1564,7 @@
     `).join("");
 
     container.innerHTML = `
-      <section class="reviews-masthead" aria-labelledby="res-titulo">
+      <section class="reviews-masthead" aria-labelledby="res-titulo" data-resenas-paquete>
         <div class="container">
           <span class="chroma-kicker">Clientes reales · Zamora y Jacona</span>
           <h1 id="res-titulo" class="monograph-title chroma-display">
@@ -1573,7 +1603,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="resenas-mazo-titulo">
+      <section class="section" aria-labelledby="resenas-mazo-titulo" data-resenas-paquete>
         <div class="container">
           <div class="deck-header">
             <div>
@@ -1600,25 +1630,7 @@
           <div id="reviews-all-gallery" class="reviews-all-gallery" hidden></div>
         </div>
       </section>
-
-      <section class="chapter-next" aria-label="Siguiente apartado">
-        <div class="container chapter-next-grid">
-          <button type="button" class="chapter-next-link" data-switch-view="redes">
-            <span>
-              <span class="chapter-next-kicker is-handle">@maca_dtallitos</span>
-              <span class="chapter-next-title">Ver día a día en Redes</span>
-            </span>
-            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
-          </button>
-          <button type="button" class="chapter-next-link" data-switch-view="home">
-            <span>
-              <span class="chapter-next-kicker">${totalRamosHtml()} diseños</span>
-              <span class="chapter-next-title">Volver a los ramos</span>
-            </span>
-            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
-          </button>
-        </div>
-      </section>
+      ${resenasNavHtml()}
     `;
   }
 
