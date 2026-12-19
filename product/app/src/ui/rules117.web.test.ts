@@ -47,13 +47,18 @@ describe('Rules117 web', () => {
     expect(html).toContain('value="Habitual"');
   });
 
-  it('el botón del ejemplo sigue a la vista, hay un solo role=status y las filas admiten 120 caracteres', () => {
+  it('el botón del ejemplo sigue a la vista, hay una sola región viva y las filas admiten 120 caracteres', () => {
     const { html } = draw({ zones: JSON.stringify([{ id: 'z1', name: 'Centro', suggestedCents: 9000 }]) });
     expect(html).toContain('data-testid="rules-example"');
+    expect(html.match(/role="(?:alert|status|log)"/g) ?? []).toHaveLength(1);
     expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).not.toContain('aria-live');
     expect(html.toLowerCase()).toContain('maxlength="120"');
-    expect(html).toContain('Quitar turno');
-    expect(html).toContain('Quitar zona');
+    expect(html).toContain('aria-label="Quitar turno Turno 1"');
+    expect(html).toContain('aria-label="Quitar zona Centro"');
+    expect(html).toContain('--rules-radius:6px');
+    expect(html).toContain('--rules-radius-dialog:18px');
+    expect(html).toContain('--rules-radius-pill:999px');
   });
 
   it('sin permiso muestra solo lectura con la causa escrita', () => {
@@ -104,5 +109,16 @@ describe('Rules117 web', () => {
     expect(html).toContain('Se quitó la zona «Sur».');
     expect(html).toContain('Deshacer');
     expect(html).toContain('data-testid="rules-zone-undo"');
+  });
+
+  it('un turno apagado se lee «Apagado» y no «quitado»', () => {
+    const html = renderToStaticMarkup(createElement(RulesFieldConflict117, {
+      field: 'turns:t2',
+      conflict: { field: 'turns:t2', theirs: '', mine: 'Tarde' },
+      locked: false,
+      onAnswer: () => undefined,
+    }));
+    expect(html).toContain('La otra: Apagado');
+    expect(html).not.toContain('La otra: quitado');
   });
 });

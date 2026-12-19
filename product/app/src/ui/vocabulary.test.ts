@@ -85,13 +85,15 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isMore117 = file === join('src', 'ui', 'More117.tsx');
   const isWorkshopNav117 = file === join('src', 'ui', 'workshopNav117.ts');
   const isEditorScreen117 = file === join('src', 'ui', 'EditorScreen117.tsx');
+  const isRules117 = file === join('src', 'ui', 'Rules117.web.tsx');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
       !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text)) &&
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
-      !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización')
+      !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización') &&
+      !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más')
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 
@@ -128,6 +130,13 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(bannedTexts(join('src', 'ui', 'More117.tsx'), ['Más opciones de cotización'])).toHaveLength(1);
     expect(bannedTexts(editor, ['Más opciones de cotización extra'])).toHaveLength(1);
     expect(bannedTexts(editor, ['Vincula', 'dispositivo'])).toHaveLength(2);
+  });
+
+  it('solo permite «Volver a Más» exacto en Rules117.web.tsx', () => {
+    const rules = join('src', 'ui', 'Rules117.web.tsx');
+    expect(bannedTexts(rules, ['Volver a Más'])).toEqual([]);
+    expect(bannedTexts(join('src', 'ui', 'Other.tsx'), ['Volver a Más'])).toHaveLength(1);
+    expect(bannedTexts(rules, ['Volver a Más extra'])).toHaveLength(1);
   });
 
   it('no permite textos aprobados modificados ni en otros archivos', () => {

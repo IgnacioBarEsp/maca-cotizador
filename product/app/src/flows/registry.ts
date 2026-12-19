@@ -490,8 +490,10 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
     { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45). En la receta del editor de cotización, el − desde un paso quita la flor y el aviso ofrece «Deshacer» 5 s (P-50)' },
     { label: 'Descartar cambios', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre un diálogo que pide confirmar; «Volver» lo cierra sin descartar y nada se guarda', issue: 549 },
-    { label: 'Quitar turno', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la fila del formulario; nada se guarda hasta «Guardar reglas» y un turno con pedidos se apaga al guardar', issue: 549 },
-    { label: 'Quitar zona', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la fila del formulario; nada se guarda hasta «Guardar reglas» y «Descartar cambios» la recupera', issue: 549 },
+    { label: 'Quitar turno', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la fila del formulario y el aviso ofrece «Deshacer»; un turno con pedidos se apaga al guardar', issue: 549 },
+    { label: 'Quitar zona', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la fila del formulario y el aviso ofrece «Deshacer», que la devuelve con su costo sugerido', issue: 549 },
+    { label: 'Quitar …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» sin fila escrita; el aviso ofrece «Deshacer»', issue: 549 },
+    { label: 'Quitar … …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» con el nombre de la fila; el aviso ofrece «Deshacer»', issue: 549 },
     { label: 'Liquidar antes de entregar', file: 'src/ui/Rules117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El interruptor se vuelve a apagar; cambiarlo no cobra ni mueve dinero', issue: 549 },
   ],
 };

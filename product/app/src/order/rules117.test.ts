@@ -194,31 +194,41 @@ describe('rules117 · validar cada borde en su campo', () => {
     }
   });
 
-  it('exige al menos un turno y nombres no vacíos, sin bloquear por etiquetas repetidas', () => {
+  it('exige al menos un turno y nombres no vacíos, y rechaza repetidos sin importar mayúsculas, acentos ni espacios', () => {
     for (const turns of [[], [{ id: 'x', label: '   ' }]]) {
       const result = validate({ turns });
       expect(result.valid).toBe(false);
       expect(result.errors.turns).toBeTruthy();
     }
     expect(validate({ turns: [{ id: 't1', label: 'A'.repeat(121) }] }).errors.turns).toBeTruthy();
-    expect(validate({ turns: [{ id: 'a', label: 'Tarde' }, { id: 'b', label: 'Tardé' }] }).valid).toBe(true);
+    for (const turns of [
+      [{ id: 'a', label: 'Tarde' }, { id: 'b', label: 'Tardé' }],
+      [{ id: 'a', label: ' Turno  Mañana ' }, { id: 'b', label: 'turno mañana' }],
+    ]) {
+      const result = validate({ turns });
+      expect(result.valid).toBe(false);
+      expect(result.errors.turns).toBe('Ya existe un turno con ese nombre.');
+    }
     expect(validate({ turns: [{ id: 'a', label: 'Turno 1, temprano' }] }).valid).toBe(true);
   });
 
-  it('acepta zonas vacías y rechaza filas vacías o demasiado largas, sin bloquear repetidas', () => {
+  it('acepta zonas vacías y rechaza filas vacías, demasiado largas o repetidas', () => {
     expect(validate({ zones: [] }).valid).toBe(true);
     expect(validate({ zones: [{ id: 'z', label: '' }] }).errors.zones).toBeTruthy();
     expect(validate({ zones: [{ id: 'z', label: 'A'.repeat(121) }] }).errors.zones).toBeTruthy();
-    expect(validate({ zones: [{ id: 'a', label: 'Centro' }, { id: 'b', label: 'centro' }] }).valid).toBe(true);
+    const repeated = validate({ zones: [{ id: 'a', label: 'Centro' }, { id: 'b', label: '  centró ' }] });
+    expect(repeated.valid).toBe(false);
+    expect(repeated.errors.zones).toBe('Ya existe una zona con ese nombre.');
   });
 
-  it('valida etiquetas repetidas igual que delivery.ts: las filas guardadas no bloquean otro campo', () => {
+  it('rechaza etiquetas repetidas también cuando ya estaban guardadas', () => {
     const shifts = JSON.parse(String(SEED_SETTINGS.shifts));
     shifts.push({ ...shifts[0], id: 'dup', weekdays: [6] });
     const duplicated = baseValues({ shifts: JSON.stringify(shifts) });
     expect(duplicated.turns.map((row) => row.label)).toEqual(['Turno 1', 'Turno 1 (lunes)', 'Turno 2', 'Turno 1']);
     const result = validateRules117(duplicated, edit(duplicated, { advance: '60' }), { today: '2026-12-18' });
-    expect(result).toEqual({ valid: true, errors: {} });
+    expect(result.valid).toBe(false);
+    expect(result.errors.turns).toBe('Ya existe un turno con ese nombre.');
   });
 
   it('valida que cada precio sea mayor que cero y con hasta 4 decimales', () => {
@@ -367,6 +377,29 @@ describe('rules117 · conflicto al releer sin perder el borrador', () => {
     expect(resolveRulesFieldConflict117(rebased.form, 'advance', 'mine', fresh)).toMatchObject({
       advance: '60', days: '3', cut: '21',
     });
+  });
+
+  it('rebasa los precios por campo: una promoción ajena y un factor mío se conservan', () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const previousValues = baseValues({ factors: JSON.stringify(prices), pricingMode: 'independent' });
+    const previous = formFromRules117(previousValues);
+    const draft = factor(previousValues, 0, { multiplier: '3' });
+    const freshValues = baseValues({
+      factors: JSON.stringify(prices.map((row) => row.id === 'l' ? { ...row, multiplier: '1.7' } : row)),
+      pricingMode: 'independent',
+    });
+    const fresh = formFromRules117(freshValues);
+    const rebased = rebaseRulesDraft117(previous, draft, fresh);
+    expect(rebased.conflicts).toEqual([]);
+    expect(rebased.form.factors.map((row) => row.multiplier)).toEqual(['3', '1.8', '1.7']);
+    const patch = buildRulesPatch117(freshValues, rebased.form);
+    const saved = JSON.parse(String(patch.factors)) as typeof prices;
+    expect(saved.find((row) => row.id === 'p')).toMatchObject({ multiplier: '3', isPromo: false });
+    expect(saved.find((row) => row.id === 'l')).toMatchObject({ multiplier: '1.7', isPromo: true });
   });
 
   it('conserva un turno renombrado y adopta una zona nueva del otro teléfono', () => {

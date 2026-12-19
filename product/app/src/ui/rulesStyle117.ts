@@ -4,6 +4,9 @@ export const rulesStyle117: string = `
   --rules-line:#dcd6c9;
   --rules-muted:#516173;
   --rules-focus:#155eef;
+  --rules-radius:6px;
+  --rules-radius-dialog:18px;
+  --rules-radius-pill:999px;
   background:var(--rules-paper);
   color:var(--ink);
 }
@@ -137,7 +140,7 @@ export const rulesStyle117: string = `
   min-height:52px;
   padding:12px 14px;
   border:1px solid #7a8695;
-  border-radius:6px;
+  border-radius:var(--rules-radius);
   background:var(--field);
   color:var(--ink);
   font:400 1rem/1.35 var(--ag-sans);
@@ -189,7 +192,7 @@ export const rulesStyle117: string = `
   margin:0;
   padding:0;
   border:2px solid #7a8695;
-  border-radius:999px;
+  border-radius:var(--rules-radius-pill);
   background:var(--field);
   cursor:pointer;
 }
@@ -337,7 +340,19 @@ export const rulesStyle117: string = `
 }
 .buy117.rules549 .btn {
   min-height:48px;
+  border-radius:var(--rules-radius);
   font-family:var(--ag-sans);
+}
+.buy117.rules549 .srOnly {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+  border:0;
 }
 .buy117.rules549 .btn.tint {
   background:#edf3fa;
@@ -397,7 +412,7 @@ export const rulesStyle117: string = `
   min-width:0;
   padding:10px 12px;
   border:1px solid #d9b68c;
-  border-radius:8px;
+  border-radius:var(--rules-radius);
   background:#fff7e8;
 }
 .buy117.rules549 .fieldConflict p,
@@ -418,7 +433,7 @@ export const rulesStyle117: string = `
   min-width:0;
   padding:10px 12px;
   border:1px solid #dcd6c9;
-  border-radius:8px;
+  border-radius:var(--rules-radius);
   background:#f4f1e8;
   color:var(--ink);
   font:600 .9375rem/1.4 var(--ag-sans);
@@ -467,7 +482,7 @@ export const rulesStyle117: string = `
   margin:auto;
   padding:20px;
   border:0;
-  border-radius:12px;
+  border-radius:var(--rules-radius-dialog);
   background:#fffcf6;
   color:var(--ink);
   box-shadow:0 18px 60px rgba(21,46,82,.24);

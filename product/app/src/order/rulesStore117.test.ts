@@ -240,7 +240,7 @@ describe('rulesStore117', () => {
     expect(saved?.fields.depositPercent).toBe(70);
   });
 
-  it('etiquetas repetidas guardadas no bloquean guardar otro campo', async () => {
+  it('etiquetas repetidas guardadas se rechazan al guardar', async () => {
     const d = makeDeps();
     const shifts = parseJson<Record<string, unknown>[]>(SEED_SETTINGS.shifts);
     shifts.push({ ...shifts[0], id: 'dup', weekdays: [6] });
@@ -248,13 +248,38 @@ describe('rulesStore117', () => {
     const loaded = readRulesFromRecords117(await d.store.listRecords());
     const form = { ...formFromRules117(loaded.values), advance: '60' };
     expect(loaded.values.turns.map((row) => row.label)).toEqual(['Turno 1', 'Turno 1 (lunes)', 'Turno 2', 'Turno 1']);
-    expect(validateRules117(loaded.values, form, { today: '2026-12-18' })).toEqual({ valid: true, errors: {} });
+    const validation = validateRules117(loaded.values, form, { today: '2026-12-18' });
+    expect(validation.valid).toBe(false);
+    expect(validation.errors.turns).toBe('Ya existe un turno con ese nombre.');
+
+    await expect(saveRules117(d, allow, loaded.values, form, 1)).rejects.toThrow('Ya existe un turno con ese nombre.');
+    expect(await d.store.listPending()).toHaveLength(0);
+  });
+
+  it('dos sesiones: otra cambia una promoción y aquí un factor; se conservan los dos', async () => {
+    const d = makeDeps();
+    const prices = [
+      { id: 'f100', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'f80', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'f75', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+      { id: 'promo', label: 'Promo', multiplier: '1.5', isBase: false, percent: '57.6923', isPromo: true },
+    ];
+    await seed(d, 1, { factors: JSON.stringify(prices), pricingMode: 'independent' });
+    const loaded = readRulesFromRecords117(await d.store.listRecords());
+    const form = {
+      ...formFromRules117(loaded.values),
+      factors: loaded.values.factors.map((row, index) => index === 0 ? { ...row, multiplier: '3' } : row),
+    };
+    const otherPrices = prices.map((row) => row.id === 'f75' ? { ...row, multiplier: '1.7' } : row);
+    await seed(d, 2, { factors: JSON.stringify(otherPrices), pricingMode: 'independent' });
 
     const result = await saveRules117(d, allow, loaded.values, form, 1);
     expect(result.status).toBe('saved');
     const saved = await d.store.getRecord('setting', SETTING_ID);
-    expect(saved?.fields.depositPercent).toBe(60);
-    expect(parseJson<{ label: string }[]>(saved?.fields.shifts).map((shift) => shift.label)).toEqual(['Turno 1', 'Turno 1 (lunes)', 'Turno 2', 'Turno 1']);
+    const factors = parseJson<typeof prices>(saved?.fields.factors);
+    expect(factors.find((row) => row.id === 'f100')).toMatchObject({ multiplier: '3', isPromo: false });
+    expect(factors.find((row) => row.id === 'f75')).toMatchObject({ multiplier: '1.7', isPromo: true });
+    expect(factors.find((row) => row.id === 'promo')).toEqual(prices[3]);
   });
 
   it('una etiqueta con coma se guarda completa sin partirla', async () => {

@@ -15,11 +15,14 @@ import {
   percentLabel117,
   priceExample117,
   rebaseRulesDraft117,
+  removeTurnRow117,
   removeZoneRow117,
   resolveRulesFieldConflict117,
+  restoreTurnRow117,
   restoreZoneRow117,
   retentionChange117,
   retentionConfirmText117,
+  rowErrorsRules117,
   rulesFieldConflictSignature117,
   rulesFieldConflictValue117,
   SAMPLE_FACTORS117,
@@ -29,6 +32,7 @@ import {
   type Rules117FactorRow,
   type Rules117FieldConflict117,
   type Rules117Form,
+  type Rules117RemovedTurn117,
   type Rules117RemovedZone117,
   type Rules117Values,
   type Rules117ZoneRow,
@@ -50,7 +54,7 @@ export interface Rules117Question117 {
   theirs: string;
   mine: string;
   /** Fila de turno o zona a la que se refiere la pregunta, para conservar lo demás en pantalla. */
-  row?: { list: 'turns' | 'zones'; id: string; kind: 'changed' | 'removed' };
+  row?: { list: 'turns' | 'zones'; id: string; kind: 'changed' | 'removed'; label?: string };
 }
 
 export type Rules117SaveOutcome = { status?: 'saved' | 'noop' | 'conflict' } | void;
@@ -100,9 +104,86 @@ function sameForm117(a: Rules117Form, b: Rules117Form): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+type Rules117SectionKey = 'buy' | 'turns' | 'zones' | 'factors' | 'delivery';
+type Rules117FocusRequest =
+  | { kind: 'conflict'; field: Rules117ConflictField; seq: number }
+  | { kind: 'heading'; section: Rules117SectionKey; seq: number };
+
+function sectionForConflict117(field: Rules117ConflictField): Rules117SectionKey {
+  const rowField = parseRulesRowConflictField117(field);
+  if (rowField) return rowField.list;
+  switch (field) {
+    case 'advance':
+    case 'days':
+    case 'cut':
+    case 'settle': return 'buy';
+    case 'factors': return 'factors';
+    case 'retain': return 'delivery';
+  }
+  return 'buy';
+}
+
+/** Order of the conflict blocks as React renders them, not as the rebase array lists them. */
+function orderConflictFields117(fields: readonly Rules117ConflictField[], form: Rules117Form): Rules117ConflictField[] {
+  const pending = new Set(fields);
+  const ordered: Rules117ConflictField[] = [];
+  const push = (field: Rules117ConflictField) => {
+    if (!pending.has(field)) return;
+    ordered.push(field);
+    pending.delete(field);
+  };
+  push('advance');
+  push('days');
+  for (const row of form.turns) push(`turns:${row.id}`);
+  for (const field of fields) {
+    const parsed = parseRulesRowConflictField117(field);
+    if (parsed?.list === 'turns') push(field);
+  }
+  for (const row of form.zones) push(`zones:${row.id}`);
+  for (const field of fields) {
+    const parsed = parseRulesRowConflictField117(field);
+    if (parsed?.list === 'zones') push(field);
+  }
+  push('cut');
+  push('settle');
+  push('factors');
+  push('retain');
+  for (const field of fields) push(field);
+  return ordered;
+}
+
+function firstConflictField117(fields: readonly Rules117ConflictField[], form: Rules117Form): Rules117ConflictField | null {
+  return orderConflictFields117(fields, form)[0] ?? null;
+}
+
+function nextConflictAfter117(
+  remaining: readonly Rules117ConflictField[],
+  anchor: Rules117ConflictField,
+  form: Rules117Form,
+): Rules117ConflictField | null {
+  const ordered = orderConflictFields117(remaining, form);
+  if (ordered.length === 0) return null;
+  const all = orderConflictFields117([...remaining, anchor], form);
+  const place = all.indexOf(anchor);
+  for (let index = place + 1; index < all.length; index += 1) {
+    const candidate = all[index]!;
+    if (remaining.includes(candidate)) return candidate;
+  }
+  return ordered[0] ?? null;
+}
+
+function conflictSignature117(conflict: Rules117FieldConflict117): string {
+  return `${conflict.field}\u0000${conflict.theirs}\u0000${conflict.mine}`;
+}
+
+function rowRemoveLabel117(kind: 'turno' | 'zona', label: string): string {
+  const clean = label.trim();
+  return clean === '' ? `Quitar ${kind}` : `Quitar ${kind} ${clean}`;
+}
+
 function ownValueText117(field: Rules117ConflictField, mine: string): string {
   const rowField = parseRulesRowConflictField117(field);
-  if (rowField) return mine.trim() !== '' ? mine : rowField.list === 'zones' ? 'quitada' : 'quitado';
+  if (rowField) return mine.trim() !== '' ? mine : rowField.list === 'zones' ? 'quitada' : 'Apagado';
   switch (field) {
     case 'advance': return `${mine} %`;
     case 'days': return `${mine} días`;
@@ -211,14 +292,69 @@ export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focus
   );
 }
 
-/** Aviso de zona quitada con «Deshacer», como el de Envíos. */
-export function RulesZoneUndo117({ label, locked, onUndo }: { label: string; locked: boolean; onUndo: () => void }) {
+/** Aviso de fila quitada con «Deshacer», como el de Fechas. */
+export function RulesRowUndo117({ kind, label, locked, onUndo }: {
+  kind: 'turns' | 'zones';
+  label: string;
+  locked: boolean;
+  onUndo: () => void;
+}) {
+  const noun = kind === 'zones' ? 'zona' : 'turno';
+  const article = kind === 'zones' ? 'la' : 'el';
+  const testId = kind === 'zones' ? 'rules-zone-undo' : 'rules-turn-undo';
   return (
-    <div className="undoNotice" aria-live="polite" data-testid="rules-zone-undo-notice">
-      <span>Se quitó la zona «{label}».</span>
-      <button type="button" className="btn light" data-testid="rules-zone-undo" disabled={locked} onClick={onUndo}>
+    <div className="undoNotice" data-testid={`${testId}-notice`}>
+      <span>Se quitó {article} {noun} «{label}».</span>
+      <button type="button" className="btn light" data-testid={testId} disabled={locked} onClick={onUndo}>
         Deshacer
       </button>
+    </div>
+  );
+}
+
+export function RulesZoneUndo117({ label, locked, onUndo }: { label: string; locked: boolean; onUndo: () => void }) {
+  return <RulesRowUndo117 kind="zones" label={label} locked={locked} onUndo={onUndo} />;
+}
+
+export function RulesTurnUndo117({ label, locked, onUndo }: { label: string; locked: boolean; onUndo: () => void }) {
+  return <RulesRowUndo117 kind="turns" label={label} locked={locked} onUndo={onUndo} />;
+}
+
+function RulesQuestion117({ question, label, locked, onAnswer }: {
+  question: Rules117Question117;
+  label: (question: Rules117Question117, text: string) => string | undefined;
+  locked: boolean;
+  onAnswer: (question: Rules117Question117, answer: 'theirs' | 'mine') => void;
+}) {
+  const theirsLabel = label(question, question.theirs || 'Conservar la otra');
+  const mineLabel = label(question, question.mine);
+  return (
+    <div className="fieldConflict" data-testid={`rules-question-${question.id}`}>
+      <p>{question.text}</p>
+      <div className="confirmActions">
+        <button
+          type="button"
+          className="btn light"
+          aria-label={theirsLabel}
+          data-testid={`rules-answer-theirs-${question.id}`}
+          disabled={locked}
+          onClick={() => onAnswer(question, 'theirs')}
+        >
+          {question.theirs || 'Conservar la otra'}
+        </button>
+        {question.mine ? (
+          <button
+            type="button"
+            className="btn light"
+            aria-label={mineLabel}
+            data-testid={`rules-answer-mine-${question.id}`}
+            disabled={locked}
+            onClick={() => onAnswer(question, 'mine')}
+          >
+            {question.mine}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -248,11 +384,12 @@ function ChevronIcon() {
 }
 
 /** Diálogo modal nativo: showModal, foco inicial, Esc y devolución del foco al control que lo abrió. */
-function RulesDialog117({ open, titleId, busy, onClose, children }: {
+function RulesDialog117({ open, titleId, busy, onClose, restoreFallback, children }: {
   open: boolean;
   titleId: string;
   busy: boolean;
   onClose: () => void;
+  restoreFallback?: () => HTMLElement | null;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -279,7 +416,12 @@ function RulesDialog117({ open, titleId, busy, onClose, children }: {
       else dialog.removeAttribute('open');
       const target = restoreRef.current;
       restoreRef.current = null;
-      target?.focus?.();
+      const blocked = !!target && (
+        target.hasAttribute?.('disabled') || (target as HTMLButtonElement).disabled === true
+        || target.getAttribute?.('aria-disabled') === 'true'
+      );
+      if (target && !blocked) target.focus?.();
+      else restoreFallback?.()?.focus?.();
     }
   }, [open]);
 
@@ -317,10 +459,19 @@ export function Rules117(props: Rules117Props) {
   const [discardOpen, setDiscardOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [fieldConflicts, setFieldConflicts] = useState<Rules117FieldConflict117[]>([]);
+  const [removedTurn, setRemovedTurn] = useState<Rules117RemovedTurn117 | null>(null);
   const [removedZone, setRemovedZone] = useState<Rules117RemovedZone117 | null>(null);
+  const [focusRequest, setFocusRequest] = useState<Rules117FocusRequest | null>(null);
   const mounted = useRef(true);
   const firstConflictRef = useRef<HTMLDivElement>(null);
-  const hadConflictsRef = useRef(false);
+  const conflictRefs = useRef(new Map<Rules117ConflictField, HTMLDivElement>());
+  const previousConflictKeys = useRef<Set<string>>(new Set());
+  const focusSeq = useRef(0);
+  const buyHeadingRef = useRef<HTMLHeadingElement>(null);
+  const turnsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const zonesHeadingRef = useRef<HTMLHeadingElement>(null);
+  const factorsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const deliveryHeadingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef(form);
   const baselineRef = useRef(baseline);
   formRef.current = form;
@@ -340,7 +491,9 @@ export function Rules117(props: Rules117Props) {
     if (seenValuesKey.current === valuesKey) return;
     seenValuesKey.current = valuesKey;
     const fresh = formFromRules117(props.valores);
-    const rebased = rebaseRulesDraft117(baselineRef.current, formRef.current, fresh);
+    const previousBaseline = baselineRef.current;
+    const hadRetentionConfirm = confirmOpen;
+    const rebased = rebaseRulesDraft117(previousBaseline, formRef.current, fresh);
     setForm(rebased.form);
     setBaseline(cloneForm117(fresh));
     setFieldConflicts((previous) => {
@@ -360,7 +513,8 @@ export function Rules117(props: Rules117Props) {
       return [...next.values()];
     });
     setErrors({});
-    setSubmitError('');
+    setSubmitError(hadRetentionConfirm ? 'Otra persona cambió el plazo; revísalo.' : '');
+    setSavedNotice('');
     setConfirmOpen(false);
     setPendingPatch(null);
     setPendingForm(null);
@@ -380,18 +534,67 @@ export function Rules117(props: Rules117Props) {
   const examplePrice = cost === null ? null : examplePriceCents117(cost, baseFactor);
   const dirty = !sameForm117(baseline, form);
   const hasFieldConflicts = fieldConflicts.length > 0;
-  const conflictFieldsKey = fieldConflicts.map((entry) => entry.field).join('|');
-  const firstConflictField = fieldConflicts[0]?.field ?? null;
+  const conflictSignaturesKey = fieldConflicts.map(conflictSignature117).join('\u0001');
+  const firstConflictField = firstConflictField117(fieldConflicts.map((entry) => entry.field), form);
   const retention = retentionChange117(props.valores, pendingForm ?? form);
 
   useEffect(() => {
-    if (fieldConflicts.length > 0 && !hadConflictsRef.current) {
-      firstConflictRef.current?.focus?.();
-    }
-    hadConflictsRef.current = fieldConflicts.length > 0;
-    // El foco va al primer conflicto cuando aparecen, nunca a un botón deshabilitado.
+    const keys = fieldConflicts.map(conflictSignature117);
+    const keySet = new Set(keys);
+    const hasNew = keys.some((key) => !previousConflictKeys.current.has(key));
+    previousConflictKeys.current = keySet;
+    if (!hasNew) return;
+    const first = firstConflictField117(fieldConflicts.map((entry) => entry.field), formRef.current);
+    if (first) conflictRefs.current.get(first)?.focus?.();
+    // Cada conflicto nuevo enfoca el primer conflicto en orden del DOM, nunca un botón deshabilitado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conflictFieldsKey, fieldConflicts.length]);
+  }, [conflictSignaturesKey]);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    if (focusRequest.kind === 'conflict') {
+      const node = conflictRefs.current.get(focusRequest.field);
+      if (node) node.focus?.();
+      else sectionHeadingNode117(sectionForConflict117(focusRequest.field))?.focus?.();
+    } else {
+      sectionHeadingNode117(focusRequest.section)?.focus?.();
+    }
+    setFocusRequest(null);
+    // El foco se mueve después de que la fila o el conflicto desapareció del DOM.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest]);
+
+  function sectionHeadingNode117(section: Rules117SectionKey): HTMLElement | null {
+    switch (section) {
+      case 'buy': return buyHeadingRef.current;
+      case 'turns': return turnsHeadingRef.current;
+      case 'zones': return zonesHeadingRef.current;
+      case 'factors': return factorsHeadingRef.current;
+      case 'delivery': return deliveryHeadingRef.current;
+    }
+  }
+
+  function requestConflictFocus(field: Rules117ConflictField) {
+    focusSeq.current += 1;
+    setFocusRequest({ kind: 'conflict', field, seq: focusSeq.current });
+  }
+
+  function requestHeadingFocus(section: Rules117SectionKey) {
+    focusSeq.current += 1;
+    setFocusRequest({ kind: 'heading', section, seq: focusSeq.current });
+  }
+
+  function conflictRefFor(field: Rules117ConflictField) {
+    return (node: HTMLDivElement | null) => {
+      if (node) {
+        conflictRefs.current.set(field, node);
+        if (field === firstConflictField) firstConflictRef.current = node;
+      } else {
+        conflictRefs.current.delete(field);
+        if (field === firstConflictField) firstConflictRef.current = null;
+      }
+    };
+  }
 
   function clearProblems() {
     setErrors({});
@@ -429,9 +632,27 @@ export function Rules117(props: Rules117Props) {
     clearProblems();
   }
 
+  function focusAfterRowAction(remaining: readonly Rules117FieldConflict117[], anchor: Rules117ConflictField, nextForm: Rules117Form, fallback: Rules117SectionKey) {
+    const nextField = nextConflictAfter117(remaining.map((conflict) => conflict.field), anchor, nextForm);
+    if (nextField) requestConflictFocus(nextField);
+    else requestHeadingFocus(fallback);
+  }
+
   function removeTurn(id: string) {
     if (readOnly) return;
-    setForm((previous) => ({ ...previous, turns: previous.turns.filter((row) => row.id !== id) }));
+    const result = removeTurnRow117(form.turns, id);
+    if (!result.removed) return;
+    const nextForm: Rules117Form = { ...formRef.current, turns: result.turns };
+    setForm((previous) => ({ ...previous, turns: result.turns }));
+    setRemovedTurn(result.removed);
+    clearProblems();
+    focusAfterRowAction(fieldConflicts, `turns:${id}`, nextForm, 'turns');
+  }
+
+  function undoRemoveTurn() {
+    if (readOnly || removedTurn === null) return;
+    setForm((previous) => ({ ...previous, turns: restoreTurnRow117(previous.turns, removedTurn) }));
+    setRemovedTurn(null);
     clearProblems();
   }
 
@@ -445,9 +666,11 @@ export function Rules117(props: Rules117Props) {
     if (readOnly) return;
     const result = removeZoneRow117(form.zones, id);
     if (!result.removed) return;
+    const nextForm: Rules117Form = { ...formRef.current, zones: result.zones };
     setForm((previous) => ({ ...previous, zones: result.zones }));
     setRemovedZone(result.removed);
     clearProblems();
+    focusAfterRowAction(fieldConflicts, `zones:${id}`, nextForm, 'zones');
   }
 
   function undoRemoveZone() {
@@ -477,6 +700,7 @@ export function Rules117(props: Rules117Props) {
     setForm(fresh);
     setBaseline(cloneForm117(fresh));
     setFieldConflicts([]);
+    setRemovedTurn(null);
     setRemovedZone(null);
     setErrors({});
     setSubmitError('');
@@ -494,9 +718,13 @@ export function Rules117(props: Rules117Props) {
     if (answer === 'theirs') {
       setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current));
     }
-    setFieldConflicts((previous) => previous.filter((conflict) => conflict.field !== field));
+    const remaining = fieldConflicts.filter((conflict) => conflict.field !== field);
+    setFieldConflicts(remaining);
     clearProblems();
     props.onConflictResolved?.();
+    const nextField = nextConflictAfter117(remaining.map((conflict) => conflict.field), field, formRef.current);
+    if (nextField) requestConflictFocus(nextField);
+    else requestHeadingFocus(sectionForConflict117(field));
   }
 
   async function answerQuestion(question: Rules117Question117, answer: 'theirs' | 'mine') {
@@ -538,7 +766,7 @@ export function Rules117(props: Rules117Props) {
         conflict={conflict}
         locked={locked}
         onAnswer={answerField}
-        focusRef={field === firstConflictField ? firstConflictRef : undefined}
+        focusRef={conflictRefFor(field)}
       />
     );
   }
@@ -557,13 +785,13 @@ export function Rules117(props: Rules117Props) {
           conflict={entry}
           locked={locked}
           onAnswer={answerField}
-          focusRef={entry.field === firstConflictField ? firstConflictRef : undefined}
+          focusRef={conflictRefFor(entry.field)}
         />
       ));
   }
 
   function requestDiscard() {
-    if (locked) return;
+    if (locked || !dirty) return;
     setDiscardOpen(true);
   }
 
@@ -606,6 +834,11 @@ export function Rules117(props: Rules117Props) {
     try {
       const result = await props.onSave(patch, props.valores.baseRevision, cloneForm117(submittedForm));
       if (mounted.current) {
+        if (result && result.status === 'conflict') {
+          setSavedNotice('');
+          setSubmitError('No se guardaron las reglas. Otra persona cambió estos datos.');
+          return;
+        }
         setBaseline(cloneForm117(submittedForm));
         setFieldConflicts([]);
         setSavedNotice(result && result.status === 'noop' ? 'No había cambios que guardar.' : 'Reglas guardadas');
@@ -624,11 +857,11 @@ export function Rules117(props: Rules117Props) {
   }
 
   function save() {
-    if (locked || hasFieldConflicts) return;
+    if (locked || hasFieldConflicts || (props.preguntas?.length ?? 0) > 0) return;
     const validation = validateRules117(props.valores, form);
     if (!validation.valid) {
       setErrors(validation.errors);
-      const firstProblem = Object.values(validation.errors).find((message) => Boolean(message));
+      const firstProblem = Object.values(validation.errors).find((message): message is string => typeof message === 'string' && Boolean(message));
       setSubmitError(validation.errors.general ?? firstProblem ?? 'Revisa los campos marcados.');
       return;
     }
@@ -670,7 +903,22 @@ export function Rules117(props: Rules117Props) {
   const conflictText = typeof props.conflicto === 'string' ? props.conflicto.trim() : '';
   const errorText = fieldConflicts.length > 0 ? '' : (conflictText || submitError);
   const questions = props.preguntas ?? [];
-  const saveBlockedReason = hasFieldConflicts ? 'Elige primero en las filas marcadas.' : '';
+  const saveBlockedReason = readOnly
+    ? 'Solo lectura: no puedes cambiar reglas.'
+    : hasFieldConflicts
+      ? 'Elige primero en los cambios marcados.'
+      : questions.length > 0
+        ? 'Responde las preguntas antes de guardar.'
+        : '';
+  // El aviso de guardado nunca convive con un conflicto ni con un error en la misma pantalla.
+  const statusText = conflictText !== '' || errorText !== '' || hasFieldConflicts ? '' : savedNotice;
+  const rowErrorMap = rowErrorsRules117(form, errors);
+  const turnsListError = errors.turns && !hasRowErrors('turns') ? errors.turns : '';
+  const zonesListError = errors.zones && !hasRowErrors('zones') ? errors.zones : '';
+
+  useEffect(() => {
+    if (conflictText !== '' || hasFieldConflicts) setSavedNotice('');
+  }, [conflictText, hasFieldConflicts]);
 
   function fieldDescribedBy117(errorId: string | undefined, field: Rules117ConflictField): string | undefined {
     const ids = [
@@ -678,6 +926,59 @@ export function Rules117(props: Rules117Props) {
       fieldConflicts.some((entry) => entry.field === field) ? conflictNoticeId117(field) : '',
     ].filter(Boolean);
     return ids.length > 0 ? ids.join(' ') : undefined;
+  }
+
+  function rowErrorFor(list: 'turns' | 'zones', id: string): string {
+    return rowErrorMap[`${list}:${id}`] ?? '';
+  }
+
+  function hasRowErrors(list: 'turns' | 'zones'): boolean {
+    return Object.keys(rowErrorMap).some((key) => key.startsWith(`${list}:`));
+  }
+
+  function questionRowLabel(question: Rules117Question117): string {
+    const row = question.row;
+    if (!row) return '';
+    if (row.label?.trim()) return row.label.trim();
+    if (row.id === '') return '';
+    const rows = row.list === 'zones' ? form.zones : form.turns;
+    const current = rows.find((entry) => entry.id === row.id);
+    if (current?.label.trim()) return current.label.trim();
+    const baseRows = row.list === 'zones' ? baseline.zones : baseline.turns;
+    return baseRows.find((entry) => entry.id === row.id)?.label.trim() ?? '';
+  }
+
+  function questionButtonLabel(question: Rules117Question117, text: string): string | undefined {
+    if (!text) return undefined;
+    const rowName = questionRowLabel(question);
+    if (!rowName) return undefined;
+    const kind = question.row?.list === 'zones' ? 'zona' : 'turno';
+    return `${text}: ${kind} ${rowName}`;
+  }
+
+  function questionsForRow(list: 'turns' | 'zones', id: string): Rules117Question117[] {
+    return questions.filter((question) => question.row?.list === list && question.row.id === id);
+  }
+
+  function looseQuestions(list: 'turns' | 'zones'): Rules117Question117[] {
+    const rows = list === 'turns' ? form.turns : form.zones;
+    return questions.filter((question) => {
+      if (question.row?.list !== list) return false;
+      if (question.row.id === '') return true;
+      return !rows.some((row) => row.id === question.row!.id);
+    });
+  }
+
+  function renderQuestion(question: Rules117Question117): ReactNode {
+    return (
+      <RulesQuestion117
+        key={question.id}
+        question={question}
+        label={questionButtonLabel}
+        locked={locked}
+        onAnswer={(item, answer) => { void answerQuestion(item, answer); }}
+      />
+    );
   }
 
   return (
@@ -692,7 +993,7 @@ export function Rules117(props: Rules117Props) {
             onClick={requestBack}
           >
             <BackIcon />
-            <span>Volver</span>
+            <span>Volver a Más</span>
           </button>
           <h1>Reglas y precios</h1>
         </header>
@@ -704,40 +1005,8 @@ export function Rules117(props: Rules117Props) {
         ) : null}
 
         {hasFieldConflicts ? (
-          <div className="error" role="alert" data-testid="rules-conflict-alert">
+          <div className="error" data-testid="rules-conflict-alert">
             Hay {fieldConflicts.length} {fieldConflicts.length === 1 ? 'cambio' : 'cambios'} por elegir antes de guardar.
-          </div>
-        ) : null}
-
-        {questions.length > 0 ? (
-          <div className="error" role={hasFieldConflicts ? undefined : 'alert'} data-testid="rules-questions">
-            {questions.map((question) => (
-              <div key={question.id} className="stack">
-                <p>{question.text}</p>
-                <div className="confirmActions">
-                  <button
-                    type="button"
-                    className="btn light"
-                    data-testid={`rules-answer-theirs-${question.id}`}
-                    disabled={locked}
-                    onClick={() => { void answerQuestion(question, 'theirs'); }}
-                  >
-                    {question.theirs || 'Conservar la otra'}
-                  </button>
-                  {question.mine ? (
-                    <button
-                      type="button"
-                      className="btn light"
-                      data-testid={`rules-answer-mine-${question.id}`}
-                      disabled={locked}
-                      onClick={() => { void answerQuestion(question, 'mine'); }}
-                    >
-                      {question.mine}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
           </div>
         ) : null}
 
@@ -775,7 +1044,7 @@ export function Rules117(props: Rules117Props) {
         </div>
 
         <section className="panel stack" aria-labelledby="rulesBuyTitle">
-          <h2 id="rulesBuyTitle">Cómo comprar</h2>
+          <h2 id="rulesBuyTitle" tabIndex={-1} ref={buyHeadingRef}>Cómo comprar</h2>
           <label className="field">
             <span>Anticipo mínimo (%)</span>
             <input
@@ -807,45 +1076,58 @@ export function Rules117(props: Rules117Props) {
           </label>
           {fieldConflict('days')}
 
-          <div className="stack" data-testid="rules-turns">
-            <h3>Turnos</h3>
+          <div className="stack" role="group" aria-labelledby="rules-turns-title" aria-describedby={turnsListError ? 'rules-turns-error' : undefined} data-testid="rules-turns">
+            <h3 id="rules-turns-title" tabIndex={-1} ref={turnsHeadingRef}>Turnos</h3>
             <small>Si un turno tiene pedidos, al quitarlo se apaga y conserva sus horas y sus días para esos pedidos.</small>
             {form.turns.length === 0 ? <small>Todavía no hay turnos. Agrega al menos uno.</small> : null}
-            {form.turns.map((row, index) => (
-              <Fragment key={row.id}>
-                <div
-                  className="labelRow"
-                  aria-describedby={fieldDescribedBy117(undefined, `turns:${row.id}`)}
-                  data-testid={`rules-turn-row-${index}`}
-                >
-                  <label className="field">
-                    <span>Turno {index + 1}</span>
-                    <input
-                      type="text"
-                      maxLength={SHORT_TEXT_MAX}
-                      data-testid={`rules-turn${index}`}
-                      value={row.label}
-                      disabled={readOnly}
-                      aria-invalid={errors.turns ? true : undefined}
-                      aria-describedby={fieldDescribedBy117(errors.turns ? 'rules-turns-error' : undefined, `turns:${row.id}`)}
-                      onChange={(event) => updateTurn(row.id, event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn light"
-                    data-testid={`rules-turn-remove${index}`}
-                    disabled={locked}
-                    onClick={() => removeTurn(row.id)}
+            {form.turns.map((row, index) => {
+              const rowError = rowErrorFor('turns', row.id);
+              const rowConflict = fieldConflict(`turns:${row.id}`);
+              return (
+                <Fragment key={row.id}>
+                  <div
+                    className="labelRow"
+                    role="group"
+                    aria-labelledby={`rules-turn-label-${index}`}
+                    aria-describedby={fieldDescribedBy117(undefined, `turns:${row.id}`)}
+                    data-testid={`rules-turn-row-${index}`}
                   >
-                    Quitar turno
-                  </button>
-                </div>
-                {fieldConflict(`turns:${row.id}`)}
-              </Fragment>
-            ))}
+                    <label className="field">
+                      <span id={`rules-turn-label-${index}`}>Turno {index + 1}</span>
+                      <input
+                        type="text"
+                        maxLength={SHORT_TEXT_MAX}
+                        data-testid={`rules-turn${index}`}
+                        value={row.label}
+                        disabled={readOnly}
+                        aria-invalid={rowError ? true : undefined}
+                        aria-describedby={fieldDescribedBy117(rowError ? `rules-turn-error-${index}` : undefined, `turns:${row.id}`)}
+                        onChange={(event) => updateTurn(row.id, event.target.value)}
+                      />
+                      {rowError ? <span className="fieldError" id={`rules-turn-error-${index}`}>{rowError}</span> : null}
+                    </label>
+                    <button
+                      type="button"
+                      className="btn light"
+                      aria-label={rowRemoveLabel117('turno', row.label)}
+                      data-testid={`rules-turn-remove${index}`}
+                      disabled={locked}
+                      onClick={() => removeTurn(row.id)}
+                    >
+                      Quitar turno
+                    </button>
+                  </div>
+                  {rowConflict}
+                  {questionsForRow('turns', row.id).map(renderQuestion)}
+                </Fragment>
+              );
+            })}
             {missingRowConflicts('turns')}
-            {errors.turns ? <span className="fieldError" id="rules-turns-error">{errors.turns}</span> : null}
+            {looseQuestions('turns').map(renderQuestion)}
+            {turnsListError ? <span className="fieldError" id="rules-turns-error">{turnsListError}</span> : null}
+            {removedTurn ? (
+              <RulesTurnUndo117 label={removedTurn.row.label} locked={locked} onUndo={undoRemoveTurn} />
+            ) : null}
             <div>
               <button type="button" className="btn tint" data-testid="rules-turn-add" disabled={locked} onClick={addTurn}>
                 Agregar turno
@@ -853,45 +1135,55 @@ export function Rules117(props: Rules117Props) {
             </div>
           </div>
 
-          <div className="stack" data-testid="rules-zones">
-            <h3>Zonas</h3>
+          <div className="stack" role="group" aria-labelledby="rules-zones-title" aria-describedby={zonesListError ? 'rules-zones-error' : undefined} data-testid="rules-zones">
+            <h3 id="rules-zones-title" tabIndex={-1} ref={zonesHeadingRef}>Zonas</h3>
             <small>Una zona quitada no cambia el costo ni la dirección de los pedidos que ya la usan.</small>
             {form.zones.length === 0 ? <small>Sin zonas todavía.</small> : null}
-            {form.zones.map((row, index) => (
-              <Fragment key={row.id}>
-                <div
-                  className="labelRow"
-                  aria-describedby={fieldDescribedBy117(undefined, `zones:${row.id}`)}
-                  data-testid={`rules-zone-row-${index}`}
-                >
-                  <label className="field">
-                    <span>Zona {index + 1}</span>
-                    <input
-                      type="text"
-                      maxLength={SHORT_TEXT_MAX}
-                      data-testid={`rules-zone${index}`}
-                      value={row.label}
-                      disabled={readOnly}
-                      aria-invalid={errors.zones ? true : undefined}
-                      aria-describedby={fieldDescribedBy117(errors.zones ? 'rules-zones-error' : undefined, `zones:${row.id}`)}
-                      onChange={(event) => updateZone(row.id, event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn light"
-                    data-testid={`rules-zone-remove${index}`}
-                    disabled={locked}
-                    onClick={() => removeZone(row.id)}
+            {form.zones.map((row, index) => {
+              const rowError = rowErrorFor('zones', row.id);
+              const rowConflict = fieldConflict(`zones:${row.id}`);
+              return (
+                <Fragment key={row.id}>
+                  <div
+                    className="labelRow"
+                    role="group"
+                    aria-labelledby={`rules-zone-label-${index}`}
+                    aria-describedby={fieldDescribedBy117(undefined, `zones:${row.id}`)}
+                    data-testid={`rules-zone-row-${index}`}
                   >
-                    Quitar zona
-                  </button>
-                </div>
-                {fieldConflict(`zones:${row.id}`)}
-              </Fragment>
-            ))}
+                    <label className="field">
+                      <span id={`rules-zone-label-${index}`}>Zona {index + 1}</span>
+                      <input
+                        type="text"
+                        maxLength={SHORT_TEXT_MAX}
+                        data-testid={`rules-zone${index}`}
+                        value={row.label}
+                        disabled={readOnly}
+                        aria-invalid={rowError ? true : undefined}
+                        aria-describedby={fieldDescribedBy117(rowError ? `rules-zone-error-${index}` : undefined, `zones:${row.id}`)}
+                        onChange={(event) => updateZone(row.id, event.target.value)}
+                      />
+                      {rowError ? <span className="fieldError" id={`rules-zone-error-${index}`}>{rowError}</span> : null}
+                    </label>
+                    <button
+                      type="button"
+                      className="btn light"
+                      aria-label={rowRemoveLabel117('zona', row.label)}
+                      data-testid={`rules-zone-remove${index}`}
+                      disabled={locked}
+                      onClick={() => removeZone(row.id)}
+                    >
+                      Quitar zona
+                    </button>
+                  </div>
+                  {rowConflict}
+                  {questionsForRow('zones', row.id).map(renderQuestion)}
+                </Fragment>
+              );
+            })}
             {missingRowConflicts('zones')}
-            {errors.zones ? <span className="fieldError" id="rules-zones-error">{errors.zones}</span> : null}
+            {looseQuestions('zones').map(renderQuestion)}
+            {zonesListError ? <span className="fieldError" id="rules-zones-error">{zonesListError}</span> : null}
             {removedZone ? (
               <RulesZoneUndo117 label={removedZone.row.label} locked={locked} onUndo={undoRemoveZone} />
             ) : null}
@@ -931,7 +1223,7 @@ export function Rules117(props: Rules117Props) {
         </section>
 
         <section className="rulesSection stack" aria-labelledby="priceRefs">
-          <h2 id="priceRefs">Precios de referencia</h2>
+          <h2 id="priceRefs" tabIndex={-1} ref={factorsHeadingRef}>Precios de referencia</h2>
           <label className="switchRow">
             <span>Nombres automáticos</span>
             <input
@@ -949,8 +1241,8 @@ export function Rules117(props: Rules117Props) {
           <div>
             {form.factors.map((row, index) => {
               const percent = percentLabel117(row.multiplier);
-              const multiplierError = errors[`f${index}` as keyof Rules117Errors];
-              const nameError = errors[`name${index}` as keyof Rules117Errors];
+              const multiplierError = errors[`f${index}` as 'f0' | 'f1' | 'f2'];
+              const nameError = errors[`name${index}` as 'name0' | 'name1' | 'name2'];
               const describedBy = [`refExample${index}`, multiplierError ? `refError${index}` : ''].filter(Boolean).join(' ');
               return (
                 <div className="priceRow" key={index}>
@@ -1002,7 +1294,8 @@ export function Rules117(props: Rules117Props) {
           </div>
         </section>
 
-        <section className="rulesSection stack" aria-label="Datos de entrega">
+        <section className="rulesSection stack" aria-labelledby="rulesDeliveryTitle">
+          <h2 id="rulesDeliveryTitle" className="srOnly" tabIndex={-1} ref={deliveryHeadingRef}>Datos de entrega</h2>
           <label className="field">
             <span>Días antes de borrar los datos de entrega</span>
             <input
@@ -1019,13 +1312,15 @@ export function Rules117(props: Rules117Props) {
           </label>
           {fieldConflict('retain')}
           <small>Cada día se borran los datos de entrega de los pedidos que hayan cumplido ese plazo. No se pueden recuperar.</small>
-          <div className="error" role={hasFieldConflicts ? undefined : 'alert'} data-testid="rules-error">{errorText}</div>
+          <div className="error" data-testid="rules-error">{errorText}</div>
         </section>
 
-        <div className="status" role="status" data-testid="rules-status">{savedNotice}</div>
+        {questions.filter((question) => !question.row).map(renderQuestion)}
+
+        <div className="status" role="status" data-testid="rules-status">{statusText}</div>
 
         <div className="actions">
-          <button type="button" className="btn light" data-testid="rules-discard" disabled={locked} onClick={requestDiscard}>
+          <button type="button" className="btn light" data-testid="rules-discard" disabled={locked || !dirty} onClick={requestDiscard}>
             Descartar cambios
           </button>
           {saveBlockedReason ? <small className="saveCause" id="rules-save-cause">{saveBlockedReason}</small> : null}
@@ -1034,7 +1329,7 @@ export function Rules117(props: Rules117Props) {
             className="btn"
             data-testid="rules-save"
             aria-describedby={saveBlockedReason ? 'rules-save-cause' : undefined}
-            disabled={locked || hasFieldConflicts}
+            disabled={locked || hasFieldConflicts || questions.length > 0}
             onClick={save}
           >
             Guardar reglas
@@ -1063,20 +1358,26 @@ export function Rules117(props: Rules117Props) {
             Descartar cambios
           </button>
           <button type="button" className="btn light" data-autofocus="true" data-testid="rules-cancel-discard" disabled={busy} onClick={cancelDiscard}>
-            Volver
+            Volver a las reglas
           </button>
         </div>
       </RulesDialog117>
 
-      <RulesDialog117 open={confirmOpen} titleId="rulesConfirmTitle" busy={busy} onClose={cancelRetain}>
+      <RulesDialog117
+        open={confirmOpen}
+        titleId="rulesConfirmTitle"
+        busy={busy}
+        onClose={cancelRetain}
+        restoreFallback={() => (firstConflictField && conflictRefs.current.get(firstConflictField)) ?? deliveryHeadingRef.current}
+      >
         <h2 id="rulesConfirmTitle">¿Bajar el plazo de borrado?</h2>
         <p>{retention.to !== null ? retentionConfirmText117(retention.from, retention.to) : ''}</p>
         <div className="confirmActions">
           <button type="button" className="btn danger" data-testid="rules-confirm-retain" disabled={busy} onClick={confirmRetain}>
             Cambiar plazo
           </button>
-          <button type="button" className="btn light" data-autofocus="true" disabled={busy} onClick={cancelRetain}>
-            Volver
+          <button type="button" className="btn light" data-autofocus="true" data-testid="rules-cancel-retain" disabled={busy} onClick={cancelRetain}>
+            Volver a las reglas
           </button>
         </div>
       </RulesDialog117>

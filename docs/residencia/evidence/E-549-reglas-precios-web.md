@@ -17,7 +17,7 @@ F-22. Referencias del HTML `rules`, `advance`, `days`, `turns`, `zones`, `cut`, 
 ## Resultado
 
 - La pantalla muestra el ejemplo con un ramo del taller, el anticipo, los turnos, las zonas, las referencias y el plazo con los valores guardados.
-- Se rechazaron anticipo fuera de 0 a 100, hora fuera de 0 a 23, días no enteros, turnos y zonas vacíos o repetidos y factores no mayores que cero sin guardar nada.
+- Se rechazaron anticipo fuera de 0 a 100, hora fuera de 0 a 23, días no enteros, turnos y zonas vacíos o repetidos sin importar mayúsculas, acentos ni espacios («Ya existe un turno con ese nombre.» / «Ya existe una zona con ese nombre.») y factores no mayores que cero sin guardar nada.
 - Descartar cambios pide confirmación y devuelve los campos a la revisión leída sin escribir.
 - La fila con multiplicador 2.6 muestra +160 %, «Multiplica el costo por» 2.6 y «Con $100 de costo, cobras $260 antes de extras.»
 - Probar con 2.6, 1.8 y 1.75 llena las tres filas sin cambiar el registro hasta Guardar reglas.
@@ -27,11 +27,11 @@ F-22. Referencias del HTML `rules`, `advance`, `days`, `turns`, `zones`, `cut`, 
 - Una sesión revocada o sin membresía no escribe y conserva en pantalla los valores editados.
 - Bajar los días de retiro abre una confirmación que dice de cuánto a cuánto y avisa que los datos vencidos se borran y no se recuperan; nada se escribe hasta confirmar.
 - Subir los días de retiro guarda el valor sin pedir confirmación.
-- Cada turno y cada zona es una fila con su id; las etiquetas repetidas no bloquean otros campos y una etiqueta con coma no se parte.
+- Cada turno y cada zona es una fila con su id; los nombres repetidos se rechazan sin importar mayúsculas, acentos ni espacios y una etiqueta con coma no se parte.
 - El porcentaje de cada precio de referencia se muestra aunque el nombre sea personalizado.
-- Al volver con cambios sin guardar se confirma con «Descartar cambios» o «Seguir editando»; al guardar aparece «Reglas guardadas» con un solo aviso `role=status`.
-- Tras un conflicto se relee el `setting` vigente sin perder el borrador local: solo el campo que choca queda con la pregunta «Conservar la otra / Usar la mía» y «El tuyo: …» junto al campo, y los demás campos editados siguen con su valor; las preguntas de entrega de turnos y zonas se responden mediante `answerDeliveryQuestion`.
-- Guardar escribe los escalares y, si cambiaron turnos o zonas, una segunda escritura de filas por id: si la primera entra y la segunda choca, el estado intermedio vale y la pregunta aparece solo para la segunda. Quitar una zona muestra un aviso con «Deshacer» que devuelve la fila completa con su costo sugerido.
+- Al volver con cambios sin guardar se confirma con «Descartar cambios» o «Seguir editando»; al guardar aparece «Reglas guardadas» con un solo aviso `role=status` y nunca junto a un conflicto.
+- Tras un conflicto se relee el `setting` vigente sin perder el borrador local: solo el campo que choca queda con la pregunta «Conservar la otra / Usar la mía» y «El tuyo: …» junto al campo, y los demás campos editados siguen con su valor; las preguntas de entrega de turnos y zonas se responden mediante `answerDeliveryQuestion`, van junto a su fila y bloquean Guardar con su causa mientras estén abiertas.
+- Guardar escribe los escalares y, si cambiaron turnos o zonas, una segunda escritura de filas por id: si la primera entra y la segunda choca, el estado intermedio vale y la pregunta aparece solo para la segunda. Los precios se rebasan campo por campo por factor, de modo que una promoción cambiada en otro teléfono y un factor cambiado aquí se conservan. Quitar un turno o una zona muestra un aviso con «Deshacer» que devuelve la fila con su costo sugerido.
 
 El ejemplo con ramo usa el primer ramo activo con costo del catálogo y el multiplicador base en edición, sin escribir. El guardado reutiliza `buildRulesScalarPatch117` para los campos escalares del `setting` con `baseRevision` y las operaciones de fila de `delivery.ts` a través de `saveDeliveryOps` y `DELIVERY_OPS_META`, conserva la fila base, los identificadores, las promociones y los precios extra. En la integración web editan una administradora o una colaboradora con el permiso de catálogo («Editar catálogo, precios y reglas»); sin permiso, la pantalla queda en solo lectura con la causa escrita. El aviso de retiro conserva «Cada día se borran los datos de entrega que hayan cumplido ese plazo. No se pueden recuperar.» según `descartadas.md`.
 

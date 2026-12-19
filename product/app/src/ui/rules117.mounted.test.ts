@@ -82,6 +82,19 @@ function textOf(node: Record<string, any> | undefined): string {
   if (node.childNodes.length === 0 && typeof node.textContent === 'string') return node.textContent;
   return node.childNodes.map((child: Record<string, any>) => textOf(child)).join('');
 }
+function liveRegions(container: Record<string, any>): Record<string, any>[] {
+  return nodesOf(container).filter((node) => {
+    const props = propsOf(node);
+    const role = props?.role ?? node.getAttribute?.('role');
+    const live = props?.['aria-live'] ?? node.getAttribute?.('aria-live');
+    return role === 'alert' || role === 'status' || role === 'log' || Boolean(live);
+  });
+}
+async function click(container: Record<string, any>, testId: string): Promise<void> {
+  const node = byTestId(container, testId);
+  expect(node, testId).toBeTruthy();
+  await act(async () => { propsOf(node)!.onClick(); });
+}
 
 async function mount(element: ReactNode): Promise<Record<string, any>> {
   const container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
@@ -94,7 +107,7 @@ async function rerender(element: ReactNode): Promise<void> {
 }
 
 describe('Rules117 montada', () => {
-  it('con conflictos deja una sola alerta, describe cada fila, nombra los botones, explica Guardar y enfoca el primer conflicto', async () => {
+  it('con conflictos deja una sola región viva, describe cada fila, nombra los botones, explica Guardar y enfoca el primer conflicto', async () => {
     const initial = readRules117({
       ...SEED_SETTINGS,
       zones: JSON.stringify([{ id: 'z1', name: 'Norte', suggestedCents: 9000 }]),
@@ -111,9 +124,10 @@ describe('Rules117 montada', () => {
     focused = null;
     await rerender(createElement(Rules117, { valores: fresh, onSave }));
 
-    const alerts = nodesOf(container).filter((node) => propsOf(node)?.role === 'alert' || node.getAttribute?.('role') === 'alert');
-    expect(alerts).toHaveLength(1);
-    expect(textOf(alerts[0])).toContain('Hay 1 cambio por elegir antes de guardar.');
+    const live = liveRegions(container);
+    expect(live).toHaveLength(1);
+    expect(propsOf(live[0])?.role ?? live[0]!.getAttribute?.('role')).toBe('status');
+    expect(textOf(byTestId(container, 'rules-conflict-alert'))).toContain('Hay 1 cambio por elegir antes de guardar.');
 
     const block = byTestId(container, 'rules-conflict-zones:z1')!;
     expect(propsOf(block)?.['aria-describedby']).toBe('rules-conflict-notice-zones-z1');
@@ -126,7 +140,7 @@ describe('Rules117 montada', () => {
     const save = byTestId(container, 'rules-save')!;
     expect(propsOf(save)?.disabled).toBe(true);
     expect(propsOf(save)?.['aria-describedby']).toBe('rules-save-cause');
-    expect(textOf(byId(container, 'rules-save-cause'))).toBe('Elige primero en las filas marcadas.');
+    expect(textOf(byId(container, 'rules-save-cause'))).toBe('Elige primero en los cambios marcados.');
 
     const focusTarget = focused as Record<string, any> | null;
     expect(focusTarget).toBe(block);
@@ -150,5 +164,198 @@ describe('Rules117 montada', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     const status = byTestId(container, 'rules-status')!;
     expect(textOf(status)).toBe('No había cambios que guardar.');
+  });
+
+  it('enfoca el primer conflicto en orden del DOM y al responder pasa al siguiente o al encabezado', async () => {
+    const initial = readRules117({
+      ...SEED_SETTINGS,
+      zones: JSON.stringify([{ id: 'z1', name: 'Norte', suggestedCents: 9000 }]),
+    }, 1);
+    const fresh = readRules117({
+      ...SEED_SETTINGS,
+      zones: JSON.stringify([{ id: 'z1', name: 'Centro', suggestedCents: 9000 }]),
+      shiftChangeCutoff: '22:00',
+    }, 2);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: initial, onSave }));
+    const cut = byTestId(container, 'rules-cut')!;
+    await act(async () => { propsOf(cut)!.onChange({ target: { value: '21' } }); });
+    const zone = byTestId(container, 'rules-zone0')!;
+    await act(async () => { propsOf(zone)!.onChange({ target: { value: 'Sur' } }); });
+    focused = null;
+    await rerender(createElement(Rules117, { valores: fresh, onSave }));
+
+    const zoneBlock = byTestId(container, 'rules-conflict-zones:z1')!;
+    expect(byTestId(container, 'rules-conflict-cut')).toBeTruthy();
+    expect(focused).toBe(zoneBlock);
+    expect(textOf(byTestId(container, 'rules-theirs-zones:z1'))).toBe('Conservar la otra');
+
+    await click(container, 'rules-theirs-zones:z1');
+    expect(focused).toBe(byTestId(container, 'rules-conflict-cut'));
+
+    await click(container, 'rules-theirs-cut');
+    expect(focused).toBe(byId(container, 'rulesBuyTitle'));
+    expect(focused).not.toBe(fakeDoc.body);
+    expect(liveRegions(container)).toHaveLength(1);
+  });
+
+  it('enfoca el primer conflicto cada vez que llega un conflicto nuevo aunque ya hubiera otro', async () => {
+    const initial = readRules117(SEED_SETTINGS, 1);
+    const fresh2 = readRules117({ ...SEED_SETTINGS, depositPercent: 70 }, 2);
+    const fresh3 = readRules117({ ...SEED_SETTINGS, depositPercent: 70, leadTimeHours: 120 }, 3);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: initial, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-advance')!)!.onChange({ target: { value: '60' } }); });
+    await act(async () => { propsOf(byTestId(container, 'rules-days')!)!.onChange({ target: { value: '4' } }); });
+    focused = null;
+    await rerender(createElement(Rules117, { valores: fresh2, onSave }));
+    expect(focused).toBe(byTestId(container, 'rules-conflict-advance'));
+
+    focused = null;
+    fakeDoc.activeElement = null;
+    await rerender(createElement(Rules117, { valores: fresh3, onSave }));
+    expect(byTestId(container, 'rules-conflict-days')).toBeTruthy();
+    expect(focused).toBe(byTestId(container, 'rules-conflict-advance'));
+  });
+
+  it('quitar turno o zona enfoca el encabezado de la sección si no quedan conflictos y ofrece Deshacer', async () => {
+    const initial = readRules117({
+      ...SEED_SETTINGS,
+      zones: JSON.stringify([{ id: 'z1', name: 'Centro', suggestedCents: 9000 }]),
+    }, 1);
+    const container = await mount(createElement(Rules117, {
+      valores: initial,
+      onSave: vi.fn(() => undefined),
+    }));
+    expect(propsOf(byTestId(container, 'rules-discard'))?.disabled).toBe(true);
+    expect(propsOf(byTestId(container, 'rules-turn-remove0'))?.['aria-label']).toBe('Quitar turno Turno 1');
+    expect(propsOf(byTestId(container, 'rules-zone-remove0'))?.['aria-label']).toBe('Quitar zona Centro');
+
+    await click(container, 'rules-turn-remove0');
+    expect(focused).toBe(byId(container, 'rules-turns-title'));
+    expect(byTestId(container, 'rules-turn-undo')).toBeTruthy();
+    expect(propsOf(byTestId(container, 'rules-turn0'))?.value).toBe('Turno 1 (lunes)');
+    await click(container, 'rules-turn-undo');
+    expect(propsOf(byTestId(container, 'rules-turn0'))?.value).toBe('Turno 1');
+
+    await click(container, 'rules-zone-remove0');
+    expect(focused).toBe(byId(container, 'rules-zones-title'));
+    expect(byTestId(container, 'rules-zone-undo')).toBeTruthy();
+    await click(container, 'rules-zone-undo');
+    expect(propsOf(byTestId(container, 'rules-zone0'))?.value).toBe('Centro');
+  });
+
+  it('marca aria-invalid solo en la fila con el error y describe el grupo cuando el error es de la lista', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-turn1')!)!.onChange({ target: { value: 'Turno 1' } }); });
+    await click(container, 'rules-save');
+    expect(propsOf(byTestId(container, 'rules-turn0'))?.['aria-invalid']).toBeUndefined();
+    expect(propsOf(byTestId(container, 'rules-turn1'))?.['aria-invalid']).toBe(true);
+    expect(propsOf(byTestId(container, 'rules-turn1'))?.['aria-describedby']).toContain('rules-turn-error-1');
+    expect(textOf(byId(container, 'rules-turn-error-1'))).toBe('Ya existe un turno con ese nombre.');
+
+    await click(container, 'rules-turn-remove0');
+    await click(container, 'rules-turn-remove0');
+    await click(container, 'rules-turn-remove0');
+    await click(container, 'rules-save');
+    const turnsGroup = byTestId(container, 'rules-turns')!;
+    expect(propsOf(turnsGroup)?.['aria-describedby']).toBe('rules-turns-error');
+    expect(textOf(byId(container, 'rules-turns-error'))).toBe('Agrega al menos un turno.');
+  });
+
+  it('«Reglas guardadas» nunca se muestra junto a un conflicto', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const onSave = vi.fn(async () => ({ status: 'saved' as const }));
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-advance')!)!.onChange({ target: { value: '60' } }); });
+    await act(async () => {
+      propsOf(byTestId(container, 'rules-save')!)!.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('Reglas guardadas');
+    await rerender(createElement(Rules117, {
+      valores: values,
+      onSave,
+      conflicto: 'No se guardaron las reglas. Otra persona cambió estos datos.',
+    }));
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
+    expect(textOf(byTestId(container, 'rules-error'))).toContain('Otra persona cambió estos datos.');
+  });
+
+  it('al rebasar mientras la confirmación del plazo está abierta avisa y la cierra', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const fresh = readRules117({ ...SEED_SETTINGS, depositPercent: 70 }, 2);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-retain')!)!.onChange({ target: { value: '10' } }); });
+    await click(container, 'rules-save');
+    expect(byTestId(container, 'rules-confirm-retain')).toBeTruthy();
+    await rerender(createElement(Rules117, { valores: fresh, onSave }));
+    expect(byTestId(container, 'rules-confirm-retain')).toBeUndefined();
+    expect(textOf(byTestId(container, 'rules-error'))).toBe('Otra persona cambió el plazo; revísalo.');
+  });
+
+  it('las preguntas van junto a su fila, nombran la fila y bloquean Guardar con su causa', async () => {
+    const values = readRules117({
+      ...SEED_SETTINGS,
+      zones: JSON.stringify([{ id: 'z1', name: 'Centro', suggestedCents: 9000 }]),
+    }, 1);
+    const preguntas = [{
+      id: 7,
+      text: 'En el otro teléfono dejaron Centro en $90.',
+      theirs: 'Conservar la otra',
+      mine: 'Usar la mía',
+      row: { list: 'zones' as const, id: 'z1', kind: 'changed' as const },
+    }];
+    const container = await mount(createElement(Rules117, {
+      valores: values,
+      onSave: vi.fn(() => undefined),
+      preguntas,
+      onAnswer: vi.fn(),
+    }));
+    const question = byTestId(container, 'rules-question-7')!;
+    const zones = byTestId(container, 'rules-zones')!;
+    expect(question).toBeTruthy();
+    expect(nodesOf(zones)).toContain(question);
+    const all = nodesOf(container);
+    expect(all.indexOf(question)).toBeGreaterThan(all.indexOf(byTestId(container, 'rules-zone0')!));
+    expect(propsOf(byTestId(container, 'rules-answer-theirs-7'))?.['aria-label']).toBe('Conservar la otra: zona Centro');
+    expect(propsOf(byTestId(container, 'rules-answer-mine-7'))?.['aria-label']).toBe('Usar la mía: zona Centro');
+    expect(propsOf(byTestId(container, 'rules-save'))?.disabled).toBe(true);
+    expect(textOf(byId(container, 'rules-save-cause'))).toBe('Responde las preguntas antes de guardar.');
+    expect(liveRegions(container)).toHaveLength(1);
+  });
+
+  it('confirmar el plazo no deja el foco en Guardar deshabilitado y lo pasa al encabezado', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const onSave = vi.fn(() => new Promise<never>(() => {}));
+    const container = await mount(createElement(Rules117, { valores: values, onSave }));
+    await act(async () => {
+      propsOf(byTestId(container, 'rules-retain')!)!.onChange({ target: { value: '10' } });
+    });
+    const save = byTestId(container, 'rules-save')!;
+    await act(async () => {
+      save.focus?.();
+      propsOf(save)!.onClick();
+    });
+    expect(byTestId(container, 'rules-confirm-retain')).toBeTruthy();
+    await click(container, 'rules-confirm-retain');
+    expect(focused).toBe(byId(container, 'rulesDeliveryTitle'));
+    expect(focused).not.toBe(fakeDoc.body);
+  });
+
+  it('en solo lectura Guardar explica la causa y el foco no queda en body', async () => {
+    const values = readRules117(SEED_SETTINGS, 1);
+    const container = await mount(createElement(Rules117, {
+      valores: values,
+      onSave: vi.fn(() => undefined),
+      readOnly: true,
+    }));
+    expect(textOf(byId(container, 'rules-save-cause'))).toBe('Solo lectura: no puedes cambiar reglas.');
+    expect(propsOf(byTestId(container, 'rules-save'))?.disabled).toBe(true);
   });
 });

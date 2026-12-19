@@ -140,9 +140,12 @@ function Rules117Page({ api, port, ctx, session, canEdit, onBack }: {
     .map((question) => {
       const conflict = question.conflict;
       const words = questionText(conflict);
-      if (conflict.kind === 'full') return { id: question.id, ...words };
+      if (conflict.kind === 'full') {
+        const list: 'turns' | 'zones' | null = conflict.list === 'zones' ? 'zones' : conflict.list === 'shifts' ? 'turns' : null;
+        return { id: question.id, ...words, ...(list ? { row: { list, id: '', kind: 'changed' as const } } : {}) };
+      }
       const list: 'zones' | 'turns' = conflict.op.kind.startsWith('zone') ? 'zones' : 'turns';
-      return { id: question.id, ...words, row: { list, id: conflict.id, kind: conflict.kind } };
+      return { id: question.id, ...words, row: { list, id: conflict.id, kind: conflict.kind, label: conflict.label } };
     }), [api.deliveryQuestions, answeredQuestions]);
 
   async function handleSave(patch: Fields, baseRevision: number, form?: Rules117Form): Promise<RulesSaveResult117> {
@@ -166,7 +169,7 @@ function Rules117Page({ api, port, ctx, session, canEdit, onBack }: {
         }
       }, session.dataScope);
       if (result === null) {
-        throw new Error(failure || api.message.trim() || 'No se pudieron guardar las reglas. Inténtalo de nuevo.');
+        throw new Error(failure || 'No se pudieron guardar las reglas. Inténtalo de nuevo.');
       }
       if (result.status === 'conflict') {
         await refreshLoaded();
@@ -197,7 +200,7 @@ function Rules117Page({ api, port, ctx, session, canEdit, onBack }: {
           throw error;
         }
       }, session.dataScope);
-      if (result !== true) throw new Error(failure || api.message.trim() || 'No se pudo responder la pregunta.');
+      if (result !== true) throw new Error(failure || 'No se pudo responder la pregunta.');
       setAnsweredQuestions((previous) => previous.includes(id) ? previous : [...previous, id]);
       setConflicto(null);
       await refreshLoaded();

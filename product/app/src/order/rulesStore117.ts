@@ -15,6 +15,7 @@ import {
   formFromRules117,
   planRulesDelivery117,
   readRules117,
+  rebaseRulesFactorFields117,
   validateRules117,
   type Rules117DeliveryPlan,
   type Rules117Form,
@@ -105,13 +106,20 @@ function scalarConflict117(
   if (changed(['retentionRecipientDays'], 'retentionRecipientDays')) {
     messages.push(`El plazo de retiro cambió en otro teléfono a ${freshValues.retain} días; el tuyo es ${intendedValues.retain} días.`);
   }
-  if (changed(['factors', 'pricingMode'], 'factors')) {
-    messages.push('Los precios de referencia cambiaron en otro teléfono a otros valores.');
+  if (touched117(patch, 'factors', 'pricingMode')) {
+    const factorMerge = rebaseRulesFactorFields117(
+      formFromRules117(baseValues),
+      formFromRules117(intendedValues),
+      formFromRules117(freshValues),
+    );
+    if (factorMerge.conflict) {
+      messages.push('Los precios de referencia cambiaron en otro teléfono a otros valores.');
+    }
   }
   return messages.length > 0 ? messages.join(' ') : null;
 }
 
-function overlayScalarForm117(fresh: Rules117Form, intended: Rules117Form, patch: Fields): Rules117Form {
+function overlayScalarForm117(fresh: Rules117Form, intended: Rules117Form, patch: Fields, previous: Rules117Form): Rules117Form {
   const form: Rules117Form = {
     ...fresh,
     factors: fresh.factors.map((row) => ({ ...row })),
@@ -122,8 +130,9 @@ function overlayScalarForm117(fresh: Rules117Form, intended: Rules117Form, patch
   if (Object.hasOwn(patch, 'settleBeforeShipping')) form.settle = intended.settle;
   if (Object.hasOwn(patch, 'retentionRecipientDays')) form.retain = intended.retain;
   if (touched117(patch, 'factors', 'pricingMode')) {
-    form.autoNames = intended.autoNames;
-    form.factors = intended.factors.map((row) => ({ ...row }));
+    const factorMerge = rebaseRulesFactorFields117(previous, intended, fresh);
+    form.autoNames = factorMerge.autoNames;
+    form.factors = factorMerge.factors;
   }
   return form;
 }
@@ -150,7 +159,8 @@ export async function saveRules117(
   const context = { usedShiftIds: baseValues.usedShiftIds, newId: deps.newId, today };
   const validation = validateRules117(baseValues, form, context);
   if (!validation.valid) {
-    const first = validation.errors.general ?? Object.values(validation.errors).find((message) => Boolean(message));
+    const first = validation.errors.general
+      ?? Object.values(validation.errors).find((message): message is string => typeof message === 'string' && Boolean(message));
     throw new Error(first ?? 'Revisa las reglas.');
   }
   const baseFields = baseValues.base.fields;
@@ -180,7 +190,7 @@ export async function saveRules117(
         scalarOnBase,
       );
       if (conflict) return { status: 'conflict', message: conflict };
-      const mergedScalarForm = overlayScalarForm117(formFromRules117(freshValues), form, scalarOnBase);
+      const mergedScalarForm = overlayScalarForm117(formFromRules117(freshValues), form, scalarOnBase, formFromRules117(baseValues));
       scalarPatch = buildRulesScalarPatch117(freshValues, mergedScalarForm, { newId: deps.newId, today });
       expectedRevision = setting.revision;
     }
