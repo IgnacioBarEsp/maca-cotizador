@@ -18,12 +18,14 @@ F-23. Los datos de las pruebas son sintéticos. No se usan valores reales.
 
 - Marcar escribe solo paymentChecks117 en el pedido y deja intacto el pago.
 - Confirmar escribe result verificado, resolvedAt y resolvedBy sin tocar el pago y lo saca de la lista.
-- Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma transacción y conserva el original. El «Anular pago» directo exige un motivo sin preselección, deshabilita el botón con su causa y deja el mismo rastro. Anular y corregir fecha muestran «Pago anulado.» / «Fecha corregida.» con «Deshacer» durante 8 s antes de encolar; «Deshacer» no escribe y vencer, salir o desmontar encola una sola vez.
-- Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método, conserva la hora y usa una fecha pasada distinta; saldo y anticipo cuentan solo el reemplazo.
+- Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma transacción y conserva el original. El «Anular pago» directo exige un motivo sin preselección, deshabilita el botón con su causa y deja el mismo rastro. Anular directo un pago marcado usa el motivo elegido. Anular y corregir fecha muestran «Pago anulado.» / «Fecha corregida.» con «Deshacer» durante 8 s antes de encolar; «Deshacer» no escribe y vencer, salir de la ficha o de Pedidos, desmontar, `pagehide` o `visibilitychange` oculto encolan una sola vez. La espera vive fuera de React (`deferredPayment117`) y escribe con el guard de #574 de ese momento; si ya no está vivo no escribe y Pedidos lo avisa la próxima vez a la misma cuenta y taller.
+- La reversa y el reemplazo llevan el motivo y el resultado (`reviewIssue117`, `reviewResult117`). Si en el mismo lote el pago entra y el rastro del pedido pierde un conflicto, el pago sigue anulado con su motivo, el detalle lo dice («Pago anulado · Motivo: …») y no vuelve a «Pagos por revisar»; el aviso dice que la revisión quedó guardada en el pago.
+- Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método, `createdAt` real (ahora) y el día corregido en `effectiveDate`, una fecha pasada distinta; saldo y anticipo cuentan solo el reemplazo. El Worker rechaza un `createdAt` del reemplazo anterior al del original más allá de 6 h (`bad_fields:createdAt:pasado`). Corregir un pago sin marca deja el mismo rastro («Fecha incorrecta», corregido).
 - Una segunda corrección, corregir un pago reversado o cambiar importe, método o fecha se rechaza sin efectos.
 - Una revisión vieja, un pago de otro pedido o taller, campos de dinero o más de 8 KiB se rechazan sin modificar el estado.
 - Una app con protocolo 3 recibe 426 protocol_unsupported con minProtocolVersion 4 y muestra el aviso de actualizar la app.
-- El rastro de auditoría es solo de agregar: conserva issue, by y at en entradas resueltas, no permite quitarlas con `{}` ni `null`, y solo una re-marca con by === uid puede reabrirlas sin dejar resolvedAt ni resolvedBy.
+- El rastro de auditoría es solo de agregar: conserva issue, by y at en entradas resueltas, no permite quitarlas ni quitar una marca abierta con `{}`, `null` ni omitiéndola, y solo una re-marca con by === uid puede reabrirlas sin dejar resolvedAt ni resolvedBy.
+- «Recibió» nombra a quien anotó el pago, no a quien revisa. El error de fecha queda ligado al campo con `aria-invalid` y `aria-describedby`. La hoja usa el margen interior de 18 px de la hoja de v1.17 (`.shelfSheet > form.stack`); se quitó el 14 px del teléfono, que v1.17 no tenía.
 - En la agenda, una edición propia rechazada de estado, entrega o nota muestra «No se guardó tu cambio en estado. Otra persona cambió este pedido.», «No se guardó tu cambio en entrega. Otra persona cambió este pedido.» o «No se guardó tu cambio en nota. Otra persona cambió este pedido.»; un conflicto de quote también muestra aviso. «Entendido» descarta solo el conflicto mostrado y recarga.
 
 e2e: `product/app/scripts/test-workshop-quote-117.mjs` con datos ficticios sobre el paquete de laboratorio 550-web-1, con main (#547) ya fusionado.
@@ -38,11 +40,12 @@ e2e: `product/app/scripts/test-workshop-quote-117.mjs` con datos ficticios sobre
 
 Tipos correctos en shared, app y server con `npx tsc --noEmit`.
 
-- Shared: 43 archivos y 575 pruebas en verde con `npx vitest run --root product/shared`.
-- App: 189 archivos y 2419 pruebas en verde con `npx vitest run --root product/app`.
-- Server: 5 archivos y 75 pruebas en verde con `npx vitest run test/payment-review.test.ts test/orders.test.ts test/delivery.test.ts test/pricing.test.ts test/sync.test.ts`.
+- Shared: 45 archivos y 613 pruebas en verde con `npx vitest run`.
+- App: 215 archivos y 2615 pruebas en verde con `npx vitest run`; 4 de 4 en `node --test scripts/fixture-patches.test.mjs`.
+- Server: 36 archivos y 381 pruebas en verde con `npx vitest run` completo. WARN clasificado: workerd imprime una línea «code had hung» sin ninguna prueba fallida, la misma de [E-054](E-054-security-hardening.md).
+- Re-revisión 05fb420d..20b9d89e (3 Major, 10 Minor): pruebas nuevas en `product/server/test/payment-review.test.ts` (lote con conflicto en el pedido, `createdAt` del reemplazo, marca abierta), `product/app/src/order/deferredPayment117.test.ts` (vencer, `pagehide`, `visibilitychange`, «Deshacer», avisos por cuenta), `useOrders117.test.ts`, `orders117.payment.test.ts` (salir de Pedidos), `orderDetail117.mounted.test.ts`, `paymentIssue117.mounted.test.ts`, `paymentReview117.test.ts`, `agenda117.test.ts` y `product/shared/test/payment-review.test.ts`. El e2e elige el motivo de anulación (`order-void-reason`); la tabla de navegadores es de la corrida anterior.
 
-Revisión adversarial: 0 Blocker y 0 Major pendientes. Se corrigieron los dos Minor de la séptima vuelta: el rastro de auditoría en `paymentChecks117` y el aviso de «Entendido» para ediciones propias rechazadas y conflictos de quote.
+Revisión adversarial: 0 Blocker y 0 Major pendientes. Se corrigieron los dos Minor de la séptima vuelta: el rastro de auditoría en `paymentChecks117` y el aviso de «Entendido» para ediciones propias rechazadas y conflictos de quote. La re-revisión de 05fb420d..20b9d89e dio 0 Blocker, 3 Major y 10 Minor; todos se corrigieron en este commit y falta la vuelta de revisión que lo confirme.
 
 ## Recuperación
 

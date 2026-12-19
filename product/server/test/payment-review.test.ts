@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { orderBalance } from '../../shared/src/domain/order';
+import { paymentResolution117, readPaymentChecks117, type ClosingPayment117 } from '../../shared/src/domain/payment-review';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
@@ -216,6 +217,7 @@ describe('payment review on the Worker (#550)', () => {
       .toMatchObject({ status: 'applied' });
     expect(await attempt({
       [pid]: voided,
+      [replacementId]: { issue: 'fecha_incorrecta', by: user.link.uid, at },
       [pid2]: { issue: 'rechazado', by: user.link.uid, at, result: 'corregido', resolvedAt: at, resolvedBy: user.link.uid },
     })).toMatchObject({ status: 'applied' });
   });
@@ -237,6 +239,94 @@ describe('payment review on the Worker (#550)', () => {
     }
     expect(await checksField(oid)).toEqual({ [pid]: resolved });
     expect(await revision()).toBe(2);
+  });
+
+  it('Minor: rejects erasing an open mark with an empty object, null or by leaving it out', async () => {
+    const { user, oid, pid } = await capturedPayment(500);
+    const at = '2026-11-29T05:00:00Z';
+    const revision = async () => Number((await serverRecord('order', oid))!.revision);
+    const open = { issue: 'duplicado', by: user.link.uid, at };
+    expect((await send(user, operation(user, 'order', oid, 'update', {
+      paymentChecks117: JSON.stringify({ [pid]: open }),
+    }, { baseRevision: 1 }))).results[0]).toMatchObject({ status: 'applied' });
+    const pid2 = id();
+    expect((await send(user, operation(user, 'payment', pid2, 'append', paymentFields(user, oid, 300)))).results[0]?.status).toBe('applied');
+
+    for (const body of ['{}', null, JSON.stringify({ [pid2]: { issue: 'rechazado', by: user.link.uid, at } })]) {
+      const result = (await send(user, operation(user, 'order', oid, 'update', {
+        paymentChecks117: body,
+      }, { baseRevision: await revision() }))).results[0];
+      expect(result).toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:abierta' });
+    }
+    expect(await checksField(oid)).toEqual({ [pid]: open });
+    expect(await revision()).toBe(2);
+  });
+
+  it('M3: a replacement is recorded now; a createdAt older than the payment it replaces (beyond the margin) is refused', async () => {
+    const { user, oid, pid } = await capturedPayment(500);
+    // The original was captured on 2026-11-13 at 18:00Z. Backdating the replacement to the corrected day is refused.
+    const forgedId = id();
+    expect((await send(user, operation(user, 'payment', forgedId, 'append', paymentFields(user, oid, 500, {
+      replaces: pid, effectiveDate: '2026-11-12', createdAt: '2026-11-12T18:00:00Z',
+    })))).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:pasado' });
+    expect(await serverRecord('payment', forgedId)).toBeNull();
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?').bind(pid).first<{ n: number }>()).toEqual({ n: 0 });
+
+    // Recorded now with the corrected day in effectiveDate: accepted, and the day is what balance and agenda read.
+    const replacementId = id();
+    expect((await send(user, operation(user, 'payment', replacementId, 'append', paymentFields(user, oid, 500, {
+      replaces: pid, effectiveDate: '2026-11-12', createdAt: '2026-11-29T05:30:00Z',
+      reviewIssue117: 'fecha_incorrecta', reviewResult117: 'corregido',
+    })))).results[0]).toMatchObject({ status: 'applied' });
+    expect(await fieldsOf('payment', replacementId)).toMatchObject({
+      createdAt: '2026-11-29T05:30:00Z', effectiveDate: '2026-11-12', replaces: pid,
+      reviewIssue117: 'fecha_incorrecta', reviewResult117: 'corregido',
+    });
+  });
+
+  it('M1: a batch whose order trace loses a conflict keeps the void with its reason, and it is not pending again', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const quote = id();
+    const accepted = await acceptedQuote(a, quote, 1000);
+    expect(await a.engine.sync()).toMatchObject({ state: 'synced' });
+    const oid = id();
+    expect((await send(a, operation(a, 'order', oid, 'create', orderFields(a, quote, accepted, { folio: `${a.link.deviceCode}-0001` })))).results[0]?.status).toBe('applied');
+    const pid = id();
+    expect((await send(a, operation(a, 'payment', pid, 'append', paymentFields(a, oid, 500)))).results[0]?.status).toBe('applied');
+    expect(await a.engine.sync()).toMatchObject({ state: 'synced' });
+
+    // Another account marks the payment first: the order moves to revision 2 while phone A still holds revision 1.
+    const at = '2026-11-29T05:00:00Z';
+    const mark = { issue: 'rechazado', by: b.link.uid, at };
+    expect((await send(b, operation(b, 'order', oid, 'update', {
+      paymentChecks117: JSON.stringify({ [pid]: mark }),
+    }, { baseRevision: 1 }))).results[0]).toMatchObject({ status: 'applied' });
+
+    // Phone A voids it directly with its own reason: reversal and order trace in one local transaction.
+    const reversalId = id();
+    const resolvedAt = '2026-11-29T05:10:00Z';
+    await a.engine.appendPaymentWithOrder117(reversalId, paymentFields(a, oid, -500, {
+      reverses: pid, effectiveDate: '2026-11-29', createdAt: resolvedAt, reviewIssue117: 'duplicado', reviewResult117: 'anulado',
+    }), oid, {
+      paymentChecks117: JSON.stringify({ [pid]: { issue: 'duplicado', by: a.link.uid, at: resolvedAt, result: 'anulado', resolvedAt, resolvedBy: a.link.uid } }),
+    });
+    expect(await a.engine.sync()).toMatchObject({ state: 'synced', conflicts: 1, pending: 0 });
+
+    // The reversal was applied with its reason; the order trace was refused and the server keeps B's open mark.
+    expect(await fieldsOf('payment', reversalId)).toMatchObject({ reverses: pid, reviewIssue117: 'duplicado', reviewResult117: 'anulado' });
+    expect(await checksField(oid)).toEqual({ [pid]: mark });
+    expect(await a.store.listConflicts()).toMatchObject([{ op: { entity: 'order', entityId: oid } }]);
+
+    // Phone A still reads the payment as voided with its reason, never as pending review.
+    const records = await a.store.listRecords();
+    const payments = records
+      .filter((record) => record.entity === 'payment' && !record.deleted && record.fields.orderId === oid)
+      .map((record) => ({ id: record.id, ...record.fields }) as unknown as ClosingPayment117 & { amountCents: number; reverses?: string | null });
+    const localOrder = records.find((record) => record.entity === 'order' && record.id === oid)!;
+    const review = paymentResolution117(readPaymentChecks117(localOrder.fields.paymentChecks117) ?? {}, pid, payments);
+    expect(review).toMatchObject({ issue: 'duplicado', result: 'anulado', resolvedBy: a.link.uid, resolvedAt });
+    expect(orderBalance(1000, payments)).toBe(1000n);
   });
 
   it('rejects correcting a reversed payment, a different amount, method or date, without side effects', async () => {
@@ -382,7 +472,7 @@ describe('payment review on the Worker (#550)', () => {
       paymentChecks117: JSON.stringify({ [replacementId]: mark }),
     }, { baseRevision: 1 }))).results[0]).toMatchObject({ status: 'applied' });
     expect((await send(user, operation(user, 'order', oid, 'update', {
-      paymentChecks117: JSON.stringify({ [pid]: mark }),
+      paymentChecks117: JSON.stringify({ [replacementId]: mark, [pid]: mark }),
     }, { baseRevision: 2 }))).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:pago' });
 
     const secondId = id();

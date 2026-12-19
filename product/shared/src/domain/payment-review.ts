@@ -1,5 +1,7 @@
 // Payment review rules shared by the web app and the Worker (#550). Payments stay append-only; the review metadata lives
 // in order.paymentChecks117. A payment may be flagged, confirmed, voided through a reversal, or replaced on a corrected date.
+// The reversal or the replacement also carries the reason and the result (reviewIssue117, reviewResult117), so a review
+// stays resolved even when the order trace of the same batch is lost to a conflict.
 
 import { localDate, SHOP_TIME_ZONE } from './quote';
 
@@ -167,22 +169,44 @@ export function normalizeCorrectedDate(value: string): string {
   return instant ? localDate(instant) : text.slice(0, 10);
 }
 
-function shopTimeOfDay(instant: Date): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: SHOP_TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-  }).format(instant);
+/** Results a reversal (anulado) or a replacement (corregido) carries on the new payment itself. */
+export const PAYMENT_CLOSE_RESULTS = ['anulado', 'corregido'] as const;
+export type PaymentCloseResult117 = (typeof PAYMENT_CLOSE_RESULTS)[number];
+
+/** What the resolution helper needs from a payment: the reversal or replacement that closed it, and its review. */
+export interface ClosingPayment117 {
+  id: string;
+  createdAt: string;
+  createdBy: string;
+  reverses?: string | null;
+  replaces?: string | null;
+  reviewIssue117?: unknown;
 }
 
-/** The capture instant of a corrected payment: keeps the chosen time or the original payment's time of day. */
-export function correctedPaymentCreatedAt(value: string, originalCreatedAt: string): string {
-  const text = value.trim();
-  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
-    const instant = shopDateTime(text);
-    if (instant) return instant.toISOString();
-  }
-  const original = new Date(originalCreatedAt);
-  const day = normalizeCorrectedDate(text);
-  if (!Number.isFinite(original.getTime()) || !validDay(day)) return originalCreatedAt;
-  const combined = shopDateTime(`${day}T${shopTimeOfDay(original)}`);
-  return combined ? combined.toISOString() : originalCreatedAt;
+/**
+ * The review of a payment as the florist reads it: the order trace, completed by the reversal or replacement that closed
+ * the payment. When the order trace was lost to a conflict (or never written), the closing payment still says «anulado»
+ * or «corregido» with its own reason, author and instant; an open mark on a closed payment reads as resolved.
+ */
+export function paymentResolution117(
+  checks: PaymentChecks117,
+  paymentId: string,
+  payments: readonly ClosingPayment117[],
+): PaymentCheck117 | null {
+  const check = checks[paymentId] ?? null;
+  const closer = payments.find((entry) => entry.reverses === paymentId) ?? payments.find((entry) => entry.replaces === paymentId);
+  if (!closer) return check;
+  const result: PaymentCloseResult117 = closer.reverses === paymentId ? 'anulado' : 'corregido';
+  const own = paymentIssueKey(closer.reviewIssue117);
+  if (check && check.result === result) return own && own !== check.issue ? { ...check, issue: own } : check;
+  const issue = own ?? (check ? paymentIssueKey(check.issue) : null);
+  if (!issue) return check;
+  return {
+    issue,
+    by: check?.by ?? closer.createdBy,
+    at: check?.at ?? closer.createdAt,
+    result,
+    resolvedAt: closer.createdAt,
+    resolvedBy: closer.createdBy,
+  };
 }

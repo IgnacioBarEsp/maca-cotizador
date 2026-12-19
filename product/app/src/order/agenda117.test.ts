@@ -5,6 +5,7 @@ import {
   PAYMENT_REPLACED_CONFLICT_117,
   PAYMENT_REVERSED_CONFLICT_117,
   PAYMENT_REVIEW_CONFLICT_117,
+  PAYMENT_REVIEW_KEPT_CONFLICT_117,
   paymentConflictNotice117,
   readAgenda117,
 } from './agenda117';
@@ -148,6 +149,17 @@ describe('paymentConflictNotice117', () => {
     expect(paymentConflictNotice117([orderConflict], [base])).toEqual({ notice: PAYMENT_REVIEW_CONFLICT_117, conflictOpId: 'c6' });
   });
 
+  it('M1: si la reversa ya lleva motivo y resultado, el aviso dice que la revisión quedó guardada en el pago', () => {
+    const at = '2026-01-30T10:00:00.000Z';
+    const trace = JSON.stringify({ p1: { issue: 'duplicado', by: 'u1', at, result: 'anulado', resolvedAt: at, resolvedBy: 'u1' } });
+    const orderConflict = { opId: 'c8', op: { entity: 'order', kind: 'update', entityId: 'o1', fields: { paymentChecks117: trace } } };
+    const reversal = { ...base, id: 'r1', amountCents: -base.amountCents, reverses: 'p1', reviewIssue117: 'duplicado' as const, reviewResult117: 'anulado' as const };
+    expect(paymentConflictNotice117([orderConflict], [base, reversal])).toEqual({ notice: PAYMENT_REVIEW_KEPT_CONFLICT_117, conflictOpId: 'c8' });
+    // A legacy reversal without its reason keeps the plain notice: the reason really was not saved.
+    const legacy = { ...reversal, reviewIssue117: undefined, reviewResult117: undefined };
+    expect(paymentConflictNotice117([orderConflict], [base, legacy])).toEqual({ notice: PAYMENT_REVIEW_CONFLICT_117, conflictOpId: 'c8' });
+  });
+
   it('Minor 2: nombra el campo de la edición propia rechazada (estado, entrega o nota)', () => {
     const orderConflict = (opId: string, fields: Record<string, unknown>) => ({
       opId, op: { entity: 'order', kind: 'update', entityId: 'o1', fields },
@@ -179,6 +191,19 @@ describe('paymentConflictNotice117', () => {
 });
 
 describe('readAgenda117', () => {
+  it('Minor (#574): returns [] when the catalog of the screen is no longer the current one (port.current)', async () => {
+    const listRecords = vi.fn(async () => [order()]);
+    const props = makeProps({
+      current: () => true,
+      port: {
+        current: () => false,
+        deps: { store: { listRecords, listFailed: vi.fn(async () => []), listConflicts: vi.fn(async () => []) } },
+      } as unknown as OrdersProps117['port'],
+    });
+    await expect(readAgenda117(props)).resolves.toEqual([]);
+    expect(listRecords).not.toHaveBeenCalled();
+  });
+
   it('returns [] when stale before listRecords', async () => {
     const listRecords = vi.fn(async () => [order()]);
     const listFailed = vi.fn(async () => []);

@@ -4,6 +4,7 @@ import { readAgenda117 } from "../order/agenda117";
 import { applyOrder117 } from "../order/actions117";
 import { money117 } from "../quote/publicCard117";
 import { NO_PEDIDOS_PERMISSION117 } from "../shell/writeLive117";
+import { reportDeferredFailure117, subscribeDeferredFailures117 } from "../order/deferredPayment117";
 
 type Snap117 = { rows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
 type Hook117 = {
@@ -20,8 +21,24 @@ type Hook117 = {
   dismissNotice: (opId?: string) => Promise<boolean>;
   run: (action: OrderAction117) => Promise<boolean>;
   runOn: (orderId: string, action: OrderAction117) => Promise<boolean>;
+  /** A deferred void or date correction (#550): runs even after this hook unmounted. */
+  writeDeferred: (orderId: string, action: OrderAction117, leaving: boolean) => Promise<boolean>;
+  /** A deferred payment write that was not saved, until «Entendido». */
+  lost: string;
+  dismissLost: () => void;
 };
 const EMPTY117: AgendaItem117[] = [];
+
+/** «No se anuló el pago de $400.00: …» — what was not saved and why, in her words. */
+const deferredFailure117 = (action: OrderAction117, item: AgendaItem117 | null, reason: string): string => {
+  const payment = item && "paymentId" in action ? item.payments.find((entry) => entry.id === action.paymentId) ?? null : null;
+  const what = payment ? ` de ${money117(payment.amountCents)}` : "";
+  const head = action.kind === "correctDate" ? `No se corrigió la fecha del pago${what}` : `No se anuló el pago${what}`;
+  return `${head}. ${reason}`;
+};
+
+/** Account and workshop a deferred failure belongs to: another account never reads it. */
+const scope117 = (p: OrdersProps117): string => `${p.port.deps.author}\u0002${p.ctx.data?.workshop ?? ""}`;
 
 const notice117 = (action: OrderAction117 | null, orderId: string, selected: AgendaItem117 | null, rows: AgendaItem117[]): string => {
   if (!action || (action.kind !== "pay" && action.kind !== "reverse")) return "";
@@ -52,11 +69,19 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   const [conflictId, setConflictId] = useState("");
   const conflictRef = useRef("");
   const failureRef = useRef("");
+  const [lost, setLost] = useState("");
+  // The last rows read, kept while a reload empties the screen: a deferred write still finds the order it was shown.
+  const knownRef = useRef<Map<string, AgendaItem117>>(new Map());
   const isCurrent = props.current();
   const snapshotSeenRef = useRef(props.snapshot);
 
   const put = (next: Snap117): void => {
     snapRef.current = next;
+    if (next.ready) {
+      const known = new Map(next.rows.map((row) => [row.order.id, row] as const));
+      if (next.selected) known.set(next.selected.order.id, next.selected);
+      knownRef.current = known;
+    }
     if (aliveRef.current) setSnap(next);
   };
   const showNotice = (text: string, conflict = ""): void => {
@@ -125,6 +150,12 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       reqRef.current++;
     };
   }, []);
+
+  // What a deferred payment write could not save while this screen was closed, and what fails while it is open.
+  const lostScope = scope117(props);
+  useEffect(() => subscribeDeferredFailures117(lostScope, (message) => {
+    if (aliveRef.current) setLost(message);
+  }), [lostScope]);
 
   useEffect(() => {
     const p = liveRef.current;
@@ -308,6 +339,46 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     return executeAction(shown, action, keepId, cur.selected?.order.id === orderId);
   };
 
+  /**
+   * Runs a void or a date correction whose 8 s of «Deshacer» ended (#550). With this hook mounted and idle it goes through
+   * the normal action (busy state, reload, notice). Otherwise — the screen left, the page is hidden or the agenda is
+   * reloading — it writes straight with the props of the last render: `mutate` re-checks the write guard of #574 now, so a
+   * changed session, a lock or a lost permission writes nothing. What is not saved is reported for the next screen.
+   */
+  const writeDeferred = async (orderId: string, action: OrderAction117, leaving: boolean): Promise<boolean> => {
+    const p = liveRef.current;
+    const cur = snapRef.current;
+    const onScreen = cur.ready ? (cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null) : null;
+    const shown = onScreen ?? knownRef.current.get(orderId) ?? null;
+    if (!shown) {
+      const message = deferredFailure117(action, null, "Este pedido ya no está disponible.");
+      failureRef.current = message;
+      reportDeferredFailure117(message, scope117(p));
+      return false;
+    }
+    if (!leaving && onScreen && aliveRef.current && writeRef.current === 0 && busyRef.current === 0 && cur.scope === scopeRef.current && p.current()) {
+      return executeAction(onScreen, action, cur.selected?.order.id ?? orderId, cur.selected?.order.id === orderId);
+    }
+    try {
+      await applyOrder117(p, shown, action);
+      if (aliveRef.current) refresh();
+      return true;
+    } catch (cause) {
+      const allowed = p.canWrite ? p.canWrite("pedidos") : true;
+      const reason = !allowed
+        ? NO_PEDIDOS_PERMISSION117
+        : !p.current()
+          ? "La sesión cambió antes de guardarlo. Revisa el pedido y vuelve a intentarlo."
+          : cause instanceof Error && cause.message ? cause.message : "No se pudo completar la acción. Intenta de nuevo.";
+      const message = deferredFailure117(action, shown, reason);
+      failureRef.current = message;
+      reportDeferredFailure117(message, scope117(p));
+      return false;
+    }
+  };
+
+  const dismissLost = (): void => setLost("");
+
   const dismissNotice = async (opId?: string): Promise<boolean> => {
     const p = liveRef.current;
     const cur = snapRef.current;
@@ -387,5 +458,8 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     dismissNotice,
     run,
     runOn,
+    writeDeferred,
+    lost: isCurrent ? lost : "",
+    dismissLost,
   };
 }

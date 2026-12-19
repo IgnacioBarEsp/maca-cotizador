@@ -37,6 +37,7 @@ function makeH() {
     rows: [], selected: null, busy: false, error: '', notice: '', conflictId: '',
     open: vi.fn(), back: vi.fn(), refresh: vi.fn(), dismissNotice: vi.fn(async () => true),
     run: vi.fn(async () => true), runOn: vi.fn(async () => true), lastError: () => '',
+    writeDeferred: vi.fn(async () => true), lost: '', dismissLost: vi.fn(),
   } as unknown as ReturnType<typeof useOrders117>;
 }
 
@@ -80,12 +81,12 @@ describe('OrderDetail117 montado', () => {
     await click(byTestId(screen.container, 'order-void-confirm')!);
     expect(byTestId(screen.container, 'order-void-notice')?.textContent).toContain('Pago anulado.');
     expect(byTestId(screen.container, 'order-undo')).toBeTruthy();
-    expect(h.run).not.toHaveBeenCalled();
+    expect(h.writeDeferred).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(8000);
     await settle();
-    expect(h.run).toHaveBeenCalledTimes(1);
-    expect(h.run).toHaveBeenCalledWith({ kind: 'reverse', paymentId: 'p1', reason: 'rechazado' });
+    expect(h.writeDeferred).toHaveBeenCalledTimes(1);
+    expect(h.writeDeferred).toHaveBeenCalledWith('o1', { kind: 'reverse', paymentId: 'p1', reason: 'rechazado' }, false);
     expect(byTestId(screen.container, 'order-void-notice')).toBeNull();
   });
 
@@ -110,7 +111,7 @@ describe('OrderDetail117 montado', () => {
 
     await vi.advanceTimersByTimeAsync(20000);
     await settle();
-    expect(h.run).not.toHaveBeenCalled();
+    expect(h.writeDeferred).not.toHaveBeenCalled();
   });
 
   it('Major 5: al desmontar con el aviso abierto encola la anulación una sola vez', async () => {
@@ -120,12 +121,64 @@ describe('OrderDetail117 montado', () => {
     await click(byText(screen.container, 'Anular pago', 'button')!);
     await change(byTestId(screen.container, 'order-void-reason')!, 'rechazado');
     await click(byTestId(screen.container, 'order-void-confirm')!);
-    expect(h.run).not.toHaveBeenCalled();
+    expect(h.writeDeferred).not.toHaveBeenCalled();
 
     await screen.unmount();
     await settle();
-    expect(h.run).toHaveBeenCalledTimes(1);
-    expect(h.run).toHaveBeenCalledWith({ kind: 'reverse', paymentId: 'p1', reason: 'rechazado' });
+    // Leaving: the hook writes straight with the guard of the moment, without needing Pedidos mounted.
+    expect(h.writeDeferred).toHaveBeenCalledTimes(1);
+    expect(h.writeDeferred).toHaveBeenCalledWith('o1', { kind: 'reverse', paymentId: 'p1', reason: 'rechazado' }, true);
+  });
+
+  it('M2: al ocultar o cerrar la pestaña con el aviso abierto encola la anulación de inmediato', async () => {
+    const listeners: Record<string, Array<() => void>> = {};
+    const win = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const saved = { add: win.addEventListener, remove: win.removeEventListener };
+    win.addEventListener = (type: string, listener: () => void) => { (listeners[type] ??= []).push(listener); };
+    win.removeEventListener = (type: string, listener: () => void) => {
+      listeners[type] = (listeners[type] ?? []).filter((entry) => entry !== listener);
+    };
+    try {
+      const h = makeH();
+      await screen.mount(() => createElement(OrderDetail117, { props: makeProps(), h, item: makeItem() }));
+      await click(byText(screen.container, 'Anular pago', 'button')!);
+      await change(byTestId(screen.container, 'order-void-reason')!, 'duplicado');
+      await click(byTestId(screen.container, 'order-void-confirm')!);
+      expect(listeners.pagehide).toHaveLength(1);
+
+      for (const listener of [...listeners.pagehide!]) listener();
+      await settle();
+      expect(h.writeDeferred).toHaveBeenCalledTimes(1);
+      expect(h.writeDeferred).toHaveBeenCalledWith('o1', { kind: 'reverse', paymentId: 'p1', reason: 'duplicado' }, false);
+      expect(listeners.pagehide).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(20000);
+      await screen.unmount();
+      await settle();
+      expect(h.writeDeferred).toHaveBeenCalledTimes(1);
+    } finally {
+      win.addEventListener = saved.add;
+      win.removeEventListener = saved.remove;
+    }
+  });
+
+  it('M1: un pago anulado muestra su motivo aunque el rastro del pedido se haya perdido en un conflicto', async () => {
+    const h = makeH();
+    const item = makeItem({
+      // The order still holds the open mark of another account: its update won, ours lost the conflict.
+      paymentChecks117: JSON.stringify({ p1: { issue: 'rechazado', by: 'u2', at: '2026-12-10T18:00:00Z' } }),
+    });
+    const reversal: Payment = {
+      ...payment, id: 'r1', amountCents: -400, reverses: 'p1', createdAt: '2026-12-18T18:00:00Z',
+      reviewIssue117: 'duplicado', reviewResult117: 'anulado',
+    };
+    item.payments = [reversal, payment];
+    item.paid = 0;
+    item.balance = 1000;
+    await screen.mount(() => createElement(OrderDetail117, { props: makeProps(), h, item }));
+    expect(byTestId(screen.container, 'order-pay-outcome')?.textContent).toBe('Pago anulado · Motivo: Duplicado.');
+    // Neither «Resolver» nor «Revisar pago» is offered again for the voided payment.
+    expect(byTestId(screen.container, 'order-pay-review')).toBeNull();
   });
 
   it('Minor: tras resolver un pago el foco va al resumen del pedido, no a body', async () => {

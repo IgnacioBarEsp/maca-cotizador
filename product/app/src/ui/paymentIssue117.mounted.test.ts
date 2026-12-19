@@ -124,7 +124,7 @@ describe('PaymentIssue117 montado', () => {
     await vi.advanceTimersByTimeAsync(1);
     await settle();
     expect(onVoid).toHaveBeenCalledTimes(1);
-    expect(onVoid).toHaveBeenCalledWith(payment, payment);
+    expect(onVoid).toHaveBeenCalledWith(payment, payment, false);
     expect(close).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(20000);
@@ -155,7 +155,43 @@ describe('PaymentIssue117 montado', () => {
     expect(onCorrect).toHaveBeenCalledTimes(1);
     expect(onCorrect.mock.calls[0]![0]).toBe(payment);
     expect(onCorrect.mock.calls[0]![1]).toBe('2026-12-09T10:00');
-    expect(onCorrect.mock.calls[0]![2]).toMatchObject({ effectiveDate: '2026-12-09' });
+    // M3: only the day changes; the capture instant is not rewritten to the corrected date.
+    expect(onCorrect.mock.calls[0]![2]).toEqual({ ...payment, effectiveDate: '2026-12-09' });
+  });
+
+  it('Minor: el error de fecha queda ligado al campo con aria-invalid y aria-describedby', async () => {
+    await screen.mount(() => createElement(PaymentIssue117, issueProps({ fields: fieldsWith('fecha_incorrecta') })));
+    const field = () => byTestId(screen.container, 'issue-fix-at')!;
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+    expect(field().getAttribute('aria-describedby')).toBeNull();
+
+    await change(field(), '2026-12-25T10:00');
+    await click(byTestId(screen.container, 'issue-fix')!);
+    const error = byTestId(screen.container, 'issue-error')!;
+    expect(error.textContent).toBe('Elige una fecha distinta que ya haya pasado.');
+    expect(error.getAttribute('id')).toBe('issue-error');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(field().getAttribute('aria-describedby')).toBe('issue-error');
+
+    await change(field(), '2026-12-09T10:00');
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+    expect(field().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('Minor: «Recibió» nombra a quien anotó el pago, no a quien revisa ahora', async () => {
+    const other = { ...payment, createdBy: 'u2' };
+    await screen.mount(() => createElement(PaymentIssue117, issueProps({
+      payment: other, payments: [other], receiver: undefined, recorder: 'Ana Ficticia', author: 'Otra persona',
+    })));
+    expect(screen.container.textContent).toContain('Recibió Otra persona. Lo anotó Otra persona.');
+    expect(screen.container.textContent).not.toContain('Ana Ficticia');
+  });
+
+  it('M1: un pago ya anulado por una reversa no vuelve a ofrecerse como marcado', async () => {
+    const reversal: Payment = { ...payment, id: 'r1', amountCents: -400, reverses: 'p1', reviewIssue117: 'duplicado', reviewResult117: 'anulado' };
+    await screen.mount(() => createElement(PaymentIssue117, issueProps({ fields: fieldsWith('rechazado'), payments: [reversal, payment] })));
+    expect(byTestId(screen.container, 'issue-void')).toBeNull();
+    expect(propsOf(byTestId(screen.container, 'issue-ok')!)?.disabled).toBe(true);
   });
 
   it('Major 5: al desmontar con el aviso abierto encola la operación una sola vez', async () => {
@@ -170,5 +206,6 @@ describe('PaymentIssue117 montado', () => {
     await screen.unmount();
     await settle();
     expect(onVoid).toHaveBeenCalledTimes(1);
+    expect(onVoid).toHaveBeenCalledWith(payment, payment, true);
   });
 });

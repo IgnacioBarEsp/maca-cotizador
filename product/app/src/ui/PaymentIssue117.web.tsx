@@ -8,7 +8,7 @@ import {
   REVIEW_REASONS_117,
   type PaymentReviewReason117,
 } from '../order/paymentReview117';
-import { correctedPaymentCreatedAt, normalizeCorrectedDate, paymentIssueKey, readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
+import { normalizeCorrectedDate, paymentIssueKey, paymentResolution117, readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import { purchaseStyle117 } from './purchaseStyle117';
 import { PAYMENT_CORRECT_NOTICE, PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
@@ -282,7 +282,6 @@ export const reviewStyle550: string = `
   .review550 > .wrap,
   .review550 .wrap { padding:20px var(--book-gutter, 20px); }
   .review550 h1 { font-size:2rem; }
-  .review550 .issuePanel { padding:14px; }
 }
 `;
 
@@ -328,8 +327,9 @@ export interface PaymentIssue117Props {
   onAgenda?: () => void;
   onMark?: (payment: Payment, reason: PaymentReviewReason117, next: Payment) => unknown | Promise<unknown>;
   onIssue?: (payment: Payment, reason: PaymentReviewReason117, next: Payment) => unknown | Promise<unknown>;
-  onVoid?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
-  onCorrect?: (payment: Payment, date: string, next: Payment) => unknown | Promise<unknown>;
+  /** `leaving`: the sheet is gone when the 8 s of «Deshacer» end; the handler must not rely on a mounted screen. */
+  onVoid?: (payment: Payment, next: Payment, leaving?: boolean) => unknown | Promise<unknown>;
+  onCorrect?: (payment: Payment, date: string, next: Payment, leaving?: boolean) => unknown | Promise<unknown>;
   onConfirm?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onOk?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onSelectPayment?: (payment: Payment) => void;
@@ -357,7 +357,6 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     ?? (typeof order.fields?.clientName === 'string' ? order.fields.clientName : undefined)
     ?? 'Cliente';
   const folio = props.folio ?? order.folio ?? '—';
-  const receiver = props.receiver ?? props.receiverName ?? props.receivedBy ?? meta?.receivedBy ?? props.recorder ?? 'Tú';
   const namedAuthor = [props.authorName, props.author]
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .find((value) => value.length > 0);
@@ -366,10 +365,13 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     ? namedAuthor
     : (props.recorder && props.recorder.trim() && props.recorder.trim() !== 'Tú' && props.recorder.trim() !== payment.createdBy
       ? props.recorder.trim() : 'Otra persona');
+  // «Recibió» names who recorded the payment unless the caller knows who received it; never the person reviewing now.
+  const receiver = props.receiver ?? props.receiverName ?? props.receivedBy ?? author;
   const fromOrder = props.fromOrder === true || props.inOrder === true;
 
   const checks = readPaymentChecks117(order.fields?.paymentChecks117) ?? {};
-  const check = checks[payment.id] ?? null;
+  // A reversal or replacement closes the review even when the order trace lost a conflict (#550).
+  const check = paymentResolution117(checks, payment.id, payments);
   const key = check && check.result === undefined ? paymentIssueKey(check.issue) : null;
 
   const [reason, setReason] = useState<PaymentReviewReason117 | ''>('');
@@ -377,6 +379,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
   const [confirm, setConfirm] = useState<'void' | 'correct' | null>(null);
   const [result, setResult] = useState<{ kind: 'void' | 'correct'; text: string } | null>(null);
   const [error, setError] = useState('');
+  const [dateInvalid, setDateInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const undo = usePaymentUndo117();
   const aliveRef = useRef(true);
@@ -425,6 +428,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setResult(null);
     setConfirm(null);
     setError('');
+    setDateInvalid(false);
   }, [payment.id]);
 
   useEffect(() => {
@@ -497,23 +501,24 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     const problem = correctDateError117(fixAt, payment.effectiveDate, now);
     if (problem) {
       setError(problem);
+      setDateInvalid(true);
       return;
     }
     setError('');
+    setDateInvalid(false);
     setConfirm('correct');
   };
+
+  // The replacement is recorded now: only the day of the payment changes (effectiveDate), never its capture instant.
+  const corrected = (date: string): Payment => ({ ...payment, effectiveDate: normalizeCorrectedDate(date) });
 
   const commitDeferred = async (kind: 'void' | 'correct', date: string, leaving: boolean) => {
     if (leaving) {
       try {
-        if (kind === 'void') await props.onVoid?.(payment, { ...payment });
-        else if (props.onCorrect) {
-          const effectiveDate = normalizeCorrectedDate(date);
-          const createdAt = correctedPaymentCreatedAt(date, payment.createdAt);
-          await props.onCorrect(payment, date, { ...payment, effectiveDate, createdAt });
-        }
+        if (kind === 'void') await props.onVoid?.(payment, { ...payment }, true);
+        else await props.onCorrect?.(payment, date, corrected(date), true);
       } catch {
-        // Leaving the screen: the error belongs to the reloaded screen, not to a gone component.
+        // Leaving the screen: the caller reports what was not saved to the next Pedidos screen.
       }
       return;
     }
@@ -521,14 +526,8 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setError('');
     try {
       const outcome = kind === 'void'
-        ? (props.onVoid ? await props.onVoid(payment, { ...payment }) : undefined)
-        : (props.onCorrect
-            ? await props.onCorrect(payment, date, (() => {
-                const effectiveDate = normalizeCorrectedDate(date);
-                const createdAt = correctedPaymentCreatedAt(date, payment.createdAt);
-                return { ...payment, effectiveDate, createdAt };
-              })())
-            : undefined);
+        ? (props.onVoid ? await props.onVoid(payment, { ...payment }, false) : undefined)
+        : (props.onCorrect ? await props.onCorrect(payment, date, corrected(date), false) : undefined);
       if (outcome === false) throw new Error(props.lastError?.() || 'No se pudo completar la revisión.');
       setResult(null);
       setConfirm(null);
@@ -557,9 +556,11 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     if (problem) {
       setConfirm(null);
       setError(problem);
+      setDateInvalid(true);
       return;
     }
     setError('');
+    setDateInvalid(false);
     const chosen = fixAt;
     setConfirm(null);
     setResult({ kind: 'correct', text: PAYMENT_CORRECT_NOTICE });
@@ -669,9 +670,12 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
                     data-testid="issue-fix-at"
                     value={fixAt}
                     disabled={busy}
+                    aria-invalid={dateInvalid || undefined}
+                    aria-describedby={dateInvalid ? 'issue-error' : undefined}
                     onChange={(event) => {
                       setFixAt(event.currentTarget.value);
                       if (error) setError('');
+                      setDateInvalid(false);
                     }}
                   />
                 </label>
@@ -715,7 +719,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
           </>
         )}
 
-        <div role="alert" data-testid="issue-error" className="reviewError">{error}</div>
+        <div role="alert" id="issue-error" data-testid="issue-error" className="reviewError">{error}</div>
 
         {!result && !confirm ? (
           <>

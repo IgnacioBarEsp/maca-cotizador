@@ -7,6 +7,8 @@ import {
   correctDateError117,
   correctPaymentDate117,
   markPayment117,
+  paymentCheck117,
+  paymentOutcomeText117,
   reasonText117,
   recordVoidResult117,
   reviewList117,
@@ -319,5 +321,76 @@ describe('paymentReview117', () => {
     const beforeSecondVoid = (await deps.store.listPending()).length;
     await expect(recordVoidResult117(deps, o.id, first.id)).resolves.toBe(false);
     expect((await deps.store.listPending()).length).toBe(beforeSecondVoid);
+  });
+
+  it('M3: la corrección conserva createdAt real (ahora) y lleva la fecha corregida en effectiveDate', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const o = order();
+    const first = readPayments(await deps.store.listRecords())[0]!;
+    await markPayment117(deps, o, first, 'fecha_incorrecta');
+    await correctPaymentDate117(deps, o, first, '2026-12-09T10:00');
+    const replacement = readPayments(await deps.store.listRecords()).find((entry) => entry.replaces === 'pay-1')!;
+    expect(replacement).toMatchObject({
+      createdAt: nowIso, effectiveDate: '2026-12-09', amountCents: 400,
+      reviewIssue117: 'fecha_incorrecta', reviewResult117: 'corregido',
+    });
+    expect(paymentSummary(1000, readPayments(await deps.store.listRecords())).balance).toBe(600n);
+  });
+
+  it('Minor: corregir un pago sin marca deja el mismo rastro que con marca', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const o = order();
+    const first = readPayments(await deps.store.listRecords())[0]!;
+    const before = (await deps.store.listPending()).length;
+    await correctPaymentDate117(deps, o, first, '2026-12-09');
+    expect(await readChecks(deps)).toEqual({
+      'pay-1': { issue: 'fecha_incorrecta', by: 'u1', at: nowIso, result: 'corregido', resolvedAt: nowIso, resolvedBy: 'u1' },
+    });
+    const ops = (await deps.store.listPending()).slice(before).map(({ op }) => `${op.entity}:${op.kind}`);
+    expect(ops).toEqual(['payment:append', 'order:update']);
+  });
+
+  it('Minor: anular directo un pago marcado usa el motivo elegido, en el rastro y en la reversa', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const o = order();
+    const first = readPayments(await deps.store.listRecords())[0]!;
+    await markPayment117(deps, o, first, 'rechazado');
+    await voidPayment117(deps, o, first, 'duplicado');
+    expect(await readChecks(deps)).toMatchObject({ 'pay-1': { issue: 'duplicado', by: 'u1', result: 'anulado' } });
+    expect(readPayments(await deps.store.listRecords()).find((entry) => entry.reverses === 'pay-1'))
+      .toMatchObject({ reviewIssue117: 'duplicado', reviewResult117: 'anulado' });
+
+    // Ya confirmado, el rastro conserva su marca (el Worker lo exige) y el motivo elegido viaja en la reversa.
+    const deps2 = await fixture();
+    await savePayment(deps2, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const second = readPayments(await deps2.store.listRecords())[0]!;
+    await markPayment117(deps2, o, second, 'rechazado');
+    await confirmPayment117(deps2, o, second);
+    await voidPayment117(deps2, o, second, 'duplicado');
+    expect(await readChecks(deps2)).toMatchObject({ 'pay-1': { issue: 'rechazado', result: 'anulado' } });
+    const payments = readPayments(await deps2.store.listRecords());
+    const current = { ...o, fields: (await deps2.store.getRecord('order', 'order-1'))!.fields };
+    expect(paymentOutcomeText117(current, 'pay-1', payments)).toBe('Pago anulado · Motivo: Duplicado.');
+  });
+
+  it('M1: con el rastro del pedido perdido en un conflicto el pago sigue anulado con su motivo y no vuelve a la lista', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order-1', { amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10' }, 'pay-1');
+    const o = order();
+    const first = readPayments(await deps.store.listRecords())[0]!;
+    await voidPayment117(deps, o, first, 'duplicado');
+    const payments = readPayments(await deps.store.listRecords());
+    // The order the account kept: another person's open mark, without our resolution (our update lost the conflict).
+    const lost = order('order-1', 'confirmado', 1000, { 'pay-1': { issue: 'rechazado', by: 'u2', at: nowIso } });
+    expect(reviewList117([{ order: lost, payments }])).toEqual([]);
+    expect(paymentCheck117(lost, 'pay-1', payments)).toMatchObject({ issue: 'duplicado', result: 'anulado', resolvedBy: 'u1' });
+    expect(paymentOutcomeText117(lost, 'pay-1', payments)).toBe('Pago anulado · Motivo: Duplicado.');
+    // Without any trace on the order, the reversal alone still says so.
+    const bare = order('order-1', 'confirmado', 1000);
+    expect(paymentOutcomeText117(bare, 'pay-1', payments)).toBe('Pago anulado · Motivo: Duplicado.');
+    expect(paymentSummary(1000, payments).balance).toBe(1000n);
   });
 });

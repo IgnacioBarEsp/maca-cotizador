@@ -41,8 +41,8 @@ export interface PaymentReview117Props {
   onReview?: () => void;
   onMark?: (payment: Payment, reason: PaymentReviewReason117, next: Payment) => unknown | Promise<unknown>;
   onIssue?: (payment: Payment, reason: PaymentReviewReason117, next: Payment) => unknown | Promise<unknown>;
-  onVoid?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
-  onCorrect?: (payment: Payment, date: string, next: Payment) => unknown | Promise<unknown>;
+  onVoid?: (payment: Payment, next: Payment, leaving?: boolean) => unknown | Promise<unknown>;
+  onCorrect?: (payment: Payment, date: string, next: Payment, leaving?: boolean) => unknown | Promise<unknown>;
   onConfirm?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onOk?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
 }
@@ -169,7 +169,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
                   >
                     <span className="reviewWallet"><WalletIcon /></span>
                     <span className="reviewRowText">
-                      <strong>{reasonText117(paymentCheck117(order, payment.id)?.issue)} · {formatMoney(payment.amountCents)}</strong>
+                      <strong>{reasonText117(paymentCheck117(order, payment.id, paymentsFor(order.id))?.issue)} · {formatMoney(payment.amountCents)}</strong>
                       <small>{buyer} · {order.folio} · {paymentDateText117(payment, now)}</small>
                     </span>
                   </button>
@@ -188,7 +188,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
           item={metaByOrder.get(selected.order.id) as ItemLike | undefined}
           buyer={buyerOf(selected.order.id, selected.order)}
           folio={selected.order.folio}
-          receiver={props.receiver ?? props.recorder}
+          receiver={props.receiver}
           author={authorFor(selected.payment)}
           now={now}
           close={() => setSelected(null)}

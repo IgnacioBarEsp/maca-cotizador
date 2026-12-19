@@ -1,5 +1,6 @@
 // Web v1.17 payment review (#550). Payments stay append-only; review metadata lives on the order in
 // paymentChecks117. Voiding reuses the existing reversal entry; a date correction is one new payment carrying replaces.
+// Both new payments also carry the reason and the result, so the review survives a conflict on the order trace.
 
 import { orderBalance, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
@@ -8,11 +9,11 @@ import {
   PAYMENT_ISSUE_LABELS,
   PAYMENT_ISSUES,
   correctPaymentDateError,
-  correctedPaymentCreatedAt,
   normalizeCorrectedDate,
   paymentChecks117Check,
   paymentIssueKey,
   paymentIssueLabel,
+  paymentResolution117,
   readPaymentChecks117,
   type PaymentCheck117,
   type PaymentChecks117,
@@ -65,27 +66,48 @@ export function paymentChecks117Of(order: Pick<OrderRecord, 'fields'> | null | u
   return readPaymentChecks117(order?.fields?.paymentChecks117) ?? {};
 }
 
+/**
+ * The review of one payment. With the order's payments it also reads the reversal or replacement that closed it, so a
+ * payment voided or corrected while the order trace was lost to a conflict still reads as resolved, with its reason.
+ */
 export function paymentCheck117(
   order: Pick<OrderRecord, 'fields'> | null | undefined,
   paymentId: string,
+  payments?: readonly Payment[],
 ): PaymentCheck117 | null {
-  return paymentChecks117Of(order)[paymentId] ?? null;
+  const checks = paymentChecks117Of(order);
+  return payments ? paymentResolution117(checks, paymentId, payments) : checks[paymentId] ?? null;
 }
 
 export function paymentReason117(
   order: Pick<OrderRecord, 'fields'> | null | undefined,
   paymentId: string,
+  payments?: readonly Payment[],
 ): PaymentIssue | null {
-  const check = paymentCheck117(order, paymentId);
+  const check = paymentCheck117(order, paymentId, payments);
   return check && check.result === undefined ? paymentIssueKey(check.issue) : null;
 }
 
 export function paymentReasonLabel117(
   order: Pick<OrderRecord, 'fields'> | null | undefined,
   paymentId: string,
+  payments?: readonly Payment[],
 ): string | null {
-  const key = paymentReason117(order, paymentId);
+  const key = paymentReason117(order, paymentId, payments);
   return key ? PAYMENT_ISSUE_LABELS[key] : null;
+}
+
+/** «Pago anulado · Duplicado.» / «Pago corregido · Fecha incorrecta.»: the outcome and its reason, when known. */
+export function paymentOutcomeText117(
+  order: Pick<OrderRecord, 'fields'> | null | undefined,
+  paymentId: string,
+  payments: readonly Payment[],
+): string | null {
+  const check = paymentCheck117(order, paymentId, payments);
+  if (!check || (check.result !== 'anulado' && check.result !== 'corregido')) return null;
+  const label = paymentIssueLabel(check.issue);
+  const outcome = check.result === 'anulado' ? 'Pago anulado' : 'Pago corregido con una fecha nueva';
+  return label ? `${outcome} · Motivo: ${label}.` : `${outcome}.`;
 }
 
 function isOrderRecord(value: unknown): value is OrderRecord {
@@ -150,8 +172,9 @@ export function reviewList117(
     for (const payment of payments) {
       if (!payment || typeof payment.id !== 'string') continue;
       if (payment.reverses || payment.amountCents <= 0) continue;
+      // A reversal or replacement closes the review even when the order trace still reads open (lost to a conflict).
       if (reversed.has(payment.id) || replaced.has(payment.id)) continue;
-      const check = checks[payment.id];
+      const check = paymentResolution117(checks, payment.id, payments);
       if (!check || paymentIssueKey(check.issue) === null) continue;
       if (check.result !== undefined) continue;
       result.push({ order, payment });
@@ -274,31 +297,40 @@ export async function recordVoidResult117(deps: CatalogDeps, orderId: string, pa
   return updateCheckResult(deps, orderId, paymentId, 'anulado');
 }
 
+/**
+ * The order trace of a void or a correction and the reason the closing payment carries. A reason chosen now wins over an
+ * open mark (the florist picked it in the confirmation); a resolved entry keeps its mark, as the Worker requires, and the
+ * chosen reason still travels on the reversal.
+ */
 async function resolvedCheckPatch(
   deps: CatalogDeps,
   orderId: string,
   paymentId: string,
   result: 'anulado' | 'corregido',
   reason?: unknown,
-): Promise<string> {
+): Promise<{ next: string; issue: PaymentIssue }> {
   const record = await deps.store.getRecord('order', orderId);
   if (!record || record.deleted) throw new Error('Este pedido ya no está disponible.');
   const current = readPaymentChecks117(record.fields.paymentChecks117) ?? {};
   const previous = current[paymentId];
+  const chosen = paymentIssueKey(reason);
   const now = deps.now();
   let entry: PaymentCheck117;
+  let issue: PaymentIssue;
   if (previous) {
-    entry = { ...previous, result, resolvedAt: now, resolvedBy: deps.author };
+    const open = previous.result === undefined;
+    entry = { ...previous, ...(open && chosen ? { issue: chosen } : {}), result, resolvedAt: now, resolvedBy: deps.author };
+    issue = chosen ?? previous.issue;
   } else {
-    const issue = paymentIssueKey(reason);
-    if (!issue) throw new Error(result === 'anulado' ? 'Elige el motivo de la anulación.' : 'Elige el motivo de la corrección.');
+    if (!chosen) throw new Error(result === 'anulado' ? 'Elige el motivo de la anulación.' : 'Elige el motivo de la corrección.');
+    issue = chosen;
     entry = {
       issue, by: deps.author, at: now, result, resolvedAt: now, resolvedBy: deps.author,
     };
   }
   const next = JSON.stringify({ ...current, [paymentId]: entry });
   if (paymentChecks117Check(next)) throw new Error('Revisa el pago antes de guardar.');
-  return next;
+  return { next, issue };
 }
 
 export async function voidPayment117(
@@ -316,8 +348,8 @@ export async function voidPayment117(
     amountCents: -payment.amountCents,
     method: payment.method,
     effectiveDate: localDate(new Date(now)),
-  }, payment.orderId, deps.author, now, payment.id);
-  await deps.engine.appendPaymentWithOrder117(reversalId, fields, order.id, { paymentChecks117: orderCheck }, async () => {
+  }, payment.orderId, deps.author, now, payment.id, null, { issue: orderCheck.issue, result: 'anulado' });
+  await deps.engine.appendPaymentWithOrder117(reversalId, fields, order.id, { paymentChecks117: orderCheck.next }, async () => {
     await originalPayment(deps, order, payment);
     if (beforeCommit) await beforeCommit();
   });
@@ -334,30 +366,21 @@ export async function correctPaymentDate117(
   const error = correctPaymentDateError(value, payment.effectiveDate, new Date(deps.now()));
   if (error) throw new Error(error);
   await originalPayment(deps, order, payment);
+  // The corrected day goes in effectiveDate (balance, agenda and reports read it); createdAt stays the real capture now.
   const effectiveDate = normalizeCorrectedDate(value);
-  const createdAt = correctedPaymentCreatedAt(value, payment.createdAt);
   const replacementId = deps.newId();
+  // A payment without a mark leaves the same trace as a marked one: «Fecha incorrecta», resolved as corregido.
+  const orderCheck = await resolvedCheckPatch(deps, order.id, payment.id, 'corregido', 'fecha_incorrecta');
   const fields = paymentFields({
     amountCents: payment.amountCents,
     method: payment.method,
     effectiveDate,
     note: payment.note ?? undefined,
-  }, payment.orderId, deps.author, createdAt, null, payment.id);
-  const record = await deps.store.getRecord('order', order.id);
-  if (!record || record.deleted) throw new Error('Este pedido ya no está disponible.');
-  const current = readPaymentChecks117(record.fields.paymentChecks117) ?? {};
-  if (current[payment.id]) {
-    const orderCheck = await resolvedCheckPatch(deps, order.id, payment.id, 'corregido');
-    await deps.engine.appendPaymentWithOrder117(replacementId, fields, order.id, { paymentChecks117: orderCheck }, async () => {
-      await originalPayment(deps, order, payment);
-      if (beforeCommit) await beforeCommit();
-    });
-  } else {
-    await deps.engine.appendPayment(replacementId, fields, async () => {
-      await originalPayment(deps, order, payment);
-      if (beforeCommit) await beforeCommit();
-    });
-  }
+  }, payment.orderId, deps.author, deps.now(), null, payment.id, { issue: orderCheck.issue, result: 'corregido' });
+  await deps.engine.appendPaymentWithOrder117(replacementId, fields, order.id, { paymentChecks117: orderCheck.next }, async () => {
+    await originalPayment(deps, order, payment);
+    if (beforeCommit) await beforeCommit();
+  });
   return true;
 }
 export const replacePaymentDate117 = correctPaymentDate117;

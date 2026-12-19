@@ -161,7 +161,7 @@ async function applyOperation(
   outcome: PushOutcome, seed?: SeedGuard,
 ): Promise<OpResult | null> {
   if (!budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
-  const problem = validate(env, op, device);
+  const problem = validate(op, device);
   if (!problem) {
     const digest = op.fields.seedDigest;
     const hasSeedDigest = Object.prototype.hasOwnProperty.call(op.fields, 'seedDigest');
@@ -618,6 +618,12 @@ async function planOperation(
         const original = await readRow(env, 'payment', replaces);
         if (!original || original.deleted_at) return invalid(op, 'unknown_payment', null);
         const originalFields = parseFields(original);
+        // #550: a replacement is recorded now; the corrected day travels in effectiveDate. Its createdAt may not claim it
+        // was captured before the payment it replaces (beyond the same clock margin), so it cannot backdate the audit.
+        const originalAt = Date.parse(String(originalFields.createdAt));
+        if (Number.isFinite(originalAt) && Date.parse(String(op.fields.createdAt)) < originalAt - FUTURE_DATE_MARGIN_MS) {
+          return invalid(op, 'bad_fields:createdAt:pasado', null);
+        }
         if (
           replaces === op.entityId
           || originalFields.orderId !== orderId
@@ -884,7 +890,7 @@ async function prepareOrder(
   };
 }
 
-function validate(env: Env, op: Operation, device: DeviceContext): string | null {
+function validate(op: Operation, device: DeviceContext): string | null {
   if (op.deviceId !== device.id) return 'device_mismatch';
   if (!ENTITIES.includes(op.entity)) return 'bad_entity';
   // P-21: a collaborator writes only what an administrator allowed her. The record stays as the server has it.
@@ -987,10 +993,16 @@ async function paymentChecksProblem(
 ): Promise<string | null> {
   const before = beforeRaw == null ? {} : readPaymentChecks117(beforeRaw) ?? {};
   const resolvedBefore = Object.entries(before).filter(([, check]) => check.result !== undefined).map(([id]) => id);
-  if (raw == null) return resolvedBefore.length > 0 ? 'bad_fields:paymentChecks117:resolved' : null;
+  const openBefore = Object.entries(before).filter(([, check]) => check.result === undefined).map(([id]) => id);
+  // The trace only grows: neither a resolved entry nor an open mark is erased with {} or null.
+  if (raw == null) {
+    if (resolvedBefore.length > 0) return 'bad_fields:paymentChecks117:resolved';
+    return openBefore.length > 0 ? 'bad_fields:paymentChecks117:abierta' : null;
+  }
   const checks = readPaymentChecks117(raw);
   if (!checks) return 'bad_fields:paymentChecks117:datos';
   if (resolvedBefore.some((id) => !Object.hasOwn(checks, id))) return 'bad_fields:paymentChecks117:resolved';
+  if (openBefore.some((id) => !Object.hasOwn(checks, id))) return 'bad_fields:paymentChecks117:abierta';
   const entries = Object.entries(checks);
   if (entries.length === 0) return null;
   for (const [id, check] of entries) {

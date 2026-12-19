@@ -366,3 +366,92 @@ describe('useOrders117: pago después de encolar', () => {
     expect(hook.selected?.order.id).toBe('o1');
   });
 });
+
+describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () => {
+  const paid = { id: 'pay-1', orderId: 'o1', amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10', createdAt: '2026-12-10T18:00:00Z', createdBy: 'u1', note: null, reverses: null, replaces: null } as const;
+  const shown = (): AgendaItem117 => row('o1', { payments: [{ ...paid }], paid: 400, balance: 600 });
+  const action: OrderAction117 = { kind: 'reverse', paymentId: 'pay-1', reason: 'duplicado' };
+
+  beforeEach(() => {
+    latest = null;
+    mocks.readAgenda.mockReset();
+    mocks.applyOrder.mockReset();
+  });
+
+  it('salir de Pedidos: con el hook desmontado la anulación se escribe igual, con el pedido que se mostraba', async () => {
+    mocks.readAgenda.mockImplementation(async () => [shown()]);
+    mocks.applyOrder.mockImplementation(async () => shown());
+    const live = makeProps();
+    await screen.mount(() => createElement(Harness, { props: live }));
+    await settle();
+    const hook = latest!;
+    await screen.unmount();
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await hook.writeDeferred('o1', action, true); });
+    expect(ok).toBe(true);
+    expect(mocks.applyOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.applyOrder).toHaveBeenCalledWith(live, expect.objectContaining({ order: expect.objectContaining({ id: 'o1' }) }), action);
+  });
+
+  it('vencer el plazo con Pedidos montado y libre pasa por la acción normal y recarga', async () => {
+    mocks.readAgenda.mockImplementation(async () => [shown()]);
+    mocks.applyOrder.mockImplementation(async () => shown());
+    await screen.mount(() => createElement(Harness, { props }));
+    await settle();
+    const reads = mocks.readAgenda.mock.calls.length;
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await latest!.writeDeferred('o1', action, false); });
+    await settle();
+    expect(ok).toBe(true);
+    expect(mocks.applyOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.readAgenda.mock.calls.length).toBeGreaterThan(reads);
+    expect(latest?.lost).toBe('');
+  });
+
+  it('con el guard ya no vivo no escribe y lo avisa la próxima vez, solo a la misma cuenta', async () => {
+    let alive = true;
+    const guarded = makeProps({ current: () => alive });
+    mocks.readAgenda.mockImplementation(async () => [shown()]);
+    // applyOrder117 → mutate devuelve null con el guard muerto: no se escribe nada.
+    mocks.applyOrder.mockImplementation(async () => { throw new Error('El pedido cambió. Vuelve a intentarlo.'); });
+    await screen.mount(() => createElement(Harness, { props: guarded }));
+    await settle();
+    const hook = latest!;
+    await screen.unmount();
+    alive = false;
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await hook.writeDeferred('o1', action, true); });
+    expect(ok).toBe(false);
+
+    // Otra cuenta abre Pedidos: no ve el aviso ajeno.
+    const other = makeProps({ port: { deps: { store: {}, engine: {}, author: 'u2' }, current: () => true } } as unknown as Partial<OrdersProps117>);
+    await screen.mount(() => createElement(Harness, { props: other }));
+    await settle();
+    expect(latest?.lost).toBe('');
+    await screen.unmount();
+
+    // La misma cuenta vuelve a Pedidos: ve qué no se guardó y lo descarta con «Entendido».
+    await screen.mount(() => createElement(Harness, { props }));
+    await settle();
+    expect(latest?.lost).toBe('No se anuló el pago de $4. La sesión cambió antes de guardarlo. Revisa el pedido y vuelve a intentarlo.');
+    await act(async () => { latest!.dismissLost(); });
+    expect(latest?.lost).toBe('');
+  });
+
+  it('un rechazo mientras Pedidos sigue abierto se muestra de inmediato', async () => {
+    mocks.readAgenda.mockImplementation(async () => [shown()]);
+    mocks.applyOrder.mockImplementation(async () => { throw new Error('Ya se anuló este pago.'); });
+    await screen.mount(() => createElement(Harness, { props }));
+    await settle();
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await latest!.writeDeferred('o1', { kind: 'correctDate', paymentId: 'pay-1', date: '2026-12-09' }, true); });
+    await settle();
+    expect(ok).toBe(false);
+    expect(latest?.lost).toBe('No se corrigió la fecha del pago de $4. Ya se anuló este pago.');
+    expect(latest?.lastError()).toBe('No se corrigió la fecha del pago de $4. Ya se anuló este pago.');
+  });
+});

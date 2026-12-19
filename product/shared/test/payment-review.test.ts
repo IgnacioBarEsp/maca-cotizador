@@ -3,10 +3,10 @@ import {
   PAYMENT_CORRECT_DATE_ERROR,
   PAYMENT_ISSUE_LABELS,
   correctPaymentDateError,
-  correctedPaymentCreatedAt,
   normalizeCorrectedDate,
   paymentIssueKey,
   paymentIssueLabel,
+  paymentResolution117,
   paymentReviewAllowed,
 } from '../src/domain/payment-review';
 import { validateRecord } from '../src/domain/dictionary';
@@ -40,10 +40,33 @@ describe('payment review domain', () => {
     expect(correctPaymentDateError('2026-12-18T10:00', '2026-12-10', now)).toBeNull();
   });
 
-  it('keeps the original time of day when correcting to another date and uses the chosen time when given', () => {
+  it('keeps only the corrected shop day: the replacement is recorded now and its day goes in effectiveDate', () => {
     expect(normalizeCorrectedDate('2026-12-09T10:00')).toBe('2026-12-09');
-    expect(correctedPaymentCreatedAt('2026-12-09', '2026-12-10T18:00:00Z')).toBe('2026-12-09T18:00:00.000Z');
-    expect(correctedPaymentCreatedAt('2026-12-09T10:00', '2026-12-10T18:00:00Z')).toBe('2026-12-09T16:00:00.000Z');
+    expect(normalizeCorrectedDate('2026-12-09')).toBe('2026-12-09');
+    // 23:30 in the shop on the 9th is already the 10th in UTC: the shop's day wins.
+    expect(normalizeCorrectedDate('2026-12-09T23:30')).toBe('2026-12-09');
+  });
+
+  it('M1: the reversal or replacement resolves the review even when the order trace was lost', () => {
+    const reversal = { id: 'rev', createdAt: '2026-12-18T19:00:00Z', createdBy: 'staff-b', reverses: 'pay-1', reviewIssue117: 'duplicado' };
+    const open = { 'pay-1': { issue: 'rechazado' as const, by: 'staff-a', at: '2026-12-18T18:00:00Z' } };
+    // The order still holds the open mark (its update lost a conflict): the reversal says anulado, with its own reason.
+    expect(paymentResolution117(open, 'pay-1', [reversal])).toEqual({
+      issue: 'duplicado', by: 'staff-a', at: '2026-12-18T18:00:00Z', result: 'anulado',
+      resolvedAt: '2026-12-18T19:00:00Z', resolvedBy: 'staff-b',
+    });
+    // No trace at all (a direct void whose order update was refused): the reversal alone keeps reason and author.
+    expect(paymentResolution117({}, 'pay-1', [reversal])).toEqual({
+      issue: 'duplicado', by: 'staff-b', at: '2026-12-18T19:00:00Z', result: 'anulado',
+      resolvedAt: '2026-12-18T19:00:00Z', resolvedBy: 'staff-b',
+    });
+    const replacement = { id: 'rep', createdAt: '2026-12-18T19:00:00Z', createdBy: 'staff-b', replaces: 'pay-1', reviewIssue117: 'fecha_incorrecta' };
+    expect(paymentResolution117({}, 'pay-1', [replacement])).toMatchObject({ issue: 'fecha_incorrecta', result: 'corregido' });
+    // A legacy reversal without a reason closes an open mark with the mark's reason; with no mark there is no review.
+    const legacy = { id: 'old', createdAt: '2026-12-18T19:00:00Z', createdBy: 'staff-b', reverses: 'pay-1' };
+    expect(paymentResolution117(open, 'pay-1', [legacy])).toMatchObject({ issue: 'rechazado', result: 'anulado' });
+    expect(paymentResolution117({}, 'pay-1', [legacy])).toBeNull();
+    expect(paymentResolution117(open, 'pay-1', [])).toEqual(open['pay-1']);
   });
 
   it('invalidates stale revisions and foreign workshops', () => {
@@ -63,6 +86,20 @@ describe('payment review domain', () => {
       .toBe('bad_fields:replaces:reversa');
     expect(validateRecord('payment', { ...payment, amountCents: -500, replaces: 'original' }))
       .toBe('bad_fields:replaces:reversa');
+  });
+
+  it('M1: a reversal or a replacement carries its review reason and result, both or neither, matching its kind', () => {
+    const reversal = { ...payment, amountCents: -500, reverses: 'original' };
+    const replacement = { ...payment, replaces: 'original' };
+    expect(validateRecord('payment', { ...reversal, reviewIssue117: 'duplicado', reviewResult117: 'anulado' })).toBeNull();
+    expect(validateRecord('payment', { ...replacement, reviewIssue117: 'fecha_incorrecta', reviewResult117: 'corregido' })).toBeNull();
+    expect(validateRecord('payment', { ...reversal, reviewIssue117: 'duplicado' })).toBe('bad_fields:reviewResult117:par');
+    expect(validateRecord('payment', { ...reversal, reviewResult117: 'anulado' })).toBe('bad_fields:reviewResult117:par');
+    expect(validateRecord('payment', { ...reversal, reviewIssue117: 'otro', reviewResult117: 'anulado' })).toBe('bad_fields:reviewIssue117:enumeración');
+    expect(validateRecord('payment', { ...reversal, reviewIssue117: 'duplicado', reviewResult117: 'verificado' })).toBe('bad_fields:reviewResult117:enumeración');
+    expect(validateRecord('payment', { ...reversal, reviewIssue117: 'duplicado', reviewResult117: 'corregido' })).toBe('bad_fields:reviewResult117:reemplazo');
+    expect(validateRecord('payment', { ...replacement, reviewIssue117: 'duplicado', reviewResult117: 'anulado' })).toBe('bad_fields:reviewResult117:reversa');
+    expect(validateRecord('payment', { ...payment, reviewIssue117: 'duplicado', reviewResult117: 'anulado' })).toBe('bad_fields:reviewResult117:reversa');
   });
 
   it('stores review checks on the order as optional JSON under 8 KiB with no money fields', () => {

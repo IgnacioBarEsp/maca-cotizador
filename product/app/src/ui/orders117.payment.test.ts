@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { Payment } from '../order/payments';
-import { byTestId, byText, click, settle, webScreen } from '../test/webDom';
+import { byTestId, byText, change, click, settle, webScreen } from '../test/webDom';
 
 const mocks = vi.hoisted(() => ({ readAgenda: vi.fn(), applyOrder: vi.fn() }));
 vi.mock('../order/agenda117', async (original) => ({ ...await original<object>(), readAgenda117: mocks.readAgenda }));
@@ -77,5 +77,42 @@ describe('Orders117 · Pagos por revisar', () => {
     await click(byTestId(screen.container, 'review-back')!);
     expect(byTestId(screen.container, 'review-page')).toBeNull();
     expect(byTestId(screen.container, 'order-detail')).toBeTruthy();
+  });
+
+  it('Minor: «Recibió» nombra a quien anotó el pago, no a la usuaria que revisa', async () => {
+    await screen.mount(() => createElement(Orders117, props()));
+    await settle(20);
+    await click(byTestId(screen.container, 'order-pay-review')!);
+    await click(byText(screen.container, 'Ver pagos por revisar', 'button')!);
+    await click(byTestId(screen.container, 'review-row')!);
+    const sheet = byTestId(screen.container, 'issue-sheet')!;
+    expect(sheet.textContent).toContain('Recibió Otra persona. Lo anotó Otra persona.');
+    expect(sheet.textContent).not.toContain('Recibió Ana Ficticia');
+  });
+
+  it('M2: salir de Pedidos con «Deshacer» abierto encola la anulación igual; si se rechaza, la próxima vez lo avisa', async () => {
+    mocks.applyOrder.mockRejectedValueOnce(new Error('Ya se anuló este pago.'));
+    const live = props();
+    await screen.mount(() => createElement(Orders117, live));
+    await settle(20);
+    await click(byText(screen.container, 'Anular pago', 'button')!);
+    const reason = byTestId(screen.container, 'order-void-reason')!;
+    await change(reason, 'duplicado');
+    await click(byTestId(screen.container, 'order-void-confirm')!);
+    expect(byTestId(screen.container, 'order-void-notice')?.textContent).toContain('Pago anulado.');
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+
+    // Leaving Pedidos unmounts the detail and the hook at once: the write still goes out with the guard of the moment.
+    await screen.unmount();
+    await settle(20);
+    expect(mocks.applyOrder).toHaveBeenCalledTimes(1);
+    expect((mocks.applyOrder.mock.calls[0]![0] as OrdersProps117).mutate).toBe(live.mutate);
+    expect(mocks.applyOrder.mock.calls[0]![2]).toEqual({ kind: 'reverse', paymentId: 'p1', reason: 'duplicado' });
+
+    await screen.mount(() => createElement(Orders117, props()));
+    await settle(20);
+    expect(byTestId(screen.container, 'orders-lost')?.textContent).toContain('No se anuló el pago de $4. Ya se anuló este pago.');
+    await click(byTestId(screen.container, 'orders-lost-dismiss')!);
+    expect(byTestId(screen.container, 'orders-lost')).toBeNull();
   });
 });

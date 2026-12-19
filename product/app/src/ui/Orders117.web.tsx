@@ -39,6 +39,17 @@ export function Orders117(props: OrdersProps117) {
           </div>
         ) : null}
 
+        {h.lost !== '' ? (
+          <div className="panel" data-testid="orders-lost">
+            <div className="msg warn" role="alert">{h.lost}</div>
+            <div className="row">
+              <button type="button" className="btn light" data-testid="orders-lost-dismiss" onClick={h.dismissLost}>
+                Entendido
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {h.notice !== '' ? (
           <div className="panel" role="status" aria-live="polite">
             <p>{h.notice}</p>
@@ -58,7 +69,6 @@ export function Orders117(props: OrdersProps117) {
             workshop={props.ctx.data.workshop}
             now={new Date(props.port.deps.now())}
             recorder={props.recorder}
-            receiver={props.recorder}
             author={props.recorder}
             authorId={props.port.deps.author}
             lastError={() => h.lastError()}
@@ -69,8 +79,8 @@ export function Orders117(props: OrdersProps117) {
             }}
             onMark={(payment, reason) => h.runOn(payment.orderId, { kind: 'flag', paymentId: payment.id, reason })}
             onIssue={(payment, reason) => h.runOn(payment.orderId, { kind: 'flag', paymentId: payment.id, reason })}
-            onVoid={(payment) => h.runOn(payment.orderId, { kind: 'reverse', paymentId: payment.id })}
-            onCorrect={(payment, date) => h.runOn(payment.orderId, { kind: 'correctDate', paymentId: payment.id, date })}
+            onVoid={(payment, _next, leaving) => h.writeDeferred(payment.orderId, { kind: 'reverse', paymentId: payment.id }, leaving === true)}
+            onCorrect={(payment, date, _next, leaving) => h.writeDeferred(payment.orderId, { kind: 'correctDate', paymentId: payment.id, date }, leaving === true)}
             onConfirm={(payment) => h.runOn(payment.orderId, { kind: 'confirm', paymentId: payment.id })}
             onOk={(payment) => h.runOn(payment.orderId, { kind: 'confirm', paymentId: payment.id })}
           />

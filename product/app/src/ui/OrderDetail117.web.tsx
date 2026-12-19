@@ -6,8 +6,7 @@ import { OrderPhoto117 } from './orderParts117.web';
 import { splitItems545 } from '../order/bundle117';
 import { Payment117 } from './Payment117.web';
 import { PaymentIssue117 } from './PaymentIssue117.web';
-import { paymentReasonLabel117, REVIEW_REASONS_117, type PaymentReviewReason117 } from '../order/paymentReview117';
-import { applyOrder117 } from '../order/actions117';
+import { paymentOutcomeText117, paymentReasonLabel117, REVIEW_REASONS_117, type PaymentReviewReason117 } from '../order/paymentReview117';
 import { Receipt117 } from './Receipt117.web';
 import { PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 import type { useOrders117 } from './useOrders117';
@@ -107,22 +106,9 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
     setVoidReason('');
     setUndoNotice(PAYMENT_VOID_NOTICE);
     directUndo.schedule(async (leaving) => {
-      const action = { kind: 'reverse' as const, paymentId: id, reason };
+      // The write does not depend on this screen or on Pedidos staying mounted; a refusal is reported by the hook.
       try {
-        if (leaving) {
-          let queued = false;
-          try { queued = await h.run(action); } catch { queued = false; }
-          if (!queued) {
-            // The screen is already leaving and the hook no longer holds this order: write it directly,
-            // then refresh the agenda if it is still mounted.
-            await applyOrder117(props, item, action);
-            h.refresh();
-          }
-        } else {
-          await h.run(action);
-        }
-      } catch {
-        // Leaving the screen: the result belongs to the reloaded screen.
+        await h.writeDeferred(order.id, { kind: 'reverse', paymentId: id, reason }, leaving);
       } finally {
         if (!leaving) setUndoNotice(null);
       }
@@ -151,7 +137,8 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
     const inactive = reversed || replaced;
     const canReverse = canOrders && p.amountCents > 0 && !reversal && !inactive && !disabled;
     const canReview = canOrders && p.amountCents > 0 && !reversal && !inactive && !cancel;
-    const issueLabel = paymentReasonLabel117(order, p.id);
+    const issueLabel = paymentReasonLabel117(order, p.id, payments);
+    const outcome = inactive ? paymentOutcomeText117(order, p.id, payments) : null;
     const method = methodName(p.method);
     const by = actor(p.createdBy, props.port.deps.author);
     return (
@@ -160,7 +147,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
         <p>Método: {method} · Fecha: {fdate(p.effectiveDate) || fwhen(p.createdAt)}</p>
         <small>{by ? `Lo anotó ${by} · ` : ''}{fwhen(p.createdAt)}</small>
         {p.note ? <p>{p.note}</p> : null}
-        {reversal ? <p>Anulación registrada.</p> : replaced ? <p>Pago corregido con una fecha nueva.</p> : reversed ? <p>Pago anulado.</p> : null}
+        {reversal ? <p>Anulación registrada.</p> : outcome ? <p data-testid="order-pay-outcome">{outcome}</p> : replaced ? <p>Pago corregido con una fecha nueva.</p> : reversed ? <p>Pago anulado.</p> : null}
         {canReverse ? <button type="button" className="link" disabled={disabled} onClick={(e) => { triggerRef.current = e.currentTarget; setConfirmId(p.id); setVoidReason(''); }} aria-label={`Anular pago de ${money117(p.amountCents)} con ${method} del ${fdate(p.effectiveDate)}`}>Anular pago</button> : null}
         {canReview ? <button type="button" className="link" data-testid="order-pay-review" disabled={disabled} onClick={() => setIssueId(p.id)}>{issueLabel ? `Resolver · ${issueLabel}` : 'Revisar pago'}</button> : null}
       </details>
@@ -316,15 +303,15 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
           payments={payments}
           buyer={buyer || 'Cliente'}
           folio={order.folio}
-          receiver={received || props.recorder || 'Tú'}
+          receiver={issuePayment.id === initialPayment?.id && received ? received : actor(issuePayment.createdBy, props.port.deps.author)}
           author={actor(issuePayment.createdBy, props.port.deps.author)}
           now={new Date(props.port.deps.now())}
           fromOrder
           close={() => setIssueId(null)}
           lastError={() => h.lastError()}
           onMark={async (payment, reason) => await h.run({ kind: 'flag', paymentId: payment.id, reason })}
-          onVoid={async (payment) => await h.run({ kind: 'reverse', paymentId: payment.id })}
-          onCorrect={async (payment, date) => await h.run({ kind: 'correctDate', paymentId: payment.id, date })}
+          onVoid={async (payment, _next, leaving) => await h.writeDeferred(order.id, { kind: 'reverse', paymentId: payment.id }, leaving === true)}
+          onCorrect={async (payment, date, _next, leaving) => await h.writeDeferred(order.id, { kind: 'correctDate', paymentId: payment.id, date }, leaving === true)}
           onConfirm={async (payment) => await h.run({ kind: 'confirm', paymentId: payment.id })}
           onReview={() => {
             setIssueId(null);
