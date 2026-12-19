@@ -1,6 +1,6 @@
 // Papelera del taller (#555). Datos ficticios.
 import { describe, expect, it } from 'vitest';
-import { activeDuplicate555, foldText555, isBinned555, reactivationState555 } from '../src/domain/bin555';
+import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555 } from '../src/domain/bin555';
 import { validateRecord } from '../src/domain/dictionary';
 import { changesBin555 } from '../src/protocol/types';
 
@@ -23,6 +23,16 @@ describe('bin555', () => {
     expect(reactivationState555(order({ anonymizedAt: at }))).toBeNull();
     expect(reactivationState555(order({ state: 'confirmado' }))).toBeNull();
     expect(reactivationState555(order({ stateHistory: '[]' }))).toBeNull();
+  });
+
+  it('con reembolso vuelve a «Falta anticipo» para cobrar el anticipo otra vez; con crédito, al estado que dejó', () => {
+    expect(reactivationState555(order({ cancelOutcome: 'reembolso' }))).toBe('pendiente_anticipo');
+    expect(chargesAdvanceAgain555(order({ cancelOutcome: 'reembolso' }))).toBe(true);
+    expect(reactivationState555(order({ cancelOutcome: 'credito' }))).toBe('confirmado');
+    expect(chargesAdvanceAgain555(order({ cancelOutcome: 'credito' }))).toBe(false);
+    const early = order({ cancelOutcome: 'reembolso', stateHistory: history(['pendiente_anticipo', 'cancelado']) });
+    expect(reactivationState555(early)).toBe('pendiente_anticipo');
+    expect(chargesAdvanceAgain555(early)).toBe(false);
   });
 
   it('el diccionario acepta la vuelta al estado anterior y rechaza otra', () => {

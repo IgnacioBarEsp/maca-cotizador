@@ -668,9 +668,6 @@ async function prepareOrder(
   const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
   if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
-  // #555: a new order for a client in the bin is refused; orders already written keep their client.
-  const binnedClient = typeof op.fields.clientId === 'string' ? await deletedClientProblem(env, op.fields.clientId) : null;
-  if (binnedClient === 'bad_fields:clientId:papelera') return invalid(op, binnedClient, null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
     return invalid(op, 'bad_state_transition', null);
   }
@@ -1154,7 +1151,7 @@ async function deletedClientProblem(env: Env, clientId: Fields[string] | undefin
 /**
  * Who may move a client, bouquet or supply to the bin and take it out (#555). Moving and recovering are the only writes
  * on a record in the bin, each alone in its operation. Recovering needs an administrator, except Deshacer: the same
- * phone that moved it, on that same revision (no write can happen in between, as the bin refuses every other write).
+ * phone that moved it, naming that move as its predecessor while it is still the record's last write.
  */
 function binChangeProblem555(op: Operation, before: Fields, current: RecordRow, device: DeviceContext, now: number): string | null {
   if (!BIN_ENTITIES555.includes(op.entity)) return null;
@@ -1165,7 +1162,9 @@ function binChangeProblem555(op: Operation, before: Fields, current: RecordRow, 
   const value = op.fields.binnedAt117;
   if (wasBinned) {
     if (value !== null) return 'en_papelera';
-    return device.role === 'admin' || current.updated_by === device.code ? null : 'forbidden';
+    // Deshacer names the move as its predecessor: the same phone, and its move is still the last write.
+    const undo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code;
+    return device.role === 'admin' || undo ? null : 'forbidden';
   }
   if (value === null) return null;
   return typeof value === 'string' && Date.parse(value) <= now + FUTURE_DATE_MARGIN_MS ? null : 'bad_fields:binnedAt117:futuro';

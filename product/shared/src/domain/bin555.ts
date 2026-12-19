@@ -32,12 +32,8 @@ const historyOf = (fields: Fields): StateChange[] | null => {
   }
 };
 
-/**
- * The state a cancelled order returns to (#555): the state it left when it was last cancelled, by its `stateHistory`.
- * Null when the order is not cancelled, its history does not say, or the retention already retired its delivery data.
- */
-export function reactivationState555(fields: Fields): OrderState | null {
-  if (fields.state !== 'cancelado' || fields.anonymizedAt != null) return null;
+/** The state an order left when it was last cancelled, by its `stateHistory`, or null. */
+function stateBeforeCancel555(fields: Fields): OrderState | null {
   const history = historyOf(fields);
   if (!history) return null;
   for (let index = history.length - 1; index >= 0; index -= 1) {
@@ -48,6 +44,25 @@ export function reactivationState555(fields: Fields): OrderState | null {
     }
   }
   return null;
+}
+
+/**
+ * The state a cancelled order returns to (#555): the state it left when it was last cancelled. When the cancellation
+ * refunded the money, the advance is charged again, so it returns to «Falta anticipo» and confirming it later asks for
+ * a payment or a reason like any other order. Null when the order is not cancelled, its history does not say, or the
+ * retention already retired its delivery data.
+ */
+export function reactivationState555(fields: Fields): OrderState | null {
+  if (fields.state !== 'cancelado' || fields.anonymizedAt != null) return null;
+  const before = stateBeforeCancel555(fields);
+  if (before === null) return null;
+  return fields.cancelOutcome === 'reembolso' ? 'pendiente_anticipo' : before;
+}
+
+/** Whether reactivating asks for the advance again: the money was refunded and the order had left «Falta anticipo». */
+export function chargesAdvanceAgain555(fields: Fields): boolean {
+  const before = stateBeforeCancel555(fields);
+  return fields.cancelOutcome === 'reembolso' && before !== null && before !== 'pendiente_anticipo';
 }
 
 /** A client with this phone (normalized) or, without phone, this name; a bouquet or supply with this name. */

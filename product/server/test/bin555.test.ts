@@ -4,7 +4,7 @@ import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { DeviceContext, Env } from '../src/env';
 import { push } from '../src/sync';
-import { acceptedQuote, clientFields, deviceOf, materialFields, newClient, orderFields, quoteFields, serverRecord, type TestClient } from './helpers';
+import { acceptedQuote, clientFields, confirmOrderFields, deviceOf, materialFields, newClient, orderFields, paymentFields, quoteFields, serverRecord, type TestClient } from './helpers';
 
 // Papelera del taller (#555). Fictitious data only: the repository is public (D-060).
 const asOf = Date.parse('2026-11-29T06:00:00Z');
@@ -41,6 +41,9 @@ const move = async (user: TestClient, entity: Operation['entity'], entityId: str
   send(user, op(user, entity, entityId, 'update', { binnedAt117: at }, { baseRevision: await revision(entity, entityId) }), role);
 const restore = async (user: TestClient, entity: Operation['entity'], entityId: string, role: Role = 'admin', DB: D1Database = env.DB) =>
   send(user, op(user, entity, entityId, 'update', { binnedAt117: null }, { baseRevision: await revision(entity, entityId) }), role, DB);
+/** Deshacer: names the move as its predecessor (m4). */
+const undo = async (user: TestClient, entity: Operation['entity'], entityId: string, prevOpId: string | null, role: Role = 'colaboradora') =>
+  send(user, op(user, entity, entityId, 'update', { binnedAt117: null }, { baseRevision: await revision(entity, entityId), prevOpId }), role);
 
 function raceBeforeBatch(): D1Database {
   let arrivals = 0;
@@ -90,11 +93,32 @@ describe('papelera del taller (#555)', () => {
     const other = await newClient();
     const client = await created(mover, 'client', clientFields(mover));
     expect(await move(mover, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
-    const foreign = await restore(other, 'client', client, 'colaboradora');
+    const moveOp = (await serverRecord('client', client))!.last_op_id;
+    const foreign = await undo(other, 'client', client, moveOp);
     expect(foreign).toMatchObject({ status: 'invalid', reason: 'forbidden' });
     expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
-    expect(await restore(mover, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
+    expect(await undo(mover, 'client', client, moveOp)).toMatchObject({ status: 'applied' });
     expect(await fields('client', client)).toMatchObject({ binnedAt117: null, name: 'Cliente ficticio' });
+  });
+
+  it('Deshacer sin nombrar el movimiento como antecesor no pasa sin ser administradora (m4)', async () => {
+    const mover = await newClient();
+    const client = await created(mover, 'client', clientFields(mover));
+    await move(mover, 'client', client, 'colaboradora');
+    expect(await undo(mover, 'client', client, null)).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    expect(await undo(mover, 'client', client, 'otra-operacion')).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
+  });
+
+  it('un registro sin binnedAt117, escrito antes de #555, se mueve y se recupera igual', async () => {
+    const user = await newClient();
+    const material = id();
+    // Stored as an older Worker left it: the field does not exist at all.
+    await env.DB.prepare("INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES ('material', ?, 4, NULL, 'D9', 0, 0, NULL, ?)")
+      .bind(material, JSON.stringify(materialFields())).run();
+    expect(await move(user, 'material', material)).toMatchObject({ status: 'applied' });
+    expect(await restore(user, 'material', material)).toMatchObject({ status: 'applied' });
+    expect(await fields('material', material)).toMatchObject({ binnedAt117: null, name: 'Material ficticio' });
   });
 
   it('Deshacer sobre una revisión obsoleta se rechaza y el registro sigue en la papelera', async () => {
@@ -102,7 +126,8 @@ describe('papelera del taller (#555)', () => {
     const client = await created(user, 'client', clientFields(user));
     await move(user, 'client', client, 'colaboradora');
     const base = (await revision('client', client)) - 1;
-    const result = await send(user, op(user, 'client', client, 'update', { binnedAt117: null }, { baseRevision: base }), 'colaboradora');
+    const moveOp = (await serverRecord('client', client))!.last_op_id;
+    const result = await send(user, op(user, 'client', client, 'update', { binnedAt117: null }, { baseRevision: base, prevOpId: `${moveOp}-otra` }), 'colaboradora');
     expect(result).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
     expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
   });
@@ -150,17 +175,49 @@ describe('papelera del taller (#555)', () => {
     expect(await fields('quote', before)).toMatchObject({ clientId: client });
   });
 
+  it('apartar una cotización ya aceptada de una clienta en la papelera sí crea el pedido (M1)', async () => {
+    const user = await newClient();
+    const client = await created(user, 'client', clientFields(user));
+    const quote = id();
+    const base = quoteFields(user, 1000, { clientId: client });
+    await user.engine.create('quote', quote, base);
+    await user.engine.update('quote', quote, { status: 'enviada', sentAt: '2026-11-13T18:00:00Z', validUntil: '2026-11-16' });
+    await user.engine.update('quote', quote, { status: 'aceptada', acceptedAt: '2026-11-13T18:00:00Z' });
+    await user.engine.sync();
+    await move(user, 'client', client);
+    const accepted = await fields('quote', quote);
+    const order = await send(user, op(user, 'order', id(), 'create', orderFields(user, quote, accepted, { folio: `${user.link.deviceCode}-0101` })));
+    expect(order).toMatchObject({ status: 'applied' });
+    expect(order.record?.fields).toMatchObject({ clientId: client });
+  });
+
   describe('pedido cancelado', () => {
-    async function cancelled(user: TestClient, patch: Fields = {}): Promise<{ oid: string; history: unknown[] }> {
+    let folio = 200;
+    async function cancelled(user: TestClient, opts: { confirm?: boolean; outcome?: 'ninguno' | 'reembolso' | 'credito'; paid?: number; refund?: boolean } = {}): Promise<{ oid: string; history: unknown[] }> {
       const quote = id();
       const accepted = await acceptedQuote(user, quote);
       await user.engine.sync();
       const oid = id();
       const by = user.link.uid;
-      const create = orderFields(user, quote, accepted, { folio: `${user.link.deviceCode}-0${Math.floor(Math.random() * 900 + 100)}` });
+      folio += 1;
+      const create = orderFields(user, quote, accepted, { folio: `${user.link.deviceCode}-0${folio}` });
       expect(await send(user, op(user, 'order', oid, 'create', create))).toMatchObject({ status: 'applied' });
-      const history = [{ from: 'pendiente_anticipo', to: 'cancelado', at, by }];
-      const cancel = { state: 'cancelado', cancelledAt: at, cancelOutcome: 'ninguno', stateHistory: JSON.stringify(history), ...patch };
+      const history: unknown[] = [];
+      if (opts.paid) {
+        const payment = id();
+        expect(await send(user, op(user, 'payment', payment, 'append', paymentFields(user, oid, opts.paid)))).toMatchObject({ status: 'applied' });
+        if (opts.refund) {
+          expect(await send(user, op(user, 'payment', id(), 'append', paymentFields(user, oid, -opts.paid, { reverses: payment })))).toMatchObject({ status: 'applied' });
+        }
+      }
+      if (opts.confirm) {
+        const confirm = confirmOrderFields(user);
+        expect(await send(user, op(user, 'order', oid, 'update', confirm, { baseRevision: await revision('order', oid) }))).toMatchObject({ status: 'applied' });
+        history.push(...(JSON.parse(String(confirm.stateHistory)) as unknown[]));
+      }
+      const from = opts.confirm ? 'confirmado' : 'pendiente_anticipo';
+      history.push({ from, to: 'cancelado', at, by });
+      const cancel = { state: 'cancelado', cancelledAt: at, cancelOutcome: opts.outcome ?? 'ninguno', stateHistory: JSON.stringify(history) };
       expect(await send(user, op(user, 'order', oid, 'update', cancel, { baseRevision: await revision('order', oid) }))).toMatchObject({ status: 'applied' });
       return { oid, history };
     }
@@ -170,11 +227,34 @@ describe('papelera del taller (#555)', () => {
       stateHistory: JSON.stringify([...history, { from: 'cancelado', to, at, by: user.link.uid }]),
     }, { baseRevision: await revision('order', oid) }), role);
 
+    const paymentsOf = async (oid: string) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?").bind(oid).first<{ n: number }>())?.n;
+
     it('una administradora lo reactiva al estado que dejó y conserva su cierre', async () => {
       const user = await newClient();
       const { oid, history } = await cancelled(user);
       expect(await reactivate(user, oid, history)).toMatchObject({ status: 'applied' });
       expect(await fields('order', oid)).toMatchObject({ state: 'pendiente_anticipo', cancelOutcome: 'ninguno' });
+    });
+
+    it('con crédito vuelve a confirmado y conserva su pago', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user, { confirm: true, outcome: 'credito', paid: 300 });
+      expect(await reactivate(user, oid, history, 'confirmado')).toMatchObject({ status: 'applied' });
+      expect(await fields('order', oid)).toMatchObject({ state: 'confirmado', cancelOutcome: 'credito' });
+      expect(await paymentsOf(oid)).toBe(1);
+    });
+
+    it('con reembolso vuelve a Falta anticipo, no a confirmado, y confirmar pide el anticipo otra vez (M2)', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user, { confirm: true, outcome: 'reembolso', paid: 300, refund: true });
+      expect(await reactivate(user, oid, history, 'confirmado')).toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
+      expect(await reactivate(user, oid, history, 'pendiente_anticipo')).toMatchObject({ status: 'applied' });
+      expect(await paymentsOf(oid)).toBe(2);
+      const next = JSON.parse(String((await fields('order', oid)).stateHistory)) as unknown[];
+      const confirm = await send(user, op(user, 'order', oid, 'update', {
+        state: 'confirmado', stateHistory: JSON.stringify([...next, { from: 'pendiente_anticipo', to: 'confirmado', at, by: user.link.uid }]),
+      }, { baseRevision: await revision('order', oid) }));
+      expect(confirm).toMatchObject({ status: 'invalid', reason: 'advance_reason_required' });
     });
 
     it('a otro estado no se reactiva', async () => {

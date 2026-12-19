@@ -36,7 +36,7 @@ Removing a client, bouquet or supply SHALL move it to the bin through the sheet 
 #### Scenario: Keep historical references
 
 - **WHEN** a client, bouquet or supply is in the bin
-- **THEN** its orders, payments and quotes still show it, and the server rejects a new order or quote for a client in the bin
+- **THEN** its orders, payments and quotes still show it, the server rejects a new quote for a client in the bin, and an order of a quote already accepted is still booked
 
 ### Requirement: Only an administrator recovers
 
@@ -79,6 +79,11 @@ A cancelled order SHALL return to its previous state and to Agenda with its date
 
 - **WHEN** an administrator reactivates a cancelled order without retired delivery data
 - **THEN** the order returns to its state before cancelling, appears in Agenda on its date and keeps its payments
+
+#### Scenario: The cancellation refunded the money
+
+- **WHEN** an administrator reactivates an order whose cancellation recorded a refund
+- **THEN** the order returns to «Falta anticipo», the confirmation says the advance is charged again, and confirming it later asks for a payment or a reason
 
 #### Scenario: Delivery data already retired
 

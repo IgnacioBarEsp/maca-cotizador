@@ -1,6 +1,6 @@
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
-import { activeDuplicate555, foldText555, isBinned555, reactivationState555, type BinKind555 } from '../../../shared/src/domain/bin555';
+import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555, type BinKind555 } from '../../../shared/src/domain/bin555';
 import type { CancelOutcome, OrderState, StateChange } from '../../../shared/src/domain/order';
 import type { CatalogDeps } from './repository';
 
@@ -30,6 +30,8 @@ export type BinEntry555 = {
   outcome: CancelOutcome | null;
   /** The state a cancelled order returns to. */
   returnsTo: OrderState | null;
+  /** The cancellation refunded the money: reactivating asks for the advance again (M2). */
+  advanceAgain: boolean;
   deliveryDate: string | null;
 };
 
@@ -68,6 +70,7 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
         retired: f.anonymizedAt != null,
         outcome,
         returnsTo: reactivationState555(f),
+        advanceAgain: chargesAdvanceAgain555(f),
         deliveryDate: text(f.deliveryDate),
       });
       continue;
@@ -88,6 +91,7 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
       retired: false,
       outcome: null,
       returnsTo: null,
+      advanceAgain: false,
       deliveryDate: null,
     });
   }
@@ -100,11 +104,18 @@ export type BinView555 = {
   empty: 'bin' | 'kind' | 'search' | null;
 };
 
-export const BIN_EMPTY555: Record<NonNullable<BinView555['empty']>, string> = {
-  bin: 'La papelera está vacía.',
-  kind: 'No hay registros de este tipo.',
-  search: 'Sin resultados para esa búsqueda.',
-};
+/** The empty text of the bin, by what is missing; with a filter it names the type (m7). */
+export function binEmptyText555(empty: NonNullable<BinView555['empty']>, filter: BinFilter555): string {
+  if (empty === 'bin') return 'La papelera está vacía.';
+  if (empty === 'search') return 'Sin resultados para esa búsqueda.';
+  switch (filter) {
+    case 'client': return 'No hay clientes en la papelera.';
+    case 'order': return 'No hay pedidos cancelados.';
+    case 'model': return 'No hay ramos en la papelera.';
+    case 'material': return 'No hay insumos en la papelera.';
+    default: return 'La papelera está vacía.';
+  }
+}
 
 export function viewBin555(entries: readonly BinEntry555[], filter: BinFilter555, query: string): BinView555 {
   if (entries.length === 0) return { rows: [], empty: 'bin' };
@@ -121,29 +132,32 @@ const sessionChanged = (): never => {
 };
 
 const gone = (): never => {
-  throw new Error('Este registro ya no está disponible.');
+  throw new Error('Ya no está disponible.');
 };
 
-/** Moves a client, bouquet or supply to the bin on the revision this phone has. Returns the instant it wrote. */
+/**
+ * Moves a client, bouquet or supply to the bin on the revision this phone has. Returns the id of the operation, which
+ * Deshacer names as its predecessor.
+ */
 export async function moveToBin555(deps: CatalogDeps, live: () => boolean, entity: BinKind555, id: string): Promise<string> {
   if (!live()) return sessionChanged();
   const record = await deps.store.getRecord(entity, id);
   if (!record || record.deleted || isBinned555(record.fields)) return gone();
-  const at = deps.now();
-  await deps.engine.update(entity, id, { binnedAt117: at }, (current) => {
+  const op = await deps.engine.update(entity, id, { binnedAt117: deps.now() }, (current) => {
     if (!live()) sessionChanged();
     if (current.deleted || isBinned555(current.fields)) gone();
   });
-  return at;
+  return op.opId;
 }
 
 export type RestoreResult555 = { status: 'restored' } | { status: 'duplicate'; name: string };
 
 /**
  * Takes a record out of the bin. Before writing it looks for an active record it would duplicate (client by phone, or
- * by name without phone; bouquet or supply by name) and, if there is one, writes nothing.
+ * by name without phone; bouquet or supply by name) and, if there is one, writes nothing. Deshacer passes the move's
+ * operation, so the server takes it from this phone without an administrator while nothing else was written (m4).
  */
-export async function restoreFromBin555(deps: CatalogDeps, live: () => boolean, entity: BinKind555, id: string): Promise<RestoreResult555> {
+export async function restoreFromBin555(deps: CatalogDeps, live: () => boolean, entity: BinKind555, id: string, moveOpId?: string): Promise<RestoreResult555> {
   if (!live()) return sessionChanged();
   const records = await deps.store.listRecords();
   const record = records.find((entry) => entry.entity === entity && entry.id === id);
@@ -151,10 +165,12 @@ export async function restoreFromBin555(deps: CatalogDeps, live: () => boolean, 
   const duplicate = activeDuplicate555(record, records);
   if (duplicate) return { status: 'duplicate', name: String(duplicate.fields.name ?? '') };
   if (!live()) return sessionChanged();
-  await deps.engine.update(entity, id, { binnedAt117: null }, (current) => {
+  const check = (current: LocalRecord) => {
     if (!live()) sessionChanged();
     if (current.deleted || !isBinned555(current.fields)) gone();
-  });
+  };
+  if (moveOpId !== undefined) await deps.engine.undoAfter555(entity, id, { binnedAt117: null }, moveOpId, check);
+  else await deps.engine.update(entity, id, { binnedAt117: null }, check);
   return { status: 'restored' };
 }
 
@@ -179,9 +195,14 @@ export async function reactivateOrder555(deps: CatalogDeps, live: () => boolean,
 
 /** What a screen needs to move one of its records to the bin and take it back with Deshacer. */
 export type BinPort555 = {
-  move: (entity: BinKind555, id: string) => Promise<void>;
+  /** Returns the operation that moved it, for Deshacer. */
+  move: (entity: BinKind555, id: string) => Promise<string>;
   /** Deshacer right after moving; throws with the text to show when it cannot. */
-  undo: (entity: BinKind555, id: string) => Promise<void>;
+  undo: (entity: BinKind555, id: string, moveOpId: string) => Promise<void>;
+  /** Names of the active bouquets left to review when this supply goes to the bin (M3). */
+  affected: (entity: BinKind555, id: string) => string[];
+  /** Only an administrator recovers from the bin; anyone else is told so on the sheet (m6). */
+  admin: boolean;
 };
 
 /** What the Papelera screen reads and writes. */

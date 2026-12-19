@@ -59,12 +59,14 @@ describe('papelera (#555)', () => {
   it('mover saca el insumo de las listas activas y Deshacer lo devuelve', async () => {
     const d = await deps();
     const id = await newSupply(d, 'Rosa ficticia');
-    await moveToBin555(d, () => true, 'material', id);
+    const moveOp = await moveToBin555(d, () => true, 'material', id);
     const moved = (await loadCatalog(d.store)).materials.find((entry) => entry.id === id);
     expect(moved).toMatchObject({ active: false, binnedAt117: NOW });
     expect(readBin555(await d.store.listRecords())).toMatchObject([{ kind: 'material', id, name: 'Rosa ficticia' }]);
-    expect((await d.store.listPending()).at(-1)?.op).toMatchObject({ fields: { binnedAt117: NOW } });
-    expect(await restoreFromBin555(d, () => true, 'material', id)).toEqual({ status: 'restored' });
+    expect((await d.store.listPending()).at(-1)?.op).toMatchObject({ opId: moveOp, fields: { binnedAt117: NOW } });
+    expect(await restoreFromBin555(d, () => true, 'material', id, moveOp)).toEqual({ status: 'restored' });
+    // Deshacer names the move as its predecessor (m4).
+    expect((await d.store.listPending()).at(-1)?.op).toMatchObject({ prevOpId: moveOp, fields: { binnedAt117: null } });
     expect((await loadCatalog(d.store)).materials.find((entry) => entry.id === id)).toMatchObject({ active: true });
     expect(readBin555(await d.store.listRecords())).toEqual([]);
   });
@@ -106,17 +108,27 @@ describe('papelera (#555)', () => {
     expect(viewBin555(entries, 'all', 'nadie').empty).toBe('search');
   });
 
-  it('reactiva un pedido cancelado al estado que dejó, con un paso más en su historial', async () => {
+  it('reactiva un pedido cancelado con crédito al estado que dejó, con un paso más en su historial', async () => {
     const d = await deps();
-    await d.store.applyPullPage([cancelledOrder('o-1')], {});
+    await d.store.applyPullPage([cancelledOrder('o-1', { cancelOutcome: 'credito' })], {});
     const [entry] = readBin555(await d.store.listRecords());
-    expect(entry).toMatchObject({ kind: 'order', returnsTo: 'confirmado', outcome: 'reembolso', retired: false });
+    expect(entry).toMatchObject({ kind: 'order', returnsTo: 'confirmado', outcome: 'credito', advanceAgain: false, retired: false });
     expect(await reactivateOrder555(d, () => true, 'o-1')).toBe('confirmado');
     const order = await d.store.getRecord('order', 'o-1');
     expect(order?.fields.state).toBe('confirmado');
     expect(JSON.parse(String(order?.fields.stateHistory)).at(-1)).toEqual({ from: 'cancelado', to: 'confirmado', at: NOW, by: 'uid-ficticio' });
     expect(validateRecord('order', order!.fields)).toBeNull();
     expect(readBin555(await d.store.listRecords())).toEqual([]);
+  });
+
+  it('con reembolso vuelve a «Falta anticipo» para cobrar el anticipo otra vez (M2)', async () => {
+    const d = await deps();
+    await d.store.applyPullPage([cancelledOrder('o-1')], {});
+    expect(readBin555(await d.store.listRecords())).toMatchObject([{ returnsTo: 'pendiente_anticipo', outcome: 'reembolso', advanceAgain: true }]);
+    expect(await reactivateOrder555(d, () => true, 'o-1')).toBe('pendiente_anticipo');
+    const order = await d.store.getRecord('order', 'o-1');
+    expect(order?.fields.state).toBe('pendiente_anticipo');
+    expect(validateRecord('order', order!.fields)).toBeNull();
   });
 
   it('un pedido con los datos de entrega retirados no se reactiva', async () => {

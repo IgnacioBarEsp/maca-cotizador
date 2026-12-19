@@ -4,12 +4,25 @@ import type { BinPort555 } from '../catalog/bin555';
 
 /**
  * Hoja «Mover a la papelera» (#555, P-121). Opens with the focus on keeping the record; the red link moves it. Nothing is
- * written until the link is pressed, and closing the sheet in any way keeps the record.
+ * written until the link is pressed, and closing the sheet in any way keeps the record. The texts name the type instead
+ * of «registro» (m7).
  */
 
-export const BIN_NOTE555 = 'Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este registro en Más → Papelera.';
+const THIS555: Record<BinKind555, string> = { client: 'este cliente', model: 'este ramo', material: 'este insumo' };
+
+export const binNote555 = (kind: BinKind555): string =>
+  `Se conservan pedidos, pagos y cotizaciones. Puedes recuperar ${THIS555[kind]} en Más → Papelera.`;
 export const BIN_NOTICE555 = 'En Más → Papelera.';
-export const BIN_ASK_ADMIN555 = 'Pide a una administradora que recupere el registro.';
+export const BIN_ASK_ADMIN555 = 'Pide a una administradora que lo recupere.';
+/** For an account that is not an administrator: after Deshacer, only an administrator recovers it (m6). */
+export const BIN_ONLY_ADMIN555 = 'Después de Deshacer, solo una administradora puede recuperarlo.';
+
+/** «2 ramos quedan por revisar: Luna y Sol.» for the bouquets that use a supply moved to the bin (M3). */
+export function affectedText555(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  return names.length === 1 ? `1 ramo queda por revisar: ${list}.` : `${names.length} ramos quedan por revisar: ${list}.`;
+}
 
 const KEEP555: Record<BinKind555, string> = {
   client: 'Conservar ficha',
@@ -24,17 +37,20 @@ export const binStyle555 = `
 .answer117 .binNotice .link{color:#fff}
 `;
 
-export function MoveToBin555({ kind, name, keep, move }: {
+export function MoveToBin555({ kind, name, keep, move, affected = [], admin = true }: {
   kind: BinKind555;
   name: string;
   keep: () => void;
   move: () => Promise<void>;
+  affected?: readonly string[];
+  admin?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const review = affectedText555(affected);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -73,7 +89,9 @@ export function MoveToBin555({ kind, name, keep, move }: {
       <div className="clientForm stack">
         <h2 id="bin-move-title">Mover a la papelera</h2>
         <p><b>{name}</b></p>
-        <p className="binNote">{BIN_NOTE555}</p>
+        <p className="binNote">{binNote555(kind)}</p>
+        {review ? <p className="msg warn" data-testid="bin-affected">{review}</p> : null}
+        {admin ? null : <p className="binNote" data-testid="bin-only-admin">{BIN_ONLY_ADMIN555}</p>}
         {error ? <div className="msg warn" role="alert">{error}</div> : null}
         <div className="dialogActions">
           <button ref={keepRef} type="button" className="btn" data-testid="bin-keep" disabled={busy} onClick={keep}>
@@ -88,13 +106,15 @@ export function MoveToBin555({ kind, name, keep, move }: {
   );
 }
 
-/** Aviso «En Más → Papelera.» with Deshacer, after a move. */
+/** Aviso «En Más → Papelera.» with Deshacer, after a move. Deshacer takes the focus when it appears (m9). */
 export function BinNotice555({ undo, busy, error }: { undo: () => void; busy: boolean; error: string }) {
+  const undoRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { undoRef.current?.focus(); }, []);
   return (
     <div className="stack">
       <p className="binNotice" role="status" data-testid="bin-notice">
         <span>{BIN_NOTICE555}</span>
-        <button type="button" className="link" data-testid="bin-undo" disabled={busy} aria-busy={busy} onClick={undo}>
+        <button ref={undoRef} type="button" className="link" data-testid="bin-undo" disabled={busy} aria-busy={busy} onClick={undo}>
           Deshacer
         </button>
       </p>
@@ -104,11 +124,12 @@ export function BinNotice555({ undo, busy, error }: { undo: () => void; busy: bo
 }
 
 type Pending555 = { kind: BinKind555; id: string; name: string };
+type Moved555 = Pending555 & { opId: string };
 
 /** State of the sheet and of the notice with Deshacer for one screen. */
 export function useBinMove555(port: BinPort555 | undefined) {
   const [sheet, setSheet] = useState<Pending555 | null>(null);
-  const [moved, setMoved] = useState<Pending555 | null>(null);
+  const [moved, setMoved] = useState<Moved555 | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return {
@@ -118,11 +139,13 @@ export function useBinMove555(port: BinPort555 | undefined) {
       <MoveToBin555
         kind={sheet.kind}
         name={sheet.name}
+        affected={port.affected(sheet.kind, sheet.id)}
+        admin={port.admin}
         keep={() => setSheet(null)}
         move={async () => {
-          await port.move(sheet.kind, sheet.id);
+          const opId = await port.move(sheet.kind, sheet.id);
           setSheet(null);
-          setMoved(sheet);
+          setMoved({ ...sheet, opId });
         }}
       />
     ) : null,
@@ -134,7 +157,7 @@ export function useBinMove555(port: BinPort555 | undefined) {
           if (busy) return;
           setBusy(true);
           setError('');
-          port.undo(moved.kind, moved.id).then(() => {
+          port.undo(moved.kind, moved.id, moved.opId).then(() => {
             setMoved(null);
           }, (cause: unknown) => {
             setError(cause instanceof Error && cause.message ? cause.message : 'No se pudo deshacer.');

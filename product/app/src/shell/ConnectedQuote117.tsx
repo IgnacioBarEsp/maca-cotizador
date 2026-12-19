@@ -52,6 +52,7 @@ import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
 import { modelCost, type Catalog } from '../catalog/repository';
+import { modelsUsingMaterial } from '../../../shared/src/domain/catalog';
 import type { Fields } from '../../../shared/src/protocol/types';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
@@ -679,14 +680,20 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const isAdmin = !session.linkedCode || account?.role === 'admin';
   const binPort = (permission: Permission | null): BinPort555 => ({
     move: async (entity, id) => {
-      const at = await mutateOrders(permission, (deps, live) => moveToBin555(deps, live, entity, id));
-      if (at === null) throw new Error('No se pudo mover a la papelera. Revisa tus permisos.');
+      const opId = await mutateOrders(permission, (deps, live) => moveToBin555(deps, live, entity, id));
+      if (opId === null) throw new Error('No se pudo mover a la papelera. Revisa tus permisos.');
+      return opId;
     },
-    undo: async (entity, id) => {
-      const result = await mutateOrders(permission, (deps, live) => restoreFromBin555(deps, live, entity, id));
+    undo: async (entity, id, moveOpId) => {
+      const result = await mutateOrders(permission, (deps, live) => restoreFromBin555(deps, live, entity, id, moveOpId));
       if (result === null) throw new Error('No se pudo deshacer. Sigue en la papelera.');
       if (result.status === 'duplicate') throw new Error(`Ya existe «${result.name}». La copia sigue en la papelera.`);
     },
+    // M3: the active bouquets whose recipe uses this supply lose their price while it is in the bin.
+    affected: (entity, id) => entity === 'material'
+      ? modelsUsingMaterial((api.catalog?.models ?? []).filter((model) => model.active), id).map((model) => model.name)
+      : [],
+    admin: isAdmin,
   });
   const binScreen: BinScreenPort555 = {
     load: async () => {

@@ -625,7 +625,9 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (history.some((change, index) => {
       // #555: a cancelled order returns to the state it left when it was cancelled.
       const previous = index > 0 ? history[index - 1] : undefined;
-      const reactivation = change.from === 'cancelado' && previous?.to === 'cancelado' && previous.from === change.to
+      // With a refund it returns to «Falta anticipo» (reactivationState555 decides which, on the server).
+      const reactivation = change.from === 'cancelado' && previous?.to === 'cancelado'
+        && (previous.from === change.to || change.to === 'pendiente_anticipo')
         && change.to !== 'cancelado' && change.to !== 'entregado';
       const transition = reactivation ? 'forward' : orderTransition(change.from, change.to, modality);
       return !transition || (transition === 'correction' && !change.reason?.trim())

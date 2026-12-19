@@ -11,6 +11,7 @@ const SOURCES = [
   ...readdirSync(join(ROOT, 'src', 'quote')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'quote', file)),
   ...readdirSync(join(ROOT, 'src', 'order')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'order', file)),
   join('src', 'catalog', 'repository.ts'),
+  join('src', 'catalog', 'bin555.ts'),
   join('src', 'catalog', 'images.ts'),
   join('src', 'catalog', 'package.ts'),
   join('..', 'shared', 'src', 'domain', 'catalog-package.ts'),
@@ -93,9 +94,8 @@ const PINLOCK117_PERMITTED_TEXTS: readonly string[] = [
 
 /** Textos literales de v1.17 de la Papelera (#555), copiados del SDD connect-workshop-bin-web-v117. */
 const BIN555_PERMITTED_TEXTS: readonly string[] = [
-  'Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este registro en Más → Papelera.',
+  'Se conservan pedidos, pagos y cotizaciones. Puedes recuperar   en Más → Papelera.',
   'En Más → Papelera.',
-  'Pide a una administradora que recupere el registro.',
 ];
 
 function bannedTexts(file: string, texts: readonly string[]): string[] {
@@ -118,7 +118,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización') &&
       !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más') &&
-      !(isBin555 && BIN555_PERMITTED_TEXTS.includes(text))
+      !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 

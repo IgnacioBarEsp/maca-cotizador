@@ -84,7 +84,7 @@
     {
       "id": "migration-forward-test",
       "status": "passed",
-      "evidence": "openspec/changes/connect-workshop-bin-web-v117/design.md · binnedAt117 opcional en el JSON del registro; sin migración de esquema.",
+      "evidence": "product/server/test/bin555.test.ts · «un registro sin binnedAt117, escrito antes de #555, se mueve y se recupera igual».",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
@@ -98,7 +98,7 @@
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "product/server/test/bin555.test.ts · cotización anterior intacta, reactivar conserva el cierre y sin duplicado activo.",
+      "evidence": "product/server/test/bin555.test.ts · cotización anterior intacta, pedido de cotización aceptada, crédito conserva su pago, reembolso con reversa vuelve a Falta anticipo.",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },

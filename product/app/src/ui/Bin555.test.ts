@@ -102,10 +102,10 @@ function reactProps(node: NodeT): Record<string, any> | null {
 
 const entry = (patch: Partial<BinEntry555>): BinEntry555 => ({
   kind: 'client', id: 'c-1', name: 'Inés Ficticia', folio: null, recipient: null, since: '2026-11-28T18:00:00Z',
-  retired: false, outcome: null, returnsTo: null, deliveryDate: null, ...patch,
+  retired: false, outcome: null, returnsTo: null, advanceAgain: false, deliveryDate: null, ...patch,
 });
 
-const ORDER = entry({ kind: 'order', id: 'o-1', name: 'Ramo ficticio', folio: 'D3-0007', recipient: 'Alma Ficticia', returnsTo: 'confirmado', outcome: 'reembolso', deliveryDate: '2026-12-01' });
+const ORDER = entry({ kind: 'order', id: 'o-1', name: 'Ramo ficticio', folio: 'D3-0007', recipient: 'Alma Ficticia', returnsTo: 'pendiente_anticipo', outcome: 'reembolso', advanceAgain: true, deliveryDate: '2026-12-01' });
 const RETIRED = entry({ kind: 'order', id: 'o-2', name: 'Ramo retirado', folio: 'D3-0008', retired: true });
 const SUPPLY = entry({ kind: 'material', id: 'm-1', name: 'Rosa ficticia' });
 
@@ -151,7 +151,9 @@ describe('Papelera web (#555)', () => {
     await mountBin([entry({}), ORDER, SUPPLY]);
     expect(byTestId('bin-row')).toHaveLength(3);
     await press(byTestId('bin-filter-model')[0]);
-    expect(byTestId('bin-empty')[0]?.textContent).toBe('No hay registros de este tipo.');
+    expect(byTestId('bin-empty')[0]?.textContent).toBe('No hay ramos en la papelera.');
+    await press(byTestId('bin-filter-client')[0]);
+    expect(byTestId('bin-row')).toHaveLength(1);
     await press(byTestId('bin-filter-all')[0]);
     await type(byTestId('bin-search')[0], 'ines');
     expect(byTestId('bin-row').map((row) => row.textContent)).toEqual([expect.stringContaining('Inés Ficticia')]);
@@ -167,11 +169,14 @@ describe('Papelera web (#555)', () => {
     await press(byTestId('bin-restore')[0]);
     expect(restore).toHaveBeenCalledTimes(1);
     expect(byTestId('bin-alert')[0]?.textContent).toBe('Ya existe «Inés Activa». La copia sigue en la papelera.');
+    let alerts = 0;
+    walk(container, (node) => { if (node.nodeType === 1 && node.attributes.role === 'alert') alerts += 1; });
+    expect(alerts).toBe(1);
   });
 
   it('quien no es administradora ve la papelera sin recuperar ni reactivar', async () => {
     await mountBin([entry({}), ORDER], { admin: false });
-    expect(byTestId('bin-ask-admin')[0]?.textContent).toBe('Pide a una administradora que recupere el registro.');
+    expect(byTestId('bin-ask-admin')[0]?.textContent).toBe('Pide a una administradora que lo recupere.');
     expect(byTestId('bin-restore')).toHaveLength(0);
     expect(byTestId('bin-reactivate')).toHaveLength(0);
   });
@@ -182,12 +187,13 @@ describe('Papelera web (#555)', () => {
     expect(byTestId('bin-reactivate')).toHaveLength(0);
   });
 
-  it('reactivar nombra el reembolso antes de escribir y luego escribe', async () => {
+  it('reactivar con reembolso dice que se cobrará el anticipo otra vez antes de escribir y luego escribe', async () => {
     const reactivate = vi.fn(async () => undefined);
     await mountBin([ORDER], { reactivate });
     await press(byTestId('bin-reactivate')[0]);
     expect(reactivate).not.toHaveBeenCalled();
-    expect(byTestId('bin-outcome')[0]?.textContent).toContain('se registró un reembolso');
+    expect(container.textContent).toContain('como «Falta anticipo»');
+    expect(byTestId('bin-outcome')[0]?.textContent).toContain('se cobrará el anticipo otra vez');
     await press(byTestId('bin-reactivate-confirm')[0]);
     expect(reactivate).toHaveBeenCalledWith('o-1');
     expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
@@ -201,7 +207,12 @@ describe('Hoja «Mover a la papelera» (#555)', () => {
     const client = renderToStaticMarkup(createElement(MoveToBin555, { kind: 'client', name: 'Inés Ficticia', keep() {}, move: async () => undefined }));
     expect(client).toContain('Conservar ficha');
     expect(client).toContain('class="link red"');
-    expect(client).toContain('Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este registro en Más → Papelera.');
+    expect(client).toContain('Se conservan pedidos, pagos y cotizaciones. Puedes recuperar este cliente en Más → Papelera.');
+    expect(client).not.toContain('data-testid="bin-only-admin"');
+    const supply = renderToStaticMarkup(createElement(MoveToBin555, { kind: 'material', name: 'Rosa', keep() {}, move: async () => undefined, affected: ['Luna', 'Sol', 'Mar'], admin: false }));
+    expect(supply).toContain('3 ramos quedan por revisar: Luna, Sol y Mar.');
+    expect(supply).toContain('Después de Deshacer, solo una administradora puede recuperarlo.');
+    expect(supply).toContain('Puedes recuperar este insumo en Más → Papelera.');
     expect(renderToStaticMarkup(createElement(MoveToBin555, { kind: 'model', name: 'Ramo', keep() {}, move: async () => undefined }))).toContain('Conservar ramo');
     expect(renderToStaticMarkup(createElement(MoveToBin555, { kind: 'material', name: 'Rosa', keep() {}, move: async () => undefined }))).toContain('Conservar insumo');
     const notice = renderToStaticMarkup(createElement(BinNotice555, { undo() {}, busy: false, error: '' }));
