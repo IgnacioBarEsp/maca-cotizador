@@ -59,6 +59,19 @@ const operation = (device: Awaited<ReturnType<typeof newClient>>, entity: Operat
   ({ opId: crypto.randomUUID(), deviceId: device.link.deviceId, entity, entityId, kind: 'update', fields, protocolVersion: 1, baseRevision });
 
 describe('retención y anonimización (#97)', () => {
+  it('runRetention olvida cuentas sin_acceso de más de 90 días aunque no haya plazos de registros', async () => {
+    const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+    const recent = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-cuenta-vieja', 'vieja@ejemplo.test', 'Vieja Ficticia', 'colaboradora', 'sin_acceso', '[]', ?)").bind(old),
+      env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-cuenta-reciente', 'reciente@ejemplo.test', 'Reciente Ficticia', 'colaboradora', 'sin_acceso', '[]', ?)").bind(recent),
+    ]);
+    await runRetention(env, step);
+    expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-cuenta-vieja'").first()).toBeNull();
+    expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-cuenta-reciente'").first()).not.toBeNull();
+    await env.DB.prepare("DELETE FROM accounts WHERE uid = 'uid-cuenta-reciente'").run();
+  });
+
   it('anonimiza el pedido entregado vencido, purga sus imágenes y el dispositivo no puede devolver el dato', async () => {
     const old = deliveredOrder(31);
     const recent = deliveredOrder(29);

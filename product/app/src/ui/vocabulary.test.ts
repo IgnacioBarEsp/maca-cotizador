@@ -79,16 +79,27 @@ const WELCOME_PERMITTED_TEXTS: readonly string[] = [
   'El taller requiere iniciar sesión. Con tu cuenta puedes entrar desde otros dispositivos.',
 ];
 
+/** Textos exactos del HTML v1.17 aprobado para Ajustes del taller (#557). */
+const SETTINGS117_PERMITTED_TEXTS: readonly string[] = [
+  'Como mi dispositivo',
+  'Como en este dispositivo',
+  'Las fichas vinculadas al historial se conservan en sus pedidos y cotizaciones.',
+  'Los registros pasan a la Papelera. Podrás recuperar este lote mientras siga allí.',
+  'Solo vuelven a la lista los registros del último lote que sigan en la Papelera.',
+];
+
 function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isWelcome = file === join('src', 'ui', 'Welcome117.tsx');
   const isMoreMenu117 = file === join('src', 'ui', 'moreMenu117.ts');
   const isMore117 = file === join('src', 'ui', 'More117.tsx');
   const isWorkshopNav117 = file === join('src', 'ui', 'workshopNav117.ts');
   const isEditorScreen117 = file === join('src', 'ui', 'EditorScreen117.tsx');
+  const isSettings117 = file === join('src', 'order', 'settings117.ts');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
       !(isWelcome && rule.word.source === 'dispositivo' && WELCOME_PERMITTED_TEXTS.includes(text)) &&
+      !(isSettings117 && SETTINGS117_PERMITTED_TEXTS.includes(text)) &&
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización')
@@ -151,6 +162,10 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(bannedTexts(workshopNav, ['Más extra'])).toHaveLength(1);
     expect(bannedTexts(workshopNav, ['Extra Más'])).toHaveLength(1);
     expect(bannedTexts(other, ['Más'])).toHaveLength(1);
+    const settings117 = join('src', 'order', 'settings117.ts');
+    expect(bannedTexts(settings117, SETTINGS117_PERMITTED_TEXTS)).toEqual([]);
+    expect(bannedTexts(settings117, [`${SETTINGS117_PERMITTED_TEXTS[0]} extra`])).toHaveLength(1);
+    expect(bannedTexts(other, ['Como mi dispositivo'])).toHaveLength(1);
   });
 
   it('detecta los nombres antiguos en títulos, etiquetas y avisos', () => {

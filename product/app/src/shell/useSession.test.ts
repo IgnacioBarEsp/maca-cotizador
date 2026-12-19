@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   /** What the server answers every push and pull with, when a test sets it (D-054). */
   answer: null as null | { status: number; body: unknown },
   DeviceRevokedError: class DeviceRevokedError extends Error {},
+  SinAccesoError: class SinAccesoError extends Error {},
+  requestAccess: async (..._args: unknown[]): Promise<'pendiente' | 'activa'> => 'pendiente',
 }));
 
 vi.mock('react-native', () => ({
@@ -73,6 +75,8 @@ vi.mock('../sync/identity', () => ({
   },
   REQUEST_SENT: 'solicitud enviada',
   SignUpError: class extends Error { code?: string; },
+  SinAccesoError: state.SinAccesoError,
+  requestAccess: (...args: unknown[]) => state.requestAccess(...args),
 }));
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
@@ -744,8 +748,29 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await until(() => probe.api!.session?.linkedCode === null);
     const { ACCOUNT_REMOVED, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
     expect(probe.api!.message).toBe(`${ACCOUNT_REMOVED}${ACCOUNT_REMOVED_ASIDE}`);
+    expect(probe.api!.sinAcceso).toBe(true);
     expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
     await settle();
+    await unmount();
+  });
+
+  it('entrar con una cuenta sin_acceso deja el estado para SinAcceso117 y «Cerrar sesión» lo limpia', async () => {
+    const { probe, act, until, settle, unmount } = await mount();
+    await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
+    state.signIn = async () => token('uid-ana', 'ana.ficticia@ejemplo.test');
+    state.linkDevice = async () => { throw new state.SinAccesoError(); };
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.link('ana.ficticia@ejemplo.test', 'clave-ficticia');
+    });
+    await until(() => probe.api?.sinAcceso === true);
+    expect(entered).toBe(false);
+    expect(probe.api!.sinAcceso).toBe(true);
+    await act(async () => {
+      probe.api!.clearSinAcceso();
+    });
+    await settle();
+    expect(probe.api!.sinAcceso).toBe(false);
     await unmount();
   });
 

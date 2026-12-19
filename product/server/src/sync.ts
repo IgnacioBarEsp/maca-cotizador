@@ -85,7 +85,7 @@ const RETRY = Symbol('retry');
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
-const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL)";
+const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
@@ -306,6 +306,14 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      if (
+        (op.entity === 'client' || op.entity === 'model' || op.entity === 'material') &&
+        Object.hasOwn(op.fields, 'binnedAt117') &&
+        op.fields.binnedAt117 === null &&
+        device.role !== 'admin'
+      ) {
+        return invalid(op, 'forbidden', null);
+      }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
@@ -395,6 +403,20 @@ async function planOperation(
       const merged = { ...before, ...op.fields };
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
+      }
+      if (
+        (op.entity === 'client' || op.entity === 'model' || op.entity === 'material') &&
+        Object.hasOwn(op.fields, 'binnedAt117') &&
+        op.fields.binnedAt117 === null &&
+        device.role !== 'admin' &&
+        !(
+          // Deshacer de quien lo puso sobre la misma revisión, sin otra escritura en medio.
+          current.updated_by === device.code &&
+          before.binnedAt117 != null &&
+          (op.baseRevision === undefined || op.baseRevision === current.revision)
+        )
+      ) {
+        return invalid(op, 'forbidden', current);
       }
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.

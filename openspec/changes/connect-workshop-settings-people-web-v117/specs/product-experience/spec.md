@@ -2,7 +2,7 @@
 
 ### Requirement: Show workshop settings on the web
 
-The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in order: Apariencia, Acceso, Datos del taller, Compras and the rows for Reglas y precios and Preferencias, showing Acceso and Datos del taller only to an administrator.
+The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in order: Apariencia, Acceso, Datos del taller, Compras and the rows for Reglas y precios and Preferencias, showing Acceso and Datos del taller only to an administrator. The screen SHALL show the Reglas y precios row to every account: an administrator or a collaborator with catalog rights («Editar catálogo, precios y reglas») SHALL be able to edit it, and the rest SHALL see it in read-only mode.
 
 #### Scenario: Open as an administrator
 
@@ -12,7 +12,17 @@ The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in 
 #### Scenario: Open as a collaborator
 
 - **WHEN** a collaborator chooses Ajustes del taller
-- **THEN** the screen shows Apariencia, Compras and the two rows, and neither Acceso nor Datos del taller
+- **THEN** the screen shows Apariencia, Compras, Reglas y precios and Preferencias, and neither Acceso nor Datos del taller
+
+#### Scenario: Open Reglas y precios with catalog rights
+
+- **WHEN** an administrator or a collaborator with catalog rights opens Reglas y precios
+- **THEN** she can edit the rules and prices (#549)
+
+#### Scenario: Open Reglas y precios without catalog rights
+
+- **WHEN** a collaborator without catalog rights opens Reglas y precios
+- **THEN** she sees the rules and prices in read-only mode
 
 #### Scenario: Allow entry without an account
 
@@ -21,7 +31,7 @@ The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in 
 
 ### Requirement: Choose when workshop stock is discounted on the web
 
-Ajustes del taller SHALL let a florist with catalog rights choose Descontar flores y insumos as Al entregar, Al marcar listo or Manual with the help text of each mode, and a new mode SHALL apply only from the time it is saved.
+Ajustes del taller SHALL let a florist with catalog rights choose Descontar flores e insumos as Al entregar, Al marcar listo or Manual with the help text of each mode, and a new mode SHALL apply only from the time it is saved.
 
 #### Scenario: Change the mode
 
@@ -49,8 +59,13 @@ Datos del taller SHALL let an administrator move every active bouquet, supply or
 
 #### Scenario: Restore the previous list
 
-- **WHEN** the administrator confirms Recuperar lista anterior after typing RECUPERAR
+- **WHEN** the administrator on the phone that cleared the batch confirms Recuperar lista anterior after typing RECUPERAR
 - **THEN** the records of the last batch that are still in the Papelera return to the list and records restored or binned separately are left as they are
+
+#### Scenario: Another phone does not offer to restore that batch
+
+- **WHEN** another phone opens the list after the batch was cleared on a different phone
+- **THEN** it does not offer Recuperar lista anterior for that batch, because the last batch lives only in the local metadata of the phone that did the action
 
 #### Scenario: A collaborator tries a batch
 

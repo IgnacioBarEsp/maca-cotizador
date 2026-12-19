@@ -4,7 +4,7 @@ Más enumera Ajustes del taller y Personas del taller sin destino conectado en l
 
 ## Goals / Non-Goals
 
-Una administradora abre Ajustes del taller desde Más, elige la apariencia del dispositivo, decide si este navegador permite entrar sin cuenta, gestiona en lote las listas de ramos, insumos y clientes sin perder pedidos, cobros ni cotizaciones, y elige cuándo se descuentan los insumos. Abre Personas del taller, aprueba o rechaza solicitudes, cambia permisos, quita y devuelve el acceso, y nunca deja al taller sin administradora. Una colaboradora ve en Ajustes solo lo que no es de administración, y en Personas ve Mi cuenta; el servidor rechaza sus acciones aunque la pantalla falle.
+Una administradora abre Ajustes del taller desde Más, elige la apariencia del dispositivo, decide si este navegador permite entrar sin cuenta, gestiona en lote las listas de ramos, insumos y clientes sin perder pedidos, cobros ni cotizaciones, y elige cuándo se descuentan los insumos. Abre Personas del taller, aprueba o rechaza solicitudes, cambia permisos, quita y devuelve el acceso, y nunca deja al taller sin administradora. Una colaboradora ve en Ajustes solo lo que no es de administración, con «Reglas y precios» editable si tiene permiso de catálogo y en solo lectura si no, y en Personas ve Mi cuenta; el servidor rechaza sus acciones aunque la pantalla falle.
 
 Fuera de alcance: Seguimiento de pedidos y la consulta pública por folio (SDD propio, D-016, #98), «Restablecer registros iniciales» de la demo (anotado en `descartadas.md`), Reglas y precios (#549), el contenido de Preferencias (#548), cambiar el modelo de roles o permisos, invitar por enlace y borrar la cuenta propia.
 
@@ -17,8 +17,8 @@ Fuera de alcance: Seguimiento de pedidos y la consulta pública por folio (SDD p
 | (a) select «Apariencia»: «Día», «Noche» y «Como en este teléfono» (hasta 850 px) o «Como en este dispositivo» | Todas | Preferencia del dispositivo de #548 | Es el mismo valor que Preferencias; no viaja al servidor. |
 | (b) h2 «Acceso»: switch «Permitir entrar sin cuenta» con «Solo en este navegador. Sin cuenta se usa un espacio separado.» | Administradora | Preferencia del navegador sobre `entryPolicy117` | Solo enciende la entrada sin cuenta si el despliegue ya la permite (`allowGuest`); nunca la abre por su cuenta. Sin cuenta se usa el espacio local separado de hoy. |
 | (c) h2 «Datos del taller»: filas Ramos, Flores e insumos y Clientes con «N en la lista · Gestionar y recuperar» | Administradora | `binnedAt117` de #555 más un id de lote | Ver «Datos del taller». |
-| (d) h2 «Compras»: select «Descontar flores y insumos» con «Al entregar», «Al marcar listo» y «Manual», y el enlace «Ver existencias y faltantes» | Con permiso de catálogo o administradora | `shelf117.modes` de `setting` | Un modo nuevo se agrega con la hora de guardado; los anteriores se conservan para leer descuentos pasados. Misma operación y versión que Compras. Sin permiso se muestra el modo y no se ofrece guardar. |
-| (f) filas «Reglas y precios · Anticipo y entregas» y «Preferencias · Sonido, movimiento y PIN» | Todas (Reglas con su permiso) | Destinos existentes | Abren #549 y #548. |
+| (d) h2 «Compras»: select «Descontar flores e insumos» con «Al entregar», «Al marcar listo» y «Manual», y el enlace «Ver existencias y faltantes» | Con permiso de catálogo o administradora | `shelf117.modes` de `setting` | Un modo nuevo se agrega con la hora de guardado; los anteriores se conservan para leer descuentos pasados. Misma operación y versión que Compras. Sin permiso se muestra el modo y no se ofrece guardar. |
+| (f) filas «Reglas y precios · Anticipo y entregas» y «Preferencias · Sonido, movimiento y PIN» | Todas; «Reglas y precios» la edita la administradora o la colaboradora con permiso de catálogo («Editar catálogo, precios y reglas») y las demás la ven en solo lectura | Destinos existentes | Abren #549 y #548. |
 
 Ayudas del modo de descuento, iguales a las de Compras:
 

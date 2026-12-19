@@ -20,7 +20,8 @@ import { color } from '../ui/theme';
 import { Door } from './Door';
 import { FirstRunWelcome } from './FirstRunWelcome';
 import { useSession, type SessionApi } from './useSession';
-import { entryPolicy117, needsEntry117 } from './entryPolicy117';
+import { entryPolicy117, guestAccess117, needsEntry117 } from './entryPolicy117';
+import { SinAcceso117 } from '../ui/SinAcceso117';
 import type { ComponentType } from 'react';
 
 const READING_WIDTH = 720;
@@ -48,6 +49,7 @@ function Gate({ api }: { api: SessionApi }) {
   // P-42 ronda 2: from 1024 px the column leaves 208 px on its left for the rail and its gutter (three tracks).
   const wide = wideColumn(useWindowDimensions().width, READING_WIDTH);
   if (quoteWorkshop117(api)) return <GateBody api={api} />;
+  if (api.sinAcceso) return <GateBody api={api} />;
   if (
     policy117 &&
     api.session &&
@@ -82,11 +84,14 @@ function GateBody({ api }: { api: SessionApi }) {
   if (api.session && api.catalog) {
     // #137 (P-32): the first time without an account, or from Ajustes › Ayuda, the welcome comes before the tabs.
     if (!locked && !api.welcomeReady) return <Loading label="Abriendo MACA…" />;
+    if (!locked && api.sinAcceso) {
+      return <SinAcceso117 onSignOut={() => api.clearSinAcceso()} busy={api.busy} />;
+    }
     if (policy117 && needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))) {
       if (locked) return lockView;
       if (process.env.EXPO_PUBLIC_ENTRY_WORKSHOP) {
         const ConnectedEntry117 = require('./ConnectedEntry117').ConnectedEntry117 as ComponentType<{ api: SessionApi; allowGuest: boolean }>;
-        return <ConnectedEntry117 api={api} allowGuest={policy117.allowGuest} />;
+        return <ConnectedEntry117 api={api} allowGuest={guestAccess117(policy117)} />;
       }
     }
     if (!locked && api.welcomeOpen) return <FirstRunWelcome api={api} />;

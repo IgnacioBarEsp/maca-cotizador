@@ -46,6 +46,9 @@ export const FLOWS: FlowRegistry = {
     HelpScreen: { file: 'src/ui/HelpScreen.tsx', name: 'Ayuda' },
     Purchases117: { file: 'src/ui/Purchases117.web.tsx', name: 'Compras' },
     Sales117: { file: 'src/ui/Sales117.web.tsx', name: 'Ventas por temporada' },
+    WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
+    People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
+    SinAcceso117: { file: 'src/ui/SinAcceso117.tsx', name: 'Sin acceso' },
   },
   flows: [
     {
@@ -404,6 +407,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'El filtro y los faltantes marcados mientras la pantalla está abierta; el total registrado se conserva',
       exit: '‹ Atrás; se puede deshacer el total registrado',
       endState: 'La florista ve los faltantes y el desglose, y dejó registrado el total de la compra con su deducción',
+    },
+    {
+      id: 'F-25', name: 'Ajustes del taller y Personas', tab: 'ajustes',
+      trigger: 'Más › «Ajustes del taller»; Más › «Personas del taller» solo para administración',
+      steps: [
+        { screen: 'WorkshopSettings117', action: '«Apariencia», «Acceso» y «Datos del taller»', result: 'La apariencia, la entrada sin cuenta y las listas del taller con su conteo', place: 'pantalla' },
+        { screen: 'WorkshopSettings117', action: '«Borrar todos los ramos» y escribir BORRAR; «Recuperar lista anterior» y escribir RECUPERAR', result: 'Los ramos pasan a la Papelera por lote y vuelven los del último lote que siguen allí', place: 'hoja' },
+        { screen: 'People117', action: 'Aprobar acceso, Guardar permisos, Quitar acceso o Devolver acceso', result: 'La persona cambia de grupo o de permisos; quitar la deja en «Sin acceso» 90 días y la confirmación lo dice', place: 'pantalla' },
+        { screen: 'SinAcceso117', action: 'La cuenta en «Sin acceso» intenta entrar', result: 'La pantalla Sin acceso explica el estado y ofrece «Cerrar sesión»', place: 'pantalla' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'La lista abierta y el último lote de cada lista en este teléfono; el detalle de la persona abierta',
+      exit: '«← Volver» regresa a Más; «Cancelar» cierra la confirmación sin mover la lista ni quitar el acceso',
+      endState: 'La apariencia, la entrada sin cuenta, las listas y las personas con su acceso al día',
     }
   ],
   guarded: [
@@ -474,5 +491,10 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
     { label: 'Quitar uno, …', file: 'src/ui/system/Stepper.tsx', kind: 'borra', guard: 'inverso', how: 'El − del selector del sistema base resta uno a la vista; el + lo devuelve, y en el mínimo queda al 38 % (lote 2, P-45). En la receta del editor de cotización, el − desde un paso quita la flor y el aviso ofrece «Deshacer» 5 s (P-50)' },
+    { label: 'Borrar todos los ramos', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación que pide escribir BORRAR; mueve los ramos activos a la Papelera por lote y «Recuperar lista anterior» los devuelve mientras sigan allí (P-22)' },
+    { label: 'Borrar todas las flores e insumos', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación que pide escribir BORRAR; mueve los insumos activos a la Papelera por lote y «Recuperar lista anterior» los devuelve mientras sigan allí (P-22)' },
+    { label: 'Borrar todos los clientes', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación que pide escribir BORRAR; mueve los clientes activos a la Papelera por lote y «Recuperar lista anterior» los devuelve mientras sigan allí (P-22)' },
+    { label: 'Borrar', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Es el título y el botón de confirmar de la hoja de borrar en lote; solo se activa escribiendo BORRAR y «Cancelar» la cierra sin tocar nada' },
+    { label: 'Quitar acceso', file: 'src/ui/People117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación de People117 que dice «¿Quitar acceso a X?» y que la cuenta se olvida a los 90 días; el foco inicial está en «Cancelar» y no aparece sobre la propia cuenta' },
   ],
 };

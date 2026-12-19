@@ -30,6 +30,7 @@ import {
 } from './backup-format';
 import { anonymizeFields, PERSONAL_FIELDS } from '../../shared/src/domain/dictionary';
 import type { EntityName, Fields } from '../../shared/src/protocol/types';
+import { forgetRemovedAccounts } from './accounts';
 import { currentEpoch } from './auth';
 import type { Env } from './env';
 import {
@@ -86,6 +87,7 @@ export async function runBackup(env: Env, step: WorkflowStep, id: string): Promi
  */
 export async function runRetention(env: Env, step: WorkflowStep): Promise<void> {
   try {
+    await step.do('retencion-cuentas', () => forgetRemovedAccounts(env, Date.now()));
     const plan = await step.do('retencion-inicio', async (): Promise<{ at: string; cut: RetentionCutoffs } | null> => {
       const at = new Date().toISOString();
       const periods = await readPeriods(env);

@@ -2,7 +2,8 @@ import { SELF, env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PENDING_LIMIT, PENDING_TTL_MS } from '../../shared/src/domain/accounts';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type PushResponse } from '../../shared/src/protocol/types';
-import { BASE_URL, allow, callLink, clientFields, linkDevice, materialFields, newClient, signToken, type TestClient } from './helpers';
+import { changeAccount, forgetRemovedAccounts } from '../src/accounts';
+import { BASE_URL, allow, callLink, clientFields, deviceOf, linkDevice, materialFields, newClient, signToken, type TestClient } from './helpers';
 
 // Fictitious accounts only: the repository is public (D-060).
 const newUid = () => `uid-${crypto.randomUUID()}`;
@@ -169,26 +170,133 @@ describe('cuentas con roles (P-21)', () => {
   describe('la última administradora', () => {
     beforeEach(emptyShop);
 
-    it('no puede volverse colaboradora, ni quitarse, ni borrar su cuenta', async () => {
+    it('rechaza actuar sobre la propia cuenta, salvo la baja propia que sigue protegida si es la última', async () => {
       const admin = await newClient();
       const demote = await act(admin, admin.link.uid, { action: 'cambiar', role: 'colaboradora', permissions: [] });
-      expect(demote.status).toBe(400);
-      expect(await demote.json()).toMatchObject({ account: 'last_admin' });
-      expect((await act(admin, admin.link.uid, { action: 'quitar' })).status).toBe(400);
+      expect(demote.status).toBe(403);
+      expect(await demote.json()).toMatchObject({ error: 'not_allowed' });
+      expect((await act(admin, admin.link.uid, { action: 'quitar' })).status).toBe(403);
+      expect((await act(admin, admin.link.uid, { action: 'devolver' })).status).toBe(403);
+      expect((await act(admin, admin.link.uid, { action: 'aprobar', role: 'admin', permissions: [] })).status).toBe(403);
       const remove = await post('/api/v1/account/delete', { idToken: await signToken({ sub: admin.link.uid }) });
       expect(remove.status).toBe(400);
+      expect(await remove.json()).toMatchObject({ account: 'last_admin' });
       expect(await get('/api/v1/account', admin.link.credential).then((response) => response.status)).toBe(200);
     });
 
-    it('con otra administradora, una puede quitar a la otra y sus teléfonos dejan de entrar', async () => {
+    it('con otra administradora, una puede quitar a la otra, sus teléfonos dejan de entrar y otra puede devolverle el acceso', async () => {
       const first = await newClient();
       const second = await newClient();
       expect((await act(first, second.link.uid, { action: 'quitar' })).status).toBe(200);
       const after = await get('/api/v1/account', second.link.credential);
       expect(after.status).toBe(401);
       expect(await after.json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
-      // Now `first` is the last one.
-      expect((await act(first, first.link.uid, { action: 'quitar' })).status).toBe(400);
+      const list = (await (await get('/api/v1/accounts', first.link.credential)).json()) as { accounts: { uid: string; status: string; role: string }[] };
+      expect(list.accounts.find((account) => account.uid === second.link.uid)).toMatchObject({ status: 'sin_acceso', role: 'admin' });
+      // La última administradora activa (first) no se cambia a sí misma por Personas.
+      expect((await act(first, first.link.uid, { action: 'quitar' })).status).toBe(403);
+      // Otra administradora activa no existe para quitar a first; devolver a second reactiva su acceso.
+      expect((await act(first, second.link.uid, { action: 'devolver' })).status).toBe(200);
+      const restored = await get('/api/v1/account', second.link.credential);
+      expect(restored.status).toBe(200);
+      expect(await restored.json()).toMatchObject({ role: 'admin' });
+    });
+
+    it('legado: la fundadora en allowlist sin fila cuenta como admin y quitar no da LAST_ADMIN falso', async () => {
+      const admin = await newClient();
+      const founder = newUid();
+      await allow(founder);
+      expect(await act(admin, founder, { action: 'quitar' })).toMatchObject({ status: 200 });
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(founder).first()).toBeNull();
+      // Última administradora: quitamos a `admin` de allowlist para que la fundadora sin fila sea
+      // de verdad la última administradora y quitar dé LAST_ADMIN.
+      await env.DB.prepare('DELETE FROM allowlist WHERE uid = ?').bind(admin.link.uid).run();
+      const only = newUid();
+      await allow(only);
+      const device = { id: 'dev-caller', code: 'D0', uid: 'uid-caller', role: 'admin' as const, permissions: [] as [] };
+      await expect(changeAccount(env, device, only, { action: 'quitar' }))
+        .rejects.toMatchObject({ code: 'bad_request', extra: { account: 'last_admin' } });
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(only).first()).not.toBeNull();
+    });
+
+    it('devolver en taller aislado rota credenciales como aprobar: teléfonos viejos piden entrar otra vez', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, ['pedidos']);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const before = await env.DB.prepare('SELECT credential_hash FROM devices WHERE uid = ?').bind(helper.link.uid).first<{ credential_hash: string }>();
+      const scoped = { ...env, isolatedWorkshop: { id: 'taller-ficticio' } };
+      await changeAccount(scoped, deviceOf(admin), helper.link.uid, { action: 'devolver' });
+      const after = await env.DB.prepare('SELECT credential_hash FROM devices WHERE uid = ?').bind(helper.link.uid).first<{ credential_hash: string }>();
+      expect(after?.credential_hash).not.toBe(before?.credential_hash);
+      expect((await get('/api/v1/account', helper.link.credential)).status).toBe(401);
+      const again = await linkDevice(helper.link.uid);
+      expect(await (await get('/api/v1/account', again.credential)).json()).toMatchObject({ role: 'colaboradora', permissions: ['pedidos'] });
+    });
+
+    it('quitar conserva la fila sin_acceso, saca allowlist y devolver la restaura con sus permisos', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, ['catalogo']);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const row = await env.DB.prepare('SELECT name, email, role, status, permissions, decided_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first<Record<string, unknown>>();
+      expect(row).toMatchObject({ name: 'Ayudante ficticia', email: `${helper.link.uid}@ejemplo.test`, role: 'colaboradora', status: 'sin_acceso', permissions: '["catalogo"]' });
+      expect(row?.decided_at).toEqual(expect.any(String));
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
+      const list = (await (await get('/api/v1/accounts', admin.link.credential)).json()) as { accounts: { uid: string; status: string; removedAt: string | null }[] };
+      expect(list.accounts.find((account) => account.uid === helper.link.uid)).toMatchObject({ status: 'sin_acceso', removedAt: row?.decided_at });
+      expect((await act(admin, helper.link.uid, { action: 'devolver' })).status).toBe(200);
+      const restored = await env.DB.prepare('SELECT status, role, permissions FROM accounts WHERE uid = ?').bind(helper.link.uid).first();
+      expect(restored).toEqual({ status: 'activa', role: 'colaboradora', permissions: '["catalogo"]' });
+      expect((await get('/api/v1/account', helper.link.credential)).status).toBe(200);
+      // Repetir devolver no duplica allowlist ni rompe.
+      expect((await act(admin, helper.link.uid, { action: 'devolver' })).status).toBe(404);
+      const allowRows = await env.DB.prepare('SELECT COUNT(*) AS n FROM allowlist WHERE uid = ?').bind(helper.link.uid).first<{ n: number }>();
+      expect(allowRows?.n).toBe(1);
+    });
+
+    it('requestAccess de una cuenta sin_acceso responde not_allowed/sin_acceso y no la vuelve solicitud', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, []);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const response = await askToJoin(helper.link.uid);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
+      expect(await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(helper.link.uid).first()).toEqual({ status: 'sin_acceso' });
+    });
+
+    it('forgetRemovedAccounts olvida a los 91 días y conserva a los 89; listAccounts y la baja propia limpian', async () => {
+      const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+      const recent = new Date(Date.now() - 89 * 24 * 60 * 60 * 1000).toISOString();
+      await env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-vieja', 'v@ejemplo.test', 'Vieja', 'colaboradora', 'sin_acceso', '[]', ?)").bind(old).run();
+      await env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-reciente', 'r@ejemplo.test', 'Reciente', 'colaboradora', 'sin_acceso', '[]', ?)").bind(recent).run();
+      expect(await forgetRemovedAccounts(env)).toBe(1);
+      expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-vieja'").first()).toBeNull();
+      expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-reciente'").first()).not.toBeNull();
+      await env.DB.prepare('DELETE FROM accounts WHERE uid = ?').bind('uid-reciente').run();
+    });
+
+    it('baja propia de una cuenta sin_acceso borra su fila; la última administradora sigue sin poder irse', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, []);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const deleted = await post('/api/v1/account/delete', { idToken: await signToken({ sub: helper.link.uid }) });
+      expect(deleted.status).toBe(200);
+      expect(await deleted.json()).toEqual({ deleted: true });
+      expect(await env.DB.prepare('SELECT uid FROM accounts WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
+    });
+
+    it('una colaboradora recibe 403 en listar y en aprobar, rechazar, cambiar, quitar y devolver', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, []);
+      expect((await get('/api/v1/accounts', helper.link.credential)).status).toBe(403);
+      for (const action of [
+        { action: 'aprobar', role: 'colaboradora', permissions: [] },
+        { action: 'rechazar' },
+        { action: 'cambiar', role: 'colaboradora', permissions: [] },
+        { action: 'quitar' },
+        { action: 'devolver' },
+      ]) {
+        expect((await act(helper, admin.link.uid, action)).status).toBe(403);
+      }
     });
 
     it('borrar la propia cuenta pide contraseña reciente, detiene sus teléfonos y no deja datos de la cuenta', async () => {
@@ -217,10 +325,19 @@ describe('cuentas con roles (P-21)', () => {
       const res = await act(admin, uid, { action: 'quitar' });
       expect(res.status).toBe(200);
 
-      const account = await env.DB.prepare('SELECT uid FROM accounts WHERE uid = ?').bind(uid).first<{ uid: string }>();
-      expect(account).toBeNull();
+      const account = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(uid).first<{ status: string }>();
+      expect(account).toEqual({ status: 'sin_acceso' });
       const allowlistRow = await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(uid).first<{ uid: string }>();
       expect(allowlistRow).toBeNull();
+    });
+
+    it('vincular una cuenta sin_acceso responde not_allowed/sin_acceso en vez de un rechazo genérico', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, []);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const denied = await callLink({ idToken: await signToken({ sub: helper.link.uid }) });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
     });
 
     it('quien fue rechazada o quitada puede volver a pedir acceso, sin los permisos que tenía', async () => {
@@ -267,6 +384,16 @@ describe('cuentas con roles (P-21)', () => {
       expect(await (await get('/api/v1/account', link.credential)).json()).toMatchObject({ role: 'admin', permissions: [] });
       const row = await env.DB.prepare('SELECT role, status FROM accounts WHERE uid = ?').bind(uid).first();
       expect(row).toEqual({ role: 'admin', status: 'activa' });
+    });
+
+    it('el esquema admite status sin_acceso y conserva una fila activa existente', async () => {
+      const uid = newUid();
+      await env.DB.prepare(
+        "INSERT INTO accounts (uid, email, name, role, status, permissions) VALUES (?, 'f@ejemplo.test', 'Ficticia', 'colaboradora', 'sin_acceso', '[]')",
+      ).bind(uid).run();
+      const row = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(uid).first<{ status: string }>();
+      expect(row?.status).toBe('sin_acceso');
+      await env.DB.prepare('DELETE FROM accounts WHERE uid = ?').bind(uid).run();
     });
 
     it('la migración 0005 copia la lista de acceso como administradoras', async () => {

@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { entryPolicy117, needsEntry117 } from './entryPolicy117';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  entryPolicy117,
+  guestAccess117,
+  needsEntry117,
+  readGuestPreference117,
+  writeGuestPreference117,
+} from './entryPolicy117';
 
 describe('entryPolicy117', () => {
   it('rejects absent, invalid, and crossed ids', () => {
@@ -65,10 +71,12 @@ describe('needsEntry117', () => {
     expect(needsEntry117(guestAllowed, false, true)).toBe(false);
   });
 
-  it('hides guest-allowed entry unless the welcome is open', () => {
-    expect(needsEntry117(guestAllowed, false, false)).toBe(false);
-    expect(needsEntry117(guestAllowed, false, true)).toBe(false);
-    expect(needsEntry117(guestAllowed, true, false)).toBe(true);
+  it('hides guest-allowed entry unless the welcome is open and the browser allows it', () => {
+    expect(needsEntry117(guestAllowed, false, false, true)).toBe(false);
+    expect(needsEntry117(guestAllowed, false, true, true)).toBe(false);
+    expect(needsEntry117(guestAllowed, true, false, true)).toBe(true);
+    expect(needsEntry117(guestAllowed, false, false, false)).toBe(true);
+    expect(needsEntry117(guestAllowed, false, false)).toBe(true);
   });
 
   it('replays deterministically', () => {
@@ -76,7 +84,39 @@ describe('needsEntry117', () => {
     const second = entryPolicy117('lab-1', 'lab-1', 'lab-1');
     expect(first).toEqual({ allowGuest: true });
     expect(second).toEqual(first);
-    expect(needsEntry117(first, false, false)).toBe(false);
-    expect(needsEntry117(second, false, false)).toBe(false);
+    expect(needsEntry117(first, false, false, true)).toBe(false);
+    expect(needsEntry117(second, false, false, true)).toBe(false);
+  });
+});
+
+describe('preferencia Permitir entrar sin cuenta', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lee la preferencia del navegador y solo la enciende si el despliegue ya permite entrar sin cuenta', () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    });
+    const deploymentAllows = entryPolicy117('lab-1', 'lab-1', 'lab-1');
+    const deploymentForbids = entryPolicy117('lab-1', 'lab-1', undefined);
+
+    expect(readGuestPreference117()).toBe(false);
+    expect(guestAccess117(deploymentAllows)).toBe(false);
+    expect(needsEntry117(deploymentAllows, false, false)).toBe(true);
+
+    writeGuestPreference117(true);
+    expect(readGuestPreference117()).toBe(true);
+    expect(guestAccess117(deploymentAllows)).toBe(true);
+    expect(needsEntry117(deploymentAllows, false, false)).toBe(false);
+    expect(guestAccess117(deploymentForbids)).toBe(false);
+    expect(needsEntry117(deploymentForbids, false, false)).toBe(true);
+
+    writeGuestPreference117(false);
+    expect(readGuestPreference117()).toBe(false);
+    expect(guestAccess117(deploymentAllows)).toBe(false);
+    expect(needsEntry117(deploymentAllows, false, false)).toBe(true);
   });
 });

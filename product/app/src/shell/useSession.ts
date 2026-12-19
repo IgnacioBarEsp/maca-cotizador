@@ -30,7 +30,7 @@ import { passwordField, type PasswordChange } from '../ui/passwordForm';
 import { networkStatus } from '../ui/useSavingSummary';
 import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
-  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
+  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, SinAccesoError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
@@ -241,6 +241,8 @@ export function useSession() {
   /** This device's account (P-21): role, permissions and, for an administrator, how many requests wait. */
   const [account, setAccount] = useState<MyAccount | null>(null);
   const [people, setPeople] = useState<AccountEntry[] | null>(null);
+  /** La cuenta quedó en «Sin acceso»: la pantalla explicativa reemplaza la app hasta «Cerrar sesión». */
+  const [sinAcceso, setSinAcceso] = useState(false);
   /**
    * Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. Only
    * how much waits and a masked e-mail: the account signing in has not proved it is the previous one (#262, Codex).
@@ -621,6 +623,7 @@ export function useSession() {
       });
       if (dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
+        if (result.error instanceof SinAccesoError) setSinAcceso(true);
         if (result.error instanceof LocalWriteScopeError) {
           if (dataScope !== undefined) throw result.error;
           return false;
@@ -676,6 +679,7 @@ export function useSession() {
             setMessage(accountOnly
               ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
               : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+            if (accountOnly) setSinAcceso(true);
           } catch {
             invalidateSession(current);
             throw new Error('No pude abrir la cuenta. Vuelve a abrir MACA.');
@@ -979,6 +983,7 @@ export function useSession() {
             throw error;
           }
           if (!(await replaceSession(current, dataScope))) throw new LocalWriteScopeError();
+          setSinAcceso(false);
           syncSoon();
           if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
           // Gemini M-4: a folio she may have shared changed; she reads the new one once.
@@ -1141,6 +1146,7 @@ export function useSession() {
       }
       status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
+      if (error instanceof SinAccesoError) setSinAcceso(true);
       if (!onEntryFailure) setMessage(floristError(error, 'No pude crear tu cuenta.'));
       onEntryFailure?.(floristError(error, 'No pude crear tu cuenta.'));
       return false;
@@ -1193,6 +1199,10 @@ export function useSession() {
     }
   }, [run, replaceSession]);
 
+  const clearSinAcceso = useCallback(() => {
+    setSinAcceso(false);
+    setMessage('');
+  }, []);
   const signOut = useCallback(() => leaveAccount('sign-out'), [leaveAccount]);
 
   /**
@@ -1345,6 +1355,8 @@ export function useSession() {
     clearAccountNote: () => setAccountNote(''),
     account,
     people,
+    sinAcceso,
+    clearSinAcceso,
     refreshAccount,
     loadPeople,
     changePerson,

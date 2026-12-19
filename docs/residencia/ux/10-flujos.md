@@ -42,6 +42,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 2 (código) | Ramo nuevo en el Catálogo |
 | F-18 Turnos, días sin envío y zonas | Ajustes | Ajustes → Envíos → Zonas y costos | 5 · 15 (código) | Cada día dice qué turnos salen |
 | F-19 Ver resultados de temporada | Ajustes | Ajustes → «Resultados de temporada» | 2 · 6 (código) | Sabe cuánto vendió y cuántas cotizaciones aceptaron |
+| F-25 Ajustes del taller y Personas | Ajustes | Más → Ajustes del taller · Más → Personas del taller | 2 · 4 (código) | Listas, apariencia y personas al día |
 
 Falta un flujo de las historias de usuario: el pedido de la plataforma. F-04 (por presupuesto, #48) y F-03 (ramo especial, #49) entraron con P-09. F-03b (P-26 A2, #92) tiene un componente probado de forma aislada. La integración en el editor y el pedido sigue pendiente en la [tarea 2.2](../../../openspec/changes/add-reference-photo-rules/tasks.md): el contrato sincroniza claves de imagen y aún necesita admitir las notas.
 
@@ -73,6 +74,7 @@ La medición histórica de una venta completa por WhatsApp fue de **25 toques** 
 | F-20 · Web P-109 | Más → Compras → periodo → faltante → pedido o anotar existencias → guardar | Dos toques para marcar desde Más. El recuento se corrige desde En el taller. La preparación y la entrega cambian lo disponible según la regla elegida. [Evidencia](../evidence/E-541-compras-web.md) |
 | F-19 · Web P-110 | Más → Ventas por temporada → periodo o fechas → cifras y clasificación | Un toque desde Más para el resumen inicial, dos para un periodo. Sin escritura. [Evidencia](../evidence/E-543-ventas-web.md) |
 | F-06 · Web P-111 | Apartar → Ramos y detalles → Otro ramo o Añadir un detalle → confirmar pedido | Dos toques para repetir el ramo. La retirada se puede deshacer. [Evidencia](../evidence/E-545-ramos-detalles-web.md) |
+| F-25 · Web P-117 | Más → Ajustes del taller → apariencia, acceso, datos del taller y compras; Más → Personas del taller → detalle → aprobar, quitar o devolver | Dos toques desde Más a Ajustes; dos toques a Personas y su detalle. El lote pide BORRAR o RECUPERAR; quitar pide confirmación y deja «Sin acceso» 90 días para devolver. [Evidencia](../evidence/E-557-ajustes-personas-web.md) |
 | F-05 · Por responder | Consultar A y elegir B en la hoja de respuesta | Se acepta B de la versión enviada. La aceptación no aparta ni cobra. |
 | F-06 · Apartar | Guardar sobre el pedido aceptado | El folio queda ligado una sola vez al pedido. Anular conserva su historia y no libera el número. |
 
@@ -288,15 +290,27 @@ Caso habitual desde Más, un toque en la fila. Caso largo de descarga, un toque 
 
 **F-19 Ver resultados de temporada.** [#66](https://github.com/IgnacioBarEsp/maca-cotizador/issues/66), ronda 2 (variante C2, `SeasonResultsScreen`). Desde #416 se entra por Ajustes › «Resultados de temporada»: es una consulta de pocas veces al año y no va en el camino de los pedidos. Abre en la última temporada que empezó. Arriba se elige San Valentín, Día de las Madres u «Otras fechas», que abre una hoja con sus dos días y «Ver resultados». Debajo: «Vendido», con el importe y cuántos pedidos; «Pedidos», con «Además, $X en N por apartar» y un renglón por estado; y «Cotizaciones aceptadas», con «19 de 31 enviadas» (el porcentaje solo desde 10 enviadas). «Vendido» cuenta desde Apartados; la temporada se mide por la fecha de entrega. Con 0 pedidos dice «Sin pedidos en estas fechas» y ofrece «Cotizar un ramo». Cuesta 2 toques y 6 en el caso largo con «Otras fechas». No hay tiempo de cotizar: D-052 canceló el cronometraje. Cada renglón de estado abre la lista de sus pedidos, y cada pedido, su ficha ([prototipo](propuestas/prototipo-resultados-66.html), [ronda 1](propuestas/resultados-66-ronda1.md)).
 
+**F-25 Ajustes del taller y Personas.** P-117, [#557](https://github.com/IgnacioBarEsp/maca-cotizador/issues/557). Más abre «Ajustes del taller» en una pantalla y «Personas del taller» en otra, solo para administración.
+
+| Pantalla | Acción | Lugar | Queda |
+|---|---|---|---|
+| Ajustes del taller | Elegir «Apariencia», «Permitir entrar sin cuenta», «Descontar flores e insumos» o abrir una lista | Pantalla | La preferencia local o el modo guardado con su versión |
+| Ajustes del taller | «Borrar todos los ramos», «Borrar todas las flores e insumos» o «Borrar todos los clientes» y escribir BORRAR | Hoja | Los activos pasan a la Papelera por lote con el mismo `binnedAt117` y `binBatch117`; «Recuperar lista anterior» los devuelve mientras sigan allí |
+| Personas del taller | Abrir una persona y elegir «Aprobar acceso», «Guardar permisos», «Quitar acceso» o «Devolver acceso» | Pantalla | La persona cambia de grupo o permisos; quitar conserva la fila en «Sin acceso» 90 días y la confirmación lo dice |
+
+- Viaja: el lote del último «Borrar todos» de cada lista se guarda solo en este teléfono; las personas se leen del servidor.
+- Salida: «← Volver» regresa a Más; «Cancelar» cierra la confirmación sin mover la lista ni quitar el acceso; un rechazo o una cuenta ya decidida recargan la lista.
+- Estado final: Ajustes y Personas al día, con la última administradora protegida.
+
 ## Acciones que borran o mueven dinero
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido, Olvidé mi clave y Canjear. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 67. En P-111, al quitar un ramo adicional o un detalle se ofrece deshacer. En P-108, «Descartar» y «Descartar cambios» requieren confirmación. «Quitar» una línea permite deshacer. En P-107, «Descartar carga» pide confirmación y permite recuperar las filas pendientes con «Deshacer». En P-104 se puede quitar el filtro de fecha o borrar la búsqueda sin guardar. La anulación y la cancelación piden confirmación. Liquidar deja el movimiento disponible para anularlo. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
+El registro declara 72. En P-117, «Borrar todos los ramos», «Borrar todas las flores e insumos», «Borrar todos los clientes», «Borrar» y «Quitar acceso» piden confirmación; el borrado por lote se recupera mientras siga en la Papelera y quitar conserva «Sin acceso» 90 días para devolver. En P-111, al quitar un ramo adicional o un detalle se ofrece deshacer. En P-108, «Descartar» y «Descartar cambios» requieren confirmación. «Quitar» una línea permite deshacer. En P-107, «Descartar carga» pide confirmación y permite recuperar las filas pendientes con «Deshacer». En P-104 se puede quitar el filtro de fecha o borrar la búsqueda sin guardar. La anulación y la cancelación piden confirmación. Liquidar deja el movimiento disponible para anularlo. La recuperación de cuenta de P-86 abre un formulario y permite volver. La acción del mismo nombre en el bloqueo local mantiene la confirmación de borrado.
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 31 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
+| Confirmar en su lugar | 36 | «Anular pago», «Cancelar pedido», «Borrar ramo», «Descartar» al salir de una ficha, «Descartar captura», «Borrar mi cuenta» y «Quitar acceso» (P-21, P-22), «Borrar todos los ramos», «Borrar todas las flores e insumos», «Borrar todos los clientes», «Borrar» y «Quitar acceso» (P-117), «Borrar de este teléfono y entrar» (P-40); y las dos muestras destructivas de la vitrina del sistema base, que abren `ConfirmSheet` (P-45) |
 | «Deshacer» | 18 | Quitar un ramo adicional o detalle de la reserva (P-111), retirar la opción, la foto o una línea del borrador de ensayo (P-93), «Quitar» una foto de referencia (P-26), «Quitar precio», «Quitar fecha», «Quitar aviso», «Borrar …» y «Quitar la copia de …» de Guardado, «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18), y «Canjear d'tallito sorpresa» del Club Florece (P-28) |
 | Sin guardar hasta otra acción | 9 | «Olvidé mi clave» en el formulario de acceso de P-86. Los «Quitar» de la ficha del ramo y la × «Borrar búsqueda» del buscador del sistema base (P-45) |
 | Inversa a la vista | 9 | − y +, también el selector − y + del sistema base (P-45), cuyo − en la receta del editor quita la flor con «Deshacer» en el aviso (P-50); «Deshacer la carga»; «Quitar la clave» de «Máxima seguridad» (P-30), que se vuelve a activar; «Guardar pago», que se anula; «Registrar venta», que se anula en el detalle, y «Confirmar pedido» (P-103), con «Deshacer pago» en el pedido |

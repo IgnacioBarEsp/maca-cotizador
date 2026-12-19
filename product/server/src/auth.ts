@@ -80,6 +80,12 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
           .run();
         throw new HttpError('not_allowed', { account: 'pending' });
       }
+      if (account?.status === 'sin_acceso') {
+        throw new HttpError('not_allowed', {
+          account: 'sin_acceso',
+          message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
+        });
+      }
       throw new HttpError('not_allowed');
     }
     return;
@@ -96,6 +102,12 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
          permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END`,
     ).bind(identity.uid, identity.email, identity.emailVerified ? 1 : 0, new Date(now).toISOString()).run();
     return;
+  }
+  if (row?.status === 'sin_acceso') {
+    throw new HttpError('not_allowed', {
+      account: 'sin_acceso',
+      message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
+    });
   }
   if (row?.status === 'pendiente') {
     await env.DB.prepare('UPDATE accounts SET email_verified = ? WHERE uid = ?').bind(identity.emailVerified ? 1 : 0, identity.uid).run();
