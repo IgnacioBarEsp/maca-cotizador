@@ -64,7 +64,7 @@ const gift = (r: ClubRedemption) => ({
 async function check(clientId: string, r: ClubRedemption, by = UID) {
   const group = await readClubGroup(env.DB, clientId);
   const { today, calendar } = await readGiftCalendar(env.DB, NOW);
-  return checkRedemptionCreate({ group, redemption: r, gift: gift(r), by, today, window: CLUB_FLORECE_WINDOW, calendar });
+  return checkRedemptionCreate({ group, redemption: r, gift: gift(r), by, today, now: new Date(NOW).toISOString(), window: CLUB_FLORECE_WINDOW, calendar });
 }
 
 describe('readClientGroup', () => {
@@ -196,7 +196,7 @@ describe('readGiftCalendar', () => {
       await paidOrders(8, ['club-a']);
       const group = await readClubGroup(env.DB, 'club-a');
       const r = redemption('club-a');
-      const base = { group, redemption: r, by: UID, today, window: CLUB_FLORECE_WINDOW, calendar };
+      const base = { group, redemption: r, by: UID, today, now: new Date(NOW).toISOString(), window: CLUB_FLORECE_WINDOW, calendar };
       expect(checkRedemptionCreate({ ...base, gift: gift(r) })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
       expect(checkRedemptionCreate({ ...base, gift: { ...gift(r), deliveryDate: '2026-12-18' } })).toEqual({ ok: false, reason: 'bad_pickup_date', pickup: 'alta_demanda' });
       // Navidad is an annual date that is on, with no high season: the week before it blocks nothing (v1.17).

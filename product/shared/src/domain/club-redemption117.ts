@@ -30,12 +30,23 @@ import {
 } from './club-florece';
 import { giftDayVerdict, type GiftCalendar117, type GiftDayProblem } from './club-gift-day117';
 import type { DeliveryMode, OrderState } from './order';
+import { localDate } from './quote';
 
 /**
  * The club dates (#199), the same as `CLUB_WINDOW` in the app's `club/clubFlorece.ts`. The Worker needs them to
  * recount the garden; hot-patch.md points the app at this constant so there is one source.
  */
 export const CLUB_FLORECE_WINDOW: ClubWindow = Object.freeze({ startDate: '2026-03-01', endDate: '2026-12-31' });
+
+/**
+ * #566 (re-revisión v3, Major): the instant #566 ships, 19 December 2026 at 00:00 in the shop (UTC-6). Only phones
+ * from before #566 kept their redemptions in the device meta (#199); from this instant on every redemption is born in
+ * the synced entity with its pickup gift. A historical redemption is the one-time upload of that old meta, so it was
+ * made before this instant: a later one would be a new redemption dressed as already delivered, out of the agenda and
+ * impossible to undo. The cutoff is fixed on purpose: a redemption an old app still writes to its meta after it is
+ * refused with `historico_invalido`, and the new app drops that meta with its one-time notice (`CLUB_META_NOTICE`).
+ */
+export const CLUB_HISTORICAL_CUTOFF_117 = '2026-12-19T06:00:00.000Z';
 
 /** The line the gift order carries: «Arreglo sorpresa · Club Florece» at $0. */
 export const GIFT_ORDER_DESCRIPTION = 'Arreglo sorpresa · Club Florece';
@@ -83,6 +94,8 @@ export type RedemptionRejection =
   | 'fuera_de_fechas'
   | 'tarjeta_equivocada'
   | 'jardin_incompleto'
+  /** A historical redemption that is not the upload of a legacy one: see `historicalProblem117`. */
+  | 'historico_invalido'
   | 'bad_gift'
   | 'bad_pickup_date';
 
@@ -161,6 +174,37 @@ export function isClubGift117(
 }
 
 /**
+ * #566 (re-revisión v3, Major): whether a redemption marked `historical` really is the one-time upload of a legacy
+ * meta redemption (#199). Only that upload skips the club dates of today and the pickup day, because it happened in the
+ * past and its gift was delivered in hand; anything else marked historical would be a new redemption that never shows
+ * in the agenda and can never be undone. It is accepted only when ALL of this holds:
+ * (a) `redeemedAt` is no later than the server's clock (`now`, an instant);
+ * (b) the shop's day of `redeemedAt` is inside the club dates;
+ * (c) `redeemedAt` is before `CLUB_HISTORICAL_CUTOFF_117`;
+ * (d) the gift was delivered when it was redeemed (`deliveredAt === redeemedAt`; a missing gift is `bad_gift` later);
+ * (e) it is the first redemption of the card: the legacy upload never redoes an undone one.
+ * The titular, the group, the stamps and `id_in_use` are checked by `checkRedemptionCreate` as for any redemption.
+ */
+export function historicalProblem117(input: {
+  redemption: Pick<ClubRedemption, 'redeemedAt' | 'attempt'>;
+  gift: Pick<GiftOrder117, 'deliveredAt'> | null;
+  now: string;
+  window: ClubWindow;
+  redo: boolean;
+}): 'historico_invalido' | null {
+  const { redemption, gift } = input;
+  const at = Date.parse(redemption.redeemedAt);
+  const now = isInstant(input.now) ? Date.parse(input.now) : Number.NaN;
+  const valid = isInstant(redemption.redeemedAt)
+    && at <= now
+    && insideWindow(localDate(new Date(at)), input.window)
+    && at < Date.parse(CLUB_HISTORICAL_CUTOFF_117)
+    && (gift === null || gift.deliveredAt === redemption.redeemedAt)
+    && !input.redo && redemption.attempt === 1;
+  return valid ? null : 'historico_invalido';
+}
+
+/**
  * #566 M1: the group may be named by any of its client ids (the server resolves `client_alias` both ways). Before
  * validating, the titular is normalized to the group's canonical holder (its smallest id) and the redemption and gift
  * ids to the canonical ones. Another group's client id or an id not derived from a group member is refused.
@@ -230,7 +274,8 @@ export function normalizeRedemption117(input: {
  *    `bad_fields:id:titular`; the next attempt and `…-r<attempt>` for the gift → `bad_redemption`; a redo on a
  *    changed record → `conflicto`;
  * 4. the garden recounted by the server: inside the club dates, the card in hand, complete →
- *    `fuera_de_fechas`, `tarjeta_equivocada`, `jardin_incompleto`;
+ *    `fuera_de_fechas`, `tarjeta_equivocada`, `jardin_incompleto`; a historical one instead of today's dates must be
+ *    the legacy upload of `historicalProblem117` → `historico_invalido`;
  * 5. the gift is the $0 pickup order of the titular card, written in the same operation → `bad_gift`;
  * 6. the pickup day follows rule 5 → `bad_pickup_date` with the reason.
  */
@@ -243,6 +288,8 @@ export function checkRedemptionCreate(input: {
   by: string;
   /** Today in the shop's calendar, from the server's clock. */
   today: string;
+  /** The server's clock as an instant; a historical redemption may not be later (re-revisión v3). */
+  now: string;
   window: ClubWindow;
   calendar: GiftCalendar117;
   /** For a redo: the revision the phone saw of the undone redemption. */
@@ -272,8 +319,14 @@ export function checkRedemptionCreate(input: {
   const card = groupCard117(group, input.window, input.today);
   const historical = storedRedemption.historical === true;
   // The dates are checked before the card, as `planRedemption` does: outside them nothing is redeemed. A historical
-  // redemption was made before the old meta was uploaded, so the club dates and the pickup day do not apply to it.
-  if (!historical && !insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
+  // redemption was made before the old meta was uploaded, so today's club dates and the pickup day do not apply to it,
+  // but only when it really is that upload: its own day, the cutoff and its delivery are checked instead (re-revisión v3).
+  if (historical) {
+    const problem = historicalProblem117({
+      redemption: storedRedemption, gift, now: input.now, window: input.window, redo: normalized.sameCard !== null,
+    });
+    if (problem) return { ok: false, reason: problem };
+  } else if (!insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
   if (card.cardNumber !== storedRedemption.cardNumber) return { ok: false, reason: 'tarjeta_equivocada' };
   if (historical ? card.flowersOnCard < CLUB_FLORECE_CARD_SIZE : !card.canRedeem) return { ok: false, reason: 'jardin_incompleto' };
 
@@ -336,6 +389,9 @@ export function checkRedemptionUndo(input: {
     incoming.clientId !== stored.clientId || incoming.cardNumber !== stored.cardNumber
     || incoming.attempt !== stored.attempt || incoming.giftOrderId !== stored.giftOrderId
     || incoming.redeemedAt !== stored.redeemedAt || incoming.redeemedBy !== stored.redeemedBy
+    // An undo never turns a redemption historical (a stored historical one was refused above, re-revisión v3): a redo
+    // would inherit it and leave the agenda.
+    || incoming.historical === true
     || !isInstant(undoneAt)
   ) return { ok: false, reason: 'bad_redemption', existing: stored };
   const gift = input.gift && input.gift.id === stored.giftOrderId ? input.gift : null;

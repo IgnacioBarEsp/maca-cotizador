@@ -36,6 +36,14 @@
 - **m-b (campos del regalo):** el Worker rechaza cambiar `modality` o `shippingCents` de un regalo (`immutable_field:modality`, `immutable_field:shippingCents`) y permite mover la fecha de recolección; Pedidos muestra modalidad y envío en solo lectura.
 - **Pruebas de la vuelta:** app `npx tsc --noEmit` PASS y `npx vitest run` PASS (214 archivos, 2673 pruebas); `src/flows` PASS (11); shared `npx tsc --noEmit` PASS y `npx vitest run` PASS (47 archivos, 673 pruebas); server `npx tsc --noEmit` PASS y `npx vitest run` PASS (37 archivos, 406 pruebas).
 
+## Re-revisión v3 (18 de diciembre de 2026): 0 Blocker, 1 Major y 3 Minor, corregidos
+
+- **Major (cualquier canje podía ir como histórico):** `checkRedemptionCreate` llama a `historicalProblem117` con el reloj del Worker. Un histórico se acepta solo si `redeemedAt` no pasa del reloj del servidor, su día en la tienda cae en `CLUB_FLORECE_WINDOW`, es anterior a `CLUB_HISTORICAL_CUTOFF_117 = '2026-12-19T06:00:00.000Z'` (salida de #566), `deliveredAt = redeemedAt` y es el primer canje de la tarjeta; titular, grupo, sellos e `id_in_use` se siguen validando antes. Si no, `historico_invalido` y no se guarda nada. Deshacer ya no puede poner `historical` (`bad_redemption`). La app solo marca `historical` en `uploadClubMeta`. Pruebas: `club-redemption117.test.ts` (corte, futuro, fuera de fechas, entrega distinta, rehacer, reloj ilegible, deshacer) y `club-sync.test.ts` (después del corte, futuro y fuera de fechas → `historico_invalido`, sin canje ni regalo en D1; el caso válido sigue pasando).
+- **m-c (ids normalizados en el teléfono):** si el Worker responde `applied` o `duplicate` con otro id, el engine pone lápida al regalo y al canje locales con el id viejo y se queda con los del servidor. Prueba en `shared/test/engine.test.ts`, que falla sin el arreglo.
+- **m-d (op real de la app):** `club-sync.test.ts` arma el canje con `loadClubRedemptions`, `resolveClubClientIds`, `clubView`, `firstGiftDay` y `redeemClubCard`, como `useClubFlorece`, sobre el almacén del teléfono ya sincronizado, y lo manda al Worker de prueba: se guarda tal cual y sin `historical`.
+- **m2:** el hueco 0006/0007/0009 en migraciones queda aceptado sin cambio.
+- **Pruebas de la vuelta:** app `npx tsc --noEmit` PASS y `npx vitest run` PASS (223 archivos, 2774 pruebas); `src/flows` PASS (11); shared `npx tsc --noEmit` PASS y `npx vitest run` PASS (48 archivos, 686 pruebas); server `npx tsc --noEmit` PASS y `npx vitest run` PASS (38 archivos, 431 pruebas). El aviso de workerd «code had hung» sale una vez por corrida del Worker: WARN ya clasificado en [E-054](E-054-security-hardening.md), sin fallar pruebas.
+
 ## Pendiente
 
 - Tarea 3.1: verificación manual en navegadores con datos ficticios.

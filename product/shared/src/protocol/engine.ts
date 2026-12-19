@@ -982,6 +982,21 @@ export class SyncEngine {
       if (!adoptedRedemption && result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
       }
+      // #566 m-c: the Worker may store a create under another id, as a Club gift and its redemption under the group's
+      // canonical holder (a phone offline without its cached group, an older app). The answer is `applied` with the
+      // server's ids, which `latest` already holds: the local copies under the old ids go, or the phone would keep two
+      // gifts and two redemptions of the same card.
+      const storedByServer = result.status === 'applied' || result.status === 'duplicate';
+      if (storedByServer && entry.op.kind === 'create' && result.record
+        && result.record.entity === entry.op.entity && result.record.id !== entry.op.entityId) {
+        latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      const storedRedemption = storedByServer && localRedemption
+        ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+        : null;
+      if (localRedemption && storedRedemption && storedRedemption.id !== localRedemption.id) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+      }
       // A refused redemption written with its gift: a new one goes, a redo takes back the server's copy (it comes in
       // `related`), so the card never shows a redemption the server does not have.
       if (!adoptedRedemption && localRedemption && ['invalid', 'conflict', 'gone'].includes(result.status)

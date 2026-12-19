@@ -392,7 +392,7 @@ async function planOperation(
         const check = checkRedemptionCreate({
           group: await readClubGroup(env.DB, String(op.fields.clientId ?? '')),
           redemption: { id: op.entityId, ...op.fields } as unknown as ClubRedemption,
-          gift: null, by: device.uid, today, window: CLUB_FLORECE_WINDOW, calendar: giftCalendar117({}, today),
+          gift: null, by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar: giftCalendar117({}, today),
         });
         const existing = !check.ok && check.existing ? await readRow(env, 'redemption', check.existing.id) : null;
         return invalid(op, check.ok ? 'bad_gift' : check.reason, existing);
@@ -412,7 +412,7 @@ async function planOperation(
         const incoming = { id: r.id, ...r.fields } as unknown as ClubRedemption;
         const check = checkRedemptionCreate({
           group, redemption: incoming, gift: { id: op.entityId, ...order.fields } as unknown as GiftOrder117,
-          by: device.uid, today, window: CLUB_FLORECE_WINDOW, calendar,
+          by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar,
           ...(r.baseRevision === undefined ? {} : { baseRevision: r.baseRevision }),
         });
         if (!check.ok) {
@@ -966,6 +966,10 @@ async function prepareOrder(
   if (op.redemption) {
     if (op.fields.quoteId !== undefined && op.fields.quoteId !== null) return invalid(op, 'bad_gift', null);
     if (op.fields.gift !== true) return invalid(op, 'bad_gift', null);
+    // A delivered gift is only the one of a historical redemption. Whether that redemption really is the legacy upload
+    // (made before the cutoff, inside the club dates, not after the server's clock, delivered when redeemed) is decided
+    // by `checkRedemptionCreate` before anything is written, after `id_in_use`, so the op is refused with
+    // `historico_invalido` and this order never stored (re-revisión v3).
     const historical = op.redemption?.fields.historical === true;
     const allowedStates = historical ? ['entregado'] : ['pendiente_anticipo', 'confirmado'];
     if (!allowedStates.includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {

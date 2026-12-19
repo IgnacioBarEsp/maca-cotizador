@@ -3,6 +3,7 @@ import { giftOrderIdFor, redemptionId, resolveRedemptionRace, type ClubOrder, ty
 import { giftCalendar117 } from '../src/domain/club-gift-day117';
 import {
   CLUB_FLORECE_WINDOW,
+  CLUB_HISTORICAL_CUTOFF_117,
   checkRedemptionCreate,
   checkRedemptionUndo,
   dedupeGroup,
@@ -62,13 +63,14 @@ function gift(r: ClubRedemption, patch: Partial<GiftOrder117> = {}): GiftOrder11
   };
 }
 
-function create(g: ClubGroup117, r: ClubRedemption, patch: { gift?: Partial<GiftOrder117>; today?: string; baseRevision?: number; by?: string } = {}) {
+function create(g: ClubGroup117, r: ClubRedemption, patch: { gift?: Partial<GiftOrder117>; today?: string; now?: string; baseRevision?: number; by?: string } = {}) {
   return checkRedemptionCreate({
     group: g,
     redemption: r,
     gift: gift(r, patch.gift),
     by: patch.by ?? UID,
     today: patch.today ?? TODAY,
+    now: patch.now ?? NOW,
     window: CLUB_FLORECE_WINDOW,
     calendar: CALENDAR,
     ...(patch.baseRevision === undefined ? {} : { baseRevision: patch.baseRevision }),
@@ -194,9 +196,9 @@ describe('checkRedemptionCreate: the gift and its day', () => {
   it('never stores a redemption without its gift order in the same write (M1)', () => {
     const g = group(8);
     const r = redemption();
-    const alone = checkRedemptionCreate({ group: g, redemption: r, gift: null, by: UID, today: TODAY, window: CLUB_FLORECE_WINDOW, calendar: CALENDAR });
+    const alone = checkRedemptionCreate({ group: g, redemption: r, gift: null, by: UID, today: TODAY, now: NOW, window: CLUB_FLORECE_WINDOW, calendar: CALENDAR });
     expect(alone).toEqual({ ok: false, reason: 'bad_gift' });
-    const stray = checkRedemptionCreate({ group: g, redemption: { ...r, id: 'cf-otra-1' }, gift: null, by: UID, today: TODAY, window: CLUB_FLORECE_WINDOW, calendar: CALENDAR });
+    const stray = checkRedemptionCreate({ group: g, redemption: { ...r, id: 'cf-otra-1' }, gift: null, by: UID, today: TODAY, now: NOW, window: CLUB_FLORECE_WINDOW, calendar: CALENDAR });
     expect(stray).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
   });
 
@@ -226,16 +228,45 @@ describe('checkRedemptionCreate: the gift and its day', () => {
   it('accepts a historical redemption outside the club dates and with no pickup day, still checking stamps, titular and id_in_use (M2)', () => {
     const historical = { ...redemption(), historical: true };
     const delivered = { state: 'entregado', deliveredAt: historical.redeemedAt };
-    expect(create(group(8), historical, { today: '2027-01-05', gift: { ...delivered, deliveryDate: '2027-01-07' } }))
+    const later = { today: '2027-01-05', now: '2027-01-05T18:00:00.000Z' };
+    expect(create(group(8), historical, { ...later, gift: { ...delivered, deliveryDate: '2027-01-07' } }))
       .toMatchObject({ ok: true, kind: 'crear' });
-    expect(create(group(7), historical, { today: '2027-01-05', gift: delivered })).toEqual({ ok: false, reason: 'jardin_incompleto' });
-    expect(create(group(8), { ...historical, clientId: 'cli-otra' }, { today: '2027-01-05', gift: delivered }))
+    expect(create(group(7), historical, { ...later, gift: delivered })).toEqual({ ok: false, reason: 'jardin_incompleto' });
+    expect(create(group(8), { ...historical, clientId: 'cli-otra' }, { ...later, gift: delivered }))
       .toEqual({ ok: false, reason: 'bad_fields:id:titular' });
-    expect(create(group(8, { redemptions: [stored(historical)] }), historical, { today: '2027-01-05', gift: delivered }))
+    expect(create(group(8, { redemptions: [stored(historical)] }), historical, { ...later, gift: delivered }))
       .toMatchObject({ ok: false, reason: 'id_in_use' });
-    expect(create(group(8), historical, { today: '2027-01-05', gift: { state: 'confirmado' } })).toEqual({ ok: false, reason: 'bad_gift' });
-    expect(create(group(8), historical, { today: '2027-01-05', gift: { ...delivered, deliveredAt: '2026-12-15T00:00:00.000Z' } }))
-      .toEqual({ ok: false, reason: 'bad_gift' });
+    expect(create(group(8), historical, { ...later, gift: { ...delivered, state: 'confirmado' } })).toEqual({ ok: false, reason: 'bad_gift' });
+  });
+
+  it('refuses as historico_invalido a historical redemption that is not the legacy upload (re-revisión v3, Major)', () => {
+    const at = (redeemedAt: string) => ({ ...redemption(), redeemedAt, historical: true });
+    const deliveredOf = (r: ClubRedemption) => ({ state: 'entregado', deliveredAt: r.redeemedAt });
+    const later = { today: '2027-01-05', now: '2027-01-05T18:00:00.000Z' };
+    const refused = { ok: false, reason: 'historico_invalido' };
+    // (c) After the cutoff, the 19th at 00:00 in the shop, even inside the club dates.
+    expect(CLUB_HISTORICAL_CUTOFF_117).toBe('2026-12-19T06:00:00.000Z');
+    const afterCutoff = at('2026-12-19T06:00:00.000Z');
+    expect(create(group(8), afterCutoff, { ...later, gift: deliveredOf(afterCutoff) })).toEqual(refused);
+    const lastBefore = at('2026-12-19T05:59:59.999Z');
+    expect(create(group(8), lastBefore, { ...later, gift: deliveredOf(lastBefore) })).toMatchObject({ ok: true, kind: 'crear' });
+    // (a) Later than the server's clock, even by one second and before the cutoff.
+    const future = at('2026-12-14T18:00:01.000Z');
+    expect(create(group(8), future, { gift: deliveredOf(future) })).toEqual(refused);
+    // (b) A shop day outside the club dates: before March, or the last minutes of February in the shop (UTC-6).
+    const before = at('2026-02-20T18:00:00.000Z');
+    expect(create(group(8), before, { ...later, gift: deliveredOf(before) })).toEqual(refused);
+    const lateFebruary = at('2026-03-01T05:30:00.000Z');
+    expect(create(group(8), lateFebruary, { ...later, gift: deliveredOf(lateFebruary) })).toEqual(refused);
+    // (d) Delivered at another instant than the redemption.
+    const historical = at(NOW);
+    expect(create(group(8), historical, { ...later, gift: { state: 'entregado', deliveredAt: '2026-12-15T00:00:00.000Z' } })).toEqual(refused);
+    // (e) Never a redo of an undone card: the legacy upload is always the first redemption.
+    const undone = stored(redemption(), 2, { undoneAt: '2026-12-14T19:00:00.000Z' });
+    const redo = { ...redemption(1, 2), redeemedAt: NOW, historical: true };
+    expect(create(group(8, { redemptions: [undone] }), redo, { ...later, baseRevision: 2, gift: deliveredOf(redo) })).toEqual(refused);
+    // Without the server's clock nothing historical passes.
+    expect(create(group(8), historical, { ...later, now: 'ahora', gift: deliveredOf(historical) })).toEqual(refused);
   });
 });
 
@@ -301,5 +332,10 @@ describe('checkRedemptionUndo', () => {
     const g = group(8, { redemptions: [stored(historical, 2)], orders: [...group(8).orders, giftOrder('entregado')] });
     expect(checkRedemptionUndo({ group: g, redemption: undone, baseRevision: 2, gift: { id: first.giftOrderId, state: 'entregado', revision: 4 }, cancel }))
       .toMatchObject({ ok: false, reason: 'regalo_historico' });
+  });
+
+  it('never turns a redemption historical with its undo: a redo would inherit it (re-revisión v3)', () => {
+    expect(checkRedemptionUndo({ group: undoGroup('confirmado'), redemption: { ...undone, historical: true }, baseRevision: 2, gift: { id: first.giftOrderId, state: 'confirmado', revision: 4 }, cancel }))
+      .toMatchObject({ ok: false, reason: 'bad_redemption' });
   });
 });

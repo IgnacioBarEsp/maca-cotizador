@@ -80,3 +80,17 @@ Cada canje activo de `clubFloreceRedemptions` sube una sola vez con `historical:
 ### 10. Cancelar el regalo de una tarjeta anterior y campos del regalo (m-a, m-b)
 
 Cancelar el regalo de una tarjeta anterior cuando ya hay otra activa ya no devuelve `no_es_la_ultima`: el regalo se cancela, el canje y la tarjeta nueva se conservan, y la app avisa «El canje se conserva porque ya hay una tarjeta nueva.» (`combineRedemptions` da prioridad a la entidad `redemption` sobre un pedido cancelado para no deshacer el conteo). En el servidor un pedido de regalo no puede cambiar de modalidad (`recoleccion`) ni de `shippingCents` (`0`); la fecha de recolección sí se puede mover. En Pedidos la modalidad y el envío de un regalo se muestran en solo lectura.
+
+## Re-revisión v3 (18 de diciembre de 2026): 0 Blocker, 1 Major y 3 Minor, corregidos
+
+### 11. Un canje histórico solo es la subida de la meta vieja (Major)
+
+`historical` ya no salta reglas por sí solo. `checkRedemptionCreate` (shared) llama a `historicalProblem117` y el Worker le pasa su reloj (`now`); un canje marcado histórico se acepta solo si se cumple todo esto: (a) `redeemedAt` no es posterior al reloj del servidor; (b) el día de la tienda de `redeemedAt` cae dentro de `CLUB_FLORECE_WINDOW`; (c) `redeemedAt` es anterior a `CLUB_HISTORICAL_CUTOFF_117 = '2026-12-19T06:00:00.000Z'`, la salida de #566, porque la meta vieja solo la escriben teléfonos de antes; (d) el regalo se entregó al canjear (`deliveredAt = redeemedAt`); (e) es el primer canje de la tarjeta, nunca un rehacer. Titular, grupo, sellos e `id_in_use` se validan como en cualquier canje y antes que esto, así que un segundo teléfono que sube la misma meta adopta el canje guardado. Si algo falla, la respuesta es `historico_invalido` y no se guarda ni el canje ni su regalo; la app borra esa meta con su aviso de una sola vez. Un regalo con `deliveredAt` más de 6 h en el futuro sigue cayendo antes en `bad_fields:deliveredAt:futuro`. Además, deshacer ya no puede marcar `historical` (`bad_redemption`), porque un rehacer heredaría la marca. En la app solo `uploadClubMeta` marca `historical`; `planRedemption` y `redeemClubCard` nunca lo escriben.
+
+### 12. El teléfono se queda con los ids que guardó el servidor (m-c)
+
+Cuando el Worker normaliza un canje al titular canónico del grupo y responde `applied` (o `duplicate`) con otro id, el engine pone lápida al pedido de regalo y al canje locales con el id viejo y guarda los del servidor, así el teléfono no queda con dos regalos y dos canjes de la misma tarjeta.
+
+### 13. Prueba con la op real de la app y huecos de migraciones (m-d, m2)
+
+Una prueba del Worker arma el canje con las mismas funciones que `useClubFlorece` (`loadClubRedemptions`, `resolveClubClientIds`, `clubView`, `firstGiftDay` y `redeemClubCard`) sobre el almacén del teléfono ya sincronizado y lo manda al Worker de prueba de `club-sync`. El hueco 0006/0007/0009 en la numeración de migraciones queda aceptado sin cambio (m2).

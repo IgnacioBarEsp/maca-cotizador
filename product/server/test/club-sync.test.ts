@@ -1,6 +1,12 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  GIFT_PICKUP_TIME, clubView, loadClubRedemptions, redeemClubCard, resolveClubClientIds, type ClubOrderInput,
+} from '../../app/src/club/clubFlorece';
 import { giftOrderIdFor, redemptionId } from '../../shared/src/domain/club-florece';
+import { firstGiftDay, giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
+import { localDate } from '../../shared/src/domain/quote';
+import { SETTING_ID } from '../../shared/src/domain/seed';
 import { NetworkError, SyncEngine, type Transport } from '../../shared/src/protocol/engine';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
@@ -537,11 +543,11 @@ describe('a gift order cancelled or deleted from Pedidos undoes its redemption (
 });
 
 describe('historical legacy redemptions on the Worker (M2)', () => {
-  async function historical(client: TestClient, holder: string) {
+  async function historical(client: TestClient, holder: string, at = NOW_ISO) {
     await seedGroup(holder);
     const data = redemption(client, holder);
-    const redeemedAt = String(data.fields.redeemedAt);
-    data.fields = { ...data.fields, historical: true };
+    const redeemedAt = at;
+    data.fields = { ...data.fields, redeemedAt, historical: true };
     const event = {
       deliveredAt: redeemedAt, deliveryCapturedAt: redeemedAt, deliveryCapturedBy: client.link.uid,
       receiverName: null, receiverRelation: null,
@@ -565,6 +571,23 @@ describe('historical legacy redemptions on the Worker (M2)', () => {
     expect(JSON.parse((await serverRecord('order', data.giftId))!.fields)).toMatchObject({
       state: 'entregado', deliveredAt: redeemedAt, itemsCents: 0, shippingCents: 0, totalCents: 0,
     });
+  });
+
+  it.each([
+    // After 19 Dec 00:00 in the shop (#566 ships): any phone with «pedidos» could otherwise skip the agenda.
+    { name: 'después del corte', at: '2026-12-20T18:00:00.000Z', now: '2027-01-05T18:00:00.000Z' },
+    // One hour ahead of the server's clock: inside the 6 h margin of the delivery check, refused here.
+    { name: 'futuro', at: '2026-12-14T19:00:00.000Z', now: NOW_ISO },
+    // Before 1 March in the shop: outside the club dates.
+    { name: 'fuera de fechas', at: '2026-02-20T18:00:00.000Z', now: '2027-01-05T18:00:00.000Z' },
+  ])('refuses with historico_invalido a historical redemption $name, and stores nothing (re-revisión v3)', async ({ at, now }) => {
+    const client = await newClient();
+    const holder = `${prefix}-h`;
+    const { data, op } = await historical(client, holder, at);
+    const outcome = await send(client, op, { now: Date.parse(now) });
+    expect(outcome.results[0]).toMatchObject({ status: 'invalid', reason: 'historico_invalido' });
+    expect(await serverRecord('redemption', data.id)).toBeNull();
+    expect(await serverRecord('order', data.giftId)).toBeNull();
   });
 
   it('never returns the stamps when its historical gift is cancelled or deleted', async () => {
@@ -645,6 +668,54 @@ describe('the phone after each answer, before any pull', () => {
     expect(await b.store.getRecord('order', mine.giftId)).toMatchObject({ deleted: false, fields: { state: 'cancelado', deliveryDate: '2026-12-16' } });
     expect(await b.store.getRecord('order', redo.giftId)).toMatchObject({ deleted: false, fields: { state: 'confirmado' } });
     expect(await b.store.listPending()).toHaveLength(0);
+  });
+
+  it('the redemption the app builds, as useClubFlorece does, is stored by the Worker as sent (m-d)', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder);
+    // The phone has pulled the workshop: the setting, the orders and the payments come from its own store.
+    expect(await client.engine.sync()).toMatchObject({ state: 'synced', failed: 0 });
+    const phone = engineAt(client, () => NOW);
+    const deps = { store: client.store, engine: phone, author: client.link.uid };
+    const records = (await client.store.listRecords()).filter((record) => !record.deleted);
+    const orders: ClubOrderInput[] = records.filter((record) => record.entity === 'order' && record.fields.clientId === holder)
+      .map((record) => ({
+        id: record.id, clientId: holder, state: record.fields.state as ClubOrderInput['state'],
+        itemsCents: Number(record.fields.itemsCents), totalCents: Number(record.fields.totalCents), createdAt: String(record.fields.createdAt),
+      }));
+    const ids = new Set(orders.map((order) => order.id));
+    const payments = records.filter((record) => record.entity === 'payment' && ids.has(String(record.fields.orderId)))
+      .map((record) => ({ orderId: String(record.fields.orderId), amountCents: Number(record.fields.amountCents) }));
+    expect(orders).toHaveLength(8);
+    expect(payments).toHaveLength(8);
+    // The same steps as the hook: the group, the stored redemptions, the card in hand and the first pickup day.
+    const [stored, clientIds] = await Promise.all([loadClubRedemptions(deps), resolveClubClientIds(deps, holder)]);
+    const base = { clientIds, orders, payments, today: localDate(new Date(NOW)), synced: true };
+    const view = clubView({ ...base, stored });
+    expect(view).toMatchObject({ cardNumber: 1, canRedeem: true });
+    const setting = await client.store.getRecord('setting', SETTING_ID);
+    const day = firstGiftDay(base.today, giftCalendar117(setting && !setting.deleted ? setting.fields : {}, base.today));
+    expect(day).not.toBeNull();
+    const written = await redeemClubCard(deps, {
+      ...base, cardNumber: view.cardNumber, now: NOW_ISO, by: client.link.uid, pickup: { date: day!, time: GIFT_PICKUP_TIME },
+    });
+    expect(written).toMatchObject({ ok: true });
+    const [pending] = await client.store.listPending();
+    expect(pending?.op.redemption?.fields).not.toHaveProperty('historical');
+
+    expect(await phone.sync()).toMatchObject({ failed: 0, conflicts: 0 });
+    const id = redemptionId(holder, 1);
+    const giftId = giftOrderIdFor(id, 1);
+    expect(JSON.parse((await serverRecord('redemption', id))!.fields)).toMatchObject({
+      clientId: holder, cardNumber: 1, attempt: 1, giftOrderId: giftId, redeemedAt: NOW_ISO, undoneAt: null,
+    });
+    expect(JSON.parse((await serverRecord('redemption', id))!.fields)).not.toHaveProperty('historical');
+    expect(JSON.parse((await serverRecord('order', giftId))!.fields)).toMatchObject({
+      gift: true, clientId: holder, state: 'confirmado', modality: 'recoleccion', totalCents: 0, deliveryDate: day,
+    });
+    expect(await client.store.getRecord('redemption', id)).toMatchObject({ deleted: false, revision: 1 });
+    expect(await client.store.listPending()).toHaveLength(0);
   });
 
   it('a refused redemption leaves no redemption and no gift on the phone (m9)', async () => {
