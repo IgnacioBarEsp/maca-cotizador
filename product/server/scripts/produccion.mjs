@@ -287,8 +287,9 @@ export function sourceMapLeaks(dist) {
   return filesBelow(dist).filter((path) => {
     if (/\.map$/i.test(path)) return true;
     if (!/\.(?:c|m)?js$|\.css$/i.test(path)) return false;
-    const tail = readFileSync(join(dist, path), 'utf8').slice(-2048);
-    return /(?:^|\n)\s*(?:\/\/|\/\*)[#@]\s*sourceMappingURL=\S+(?:\s*\*\/)?\s*$/.test(tail);
+    // The whole last non-empty line, whatever its length: an inline map (data:…base64) is usually far over 2 KB.
+    const last = readFileSync(join(dist, path), 'utf8').trimEnd().split('\n').pop() ?? '';
+    return /^\s*(?:\/\/|\/\*)[#@]\s*sourceMappingURL=\S+(?:\s*\*\/)?\s*$/.test(last);
   });
 }
 

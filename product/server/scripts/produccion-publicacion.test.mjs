@@ -46,6 +46,12 @@ describe('exportación web sin mapas de código (m5)', () => {
     assert.throws(() => exportBundle(dir), /exportacion_invalida: la exportación trae mapas de código fuente/);
   });
 
+  it('falla con un mapa en línea de más de 2 KB (revisión de #589)', () => {
+    const inline = `//# sourceMappingURL=data:application/json;base64,${'A'.repeat(5000)}`;
+    const dir = dist('mapa-en-linea', { '_expo/static/js/web/index-ficticio.js': `var a=1;\n${inline}\n` });
+    assert.deepEqual(sourceMapLeaks(dir), ['_expo/static/js/web/index-ficticio.js']);
+  });
+
   it('falla si un JS o CSS termina apuntando a un mapa, aunque el .map no se haya copiado', () => {
     const js = dist('js-apunta', { '_expo/static/js/web/index-ficticio.js': 'var a=1;\n//# sourceMappingURL=index-ficticio.js.map\n' });
     assert.deepEqual(sourceMapLeaks(js), ['_expo/static/js/web/index-ficticio.js']);
@@ -125,6 +131,10 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.match(block(), /node scripts\/produccion\.mjs punto-de-regreso --config "\$config" >>"\$GITHUB_STEP_SUMMARY"/);
     assert.match(block(), /node scripts\/produccion\.mjs respaldo-antes-de-migrar --config "\$config" >>"\$GITHUB_STEP_SUMMARY"/);
     assert.ok(block().indexOf('punto-de-regreso') < block().indexOf('respaldo-antes-de-migrar'), 'primero el punto de regreso');
+  });
+
+  it('si Wrangler no dice ni «pendientes» ni «No migrations to apply», no migra (revisión de #589)', () => {
+    assert.match(text, /elif ! grep -q 'No migrations to apply' "\$temporary\/migrations"; then\n {12}echo "::error::Wrangler no dijo si hay migraciones pendientes\. No se aplicó ninguna migración\."\n {12}exit 1/);
   });
 
   it('la casilla es booleana, apagada por omisión, y llega al paso por env, no dentro del script', () => {

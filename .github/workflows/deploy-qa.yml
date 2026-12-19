@@ -237,6 +237,9 @@ jobs:
                 echo "::warning::Migración destructiva aprobada explícitamente: $migration"
               fi
             done <<< "$pending"
+          elif ! grep -q 'No migrations to apply' "$temporary/migrations"; then
+            echo "::error::Wrangler no dijo si hay migraciones pendientes. No se aplicó ninguna migración."
+            exit 1
           fi
           # Auditoría de publicación (M1): con migraciones pendientes, primero el punto de regreso de Time Travel (siempre
           # obligatorio) y luego el mismo control de respaldo que deploy-produccion.yml. La salida va al resumen y solo
