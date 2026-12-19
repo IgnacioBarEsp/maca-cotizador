@@ -1,10 +1,314 @@
-# Cotizar y pedido más simples · rondas 1, 2 y 3
+# Cotizar y pedido más simples · rondas 1 a 4
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
 [F-01, F-02, F-05, F-06 y F-08](../../10-flujos.md). La ronda 1 trajo tres variantes; Ignacio eligió el 19 de diciembre y
 la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección. La [ronda 3](#ronda-3-19-de-diciembre) lleva
-esa dirección a toda la app, en tres propuestas para elegir.
+esa dirección a toda la app, en tres propuestas para elegir. La [ronda 4](#ronda-4-19-de-diciembre) trae tres variantes nuevas sobre la
+estructura de la B, con las notas de Ignacio sobre la ronda 3.
+
+## Ronda 4 (19 de diciembre)
+
+**TLDR.**
+- Tres variantes nuevas en [`prototipo-r4.html`](prototipo-r4.html), todas sobre **la estructura de la B**, que Ignacio juzgó
+  la más clara, la mejor agrupada y la más intuitiva:
+  - **D · Libreta en rejilla:** la A con la jerarquía de la B. No tiene cajas: alinea todo en una rejilla invisible, como la
+    landing, y separa las secciones con un filete fino y aire; el ícono de cada sección va sin ficha. Tiene papel con luz y
+    grano.
+  - **E · Mostrador en capas:** la B con otro fondo. Una banda de tinta arriba lleva el título y el avance, y las tarjetas
+    blancas se le enciman sobre un gris casi sin tono.
+  - **F · Taller:** tarjetas de papel con la sombra en capas de la landing sobre un verde eucalipto con grano (ya no el
+    arena). En el teléfono, el avance del pedido vive abajo, pegado al botón que lo mueve.
+  - Las tres usan la letra de la casa (P-53): Caslon en títulos, nombres y dinero; Libre Franklin en lo demás.
+- **El avance vuelve a ser una línea grande** (Apartado · Armar · Listo · Entregar): la palabra del estado, «2 de 4» y un
+  tramo por fase.
+  - Cada toque llena el tramo nuevo, suena un tono que sube de fase en fase y vibra un toque más.
+  - Al entregar, la línea pasa a verde, se dibuja la palomita, suena el agua y salen pétalos durante menos de un segundo.
+- **Sonido y vibración** con los sonidos que ya usa la app: listón al apartar, firma al compartir, moneda o monedas al
+  cobrar y agua al entregar. Se apagan en la barra del prototipo. La vibración solo funciona en Chrome de Android.
+- **Pedido apartado y En preparación, con menos texto:**
+  - se fue el aviso «Pedido apartado» (ahora lo dicen el tramo que se llena, el aviso de abajo y el sonido);
+  - se fue «Llegó por Instagram» (es de la clienta, no del pedido);
+  - se fue «Revisa el folio al entregar»;
+  - el folio se copia desde ⋮;
+  - la entrega es una sección: la ficha del día (MAR 22 dic), la hora y «Recoge en tienda» con su ícono;
+  - los pagos son una barra que se llena, «Pagado $X de $Y» y «Resta» en grande.
+- **Las notas que Ignacio escribió sobre las pantallas de la ronda 3** (abajo, una por una):
+  - Cotizar solo muestra «Mis cotizaciones» y los modos de cotizar;
+  - el precio final vive en un solo lugar, el total, y se cambia con su lápiz; «Ganas» y el anticipo suben a Precio;
+  - la Agenda dice «Hoy» y la fecha una sola vez, y cada variante prueba una estructura; D parte de la del
+    prototipo v1.17.
+- **Escritorio parejo:** ya no hay columnas fijas. Las secciones van en dos o tres columnas equilibradas y la página baja
+  completa. El pedido en preparación cabe en 1280 × 800 sin bajar.
+- Las tres pasan los mínimos de 08: 747 pares de color en AA, ningún control bajo 48 en 132 vistas, nada se corta a
+  360 ni con el texto al 200 %, y el recorrido automático pasa en teléfono y en escritorio.
+- **Crítica independiente** (otro agente, en contexto limpio, con código y diseño): 0 Blocker, 14 Major, 12 Minor y 3
+  Question. Los 14 Major quedaron corregidos y una prueba automática los comprueba uno por uno en las tres variantes
+  (38 de 38 pasan). Recomendaba D, y yo también.
+
+### Qué pidió Ignacio
+
+En [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), el 19 de diciembre, sobre la ronda 3:
+- **La B tiene la mejor estructura:** es la más clara, la mejor agrupada y la más intuitiva. Pero su arena no le queda:
+  pide otro fondo, «negro, blanco, no sé».
+- **La A es más única y menos genérica.** Podría tomar la jerarquía y la separación de la B y sumar píldoras, sin
+  dejar la libreta: todo alineado en una rejilla invisible, como su landing, sin cuadros.
+- **Pedido apartado y En preparación tienen ruido:** se ve texto por todos lados. «Recoge en tienda» con «sábado 19»
+  abajo parece un bloque de texto, no una sección.
+- **El avance perdió su retroalimentación.** Antes una línea daba la sensación de progreso al tocar armar, listo o
+  entregar; en la ronda 3 era un pedacito arriba, medio escondido. Pide sonido y vibración en el teléfono.
+- **Profundidad**, como las capas de una tarjeta de crédito: un fondo menos plano, que combine con los elementos.
+- **Escritorio:** no quiere bajar por una columna mientras la otra sobra. Si hay scroll, que sea parejo en toda la página.
+- Quitar, mover o reacomodar lo que sobra; pulir los detalles y sumar «victorias visuales».
+
+Después mandó capturas de la ronda 3 con notas escritas en cada pantalla:
+
+| Pantalla | Su nota | En la ronda 4 |
+|---|---|---|
+| Pedido apartado (B y A) | «Sale en la Agenda el martes 22», «Llegó por Instagram» y «Revisa el folio al entregar» son información que se consulta en otro lado y hacen ruido; en la A, «Recoge en tienda» se ve como texto amontonado | Se fueron las tres. El aviso de apartar solo dice «Pedido apartado para Lucía Ramírez.». La entrega es una sección con ficha del día y píldora |
+| Cotización (B) | «Precio en 2 lugares: se podría quitar [el campo] y poner lo verde ahí» («Ganas» y el anticipo) | El campo «Precio final · MXN» se fue. «Ganas» y el anticipo van en Precio, bajo las opciones de ganancia. El precio final solo está en el total, con un lápiz al final para escribir otro |
+| Pagos (C) | «Transferencia» junto al anticipo: «en el historial puedes ver el tipo, palabra de más» | Pagos dice «Pagado $X de $Y» y «Resta»; la forma de pago solo está en «Movimientos» |
+| Agenda (A) | «Hoy» repetido y «sábado 19 de diciembre» repetido | Cada uno se dice una vez |
+| Agenda (B) | «Es de las más débiles. La original, antes de los prototipos, era buena; tal vez refinarla, aunque siempre está bien ver más variantes» | Tres estructuras: D parte de la de v1.17 (Ignacio aclaró que esa era la buena); E conserva la semana; F muestra los días seguidos |
+| Cotizar (C) | «Basta con ver las que tienes sin respuesta, para abrirlas rápido cuando te confirme, y con los modos de cotizar» | Cotizar muestra «Mis cotizaciones» primero y el catálogo; «Por presupuesto» y «Cotizar desde cero» siguen. Se fueron las cifras del día y «Entregas de hoy», que viven en la Agenda |
+
+### Cómo verlo
+
+- **Prototipo:** [`prototipo-r4.html`](prototipo-r4.html), un solo archivo de unos 280 KB.
+  - Trae incrustadas las letras de la casa, las dos OFL 1.1: Libre Caslon Text y Libre Franklin.
+  - Trae los cinco sonidos de la app que usa (listón, firma, moneda, monedas y agua). Son de Sonniss GDC 2026: se usan
+    dentro de la app, pero la licencia no deja redistribuirlos como biblioteca ni usarlos para entrenar IA.
+  - Los datos son 100 % ficticios y los ramos son ilustraciones SVG. El reloj está fijo en el sábado 19 de diciembre a
+    las 11:20 a. m.
+- **Barra de arriba** (no es parte de la app): la de la ronda 3, con dos cambios.
+  - **Variante:** D · E · F.
+  - **Sonido y vibración:** Sí · No. Viene en Sí; el primer sonido suena tras el primer toque, como pide el navegador.
+  - Todo queda en la URL: `?v=d|e|f&p=…&m=dia|noche&d=telefono|escritorio|tres&t=200&fx=0`.
+- **Para sentir el avance:** abre «Pedido apartado» y toca el botón de abajo tres veces: Empezar a armar, Marcar listo y
+  Cobrar y entregar, que abre la hoja para cobrar o entregar con saldo. En un Android con Chrome también vibra.
+- **Capturas:** [`capturas-r4/`](capturas-r4/), en orden.
+  - 01 a 12: las tres lado a lado, en cada pantalla, en Día, en Noche y con el texto al 200 %.
+  - 13 a 21: escritorio.
+  - 22 y 23: Apartar y el pedido con el texto al 200 %.
+  - 24 a 32: las hojas «Anotar pago», «¿Anular este pago?» y «¿Cancelar el pedido?», por variante.
+  - 33 a 41: el avance en movimiento: entregando (a medio camino), entregado y «Listo» en Noche.
+  - 42 a 44: la hoja «Entregar» con saldo: cobrar ahora o «Entregar con saldo pendiente» (F-09).
+  - 45: la Agenda de D en «Semana», agrupada por día.
+
+### Las tres variantes
+
+Las tres usan la estructura de la B: secciones con su cabeza (ícono, título y su acción a la derecha), el total anclado
+abajo en el teléfono, y la letra de la casa. Cambian la superficie, dónde vive el avance y la forma de la Agenda.
+
+| | D · Libreta en rejilla | E · Mostrador en capas | F · Taller |
+|---|---|---|---|
+| **Idea** | La A con el orden de la B: secciones sin cajas, alineadas a una rejilla invisible | La B con otro fondo: una banda de tinta que da título y avance, y tarjetas blancas encima | Papel con sombra en capas, como la landing; el avance, junto al pulgar |
+| **Letra** | La de la casa (P-53) en las tres: Caslon en títulos, nombres y dinero; Libre Franklin en lo demás | Igual | Igual |
+| **Fondo y profundidad** | Papel claro con luz cálida arriba, un toque azul a la derecha y grano fino. Sin sombras: filete y aire | Gris casi sin tono (#f1f3f6). Una banda azul tinta con flores en línea y luz; las tarjetas se le enciman y llevan sombra de dos capas teñida de tinta | Verde eucalipto (#dfe7e1) con luz arriba y grano. Tarjetas de papel con sombra de dos capas y un brillo interior en el borde de arriba, como la landing |
+| **Secciones** | Filete arriba, ícono sin ficha, título en Caslon | Tarjeta blanca de radio 16; ficha cuadrada de color suave | Tarjeta de papel de radio 16; ficha cuadrada de color de la landing |
+| **Agenda** | La del prototipo v1.17, afinada: «Agenda», la fecha como botón que abre el calendario, las pestañas Hoy · Mañana · Semana · Todos con la lupa al final, «N por entregar», la lista (agrupada por día en Semana y Todos) y «Por cobrar» | La semana en la banda: catorce días con cuántas entregas tiene cada uno. Debajo, la lista del día elegido y «Por cobrar», sin otro título | Los días seguidos: «Hoy», «Mañana», «Martes 22»…, cada uno en su tarjeta con su lista y su «Por cobrar». Se baja, sin elegir |
+| **El avance del pedido** | Arriba, bajo el nombre: el estado grande en Caslon, «2 de 4» y cuatro tramos con su nombre | Dentro de la banda, en blanco sobre tinta | En el teléfono, abajo, en la barra del botón que lo mueve; en escritorio, en una tarjeta arriba |
+| **Noche** | Tinta azul profunda, la misma luz más tenue; sin sombras | Casi negro (#0b1117) con tarjetas por tono y filete; banda más oscura | Azul pizarra con tarjetas por tono y filete |
+| **Excepciones a 08** | El filete entre secciones y la doble raya bajo las sumas `[Local]`. Las comunes valen para las tres | Regla 2 (contenedores), radios 8 y 12, la banda. `[Global]` | Regla 2 (contenedores con sombra), radios 10 y 14. `[Global]` |
+
+### El pedido apartado y en preparación
+
+Lo que se fue:
+- el aviso «Pedido apartado» arriba del pedido: ahora lo dicen el primer tramo que se llena, el aviso de abajo (con
+  Deshacer) y el sonido del listón;
+- «Llegó por Instagram»: es un dato de la clienta, no del pedido;
+- «Revisa el folio al entregar»;
+- los renglones repetidos de pagos (total, anticipo y resta como recibo): los dice la barra;
+- «Copiar folio» como botón: pasa a ⋮.
+
+Lo que cambió de forma:
+- **Entrega es una sección:** cabeza con ícono y «Cambiar», una ficha del día (MAR · 22 · dic), la fecha en serif, la
+  hora y «Recoge en tienda» o «A domicilio» con su ícono, como dato y sin cápsula (la píldora queda solo para estados),
+  con la dirección y un alfiler.
+- **Pagos:** cabeza con píldora («Sin anticipo» en ocre o «Liquidado» en verde), «Pagado $X de $Y», una barra que se
+  llena al pagar y «Resta» en grande. Abajo, «Anotar pago», «Comprobante» y el pliegue «Movimientos y anular un pago».
+- **Ramo:** la foto, el nombre y el tamaño; la receta en un pliegue en el teléfono y abierta en escritorio; la nota con
+  su lápiz.
+- **Seguimiento:** el interruptor «La clienta ve el avance · Con su folio D1-0042» vive junto a la línea de avance, que
+  es lo que ella ve. En F, cuya línea vive abajo en el teléfono, pasa a ⋮ («Mostrar el avance a la clienta»).
+
+### La línea de avance y la retroalimentación
+
+- **La línea:** la palabra del estado en grande («En preparación»), «2 de 4» y un tramo por fase con su nombre debajo:
+  Apartado, Armar, Listo, Entregar («En camino» se suma si es a domicilio). El tramo hecho lleva palomita y el actual va en
+  negrita. Un lector de pantalla oye la lista «Avance del pedido»: «Apartado, hecho», «Armar, ahora», «Listo, falta».
+  Con el texto al 200 %, la línea pasa a dos columnas y ningún nombre se esconde. Si el pedido se cancela, la línea
+  guarda hasta dónde llegó, en gris.
+- **El botón dice la fase que sigue:** «Empezar a armar», «Marcar listo», «Salir a ruta», «Cobrar $X y entregar» o
+  «Entregar». Con saldo, la hoja ofrece cobrar ahora o «Entregar con saldo pendiente», como pide F-09. En escritorio va a la derecha de la línea, junto a lo que mueve (regla 4).
+- **Cada momento tiene su señal**, siempre con una señal visible y con Deshacer:
+
+| Momento | Se ve | Suena | Vibra (Android) |
+|---|---|---|---|
+| Apartar | El primer tramo se llena (450 ms) y salen pétalos de él; aviso con Deshacer | Listón | Toque, pausa, toque más fuerte |
+| Avanzar de fase | El tramo nuevo se llena y el nombre de la fase sube; aviso «En preparación. Sigue: Listo.» | Un tono que sube de fase en fase: mi, sol, si (entre 600 Hz y 2 kHz, 0.4 s) | Un toque por fase: 1, 2, 3 |
+| Pago parcial | La barra de pagos crece desde donde estaba y «Resta» rueda | Moneda | Un toque |
+| Pago que liquida | La barra se completa, pétalos desde ella, píldora «Liquidado»; aviso «Quedó liquidado.» | Monedas | Toque, pausa, toque más fuerte |
+| Entregar | Los tramos pasan a verde uno tras otro, se dibuja la palomita y salen pétalos | Agua | Toque, pausa, toque más fuerte |
+| Compartir la cotización | Aviso | Firma | Un toque corto |
+
+- **Fuentes:** NN/g sobre rastreadores de estado (fases en lenguaje llano y «3 de 5»); el gradiente de meta de Kivetz
+  (mostrar lo ya hecho desde el primer paso); Apple HIG y Android sobre vibración (patrones cortos, uno por significado);
+  Microsoft y Material sobre sonido (menos de 1 s, solo en momentos importantes, nunca la única señal); Atlassian y Apple
+  sobre la duración de las animaciones. Están en la sección 17 de la biblioteca de investigación.
+- **Límites:** el iPhone no deja vibrar a una página web; la app nativa usaría la vibración del sistema. Con «Reducir
+  movimiento» no se anima ni salen pétalos, pero la línea, el aviso y el sonido siguen. «Tocar un ramo» (pétalo) no se
+  reusa para el avance, para que cada sonido diga una sola cosa.
+
+### Escritorio parejo
+
+- Las columnas ya no son fijas (sin `sticky`). Cada pantalla reparte sus secciones en dos o tres columnas equilibradas, y
+  la página baja completa cuando hace falta.
+- **Cotización:** Receta · Precio y total · Tarjeta, en tres columnas.
+- **Apartar:** Día y Entrega · Anticipo; el total y el botón, a lo ancho debajo. Con «Otro importe», el botón sigue
+  arriba del pliegue en 1280 × 800.
+- **Pedido:** la línea de avance con su botón a lo ancho; debajo, Entrega · Pagos · Ramo. Cabe en 1280 × 800 sin bajar.
+- **Cotizar (Inicio):** Mis cotizaciones · Ramos del catálogo, con «Por presupuesto» y «Cotizar desde cero» arriba a la derecha.
+- El recorrido comprueba que en escritorio ninguna sección queda fija mientras baja la otra.
+
+### Mínimos de 08, medidos
+
+Medido por el autor sobre la versión final: `flow.mjs` a 360 y a 1280, una sonda de 132 vistas (las tres variantes, Día
+y Noche, siete pantallas, el 200 %, escritorio, cuatro hojas y ⋮), `contrast.py` y la prueba de los 14 Major. La crítica
+midió además 414 estados con su propia sonda.
+
+| Mínimo | D · Libreta en rejilla | E · Mostrador en capas | F · Taller |
+|---|---|---|---|
+| Objetivo de 48 | PASS: 0 bajo 48 en sus 44 vistas | PASS | PASS |
+| Desborde a 360, al 100 % y al 200 % | PASS: 0 px | PASS | PASS |
+| Texto al 200 % sin cortes y con todas las fases | PASS: la línea pasa a dos columnas; sin topes de escala | PASS: «Sin hora» cabe | PASS |
+| Radios (hoja 24, tarjeta 16, control 4) | PASS: control 4, hoja 24; sin tarjetas | Hoja 24 y tarjeta 16; control 8 y lleno 12 por excepción | Hoja 24 y tarjeta 16; control 10 y lleno 14 por excepción |
+| Contraste de texto (4.5) | PASS: mínimo 4.98 en Día y 6.63 en Noche | PASS: 4.80 y 6.81 | PASS: 4.86 y 7.41 |
+| Borde o marca (3) | PASS: 3.10 y 3.04 | PASS: 3.28 y 3.73; los días sobre la banda, con borde al 50 % de blanco | PASS: 3.27 y 3.67, sobre el eucalipto y sus dos tonos |
+| Pedido cancelado | PASS: sin opacidad; los tramos hechos en gris | PASS | PASS |
+| Noche sin sombras | PASS | PASS: el botón de la banda ya no la lleva | PASS |
+| «Reducir movimiento» | PASS: ningún tramo se anima ni salen pétalos | PASS | PASS |
+| Escritorio: nada fijo y columnas parejas | PASS: sin `sticky`; las columnas terminan a la misma altura; en Apartar, el botón queda arriba del pliegue aun a domicilio y con «Otro importe» | PASS | PASS |
+| Errores de consola | 0 | 0 | 0 |
+
+La tabla de los 747 pares está en [`contraste-r4.md`](contraste-r4.md).
+
+### Toques
+
+| Caso | Hoy (v1.17) | Ronda 3 | Ronda 4 (D, E y F) |
+|---|---|---|---|
+| Cotizar hasta apartar, usual: existente, en tienda, sin anticipo | 15 y 2 | 12 y 1 | **12 y 1** |
+| El mismo, con el anticipo del 50 % en efectivo | — | 11 y 1 | **11 y 1** |
+| Del pedido apartado a entregado, efectivo | 6 | 4 | **4**, y cada toque llena un tramo |
+
+La ronda 4 no cambia el flujo: cambia cómo se ve y cómo se siente cada paso. Escribir un precio a mano cuesta un
+toque más que en la ronda 3 (el lápiz), a cambio de que el precio se vea en un solo lugar.
+
+### Las cuatro preguntas, por variante
+
+| Pregunta de 08 | D · Libreta en rejilla | E · Mostrador en capas | F · Taller |
+|---|---|---|---|
+| 1. ¿Huecos muertos o acciones lejos de lo que mueven? | No. El interruptor va bajo la línea y la acción, en el pie. En Apartar de escritorio, el total y el botón van a lo ancho bajo las dos columnas | No. En escritorio, el botón vive en la banda, junto a la línea | No. En el teléfono, el interruptor pasó a ⋮, porque la línea vive abajo; en escritorio va junto a la línea |
+| 2. ¿Patrón fuera de su alcance, y justificado? | Sí, declarados: el filete y la doble raya `[Local]`, y las filas comunes (línea, píldoras de estado, tono, pétalos y tiempos) | Sí, declarados: la banda, las tarjetas y los radios, y las filas comunes | Sí, declarados: las tarjetas, los radios y el avance abajo, y las filas comunes |
+| 3. ¿Algún símbolo dice dos cosas? | No. La píldora es solo estado; «Recoge en tienda» es un dato con su ícono, sin cápsula | No | No |
+| 4. ¿Es de la familia de Clientes y Precios? | Sí: Caslon en títulos, nombres y dinero, y Libre Franklin en lo demás, como P-53 | Sí en la letra. La banda de tinta es lo nuevo y entra como excepción | Sí: la misma letra |
+
+### Crítica independiente
+
+Un agente aparte, en contexto limpio, revisó las dos mitades (código y diseño) contra 08, F-01 a F-09, las decisiones de
+las rondas 1 a 3 y P-53. Midió por su cuenta: 414 estados para los mínimos, 156 para el contraste sobre píxeles, la
+conducta con sonido, vibración y movimiento reducido instrumentados, y las columnas de escritorio. Revisó la versión
+anterior a las notas de Ignacio y solo dejó los hallazgos que siguen valiendo después de ellas.
+
+**Resultado:** 0 Blocker, 14 Major, 12 Minor y 3 Question. Recomendaba D.
+
+**Los 14 Major, corregidos.** DeepSeek (OpenCode) escribió una prueba que convierte cada uno en una comprobación por
+variante. En la versión anterior daba 3 de 38; en esta, 38 de 38.
+
+| # | Hallazgo | Corrección |
+|---|---|---|
+| G1 | No se podía entregar con saldo pendiente (F-09) | La hoja «Entregar» ofrece cobrar ahora o «Entregar con saldo pendiente»; cerrarla es volver |
+| G2 | Al 200 % la línea escondía tres de cuatro fases, también al lector de pantalla; topes de escala | La línea pasa a dos columnas con todos sus nombres; sin topes en fases, días ni ficha de fecha |
+| G3 | Al 200 %, «Hora acordada» se cortaba en E y F | La opción se llama «Sin hora» |
+| G4 | El cancelado se apagaba con opacidad (2.26:1) y decía «falta» en todo | Sin opacidad; los tramos hechos quedan en gris y el lector oye «hecho» o «no llegó» |
+| G5 | «Reducir movimiento» no detenía el tramo que se llena | La regla alcanza a los pseudoelementos; los tiempos de la línea entran como excepción |
+| G6 | La píldora apagada era estado y dato, con el relleno del botón apagado | La píldora es solo estado, con contorno; «Recoge en tienda» es un dato con ícono |
+| G7 | Ninguna usaba Libre Franklin (P-53) | Las tres: Caslon en títulos, nombres y dinero; Libre Franklin en lo demás |
+| G8 | En Apartar de escritorio, una columna sobraba y el botón quedaba bajo el pliegue | El total va a lo ancho, el anticipo en dos columnas y la fecha elegida en la cabeza de su sección |
+| G9 | «Deshacer» de un pago seguía visible en el pedido de otra clienta | El aviso se cierra al cambiar de pantalla |
+| G10 | Pétalos sin fila de excepción | Fila `[Local]` abajo |
+| D1 | Círculos en los íconos de sección, filete y doble raya sin fila | Íconos sin círculo; el filete y la doble raya, fila `[Local]` |
+| E1 | Sombra del botón de la banda en Noche | Pasa por la ficha de sombra, que en Noche no tiene |
+| F1 | El fondo de F era casi el arena rechazado (ΔE 2.4) | Verde eucalipto: ΔE 4.7 del arena, 7.8 de D y 7.1 de E |
+| F2 | El interruptor quedaba arriba y la línea abajo | En el teléfono pasa a ⋮ |
+
+**Minor corregidos:** G12 (el foco va a Movimientos al liquidar), G13 (un importe con signo o letras no se guarda),
+G14 (al entregar no se ofrece el anticipo), G16 (al 200 % la perilla y las fichas no se separan), G17 (la región viva
+no repite el punto), D2 (la fecha de D sin caja), E2 (los días sobre la banda con borde de 3:1) y G11 en parte («En
+camino» en la línea, el aviso y el botón). G15 y F4 ya no aplican: el aviso de apartar no promete fecha y las cifras de
+Inicio se fueron.
+
+**Uno más, que encontró el autor al rehacer las capturas:** en la hoja «Entregar», el aviso de la fase anterior
+(«Listo · Deshacer») tapaba «Entregar con saldo pendiente». Ahora el aviso se oculta mientras hay una hoja abierta y
+vuelve al cerrarla; en la hoja, «Cobrar y entregar» va arriba y a lo ancho, y la otra salida debajo (captura 42).
+
+**Minor anotados:** G11 («En preparación» en la palabra y «Armar» en el tramo), D3 (la rejilla de D no está medida
+como columnas fijas) y F3 (el pie de F mide 151 px en el teléfono).
+
+**Las 3 Question van a Ignacio** (abajo): la elevación por tono en Noche (G18), «Liquidar» como fase (G19) y si el tono
+por fase será un sonido de la app nativa, con su preferencia (G20).
+
+### Excepciones que pediría cada variante
+
+Entran a [11](../../11-galeria.md) solo si se elige esa variante. Las dos primeras filas valen para cualquiera, porque
+las pidió Ignacio.
+
+| Variante | Regla o patrón | Alcance | Razón | Evidencia |
+|---|---|---|---|---|
+| Las tres | La línea de avance por fases vuelve al pedido; reemplaza al glifo por cuartos de P-45 y P-53 | `[Global]` | Ignacio pidió la sensación de progreso al tocar cada fase | Capturas 05, 06 y 33 a 41 |
+| Las tres | Píldoras de estado (GOV.UK tag: adjetivos, nunca botones). Los datos van sin cápsula | `[Global]` | Ignacio pidió píldoras para separar el estado del resto | Capturas 01, 05 y 06 |
+| Las tres | Sonido nuevo: el tono que sube por fase, generado en la página | `[Local]` del pedido | Avanzar no tenía sonido; los de la app ya tienen otro significado | El recorrido y el código de `chime` |
+| Las tres | Pétalos de colores al apartar, liquidar y entregar (regla 5, patrón Moño y §8) | `[Local]`: esos tres momentos, menos de 1 s; no salen con «Reducir movimiento» | Ignacio pidió más victorias visuales | La prueba de la crítica (`t4`) |
+| Las tres | Tiempos de la línea: el tramo se llena en 450 ms con la curva (.2, .7, .2, 1), fuera de `motion` de `theme.ts` (120 y 200 ms) | `[Local]` de la línea de avance | En 200 ms el tramo no se alcanza a ver crecer, y eso es la retroalimentación que pidió Ignacio | Atlassian y Apple sobre duración (sección 17 de la biblioteca) |
+| D · Libreta en rejilla | Regla 2: filete fino entre secciones y doble raya bajo las sumas y el total | `[Local]` de D | El filete es el de la landing de Ignacio («alineado y en cuadrícula, sin cuadros»); la doble raya es la de una libreta de cuentas | Capturas 05, 06 y 10 |
+| E · Mostrador en capas | Regla 2: tarjetas blancas con sombra sobre gris; radios 8 (control) y 12 (lleno); la banda de tinta | `[Global]` | La estructura de la B con un fondo que le queda | Capturas 01 a 12, 14, 17 y 20 |
+| F · Taller | Regla 2: tarjetas de papel con sombra en capas; radios 10 (control) y 14 (lleno); el avance en la barra de abajo en el teléfono, con el interruptor en ⋮ | `[Global]` | La profundidad de la landing y el avance junto al pulgar | Capturas 01 a 12, 15, 18 y 21 |
+
+### Recomendación
+
+**D · Libreta en rejilla.** La crítica independiente llegó a lo mismo.
+
+- Es la A que Ignacio llamó más única, con el orden de la B y sobre un fondo nuevo: blanco cálido con luz, ΔE 4.8 del
+  arena.
+- Es la más cercana a la familia: la letra de la casa, sin tarjetas, con filete y aire como la landing.
+- Su Agenda es la de v1.17, que Ignacio señaló como la buena, afinada.
+- Lo que no tiene es la profundidad «de tarjeta de crédito»: luces y grano, no capas. Si Ignacio la quiere, la pieza
+  que vale traer es la banda de tinta de E, solo en la cabecera del pedido, donde vive la línea de avance.
+
+E es la mejor en capas y la más legible de mostrador. F gana en el avance junto al pulgar, pero su pie fijo ocupa una
+quinta parte del teléfono.
+
+### Preguntas para Ignacio
+
+- **¿Qué variante eliges?** También vale tomar una base y traer una pieza de otra; por ejemplo, la banda de E sobre D.
+- **Sonido:** ¿te gusta el tono que sube por fase, o prefieres un sonido grabado como los demás?
+- **«Liquidar» como fase.** Pediste armar, liquidar, listo y entregar. Aquí liquidar no es una fase: es la barra de
+  pagos, porque se puede cobrar antes, al entregar o después. ¿Quieres verlo también en la línea?
+- **El avance en F** vive abajo, junto al botón. ¿Se entiende ahí, o lo prefieres arriba, como en D y E?
+- **Agenda:** ¿cuál de las tres estructuras? Se pueden combinar con cualquier variante.
+- **«Pedido de plataforma» y «Compras»** están en la Agenda de v1.17 y no en el prototipo, que no cambia esos flujos. ¿Se quedan ahí?
+- **Noche:** en E y F las tarjetas, la hoja y la ventana son un poco más claras que el fondo. La regla 2 pide en Oscuro
+  solo un filete, sin cambio de tono. ¿Lo aceptas? (G18, abierta desde la ronda 3.)
+- **El tono por fase en la app:** la web de la app no suena (#116). En el teléfono, ¿el tono por fase entra como un
+  sonido más, con la misma preferencia «Sonidos»? (G20.)
+
+### Qué sigue
+
+1. Ignacio elige la variante, o la mezcla, en el prototipo.
+2. Esa elección entra en [11](../../11-galeria.md) como fila P-NN, con las excepciones de arriba, y la tira y los toques
+   en [10](../../10-flujos.md) (F-01, F-02, F-05, F-06 y F-08).
+3. Se abre el change SDD de #596, con las superficies `ui` y `backend-api` que lista la ronda 3.
+4. Se programa pantalla por pantalla, con revisión adversaria de código y diseño.
 
 ## Ronda 3 (19 de diciembre)
 
