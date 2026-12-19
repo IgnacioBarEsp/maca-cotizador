@@ -15,7 +15,7 @@ import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
-import { datesChange117 } from './datesWrite117';
+import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
@@ -24,7 +24,7 @@ import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
 import type { ClientPort117 } from '../quote/clientTypes117';
 import { saveClient } from '../quote/repository';
 import { listDrafts117 } from '../quote/listDrafts117';
-import { can } from '../../../shared/src/domain/accounts';
+import { can, type AccountRights, type Permission } from '../../../shared/src/domain/accounts';
 import { localDate } from '../../../shared/src/domain/quote';
 import { saveMaterial117 } from '../catalog/materials117';
 import { Purchases117 } from '../ui/Purchases117';
@@ -211,6 +211,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
   const sessionNowRef = useRef<SessionApi['session']>(session);
   sessionNowRef.current = session;
+  const accountRef = useRef<AccountRights | null>(null);
+  const phaseRef = useRef(api.phase);
+  phaseRef.current = api.phase;
   const allowedRef = useRef(false);
   const canEditRef = useRef(false);
   const canStart = useRef(false);
@@ -364,6 +367,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   useEffect(() => {
     if (locked || api.phase !== 'lista') return;
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    // React Native nativo y los entornos de prueba tienen `window` sin eventos del DOM.
+    if (typeof window.addEventListener !== 'function' || typeof document.addEventListener !== 'function') return;
     const touch = (): void => {
       const now = Date.now();
       lastPinActivity.current = now;
@@ -429,6 +434,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
 
   const pinLocked = locked && api.phase === 'lista';
+  // El bloqueo por PIN también frena las escrituras en vuelo y los autoguardados antes de encolar.
+  // Va antes de cualquier return temprano: los hooks deben llamarse siempre en el mismo orden.
+  const pinLockedRef = useRef(pinLocked);
+  pinLockedRef.current = pinLocked;
   const pinOverlay = pinLocked ? (
     <>
       <PinLock117
@@ -448,6 +457,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   useEffect(() => () => { sessionNowRef.current = null; }, []);
 
   const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
+  accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
 
@@ -483,6 +493,27 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     </View>
   );
   if (!session || !port || !photos) return null;
+
+  const canWritePermission = (permission: Permission | null): boolean => {
+    const now = sessionNowRef.current;
+    if (!now) return false;
+    return canWriteAccount117(now.linkedCode, accountRef.current, permission);
+  };
+  const blockedByLock = (): boolean => phaseRef.current === 'bloqueada' || phaseRef.current === 'frase' || pinLockedRef.current;
+  const writeGuard = (): WriteGuard117 => ({
+    start: {
+      store: port.deps.store,
+      engine: port.deps.engine,
+      author: port.deps.author,
+      dataScope: session.dataScope,
+    },
+    current: () => {
+      const now = sessionNowRef.current;
+      return now ? { store: now.store, engine: now.engine, author: now.author, dataScope: now.dataScope } : null;
+    },
+    can: canWritePermission,
+    blocked: blockedByLock,
+  });
 
   const home = (): void => {
     setAgenda(null);
@@ -521,39 +552,17 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
 
   const datesWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
-    const start = {
-      store: port.deps.store,
-      engine: port.deps.engine,
-      author: port.deps.author,
-      dataScope: session.dataScope,
-    };
-    return await datesChange117(api, {
-      start,
-      current: () => {
-        const now = sessionNowRef.current;
-        return now ? { store: now.store, engine: now.engine, author: now.author, dataScope: now.dataScope } : null;
-      },
-      allowed: () => allowedRef.current,
-      canEdit: () => canEditRef.current,
-    }, work);
+    return await writeChange117(api, writeGuard(), 'catalogo', work);
   };
 
-  const mutateOrders = async <T,>(work: (deps: Port117['deps']) => Promise<T>): Promise<T | null> => {
-    if (!isCurrent()) return null;
-    try {
-      const result = await api.change(async (deps) => {
-        if (
-          deps.store !== port.deps.store ||
-          deps.engine !== port.deps.engine ||
-          deps.author !== port.deps.author ||
-          !isCurrent()
-        ) return null;
-        return work(deps);
-      }, session.dataScope);
-      return result ?? null;
-    } catch {
-      return null;
-    }
+  const ordersCurrent = (): boolean => writeLive117(writeGuard(), null);
+
+  const mutateOrders = async <T,>(
+    permission: Permission | null,
+    work: (deps: Port117['deps'], live: () => boolean) => Promise<T>,
+    guard: WriteGuard117 = writeGuard(),
+  ): Promise<T | null> => {
+    return await writeChange117(api, guard, permission, work);
   };
 
   const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
@@ -611,10 +620,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     quotes: api.quoteData?.quotes ?? [],
     paired: () => listDrafts117(port, ctx),
     orders: api.orderData?.orders ?? [],
-    current: isCurrent,
+    current: () => writeLive117(writeGuard(), null),
     save: async (id, input, base) => {
-      const result = await mutateOrders(deps => saveClient(deps, id, input, base));
-      if (result === null || !isCurrent()) throw new Error('No se pudo guardar el cliente.');
+      const guard = writeGuard();
+      const result = await mutateOrders(null, (deps, live) => saveClient(deps, id, input, base, live), guard);
+      if (result === null) throw new Error('No se pudo guardar el cliente.');
       return result;
     },
   } : null;
@@ -629,24 +639,29 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     leaveRef,
     newId: Crypto.randomUUID,
     save: async (base, input) => {
-      if (!canEdit || !allowedRef.current || !isCurrent()) throw new Error('No autorizado');
+      const guard = writeGuard();
+      if (!writeLive117(guard, 'catalogo')) throw new Error('No autorizado');
       const prepared = photos.prepare(input.photoKey ? [input.photoKey] : []);
       let quoteUsesSize = false;
-      const id = await mutateOrders(async deps => {
+      const id = await mutateOrders('catalogo', async (deps, live) => {
         try {
-          return await saveBouquet117(deps, () => isCurrent() && allowedRef.current, base, input, prepared);
+          return await saveBouquet117(deps, () => live(), base, input, prepared);
         } catch (error) {
           if (error instanceof Error && error.message === 'Hay una cotización que usa este tamaño. Consérvalo en el ramo.') quoteUsesSize = true;
           return null;
         }
-      });
+      }, guard);
       if (id === null && quoteUsesSize) throw new Error('Hay una cotización que usa este tamaño. Consérvalo en el ramo.');
       if (id === null) throw new Error('No se pudo guardar');
       return id;
     },
     favorite: async base => {
-      if (!canEdit || !allowedRef.current || !isCurrent()) throw new Error('No autorizado');
-      const ok = await mutateOrders(async deps => { await favorite117(deps, () => isCurrent() && allowedRef.current, base); return true; });
+      const guard = writeGuard();
+      if (!writeLive117(guard, 'catalogo')) throw new Error('No autorizado');
+      const ok = await mutateOrders('catalogo', async (deps, live) => {
+        await favorite117(deps, () => live(), base);
+        return true;
+      }, guard);
       if (ok === null) throw new Error('No se pudo marcar');
     },
   };
@@ -672,14 +687,17 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     port,
     ctx,
     photos,
-    current: isCurrent,
-    mutate: mutateOrders,
+    current: ordersCurrent,
+    mutate: work => mutateOrders('pedidos', work),
+    canWrite: canWritePermission,
     home,
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
     snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed]),
     recorder,
     receivers,
   } : null;
+
+  const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
 
   return (
     <View style={{ flex: 1 }}>
@@ -790,7 +808,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             <Sales117
               today={localDate(new Date())}
               snapshot={JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed, api.orderData?.unreadable])}
-              load={() => readSales117({ port, ctx, current: isCurrent })}
+              load={() => readSales117({ port: { ...port, current: () => ordersCurrent() }, ctx, current: ordersCurrent })}
               back={() => openTools('more')}
             />
           ) : tools.page === 'dates' || tools.page === 'alerts' ? (
@@ -798,7 +816,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.page}`}
               today={localDate(new Date())}
               canEdit={canEdit}
-              load={() => loadDates547(port.deps, isCurrent)}
+              load={() => {
+                const guard = writeGuard();
+                return loadDates547(port.deps, () => writeLive117(guard, null));
+              }}
               save={async (base, next) => {
                 const saved = await datesWrite((deps, live) => saveDates547(deps, live, base, next));
                 if (saved === null) throw new Error('No autorizado');
@@ -823,9 +844,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}`}
               today={localDate(new Date())}
               canEdit={canEdit}
-              load={() => loadPurchases117(port.deps, isCurrent)}
+              load={() => {
+                const guard = writeGuard();
+                return loadPurchases117(port.deps, () => writeLive117(guard, null));
+              }}
               save={async (base, change) => {
-                const next = await mutateOrders(deps => savePurchases117(deps, () => isCurrent() && allowedRef.current, base, change));
+                const guard = writeGuard();
+                const next = await mutateOrders('catalogo', async (deps, live) => await savePurchases117(deps, () => live(), base, change), guard);
                 if (next === null) throw new Error('No autorizado');
                 return next;
               }}
@@ -852,29 +877,38 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               today={localDate(new Date())}
               items={api.catalog?.materials ?? []}
               sheet={canEdit ? {
-                load: () => loadSheet117(port.deps, () => isCurrent() && allowedRef.current, workshop),
-                save: (rows, onlyEmpty?: boolean) => saveSheet117(port.deps, () => isCurrent() && allowedRef.current, workshop, rows, onlyEmpty),
+                load: () => {
+                  const guard = writeGuard();
+                  return loadSheet117(port.deps, () => writeLive117(guard, null), workshop);
+                },
+                save: (rows, onlyEmpty?: boolean) => {
+                  const guard = writeGuard();
+                  return saveSheet117(port.deps, () => writeLive117(guard, 'catalogo'), workshop, rows, onlyEmpty);
+                },
                 apply: async (rows, items) => {
-                  const receipt = await mutateOrders(deps => applySheet117(deps, () => isCurrent() && allowedRef.current, workshop, rows, items));
+                  const guard = writeGuard();
+                  const receipt = await mutateOrders('catalogo', async (deps, live) => await applySheet117(deps, () => live(), workshop, rows, items), guard);
                   if (receipt === null) throw new Error('No autorizado');
                   return receipt;
                 },
                 undo: async receipt => {
-                  const ok = await mutateOrders(async deps => {
-                    await undoSheet117(deps, () => isCurrent() && allowedRef.current, workshop, receipt);
+                  const guard = writeGuard();
+                  const ok = await mutateOrders('catalogo', async (deps, live) => {
+                    await undoSheet117(deps, () => live(), workshop, receipt);
                     return true;
-                  });
+                  }, guard);
                   if (ok !== true) throw new Error('No autorizado');
                 },
               } : null}
               back={() => openTools('more')}
               purchase={() => openTools('purchases')}
               save={async (id, input, base) => {
-                if (!canEdit || !allowedRef.current) throw new Error('No autorizado');
-                const ok = await mutateOrders(async deps => {
-                  await saveMaterial117(deps, () => isCurrent() && allowedRef.current, id, input, base);
+                const guard = writeGuard();
+                if (!writeLive117(guard, 'catalogo')) throw new Error('No autorizado');
+                const ok = await mutateOrders('catalogo', async (deps, live) => {
+                  await saveMaterial117(deps, () => live(), id, input, base);
                   return true;
-                });
+                }, guard);
                 if (ok !== true) throw new Error('No se pudo guardar');
               }}
             />
@@ -901,7 +935,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           late={0}
         >
           <Clients117
-            key={ctx.key}
+            key={screenScopeKey}
             people={people}
             cancel={home}
             start={(id, model) => {
@@ -935,7 +969,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           alerts={dateAlerts}
           late={0}
         >
-          <Orders117 key={ctx.key + (agenda.initialId ?? '')} {...ordersProps} />
+          <Orders117 key={screenScopeKey + (agenda.initialId ?? '')} {...ordersProps} />
         </WorkshopFrame117>
       ) : (
         <QuoteDesk117
@@ -943,12 +977,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           {...(Platform.OS === 'web' ? {
-            reviewFactory: reviewFactory117(api, port, ctx, () => canStart.current, openAgenda),
+            reviewFactory: reviewFactory117(api, port, ctx, {
+              can: canWritePermission,
+              blocked: blockedByLock,
+              session: () => sessionNowRef.current,
+            }, openAgenda),
             ...(people !== null ? { people } : {}),
             ...(presetClient !== undefined ? { presetClient } : {}),
             ...(presetClient !== undefined && preset?.model !== undefined ? { presetModel: preset.model } : {}),
           } : {})}
-          commit={commitForSession117(api, session.dataScope, port, () => canStart.current, photos)}
+          commit={commitForSession117(api, writeGuard(), port, photos)}
           locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
           accountName={session.linkedCode ? api.account?.name ?? null : null}
           alerts={dateAlerts} late={0}
@@ -971,7 +1009,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 openTools('alerts');
               } else setNotice(true);
           } else if (h.input.kind === 'editor' && h.input.event.kind === 'newModel') {
-            if (!canEdit || !allowedRef.current || !isCurrent() || api.phase !== 'lista' || api.viewStale) { setNotice(true); return; }
+            if (!canEdit || !allowedRef.current || !writeLive117(writeGuard(), 'catalogo')) { setNotice(true); return; }
             const pair = h.state.binding?.pair;
             const scope = pair?.scope.option;
             const part = pair?.parts.find(p => p.id === scope);
@@ -985,7 +1023,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openTools('stock');
               } else if (h.input.action.kind === 'favorite') {
-                if (canEdit && allowedRef.current && isCurrent() && api.phase === 'lista' && !api.viewStale) {
+                if (canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo')) {
                   const id = h.input.action.id;
                   const live = api.catalog?.models.find(m => m.id === id);
                   if (live) void bouquetPort.favorite(live).catch(() => setNotice(true));
@@ -997,7 +1035,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           }}
         />
       )}
-      {savePart !== null && savePart.ctx === ctx && canEdit && allowedRef.current && isCurrent() && api.phase === 'lista' && !api.viewStale ? (
+      {savePart !== null && canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo') ? (
         <SaveBouquet117
           port={bouquetPort}
           part={savePart.part}

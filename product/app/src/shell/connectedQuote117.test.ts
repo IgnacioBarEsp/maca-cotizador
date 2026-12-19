@@ -1,0 +1,505 @@
+import { act, createElement, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import type { Permission } from '../../../shared/src/domain/accounts';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { UnlinkedTransport } from '../sync/http-transport';
+import type { CatalogDeps } from '../catalog/repository';
+import type { SessionApi } from './useSession';
+import type { Catalog117 } from '../quote/openEditor117';
+import type { OrdersProps117 } from '../order/orderTypes117';
+import { readAgenda117 } from '../order/agenda117';
+import { loadCatalog, type MaterialInput, type ModelInput } from '../catalog/repository';
+import { saveMaterial117 } from '../catalog/materials117';
+import type { RecipeLine } from '../../../shared/src/domain/catalog';
+import type { SheetRow117 } from '../catalog/sheet117';
+import { fakeScreen } from '../ui/mountedDom';
+
+type Props = Record<string, any>;
+const photos = vi.hoisted(() => ({
+  pick: async () => ({ cancelled: true }),
+  stage: () => '',
+  preview: async () => null,
+  prepare: () => new Map<string, string>(),
+  retain() {},
+  clear() {},
+}));
+const ui = vi.hoisted(() => ({
+  ctx: null as Props | null,
+  quoteDesk: null as Props | null,
+  orders: null as Props | null,
+  clients: null as Props | null,
+  dates: null as Props | null,
+  purchases: null as Props | null,
+  materials: null as Props | null,
+  bouquets: null as Props | null,
+  saveBouquet: null as Props | null,
+  more: null as Props | null,
+  frame: null as Props | null,
+  orderMounts: 0,
+  clientMounts: 0,
+  reset() {
+    this.quoteDesk = null;
+    this.orders = null;
+    this.clients = null;
+    this.dates = null;
+    this.purchases = null;
+    this.materials = null;
+    this.bouquets = null;
+    this.saveBouquet = null;
+    this.more = null;
+    this.frame = null;
+    this.orderMounts = 0;
+    this.clientMounts = 0;
+  },
+}));
+
+vi.mock('react-native', () => ({
+  Platform: { OS: 'web' },
+  Pressable: ({ children }: Props) => children ?? null,
+  Text: () => null,
+  View: ({ children }: Props) => children ?? null,
+}));
+vi.mock('expo-crypto', () => {
+  let next = 0;
+  return { randomUUID: () => `uuid-${++next}` };
+});
+vi.mock('./useCatalog117', () => ({ useCatalog117: () => ui.ctx }));
+vi.mock('./useBouquetPhotos117', () => ({ useBouquetPhotos117: () => new Map() }));
+vi.mock('../quote/privatePhotos117', () => ({ privatePhotos117: () => photos }));
+vi.mock('../ui/kit', () => ({ Loading: () => null }));
+vi.mock('../ui/QuoteDesk117', () => ({ QuoteDesk117: (props: Props) => { ui.quoteDesk = props; return null; } }));
+vi.mock('../ui/WorkshopFrame117', () => ({ WorkshopFrame117: (props: Props) => { ui.frame = props; return props.children ?? null; } }));
+vi.mock('../ui/Orders117', async () => {
+  const React = await import('react');
+  return { Orders117: (props: Props) => { ui.orders = props; React.useState(() => { ui.orderMounts += 1; return null; }); return null; } };
+});
+vi.mock('../ui/Dates117', () => ({ Dates117: (props: Props) => { ui.dates = props; return null; } }));
+vi.mock('../ui/Purchases117', () => ({ Purchases117: (props: Props) => { ui.purchases = props; return null; } }));
+vi.mock('../ui/More117', () => ({ More117: (props: Props) => { ui.more = props; return null; } }));
+vi.mock('../ui/Sales117', () => ({ Sales117: () => null }));
+vi.mock('../ui/Clients117', async () => {
+  const React = await import('react');
+  return { Clients117: (props: Props) => { ui.clients = props; React.useState(() => { ui.clientMounts += 1; return null; }); return null; } };
+});
+vi.mock('../ui/Materials117', () => ({ Materials117: (props: Props) => { ui.materials = props; return null; } }));
+vi.mock('../ui/Bouquets117', () => ({
+  Bouquets117: (props: Props) => { ui.bouquets = props; return null; },
+  SaveBouquet117: (props: Props) => { ui.saveBouquet = props; return null; },
+}));
+
+import { ConnectedQuote117 } from './ConnectedQuote117';
+
+const screen = fakeScreen(() => {});
+const redraw = () => screen.redraw();
+
+async function makeWorld(permissions: Permission[]) {
+  const store = new MemoryRecordStore();
+  let next = 0;
+  const newId = () => `id-${++next}`;
+  const engine = new SyncEngine(
+    store,
+    new UnlinkedTransport(),
+    { deviceId: 'device-1', deviceCode: 'D1' },
+    newId,
+  );
+  await store.applyPullPage(
+    [{
+      entity: 'setting',
+      id: SETTING_ID,
+      revision: 1,
+      lastOpId: null,
+      updatedBy: null,
+      seq: 1,
+      deleted: false,
+      fields: { ...SEED_SETTINGS },
+    }],
+    {},
+  );
+  const deps: CatalogDeps = {
+    store,
+    engine,
+    author: 'uid-ficticio',
+    now: () => '2026-12-18T12:00:00.000Z',
+    newId,
+  };
+  const session = {
+    dataScope: 'scope-1',
+    store,
+    engine,
+    linkedCode: 'D1',
+    author: 'uid-ficticio',
+    images: null,
+    accounts: null,
+  };
+  const ctx = {
+    key: 'ctx-1',
+    data: {
+      workshop: 'taller-ficticio',
+      sessionKey: 'scope-1',
+      bouquets: [],
+      supplies: new Map(),
+      factors: [],
+      season: false,
+    },
+  } as unknown as Catalog117;
+  let changeCalls = 0;
+  const api = {
+    session,
+    account: {
+      uid: 'uid-ficticio',
+      name: 'Prueba',
+      role: 'colaboradora',
+      permissions,
+      pending: 0,
+    },
+    phase: 'lista',
+    viewStale: false,
+    catalog: { models: [], materials: [], rawDates547: undefined },
+    quoteData: { clients: [], quotes: [] },
+    orderData: { orders: [], payments: [], unreadable: 0 },
+    conflicts: [],
+    failed: [],
+    people: [],
+    deliveryQuestions: [],
+    pending: 0,
+    change: async (work: (deps: CatalogDeps) => Promise<unknown>, dataScope?: string) => {
+      changeCalls += 1;
+      if (dataScope !== undefined && dataScope !== session.dataScope) throw new Error('otra sesión');
+      return await work(deps);
+    },
+    reread: async () => true,
+    sync: async () => {},
+  } as unknown as SessionApi;
+  ui.ctx = ctx;
+  ui.reset();
+  await screen.mount(() => createElement(ConnectedQuote117, { api, workshop: 'taller-ficticio' }));
+  return {
+    api,
+    ctx,
+    deps,
+    store,
+    engine,
+    changes: () => changeCalls,
+    setCtx: async (nextCtx: Catalog117) => {
+      ui.ctx = nextCtx as unknown as Props;
+      await redraw();
+    },
+    setPermissions: async (next: Permission[]) => {
+      (api.account as { permissions: Permission[] }).permissions = next;
+      await redraw();
+    },
+  };
+}
+
+const nextCtx = (key: string): Catalog117 => ({
+  key,
+  data: {
+    workshop: 'taller-ficticio',
+    sessionKey: 'scope-1',
+    bouquets: [],
+    supplies: new Map(),
+    factors: [],
+    season: false,
+  },
+} as unknown as Catalog117);
+
+const materialInput117 = (patch: Partial<MaterialInput> = {}): MaterialInput => ({
+  name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 25000,
+  unitsPerPackage: 10, seasonPriceCents: null, applyFactor: true, synonyms: [],
+  notes: '', active: true, ...patch,
+});
+const recipeLine117 = (materialId: string): RecipeLine => ({
+  materialId, measure: 'unidad', qty: '1', alternatives: [],
+});
+const modelInput117 = (recipe: RecipeLine[]): ModelInput => ({
+  name: 'Ramo ficticio', description: 'Prueba', recipe, variants: [], sizeName: null,
+  photoKey: null, active: true,
+});
+
+async function openAgenda() {
+  await act(async () => {
+    ui.quoteDesk!.onHandoff({ input: { kind: 'navigation', target: 'agenda' }, state: { page: 'home' } });
+  });
+  await redraw();
+  return ui.orders!;
+}
+
+async function openMore() {
+  await act(async () => {
+    ui.quoteDesk!.onHandoff({ input: { kind: 'navigation', target: 'more' }, state: { page: 'home' } });
+  });
+  await redraw();
+  return ui.frame!;
+}
+
+async function frameOpen(target: string) {
+  await act(async () => { ui.frame!.onOpen(target); });
+  await redraw();
+}
+
+beforeEach(() => {
+  ui.reset();
+});
+
+describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
+  it('una sync a mitad de un guardado de pedidos no rompe el cableado', async () => {
+    const world = await makeWorld(['pedidos']);
+    const orders = await openAgenda();
+    expect(orders.current()).toBe(true);
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const saving = orders.mutate(async (_deps: CatalogDeps, live?: () => boolean) => {
+      await gate;
+      expect(live?.()).toBe(true);
+      return 'guardado';
+    });
+    await world.setCtx({
+      key: 'ctx-2',
+      data: {
+        workshop: 'taller-ficticio',
+        sessionKey: 'scope-1',
+        bouquets: [],
+        supplies: new Map(),
+        factors: [],
+        season: false,
+      },
+    } as unknown as Catalog117);
+    release();
+    await expect(saving).resolves.toBe('guardado');
+  });
+
+  it('una colaboradora con solo Pedidos y pagos cobra, entrega, cancela, aparta y guarda clienta', async () => {
+    const world = await makeWorld(['pedidos']);
+    const quoteDesk = ui.quoteDesk!;
+
+    // Cobrar, entregar y cancelar pasan por mutate de pedidos/pagos.
+    const orders = await openAgenda();
+    expect(orders.current()).toBe(true);
+    expect(orders.canWrite!('pedidos')).toBe(true);
+    await expect(orders.mutate(async (_deps: CatalogDeps, live?: () => boolean) => {
+      expect(live?.()).toBe(true);
+      return 'cobro';
+    })).resolves.toBe('cobro');
+
+    // Apartar usa el mismo permiso de pedidos y escribe la cliente sin permiso extra.
+    const review = quoteDesk.reviewFactory('propuesta-1', {}, () => true, () => {});
+    await expect(review.reserve('v1')).resolves.toBe('D1-0001');
+    await expect(review.mutate!(async (_deps: CatalogDeps, live?: () => boolean) => {
+      expect(live?.()).toBe(true);
+      return 'apartado';
+    })).resolves.toBe('apartado');
+
+    const saved = await quoteDesk.people!.save(null, {
+      name: 'Clienta Ficticia',
+      phone: '',
+      channel: 'whatsapp',
+      notes: '',
+    });
+    expect(saved).toMatchObject({ status: 'saved' });
+    expect(await world.store.getRecord('client', (saved as { id: string }).id)).not.toBeNull();
+  });
+
+  it('una colaboradora en solo lectura ve agenda, Fechas, Alertas y Compras', async () => {
+    await makeWorld([]);
+    const quoteDesk = ui.quoteDesk!;
+
+    const orders = await openAgenda();
+    expect(orders.current()).toBe(true);
+    expect(orders.canWrite!('pedidos')).toBe(false);
+    await expect(readAgenda117(orders as unknown as OrdersProps117)).resolves.toEqual([]);
+
+    await openMore();
+    expect(ui.more).not.toBeNull();
+
+    await frameOpen('dates');
+    expect(ui.dates!.canEdit).toBe(false);
+    let calendar: unknown = null;
+    await act(async () => { calendar = await ui.dates!.load(); });
+    expect(calendar).not.toBeNull();
+
+    await frameOpen('more');
+    await frameOpen('alerts');
+    expect(ui.dates!.alertsOnly).toBe(true);
+    calendar = null;
+    await act(async () => { calendar = await ui.dates!.load(); });
+    expect(calendar).not.toBeNull();
+
+    await frameOpen('more');
+    await act(async () => { ui.more!.onOpen('supply'); });
+    await redraw();
+    expect(ui.purchases).not.toBeNull();
+    let source: unknown = null;
+    await act(async () => { source = await ui.purchases!.load(); });
+    expect(source).not.toBeNull();
+  });
+
+  it('con la fase bloqueada o frase el guardado se rechaza antes de encolar', async () => {
+    const world = await makeWorld(['pedidos']);
+    const orders = await openAgenda();
+    const work = vi.fn(async () => 'no');
+    for (const phase of ['bloqueada', 'frase'] as const) {
+      world.api.phase = phase;
+      await redraw();
+      await expect(orders.mutate(work)).resolves.toBeNull();
+      expect(work).not.toHaveBeenCalled();
+    }
+    expect(world.changes()).toBe(0);
+  });
+
+  it('si se retira el permiso de pedidos, canWrite lo refleja tras el renderizado', async () => {
+    const world = await makeWorld(['pedidos']);
+    const orders = await openAgenda();
+    expect(orders.canWrite!('pedidos')).toBe(true);
+    await world.setPermissions([]);
+    expect(ui.orders!.canWrite!('pedidos')).toBe(false);
+  });
+
+  it('un ctx nuevo no remonta Orders117 ni Clients117 y conserva su estado', async () => {
+    const world = await makeWorld(['pedidos']);
+    await openAgenda();
+    expect(ui.orderMounts).toBe(1);
+    await world.setCtx(nextCtx('ctx-2'));
+    expect(ui.orderMounts).toBe(1);
+    expect(ui.orders).not.toBeNull();
+
+    await act(async () => { ui.frame!.onOpen('clients'); });
+    await redraw();
+    expect(ui.clientMounts).toBe(1);
+    await world.setCtx(nextCtx('ctx-3'));
+    expect(ui.clientMounts).toBe(1);
+    expect(ui.orders).not.toBeNull();
+  });
+
+  it('material: guarda aunque un ctx nuevo llegue a mitad del guardado', async () => {
+    const world = await makeWorld(['catalogo']);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('stock'); });
+    await redraw();
+    const materials = ui.materials!;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let entered!: () => void;
+    const waiting = new Promise<void>((resolve) => { entered = resolve; });
+    const original = world.engine.create.bind(world.engine);
+    world.engine.create = (async (...args: Parameters<typeof original>) => {
+      entered();
+      await gate;
+      return await original(...args);
+    }) as typeof world.engine.create;
+
+    const saving = materials.save(null, materialInput117({ name: 'Material Nuevo Ficticio' }), undefined);
+    await waiting;
+    await world.setCtx(nextCtx('ctx-2'));
+    release();
+    await expect(saving).resolves.toBeUndefined();
+    expect((await loadCatalog(world.store)).materials.some((m) => m.name === 'Material Nuevo Ficticio')).toBe(true);
+  });
+
+  it('ramo: guarda aunque un ctx nuevo llegue a mitad del guardado', async () => {
+    const world = await makeWorld(['catalogo']);
+    await saveMaterial117(world.deps, () => true, null, materialInput117());
+    const material = (await loadCatalog(world.store)).materials[0]!;
+    await openMore();
+    await act(async () => { ui.more!.onOpen('catalog'); });
+    await redraw();
+    const port = ui.bouquets!.port;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let entered!: () => void;
+    const waiting = new Promise<void>((resolve) => { entered = resolve; });
+    const original = world.engine.create.bind(world.engine);
+    world.engine.create = (async (...args: Parameters<typeof original>) => {
+      entered();
+      await gate;
+      return await original(...args);
+    }) as typeof world.engine.create;
+
+    const saving = port.save(null, modelInput117([recipeLine117(material.id)]));
+    await waiting;
+    await world.setCtx(nextCtx('ctx-2'));
+    release();
+    const id = await saving;
+    expect(id).toBeTruthy();
+    expect((await loadCatalog(world.store)).models.map((m) => m.id)).toContain(id);
+  });
+
+  it('favorito: guarda aunque un ctx nuevo llegue a mitad del guardado', async () => {
+    const world = await makeWorld(['catalogo']);
+    await saveMaterial117(world.deps, () => true, null, materialInput117());
+    const material = (await loadCatalog(world.store)).materials[0]!;
+    await openMore();
+    await act(async () => { ui.more!.onOpen('catalog'); });
+    await redraw();
+    const port = ui.bouquets!.port;
+    const id = await port.save(null, modelInput117([recipeLine117(material.id)]));
+    const base = (await loadCatalog(world.store)).models.find((m) => m.id === id)!;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let entered!: () => void;
+    const waiting = new Promise<void>((resolve) => { entered = resolve; });
+    const original = world.engine.update.bind(world.engine);
+    world.engine.update = (async (...args: Parameters<typeof original>) => {
+      entered();
+      await gate;
+      return await original(...args);
+    }) as typeof world.engine.update;
+
+    const saving = port.favorite(base);
+    await waiting;
+    await world.setCtx(nextCtx('ctx-2'));
+    release();
+    await expect(saving).resolves.toBeUndefined();
+    expect((await loadCatalog(world.store)).models.find((m) => m.id === id)?.favorite).toBe(true);
+  });
+
+  it('hoja: guarda, aplica y deshace aunque un ctx nuevo llegue a mitad de cada guardado', async () => {
+    const world = await makeWorld(['catalogo']);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('stock'); });
+    await redraw();
+    const sheet = ui.materials!.sheet!;
+    const rows: SheetRow117[] = [{
+      name: 'Flor Hoja Ficticia', unit: 'tallo', base: '1.00', kind: 'flor', skip: false,
+    }];
+    const pause = (original: (...args: any[]) => Promise<any>, key: 'sheetDraft117' | 'materialBatch117') => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      let entered!: () => void;
+      const waiting = new Promise<void>((resolve) => { entered = resolve; });
+      (world.engine as any)[key] = (async (...args: any[]) => {
+        entered();
+        await gate;
+        return await original(...args);
+      }) as any;
+      return { waiting, release };
+    };
+
+    const draftOrig = world.engine.sheetDraft117.bind(world.engine);
+    const first = pause(draftOrig as any, 'sheetDraft117');
+    const saving = sheet.save(rows);
+    await first.waiting;
+    await world.setCtx(nextCtx('ctx-2'));
+    first.release();
+    await expect(saving).resolves.toBeUndefined();
+
+    const batchOrig = world.engine.materialBatch117.bind(world.engine);
+    const second = pause(batchOrig as any, 'materialBatch117');
+    const applying = sheet.apply(rows, []);
+    await second.waiting;
+    await world.setCtx(nextCtx('ctx-3'));
+    second.release();
+    const receipt = await applying;
+    expect(receipt).toBeTruthy();
+
+    const third = pause(batchOrig as any, 'materialBatch117');
+    const undoing = sheet.undo(receipt);
+    await third.waiting;
+    await world.setCtx(nextCtx('ctx-4'));
+    third.release();
+    await expect(undoing).resolves.toBeUndefined();
+    expect((await loadCatalog(world.store)).materials.find((m) => m.name === 'Flor Hoja Ficticia')?.active ?? false).toBe(false);
+  });
+});

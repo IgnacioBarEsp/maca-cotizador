@@ -56,8 +56,9 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const live = !cancel && !delivered;
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const collect = !cancel && step >= 2 && balance > 0;
-  const disabled = blocked || h.busy;
+  const disabled = blocked || h.busy || Boolean(item.reloading);
   const address = str(fields['address']);
   const addressRefs = str(fields['addressRefs']);
   const recipientName = str(fields['recipientName']);
@@ -111,7 +112,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
   const paymentNodes = payments.map((p) => {
     const reversal = Boolean(p.reverses);
     const reversed = payments.some((x) => x.reverses === p.id);
-    const canReverse = p.amountCents > 0 && !reversal && !reversed && !disabled;
+    const canReverse = canOrders && p.amountCents > 0 && !reversal && !reversed && !disabled;
     const method = methodName(p.method);
     const by = actor(p.createdBy, props.port.deps.author);
     return (
@@ -203,7 +204,7 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
                 <div className="spread"><span>{balance < 0 ? 'Pagado de más' : 'Resta'}</span><b>{money117(Math.abs(balance))}</b></div>
               </>
             )}
-            {balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
+            {canOrders && balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
             {paymentNodes.length ? paymentNodes : <p>Sin pagos registrados.</p>}
             {confirmPayment ? (
               <dialog ref={dialogRef} className="panel stack" aria-label="Confirmar anulación de pago" onCancel={(e) => { e.preventDefault(); if (!h.busy) setConfirmId(null); }} style={{ width: 'min(32rem, calc(100vw - 2rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto', margin: 'auto', padding: '1rem', background: '#fff', color: '#111', border: '2px solid #111', boxSizing: 'border-box' }}>
@@ -232,14 +233,14 @@ export function OrderDetail117({ props, h, item }: { props: OrdersProps117; h: H
             {received ? <div className="spread"><span>Recibió anticipo</span><span>{received}</span></div> : null}
             {str(meta.reason) ? <p>Motivo: {meta.reason}</p> : null}
             <details><summary>Historial de movimientos</summary>{historyNodes}</details>
-            {!cancel && step > 0 ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('correct')}>Corregir estado</button> : null}
-            {live ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('cancel')}>Cancelar pedido</button> : null}
+            {canOrders && !cancel && step > 0 ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('correct')}>Corregir estado</button> : null}
+            {canOrders && live ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('cancel')}>Cancelar pedido</button> : null}
           </div>
         </div>
       </div>
       <div className="actions">
         {!cancel && !blocked && !order.folioReview ? <button type="button" className={live ? 'btn light' : 'btn'} data-testid="order-receipt" onClick={() => setReceipt(true)}>Comprobante</button> : null}
-        {collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null}
+        {canOrders ? (collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null) : null}
       </div>
       {mode ? <Payment117 key={mode} props={props} h={h} item={item} mode={mode} close={() => setMode(null)} /> : null}
       {receipt ? <Receipt117 item={item} close={() => setReceipt(false)} /> : null}

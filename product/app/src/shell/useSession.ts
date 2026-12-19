@@ -618,10 +618,16 @@ export function useSession() {
       // A background sync keeps the last message, so an error of the florist's own save stays visible.
       if (!background) setMessage('');
       // `redraw` lets a quiet poll skip reading every record again and redrawing the screens (#233).
-      const result = await runSessionAction(() => work(current), async () => {
+      let completed = false;
+      const result = await runSessionAction(async () => {
+        await work(current);
+        completed = true;
+      }, async () => {
         if (!redraw || redraw()) await refresh(current);
       });
-      if (dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
+      // Before queueing a newer scope rejects the write; once it completed the write is already saved and a later
+      // account switch must not turn that success into a false failure.
+      if (!completed && dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
         if (result.error instanceof SinAccesoError) setSinAcceso(true);
         if (result.error instanceof LocalWriteScopeError) {
@@ -763,7 +769,6 @@ export function useSession() {
       const ok = await run(async (current) => {
         current.engine.assertWritable();
         result = await work({ store: current.store, engine: current.engine, author: current.author, now: () => new Date().toISOString(), newId: () => Crypto.randomUUID() });
-        if (dataScope !== undefined) current.engine.assertWritable();
       }, { dataScope });
       if (ok) {
         syncSoon();

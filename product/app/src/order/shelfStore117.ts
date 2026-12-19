@@ -23,11 +23,11 @@ const MISSING_SETTING = 'El ajuste global ya no existe.';
 
 const source541Bindings = new WeakMap<Source541, { store: CatalogDeps['store']; author: string; settingRevision: number | null }>();
 
-function bindSource541(source: Source541, deps: CatalogDeps, author: string, records: Records541): Source541 {
+function bindSource541(source: Source541, deps: CatalogDeps, author: string, settingRevision: number | null): Source541 {
   source541Bindings.set(source, {
     store: deps.store,
     author,
-    settingRevision: settingRevision541(records),
+    settingRevision,
   });
   return source;
 }
@@ -132,7 +132,7 @@ export async function loadPurchases117(
   ensureLive(deps, current, author);
   const records = await deps.store.listRecords();
   ensureLive(deps, current, author);
-  return bindSource541(buildSource541(records), deps, author, records);
+  return bindSource541(buildSource541(records), deps, author, settingRevision541(records));
 }
 
 export async function savePurchases117(
@@ -212,9 +212,26 @@ export async function savePurchases117(
     undefined,
     beforeCommit,
   );
-  ensureLive(deps, current, author);
 
-  const reloaded = await deps.store.listRecords();
-  ensureLive(deps, current, author);
-  return bindSource541(buildSource541(reloaded), deps, author, reloaded);
+  // Once the write is queued it is already saved: a later live check or reload failure must not report a false
+  // error (the florist would retry and duplicate the inventory change). Return the fresh source when it is safe,
+  // or the already linked next source and let the page reload.
+  try {
+    const reloaded = await deps.store.listRecords();
+    return bindSource541(buildSource541(reloaded), deps, author, settingRevision541(reloaded));
+  } catch {
+    let settingRevision = baseBinding.settingRevision;
+    try {
+      const currentSetting = await deps.store.getRecord('setting', SETTING_ID);
+      if (currentSetting !== null) settingRevision = currentSetting.revision;
+    } catch {
+      // Keep the previous revision known to the binding; never bind the fallback source to the old records snapshot.
+    }
+    return bindSource541(
+      { orders: freshOrders, items: freshItems, stock: nextStock, raw: encoded },
+      deps,
+      author,
+      settingRevision,
+    );
+  }
 }

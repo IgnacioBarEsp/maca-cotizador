@@ -10,13 +10,14 @@ import { readDeliveryRules } from '../../../shared/src/domain/delivery';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { localDate } from '../../../shared/src/domain/quote';
 import { checkChoices545 } from './additions117';
+import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 
 export type Booked117 = { id: string; folio: string; name: string; buyer: string; day: string; delivery: string; total: number; paid: number; balance: number; payment: Payment | null };
 
 type Loaded117 = { a: Agreed117; r: Rules117; existing: Booked117 | null; records: LocalRecord[]; payments: Payment[] };
 
 function guard(props: ReviewProps117): void {
-  if (!props.current() || !props.port.current(props.ctx)) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
+  if (!props.current()) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
 }
 function text(v: string | number | boolean | null | undefined): string { return typeof v === 'string' ? v : ''; }
 function int(v: string | number | boolean | null | undefined): number {
@@ -145,8 +146,9 @@ export async function submitBook117(
 ): Promise<{ saved: Booked117 } | { duplicate: Booked117 }> {
   guard(props);
   if (!props.mutate) throw new Error('No se pudo guardar el pedido. Vuelve a abrir la cotización.');
-  const out = await props.mutate(async (deps) => {
+  const out = await props.mutate(async (deps, live) => {
     guard(props);
+    if (live && !live()) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
     const loaded = await loadBook117(deps, props);
     if (loaded.existing !== null) return { saved: loaded.existing };
     if (!checkChoices545(props.ctx, b.extras ?? [])) throw new Error('Una opción adicional ya no está disponible. Vuelve a seleccionarla.');
@@ -195,14 +197,20 @@ export async function submitBook117(
       pickupByOther: false, state: 'confirmado', stateHistory: '[]',
       ruleOverrides, booking117: encoded,
     };
-    await deps.engine.createOrder(id, fields, undefined, initial, { workshop: props.ctx.data.workshop, current: props.current });
+    if (live && !live()) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
+    await deps.engine.createOrder(id, fields, undefined, initial, {
+      workshop: props.ctx.data.workshop,
+      current: () => props.current() && (!live || live()),
+    });
     const after = await deps.store.listRecords();
     const saved = bookedById(after, readPayments(after), id, props.proposal);
     if (saved === null) throw new Error('No se pudo confirmar el pedido.');
     return { saved };
   });
-  if (out === null) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
-  guard(props);
+  if (out === null) {
+    if (props.canWrite && !props.canWrite('pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
+  }
   return out;
 }
 
@@ -210,20 +218,33 @@ export async function reverseBook117(props: ReviewProps117, order: Booked117): P
   guard(props);
   if (order.payment === null) throw new Error('Este pedido no tiene anticipo por revertir.');
   if (!props.mutate) throw new Error('No se pudo revertir el anticipo.');
-  const out = await props.mutate(async (deps) => {
+  const out = await props.mutate(async (deps, live) => {
     guard(props);
+    if (live && !live()) throw new Error('La sesión cambió. Vuelve a abrir el pedido.');
     const loaded = await loadBook117(deps, props);
     guard(props);
     const current = loaded.existing;
     if (current === null || current.id !== order.id) throw new Error('El pedido ya no está disponible.');
     if (current.payment === null) throw new Error('Este pedido no tiene anticipo por revertir.');
     if (current.payment.id !== order.payment?.id) throw new Error('El anticipo cambió. Vuelve a intentarlo.');
+    if (live && !live()) throw new Error('La sesión cambió. Vuelve a abrir el pedido.');
     await reversePayment(deps, current.payment);
-    const after = await loadBook117(deps, props);
-    if (after.existing === null || after.existing.id !== order.id) throw new Error('No se pudo revertir el anticipo.');
-    return after.existing;
+    let after: Booked117 | null = null;
+    try {
+      after = (await loadBook117(deps, props)).existing;
+    } catch {
+      // Once the reversal is queued it is already saved: a later live check must not report a false error.
+    }
+    if (after === null) {
+      const records = await deps.store.listRecords();
+      after = bookedById(records, readPayments(records), order.id, props.proposal);
+    }
+    if (after === null || after.id !== order.id) throw new Error('No se pudo revertir el anticipo.');
+    return after;
   });
-  if (out === null) throw new Error('La sesión cambió. Vuelve a abrir el pedido.');
-  guard(props);
+  if (out === null) {
+    if (props.canWrite && !props.canWrite('pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    throw new Error('La sesión cambió. Vuelve a abrir el pedido.');
+  }
   return out;
 }
