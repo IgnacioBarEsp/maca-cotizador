@@ -77,7 +77,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
     };
     const api = fakeApi(deps, () => current);
 
-    const base = await datesChange117(api as never, guard, (d, live) => loadDates547(d, live));
+    const base = await datesChange117(api as never, guard, (d, live) => loadDates547(d, live), null);
     expect(base).not.toBeNull();
 
     const withAnnual = clone547(base!);
@@ -85,7 +85,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       id: 'anual-ensayo', name: 'Ensayo anual', m: 5, d: 15, lead: 4, on: true, custom: true,
     });
     const first = await datesChange117(api as never, guard, (d, live) =>
-      saveDates547(d, live, base!, withAnnual));
+      saveDates547(d, live, base!, withAnnual), null);
     expect(first).not.toBeNull();
 
     // Termina la sync detrás de la primera escritura: el refresh cambia el ctx y la vista se marca vieja.
@@ -98,7 +98,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       id: 'peak-ensayo', name: 'Ensayo oferta', from: '2025-01-01', to: '2030-12-31',
     });
     const second = await datesChange117(api as never, guard, (d, live) =>
-      saveDates547(d, live, first!, withPeak));
+      saveDates547(d, live, first!, withPeak), null);
     expect(second).not.toBeNull();
     expect(second!.dates.annual.find((a) => a.id === 'anual-ensayo')).toBeTruthy();
     expect(second!.dates.peaks.find((p) => p.id === 'peak-ensayo')).toBeTruthy();
@@ -125,14 +125,14 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       return true;
     };
 
-    expect(await datesChange117(api as never, guard, work)).toBe(true);
+    expect(await datesChange117(api as never, guard, work, null)).toBe(true);
 
     allowed = false;
     expect(await datesChange117(api as never, guard, work, 'catalogo')).toBeNull();
     allowed = true;
 
     current = null;
-    expect(await datesChange117(api as never, guard, work)).toBeNull();
+    expect(await datesChange117(api as never, guard, work, null)).toBeNull();
 
     for (const changed of [
       { ...start, store: {} as never },
@@ -141,7 +141,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       { ...start, dataScope: 'scope-2' },
     ]) {
       current = changed;
-      expect(await datesChange117(api as never, guard, work)).toBeNull();
+      expect(await datesChange117(api as never, guard, work, null)).toBeNull();
     }
 
     expect(writes).toEqual(['write']);

@@ -332,12 +332,15 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     photos,
     current: ordersCurrent,
     mutate: work => mutateOrders('pedidos', work),
+    canWrite: canWritePermission,
     home,
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
     snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed]),
     recorder,
     receivers,
   } : null;
+
+  const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
 
   return (
     <View style={{ flex: 1 }}>
@@ -392,7 +395,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             <Sales117
               today={localDate(new Date())}
               snapshot={JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed, api.orderData?.unreadable])}
-              load={() => readSales117({ port, ctx, current: isCurrent })}
+              load={() => readSales117({ port: { ...port, current: () => ordersCurrent() }, ctx, current: ordersCurrent })}
               back={() => openTools('more')}
             />
           ) : tools.page === 'dates' || tools.page === 'alerts' ? (
@@ -512,7 +515,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           late={0}
         >
           <Clients117
-            key={ctx.key}
+            key={screenScopeKey}
             people={people}
             cancel={home}
             start={(id, model) => {
@@ -545,7 +548,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           alerts={dateAlerts}
           late={0}
         >
-          <Orders117 key={ctx.key + (agenda.initialId ?? '')} {...ordersProps} />
+          <Orders117 key={screenScopeKey + (agenda.initialId ?? '')} {...ordersProps} />
         </WorkshopFrame117>
       ) : (
         <QuoteDesk117
@@ -585,7 +588,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 openTools('alerts');
               } else setNotice(true);
           } else if (h.input.kind === 'editor' && h.input.event.kind === 'newModel') {
-            if (!canEdit || !allowedRef.current || !isCurrent() || api.phase !== 'lista' || api.viewStale) { setNotice(true); return; }
+            if (!canEdit || !allowedRef.current || !writeLive117(writeGuard(), 'catalogo')) { setNotice(true); return; }
             const pair = h.state.binding?.pair;
             const scope = pair?.scope.option;
             const part = pair?.parts.find(p => p.id === scope);
@@ -599,7 +602,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (h.state.page === 'editor') { setNotice(true); return; }
                 openTools('stock');
               } else if (h.input.action.kind === 'favorite') {
-                if (canEdit && allowedRef.current && isCurrent() && api.phase === 'lista' && !api.viewStale) {
+                if (canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo')) {
                   const id = h.input.action.id;
                   const live = api.catalog?.models.find(m => m.id === id);
                   if (live) void bouquetPort.favorite(live).catch(() => setNotice(true));
@@ -611,7 +614,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           }}
         />
       )}
-      {savePart !== null && savePart.ctx === ctx && canEdit && allowedRef.current && isCurrent() && api.phase === 'lista' && !api.viewStale ? (
+      {savePart !== null && canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo') ? (
         <SaveBouquet117
           port={bouquetPort}
           part={savePart.part}

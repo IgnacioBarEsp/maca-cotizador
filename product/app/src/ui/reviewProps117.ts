@@ -2,6 +2,7 @@ import type { Port117, writeReview117 } from '../quote/saveEditor117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { PrivatePhotos117 } from '../quote/privatePhotos117';
 import type { Fields } from '../../../shared/src/protocol/types';
+import type { Permission } from '../../../shared/src/domain/accounts';
 import type { BookForm117 } from '../order/bookingRules117';
 
 export interface ReviewProps117 {
@@ -25,6 +26,7 @@ export interface ReviewProps117 {
   onOrder?: (id: string) => void;
   big: boolean;
   current: () => boolean;
+  canWrite?: (permission: Permission | null) => boolean;
   reserve: (version: string) => Promise<string | null>;
   write: (
     base: Fields,

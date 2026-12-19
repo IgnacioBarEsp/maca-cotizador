@@ -10,6 +10,7 @@ import { readDeliveryRules } from '../../../shared/src/domain/delivery';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { localDate } from '../../../shared/src/domain/quote';
 import { checkChoices545 } from './additions117';
+import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 
 export type Booked117 = { id: string; folio: string; name: string; buyer: string; day: string; delivery: string; total: number; paid: number; balance: number; payment: Payment | null };
 
@@ -206,7 +207,10 @@ export async function submitBook117(
     if (saved === null) throw new Error('No se pudo confirmar el pedido.');
     return { saved };
   });
-  if (out === null) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
+  if (out === null) {
+    if (props.canWrite && !props.canWrite('pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
+  }
   return out;
 }
 
@@ -238,6 +242,9 @@ export async function reverseBook117(props: ReviewProps117, order: Booked117): P
     if (after === null || after.id !== order.id) throw new Error('No se pudo revertir el anticipo.');
     return after;
   });
-  if (out === null) throw new Error('La sesión cambió. Vuelve a abrir el pedido.');
+  if (out === null) {
+    if (props.canWrite && !props.canWrite('pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    throw new Error('La sesión cambió. Vuelve a abrir el pedido.');
+  }
   return out;
 }

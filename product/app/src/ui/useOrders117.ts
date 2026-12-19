@@ -3,6 +3,7 @@ import type { AgendaItem117, OrderAction117, OrdersProps117 } from "../order/ord
 import { readAgenda117 } from "../order/agenda117";
 import { applyOrder117 } from "../order/actions117";
 import { money117 } from "../quote/publicCard117";
+import { NO_PEDIDOS_PERMISSION117 } from "../shell/writeLive117";
 
 type Snap117 = { rows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
 type Hook117 = {
@@ -181,6 +182,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       return false;
     }
     const shown = cur.selected;
+    if (shown.reloading) return false;
     const orderId = shown.order.id;
     selectedIdRef.current = orderId;
     pendingActionRef.current = null;
@@ -218,6 +220,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       } else {
         put({ rows: EMPTY117, selected: null, scope, ready: false });
       }
+      if (updated.reloading) setNotice("Cambio guardado, recargando…");
       if (!now.current()) {
         // The write is already queued: keep the saved row on screen and let the next live render reload.
         syncRef.current = true;
@@ -235,8 +238,8 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       if (aliveRef.current && scopeRef.current === scope && liveRef.current.current()) {
         pendingActionRef.current = null;
         syncRef.current = false;
-        put({ rows: EMPTY117, selected: null, scope, ready: false });
-        setError("No se pudo completar la acción. Intenta de nuevo.");
+        const allowed = liveRef.current.canWrite ? liveRef.current.canWrite("pedidos") : true;
+        setError(allowed ? "No se pudo completar la acción. Intenta de nuevo." : NO_PEDIDOS_PERMISSION117);
       }
       return false;
     } finally {

@@ -182,7 +182,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       return false;
     }
     setToast(null);
-    setReview({ ...made, port, ctx, proposal, base, current: () => active() && made.current(), close });
+    setReview({ ...made, ctx, proposal, base, current: () => active() && made.current(), close });
     return true;
   }, [openList]);
 
@@ -409,7 +409,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       ticketRef.current += 1;
       readSeqRef.current += 1;
       if (reviewScopeKept) {
-        setReview(prev => prev === null ? null : { ...prev, ctx: props.ctx, port: props.port });
+        setReview(prev => prev === null ? null : { ...prev, ctx: props.ctx });
       } else {
         reviewTokenRef.current += 1;
         setReview(null);

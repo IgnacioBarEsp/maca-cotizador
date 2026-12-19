@@ -42,7 +42,7 @@ const settle = async () => {
   for (let round = 0; round < 20; round += 1) await act(async () => { await Promise.resolve(); });
 };
 
-function propsFor(current: () => boolean): ReviewProps117 {
+function propsFor(current: () => boolean, canWrite?: (permission: string | null) => boolean): ReviewProps117 {
   const deps = {
     store: {}, engine: {}, author: 'uid-ficticio',
     now: () => '2026-01-01T10:00:00.000Z', newId: () => 'id-ficticio',
@@ -56,6 +56,7 @@ function propsFor(current: () => boolean): ReviewProps117 {
     night: false,
     big: false,
     current,
+    ...(canWrite ? { canWrite } : {}),
     reserve: async () => null,
     write: async () => null,
     close() {},
@@ -125,6 +126,27 @@ describe('useBooking117: guardado con sync a mitad', () => {
     expect(hook.saved?.paid).toBe(0);
     expect(hook.saved?.balance).toBe(1560);
     expect(hook.error).toBe('');
+    expect(hook.busy).toBe(false);
+  });
+
+  it('si el permiso de pedidos se retira a mitad, avisa de permiso en vez del error genérico', async () => {
+    let allowed = true;
+    const props = propsFor(() => true, (permission) => permission === 'pedidos' ? allowed : true);
+    await screen.mount(() => createElement(Probe, { props }));
+    await settle();
+    act(() => { hook.edit({ buyer: 'Prueba', day: '2026-01-10', amt: '15.60' }); });
+    await screen.redraw();
+    expect(hook.calc?.error).toBe('');
+
+    mocked.submit.mockImplementation(async () => {
+      allowed = false;
+      throw new Error('No tienes permiso para pedidos y pagos. Pide a una administradora que te lo active.');
+    });
+    act(() => { hook.save(); });
+    await settle();
+    await screen.redraw();
+
+    expect(hook.error).toBe('No tienes permiso para pedidos y pagos. Pide a una administradora que te lo active.');
     expect(hook.busy).toBe(false);
   });
 });

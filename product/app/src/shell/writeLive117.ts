@@ -18,6 +18,9 @@ export type WriteGuard117 = {
 
 type SessionDeps117 = Pick<CatalogDeps, 'store' | 'engine' | 'author'>;
 
+export const NO_PEDIDOS_PERMISSION117 =
+  'No tienes permiso para pedidos y pagos. Pide a una administradora que te lo active.';
+
 /** Whether an account may write an entity of this family: quoting and clients need none, orders/payments pedidos,
  * catalog and settings catalogo. Local mode without a linked device has full rights. */
 export function canWriteAccount117(

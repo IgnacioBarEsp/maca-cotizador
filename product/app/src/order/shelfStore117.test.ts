@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
@@ -182,6 +182,36 @@ describe('shelfStore117', () => {
     });
     expect(typeof saved.raw).toBe('string');
     expect(await d.store.listPending()).toHaveLength(1);
+  });
+
+  it('si falla la recarga tras guardar, la fuente devuelta no queda ligada a los records previos y puede guardar otra vez', async () => {
+    const d = makeDeps();
+    await seed(d);
+    const base = await loadPurchases117(d, allow);
+    const originalList = d.store.listRecords.bind(d.store);
+    let failNext = false;
+    d.store.listRecords = vi.fn(async () => {
+      if (failNext) {
+        failNext = false;
+        throw new Error('recarga fallida');
+      }
+      return await originalList();
+    }) as typeof d.store.listRecords;
+    const originalUpdate = d.engine.update.bind(d.engine);
+    d.engine.update = (async (...args: Parameters<typeof originalUpdate>) => {
+      const result = await originalUpdate(...args);
+      failNext = true;
+      return result;
+    }) as typeof d.engine.update;
+
+    const saved = await savePurchases117(d, allow, base, { kind: 'mode', mode: 'Manual' });
+    expect(saved.stock.modes.at(-1)?.[1]).toBe('Manual');
+    expect(await d.store.listPending()).toHaveLength(1);
+    failNext = false;
+
+    const again = await savePurchases117(d, allow, saved, { kind: 'mode', mode: 'Al entregar' });
+    expect(again.stock.modes.at(-1)?.[1]).toBe('Al entregar');
+    expect(await d.store.listPending()).toHaveLength(2);
   });
 
   it('permite que solo una de dos escrituras simultáneas con la misma fuente prospere', async () => {

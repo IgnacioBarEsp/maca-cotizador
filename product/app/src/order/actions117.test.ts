@@ -80,4 +80,42 @@ describe('applyOrder117 después de encolar', () => {
     expect(result.payments).toHaveLength(1);
     expect(deps.engine.appendPayment).toHaveBeenCalledTimes(1);
   });
+
+  it('si la relectura posterior falla devuelve la fila optimista marcada para recargar y no la anterior', async () => {
+    const shown = item(0, 1000);
+    let reads = 0;
+    const deps = {
+      store: {},
+      engine: { appendPayment: vi.fn(async () => ({ opId: 'op-1' })) },
+      author: 'uid-ficticio',
+      now: () => now,
+      newId: vi.fn(() => 'pago-nuevo'),
+    };
+    readAgenda.mockImplementation(async () => {
+      reads += 1;
+      if (reads >= 2) throw new Error('lectura fallida');
+      return [shown];
+    });
+    const props = {
+      port: { deps, current: () => true },
+      ctx: { data: { workshop: 'taller-ficticio', sessionKey: 'scope-1' } },
+      photos: {},
+      current: () => true,
+      mutate: async <T,>(work: (deps: unknown, live?: () => boolean) => Promise<T>) => work(deps, () => true),
+      home: () => {},
+      recorder: 'Ana Ficticia',
+    } as unknown as OrdersProps117;
+    const action: OrderAction117 = {
+      kind: 'pay', cents: 1000, method: 'efectivo', at: now, receiver: 'Ana Ficticia',
+    };
+
+    const result = await applyOrder117(props, shown, action);
+
+    expect(result).not.toBe(shown);
+    expect(result.reloading).toBe(true);
+    expect(result.paid).toBe(1000);
+    expect(result.balance).toBe(0);
+    expect(result.payments).toHaveLength(1);
+    expect(result.payments[0]?.id).toBe('pago-nuevo');
+  });
 });

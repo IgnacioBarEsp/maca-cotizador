@@ -1,6 +1,7 @@
 import type { OrderRecord } from './repository';
 import type { Payment } from './payments';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
+import type { Permission } from '../../../shared/src/domain/accounts';
 import type { Booking117 } from '../../../shared/src/domain/booking-fields117';
 import type { Port117 } from '../quote/saveEditor117';
 import type { Catalog117 } from '../quote/openEditor117';
@@ -18,6 +19,8 @@ export type AgendaItem117 = {
   photoKey: string | null;
   blocked: boolean;
   size?: string;
+  /** The write is queued but this is an optimistic row; actions wait for a fresh read. */
+  reloading?: boolean;
 };
 
 export type OrdersProps117 = {
@@ -31,6 +34,7 @@ export type OrdersProps117 = {
   snapshot?: unknown;
   recorder?: string;
   receivers?: readonly string[];
+  canWrite?: (permission: Permission | null) => boolean;
 };
 
 export type OrderAction117 =

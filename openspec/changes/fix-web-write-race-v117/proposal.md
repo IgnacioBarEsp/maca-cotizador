@@ -11,7 +11,7 @@ Generalizar el guard estable de `datesWrite117` como `writeLive117` y usarlo en 
 
 ## What Changes
 
-- Crear `writeLive117` con el guard estable: mismo `store`, `engine`, `author` y `dataScope` que al inicio, más `allowed` y `canEdit` leídos en su valor actual; sin `ctx`, `viewStale` ni `phase`.
+- Crear `writeLive117` con el guard estable: mismo `store`, `engine`, `author` y `dataScope` que al inicio, más el permiso de la familia leído en su valor actual (cliente y cotización sin permiso extra; pedidos y pagos con `pedidos`; catálogo y ajustes con `catalogo`; las lecturas sin permiso de escritura); sin `ctx` ni `viewStale`, y rechazando solo las fases `bloqueada` y `frase`.
 - Usarlo en `mutateOrders` (pedidos y agenda), cliente, ramo, favorito, compras, hoja (aplicar y deshacer), material, el `current` que recibe `Orders117`, `reviewFactory117` (apartar) y el `load` de `Dates117`.
 - En `useBooking117`, fijar `saved` aunque `current()` cambie cuando el pedido ya se guardó, y liberar `busy` siempre que el componente siga montado.
 - Evitar que los stores reporten fallo con la escritura ya en cola (`shelfStore117`, reserva de folio, guardado de reserva y reversa, y escrituras de revisión/editor que revisan después de encolar).

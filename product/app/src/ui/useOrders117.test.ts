@@ -97,4 +97,91 @@ describe('useOrders117: pago después de encolar', () => {
     expect(hook.error).toBe('');
     expect(hook.busy).toBe(false);
   });
+
+  it('si la relectura falla tras cobrar, muestra la fila optimista, avisa y no permite cobrar dos veces', async () => {
+    const shown = item(0, 1000);
+    const optimistic = { ...item(1000, 0), reloading: true };
+    let ready = false;
+    const props = {
+      port: { deps: { now: () => now }, current: () => true },
+      ctx: { data: { workshop: 'taller-ficticio', sessionKey: 'scope-1' } },
+      photos: {},
+      current: () => true,
+      mutate: async () => null,
+      canWrite: () => true,
+      home: () => {},
+      initialId: 'o1',
+      recorder: 'Ana Ficticia',
+      receivers: ['Ana Ficticia'],
+    } as unknown as OrdersProps117;
+    mocked.read.mockImplementation(async () => {
+      if (ready) throw new Error('lectura fallida');
+      return [shown];
+    });
+    mocked.apply.mockImplementation(async () => {
+      ready = true;
+      return optimistic;
+    });
+
+    await screen.mount(() => createElement(Probe, { props }));
+    await settle();
+    expect(hook.selected?.balance).toBe(1000);
+
+    const action: OrderAction117 = {
+      kind: 'pay', cents: 1000, method: 'efectivo', at: now, receiver: 'Ana Ficticia',
+    };
+    let ok = false;
+    await act(async () => { ok = await hook.run(action); });
+    await settle();
+    await screen.redraw();
+
+    expect(ok).toBe(true);
+    expect(hook.selected?.reloading).toBe(true);
+    expect(hook.selected?.balance).toBe(0);
+    expect(hook.notice).toContain('recargando');
+    expect(hook.rows).toHaveLength(1);
+
+    let second = true;
+    await act(async () => { second = await hook.run(action); });
+    expect(second).toBe(false);
+    expect(mocked.apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el permiso se retira a mitad, avisa de permiso y conserva las filas de la agenda', async () => {
+    const shown = item(0, 1000);
+    let allowed = true;
+    const props = {
+      port: { deps: { now: () => now }, current: () => true },
+      ctx: { data: { workshop: 'taller-ficticio', sessionKey: 'scope-1' } },
+      photos: {},
+      current: () => true,
+      mutate: async () => null,
+      canWrite: () => allowed,
+      home: () => {},
+      initialId: 'o1',
+      recorder: 'Ana Ficticia',
+      receivers: ['Ana Ficticia'],
+    } as unknown as OrdersProps117;
+    mocked.read.mockImplementation(async () => [shown]);
+    mocked.apply.mockImplementation(async () => {
+      allowed = false;
+      throw new Error('El pedido cambió. Vuelve a intentarlo.');
+    });
+
+    await screen.mount(() => createElement(Probe, { props }));
+    await settle();
+    expect(hook.selected?.balance).toBe(1000);
+
+    const action: OrderAction117 = {
+      kind: 'pay', cents: 1000, method: 'efectivo', at: now, receiver: 'Ana Ficticia',
+    };
+    let ok = true;
+    await act(async () => { ok = await hook.run(action); });
+    await screen.redraw();
+
+    expect(ok).toBe(false);
+    expect(hook.error).toBe('No tienes permiso para pedidos y pagos. Pide a una administradora que te lo active.');
+    expect(hook.rows).toHaveLength(1);
+    expect(hook.selected?.order.id).toBe('o1');
+  });
 });

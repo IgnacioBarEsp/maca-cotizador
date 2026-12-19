@@ -13,6 +13,7 @@ import {
   type Rules117,
 } from '../order/bookingRules117';
 import type { ReviewProps117 } from './reviewProps117';
+import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 
 const MESSAGES117 = {
   load: 'No se pudo cargar la propuesta.',
@@ -264,8 +265,11 @@ export function useBooking117(props: ReviewProps117) {
           setError('');
         }
       } catch {
-        if (!aliveRef.current || !propsRef.current.current()) return;
-        setError(MESSAGES117.save);
+        if (!aliveRef.current) return;
+        const latest = propsRef.current;
+        const denied = latest.canWrite ? !latest.canWrite('pedidos') : false;
+        if (!latest.current() && !denied) return;
+        setError(denied ? NO_PEDIDOS_PERMISSION117 : MESSAGES117.save);
       } finally {
         busyRef.current = false;
         if (aliveRef.current) {
@@ -304,8 +308,11 @@ export function useBooking117(props: ReviewProps117) {
         setSavedState(updated);
         setError('');
       } catch {
-        if (!aliveRef.current || !propsRef.current.current()) return;
-        setError(MESSAGES117.reverse);
+        if (!aliveRef.current) return;
+        const latest = propsRef.current;
+        const denied = latest.canWrite ? !latest.canWrite('pedidos') : false;
+        if (!latest.current() && !denied) return;
+        setError(denied ? NO_PEDIDOS_PERMISSION117 : MESSAGES117.reverse);
       } finally {
         busyRef.current = false;
         if (aliveRef.current) {

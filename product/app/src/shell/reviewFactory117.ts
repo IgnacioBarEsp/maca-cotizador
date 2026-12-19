@@ -93,6 +93,6 @@ export function reviewFactory117(
             .filter((name) => name.length > 0),
         ]));
     const stablePort: Port117 = { ...port, current: () => writeLive117(guard, null) };
-    return { port: stablePort, ctx, proposal, base, photos, night: false, big: false, current, reserve, mutate, write, close, recorder, receivers, ...(onOrder ? { onOrder } : {}) };
+    return { port: stablePort, ctx, proposal, base, photos, night: false, big: false, current, canWrite: permission => access.can(permission), reserve, mutate, write, close, recorder, receivers, ...(onOrder ? { onOrder } : {}) };
   };
 }

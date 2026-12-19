@@ -122,9 +122,11 @@ describe('reviewFactory117: apartar con guard estable', () => {
     // Solo lectura conserva la revisión, pero no puede apartar un pedido sin «pedidos».
     s.setPermissions([]);
     expect(s.props.current()).toBe(true);
+    expect(s.props.canWrite!('pedidos')).toBe(false);
     await expect(s.props.reserve('v1')).resolves.toBe('D1-0001');
     expect(await s.props.mutate!(async () => 'no')).toBeNull();
     s.setPermissions(['pedidos']);
+    expect(s.props.canWrite!('pedidos')).toBe(true);
     expect(await s.props.mutate!(async () => 'listo')).toBe('listo');
   });
 });
