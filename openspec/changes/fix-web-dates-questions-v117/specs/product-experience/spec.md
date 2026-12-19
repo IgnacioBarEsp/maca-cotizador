@@ -65,7 +65,7 @@ The question text SHALL say when the other phone removed a row and what each but
 #### Scenario: Question appears in Dates117
 
 - **WHEN** Dates117 renders a calendar question between two sections
-- **THEN** the question is announced through the screen's single live region with role status and aria-live polite instead of role alert, and the divider between the sections remains
+- **THEN** the question is announced once through the screen's live region with role status and aria-live polite instead of role alert, and the divider between the sections remains
 
 #### Scenario: Live region on a change of questions
 

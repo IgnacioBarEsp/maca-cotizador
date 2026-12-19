@@ -7,4 +7,4 @@
 - [x] 3.2 Cambiar el aviso a `role="status"` con `aria-live="polite"` y mantener el filete entre secciones con el selector de hermanos.
 - [x] 3.3 Corregir el comentario de `dateStore117.ts` para reflejar que no hay recarga.
 - [x] 4.1 Verificar con `tsc` en app y shared y con `vitest` completo en app y shared.
-- [ ] 4.2 Revisar código y diseño de forma independiente y registrar la evidencia antes del cierre.
+- [x] 4.2 Revisar código y diseño de forma independiente y registrar la evidencia antes del cierre.

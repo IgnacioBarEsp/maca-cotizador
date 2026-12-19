@@ -51,9 +51,10 @@ Paquete de laboratorio 572-web-2, recorrido completo de `test-workshop-quote-117
 
 - Revisión independiente de la PR #581: 0 Blocker, 6 Major y 5 Minor, corregidos en la vuelta 2.
 - Re-revisión: 0 Blocker, 3 Major y 6 Minor, corregidos en la vuelta 3.
-
-- Minors anotados para después: una respuesta «Usar la mía» a una pregunta vieja de #547 con el campo igual al ajeno escribe todo el campo propio; con un campo ilegible el error dice «Cambiaste estas fechas…»; sin autor registrado, una versión ajena no hace caducar la pregunta.
 - Re-revisión de la vuelta 3: 0 Blocker, 1 Major y 3 Minor. El Major (el rechazo del calendario se perdía en el cableado de la pantalla tras fusionar #574) quedó corregido con su prueba.
+- Minors anotados para después: una respuesta «Usar la mía» a una pregunta vieja de #547 con el campo igual al ajeno escribe todo el campo propio; con un campo ilegible el error dice «Cambiaste estas fechas…»; sin autor registrado, una versión ajena no hace caducar la pregunta.
+- Revisión del arreglo (e96e3a9a): 0 Blocker, 0 Major y 7 Minor. Se corrigió que solo el rechazo del calendario se relance; quedan anotados el aviso del rechazo arriba con «Recargar», el doble aviso de una pregunta caducada y pruebas extra del guard.
+- Pruebas tras fusionar #574 y tras el arreglo: app 2545 en verde; la prueba de cableado de Fechas falla sin el arreglo y pasa con él.
 
 ## Vuelta atrás
 

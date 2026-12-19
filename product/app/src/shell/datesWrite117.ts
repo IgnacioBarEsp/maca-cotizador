@@ -1,6 +1,7 @@
 import type { CatalogDeps } from '../catalog/repository';
 import type { SessionApi } from './useSession';
 import type { Permission } from '../../../shared/src/domain/accounts';
+import { DeliveryRefusedError } from '../../../shared/src/protocol/delivery-sync';
 import {
   writeLive117,
   type WriteGuard117,
@@ -35,7 +36,8 @@ export async function datesChange117<T>(
     }, guard.start.dataScope);
     return result ?? null;
   } catch (error) {
-    if (writeLive117(guard, permission)) throw error;
+    // Solo el rechazo del calendario lleva un texto para la florista; lo demás (otra sesión, bloqueo) es null.
+    if (error instanceof DeliveryRefusedError && writeLive117(guard, permission)) throw error;
     return null;
   }
 }
