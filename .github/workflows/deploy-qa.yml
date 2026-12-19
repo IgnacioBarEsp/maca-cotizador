@@ -115,9 +115,11 @@ jobs:
           fi
           export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL%/}"
           export APP_VARIANT=aislado WORKSHOP_ID="$QA_WORKSHOP_ID"
+          # Sin EXPO_PUBLIC_GUEST_WORKSHOP, igual que el laboratorio: sin cuenta, la web abre la entrada v1.17 y no el
+          # espacio local de la app anterior (#416), que no es el diseño aprobado (#592).
           export EXPO_PUBLIC_WORKSHOP_ID="$QA_WORKSHOP_ID" EXPO_PUBLIC_ENTRY_WORKSHOP="$QA_WORKSHOP_ID" \
-            EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID" \
-            EXPO_PUBLIC_GUEST_WORKSHOP="$QA_WORKSHOP_ID"
+            EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID"
+          unset EXPO_PUBLIC_GUEST_WORKSHOP
           # app.config.js exige el paquete derivado en APP_VARIANT=aislado y lo vuelve a calcular: si no coincide, falla.
           WORKSHOP_PACKAGE=$(node -e 'const e = process.env; process.stdout.write("com.residencia.maca.w" + require("node:crypto").createHash("sha256").update(JSON.stringify([e.WORKSHOP_ID, e.EXPO_PUBLIC_API_URL, e.EXPO_PUBLIC_FIREBASE_API_KEY]), "utf8").digest("hex").slice(0, 32))')
           export WORKSHOP_PACKAGE
