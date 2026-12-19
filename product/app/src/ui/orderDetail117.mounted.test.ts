@@ -89,6 +89,15 @@ describe('OrderDetail117 montado', () => {
     expect(byTestId(screen.container, 'order-void-notice')).toBeNull();
   });
 
+  it('#574: sin el permiso «pedidos» se ocultan «Anular pago» y «Revisar pago»', async () => {
+    const h = makeH();
+    const props = { ...makeProps(), canWrite: (permission: string | null) => permission !== 'pedidos' } as unknown as OrdersProps117;
+    await screen.mount(() => createElement(OrderDetail117, { props, h, item: makeItem() }));
+    expect(byText(screen.container, 'Anular pago', 'button')).toBeNull();
+    expect(byTestId(screen.container, 'order-pay-review')).toBeNull();
+    expect(allByTag(screen.container, 'dialog')).toHaveLength(0);
+  });
+
   it('Major 5: Deshacer cancela el «Anular pago» directo sin escribir', async () => {
     const h = makeH();
     await screen.mount(() => createElement(OrderDetail117, { props: makeProps(), h, item: makeItem() }));

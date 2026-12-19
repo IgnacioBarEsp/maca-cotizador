@@ -1,6 +1,6 @@
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
 import { readAgenda117 } from './agenda117';
-import { savePayment } from './payments';
+import { paymentSummary, savePayment, type Payment } from './payments';
 import { confirmPayment117, correctPaymentDate117, markPayment117, voidPayment117 } from './paymentReview117';
 import { moveOrder, deliverOrder, cancelOrder } from './state';
 import { correctionStates } from '../../../shared/src/domain/order';
@@ -42,10 +42,78 @@ async function reload(props: OrdersProps117, id: string): Promise<Row> {
   return row;
 }
 
+async function reloadCommitted(props: OrdersProps117, id: string): Promise<Row> {
+  // The write is already queued: read the committed store even if the live view changed meanwhile.
+  const rows = await readAgenda117({ ...props, current: () => true });
+  const row = rows.find((item) => item.order.id === id);
+  if (!row) throw new Error('Este pedido ya no está disponible.');
+  return row;
+}
+
+function optimisticRow(
+  shown: Row,
+  action: OrderAction117,
+  deps: Deps,
+  ids: { paymentId?: string; reversalId?: string },
+): Row {
+  const now = deps.now();
+  const order = shown.order;
+  const withPayments = (payments: Payment[]): Row => {
+    const summary = paymentSummary(order.totalCents, payments);
+    return { ...shown, payments, paid: Number(summary.paid), balance: Number(summary.balance), reloading: true };
+  };
+  const withState = (state: Row['order']['state'], stage: string, fields: Row['order']['fields'] = order.fields): Row => ({
+    ...shown,
+    order: { ...order, state, fields },
+    stage,
+    reloading: true,
+  });
+  switch (action.kind) {
+    case 'pay': {
+      const payment: Payment = {
+        id: ids.paymentId ?? deps.newId(), orderId: order.id, amountCents: action.cents, method: action.method,
+        effectiveDate: localDate(new Date(action.at)), createdAt: now, createdBy: deps.author, note: null, reverses: null,
+      };
+      return withPayments([payment, ...shown.payments]);
+    }
+    case 'reverse': {
+      const target = shown.payments.find((payment) => payment.id === action.paymentId);
+      if (!target) return { ...shown, reloading: true };
+      const reversal: Payment = {
+        id: ids.reversalId ?? deps.newId(), orderId: order.id, amountCents: -target.amountCents, method: target.method,
+        effectiveDate: localDate(new Date(now)), createdAt: now, createdBy: deps.author, note: null, reverses: target.id,
+      };
+      return withPayments([reversal, ...shown.payments]);
+    }
+    case 'flag':
+    case 'confirm':
+    case 'correctDate':
+      // Only the review trace or a replacement changes: the row waits for the fresh read before offering anything.
+      return { ...shown, reloading: true };
+    case 'prepare':
+      return withState('en_produccion', 'En producción');
+    case 'ready':
+      return withState('listo', 'Listo');
+    case 'route':
+      return withState('en_camino', 'En camino');
+    case 'deliver':
+      return withState('entregado', 'Entregado');
+    case 'cancel':
+      return withState('cancelado', 'Cancelado', { ...order.fields, cancelOutcome: action.outcome, cancelNote: action.note.trim() });
+    case 'correct': {
+      const allowed = correctionStates(order.state, order.modality);
+      const previous = allowed[allowed.length - 1];
+      return previous ? withState(previous, shown.stage) : { ...shown, reloading: true };
+    }
+  }
+}
+
 export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: OrderAction117): Promise<AgendaItem117> {
   try {
-    const result = await props.mutate(async (deps) => {
+    const result = await props.mutate(async (deps, live) => {
       const base = props.port.deps;
+      let paymentId: string | undefined;
+      let reversalId: string | undefined;
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
       const fresh = await reload(props, shown.order.id);
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
@@ -53,6 +121,7 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
       if (!sameRow(shown, fresh)) throw new Error(CHANGED);
       const order = fresh.order;
       const beforeCommit = async () => {
+        if (live && !live()) throw new Error(CHANGED);
         const current = await reload(props, order.id);
         if (!sameDeps(deps, base)) throw new Error(CHANGED);
         if (!props.current()) throw new Error(CHANGED);
@@ -70,11 +139,12 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           const nowMs = Date.parse(deps.now());
           if (!Number.isFinite(atMs) || !Number.isFinite(nowMs) || atMs > nowMs) throw new Error('Revisa la fecha del pago.');
           const at = new Date(action.at);
+          paymentId = deps.newId();
           await savePayment(deps, order.id, {
             amountCents: action.cents,
             method: action.method,
             effectiveDate: localDate(at),
-          }, deps.newId(), BigInt(fresh.balance), beforeCommit);
+          }, paymentId, BigInt(fresh.balance), beforeCommit);
           break;
         }
         case 'reverse': {
@@ -83,7 +153,8 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           if (target.reverses || target.amountCents <= 0) throw new Error('Elige el pago original.');
           if (fresh.payments.some((payment) => payment.reverses === action.paymentId)) throw new Error('Ya se anuló este pago.');
           if (fresh.payments.some((payment) => payment.replaces === action.paymentId)) throw new Error('Ya se corrigió este pago.');
-          await voidPayment117(deps, order, target, action.reason, beforeCommit);
+          reversalId = deps.newId();
+          await voidPayment117(deps, order, target, action.reason, beforeCommit, reversalId);
           break;
         }
         case 'flag': {
@@ -141,9 +212,13 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           break;
         }
       }
-      const next = await reload(props, order.id);
-      if (!sameDeps(deps, base)) throw new Error(CHANGED);
-      return next;
+      // The write is already queued: if the fresh read fails, return the optimistic row marked as reloading so the
+      // screen can never offer the same action again with the previous balance or state.
+      try {
+        return await reloadCommitted(props, order.id);
+      } catch {
+        return optimisticRow(shown, action, deps, { paymentId, reversalId });
+      }
     });
     if (!result) throw new Error(CHANGED);
     return result;

@@ -13,7 +13,7 @@ export function Orders117(props: OrdersProps117) {
   const [review, setReview] = useState(false);
   const initialLoading = h.busy && h.rows.length === 0 && h.error === '';
   const hideAgenda = h.selected !== null || initialLoading || (h.error !== '' && h.rows.length === 0);
-  const showReview = review && h.selected !== null;
+  const showReview = review && h.selected !== null && (props.canWrite ? props.canWrite('pedidos') : true);
   useEffect(() => {
     if (h.selected === null) setReview(false);
   }, [h.selected]);

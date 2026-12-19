@@ -65,8 +65,9 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const live = !cancel && !delivered;
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const collect = !cancel && step >= 2 && balance > 0;
-  const disabled = blocked || h.busy || directUndo.pending;
+  const disabled = blocked || h.busy || Boolean(item.reloading) || directUndo.pending;
   const address = str(fields['address']);
   const addressRefs = str(fields['addressRefs']);
   const recipientName = str(fields['recipientName']);
@@ -89,8 +90,8 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const breakdown = extras.length > 0 ? splitItems545(order.itemsCents, order.description, item.size ?? '', extras) : [];
   const originalName = order.description.trim() || 'Ramo a medida';
   const originalLabel = [originalName, item.size ?? ''].filter(Boolean).join(' · ');
-  const confirmPayment = confirmId ? payments.find((p) => p.id === confirmId) ?? null : null;
-  const issuePayment = issueId ? payments.find((p) => p.id === issueId && !p.reverses) ?? null : null;
+  const confirmPayment = canOrders && confirmId ? payments.find((p) => p.id === confirmId) ?? null : null;
+  const issuePayment = canOrders && issueId ? payments.find((p) => p.id === issueId && !p.reverses) ?? null : null;
   const ctaLabel = step === 0 ? 'Empezar a preparar' : step === 1 ? 'Marcar listo' : step === 2 ? (ship ? 'Salir a ruta' : 'Confirmar recolección') : 'Confirmar entrega';
   const copy = async () => {
     let ok = false;
@@ -148,8 +149,8 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
     const reversed = payments.some((x) => x.reverses === p.id);
     const replaced = payments.some((x) => x.replaces === p.id);
     const inactive = reversed || replaced;
-    const canReverse = p.amountCents > 0 && !reversal && !inactive && !disabled;
-    const canReview = p.amountCents > 0 && !reversal && !inactive && !cancel;
+    const canReverse = canOrders && p.amountCents > 0 && !reversal && !inactive && !disabled;
+    const canReview = canOrders && p.amountCents > 0 && !reversal && !inactive && !cancel;
     const issueLabel = paymentReasonLabel117(order, p.id);
     const method = methodName(p.method);
     const by = actor(p.createdBy, props.port.deps.author);
@@ -243,7 +244,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
                 <div className="spread"><span>{balance < 0 ? 'Pagado de más' : 'Resta'}</span><b>{money117(Math.abs(balance))}</b></div>
               </>
             )}
-            {balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
+            {canOrders && balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
             {paymentNodes.length ? paymentNodes : <p>Sin pagos registrados.</p>}
             {undoNotice ? (
               <div className="msg warn" role="status" data-testid="order-void-notice" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -298,14 +299,14 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
             {received ? <div className="spread"><span>Recibió anticipo</span><span>{received}</span></div> : null}
             {str(meta.reason) ? <p>Motivo: {meta.reason}</p> : null}
             <details><summary>Historial de movimientos</summary>{historyNodes}</details>
-            {!cancel && step > 0 ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('correct')}>Corregir estado</button> : null}
-            {live ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('cancel')}>Cancelar pedido</button> : null}
+            {canOrders && !cancel && step > 0 ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('correct')}>Corregir estado</button> : null}
+            {canOrders && live ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('cancel')}>Cancelar pedido</button> : null}
           </div>
         </div>
       </div>
       <div className="actions">
         {!cancel && !blocked && !order.folioReview ? <button type="button" className={live ? 'btn light' : 'btn'} data-testid="order-receipt" onClick={() => setReceipt(true)}>Comprobante</button> : null}
-        {collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null}
+        {canOrders ? (collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null) : null}
       </div>
       {mode ? <Payment117 key={mode} props={props} h={h} item={item} mode={mode} close={() => setMode(null)} /> : null}
       {issuePayment ? (

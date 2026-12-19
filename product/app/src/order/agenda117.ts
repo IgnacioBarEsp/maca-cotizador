@@ -97,7 +97,7 @@ function orderConflictNotice(fields: unknown): string {
 }
 
 export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem117[]> {
-  const ok = (): boolean => props.current() && props.port.current(props.ctx);
+  const ok = (): boolean => props.current();
   if (!ok()) return [];
   const [records, failed, conflicts] = await Promise.all([
     props.port.deps.store.listRecords(), props.port.deps.store.listFailed(), props.port.deps.store.listConflicts(),

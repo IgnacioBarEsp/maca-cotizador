@@ -307,6 +307,7 @@ export async function voidPayment117(
   payment: Payment,
   reason?: unknown,
   beforeCommit?: () => Promise<void>,
+  reversalId: string = deps.newId(),
 ): Promise<true> {
   await originalPayment(deps, order, payment);
   const orderCheck = await resolvedCheckPatch(deps, order.id, payment.id, 'anulado', reason);
@@ -316,7 +317,7 @@ export async function voidPayment117(
     method: payment.method,
     effectiveDate: localDate(new Date(now)),
   }, payment.orderId, deps.author, now, payment.id);
-  await deps.engine.appendPaymentWithOrder117(deps.newId(), fields, order.id, { paymentChecks117: orderCheck }, async () => {
+  await deps.engine.appendPaymentWithOrder117(reversalId, fields, order.id, { paymentChecks117: orderCheck }, async () => {
     await originalPayment(deps, order, payment);
     if (beforeCommit) await beforeCommit();
   });

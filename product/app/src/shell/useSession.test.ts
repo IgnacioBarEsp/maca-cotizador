@@ -568,6 +568,22 @@ describe('useSession montado con el motor de sincronización real (#233)', () =>
     expect(server.pulls).toBe(pulls);
   });
 
+  it('m1: si el dataScope cambia después de encolar, el guardado no se informa como fallo', async () => {
+    const { probe, act, until, unmount } = await mount();
+    await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
+    const scope = probe.api!.session!.dataScope;
+    let result: unknown;
+    await act(async () => {
+      result = await probe.api!.change(async () => {
+        await probe.api!.forgetPassphrase();
+        return 'guardado';
+      }, scope);
+    });
+    expect(result).toBe('guardado');
+    expect(probe.api!.message).not.toMatch(/no se pudo guardar/i);
+    await unmount();
+  });
+
   it('si el reloj vuelve atrás el mismo día, se replanea el aviso que ya había pasado', async () => {
     // 10:00 on 11 Dec in the shop: the notice of an order due today at the default shift (08:30) has passed.
     vi.setSystemTime(new Date('2026-12-11T16:00:00.000Z'));
