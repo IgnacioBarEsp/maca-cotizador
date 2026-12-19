@@ -12,7 +12,8 @@ describe('momentos con sonido (#116)', () => {
     expect(calls.sort()).toEqual([
       "CatalogScreen.tsx: 'petalo'",
       "DeliverScreen.tsx: 'agua'",
-      'OrderPayments.tsx: cue',
+      "OrderPayments.tsx: cue",
+      "Preferences117.web.tsx: 'agua'",
       "QuoteShareScreen.tsx: 'firma'",
       "ReserveSteps.tsx: 'liston'",
       "SalePickScreen.tsx: 'petalo'",

@@ -9,7 +9,7 @@ import type { Confirmation117 } from '../../shared/src/domain/confirmation117';
 import { agreedOrder117 } from '../../shared/src/domain/booking117';
 import { encodeBooking117 } from '../../shared/src/domain/booking-fields117';
 import { QueryBudget } from '../src/db-budget';
-import { push } from '../src/sync';
+import { FUTURE_DATE_MARGIN_MS, push } from '../src/sync';
 import { retentionPage,retentionCutoffs } from '../src/retention';
 import { clientFields, deviceOf, newClient, serverRecord } from './helpers';
 
@@ -146,8 +146,8 @@ const operation = (
   protocolVersion: PROTOCOL_VERSION,
 });
 
-const send = async (database: Database, device: Device, op: Operation) =>
-  (await push(database, device, [op], new QueryBudget())).results[0]?.status;
+const send = async (database: Database, device: Device, op: Operation, now?: number) =>
+  (await push(database, device, [op], new QueryBudget(), now)).results[0]?.status;
 
 const readStored = async (proposal: string) => {
   const record = await serverRecord('quote', proposal);
@@ -523,6 +523,17 @@ describe('paired quote 117', () => {
     const futurePaidAt = new Date(Date.now() + 86_400_000).toISOString();
     const futureBooking = encodeBooking117({ ...booking, paidAt: futurePaidAt });
     if (futureBooking === null) throw new Error('expected future booking');
+    // M1: a phone clock a few minutes ahead still books; one past the margin does not.
+    // The server is given this test's own clock (`now`) below, so the ahead and
+    // past-margin cases do not depend on when the suite runs. Near the shop's
+    // midnight (05:58-06:00 UTC) the ahead payment falls on the next local day,
+    // which the server accepts within FUTURE_DATE_MARGIN_MS.
+    const aheadPaidAt = new Date(now + 2 * 60_000).toISOString();
+    const aheadBooking = encodeBooking117({ ...booking, paidAt: aheadPaidAt });
+    if (aheadBooking === null) throw new Error('expected ahead booking');
+    const pastMarginPaidAt = new Date(now + FUTURE_DATE_MARGIN_MS + 60 * 60_000).toISOString();
+    const pastMarginBooking = encodeBooking117({ ...booking, paidAt: pastMarginPaidAt });
+    if (pastMarginBooking === null) throw new Error('expected past-margin booking');
 
     const orderFieldsFor = (
       bookingValue = booking117,
@@ -604,6 +615,8 @@ describe('paired quote 117', () => {
     }), orderPayment))).toBe('invalid');
     expect(await send(scoped, device, orderOperation(orderId, orderFields, paymentFor(orderId, paymentId, 1, earlierPaymentDate)))).toBe('invalid');
     expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(futureBooking), orderPayment))).toBe('invalid');
+    expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(pastMarginBooking),
+      paymentFor(orderId, paymentId, 1, localDate(new Date(pastMarginPaidAt)))), now)).toBe('invalid');
     expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(tamperedBooking), orderPayment))).toBe('invalid');
     if (reserved) {
       expect(await send(scoped, device, orderOperation(orderId, orderFieldsFor(booking117, `${device.code}-9999`), orderPayment))).toBe('invalid');
@@ -629,9 +642,10 @@ describe('paired quote 117', () => {
       }), orderPayment))).toBe('invalid');
     }
 
-    const validOp = orderOperation(orderId, orderFields, orderPayment);
-    expect(await send(scoped, device, validOp)).toBe('applied');
-    expect(await send(scoped, device, validOp)).toBe('duplicate');
+    const validOp = orderOperation(orderId, orderFieldsFor(aheadBooking),
+      paymentFor(orderId, paymentId, 1, localDate(new Date(aheadPaidAt))));
+    expect(await send(scoped, device, validOp, now)).toBe('applied');
+    expect(await send(scoped, device, validOp, now)).toBe('duplicate');
     expect(await serverRecord('order', orderId)).not.toBeNull();
     if (bundle) {
       const storedOrder = await serverRecord('order', orderId);
@@ -639,7 +653,7 @@ describe('paired quote 117', () => {
       const storedFields = JSON.parse(String(storedOrder.fields)) as Record<string, unknown>;
       expect(storedFields.itemsCents).toBe(totalCents);
       expect(storedFields.totalCents).toBe(totalCents);
-      expect(storedFields.booking117).toStrictEqual(booking117);
+      expect(storedFields.booking117).toStrictEqual(aheadBooking);
     }
     expect(await serverRecord('payment', paymentId)).not.toBeNull();
     expect((await linkedOrder())?.order_id).toBe(orderId);

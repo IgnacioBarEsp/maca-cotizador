@@ -1,4 +1,4 @@
-import { createPreferenceStore } from './preferences-store';
+import { WEB_DEFAULT_PREFERENCES, createPreferenceStore } from './preferences-store';
 
 export const phonePreferences = createPreferenceStore({
   async read(key) {
@@ -7,4 +7,4 @@ export const phonePreferences = createPreferenceStore({
   async write(key, json) {
     localStorage.setItem(key, json);
   },
-});
+}, WEB_DEFAULT_PREFERENCES);

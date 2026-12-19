@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
+import { encodeDates547, defaultDates547 } from '../../shared/src/domain/dates117';
 import {
   deliveryFields, MAX_SHIFTS, planShiftAdd, planShiftEdit, planShiftRemove, planShiftUnreplace, planZoneRemove, readDeliveryRules, type DeliveryOp,
 } from '../../shared/src/domain/delivery';
@@ -70,6 +71,84 @@ it('#541 shelf117 exige baseRevision y rechaza escritura obsoleta', async () => 
   const after = await serverRecord('setting', SETTING_ID);
   expect(after?.revision).toBe(initial.revision + 1);
   expect(JSON.parse(after!.fields)).toMatchObject({ shelf117: canonical });
+});
+
+it('#547 dates117 exige baseRevision, rechaza contenido inválido y no altera noDeliveryDates', async () => {
+  const first = await device();
+  const second = await device();
+  const initial = (await readLocal(first))!;
+  const beforeRemote = JSON.parse((await serverRecord('setting', SETTING_ID))!.fields) as Record<string, unknown>;
+  const noDeliveryBefore = beforeRemote.noDeliveryDates;
+  const canonical = encodeDates547({ ...defaultDates547(), enabled: true });
+  const baseOp: Operation = {
+    opId: crypto.randomUUID(), deviceId: first.link.deviceId, entity: 'setting', entityId: SETTING_ID,
+    kind: 'update', protocolVersion: PROTOCOL_VERSION, fields: { dates117: canonical },
+  };
+  const missing = await first.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: first.link.epoch, ops: [baseOp] });
+  expect((missing.body as PushResponse).results[0]).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
+  const invalid = await first.transport.push({
+    protocolVersion: PROTOCOL_VERSION, epoch: first.link.epoch,
+    ops: [{ ...baseOp, opId: crypto.randomUUID(), baseRevision: initial.revision, fields: { dates117: '{' } }],
+  });
+  expect((invalid.body as PushResponse).results[0]).toMatchObject({ status: 'invalid' });
+  expect((await serverRecord('setting', SETTING_ID))?.revision).toBe(initial.revision);
+  const accepted = await first.transport.push({
+    protocolVersion: PROTOCOL_VERSION, epoch: first.link.epoch,
+    ops: [{ ...baseOp, opId: crypto.randomUUID(), baseRevision: initial.revision }],
+  });
+  expect((accepted.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
+  const stored = await serverRecord('setting', SETTING_ID);
+  expect(stored?.revision).toBe(initial.revision + 1);
+  const storedFields = JSON.parse(stored!.fields) as Record<string, unknown>;
+  expect(storedFields).toMatchObject({ dates117: canonical });
+  expect(storedFields.noDeliveryDates).toEqual(noDeliveryBefore);
+  const stale = {
+    ...baseOp, opId: crypto.randomUUID(), deviceId: second.link.deviceId, baseRevision: initial.revision,
+    fields: { dates117: encodeDates547({ ...defaultDates547(), enabled: false }) },
+  };
+  const conflict = await second.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: second.link.epoch, ops: [stale] });
+  expect((conflict.body as PushResponse).results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+  const after = await serverRecord('setting', SETTING_ID);
+  expect(after?.revision).toBe(initial.revision + 1);
+  const afterFields = JSON.parse(after!.fields) as Record<string, unknown>;
+  expect(afterFields).toMatchObject({ dates117: canonical });
+  expect(afterFields.noDeliveryDates).toEqual(noDeliveryBefore);
+});
+
+it('#547 el mismo dispositivo encadena depositPercent → dates117 sin conflicto', async () => {
+  const client = await device();
+  const initial = (await readLocal(client))!;
+  const deposit = await client.engine.update('setting', SETTING_ID, { depositPercent: 40 });
+  const datesOp = await client.engine.update('setting', SETTING_ID, {
+    dates117: encodeDates547({ ...defaultDates547(), enabled: true }),
+  });
+  expect(datesOp.baseRevision).toBe(initial.revision);
+  expect(datesOp.prevOpId).toBe(deposit.opId);
+  expect(await client.engine.sync()).toMatchObject({ state: 'synced', conflicts: 0, failed: 0 });
+  expect(await client.store.listConflicts()).toEqual([]);
+  expect(await client.store.listPending()).toEqual([]);
+  const stored = JSON.parse((await serverRecord('setting', SETTING_ID))!.fields) as Record<string, unknown>;
+  expect(stored).toMatchObject({ depositPercent: 40 });
+  expect(typeof stored['dates117']).toBe('string');
+});
+
+it('#547 rechaza promociones con descuento 0 y 100 por ciento', async () => {
+  const client = await device();
+  const current = (await readLocal(client))!;
+  for (const pct of ['0', '100']) {
+    const raw = JSON.stringify({
+      ...defaultDates547(),
+      promos: [{ id: 'promo-ficticia', name: 'Promo ficticia', from: '2026-12-01', to: '2026-12-31', pct }],
+    });
+    const op: Operation = {
+      opId: crypto.randomUUID(), deviceId: client.link.deviceId, entity: 'setting', entityId: SETTING_ID,
+      kind: 'update', protocolVersion: PROTOCOL_VERSION, baseRevision: current.revision,
+      fields: { dates117: raw },
+    };
+    const response = await client.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [op] });
+    expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'invalid' });
+    expect((await serverRecord('setting', SETTING_ID))?.revision).toBe(current.revision);
+  }
 });
 
 describe('turnos, fechas y zonas con baseRevision (P-11, #95)', () => {
