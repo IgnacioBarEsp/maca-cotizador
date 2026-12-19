@@ -1,55 +1,41 @@
 import type { CatalogDeps } from '../catalog/repository';
 import type { SessionApi } from './useSession';
+import type { Permission } from '../../../shared/src/domain/accounts';
+import {
+  writeLive117,
+  type WriteGuard117,
+  type WriteSession117,
+} from './writeLive117';
 
-export type DatesSession117 = {
-  store: CatalogDeps['store'];
-  engine: CatalogDeps['engine'];
-  author: string;
-  dataScope: string;
-};
+export type DatesSession117 = WriteSession117;
+export type DatesGuard117 = WriteGuard117;
 
-export type DatesGuard117 = {
-  start: DatesSession117;
-  current: () => DatesSession117 | null;
-  allowed: () => boolean;
-  canEdit: () => boolean;
-};
-
-type SessionDeps117 = Pick<CatalogDeps, 'store' | 'engine' | 'author'>;
-
-export function datesLive117(guard: DatesGuard117, deps?: SessionDeps117): boolean {
-  const now = guard.current();
-  if (!now) return false;
-  if (
-    now.store !== guard.start.store ||
-    now.engine !== guard.start.engine ||
-    now.author !== guard.start.author ||
-    now.dataScope !== guard.start.dataScope
-  ) return false;
-  if (
-    deps !== undefined &&
-    (deps.store !== guard.start.store ||
-      deps.engine !== guard.start.engine ||
-      deps.author !== guard.start.author)
-  ) return false;
-  return guard.allowed() && guard.canEdit();
+export function datesLive117(
+  guard: DatesGuard117,
+  deps: Pick<CatalogDeps, 'store' | 'engine' | 'author'> | undefined,
+  permission: Permission | null,
+): boolean {
+  return writeLive117(guard, permission, deps);
 }
 
 export async function datesChange117<T>(
   api: Pick<SessionApi, 'change'>,
   guard: DatesGuard117,
   work: (deps: CatalogDeps, live: () => boolean) => Promise<T>,
+  permission: Permission | null,
 ): Promise<T | null> {
-  if (!datesLive117(guard)) return null;
+  // Guard estable con permiso de #574; a diferencia de writeChange117, un rechazo del calendario
+  // (tope o lista llena, antes de encolar) se propaga mientras la escritura siga viva (#572).
+  if (!writeLive117(guard, permission)) return null;
   try {
     const result = await api.change(async (deps) => {
-      if (!datesLive117(guard, deps)) return null;
-      const live = (): boolean => datesLive117(guard, deps);
+      if (!writeLive117(guard, permission, deps)) return null;
+      const live = (): boolean => writeLive117(guard, permission, deps);
       return work(deps, live);
     }, guard.start.dataScope);
     return result ?? null;
   } catch (error) {
-    if (datesLive117(guard)) throw error;
+    if (writeLive117(guard, permission)) throw error;
     return null;
   }
 }

@@ -13,6 +13,7 @@ import {
   type Rules117,
 } from '../order/bookingRules117';
 import type { ReviewProps117 } from './reviewProps117';
+import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 
 const MESSAGES117 = {
   load: 'No se pudo cargar la propuesta.',
@@ -252,7 +253,7 @@ export function useBooking117(props: ReviewProps117) {
     void (async () => {
       try {
         const result = await submitBook117(p, form, allowDuplicate);
-        if (!aliveRef.current || !propsRef.current.current()) return;
+        if (!aliveRef.current) return;
 
         if ('duplicate' in result) {
           setDuplicate(result.duplicate);
@@ -264,11 +265,14 @@ export function useBooking117(props: ReviewProps117) {
           setError('');
         }
       } catch {
-        if (!aliveRef.current || !propsRef.current.current()) return;
-        setError(MESSAGES117.save);
+        if (!aliveRef.current) return;
+        const latest = propsRef.current;
+        const denied = latest.canWrite ? !latest.canWrite('pedidos') : false;
+        if (!latest.current() && !denied) return;
+        setError(denied ? NO_PEDIDOS_PERMISSION117 : MESSAGES117.save);
       } finally {
         busyRef.current = false;
-        if (aliveRef.current && propsRef.current.current()) {
+        if (aliveRef.current) {
           setBusyState(false);
         }
       }
@@ -295,7 +299,7 @@ export function useBooking117(props: ReviewProps117) {
     void (async () => {
       try {
         const updated = await reverseBook117(p, order);
-        if (!aliveRef.current || !propsRef.current.current()) return;
+        if (!aliveRef.current) return;
 
         const currentSaved = savedRef.current;
         if (currentSaved === null || currentSaved.id !== order.id) return;
@@ -304,11 +308,14 @@ export function useBooking117(props: ReviewProps117) {
         setSavedState(updated);
         setError('');
       } catch {
-        if (!aliveRef.current || !propsRef.current.current()) return;
-        setError(MESSAGES117.reverse);
+        if (!aliveRef.current) return;
+        const latest = propsRef.current;
+        const denied = latest.canWrite ? !latest.canWrite('pedidos') : false;
+        if (!latest.current() && !denied) return;
+        setError(denied ? NO_PEDIDOS_PERMISSION117 : MESSAGES117.reverse);
       } finally {
         busyRef.current = false;
-        if (aliveRef.current && propsRef.current.current()) {
+        if (aliveRef.current) {
           setBusyState(false);
         }
       }

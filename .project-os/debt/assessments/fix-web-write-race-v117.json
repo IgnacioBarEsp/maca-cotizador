@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "fix-web-write-race-v117",
+  "date": "2026-12-18",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se generaliza el guard estable de #547 a los guardados web del taller. Sin cambios de protocolo, esquema ni dependencias; las escrituras ya encoladas se conservan y se cubren refresh de catálogo, permisos por familia, bloqueo y frase, y fallos posteriores a la cola con pruebas unitarias."
+}
