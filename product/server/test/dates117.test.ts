@@ -140,10 +140,14 @@ describe('#547 calendario entre dos teléfonos', () => {
     await first.engine.sync();
 
     expect((await second.engine.sync()).conflicts).toBe(1);
-    expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 0, questions: 1 });
+    // Without a base each phone's row is its own question (#572): nothing is written until she answers.
+    expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 0, questions: 2 });
     const questions = await readDeliveryQuestions(second.store);
-    expect(questions).toHaveLength(1);
-    expect(questions[0]!.conflict).toMatchObject({ kind: 'dates', field: 'dates117' });
+    expect(questions.map((question) => question.conflict)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-nueva', mine: null, noBase: true }),
+      expect.objectContaining({ kind: 'dates', field: 'dates117', list: 'promos', id: 'promo-vieja', theirs: null, noBase: true }),
+    ]));
+    expect(questions).toHaveLength(2);
 
     await first.engine.sync();
     const current = await datesOf(first);
@@ -166,10 +170,11 @@ describe('#547 calendario entre dos teléfonos', () => {
     expect((await second.engine.sync()).conflicts).toBe(1);
     expect(await rebaseDeliveryConflicts(second, today)).toEqual({ rebased: 0, questions: 1 });
     const [question] = await readDeliveryQuestions(second.store);
-    expect(question?.conflict).toMatchObject({ kind: 'full', list: 'noDeliveryDates' });
+    // The other phone's 60 days stay; only this phone's own day that found no place is named (#572).
+    expect(question?.conflict).toMatchObject({ kind: 'full', list: 'noDeliveryDates', dates: [day(60)] });
 
     await first.engine.sync();
     const record = await first.store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(record?.fields.noDeliveryDates))).toHaveLength(60);
+    expect(JSON.parse(String(record?.fields.noDeliveryDates))).toEqual(firstDays);
   });
 });

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
-import { hasDeliveryRetries, readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { DeliveryRefusedError, hasDeliveryRetries, readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
@@ -634,6 +634,7 @@ export function useSession() {
           if (dataScope !== undefined) throw result.error;
           return false;
         }
+        if (result.error instanceof DeliveryRefusedError) throw result.error;
       }
       if (!result.ok || !result.refreshed) {
         if (result.ok) {

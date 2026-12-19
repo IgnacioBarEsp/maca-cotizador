@@ -57,7 +57,7 @@ export type DeliveryOp =
   /** A new shift, born in one day (round 2: «Agregar turno» lives in the day's sheet). */
   | { kind: 'shift-add'; shift: DeliveryShift; index: number }
   /** Name or hours of a shift, in place. `was` is what this device saw. */
-  | { kind: 'shift-edit'; id: string; to: ShiftHours; was: ShiftHours }
+  | { kind: 'shift-edit'; id: string; to: ShiftHours; was: ShiftHours; turnOn?: boolean }
   /** New hours while orders wait in the shift: a new shift takes its place, the old one is turned off. With `reuseId`, an
    * earlier row of the same shift that already has those name and hours comes back instead, so the list does not grow
    * (review of #95, M2); `replacement` is used only if that row no longer matches. */
@@ -81,9 +81,17 @@ export type DeliveryOp =
 
 /** What the other device left, for the sheet to ask «Conservar la otra» or «Usar la mía». */
 export type DeliveryConflict =
-  | { kind: 'changed'; op: DeliveryOp; id: string; label: string; theirs: ShiftHours | Omit<DeliveryZone, 'id'>; mine: ShiftHours | Omit<DeliveryZone, 'id'> }
+  | { kind: 'changed'; op: DeliveryOp; id: string; label: string; theirs: ShiftHours | Omit<DeliveryZone, 'id'>; mine: ShiftHours | Omit<DeliveryZone, 'id'>; theirsOff?: boolean }
   | { kind: 'removed'; op: DeliveryOp; id: string; label: string }
-  | { kind: 'full'; op: DeliveryOp; list: 'shifts' | 'zones' | 'noDeliveryDates' }
+  | {
+    kind: 'full';
+    op?: DeliveryOp;
+    list: 'shifts' | 'zones' | 'noDeliveryDates' | 'annual' | 'peaks' | 'promos' | 'dates';
+    /** Days without delivery of this phone that did not fit when the list was full. */
+    dates?: string[];
+    /** Names of this phone's calendar rows (own dates, strong dates, promotions) that did not fit. */
+    names?: string[];
+  }
   /** Calendar fields (#547): both phones changed the same date or promotion to different values. */
   | {
     kind: 'dates';
@@ -93,6 +101,11 @@ export type DeliveryConflict =
     label: string;
     theirs: unknown;
     mine: unknown;
+    /**
+     * Found without the base this phone read (an old queued write): the two sides are only compared, so the question
+     * cannot say which phone added or removed the row.
+     */
+    noBase?: true;
   };
 
 export interface ApplyResult {
@@ -232,7 +245,17 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
       const shift = findShift(rules, op.id);
       if (!shift) return { kind: 'removed', op, id: op.id, label: op.was.label };
       const current = hoursOf(shift);
+      if (op.turnOn && shift.off) {
+        shift.weekdays = sortedDays(shift.lastWeekdays ?? []);
+        delete shift.off;
+        delete shift.lastWeekdays;
+        Object.assign(shift, op.to);
+        return null;
+      }
       if (sameHours(current, op.to)) return null;
+      if (shift.off) {
+        return { kind: 'changed', op, id: shift.id, label: shift.label, theirs: current, mine: op.to, theirsOff: true };
+      }
       if (!sameHours(current, op.was)) {
         // Only the fields this device changed count: a name changed there and hours changed here both enter.
         const merged = mergeHours(op.was, current, op.to);
@@ -421,7 +444,10 @@ function pick(was: string, theirs: string, mine: string): string | null {
 export function insistOn(conflict: DeliveryConflict): DeliveryOp | null {
   if (conflict.kind !== 'changed') return null;
   const op = conflict.op;
-  if (op.kind === 'shift-edit') return { ...op, id: conflict.id, was: conflict.theirs as ShiftHours };
+  if (op.kind === 'shift-edit') {
+    const next = { ...op, id: conflict.id, was: conflict.theirs as ShiftHours };
+    return conflict.theirsOff ? { ...next, turnOn: true } : next;
+  }
   if (op.kind === 'shift-replace') return { ...op, id: conflict.id, was: conflict.theirs as ShiftHours };
   if (op.kind === 'zone-edit') return { ...op, was: conflict.theirs as Omit<DeliveryZone, 'id'> };
   return null;

@@ -231,18 +231,151 @@ export function dayContents(shifts: readonly DeliveryShift[], day: number): stri
 export const overlapText = (first: string, second: string, from: string, until: string): string =>
   sentence(`${first} y ${second} se cruzan de ${hoursText(from, until)}`);
 
-const isZoneOp = (conflict: DeliveryConflict) => conflict.kind !== 'dates' && conflict.op.kind.startsWith('zone');
+const isZoneOp = (conflict: DeliveryConflict): boolean =>
+  conflict.kind !== 'dates' && conflict.kind !== 'full' && conflict.op.kind.startsWith('zone');
 export const isZoneQuestion = (conflict: DeliveryConflict): boolean =>
   conflict.kind === 'full' ? conflict.list === 'zones' : isZoneOp(conflict);
+
+const MONTHS_SHORT_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'] as const;
+const shortDayText = (date: string): string => {
+  const parts = LOCAL_DATE.exec(date);
+  if (!parts) return date;
+  return `${Number(parts[3])} ${MONTHS_SHORT_ES[Number(parts[2]) - 1] ?? parts[2]}`;
+};
+const dateWords = (date: string): string => {
+  const parts = LOCAL_DATE.exec(date);
+  if (!parts) return date;
+  return `${Number(parts[3])} de ${MONTHS_ES[Number(parts[2]) - 1] ?? parts[2]}`;
+};
+
+/** What a calendar question is about, to say which one no longer applies. */
+export function questionSubject(conflict: DeliveryConflict): string {
+  if (conflict.kind === 'full') {
+    const listName = conflict.list === 'zones' ? 'zonas'
+      : conflict.list === 'shifts' ? 'turnos'
+        : conflict.list === 'annual' ? 'fechas propias'
+          : conflict.list === 'peaks' ? 'fechas fuertes'
+            : conflict.list === 'promos' ? 'promociones'
+              : conflict.list === 'dates' ? 'fechas'
+                : 'fechas sin envío';
+    return `la lista de ${listName}`;
+  }
+  if (conflict.kind === 'dates') {
+    if (conflict.field === 'noDeliveryDates' && LOCAL_DATE.test(conflict.id)) return `el ${dateWords(conflict.id)}`;
+    if (conflict.id === 'noDeliveryDates') return 'los días sin envío';
+    if (conflict.list === 'enabled') return 'los avisos anuales';
+    if (conflict.id === 'dates117') return 'las fechas';
+  }
+  return conflict.label;
+}
+
+/** The questions that ended before she answered, named, for the notice and the live region. */
+export function expiredQuestionsText(conflicts: readonly DeliveryConflict[]): string {
+  const subjects = [...new Set(conflicts.map(questionSubject))];
+  return subjects.length === 1
+    ? `Ya no aplica la pregunta sobre ${subjects[0]}: la lista cambió.`
+    : `Ya no aplican las preguntas sobre ${list(subjects)}: la lista cambió.`;
+}
+
+/** How many questions arrived, when there is more than one to read aloud. */
+export const newQuestionsText = (count: number): string => `${count} preguntas del otro teléfono esperan tu respuesta.`;
 
 /** The question the other phone left, in words: what stayed there, and what each answer keeps. */
 export function questionText(conflict: DeliveryConflict): { text: string; theirs: string; mine: string } {
   if (conflict.kind === 'full') {
-    const list = conflict.list === 'zones' ? 'zonas' : conflict.list === 'shifts' ? 'turnos' : 'fechas sin envío';
-    return { text: `En el otro teléfono llenaron la lista de ${list} y tu cambio no cupo.`, theirs: 'Entendido', mine: '' };
+    const listName = conflict.list === 'zones' ? 'zonas'
+      : conflict.list === 'shifts' ? 'turnos'
+        : conflict.list === 'annual' ? 'fechas propias'
+          : conflict.list === 'peaks' ? 'fechas fuertes'
+            : conflict.list === 'promos' ? 'promociones'
+              : conflict.list === 'dates' ? 'fechas'
+                : 'fechas sin envío';
+    if (conflict.list === 'noDeliveryDates') {
+      const dates = conflict.dates ?? [];
+      if (dates.length > 0) {
+        return {
+          text: dates.length === 1
+            ? `No cupo: ${shortDayText(dates[0]!)}. Quita días pasados para agregarlo.`
+            : `No cupieron: ${list(dates.map(shortDayText))}. Quita días pasados para agregarlos.`,
+          theirs: 'Entendido',
+          mine: '',
+        };
+      }
+    }
+    const names = conflict.names ?? [];
+    if (names.length > 0) {
+      return {
+        text: names.length === 1
+          ? `No cupo en ${listName}: ${names[0]}. Quita una para agregarla.`
+          : `No cupieron en ${listName}: ${list(names)}. Quita una para agregar cada una.`,
+        theirs: 'Entendido',
+        mine: '',
+      };
+    }
+    return { text: `En el otro teléfono llenaron la lista de ${listName} y tu cambio no cupo.`, theirs: 'Entendido', mine: '' };
   }
   if (conflict.kind === 'dates') {
-    return { text: `En el otro teléfono cambió ${conflict.label}.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
+    // A day without delivery is on or off in each phone: the text says what each one has, never who changed it.
+    if (conflict.field === 'noDeliveryDates' && LOCAL_DATE.test(conflict.id) && typeof conflict.theirs === 'boolean') {
+      const day = dateWords(conflict.id);
+      return conflict.theirs
+        ? { text: `El ${day} es día sin envío en el otro teléfono y en este no.`, theirs: 'Dejarlo sin envío', mine: 'Dejarlo con envío' }
+        : { text: `El ${day} es día sin envío en este teléfono y en el otro no.`, theirs: 'Dejarlo con envío', mine: 'Dejarlo sin envío' };
+    }
+    // Without the base this phone read, nothing tells which phone added or removed it: only what each one has.
+    if (conflict.noBase) {
+      if (conflict.list === 'enabled') {
+        return conflict.theirs
+          ? { text: 'Los avisos anuales están encendidos en el otro teléfono y apagados en este.', theirs: 'Dejarlos encendidos', mine: 'Dejarlos apagados' }
+          : { text: 'Los avisos anuales están apagados en el otro teléfono y encendidos en este.', theirs: 'Dejarlos apagados', mine: 'Dejarlos encendidos' };
+      }
+      if (conflict.list === 'annual' || conflict.list === 'peaks' || conflict.list === 'promos') {
+        if (conflict.theirs === null) {
+          return { text: `${conflict.label} se guardó en este teléfono y no está en el otro.`, theirs: 'Dejarla fuera', mine: 'Agregarla' };
+        }
+        if (conflict.mine === null) {
+          return { text: `${conflict.label} está en el otro teléfono y no se guardó en este.`, theirs: 'Conservarla', mine: 'Quitarla' };
+        }
+        return { text: `${conflict.label} quedó distinta en cada teléfono.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
+      }
+      const what = conflict.field === 'noDeliveryDates' ? 'Los días sin envío son distintos' : 'Las fechas son distintas';
+      return { text: `${what} en cada teléfono.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
+    }
+    if (conflict.field === 'noDeliveryDates' && conflict.id === 'noDeliveryDates') {
+      if (conflict.theirs === null) {
+        return {
+          text: 'En el otro teléfono se quitaron los días sin envío.',
+          theirs: 'Quitarlos también',
+          mine: 'Conservarlos',
+        };
+      }
+      if (conflict.mine === null) {
+        return {
+          text: 'En el otro teléfono cambiaron los días sin envío. Tú los quitaste.',
+          theirs: 'Conservarlos',
+          mine: 'Dejarlos quitados',
+        };
+      }
+      return { text: 'En el otro teléfono cambiaron los días sin envío.', theirs: 'Conservar la otra', mine: 'Usar la mía' };
+    }
+    const label = conflict.field === 'noDeliveryDates' && LOCAL_DATE.test(conflict.id)
+      ? dateWords(conflict.id)
+      : conflict.label;
+    if (conflict.theirs === null) {
+      return {
+        text: `En el otro teléfono se quitó ${label}.`,
+        theirs: 'Quitarla también',
+        mine: 'Conservarla',
+      };
+    }
+    if (conflict.mine === null) {
+      return {
+        text: `En el otro teléfono cambió ${label}. Tú la quitaste.`,
+        theirs: 'Conservarla',
+        mine: 'Dejarla quitada',
+      };
+    }
+    return { text: `En el otro teléfono cambió ${label}.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
   }
   const zone = isZoneOp(conflict);
   if (conflict.kind === 'removed') {
@@ -265,8 +398,14 @@ export function questionText(conflict: DeliveryConflict): { text: string; theirs
   }
   const theirs = conflict.theirs as ShiftHours;
   const mine = conflict.mine as ShiftHours;
-  const named = theirs.label === conflict.label ? conflict.label : `${conflict.label} como ${theirs.label}`;
   const mineNamed = mine.label === theirs.label ? hoursText(mine.start, mine.end) : `${mine.label} en ${hoursText(mine.start, mine.end)}`;
+  if (conflict.theirsOff) {
+    return {
+      text: `${sentence(`En el otro teléfono apagaron ${conflict.label}`)} ${sentence(`Tú pusiste ${mineNamed}`)}`,
+      theirs: 'Conservar la otra', mine: 'Usar la mía',
+    };
+  }
+  const named = theirs.label === conflict.label ? conflict.label : `${conflict.label} como ${theirs.label}`;
   return {
     text: `${sentence(`En el otro teléfono dejaron ${named} en ${hoursText(theirs.start, theirs.end)}`)} ${sentence(`Tú pusiste ${mineNamed}`)}`,
     theirs: 'Conservar la otra', mine: 'Usar la mía',
