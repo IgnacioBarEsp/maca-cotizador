@@ -120,6 +120,15 @@
     };
   }
 
+  // Feed de Redes y blog aparte (v1.17, #565): pagina-datos.js, feedDeRedes.
+  function feedDeRedesPagina() {
+    const entradas = paginaPublicada && Array.isArray(paginaPublicada.entradas) ? paginaPublicada.entradas : [];
+    const api = apiPaginaDatos();
+    if (api && typeof api.feedDeRedes === "function") return api.feedDeRedes(entradas);
+    const { redes, blogs } = entradasPorTipo();
+    return redes.length > 0 ? { feed: [...redes, ...blogs], blogAparte: [] } : { feed: [], blogAparte: blogs };
+  }
+
   // Enlace de una entrada de redes: https y solo los hosts permitidos (pagina-datos.js); otro, ninguno.
   function enlaceSeguroPagina(url) {
     const api = apiPaginaDatos();
@@ -1497,7 +1506,7 @@
       textoPagina(title, "Clientes felices");
       const lead = document.createElement("p");
       lead.className = "monograph-lead";
-      textoPagina(lead, "Reseñas compartidas por nuestras clientas.");
+      textoPagina(lead, "Mensajes auténticos de quienes ya enviaron un d'tallito.");
       grid = document.createElement("div");
       grid.className = "pagina-resenas-grid";
       wrap.append(kicker, title, lead, grid);
@@ -2214,6 +2223,8 @@
 
   function postsForFilter(posts, filter) {
     if (filter === "todas") return posts;
+    if (filter === "blog") return posts.filter(post => post.red === "blog");
+    if (filter === "redes") return posts.filter(post => post.red !== "blog");
     return posts.filter(post => {
       const isVideo = post.categoria ? post.categoria === "reels" : String(post.tipo).toLowerCase() === "reel";
       return filter === "videos" ? isVideo : !isVideo;
@@ -2229,6 +2240,13 @@
     const from = append ? grid.children.length : 0;
     if (state.publicadas) {
       const nodos = visible.slice(from).map((post, idx) => crearTarjetaPublicada(document, post, from + idx));
+      if (!append && nodos.length === 0) {
+        // Filtro sin entradas: el mismo texto de v1.17.
+        const vacio = document.createElement("p");
+        vacio.className = "redes-sigue";
+        textoPagina(vacio, "Pronto compartiremos más del taller.");
+        nodos.push(vacio);
+      }
       if (append) {
         for (const nodo of nodos) grid.appendChild(nodo);
       } else {
@@ -2309,7 +2327,8 @@
     const kicker = doc.createElement("span");
     kicker.className = "ig-fallback-kicker";
     const redLabel = post.red === "facebook" ? "Facebook" : post.red === "instagram" ? "Instagram" : "Blog del taller";
-    textoPagina(kicker, `${post.fecha} · ${redLabel} · ${post.tipo}`);
+    // Como v1.17 y las tarjetas del paquete: «Instagram · 10 dic 2026».
+    textoPagina(kicker, `${redLabel} · ${formatPostDate(post.fecha)}`);
     const titulo = doc.createElement("h3");
     textoPagina(titulo, post.titulo);
     summary.append(kicker, titulo);
@@ -2325,7 +2344,7 @@
       enlace.setAttribute("href", enlaceSeguro);
       enlace.setAttribute("target", "_blank");
       enlace.setAttribute("rel", "noopener noreferrer");
-      textoPagina(enlace, `Abrir en ${redLabel}`);
+      textoPagina(enlace, `Ver en ${redLabel}`);
       summary.appendChild(enlace);
     }
     article.appendChild(summary);
@@ -2414,6 +2433,25 @@
     }).join("");
   }
 
+  // Filtros de Redes: con Mi página, Todo, Blog del taller y Redes como v1.17, siempre los tres; sin ella, los del paquete
+  // (K-12 B). Los botones se reetiquetan en su lugar para conservar sus oyentes y la lente de luz-interacciones.js.
+  const FILTROS_PAQUETE = [["todas", "Todo"], ["fotos", "Fotos"], ["videos", "Videos"]];
+  const FILTROS_PAGINA = [["todas", "Todo"], ["blog", "Blog del taller"], ["redes", "Redes"]];
+  function ajustarFiltrosRedes(container) {
+    const state = feedBrowsers.get(container);
+    const botones = [...container.querySelectorAll("[data-feed-filter]")];
+    if (!state || botones.length !== FILTROS_PAGINA.length) return;
+    const filtros = state.publicadas ? FILTROS_PAGINA : FILTROS_PAQUETE;
+    state.filter = "todas";
+    botones.forEach((boton, indice) => {
+      const [clave, etiqueta] = filtros[indice];
+      boton.dataset.feedFilter = clave;
+      textoPagina(boton, etiqueta);
+      boton.classList.toggle("is-active", indice === 0);
+      boton.setAttribute("aria-pressed", String(indice === 0));
+    });
+  }
+
   function renderRedesView(container, initialPosts = FEED_FALLBACK, publicadas = false) {
     const state = {posts: sortRedesPosts(initialPosts), filter: "todas", limit: REDES_PAGE_SIZE, publicadas};
     feedBrowsers.set(container, state);
@@ -2485,7 +2523,8 @@
 
           <div class="redes-more-bar">
             <p class="redes-sigue">Para ver más publicaciones, encuéntranos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
-            <p class="redes-sigue redes-privacidad">Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
+            <!-- Con Mi página las tarjetas no cargan nada de Meta: la nota de cookies no aplica (#565). -->
+            <p class="redes-sigue redes-privacidad"${publicadas ? " hidden" : ""}>Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
           </div>
         </div>
       </section>
@@ -2513,7 +2552,10 @@
         </div>
       </section>
     `;
-    if (publicadas) paintRedesPosts(container, { announce: false });
+    if (publicadas) {
+      ajustarFiltrosRedes(container);
+      paintRedesPosts(container, { announce: false });
+    }
   }
 
   const FEED_LIST_TIMEOUT_MS = 8000;
@@ -3338,12 +3380,31 @@
   }
 
   let redesBlogUI;
+  // Con el blog dentro del feed, la dirección #blog elige el filtro «Blog del taller» (#565).
+  function mostrarBlogEnFeed(container) {
+    const boton = container.querySelector('[data-feed-filter="blog"]');
+    if (!boton) return;
+    if (boton.getAttribute("aria-pressed") !== "true") boton.click();
+    boton.closest(".underline-tabs")?.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  }
+  function blogEnFeedUI(container) {
+    redesBlogUI = { mostrar: section => { if (section === "blog") mostrarBlogEnFeed(container); } };
+    // En la primera carga los oyentes de los filtros se enlazan después (bindSubViewInteractions).
+    if (location.hash === "#blog") requestAnimationFrame(() => mostrarBlogEnFeed(container));
+  }
+
   function conectarBlogEnRedes(container) {
     const blog = container.querySelector("#blog-integrado");
     let mounted = false;
-    blog.hidden = false;
     container.dataset.redesModo = "debajo";
-    if (aplicarBlogPublicado(container, entradasPorTipo().blogs)) {
+    // Con entradas de redes en Mi página el blog va dentro del feed (v1.17): esta sección no sale.
+    if (feedDeRedesPagina().feed.length > 0) {
+      blog.hidden = true;
+      blogEnFeedUI(container);
+      return;
+    }
+    blog.hidden = false;
+    if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) {
       redesBlogUI = { mostrar: () => {} };
       return;
     }
@@ -3356,7 +3417,12 @@
       mounted = true;
       observer.disconnect();
       if (!paginaPublicada) await paginaLista;
-      if (aplicarBlogPublicado(container, entradasPorTipo().blogs)) return;
+      if (feedDeRedesPagina().feed.length > 0) {
+        blog.hidden = true;
+        blogEnFeedUI(container);
+        return;
+      }
+      if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) return;
       if (!window.MacaBlog) return;
       MacaBlog.montar(blog, {
         integrado: true, redes: REDES_MACA, flecha, waUrl,
@@ -3378,9 +3444,9 @@
     if (viewId === "resenas") renderResenasView(container);
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
-      const redesPublicadas = entradasPorTipo().redes;
-      const publicadas = redesPublicadas.length > 0;
-      if (publicadas) renderRedesView(container, redesPublicadas.map(entradaAPostPublicada), true);
+      const { feed } = feedDeRedesPagina();
+      const publicadas = feed.length > 0;
+      if (publicadas) renderRedesView(container, feed.map(entradaAPostPublicada), true);
       else renderRedesView(container, FEED_FALLBACK);
       conectarBlogEnRedes(container);
       initFeedLoading(container);
@@ -3431,11 +3497,11 @@
       const resenas = document.getElementById("view-resenas");
       if (resenas) renderResenasPublicadas(resenas, paginaPublicada.resenas);
     }
-    const { redes: redesPublicadas, blogs } = entradasPorTipo();
+    const { feed, blogAparte } = feedDeRedesPagina();
     const redes = builtViews.has("redes") ? document.getElementById("view-redes") : null;
-    if (redes && redesPublicadas.length > 0) {
+    if (redes && feed.length > 0) {
       const actual = feedBrowsers.get(redes);
-      const posts = sortRedesPosts(redesPublicadas.map(entradaAPostPublicada));
+      const posts = sortRedesPosts(feed.map(entradaAPostPublicada));
       if (actual) {
         actual.posts = posts;
         actual.publicadas = true;
@@ -3443,9 +3509,16 @@
       } else {
         feedBrowsers.set(redes, { posts, filter: "todas", limit: REDES_PAGE_SIZE, publicadas: true });
       }
+      ajustarFiltrosRedes(redes);
       paintRedesPosts(redes, { announce: false });
+      const blogSeccion = redes.querySelector("#blog-integrado");
+      if (blogSeccion) blogSeccion.hidden = true;
+      // La nota de cookies sigue solo si el paquete ya pidió embed.js antes de que llegara Mi página.
+      const nota = redes.querySelector(".redes-privacidad");
+      if (nota) nota.hidden = !igEmbedScriptPromise && !document.querySelector('script[data-maca-ig-embed="1"]');
+      blogEnFeedUI(redes);
     }
-    if (redes) aplicarBlogPublicado(redes, blogs);
+    if (redes) aplicarBlogPublicado(redes, blogAparte);
   }
 
   function makeCurtainSvg(vb, w, h, cls, innerHtml) {

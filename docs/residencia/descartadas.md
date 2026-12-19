@@ -236,6 +236,8 @@ El orden, los campos y los textos siguen el HTML v1.17; turnos y zonas son filas
 - «Restablecer página» y «Restablecer apartado» no se programan: restablecer va con #555 o la Papelera, no con la demo.
 - La nota del inicio de v1.17 «Solo tú ves los cambios en este navegador.» no se replica; se cambia por «Los cambios se ven en tu página en unos minutos.», porque los cambios se publican en la página pública.
 - La regla «sin precios» de la landing pasa a ser el valor inicial: los precios empiezan apagados hasta que la florista pulse «Mostrar precios». «Subir modelo 3D» enlaza un modelo ya preparado en la PC por la vía v2 de la landing y no sube ni genera archivos. El diseño, el orden, los títulos, las políticas, los contactos y las luces de la landing siguen fuera de Mi página.
+- Diferencias aceptadas de la landing (QA de la tarea 4.2): el precio de la tarjeta dice «Desde $650», sin «MXN» ni «Envío aparte», y Reseñas conserva su navegación «Ver día a día en Redes» y «Volver a los ramos», que la vista previa de v1.17 no tiene. Motivo: son de la landing cerrada el 9 de diciembre (PR #220), no de Mi página; Mi página solo cambia los datos que esa landing pinta.
+- Sin entradas de redes en Mi página, Redes sigue con `publicaciones.json` y sus filtros «Todo», «Fotos» y «Videos», y las entradas del blog van en «Blog de MACA». Con redes y sin blog, el blog de `blog.json` sigue debajo y el filtro «Blog del taller» dice «Pronto compartiremos más del taller.», como el vacío de v1.17. Motivo: M3 de la revisión v1, para que una entrada de un tipo no vacíe ni duplique la otra sección.
 
 ## Decisión posterior
 

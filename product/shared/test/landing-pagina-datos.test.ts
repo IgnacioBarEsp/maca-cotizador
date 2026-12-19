@@ -68,6 +68,7 @@ interface Api {
     vitrinaId: string | null;
   };
   dividirEntradas(entradas: unknown): { redes: { id: string; tipo: string }[]; blogs: { id: string; tipo: string }[] };
+  feedDeRedes(entradas: unknown): { feed: { id: string; tipo: string }[]; blogAparte: { id: string; tipo: string }[] };
   respaldoDeImagen(evento: { target: unknown }): boolean;
 }
 
@@ -258,11 +259,35 @@ describe('landing/pagina-datos.js', () => {
     expect(ambas).toEqual({ redes: [red], blogs: [blog] });
     expect(ambas.redes.filter((e) => ambas.blogs.includes(e))).toEqual([]);
     expect(api.dividirEntradas(undefined)).toEqual({ redes: [], blogs: [] });
-    // landings.js usa cada lista para su sección y no la lista completa.
+    // landings.js arma Redes con feedDeRedes y no con la lista completa.
     expect(landingsSource).not.toMatch(/paginaPublicada\.entradas\.(?:map|length)/);
-    expect(landingsSource).toMatch(/renderRedesView\(container, redesPublicadas\.map\(entradaAPostPublicada\), true\)/);
-    expect(landingsSource).toMatch(/aplicarBlogPublicado\(container, entradasPorTipo\(\)\.blogs\)/);
+    expect(landingsSource).toMatch(/renderRedesView\(container, feed\.map\(entradaAPostPublicada\), true\)/);
+    expect(landingsSource).toMatch(/aplicarBlogPublicado\(container, feedDeRedesPagina\(\)\.blogAparte\)/);
     expect(landingsSource).not.toContain('Aún no hay publicaciones aquí.');
+  });
+
+  it('Redes como v1.17: con entradas de redes, blog y redes van juntos en el feed y el blog no sale aparte', () => {
+    const api = load();
+    const red = { id: 'r1', tipo: 'red' };
+    const blog = { id: 'b1', tipo: 'blog' };
+    expect(api.feedDeRedes([blog, red])).toEqual({ feed: [red, blog], blogAparte: [] });
+    expect(api.feedDeRedes([red])).toEqual({ feed: [red], blogAparte: [] });
+    // Sin entradas de redes, Redes sigue con publicaciones.json y el blog va en su sección (M3).
+    expect(api.feedDeRedes([blog])).toEqual({ feed: [], blogAparte: [blog] });
+    expect(api.feedDeRedes(undefined)).toEqual({ feed: [], blogAparte: [] });
+    // La tarjeta dice «Instagram · 10 dic 2026» y «Ver en Instagram», como v1.17 y el paquete.
+    const tarjeta = landingsSource.slice(landingsSource.indexOf('function crearTarjetaPublicada('), landingsSource.indexOf('function feedSkeletonHtml('));
+    expect(tarjeta).toContain('textoPagina(kicker, `${redLabel} · ${formatPostDate(post.fecha)}`)');
+    expect(tarjeta).toContain('textoPagina(enlace, `Ver en ${redLabel}`)');
+    expect(tarjeta).not.toContain('Abrir en');
+    // Filtros Todo, Blog del taller y Redes; la nota de cookies solo con tarjetas que cargan Meta.
+    expect(landingsSource).toContain('const FILTROS_PAGINA = [["todas", "Todo"], ["blog", "Blog del taller"], ["redes", "Redes"]];');
+    expect(landingsSource).toMatch(/if \(filter === "blog"\) return posts\.filter\(post => post\.red === "blog"\);/);
+    expect(landingsSource).toMatch(/redes-privacidad"\$\{publicadas \? " hidden" : ""\}/);
+    expect(landingsSource).toContain('Pronto compartiremos más del taller.');
+    // #blog elige el filtro del blog, y si Mi página llega tarde la nota solo sigue cuando ya se pidió embed.js.
+    expect(landingsSource).toMatch(/if \(section === "blog"\) mostrarBlogEnFeed\(container\)/);
+    expect(landingsSource).toContain('nota.hidden = !igEmbedScriptPromise && !document.querySelector(\'script[data-maca-ig-embed="1"]\');');
   });
 
   it('una imagen de /datos/img que no carga vuelve a la foto del paquete o se oculta', () => {

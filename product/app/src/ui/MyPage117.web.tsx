@@ -255,6 +255,16 @@ export function MyPage117(props: MyPageProps117) {
   const [view, setView] = useState<View117>('home');
   const [draft, setDraft] = useState<Draft117 | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
+  // Como v1.17 (#mpError): el error de validación del borrador va junto a «Guardar cambios» y recibe el foco cada vez.
+  const [draftErrorTick, setDraftErrorTick] = useState(0);
+  const draftErrorRef = useRef<HTMLDivElement | null>(null);
+  const failDraft = (message: string): void => {
+    setDraftError(message);
+    setDraftErrorTick((tick) => tick + 1);
+  };
+  useEffect(() => {
+    if (draftErrorTick > 0) draftErrorRef.current?.focus();
+  }, [draftErrorTick]);
   const [group, setGroup] = useState<0 | 1 | 2>(0);
   const [showChooser, setShowChooser] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -506,7 +516,7 @@ export function MyPage117(props: MyPageProps117) {
   const ramoCount = visibleCount117(src.bouquets.map((b) => ({ visible: b.page.visible })));
   const filteredPosts = src.posts.filter((post) => (group === 0 ? true : group === 1 ? post.kind === 'blog' : post.kind === 'red'));
   const ro = !canEdit || busy || loading;
-  const shownError = loadError ?? error ?? draftError;
+  const shownError = loadError ?? error;
 
   const openSection = (next: View117): void => {
     setDraft(null);
@@ -734,21 +744,21 @@ export function MyPage117(props: MyPageProps117) {
     if (!draft || draft.kind !== 'ramos' || busyRef.current || !canEdit) return;
     const name = draft.name.trim();
     if (!name) {
-      setDraftError('Escribe el nombre público del ramo.');
+      failDraft('Escribe el nombre público del ramo.');
       return;
     }
     if (name.length > 120) {
-      setDraftError('El nombre puede tener hasta 120 caracteres.');
+      failDraft('El nombre puede tener hasta 120 caracteres.');
       return;
     }
     const description = draft.description.trim();
     if (description.length > 500) {
-      setDraftError('La descripción puede tener hasta 500 caracteres.');
+      failDraft('La descripción puede tener hasta 500 caracteres.');
       return;
     }
     const baseB = src.bouquets.find((b) => b.id === draft.id);
     if (!baseB) {
-      setDraftError('Este ramo ya no está disponible.');
+      failDraft('Este ramo ya no está disponible.');
       return;
     }
     const fields: { name: string; description: string | null; photoKey?: string | null } = {
@@ -791,15 +801,15 @@ export function MyPage117(props: MyPageProps117) {
     if (!draft || draft.kind !== 'resenas') return;
     const alt = draft.alt.trim();
     if (!alt) {
-      setDraftError('Describe la imagen de la reseña.');
+      failDraft('Describe la imagen de la reseña.');
       return;
     }
     if (alt.length > 120) {
-      setDraftError('La descripción puede tener hasta 120 caracteres.');
+      failDraft('La descripción puede tener hasta 120 caracteres.');
       return;
     }
     if (!isPageImageKey117(draft.key)) {
-      setDraftError('Elige una imagen antes de guardar.');
+      failDraft('Elige una imagen antes de guardar.');
       return;
     }
     const review: PageReview117 = { id: draft.id, key: draft.key, alt, visible: draft.visible };
@@ -838,26 +848,26 @@ export function MyPage117(props: MyPageProps117) {
     if (!draft || draft.kind !== 'redes') return;
     const title = draft.title.trim();
     if (!title) {
-      setDraftError('Escribe un título.');
+      failDraft('Escribe un título.');
       return;
     }
     if (title.length > 80) {
-      setDraftError('El título puede tener hasta 80 caracteres.');
+      failDraft('El título puede tener hasta 80 caracteres.');
       return;
     }
     const text = draft.text.trim();
     if (text.length > 400) {
-      setDraftError('El texto puede tener hasta 400 caracteres.');
+      failDraft('El texto puede tener hasta 400 caracteres.');
       return;
     }
     if (draft.postKind === 'red' && !text) {
-      setDraftError('Escribe el texto de la publicación.');
+      failDraft('Escribe el texto de la publicación.');
       return;
     }
     // m8 de #565: se guarda la forma canónica (sin hash ni parámetros ajenos); solo publicaciones de Instagram o Facebook.
     const url = draft.postKind === 'red' ? normalizeSocialUrl117(draft.url.trim()) ?? '' : '';
     if (draft.postKind === 'red' && !isSocialUrl117(url)) {
-      setDraftError('Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.');
+      failDraft('Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.');
       return;
     }
     const post: PagePost117 = {
@@ -1128,6 +1138,7 @@ export function MyPage117(props: MyPageProps117) {
           </>
         ) : null}
 
+        <div ref={draftErrorRef} tabIndex={-1} role="alert" className="mpDraftError" data-testid="mypage-draft-error">{draftError ?? ''}</div>
         <div className="mpActions">
           <button
             type="button"

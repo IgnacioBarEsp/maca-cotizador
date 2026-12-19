@@ -11,10 +11,10 @@
 | Alcance | Inicio con «Vista previa» y «Precios «Desde»», cinco secciones con mostrar u ocultar y sus editores, y la lectura pública en la landing. «Probar publicación» y «Restablecer» no se replican. |
 | Símbolo | Cada fila lleva su miniatura y «Visible» u «Oculto». En la landing, cada entrada de redes lleva «Abrir en Instagram» o «Abrir en Facebook». |
 | Familia | La app conserva la familia de Más y de Compras: filas con miniatura, «Volver», «Guardar cambios» y avisos arriba. La landing conserva sus propias tarjetas, vistas y navegación. |
-| v1.17 · catálogo | Igual: foto, nombre, estilo y filtros Todos, Redondo y Abierto. Cambia: el precio dice «Desde $650», sin «MXN» ni «Envío aparte». |
-| v1.17 · reseñas | Igual: «Clientes felices» y una tarjeta por imagen con su texto alternativo. Cambia: el subtítulo es el de la landing, y se conserva su navegación (Redes y Volver a los ramos), que la vista previa de v1.17 no tiene. |
-| v1.17 · redes | Igual: título, texto y enlace a la publicación. Cambia: el botón dice «Abrir en …» y no «Ver en …», como fija `design.md`. La fecha sale como «2026-12-10 · Instagram · Publicación»; v1.17 y las tarjetas del paquete la escriben «Instagram · 10 dic 2026». Los filtros son Todo, Fotos y Videos, y el blog va aparte en «Blog de MACA»; v1.17 usa Todo, Blog del taller y Redes en una sola lista. Queda la nota de cookies de Meta, aunque estas tarjetas no cargan nada de Meta. |
-| v1.17 · editor de la app | Igual: campos, «Guardar cambios» y «Vista previa». Cambia: el error del enlace sale arriba de la pantalla con «Recargar»; en v1.17 sale junto a «Guardar cambios» y recibe el foco. |
+| v1.17 · catálogo | Igual: foto, nombre, estilo y filtros Todos, Redondo y Abierto. Se acepta el precio «Desde $650» sin «MXN» ni «Envío aparte», porque es de la landing cerrada el 9 de diciembre (`descartadas.md`, #565). |
+| v1.17 · reseñas | Igual: «Clientes felices» y una tarjeta por imagen con su texto alternativo. Corregido: el subtítulo es «Mensajes auténticos de quienes ya enviaron un d'tallito.», como v1.17; decía «Reseñas compartidas por nuestras clientas.». Se acepta la navegación Redes y Volver a los ramos de la landing (`descartadas.md`). |
+| v1.17 · redes | Corregido como v1.17: «Instagram · 10 dic 2026» con el formateador de las tarjetas del paquete, «Ver en Instagram» o «Ver en Facebook» y los filtros Todo, Blog del taller y Redes con el blog en la misma lista. Sin la nota de cookies de Meta, porque estas tarjetas no cargan nada de Meta. Sin entradas de redes, Redes sigue con el paquete (`descartadas.md`). |
+| v1.17 · editor de la app | Corregido como v1.17: el error de validación sale junto a «Guardar cambios», recibe el foco cada vez y no ofrece «Recargar». «Recargar» queda para los fallos al cargar o guardar. |
 
 P-119. Mi página web v1.17: réplica del HTML v1.17 (v1.17 único diseño). La pantalla sigue `design.md` y las funciones puras de `page117.ts` y `page-prices117.ts`; no se copiaron archivos privados al repositorio. El registro de flujos es F-26 (P-119) y las retiradas de reseña y publicación quedan en `guarded` con «Deshacer»; «Quitar foto» solo cambia el borrador hasta «Guardar cambios».
 
@@ -46,13 +46,15 @@ e2e: `product/app/scripts/test-workshop-quote-117.mjs` con el paso nuevo `MACA_P
 | Edge 1366 × 850 | PASS |
 | WebKit 390 × 844 | PASS en la segunda corrida. La primera falló fuera de Mi página: en la revisión de la cotización, `review-confirm` seguía habilitado justo después de poner una fecha vencida. Esa misma línea pasó en la corrida anterior y en la repetición. |
 | WebKit con texto al 200 % | PASS |
+| WebKit 390 × 844, 565-web-2 con las correcciones de v1.17 | PASS |
 
 - WARN clasificado: en WebKit, `page.clock` de Preferencias inyecta su script en cada marco. La vista previa local (`iframe` con `sandbox` sin `allow-scripts`) lo bloquea, y WebKit lo anota como error de consola. Con solo Mi página no aparece; con Preferencias y Mi página se repite. Por eso el paso va antes de Preferencias. La vista previa de la app no lleva scripts.
 - Landing: un servidor local sirvió `landing/` con un `pagina.json` ficticio de 3 ramos (uno sin foto), 3 reseñas y 2 entradas de redes y 1 de blog, en WebKit 390 × 844. El catálogo se pintó una sola vez: 3 tarjetas en un lote, `aria-busy` de true a false y una sola petición de `pagina.json`. Reseñas mostró las 3 tarjetas publicadas, sin las del paquete, con la navegación Redes y Volver a los ramos. Redes mostró «Abrir en Instagram» hacia `https://www.instagram.com/p/Ensayo565/` y «Abrir en Facebook» hacia `https://www.facebook.com/watch/?v=1234567890`, sin `iframe`. La entrada del blog apareció en «Blog de MACA». El control, sin `pagina.json` (404), pintó los 22 ramos del paquete y conservó la misma navegación.
 - WARN clasificado: hubo dos 404 de `assets/ramos-norm/600/*.webp`. La variante de 600 px falta en los recursos locales ignorados de este equipo, y no depende de Mi página.
 - Comparación: la vista previa de Mi página del HTML v1.17 se abrió en WebKit 390 × 844 en sus secciones de ramos, reseñas y redes. Las diferencias están en la tabla del inicio, y nada del HTML se copió al repositorio.
 - Referencias locales en `contraste-1214-20261217` de la máquina de ensayo; las capturas no están en el repositorio. Capturas: `565-shots-edge-1`, `565-shots-webkit-1` y `565-shots-zoom-1` (`workshop-quote-117-*-page-*.png`), `565-landing-webkit-1` (`landing-565-*` y el control `landing-paquete-*`) y `565-v117-webkit-1`. Registros: `565-e2e-edge-1.log`, `565-e2e-webkit-1.log` y `565-e2e-zoom-1.log`.
-- `npx tsc --noEmit` en `product/app`: PASS. `npx vitest run src/flows`: PASS (11).
+- Correcciones de v1.17, en un segundo commit: el paquete 565-web-2 pasó en WebKit. El paso de Mi página ahora comprueba que el error del enlace sale junto a «Guardar cambios», con foco y sin «Recargar». Landing en WebKit 390 × 844: tarjetas «Blog del taller · 12 dic 2026», «Instagram · 10 dic 2026» y «Facebook · 8 dic 2026», con «Ver en Instagram» y «Ver en Facebook». Filtros Todo, Blog del taller y Redes: «Blog del taller» deja solo la entrada del blog y «Redes» las dos de redes. Sin «Blog de MACA» aparte, sin nota de cookies y sin `iframe` ni scripts de Meta. La dirección `#blog` abre Redes con «Blog del taller» elegido. Capturas `565-shots-webkit-2` y `565-landing-webkit-2`; registros `565-e2e-webkit-2.log` y `565-landing-webkit-2.log`.
+- Pruebas: `npx tsc --noEmit` en `product/app` y `product/shared`: PASS. `npx vitest run`: app PASS (215 archivos, 2667 pruebas) y shared PASS (51 archivos, 781 pruebas). Las de la landing pasaron (94), y `npx vitest run src/flows` también (11).
 
 ## Revisión adversarial (tarea 5.1)
 
@@ -96,7 +98,7 @@ Otra silla dio 0 Blocker, 0 Major y 11 Minor. Se corrigieron 6 y se aceptaron 6 
 ## Abierto después del archivo
 
 - Crear el secreto compartido (gate en «Te espera a ti» de `design.md`). Sin él, las visitas por Pages comparten una sola cubeta de 60 por minuto.
-- Las diferencias con v1.17 de la tabla del inicio quedan anotadas para que Ignacio decida si se alinean: la fecha de las entradas de redes, el precio sin «MXN» ni «Envío aparte», los filtros y el blog aparte en Redes, la nota de cookies con tarjetas que no cargan nada de Meta y el error del enlace arriba con «Recargar». Cada una es un ajuste visible y pasa por `08-protocolo-de-diseno.md`.
+- Con un enlace directo a Redes o a `#blog`, Redes arma primero el paquete y pide `embed.js` antes de que llegue Mi página. En ese caso la nota de cookies sigue, porque Meta ya se pidió (en la corrida, 1 pedido a Instagram). Para quitarla también ahí habría que esperar a Mi página antes de pedir `embed.js`, y eso cambia el plazo de las tarjetas de la landing (#269).
 
 ## Recuperación
 

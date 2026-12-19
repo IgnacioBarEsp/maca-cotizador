@@ -748,16 +748,22 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await dt('mypage-post-title').fill(redTitle);
       await dt('mypage-post-text').fill('Texto de ensayo de redes.');
       await dt('mypage-save').click();
-      const errorBox = dt('mypage-error');
-      await errorBox.waitFor({ state: 'visible' });
-      assert.equal((await errorBox.locator('span').first().innerText()).trim(), linkError);
+      // Como v1.17: el error va junto a «Guardar cambios», recibe el foco y no ofrece «Recargar».
+      const errorBox = dt('mypage-draft-error');
+      await page.waitForFunction((expected) => (
+        document.querySelector('[data-testid="mypage-draft-error"]')?.textContent?.trim() === expected
+      ), linkError);
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'mypage-draft-error');
+      assert.equal(await errorBox.getAttribute('role'), 'alert');
+      assert.equal(await dt('mypage-error').count(), 0, 'el error del enlace salió arriba');
+      assert.equal(await dt('mypage-page').getByRole('button', { name: 'Recargar' }).count(), 0, 'el error del enlace ofrece Recargar');
       assert.equal(await dt('mypage-post-url').count(), 1, 'el enlace l.php cerró el borrador');
       await assertNoHorizontalOverflow(page, 'mypage-red-error');
       await capture(page, captureDir, `${target.key}-page-red-error`);
       await dt('mypage-post-url').fill(redUrl);
       await dt('mypage-save').click();
       await postRow(redTitle).waitFor({ state: 'visible' });
-      assert.equal(await dt('mypage-error').count(), 0, 'el error del enlace siguió visible');
+      assert.equal(await dt('mypage-draft-error').count(), 0, 'el error del enlace siguió visible');
       assert.match(await postRow(redTitle).innerText(), /Instagram/);
       assert.match(await postRow(blogTitle).innerText(), /Blog del taller/);
       await capture(page, captureDir, `${target.key}-page-redes`);

@@ -413,6 +413,33 @@ describe('MyPage117: Mi página del taller montada', () => {
     expect(reactProps(byTestId('mypage-save'))?.disabled).toBe(false);
   });
 
+  it('un enlace que no es de una publicación muestra el error junto a «Guardar cambios», con foco y sin «Recargar»', async () => {
+    const save = vi.fn(async (base: PageSource117, change: PageChange117) => applyTestSave(base, change));
+    await mountPage({ save });
+
+    await click(byTestId('mypage-open-redes'));
+    await click(byTestId('mypage-add-red'));
+    await changeInput(byTestId('mypage-post-url'), 'https://www.facebook.com/l.php?u=https%3A%2F%2Fejemplo.test%2F');
+    await changeInput(byTestId('mypage-post-title'), 'Publicación ficticia');
+    await changeInput(byTestId('mypage-post-text'), 'Texto ficticio.');
+    const message = byTestId('mypage-draft-error');
+    const focus = vi.fn();
+    message.focus = focus;
+    await click(byTestId('mypage-save'));
+
+    expect(save).not.toHaveBeenCalled();
+    expect(message.textContent).toBe('Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.');
+    expect(message.getAttribute('role')).toBe('alert');
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(() => byTestId('mypage-error')).toThrow();
+    expect(() => buttonByText('Recargar')).toThrow();
+    const stack = message.parentNode as NodeT;
+    expect(stack.childNodes[stack.childNodes.indexOf(message) + 1]?.childNodes[0]).toBe(byTestId('mypage-save'));
+
+    await click(byTestId('mypage-save'));
+    expect(focus).toHaveBeenCalledTimes(2);
+  });
+
   it('si la ruta falla al cargar muestra el aviso y Reintentar vuelve a abrir Mi página', async () => {
     const initial = baseSource();
     const load = vi.fn()

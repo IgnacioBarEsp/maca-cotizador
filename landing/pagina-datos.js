@@ -293,6 +293,17 @@
   }
 
   /**
+   * Redes como v1.17 (#565): con al menos una entrada de redes, el feed lleva redes y blog juntos (filtros Todo, Blog del
+   * taller y Redes) y el blog no sale aparte. Sin entradas de redes, Redes sigue con publicaciones.json y las del blog van
+   * en su sección (M3). Una entrada nunca sale dos veces.
+   */
+  function feedDeRedes(entradas) {
+    var partes = dividirEntradas(entradas);
+    if (partes.redes.length === 0) return { feed: [], blogAparte: partes.blogs };
+    return { feed: partes.redes.concat(partes.blogs), blogAparte: [] };
+  }
+
+  /**
    * Respaldo de una imagen de /datos/img que no carga: con data-respaldo117 vuelve a esa foto local; con el atributo
    * vacío se oculta. Se aplica una sola vez por imagen.
    */
@@ -397,6 +408,7 @@
     respaldoRamo: RESPALDO_RAMO,
     combinarRamos: combinarRamos,
     dividirEntradas: dividirEntradas,
+    feedDeRedes: feedDeRedes,
     respaldoDeImagen: respaldoDeImagen,
     crearRamo: crearRamo,
     crearResena: crearResena,

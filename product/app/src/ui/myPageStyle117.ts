@@ -63,6 +63,8 @@ export const myPageStyle117: string = `
 .mpEditorFields label{display:flex;flex-direction:column;gap:6px;min-width:0;font-weight:600;font-size:.9rem;line-height:1.35}
 .mpEditorFields label>input,.mpEditorFields label>select,.mpEditorFields label>textarea{font-weight:400}
 .mpFieldHelp{display:block;font-size:.85rem;line-height:1.5;color:#516173;font-weight:400}
+.mpDraftError{color:#992e26;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.mpDraftError:empty{display:none}
 .mpGallery{display:flex;flex-direction:column;gap:10px;min-width:0}
 .mpPriceRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-width:0}
 .mpPriceChooser{display:flex;flex-direction:column;gap:6px;padding:8px 0;min-width:0}
