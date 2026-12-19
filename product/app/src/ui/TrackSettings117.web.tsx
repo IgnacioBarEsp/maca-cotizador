@@ -136,7 +136,7 @@ export function TrackSettings117(props: TrackSettingsProps117) {
       return;
     }
     void run(async () => {
-      const photoKey = current.photoKey ?? (await props.photoFor(order));
+      const photoKey = await props.photoFor(order);
       await props.saveOrder(order, photoKey ? { on: true, photoKey } : { on: true });
     });
   };

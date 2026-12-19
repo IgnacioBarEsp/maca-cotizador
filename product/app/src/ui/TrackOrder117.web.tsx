@@ -6,7 +6,7 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { buildPublicTrack117, shiftNames117, type PublicTrack117 as PublicTrackData117, type Track117 } from '../../../shared/src/domain/tracking117';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
-import { bouquetPhoto117, orderTrack117, saveOrderTrack117, trackLink117 } from '../order/track117';
+import { orderTrack117, saveOrderTrack117, trackLink117, trackPhotos117 } from '../order/track117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { TrackCard117 } from './PublicTrack117.web';
 
@@ -39,7 +39,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
 }) {
   const { order } = item;
   const [setting, setSetting] = useState<Fields | null | undefined>(undefined);
-  const [bouquet, setBouquet] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<{ bouquet: string | null; allowed: string }>({ bouquet: null, allowed: '' });
   const [thumb, setThumb] = useState<string | null>(null);
   const [open, setOpen] = useState(initialOpen);
   const [busy, setBusy] = useState(false);
@@ -60,27 +60,36 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     };
   }, []);
 
+  // Re-check the allowed photo on every render of the block (#560 review M2): shareImage off or a deleted model
+  // removes it even when the order's own fields did not change.
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [record, photo] = await Promise.all([deps.store.getRecord('setting', SETTING_ID), bouquetPhoto117(deps, order.fields)]);
+        const [record, fresh] = await Promise.all([deps.store.getRecord('setting', SETTING_ID), trackPhotos117(deps, order.fields)]);
         if (!active) return;
-        setSetting(record && !record.deleted ? record.fields : null);
-        setBouquet(photo);
+        const nextSetting = record && !record.deleted ? record.fields : null;
+        setSetting((prev) => (prev !== undefined && JSON.stringify(prev) === JSON.stringify(nextSetting) ? prev : nextSetting));
+        const allowed = [...fresh.allowed].sort().join(',');
+        setPhotos((prev) => (prev.bouquet === fresh.bouquet && prev.allowed === allowed ? prev : { bouquet: fresh.bouquet, allowed }));
       } catch {
-        if (active) setSetting(null);
+        if (active) {
+          setSetting((prev) => (prev === null ? prev : null));
+          setPhotos((prev) => (prev.bouquet === null && prev.allowed === '' ? prev : { bouquet: null, allowed: '' }));
+        }
       }
     })();
     return () => {
       active = false;
     };
-  }, [order.id, order.fields, deps]);
+  });
 
   const days = setting?.retentionRecipientDays;
   const recipientDays = Number.isInteger(days) && (days as number) >= 1 ? (days as number) : null;
   const track = orderTrack117(order.fields, recipientDays, new Date());
-  const shown = track.photoKey !== null && track.photoKey === bouquet ? track.photoKey : null;
+  const bouquet = photos.bouquet;
+  const allowedKeys = new Set(photos.allowed ? photos.allowed.split(',') : []);
+  const shown = track.photoKey !== null && allowedKeys.has(track.photoKey) ? track.photoKey : null;
 
   useEffect(() => {
     let active = true;
@@ -155,7 +164,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
       setConfirmOff(true);
       return;
     }
-    const photoKey = track.photoKey ?? bouquet;
+    const photoKey = shown ?? bouquet;
     void write(photoKey ? { on: true, photoKey } : { on: true });
   };
 
@@ -182,7 +191,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
 
   const showPreview = (): void => {
     try {
-      setPreview(buildPublicTrack117(order.fields, shiftNames117(setting ?? null)));
+      setPreview(buildPublicTrack117(order.fields, shiftNames117(setting ?? null), new Set(), allowedKeys));
     } catch {
       setError('No se pudo abrir la vista del cliente.');
     }
@@ -221,7 +230,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
                 disabled={busy}
                 onClick={() => {
                   void (async () => {
-                    const ok = await write(track.photoKey ? { on: false, photoKey: track.photoKey } : { on: false });
+                    const ok = await write(shown ? { on: false, photoKey: shown } : { on: false });
                     if (ok && alive.current) setConfirmOff(false);
                   })();
                 }}

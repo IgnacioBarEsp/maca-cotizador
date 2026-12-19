@@ -9,11 +9,15 @@ import { SETTING_ID } from '../../shared/src/domain/seed';
 import {
   buildPublicTrack117,
   checkTrackWrite117,
+  encodeTrack117,
   normalizeFolio117,
   normalizeTrackCode117,
+  readTrack117,
   shiftNames117,
+  trackImageKeys117,
   trackOpen117,
   trackPhotoKey117,
+  trackPhotoSources117,
   type RandomFill,
   type TrackOrder117,
   type TrackWrite117,
@@ -40,6 +44,7 @@ export const TRACK_FAILURES_SQL = `CREATE TABLE IF NOT EXISTS track_failures (
   failures INTEGER NOT NULL,
   PRIMARY KEY (folio, hour)
 ) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS track_failures_hour ON track_failures (hour);
 CREATE INDEX IF NOT EXISTS records_order_folio ON records (json_extract(fields, '$.folio')) WHERE entity = 'order';`;
 
 /** What these routes read of the Worker's environment; env.ts gains the last two in hot-patch.md P5. */
@@ -137,15 +142,15 @@ export function recipientDays(setting: Fields | null): number | null {
  */
 export async function readReferenceKeys(db: D1Database, keys: readonly string[]): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
+  // Still scans quotes/orders (JSON arrays are not indexable by SQLite), but pre-filters rows without imageKeys.
   const { results } = await db.prepare(
     `SELECT DISTINCT item.value AS key FROM records,
        json_each(CASE WHEN json_valid(json_extract(records.fields, '$.imageKeys')) THEN json_extract(records.fields, '$.imageKeys') ELSE '[]' END) AS item
-     WHERE records.entity IN ('quote', 'order') AND item.value IN (SELECT value FROM json_each(?1))`,
+     WHERE records.entity IN ('quote', 'order') AND instr(records.fields, 'imageKeys') > 0
+       AND item.value IN (SELECT value FROM json_each(?1))`,
   ).bind(JSON.stringify(keys)).all<{ key: unknown }>();
   return new Set(results.map(({ key }) => key).filter((key): key is string => typeof key === 'string'));
 }
-
-const SHARE_KEY = /^[0-9a-f]{32}$/;
 
 /**
  * The photos an order's tracking may show: its quote's `sharePhotoKey` when the quote shares an image (what the
@@ -153,16 +158,15 @@ const SHARE_KEY = /^[0-9a-f]{32}$/;
  * when Mi página publishes it (hot-patch.md P4.3).
  */
 export async function readAllowedPhotos(db: D1Database, order: Fields): Promise<Set<string>> {
-  const allowed = new Set<string>();
-  if (typeof order.quoteId === 'string') {
-    const quote = parseObject((await db.prepare("SELECT fields FROM records WHERE entity = 'quote' AND id = ? AND deleted_at IS NULL").bind(order.quoteId).first<{ fields: string }>())?.fields);
-    if (quote?.shareImage === true && typeof quote.sharePhotoKey === 'string' && SHARE_KEY.test(quote.sharePhotoKey)) allowed.add(quote.sharePhotoKey);
-  }
-  if (typeof order.modelId === 'string') {
-    const model = parseObject((await db.prepare("SELECT fields FROM records WHERE entity = 'model' AND id = ? AND deleted_at IS NULL").bind(order.modelId).first<{ fields: string }>())?.fields);
-    if (typeof model?.photoKey === 'string' && SHARE_KEY.test(model.photoKey)) allowed.add(model.photoKey);
-  }
-  return allowed;
+  const [quoteRow, modelRow] = await Promise.all([
+    typeof order.quoteId === 'string'
+      ? db.prepare("SELECT fields FROM records WHERE entity = 'quote' AND id = ? AND deleted_at IS NULL").bind(order.quoteId).first<{ fields: string }>()
+      : Promise.resolve(null),
+    typeof order.modelId === 'string'
+      ? db.prepare("SELECT fields FROM records WHERE entity = 'model' AND id = ? AND deleted_at IS NULL").bind(order.modelId).first<{ fields: string }>()
+      : Promise.resolve(null),
+  ]);
+  return trackPhotoSources117(parseObject(quoteRow?.fields) as Fields | null, parseObject(modelRow?.fields) as Fields | null);
 }
 
 /**
@@ -182,13 +186,16 @@ export async function prepareTrackWrite(
   const candidates = typeof chosen === 'string' ? [chosen] : [];
   const [referenceKeys, allowedPhotos] = await Promise.all([readReferenceKeys(db, candidates), readAllowedPhotos(db, merged)]);
   // The order's own reference photos count even before they reach D1 (a create that lists them).
-  for (const key of ownImageKeys(merged)) referenceKeys.add(key);
-  return checkTrackWrite117({ ...input, referenceKeys, allowedPhotos });
-}
-
-function ownImageKeys(fields: Fields): string[] {
-  const list = typeof fields.imageKeys === 'string' ? parseObject(`{"k":${fields.imageKeys}}`)?.k : null;
-  return Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
+  for (const key of trackImageKeys117(merged)) referenceKeys.add(key);
+  const first = checkTrackWrite117({ ...input, referenceKeys, allowedPhotos });
+  if (first.ok) return first;
+  // A new order with a photo that cannot be published is still created, without the tracking photo (#560 review M3).
+  if (input.before !== null || (first.refusal !== 'foto_no_permitida' && first.refusal !== 'foto_referencia')) return first;
+  const track = typeof input.patch.track117 === 'string' ? readTrack117(input.patch.track117) : null;
+  if (!track || track.photoKey === undefined) return first;
+  const clean = encodeTrack117({ on: track.on });
+  const retried = checkTrackWrite117({ ...input, patch: { ...input.patch, track117: clean }, referenceKeys, allowedPhotos });
+  return retried.ok ? { ok: true, extra: { ...retried.extra, track117: clean } } : retried;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -240,15 +247,30 @@ async function openFromBody(request: Request, env: TrackEnv, now: string): Promi
   const folio = normalizeFolio117(body.folio);
   // A text that is not a folio never reaches D1 and counts against no folio; the address limit still applies.
   if (folio === null) return { kind: 'closed' };
-  if ((await folioFailures(env.DB, folio, now)) >= TRACK_FAILURES_PER_HOUR) return { kind: 'limited' };
+  // «Abrir consulta de folio» and «Consultar otro folio» carry no code: they never spend attempts (#560 review).
+  const given = body.code;
+  if (given === undefined || given === null || (typeof given === 'string' && given.trim() === '')) return { kind: 'closed' };
 
-  const code = normalizeTrackCode117(body.code);
+  const code = normalizeTrackCode117(given);
   if (code !== null) {
-    const [orders, setting] = await Promise.all([readTrackOrders(env.DB, folio), readSetting(env.DB)]);
+    const [orders, setting, failures] = await Promise.all([
+      readTrackOrders(env.DB, folio),
+      readSetting(env.DB),
+      folioFailures(env.DB, folio, now),
+    ]);
     const days = recipientDays(setting);
+    let codeMatched = false;
     for (const order of orders) {
-      if (trackOpen117(order, code, days, now).open) return { kind: 'open', order, setting };
+      const opened = trackOpen117(order, code, days, now);
+      if (opened.open) return { kind: 'open', order, setting };
+      if (opened.why !== 'codigo') codeMatched = true;
     }
+    // A correct code for a closed order is not a wrong attempt; only a wrong code spends the folio's attempts.
+    if (codeMatched) return { kind: 'closed' };
+    // The code is compared first (constant time); the folio limit only stops wrong attempts.
+    if (failures >= TRACK_FAILURES_PER_HOUR) return { kind: 'limited' };
+  } else if ((await folioFailures(env.DB, folio, now)) >= TRACK_FAILURES_PER_HOUR) {
+    return { kind: 'limited' };
   }
   await recordFolioFailure(env.DB, folio, now);
   return { kind: 'closed' };
@@ -276,21 +298,26 @@ export async function publicTrack(request: Request, env: TrackEnv, url: URL, now
   const { order, setting } = opened;
   const chosen = trackPhotoKey117(order.fields);
   let references: Set<string>;
+  let allowedPhotos: Set<string>;
   try {
-    references = await readReferenceKeys(env.DB, chosen ? [chosen] : []);
+    // Re-check the allowed sources on every public read: shareImage off or a deleted model removes the photo.
+    [references, allowedPhotos] = await Promise.all([
+      readReferenceKeys(env.DB, chosen ? [chosen] : []),
+      readAllowedPhotos(env.DB, order.fields),
+    ]);
   } catch {
     return unavailable();
   }
 
   if (url.pathname === TRACK_PATH) {
     try {
-      return json(200, buildPublicTrack117(order.fields, shiftNames117(setting), references));
+      return json(200, buildPublicTrack117(order.fields, shiftNames117(setting), references, allowedPhotos));
     } catch {
       return notFound();
     }
   }
 
-  const key = trackPhotoKey117(order.fields, references);
+  const key = trackPhotoKey117(order.fields, references, allowedPhotos);
   if (key === null || !IMAGE_KEY.test(key)) return notFound();
   let found: KVNamespaceGetWithMetadataResult<ArrayBuffer, { type?: string }>;
   try {

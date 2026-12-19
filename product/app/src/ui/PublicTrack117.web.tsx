@@ -30,6 +30,26 @@ export function readTrackHash117(hash: string): { code: string; folio: string } 
   return { code: (params.get('acceso') ?? '').slice(0, 40), folio: (params.get('folio') ?? '').slice(0, 40) };
 }
 
+/** Removes `acceso` from the URL fragment after reading it (#560 review M6), keeping any other parameter. */
+export function clearTrackAccessFromUrl117(): void {
+  try {
+    const win = typeof window !== 'undefined' ? window : undefined;
+    const loc = win?.location ?? (typeof location !== 'undefined' ? location : undefined);
+    const hist = win?.history ?? (typeof history !== 'undefined' ? history : undefined);
+    if (!loc || !hist || typeof hist.replaceState !== 'function') return;
+    const hash = typeof loc.hash === 'string' ? loc.hash : '';
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    if (!params.has('acceso')) return;
+    params.delete('acceso');
+    const tail = params.toString();
+    const pathname = typeof loc.pathname === 'string' ? loc.pathname : '';
+    const search = typeof loc.search === 'string' ? loc.search : '';
+    hist.replaceState(null, '', `${pathname}${search}${tail ? `#${tail}` : ''}`);
+  } catch {
+    // Sin historial disponible, la página sigue funcionando.
+  }
+}
+
 /** Solo lo que la respuesta pública puede traer; cualquier otra forma se trata como «no encontrado». */
 export function readPublicTrack117(body: unknown): PublicTrackData117 | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -107,6 +127,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
   const base = props.apiBase ?? '';
 
   useEffect(() => {
+    clearTrackAccessFromUrl117();
     if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') return;
     const added: HTMLMetaElement[] = [];
     for (const [name, content] of [['robots', 'noindex, nofollow'], ['referrer', 'no-referrer']] as const) {

@@ -4,6 +4,8 @@ import { PERSONAL_FIELDS } from '../src/domain/dictionary';
 import { ORDER_STATES, type OrderState } from '../src/domain/order';
 import {
   TRACK_CODE_ALPHABET117,
+  TRACK_DAY_MS117,
+  allowedTrackPhoto117,
   buildPublicTrack117,
   checkStageMove117,
   checkTrackNewSwitch117,
@@ -19,6 +21,7 @@ import {
   shiftNames117,
   trackOpen117,
   trackPhotoKey117,
+  trackPhotoSources117,
   trackStage117,
   trackSteps117,
   trackSwitch117,
@@ -388,6 +391,25 @@ describe('buildPublicTrack117', () => {
     expect(trackPhotoKey117(order({ track117: `{"on":true,"photoKey":"${REFERENCE}"}` }))).toBeNull();
     expect(trackPhotoKey117(order(), new Set([SHARE]))).toBeNull();
     expect(trackPhotoKey117(order({ track117: '{"on":true}' }))).toBeNull();
+  });
+
+  it('re-checks the allowed photo against its sources on every read', () => {
+    const quote = { shareImage: true, sharePhotoKey: SHARE };
+    const model = { photoKey: OTHER };
+    const sources = trackPhotoSources117(quote, model);
+    expect([...sources].sort()).toEqual([SHARE, OTHER].sort());
+    expect(allowedTrackPhoto117(SHARE, sources)).toBe(true);
+    expect(allowedTrackPhoto117(OTHER, sources, new Set([OTHER]))).toBe(false);
+    expect(trackPhotoKey117(order(), new Set(), sources)).toBe(SHARE);
+    expect(trackPhotoKey117(order(), new Set(), new Set([OTHER]))).toBeNull();
+    expect(trackPhotoSources117({ shareImage: false, sharePhotoKey: SHARE }, null).size).toBe(0);
+    expect(trackPhotoSources117(null, null).size).toBe(0);
+  });
+
+  it('caps the free-text description and shares one day constant', () => {
+    const long = buildPublicTrack117(order({ description: 'x'.repeat(300) }), new Map());
+    expect(long.description).toHaveLength(120);
+    expect(TRACK_DAY_MS117).toBe(24 * 60 * 60 * 1000);
   });
 
   it('reads shift names and ignores a broken list', () => {

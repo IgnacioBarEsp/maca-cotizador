@@ -13,9 +13,9 @@ import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentat
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
+import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 
-export const SHORT_TEXT_MAX = 120;
-export const NOTE_MAX = 500;
+export { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 export const JSON_FIELD_MAX_BYTES = 16 * 1024;
 export const RECORD_MAX_BYTES = 32 * 1024;
 export const LIST_MAX_ITEMS = 60;

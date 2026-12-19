@@ -2,14 +2,14 @@
 
 base: main c1291c28
 
-Este change no edita archivos calientes: `sync.ts`, `registry.ts`, `ConnectedQuote117.tsx`, `dictionary.ts`, `protocol/*`, `package.json` ni migraciones. Tampoco `index.ts`, `env.ts` ni `wrangler.app.jsonc`, que #565 (PR #575) también toca. Lo que hace falta en ellos para cerrar las tareas 2.1 a 2.3 está aquí, para que lo aplique quien tenga esos archivos. La lógica ya está escrita y probada en archivos nuevos:
+Este change ya aplicó P1, P2, P3 y P5 en los archivos calientes (`dictionary.ts`, `sync.ts`, migración 0009, `index.ts`, `env.ts` y `wrangler.app.jsonc`). P4.3 sigue pendiente porque depende de #575 y no se hace aquí. Se documenta el cableado aplicado y la lógica nueva:
 
-- `product/shared/src/domain/tracking117.ts`: etapas de v1.17 por modalidad, quién mueve cada etapa, el switch `track117`, el código, el folio, lo que el Worker agrega al escribir, cuándo abre la consulta y la respuesta pública campo por campo. Pruebas en `product/shared/test/tracking117.test.ts`.
+- `product/shared/src/domain/tracking117.ts`: etapas de v1.17 por modalidad, quién mueve cada etapa, el switch `track117`, el código, el folio, lo que el Worker agrega al escribir, cuándo abre la consulta, la regla única de foto permitida y la respuesta pública campo por campo. Pruebas en `product/shared/test/tracking117.test.ts`.
 - `product/server/src/tracking.ts`: las dos rutas públicas (`POST /api/v1/public/track` y `POST /api/v1/public/track/photo`), sus límites y la lectura de D1 y KV, y `prepareTrackWrite` para `sync.ts`. Pruebas en `product/server/test/tracking.test.ts`.
 
-Los números de línea son de main c1291c28 y aproximados. Orden: P1 y P2 juntos (sin P1 el diccionario rechaza los campos nuevos y sin P2 nadie genera el código), luego P3, y P5 en el despliegue. Mientras no se apliquen, nada cambia: ningún dispositivo puede guardar `track117` y la ruta no está montada.
+Los números de línea son de main c1291c28 y aproximados; los parches se conservan como referencia de lo ya aplicado. Orden: P1 y P2 juntos (sin P1 el diccionario rechaza los campos nuevos y sin P2 nadie genera el código), luego P3, y P5 en el despliegue.
 
-Estado (#560, rama `codex/seguimiento-web-v117-560`): P1 y P2 aplicados, con sus pruebas en `product/shared/test/order-dictionary.test.ts` y `product/server/test/tracking-sync.test.ts`. P3, P4 y P5 siguen pendientes.
+Estado (#560, rama `codex/seguimiento-web-v117-560`): P1, P2, P3 y P5 aplicados, con sus pruebas en `product/shared/test/order-dictionary.test.ts`, `product/server/test/tracking.test.ts`, `product/server/test/tracking-sync.test.ts` y `product/server/test/wrangler-app.test.ts`. P4.3 sigue pendiente (depende de #575) y no se hace en este change.
 
 ## P1 · `product/shared/src/domain/dictionary.ts` (tarea 2.1)
 
@@ -86,6 +86,8 @@ El `UPDATE … WHERE revision = ?` que sigue ya guarda `merged`, así que el có
        if (op.initialPayment) {
 ```
 
+Si el pedido es nuevo y la foto no es permitida ni de referencia, `prepareTrackWrite` la quita y deja `track117` sin `photoKey`; el pedido se crea igual (con su anticipo si lo trae). Un `update` con foto no permitida sigue rechazándose. La app nunca manda una foto no permitida porque `bouquetPhoto117`, `trackPhotos117` y `saveOrderTrack117` usan la misma regla compartida.
+
 `validate()` (línea ~847) ya rechaza con `serverOnlyField` un `create` o `update` que traiga `trackCode117` o `trackSince117` una vez aplicado P1.
 
 ### P2.3 · Pruebas (`product/server/test/sync.test.ts` u `orders.test.ts`)
@@ -110,11 +112,13 @@ CREATE TABLE IF NOT EXISTS track_failures (
   failures INTEGER NOT NULL,
   PRIMARY KEY (folio, hour)
 ) WITHOUT ROWID;
+-- Borra las horas viejas sin recorrer la tabla.
+CREATE INDEX IF NOT EXISTS track_failures_hour ON track_failures (hour);
 -- Busca un pedido por folio sin recorrer todos los registros.
 CREATE INDEX IF NOT EXISTS records_order_folio ON records (json_extract(fields, '$.folio')) WHERE entity = 'order';
 ```
 
-No cambia ningún registro. Reversión: `DROP TABLE track_failures; DROP INDEX records_order_folio;`. Prueba: `tracking.test.ts` («looks the folio up through its index» y los límites). Después de aplicarla, quitar el `beforeAll` que crea la tabla en esa prueba. El respaldo (`backup.ts`) no necesita la tabla: son contadores de una hora.
+No cambia ningún registro. Reversión: `DROP INDEX IF EXISTS track_failures_hour; DROP TABLE track_failures; DROP INDEX IF EXISTS records_order_folio; DELETE FROM d1_migrations WHERE name = '0009_track_failures.sql';` (borra la tabla, su índice, el índice del folio y la fila de `d1_migrations`). Prueba: `tracking.test.ts` («looks the folio up through its index», «migration 0009» y los límites). La migración ya está aplicada y la prueba la toma de `migrations/0009_track_failures.sql`; no hay `beforeAll`. El respaldo (`backup.ts`) no necesita la tabla: son contadores de una hora.
 
 ## P4 · Mi página (cuando #575 esté en main)
 
@@ -183,7 +187,8 @@ Va después del límite general por dirección y de `guardIsolatedWorkshop`, as�
 ## Notas para la revisión
 
 - Código: alfabeto Crockford sin las vocales A y E, 30 símbolos, 10 caracteres: unos 49 bits (el design dice «unos 50»). Se genera con `crypto.getRandomValues` y rechazo de bytes de 240 o más, así que cada símbolo es igual de probable. La página acepta O por 0 e I o L por 1.
-- Caducidad: `endedAt` toma la fecha del teléfono o el instante en que el servidor la recibió, la más tardía, como la retención. Sin un instante legible, o sin `retentionRecipientDays`, un pedido entregado o cancelado no abre: más estricto que la retención, que usa la última escritura.
-- Un folio mal escrito (que no puede existir) no llega a D1 ni cuenta contra ningún folio; sí cuenta contra la dirección. Un folio bien escrito sin código cuenta como intento fallido.
+- Caducidad: `endedAt` toma la fecha del teléfono o el instante en que el servidor la recibió, la más tardía, como la retención. Sin un instante legible, o sin `retentionRecipientDays`, un pedido entregado o cancelado no abre: más estricto que la retención, que usa la última escritura. La app y el Worker comparten la constante de día (`TRACK_DAY_MS117` en `product/shared`).
+- Un folio mal escrito (que no puede existir) no llega a D1 ni cuenta contra ningún folio; sí cuenta contra la dirección. Un folio bien escrito sin código no gasta intentos: solo cuenta un código incorrecto. El código se compara primero en tiempo constante y el código correcto abre siempre, aunque el folio tenga 20 fallos; el límite por folio solo frena códigos incorrectos (descartadas.md, 49 bits).
+- `readReferenceKeys` sigue recorriendo las cotizaciones y pedidos para rechazar una llave de referencia en cualquier registro; SQLite no indexa los elementos de `imageKeys`, así que se deja una sola consulta acotada a `entity IN ('quote', 'order')` con prefiltro `instr(fields, 'imageKeys')` y se anota aquí. La descripción pública se recorta al tope de texto del dominio (`SHORT_TEXT_MAX`) y la app la pinta como texto de React (sin `innerHTML`).
 - La foto se pide con `POST /api/v1/public/track/photo` y el mismo cuerpo, no con una URL, para que el código nunca quede en registros. Responde `no-store`.
 - Si D1 o KV fallan, o falta la migración 0009, la ruta responde 503 con `Retry-After: 60` y «Intenta más tarde.». El 429 queda solo para los límites reales: la dirección, el folio y el limitador que falla o falta (falla cerrada, como `RATE_LIMITER`).

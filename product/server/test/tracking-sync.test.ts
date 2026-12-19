@@ -9,7 +9,7 @@ import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env, DeviceContext } from '../src/env';
 import { push } from '../src/sync';
-import { acceptedQuote, deviceOf, newClient, orderFields, serverRecord, type TestClient } from './helpers';
+import { acceptedQuote, deviceOf, newClient, orderFields, paymentFields, serverRecord, type TestClient } from './helpers';
 
 const asOf = Date.parse('2026-11-29T06:00:00Z');
 const id = () => crypto.randomUUID();
@@ -126,5 +126,22 @@ describe('seguimiento en el Worker (#560)', () => {
     const unknown = op(user, 'order', oid, 'update', { track117: JSON.stringify({ on: true, photoKey: 'cd'.repeat(16) }) }, { baseRevision: 1 });
     expect((await send(user, unknown)).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:track117:foto_no_permitida' });
     expect((await stored(oid)).trackCode117).toBeUndefined();
+  });
+
+  it('un pedido nuevo con anticipo y foto no permitida se crea sin foto', async () => {
+    const user = await newClient();
+    const { oid, create } = await ownOrder(user, {
+      state: 'confirmado',
+      track117: JSON.stringify({ on: true, photoKey: 'ef'.repeat(16) }),
+    });
+    const result = await send(user, {
+      ...create,
+      initialPayment: { id: id(), fields: paymentFields(user, oid, 250) },
+    });
+    expect(result.results[0]?.status).toBe('applied');
+    const fields = await stored(oid);
+    expect(fields.track117).toBe('{"on":true}');
+    expect(String(fields.trackCode117)).toMatch(CODE);
+    expect(fields.trackSince117).toBe(new Date(asOf).toISOString());
   });
 });

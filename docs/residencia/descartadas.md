@@ -230,6 +230,8 @@ Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos 
 
 El small de Ajustes del taller dice «Quien tenga el enlace y el folio verá el avance y la foto elegida.» en vez de «Quien tenga el folio…» de v1.17. El folio es consecutivo y D-016 pide un token no adivinable, así que la consulta abre con el código del enlace y el folio; prometer acceso solo con el folio sería falso. El placeholder es «Ej. D3-0142», con el formato real del folio, en vez de «Ej. MA-103». No se muestra la hora de entrega, como en v1.17.
 
+- El límite de 20 intentos fallidos por folio y hora solo frena códigos incorrectos: el código se compara primero en tiempo constante y el código correcto abre siempre, aunque el folio haya agotado intentos. Motivo: los folios son consecutivos y el código tiene 49 bits, así que bloquear también el código correcto permitiría a pocas IP apagar el seguimiento de todos. El límite por IP (10 por minuto) se conserva. Las consultas sin código («Abrir consulta de folio», «Consultar otro folio») no gastan intentos: solo cuenta un código incorrecto.
+
 Pantalla (P-116, F-24):
 
 - El bloque del pedido dice «Quien tenga el enlace y el folio verá el avance y la foto que elijas.», por la misma razón que el small de Ajustes.

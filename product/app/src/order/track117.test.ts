@@ -88,6 +88,9 @@ describe('seguimiento del pedido en el dispositivo (#560)', () => {
   it('enciende, cambia la foto y apaga un pedido; rechaza un pedido que cambió', async () => {
     const deps = await fixture();
     await convertOrder(deps, 'pedido-1', source, defaultDelivery(new Date(now)));
+    await deps.store.applyPullPage([
+      { entity: 'quote', id: 'quote-ficticia', fields: { shareImage: true, sharePhotoKey: PHOTO_A }, revision: 1, lastOpId: null, updatedBy: null, seq: 10, deleted: false },
+    ], {});
     const first = await storedOrder(deps, 'pedido-1');
     await saveOrderTrack117(deps, live, first, { on: true, photoKey: PHOTO_A });
     const second = await storedOrder(deps, 'pedido-1');
@@ -95,15 +98,23 @@ describe('seguimiento del pedido en el dispositivo (#560)', () => {
     await expect(saveOrderTrack117(deps, live, first, { on: false })).rejects.toThrow(TRACK_CHANGED117);
     await saveOrderTrack117(deps, live, second, { on: false, photoKey: PHOTO_A });
     expect((await storedOrder(deps, 'pedido-1')).fields.track117).toBe(`{"on":false,"photoKey":"${PHOTO_A}"}`);
+    // A disallowed photo is never sent by the app.
+    const third = await storedOrder(deps, 'pedido-1');
+    await saveOrderTrack117(deps, live, third, { on: true, photoKey: PHOTO_B });
+    expect((await storedOrder(deps, 'pedido-1')).fields.track117).toBe('{"on":true}');
   });
 
   it('la foto del ramo nunca es una foto de referencia', async () => {
     const deps = await fixture();
     await deps.store.applyPullPage([
       { entity: 'model', id: 'ramo', fields: { photoKey: PHOTO_A }, revision: 1, lastOpId: null, updatedBy: null, seq: 2, deleted: false },
-      { entity: 'quote', id: 'cot', fields: { imageKeys: JSON.stringify([PHOTO_A]), shareImage: true, sharePhotoKey: PHOTO_B }, revision: 1, lastOpId: null, updatedBy: null, seq: 3, deleted: false },
     ], {});
     expect(await bouquetPhoto117(deps, { modelId: 'ramo' })).toBe(PHOTO_A);
+    await deps.store.applyPullPage([
+      { entity: 'model', id: 'ramo', fields: { photoKey: PHOTO_A }, revision: 2, lastOpId: null, updatedBy: null, seq: 3, deleted: false },
+      { entity: 'quote', id: 'cot', fields: { imageKeys: JSON.stringify([PHOTO_A]), shareImage: true, sharePhotoKey: PHOTO_B }, revision: 1, lastOpId: null, updatedBy: null, seq: 4, deleted: false },
+    ], {});
+    expect(await bouquetPhoto117(deps, { modelId: 'ramo' })).toBeNull();
     expect(await bouquetPhoto117(deps, { modelId: 'ramo', quoteId: 'cot' })).toBe(PHOTO_B);
     expect(await bouquetPhoto117(deps, { modelId: 'ramo', imageKeys: JSON.stringify([PHOTO_A]) })).toBeNull();
     expect(await bouquetPhoto117(deps, {})).toBeNull();

@@ -4,6 +4,7 @@
 
 import { can, type AccountRights, type Permission } from './accounts';
 import { orderTransition, ORDER_STATES, DELIVERY_MODES, type DeliveryMode, type OrderState } from './order';
+import { SHORT_TEXT_MAX } from './text-limits';
 import type { Fields } from '../protocol/types';
 
 /** Same brand line as the receipt (`product/app/src/order/receipt.ts`). */
@@ -273,7 +274,7 @@ export function checkTrackWrite117(input: TrackWriteInput117): TrackWrite117 {
 
   if (after?.photoKey !== undefined && after.photoKey !== previous?.photoKey) {
     if (input.referenceKeys.has(after.photoKey)) return { ok: false, refusal: 'foto_referencia' };
-    if (!input.allowedPhotos.has(after.photoKey)) return { ok: false, refusal: 'foto_no_permitida' };
+    if (!allowedTrackPhoto117(after.photoKey, input.allowedPhotos, input.referenceKeys)) return { ok: false, refusal: 'foto_no_permitida' };
   }
   // A kept photo is checked again too: a key that became a reference photo since it was chosen stops being public.
   if (after?.photoKey !== undefined && input.referenceKeys.has(after.photoKey)) return { ok: false, refusal: 'foto_referencia' };
@@ -300,7 +301,8 @@ export interface TrackOrder117 {
   endedAt: string | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** One day in milliseconds; the same constant for the device and the Worker (#560). */
+export const TRACK_DAY_MS117 = 24 * 60 * 60 * 1000;
 
 /**
  * Whether a request with this code opens the order. The code is compared before anything else is looked at, in
@@ -319,7 +321,7 @@ export function trackOpen117(order: TrackOrder117, code: string, recipientDays: 
     if (recipientDays === null) return { open: false, why: 'sin_plazo' };
     const ended = order.endedAt === null ? Number.NaN : Date.parse(order.endedAt);
     if (!Number.isFinite(ended)) return { open: false, why: 'caducado' };
-    if (Date.parse(now) - ended >= recipientDays * DAY_MS) return { open: false, why: 'caducado' };
+    if (Date.parse(now) - ended >= recipientDays * TRACK_DAY_MS117) return { open: false, why: 'caducado' };
   }
   return { open: true };
 }
@@ -360,17 +362,23 @@ export function shiftNames117(setting: Fields | null): Map<string, string> {
  * The public answer, built field by field from an order that `trackOpen117` opened. The photo counts only when it is
  * not a reference photo of this order. Throws on an order that is not valid: the caller answers 404.
  */
-export function buildPublicTrack117(fields: Fields, shifts: ReadonlyMap<string, string>, referenceKeys: ReadonlySet<string> = new Set()): PublicTrack117 {
+export function buildPublicTrack117(
+  fields: Fields,
+  shifts: ReadonlyMap<string, string>,
+  referenceKeys: ReadonlySet<string> = new Set(),
+  allowedPhotos?: ReadonlySet<string>,
+): PublicTrack117 {
   const { state, modality } = fields;
   if (!isOrderState(state) || !isDeliveryMode(modality)) throw new Error('track117: pedido inválido');
   if (typeof fields.folio !== 'string' || typeof fields.description !== 'string' || typeof fields.deliveryDate !== 'string') {
     throw new Error('track117: pedido inválido');
   }
-  const photoKey = trackPhotoKey117(fields, referenceKeys);
+  const photoKey = trackPhotoKey117(fields, referenceKeys, allowedPhotos);
   return {
     brand: TRACK_BRAND117,
     folio: fields.folio,
-    description: fields.description,
+    // Free text limited to the dictionary's text cap, even for old or unvalidated rows.
+    description: fields.description.slice(0, SHORT_TEXT_MAX),
     stage: trackStage117(state, modality),
     steps: trackSteps117(state, modality),
     modality: modality === 'envio' ? 'Envío' : 'Recogen en tienda',
@@ -380,10 +388,47 @@ export function buildPublicTrack117(fields: Fields, shifts: ReadonlyMap<string, 
   };
 }
 
-/** The chosen photo of an open order, or null; never one of its reference photos. */
-export function trackPhotoKey117(fields: Fields, referenceKeys: ReadonlySet<string> = new Set()): string | null {
+/** Every key listed in an `imageKeys` JSON text field. */
+export function trackImageKeys117(fields: Fields | null | undefined): string[] {
+  const raw = fields?.imageKeys;
+  if (typeof raw !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The photo keys tracking may publish from its sources: the quote's `sharePhotoKey` while it shares an image, and the
+ * bouquet photo of the model. References are excluded by `allowedTrackPhoto117`.
+ */
+export function trackPhotoSources117(quote: Fields | null | undefined, model: Fields | null | undefined): Set<string> {
+  const allowed = new Set<string>();
+  if (quote?.shareImage === true && typeof quote.sharePhotoKey === 'string' && PHOTO_KEY.test(quote.sharePhotoKey)) allowed.add(quote.sharePhotoKey);
+  if (typeof model?.photoKey === 'string' && PHOTO_KEY.test(model.photoKey)) allowed.add(model.photoKey);
+  return allowed;
+}
+
+/**
+ * The one rule of an allowed tracking photo (#560): a 32-hex key offered by an allowed source (quote share or model
+ * photo) and never listed as a reference photo of the order, its quote or any other record.
+ */
+export function allowedTrackPhoto117(key: unknown, allowedPhotos: ReadonlySet<string>, referenceKeys: ReadonlySet<string> = new Set()): key is string {
+  return typeof key === 'string' && PHOTO_KEY.test(key) && allowedPhotos.has(key) && !referenceKeys.has(key);
+}
+
+/** The chosen photo of an open order, or null; never one of its reference photos or one no longer allowed. */
+export function trackPhotoKey117(
+  fields: Fields,
+  referenceKeys: ReadonlySet<string> = new Set(),
+  allowedPhotos?: ReadonlySet<string>,
+): string | null {
   const key = readTrack117(fields.track117)?.photoKey;
-  if (key === undefined || referenceKeys.has(key)) return null;
-  const own = typeof fields.imageKeys === 'string' ? fields.imageKeys : '';
-  return own.includes(key) ? null : key;
+  if (key === undefined) return null;
+  const references = new Set(referenceKeys);
+  for (const own of trackImageKeys117(fields)) references.add(own);
+  if (allowedPhotos !== undefined) return allowedTrackPhoto117(key, allowedPhotos, references) ? key : null;
+  return references.has(key) ? null : key;
 }

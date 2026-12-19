@@ -16,6 +16,7 @@ import {
   TRACK_RETRY_AFTER_SECONDS,
   endedAt,
   folioFailures,
+  hourOf,
   prepareTrackWrite,
   publicTrack,
   readTrackOrders,
@@ -94,6 +95,7 @@ async function expectNotFound(response: Response): Promise<void> {
 
 describe('POST /api/v1/public/track', () => {
   it('opens with folio and code, field by field', async () => {
+    await put('quote', 'seg-cot', { shareImage: true, sharePhotoKey: SHARE });
     await put('order', 'seg-1', orderFields());
     const response = await call({ folio: ' d3-0142 ', code: 'b2c3 d4f5 g6' });
     expect(response.status).toBe(200);
@@ -198,11 +200,14 @@ describe('POST /api/v1/public/track', () => {
 });
 
 describe('limits', () => {
-  it('stops a folio after its failed attempts of the hour, without checking the code', async () => {
+  it('only limits wrong codes: the right code still opens after the folio limit', async () => {
     await put('order', 'seg-1', orderFields());
     for (let n = 0; n < TRACK_FAILURES_PER_HOUR; n += 1) await expectNotFound(await call({ folio: 'D3-0142', code: 'B2C3D4F5G7' }, { ip: `203.0.113.${n}` }));
-    const right = await call({ folio: 'D3-0142', code: CODE }, { ip: '198.51.100.1' });
-    expect(right.status).toBe(429);
+    const wrong = await call({ folio: 'D3-0142', code: 'B2C3D4F5G7' }, { ip: '198.51.100.1' });
+    expect(wrong.status).toBe(429);
+    expect(wrong.headers.get('cache-control')).toBe('no-store');
+    const right = await call({ folio: 'D3-0142', code: CODE }, { ip: '198.51.100.2' });
+    expect(right.status).toBe(200);
     expect(right.headers.get('cache-control')).toBe('no-store');
     // An unknown folio is limited the same way, so 429 says nothing about existence.
     for (let n = 0; n < TRACK_FAILURES_PER_HOUR; n += 1) await call({ folio: 'D3-9999', code: CODE });
@@ -211,10 +216,13 @@ describe('limits', () => {
     expect((await call({ folio: 'D3-0142', code: CODE }, { now: '2026-12-18T19:00:00.000Z' })).status).toBe(200);
   });
 
-  it('does not count a successful request, and drops old hours', async () => {
+  it('does not count a successful request, a query without code, and drops old hours', async () => {
     await put('order', 'seg-1', orderFields());
     await recordFolioFailure(env.DB, 'D3-0999', '2026-12-18T16:30:00.000Z');
     await call({ folio: 'D3-0142', code: CODE });
+    expect(await folioFailures(env.DB, 'D3-0142', NOW)).toBe(0);
+    await expectNotFound(await call({ folio: 'D3-0142' }));
+    await expectNotFound(await call({ folio: 'D3-0142', code: '' }));
     expect(await folioFailures(env.DB, 'D3-0142', NOW)).toBe(0);
     await call({ folio: 'D3-0142', code: 'B2C3D4F5G7' });
     expect(await folioFailures(env.DB, 'D3-0142', NOW)).toBe(1);
@@ -236,6 +244,11 @@ describe('limits', () => {
   it('looks the folio up through its index', async () => {
     const plan = await env.DB.prepare("EXPLAIN QUERY PLAN SELECT id FROM records WHERE entity = 'order' AND json_extract(fields, '$.folio') = ?").bind('D3-0142').all<{ detail: string }>();
     expect(plan.results.map((row) => row.detail).join(' ')).toContain('records_order_folio');
+  });
+
+  it('deletes old hours through the hour index', async () => {
+    const plan = await env.DB.prepare('EXPLAIN QUERY PLAN DELETE FROM track_failures WHERE hour < ?').bind(hourOf(NOW)).all<{ detail: string }>();
+    expect(plan.results.map((row) => row.detail).join(' ')).toContain('track_failures_hour');
   });
 });
 
@@ -268,6 +281,7 @@ describe('storage failures', () => {
   });
 
   it('answers 503 when KV fails while serving the photo', async () => {
+    await put('quote', 'seg-cot', { shareImage: true, sharePhotoKey: SHARE });
     await put('order', 'seg-1', orderFields());
     const brokenKv = { getWithMetadata: async () => { throw new Error('KV caído'); } } as unknown as KVNamespace;
     await expectUnavailable(await call({ folio: 'D3-0142', code: CODE }, { env: trackEnv({ KV: brokenKv }), path: TRACK_PHOTO_PATH }));
@@ -282,6 +296,7 @@ describe('storage failures', () => {
 
 describe('POST /api/v1/public/track/photo', () => {
   it('serves only the chosen photo, with the same folio and code', async () => {
+    await put('quote', 'seg-cot', { shareImage: true, sharePhotoKey: SHARE });
     await put('order', 'seg-1', orderFields());
     await env.KV.put(`img:${SHARE}`, new Uint8Array([1, 2, 3]), { metadata: { type: 'image/png' } });
     const response = await call({ folio: 'D3-0142', code: CODE }, { path: TRACK_PHOTO_PATH });
@@ -290,6 +305,25 @@ describe('POST /api/v1/public/track/photo', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2, 3]);
     await expectNotFound(await call({ folio: 'D3-0142', code: 'B2C3D4F5G7' }, { path: TRACK_PHOTO_PATH }));
+    await env.KV.delete(`img:${SHARE}`);
+  });
+
+  it('re-checks shareImage and the model on every public read', async () => {
+    await put('quote', 'seg-cot', { shareImage: true, sharePhotoKey: SHARE });
+    await put('order', 'seg-1', orderFields());
+    await env.KV.put(`img:${SHARE}`, new Uint8Array([1]), { metadata: { type: 'image/png' } });
+    expect((await (await call({ folio: 'D3-0142', code: CODE })).json<{ photo: boolean }>()).photo).toBe(true);
+    // Turning shareImage off removes the photo from both reads.
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'quote' AND id = 'seg-cot'").bind(JSON.stringify({ shareImage: false, sharePhotoKey: SHARE })).run();
+    expect((await (await call({ folio: 'D3-0142', code: CODE })).json<{ photo: boolean }>()).photo).toBe(false);
+    await expectNotFound(await call({ folio: 'D3-0142', code: CODE }, { path: TRACK_PHOTO_PATH }));
+    // A deleted model removes its bouquet photo too.
+    await put('model', 'seg-modelo', { photoKey: MODEL_PHOTO });
+    await put('order', 'seg-2', orderFields({ folio: 'D3-0151', modelId: 'seg-modelo', track117: encodeTrack117({ on: true, photoKey: MODEL_PHOTO }) }));
+    expect((await (await call({ folio: 'D3-0151', code: CODE })).json<{ photo: boolean }>()).photo).toBe(true);
+    await env.DB.prepare("UPDATE records SET deleted_at = ? WHERE entity = 'model' AND id = 'seg-modelo'").bind(NOW).run();
+    expect((await (await call({ folio: 'D3-0151', code: CODE })).json<{ photo: boolean }>()).photo).toBe(false);
+    await expectNotFound(await call({ folio: 'D3-0151', code: CODE }, { path: TRACK_PHOTO_PATH }));
     await env.KV.delete(`img:${SHARE}`);
   });
 
@@ -357,38 +391,55 @@ describe('prepareTrackWrite', () => {
     expect(await write(orderFields(), { track117: '{"on":false}' }, { role: 'colaboradora', permissions: ['catalogo'] }))
       .toEqual({ ok: false, refusal: 'sin_permiso' });
   });
+
+  it('creates a new order without a disallowed photo instead of rejecting it', async () => {
+    const fields = orderFields({ imageKeys: null, track117: encodeTrack117({ on: true, photoKey: SHARE }) });
+    delete fields.trackCode117;
+    delete fields.trackSince117;
+    const result = await write(null, fields);
+    expect(result).toMatchObject({ ok: true, extra: { track117: '{"on":true}' } });
+    expect(result.ok && result.extra.trackCode117).toBeTruthy();
+  });
 });
 
 describe('migration 0009', () => {
-  const ROLLBACK_0009 = ['DROP TABLE track_failures', 'DROP INDEX records_order_folio'];
+  const ROLLBACK_0009 = [
+    'DROP INDEX IF EXISTS track_failures_hour',
+    'DROP TABLE track_failures',
+    'DROP INDEX IF EXISTS records_order_folio',
+    "DELETE FROM d1_migrations WHERE name = '0009_track_failures.sql'",
+  ];
 
-  it('applies forward with the failure counter and the folio index', async () => {
+  it('applies forward with the failure counter and its indexes', async () => {
     const applied = await env.DB.prepare("SELECT name FROM d1_migrations WHERE name = '0009_track_failures.sql'").first<{ name: string }>();
     expect(applied?.name).toBe('0009_track_failures.sql');
     const objects = await env.DB.prepare(
-      "SELECT type, name FROM sqlite_master WHERE name IN ('track_failures', 'records_order_folio') ORDER BY name",
+      "SELECT type, name FROM sqlite_master WHERE name IN ('track_failures', 'track_failures_hour', 'records_order_folio') ORDER BY name",
     ).all<{ type: string; name: string }>();
     expect(objects.results).toEqual([
       { type: 'index', name: 'records_order_folio' },
       { type: 'table', name: 'track_failures' },
+      { type: 'index', name: 'track_failures_hour' },
     ]);
   });
 
-  it('rolls back without touching records and can be applied forward again', async () => {
+  it('rolls back table, indexes and migration row without touching records, and can be applied forward again', async () => {
     await put('order', 'seg-1', orderFields());
     try {
       await env.DB.batch(ROLLBACK_0009.map((statement) => env.DB.prepare(statement)));
       const left = await env.DB.prepare(
-        "SELECT name FROM sqlite_master WHERE name IN ('track_failures', 'records_order_folio')",
+        "SELECT name FROM sqlite_master WHERE name IN ('track_failures', 'track_failures_hour', 'records_order_folio')",
       ).all<{ name: string }>();
       expect(left.results).toEqual([]);
+      expect(await env.DB.prepare("SELECT name FROM d1_migrations WHERE name = '0009_track_failures.sql'").first()).toBeNull();
       expect((await env.DB.prepare("SELECT id FROM records WHERE id = 'seg-1'").first<{ id: string }>())?.id).toBe('seg-1');
     } finally {
       await apply0009();
+      await env.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0009_track_failures.sql')").run();
     }
     expect(await folioFailures(env.DB, 'D3-0142', NOW)).toBe(0);
-    expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name IN ('track_failures', 'records_order_folio')").all<{ name: string }>()).results)
-      .toHaveLength(2);
+    expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name IN ('track_failures', 'track_failures_hour', 'records_order_folio')").all<{ name: string }>()).results)
+      .toHaveLength(3);
   });
 });
 

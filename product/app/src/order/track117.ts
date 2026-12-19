@@ -5,7 +5,16 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { DeliveryMode, OrderState } from '../../../shared/src/domain/order';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
-import { encodeTrack117, findOrderByFolio117, readTrack117, type Track117 } from '../../../shared/src/domain/tracking117';
+import {
+  TRACK_DAY_MS117,
+  allowedTrackPhoto117,
+  encodeTrack117,
+  findOrderByFolio117,
+  readTrack117,
+  trackImageKeys117,
+  trackPhotoSources117,
+  type Track117,
+} from '../../../shared/src/domain/tracking117';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
@@ -19,8 +28,6 @@ export const TRACK_CHANGED117 = 'El pedido cambió. Revisa el último estado y v
 const SETTING_MISSING = 'No se pudieron cargar los ajustes del taller.';
 const SETTING_CHANGED = 'Los ajustes cambiaron en otro teléfono. Vuelve a intentarlo.';
 const SESSION_CHANGED = 'La sesión cambió. Vuelve a abrir Ajustes del taller.';
-const PHOTO_KEY = /^[0-9a-f]{32}$/;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Ajustes del taller: «Activar en pedidos nuevos»
@@ -86,7 +93,7 @@ export function trackExpired117(fields: Fields, recipientDays: number | null, no
   if (recipientDays === null) return true;
   const at = typeof ended === 'string' ? Date.parse(ended) : Number.NaN;
   if (!Number.isFinite(at)) return true;
-  return now.getTime() - at >= recipientDays * DAY_MS;
+  return now.getTime() - at >= recipientDays * TRACK_DAY_MS117;
 }
 
 export function orderTrack117(fields: Fields, recipientDays: number | null, now: Date): OrderTrack117 {
@@ -103,7 +110,11 @@ export function orderTrack117(fields: Fields, recipientDays: number | null, now:
 /** Enciende o apaga el seguimiento de un pedido, o cambia su foto. Pide «Gestionar pedidos y pagos». */
 export async function saveOrderTrack117(deps: CatalogDeps, live: () => boolean, order: OrderRecord, next: Track117): Promise<true> {
   if (!live()) throw new Error(SESSION_CHANGED);
-  const value = encodeTrack117(next);
+  // The app never sends a photo that the server would refuse (#560 review M3).
+  const safe: Track117 = next.photoKey !== undefined && (await trackPhotos117(deps, order.fields)).allowed.has(next.photoKey)
+    ? next
+    : { on: next.on };
+  const value = encodeTrack117(safe);
   const seen = order.fields.track117 ?? null;
   await deps.engine.update('order', order.id, { track117: value }, (existing) => {
     if (!live()) throw new Error(SESSION_CHANGED);
@@ -114,37 +125,48 @@ export async function saveOrderTrack117(deps: CatalogDeps, live: () => boolean, 
   return true;
 }
 
+export type TrackPhotos117 = {
+  /** La foto preferida del ramo (modelo y luego tarjeta compartida), o null. */
+  bouquet: string | null;
+  /** Todas las llaves permitidas ahora mismo para el seguimiento de este pedido. */
+  allowed: ReadonlySet<string>;
+};
+
 /**
- * La foto del ramo que el seguimiento puede mostrar: la del ramo del catálogo o, si no hay, la de la tarjeta que se
- * compartió. Nunca una foto de referencia del pedido o de su cotización (D-022); el Worker lo vuelve a comprobar.
+ * Estado de las fotos permitidas del seguimiento con la regla compartida: la del ramo del catálogo o la de la
+ * tarjeta compartida, nunca una foto de referencia del pedido, de su cotización o de otro registro (D-022).
  */
-export async function bouquetPhoto117(deps: Pick<CatalogDeps, 'store'>, fields: Fields): Promise<string | null> {
-  const references = new Set<string>([...imageKeys(fields.imageKeys)]);
+export async function trackPhotos117(deps: Pick<CatalogDeps, 'store'>, fields: Fields): Promise<TrackPhotos117> {
+  const references = new Set<string>(trackImageKeys117(fields));
   const quoteId = typeof fields.quoteId === 'string' ? fields.quoteId : null;
   const modelId = typeof fields.modelId === 'string' ? fields.modelId : null;
-  const [quote, model] = await Promise.all([
+  const records = typeof deps.store.listRecords === 'function' ? deps.store.listRecords() : Promise.resolve([]);
+  const [quote, model, all] = await Promise.all([
     quoteId ? deps.store.getRecord('quote', quoteId) : Promise.resolve(null),
     modelId ? deps.store.getRecord('model', modelId) : Promise.resolve(null),
+    records,
   ]);
-  if (quote && !quote.deleted) for (const key of imageKeys(quote.fields.imageKeys)) references.add(key);
-  const candidates = [
-    model && !model.deleted ? model.fields.photoKey : null,
-    quote && !quote.deleted && quote.fields.shareImage === true ? quote.fields.sharePhotoKey : null,
-  ];
-  for (const key of candidates) {
-    if (typeof key === 'string' && PHOTO_KEY.test(key) && !references.has(key)) return key;
+  const quoteFields = quote && !quote.deleted ? quote.fields : null;
+  const modelFields = model && !model.deleted ? model.fields : null;
+  if (quoteFields) for (const key of trackImageKeys117(quoteFields)) references.add(key);
+  for (const record of all) {
+    if (record.entity !== 'quote' && record.entity !== 'order') continue;
+    for (const key of trackImageKeys117(record.fields)) references.add(key);
   }
-  return null;
+  const sources = trackPhotoSources117(quoteFields, modelFields);
+  const allowed = new Set<string>();
+  for (const key of sources) if (allowedTrackPhoto117(key, sources, references)) allowed.add(key);
+  const candidates = [
+    modelFields?.photoKey,
+    quoteFields?.shareImage === true ? quoteFields.sharePhotoKey : null,
+  ];
+  const bouquet = candidates.find((key): key is string => allowedTrackPhoto117(key, allowed, references)) ?? null;
+  return { bouquet, allowed };
 }
 
-function imageKeys(raw: unknown): string[] {
-  if (typeof raw !== 'string') return [];
-  try {
-    const list: unknown = JSON.parse(raw);
-    return Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
-  } catch {
-    return [];
-  }
+/** La foto del ramo que el seguimiento puede mostrar, con la misma regla que el Worker. */
+export async function bouquetPhoto117(deps: Pick<CatalogDeps, 'store'>, fields: Fields): Promise<string | null> {
+  return (await trackPhotos117(deps, fields)).bouquet;
 }
 
 /** El valor de `track117` de un pedido nuevo con «Activar en pedidos nuevos» encendido, con la foto del ramo si hay. */

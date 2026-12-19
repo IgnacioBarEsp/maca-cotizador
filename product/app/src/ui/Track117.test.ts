@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PublicTrack117 as PublicTrackData117 } from '../../../shared/src/domain/tracking117';
+import type { Fields } from '../../../shared/src/protocol/types';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { OrderRecord } from '../order/repository';
 import { NO_CATALOGO_PERMISSION117, type TrackSetting117 } from '../order/track117';
@@ -16,6 +17,7 @@ import {
   TRACK_TOO_MANY117,
   TrackCard117,
   type PublicTrackProps117,
+  clearTrackAccessFromUrl117,
   readPublicTrack117,
   readTrackHash117,
   trackDate117,
@@ -289,14 +291,21 @@ describe('Ajustes del taller › Seguimiento de pedidos (v1.17)', () => {
   });
 });
 
-function ordersProps(fields: Record<string, unknown>, mutate = vi.fn(async () => true)): { props: OrdersProps117; item: AgendaItem117; mutate: typeof mutate } {
+function ordersProps(
+  fields: Record<string, unknown>,
+  mutate = vi.fn(async () => true),
+  options: { modelDeleted?: boolean; quote?: Fields | null } = {},
+): { props: OrdersProps117; item: AgendaItem117; mutate: typeof mutate } {
   const record = order('D3-0150', fields);
   const store = {
     getRecord: vi.fn(async (entity: string) => (entity === 'setting'
       ? { entity: 'setting', id: 'workshop', fields: { retentionRecipientDays: 30, shifts: '[]' }, revision: 1, deleted: false }
       : entity === 'model'
-        ? { entity: 'model', id: 'm', fields: { photoKey: PHOTO }, revision: 1, deleted: false }
-        : null)),
+        ? { entity: 'model', id: 'm', fields: { photoKey: PHOTO }, revision: 1, deleted: options.modelDeleted === true }
+        : entity === 'quote' && options.quote
+          ? { entity: 'quote', id: 'q', fields: options.quote, revision: 1, deleted: false }
+          : null)),
+    listRecords: vi.fn(async () => []),
   };
   const props = {
     port: { deps: { store } },
@@ -371,6 +380,29 @@ describe('el pedido › Seguimiento (v1.17)', () => {
     await mount(createElement(TrackOrder117, { props, item, refresh: () => undefined }));
     expect(byTestId('track-order-block')).toBeNull();
   });
+
+  it('revisa la foto permitida en cada render: un ramo borrado ya no se publica', async () => {
+    const { props, item } = ordersProps(
+      { track117: JSON.stringify({ on: true, photoKey: PHOTO }), trackCode117: CODE },
+      vi.fn(async () => true),
+      { modelDeleted: true },
+    );
+    await mount(createElement(TrackOrder117, { props, item, refresh: () => undefined, initialOpen: true }));
+    expect(container.textContent).toContain('Este ramo no tiene foto.');
+    expect(container.textContent).not.toContain('Foto que verá tu cliente');
+  });
+
+  it('conserva la foto compartida si sigue permitida aunque no sea la preferida', async () => {
+    const { props, item } = ordersProps(
+      { track117: JSON.stringify({ on: true, photoKey: 'd'.repeat(32) }), trackCode117: CODE, quoteId: 'q' },
+      vi.fn(async () => true),
+      { quote: { shareImage: true, sharePhotoKey: 'd'.repeat(32), imageKeys: JSON.stringify([]) } },
+    );
+    await mount(createElement(TrackOrder117, { props, item, refresh: () => undefined, initialOpen: true }));
+    expect(container.textContent).toContain('Foto que verá tu cliente');
+    const select = byTestId('track-order-photo');
+    expect(reactProps(select!)?.value).toBe('Foto del ramo');
+  });
 });
 
 function response(status: number, body: unknown = null): Response {
@@ -435,5 +467,26 @@ describe('¿Cómo va tu ramo? (página pública)', () => {
     expect(trackDate117('2026-12-20')).toBe('domingo 20 de diciembre de 2026');
     const source = readFileSync(join(__dirname, 'PublicTrack117.web.tsx'), 'utf8');
     expect(source).not.toMatch(/recipientName|recipientPhone|address|totalCents|localStorage/);
+  });
+
+  it('pinta la descripción como texto, sin HTML', () => {
+    const html = renderToStaticMarkup(createElement(TrackCard117, { data: { ...sample, description: '<img src=x onerror=alert(1)>' }, photoUrl: null }));
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('quita #acceso de la URL después de leerlo', () => {
+    const replaceState = vi.fn();
+    const prevWindow = globals.window;
+    globals.window = {
+      location: { pathname: '/seguimiento', search: '', hash: `#acceso=${CODE}&folio=D3-0150` },
+      history: { replaceState },
+    };
+    try {
+      clearTrackAccessFromUrl117();
+      expect(replaceState).toHaveBeenCalledWith(null, '', '/seguimiento#folio=D3-0150');
+    } finally {
+      globals.window = prevWindow;
+    }
   });
 });
