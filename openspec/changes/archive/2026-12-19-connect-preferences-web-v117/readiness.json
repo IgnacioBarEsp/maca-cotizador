@@ -11,105 +11,105 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Índice de residencia, F-21, P-113 y evidencia E-548.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Índice de residencia, F-21, P-113 y evidencia E-548.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Enlaces de evidencia, galería y recorridos verificados.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Enlaces de evidencia, galería y recorridos verificados.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · E-548 a un salto del README de residencia.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · E-548 a un salto del README de residencia.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Textos neutros en evidencia y especificación.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Textos neutros en evidencia y especificación.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "constructor-tests",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Gate local de archivo del constructor.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Gate local de archivo del constructor.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "sync-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · project-os sync sin deriva tras el archivo.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · project-os sync sin deriva tras el archivo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "capability-matrix-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Matriz de capacidades sin cambios.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Matriz de capacidades sin cambios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "doctor-json-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Doctor del constructor en el gate local.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Doctor del constructor en el gate local.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "opsx-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · project-os opsx-check en el gate local.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · project-os opsx-check en el gate local.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "second-run-idempotence",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Segunda corrida del sync sin cambios.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Segunda corrida del sync sin cambios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Recorrido web MACA_PREFS_TEST en Edge y WebKit: Noche, texto grande, reducir movimiento, PIN a los 15 minutos, recarga y desbloqueo.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Recorrido web MACA_PREFS_TEST en Edge y WebKit: Noche, texto grande, reducir movimiento, PIN a los 15 minutos, recarga y desbloqueo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Contraste de Noche ≥ 4,5:1 medido, foco visible con Tab, foco devuelto tras desbloquear y Escape o Atrás sin cerrar el bloqueo.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Contraste de Noche ≥ 4,5:1 medido, foco visible con Tab, foco devuelto tras desbloquear y Escape o Atrás sin cerrar el bloqueo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Capturas de Preferencias, Noche, texto grande y bloqueo contra P-113.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Capturas de Preferencias, Noche, texto grande y bloqueo contra P-113.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
       "status": "passed",
-      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y texto al 200 %.",
+      "evidence": "openspec/changes/archive/2026-12-19-connect-preferences-web-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y texto al 200 %.",
       "justification": null,
       "profileCondition": null
     }
