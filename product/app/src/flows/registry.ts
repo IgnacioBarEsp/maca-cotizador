@@ -517,7 +517,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Descartar cambios', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre un diálogo que pide confirmar; «Volver» lo cierra sin descartar y nada se guarda', issue: 549 },
     { label: 'Quitar turno', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la fila del formulario y el aviso ofrece «Deshacer»; un turno con pedidos se apaga al guardar', issue: 549 },
     { label: 'Quitar zona', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la fila del formulario y el aviso ofrece «Deshacer», que la devuelve con su costo sugerido', issue: 549 },
-    { label: 'Quitar … sin nombre', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» sin fila escrita; el aviso ofrece «Deshacer»', issue: 549 },
+    { label: 'Quitar … sin nombre …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» sin fila escrita, con su número; el aviso ofrece «Deshacer»', issue: 549 },
     { label: 'Quitar … …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» con el nombre de la fila; el aviso ofrece «Deshacer»', issue: 549 },
     { label: 'Liquidar antes de entregar', file: 'src/ui/Rules117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El interruptor se vuelve a apagar; cambiarlo no cobra ni mueve dinero', issue: 549 },
   ],

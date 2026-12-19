@@ -15,7 +15,7 @@ import {
   percentLabel117,
   priceExample117,
   rebaseRulesDraft117,
-  rememberFactorConflictMeta117,
+  refreshFactorConflictRefs117,
   removeTurnRow117,
   removeZoneRow117,
   resolveRulesFieldConflict117,
@@ -182,9 +182,9 @@ function conflictSignature117(conflict: Rules117FieldConflict117): string {
   return `${conflict.field}\u0000${conflict.theirs}\u0000${conflict.mine}`;
 }
 
-function rowRemoveLabel117(kind: 'turno' | 'zona', label: string): string {
+function rowRemoveLabel117(kind: 'turno' | 'zona', label: string, index: number): string {
   const clean = label.trim();
-  return clean === '' ? `Quitar ${kind} sin nombre` : `Quitar ${kind} ${clean}`;
+  return clean === '' ? `Quitar ${kind} sin nombre ${index}` : `Quitar ${kind} ${clean}`;
 }
 
 function ownValueText117(field: Rules117ConflictField, mine: string, off = false): string {
@@ -486,7 +486,6 @@ export function Rules117(props: Rules117Props) {
   const focusSeq = useRef(0);
   const fieldRefs = useRef(new Map<string, HTMLInputElement>());
   const questionRefs = useRef(new Map<number, HTMLDivElement>());
-  const errorNoticeRef = useRef<HTMLDivElement>(null);
   const pageHeadingRef = useRef<HTMLHeadingElement>(null);
   const questionsRef = useRef<Rules117Question117[]>([]);
   const buyHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -523,13 +522,19 @@ export function Rules117(props: Rules117Props) {
       for (const conflict of previous) {
         const mine = rulesFieldConflictSignature117(rebased.form, conflict.field);
         const theirs = rulesFieldConflictSignature117(fresh, conflict.field);
-        if (mine !== theirs) {
-          next.set(conflict.field, {
-            field: conflict.field,
-            mine: rulesFieldConflictValue117(rebased.form, conflict.field),
-            theirs: rulesFieldConflictValue117(fresh, conflict.field),
-          });
+        if (mine === theirs) continue;
+        let factorRefs = conflict.factorRefs;
+        if (conflict.field === 'factors' && factorRefs && factorRefs.length > 0) {
+          const refreshed = refreshFactorConflictRefs117(factorRefs, fresh);
+          if (!refreshed) continue;
+          factorRefs = refreshed;
         }
+        next.set(conflict.field, {
+          field: conflict.field,
+          mine: rulesFieldConflictValue117(rebased.form, conflict.field),
+          theirs: rulesFieldConflictValue117(fresh, conflict.field),
+          ...(factorRefs && factorRefs.length > 0 ? { factorRefs } : {}),
+        });
       }
       for (const conflict of rebased.conflicts) next.set(conflict.field, conflict);
       return [...next.values()];
@@ -581,10 +586,10 @@ export function Rules117(props: Rules117Props) {
     } else if (focusRequest.kind === 'heading') {
       sectionHeadingNode117(focusRequest.section)?.focus?.();
     } else if (focusRequest.kind === 'field') {
-      const node = fieldRefs.current.get(focusRequest.key) ?? errorNoticeRef.current;
+      const node = fieldRefs.current.get(focusRequest.key) ?? pageHeadingRef.current;
       node?.focus?.();
     } else if (focusRequest.kind === 'error') {
-      errorNoticeRef.current?.focus?.();
+      pageHeadingRef.current?.focus?.();
     } else if (focusRequest.kind === 'question') {
       questionRefs.current.get(focusRequest.id)?.focus?.();
     } else {
@@ -749,21 +754,16 @@ export function Rules117(props: Rules117Props) {
 
   function updateFactor(index: number, patch: Partial<Rules117FactorRow>) {
     if (readOnly) return;
-    setForm((previous) => {
-      const factors = previous.factors.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row));
-      rememberFactorConflictMeta117(previous, { factors });
-      return { ...previous, factors };
-    });
+    setForm((previous) => ({
+      ...previous,
+      factors: previous.factors.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
+    }));
     clearProblems();
   }
 
   function trySample() {
     if (readOnly) return;
-    setForm((previous) => {
-      const next = applySampleFactors117(previous);
-      rememberFactorConflictMeta117(previous, next);
-      return next;
-    });
+    setForm((previous) => applySampleFactors117(previous));
     clearProblems();
   }
 
@@ -788,7 +788,15 @@ export function Rules117(props: Rules117Props) {
   function answerField(field: Rules117ConflictField, answer: 'theirs' | 'mine') {
     if (locked) return;
     if (answer === 'theirs') {
-      setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current));
+      const conflict = fieldConflicts.find((entry) => entry.field === field);
+      if (field === 'factors' && conflict?.factorRefs && conflict.factorRefs.length > 0) {
+        const refs = refreshFactorConflictRefs117(conflict.factorRefs, baselineRef.current);
+        if (refs) setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current, refs));
+      } else {
+        setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current, conflict?.factorRefs));
+      }
+    } else if (field === 'factors') {
+      setForm((previous) => resolveRulesFieldConflict117(previous, field, 'mine', baselineRef.current));
     }
     const remaining = fieldConflicts.filter((conflict) => conflict.field !== field);
     setFieldConflicts(remaining);
@@ -1037,8 +1045,8 @@ export function Rules117(props: Rules117Props) {
         ? 'Responde las preguntas antes de guardar.'
         : '';
   const undoAnnouncement = [
-    removedTurn ? `${undoRowText117('turns', removedTurn.row.label)} Deshacer` : '',
-    removedZone ? `${undoRowText117('zones', removedZone.row.label)} Deshacer` : '',
+    removedTurn ? `${undoRowText117('turns', removedTurn.row.label)} Puedes deshacerlo con el botón Deshacer.` : '',
+    removedZone ? `${undoRowText117('zones', removedZone.row.label)} Puedes deshacerlo con el botón Deshacer.` : '',
   ].filter(Boolean).join(' ');
   const conflictAlertText = hasFieldConflicts
     ? `Hay ${fieldConflicts.length} ${fieldConflicts.length === 1 ? 'cambio' : 'cambios'} por elegir antes de guardar.`
@@ -1252,7 +1260,7 @@ export function Rules117(props: Rules117Props) {
                     <button
                       type="button"
                       className="btn light"
-                      aria-label={rowRemoveLabel117('turno', row.label)}
+                      aria-label={rowRemoveLabel117('turno', row.label, index + 1)}
                       data-testid={`rules-turn-remove${index}`}
                       disabled={locked}
                       onClick={() => removeTurn(row.id)}
@@ -1312,7 +1320,7 @@ export function Rules117(props: Rules117Props) {
                     <button
                       type="button"
                       className="btn light"
-                      aria-label={rowRemoveLabel117('zona', row.label)}
+                      aria-label={rowRemoveLabel117('zona', row.label, index + 1)}
                       data-testid={`rules-zone-remove${index}`}
                       disabled={locked}
                       onClick={() => removeZone(row.id)}
@@ -1460,7 +1468,7 @@ export function Rules117(props: Rules117Props) {
           </label>
           {fieldConflict('retain')}
           <small>Cada día se borran los datos de entrega de los pedidos que hayan cumplido ese plazo. No se pueden recuperar.</small>
-          <div className="error" data-testid="rules-error" tabIndex={-1} ref={errorNoticeRef}>{errorText}</div>
+          <div className="error" data-testid="rules-error" tabIndex={-1}>{errorText}</div>
         </section>
 
         {questions.filter((question) => !question.row).map(renderQuestion)}

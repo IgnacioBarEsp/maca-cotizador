@@ -14,6 +14,7 @@ import {
   readRules117,
   rebaseRulesDraft117,
   rebaseRulesFactorFields117,
+  refreshFactorConflictRefs117,
   removeZoneRow117,
   resolveRulesFieldConflict117,
   restoreZoneRow117,
@@ -484,8 +485,41 @@ describe('rules117 · conflicto al releer sin perder el borrador', () => {
     const fresh = formFromRules117(freshValues);
     const rebased = rebaseRulesDraft117(previous, draft, fresh);
     expect(rebased.form.factors.map((row) => row.multiplier)).toEqual(['3', '2', '1.75']);
-    const resolved = resolveRulesFieldConflict117(rebased.form, 'factors', 'theirs', fresh);
+    const factorRefs = rebased.conflicts.find((conflict) => conflict.field === 'factors')?.factorRefs;
+    const resolved = resolveRulesFieldConflict117(rebased.form, 'factors', 'theirs', fresh, factorRefs);
     expect(resolved.factors.map((row) => row.multiplier)).toEqual(['2.8', '2', '1.75']);
+  });
+
+  it('Conservar la otra en precios aplica la fila ajena aunque la pregunta sobreviva a otro rebase', () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const previousValues = baseValues({ factors: JSON.stringify(prices), pricingMode: 'independent' });
+    const previous = formFromRules117(previousValues);
+    const draft = {
+      ...previous,
+      factors: previous.factors.map((row) => row.id === 'p' ? { ...row, multiplier: '3' } : row),
+    };
+    const fresh1Values = baseValues({
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row))),
+      pricingMode: 'independent',
+    });
+    const fresh1 = formFromRules117(fresh1Values);
+    const first = rebaseRulesDraft117(previous, draft, fresh1);
+    expect(first.conflicts).toHaveLength(1);
+
+    const fresh2 = formFromRules117(baseValues({
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row))),
+      pricingMode: 'independent',
+      shiftChangeCutoff: '22:00',
+    }));
+    const second = rebaseRulesDraft117(fresh1, first.form, fresh2);
+    const refs = refreshFactorConflictRefs117(first.conflicts[0]!.factorRefs!, fresh2);
+    expect(refs).not.toBeNull();
+    const resolved = resolveRulesFieldConflict117(second.form, 'factors', 'theirs', fresh2, refs ?? undefined);
+    expect(resolved.factors.map((row) => row.multiplier)).toEqual(['2.8', '1.8', '1.75']);
   });
 
   it('conserva un turno renombrado y adopta una zona nueva del otro teléfono', () => {

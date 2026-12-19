@@ -199,6 +199,35 @@ describe('Rules117 montada', () => {
     expect(liveRegions(container)).toHaveLength(1);
   });
 
+  it('Conservar la otra en precios aplica la fila ajena aunque la pregunta sobreviva a otro rebase', async () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const initial = readRules117({ ...SEED_SETTINGS, factors: JSON.stringify(prices), pricingMode: 'independent' }, 1);
+    const freshFactors = JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row)));
+    const fresh1 = readRules117({ ...SEED_SETTINGS, factors: freshFactors, pricingMode: 'independent' }, 2);
+    const fresh2 = readRules117({
+      ...SEED_SETTINGS,
+      factors: freshFactors,
+      pricingMode: 'independent',
+      shiftChangeCutoff: '22:00',
+    }, 3);
+    const container = await mount(createElement(Rules117, {
+      valores: initial,
+      onSave: vi.fn(() => undefined),
+    }));
+    await act(async () => { propsOf(byTestId(container, 'rules-f0')!)!.onChange({ target: { value: '3' } }); });
+    await rerender(createElement(Rules117, { valores: fresh1, onSave: vi.fn(() => undefined) }));
+    expect(byTestId(container, 'rules-conflict-factors')).toBeTruthy();
+    await rerender(createElement(Rules117, { valores: fresh2, onSave: vi.fn(() => undefined) }));
+    expect(byTestId(container, 'rules-conflict-factors')).toBeTruthy();
+    await click(container, 'rules-theirs-factors');
+    expect(propsOf(byTestId(container, 'rules-f0'))?.value).toBe('2.8');
+    expect(propsOf(byTestId(container, 'rules-f1'))?.value).toBe('1.8');
+  });
+
   it('enfoca el primer conflicto cada vez que llega un conflicto nuevo aunque ya hubiera otro', async () => {
     const initial = readRules117(SEED_SETTINGS, 1);
     const fresh2 = readRules117({ ...SEED_SETTINGS, depositPercent: 70 }, 2);
@@ -397,7 +426,7 @@ describe('Rules117 montada', () => {
       await Promise.resolve();
     });
     expect(textOf(byTestId(container, 'rules-status'))).toBe('Sin conexión.');
-    expect(focused).toBe(byTestId(container, 'rules-error'));
+    expect(focused).toBe(byTestId(container, 'rules-title'));
     expect(focused).not.toBe(fakeDoc.body);
   });
 
@@ -478,9 +507,9 @@ describe('Rules117 montada', () => {
     expect(propsOf(byTestId(container, 'rules-answer-theirs-9'))?.['aria-label']).toBe('Entendido: lista de zonas llena');
 
     await act(async () => { propsOf(byTestId(container, 'rules-turn0')!)!.onChange({ target: { value: '' } }); });
-    expect(propsOf(byTestId(container, 'rules-turn-remove0'))?.['aria-label']).toBe('Quitar turno sin nombre');
+    expect(propsOf(byTestId(container, 'rules-turn-remove0'))?.['aria-label']).toBe('Quitar turno sin nombre 1');
     await click(container, 'rules-turn-remove0');
-    expect(textOf(byTestId(container, 'rules-status'))).toContain('Se quitó el turno «». Deshacer');
+    expect(textOf(byTestId(container, 'rules-status'))).toContain('Se quitó el turno «». Puedes deshacerlo con el botón Deshacer.');
     expect(liveRegions(container)).toHaveLength(1);
   });
 });

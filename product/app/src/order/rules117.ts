@@ -68,6 +68,8 @@ export interface Rules117Form {
   autoNames: boolean;
   factors: Rules117FactorRow[];
   retain: string;
+  /** Metadatos serializables de una pregunta de precios abierta, para conservarla tras otro rebase. */
+  factorRefs?: Rules117FactorConflictRef117[];
 }
 
 export interface Rules117RetentionChange117 {
@@ -293,6 +295,8 @@ export interface Rules117FieldConflict117 {
   field: Rules117ConflictField;
   theirs: string;
   mine: string;
+  /** Solo en `factors`: filas ajenas exactas que resuelve «Conservar la otra» tras otro rebase. */
+  factorRefs?: Rules117FactorConflictRef117[];
 }
 
 export interface Rules117Rebase117 {
@@ -328,28 +332,38 @@ export interface Rules117FactorRebase117 {
   autoNames: boolean;
   factors: Rules117FactorRow[];
   conflict: boolean;
+  refs: Rules117FactorConflictRef117[];
 }
 
 export interface Rules117FactorConflictRef117 {
+  /** Clave de mi fila en el borrador. */
   mine: string;
+  /** Clave de la fila ajena en la revisión leída. */
   theirs: string;
+  /** Valores exactos de la fila ajena que se aplica al responder «Conservar la otra». */
+  row?: Rules117FactorRow;
 }
-
-const factorConflictMeta = new WeakMap<object, Rules117FactorConflictRef117[]>();
 
 function factorRowKey117(row: Rules117FactorRow): string {
   return row.id ? `id:${row.id}` : `name:${row.name}`;
 }
 
-/** Metadatos de las filas de precio que chocaron, para que «Conservar la otra» no reemplace las tres. */
-export function factorConflictMeta117(form: Pick<Rules117Form, 'factors'>): Rules117FactorConflictRef117[] | undefined {
-  return factorConflictMeta.get(form.factors);
-}
-
-/** Conserva los metadatos al editar otra parte del formulario sin tocar el arreglo de precios. */
-export function rememberFactorConflictMeta117(source: Pick<Rules117Form, 'factors'>, target: Pick<Rules117Form, 'factors'>): void {
-  const meta = factorConflictMeta.get(source.factors);
-  if (meta) factorConflictMeta.set(target.factors, meta);
+/**
+ * Actualiza las filas ajenas de una pregunta de precios contra la revisión nueva.
+ * Devuelve null si alguna fila ajena ya no existe, para que la pregunta caduque.
+ */
+export function refreshFactorConflictRefs117(
+  refs: readonly Rules117FactorConflictRef117[],
+  fresh: Pick<Rules117Form, 'factors'>,
+): Rules117FactorConflictRef117[] | null {
+  const freshByKey = new Map(fresh.factors.map((row) => [factorRowKey117(row), row]));
+  const next: Rules117FactorConflictRef117[] = [];
+  for (const ref of refs) {
+    const target = freshByKey.get(ref.theirs);
+    if (!target) return null;
+    next.push({ ...ref, theirs: factorRowKey117(target), row: { ...target } });
+  }
+  return next;
 }
 
 function findFactorIndex117(
@@ -452,11 +466,16 @@ export function rebaseRulesFactorFields117(
     );
     const id = freshRow.id ?? draftRow.id ?? previousRow?.id;
     const merged: Rules117FactorRow = { ...(id ? { id } : {}), name, multiplier };
-    if (rowConflict) refs.push({ mine: factorRowKey117(merged), theirs: factorRowKey117(freshRow) });
+    if (rowConflict) {
+      refs.push({
+        mine: factorRowKey117(merged),
+        theirs: factorRowKey117(freshRow),
+        row: { ...freshRow },
+      });
+    }
     factors.push(merged);
   }
-  if (conflict) factorConflictMeta.set(factors, refs);
-  return { autoNames, factors, conflict };
+  return { autoNames, factors, conflict, refs };
 }
 
 function rowSignature(row: Rules117Row117): string {
@@ -581,8 +600,23 @@ export function rebaseRulesDraft117(
   const factorMerge = rebaseRulesFactorFields117(previous, draft, fresh);
   form.autoNames = factorMerge.autoNames;
   form.factors = factorMerge.factors;
+  let carriedRefs: Rules117FactorConflictRef117[] | undefined;
   if (factorMerge.conflict) {
-    conflicts.push({ field: 'factors', theirs: factorSignature(fresh), mine: factorSignature(form) });
+    if (factorMerge.refs.length > 0) carriedRefs = factorMerge.refs;
+    conflicts.push({
+      field: 'factors',
+      theirs: factorSignature(fresh),
+      mine: factorSignature(form),
+      ...(carriedRefs ? { factorRefs: carriedRefs } : {}),
+    });
+  } else if (draft.factorRefs && draft.factorRefs.length > 0) {
+    const refreshed = refreshFactorConflictRefs117(draft.factorRefs, fresh);
+    if (refreshed) carriedRefs = refreshed;
+  }
+  if (carriedRefs && carriedRefs.length > 0 && factorSignature(form) !== factorSignature(fresh)) {
+    form.factorRefs = carriedRefs;
+  } else {
+    delete form.factorRefs;
   }
   conflicts.push(...turns.conflicts, ...zones.conflicts);
   return { form, conflicts };
@@ -644,6 +678,12 @@ function resolveRow117<T extends Rules117Row117>(current: readonly T[], fresh: r
   return rows;
 }
 
+function withoutFactorRefs117(form: Rules117Form): Rules117Form {
+  if (!('factorRefs' in form)) return form;
+  const { factorRefs: _factorRefs, ...rest } = form;
+  return rest;
+}
+
 /** Aplica la respuesta del campo en conflicto: la otra copia o la mía. */
 export function resolveRulesFieldConflict117(
   form: Rules117Form,
@@ -652,20 +692,22 @@ export function resolveRulesFieldConflict117(
   fresh: Rules117Form,
   factorRefs?: readonly Rules117FactorConflictRef117[],
 ): Rules117Form {
-  if (answer !== 'theirs') return form;
+  if (answer !== 'theirs') return field === 'factors' ? withoutFactorRefs117(form) : form;
   if (field === 'factors') {
-    const refs = factorRefs ?? factorConflictMeta.get(form.factors) ?? [];
-    if (refs.length === 0) return { ...form, autoNames: fresh.autoNames, factors: form.factors.map((row) => ({ ...row })) };
+    const refs = factorRefs ?? form.factorRefs ?? [];
+    const base = withoutFactorRefs117(form);
+    if (refs.length === 0) return { ...base, autoNames: fresh.autoNames, factors: base.factors.map((row) => ({ ...row })) };
     const freshByKey = new Map(fresh.factors.map((row) => [factorRowKey117(row), row]));
-    const theirsByMine = new Map(refs.map((ref) => [ref.mine, ref.theirs]));
+    const theirsByMine = new Map(refs.map((ref) => [ref.mine, ref]));
     return {
-      ...form,
+      ...base,
       autoNames: fresh.autoNames,
-      factors: form.factors.map((row) => {
-        const theirsKey = theirsByMine.get(factorRowKey117(row));
-        if (!theirsKey) return { ...row };
-        const target = freshByKey.get(theirsKey);
-        return target ? { ...target } : { ...row };
+      factors: base.factors.map((row) => {
+        const ref = theirsByMine.get(factorRowKey117(row));
+        if (!ref) return { ...row };
+        const target = freshByKey.get(ref.theirs);
+        if (!target) return { ...row };
+        return ref.row ? { ...ref.row } : { ...target };
       }),
     };
   }
