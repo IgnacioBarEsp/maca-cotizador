@@ -15,7 +15,7 @@ export const agendaStyle117 = `
   --ag-faded: #536273;
   --ag-green: #1c5e43;
   --ag-red: #9b2c2c;
-  --ag-focus: #905818;
+  --ag-focus: #155eef;
   --red: var(--ag-red);
   --ag-sans: var(--sans);
   --ag-serif: var(--serif);
@@ -41,7 +41,7 @@ export const agendaStyle117 = `
   color-scheme: light;
   .agBoard{position:relative}
 .agBoard button{font-size:.94rem;font-weight:500;border-radius:0;min-height:48px;min-width:48px;scroll-margin:90px 0;letter-spacing:0}
-.agBoard button:focus-visible,.agBoard input:focus-visible{outline:3px solid #905818;outline-offset:1px}
+.agBoard button:focus-visible,.agBoard input:focus-visible{outline:3px solid #155eef;outline-offset:2px}
 .agAlmanac{position:absolute;right:0;top:0;width:min(40%,175px);pointer-events:none}
 .agBloom{width:100%;height:auto;transform:translate(9%,-15%)}
 #agCalendar{display:none}
@@ -825,7 +825,7 @@ body.big .agBloom,.amplio .agBloom{display:none}
   border-color: #6f7f8f;
 }
 .answer117.book117.orders117 .agDate:focus-within {
-  outline: 2px solid #6f7f8f;
+  outline: 3px solid #155eef;
   outline-offset: 2px;
 }
 .answer117.book117.orders117 .agDate:focus-within input {
