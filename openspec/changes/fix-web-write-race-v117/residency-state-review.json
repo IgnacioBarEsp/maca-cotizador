@@ -3,7 +3,7 @@
   "change": "fix-web-write-race-v117",
   "issue": 574,
   "reviewedOn": "2026-12-18",
-  "evidenceRef": "openspec/changes/fix-web-write-race-v117/design.md",
+  "evidenceRef": "docs/residencia/evidence/E-574-guardados-estables-web.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
