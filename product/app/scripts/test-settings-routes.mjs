@@ -30,7 +30,7 @@ async function customizePhone(project) {
     if (!source.includes(from)) throw new Error('No encontré el texto a cambiar en ' + file);
     await writeFile(path, source.replace(from, to));
   };
-  await patch('src/platform/sounds.ts', 'export const soundsSupported = false;', 'export const soundsSupported = true;');
+  await patch('src/platform/sounds.ts', "export const soundsSupported = typeof Audio !== 'undefined';", 'export const soundsSupported = true;');
   await patch('scripts/fixtures/settings-routes.tsx', "preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },",
     "preferences: { vibration: true, sounds: true, reminders: true, motion: 'sistema' }, remindersSupported: true,");
 }
@@ -611,7 +611,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await button('Ver tus 5 precios').count(), 0);
     });
 
-    await suite.test('Preferencias pone «Sonidos» tras «Vibración» y en la web lo deja apagado e inhabilitado (#116)', async () => {
+    await suite.test('Preferencias pone «Sonidos» tras «Vibración» y en la web lo deja apagado y disponible (#116, #548)', async () => {
       for (const [width, height] of [[360, 800], [320, 560]]) {
         await page.setViewportSize({ width, height });
         await page.goto(url);
@@ -622,8 +622,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
           ['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento', 'Máxima seguridad', 'Fechas especiales']); // P-21: «Fechas especiales» vive dentro de Preferencias; P-30 suma «Máxima seguridad»
         const sounds = page.getByRole('switch', { name: 'Sonidos' });
         assert.equal(await sounds.getAttribute('aria-checked'), 'false');
-        assert.equal(await sounds.getAttribute('aria-disabled'), 'true');
-        assert.equal(await sounds.getByText('Solo en la app del teléfono', { exact: true }).count(), 1);
+        // #548: la web reproduce los sonidos con HTMLAudioElement; empiezan apagados y se pueden encender.
+        assert.notEqual(await sounds.getAttribute('aria-disabled'), 'true');
+        assert.equal(await sounds.getByText('Solo en la app del teléfono', { exact: true }).count(), 0);
         assert.ok((await sounds.boundingBox()).height >= 48);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }

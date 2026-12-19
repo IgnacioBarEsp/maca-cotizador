@@ -3,7 +3,7 @@ import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { saveSessionPreferences, LEGACY_REMINDERS_META } from '../shell/sessionPreferences';
 import { UnlinkedTransport } from '../sync/http-transport';
-import { DEFAULT_PREFERENCES, PREFERENCES_KEY, createPreferenceStore } from './preferences-store';
+import { DEFAULT_PREFERENCES, PREFERENCES_KEY, WEB_DEFAULT_PREFERENCES, createPreferenceStore } from './preferences-store';
 
 const secureValues = vi.hoisted(() => new Map<string, string>());
 const secureRead = vi.hoisted(() => vi.fn(async (key: string) => secureValues.get(key) ?? null));
@@ -18,7 +18,9 @@ afterEach(() => {
 });
 
 describe('preferencias de este teléfono', () => {
-  it('web lee los valores por defecto y conserva los tres al volver a abrir', async () => {
+  it('web lee los valores por defecto con sonido y vibración apagados y los conserva al volver a abrir', async () => {
+    expect(DEFAULT_PREFERENCES).toMatchObject({ vibration: true, sounds: true });
+    expect(WEB_DEFAULT_PREFERENCES).toMatchObject({ vibration: false, sounds: false });
     const values = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
@@ -26,7 +28,7 @@ describe('preferencias de este teléfono', () => {
     });
     const { phonePreferences } = await import('./preferences');
     await phonePreferences.load();
-    expect(phonePreferences.getSnapshot()).toEqual({ vibration: true, sounds: true, reminders: false, motion: 'sistema' });
+    expect(phonePreferences.getSnapshot()).toEqual({ vibration: false, sounds: false, reminders: false, motion: 'sistema' });
     const updated = { vibration: false, sounds: false, reminders: true, motion: 'reducido' } as const;
     const listener = vi.fn();
     const unsubscribe = phonePreferences.subscribe(listener);

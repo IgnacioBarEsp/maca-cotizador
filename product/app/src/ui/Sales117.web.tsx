@@ -66,8 +66,8 @@ const salesStyle117 = `
 .sales117 .salesBack:focus-visible,
 .sales117 .reportPeriods .link:focus-visible,
 .sales117 .salesField input:focus-visible{
-  outline:3px solid #183e76;
-  outline-offset:3px;
+  outline:3px solid #155eef;
+  outline-offset:2px;
   border-radius:2px;
 }
 .sales117 .salesHeader h1{
