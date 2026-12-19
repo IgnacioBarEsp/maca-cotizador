@@ -228,6 +228,65 @@ describe('Rules117 montada', () => {
     expect(propsOf(byTestId(container, 'rules-f1'))?.value).toBe('1.8');
   });
 
+  it('Conservar la otra en precios aplica también la fila del choque anterior tras otro rebase', async () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const initial = readRules117({ ...SEED_SETTINGS, factors: JSON.stringify(prices), pricingMode: 'independent' }, 1);
+    const freshFactors = JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row)));
+    const fresh1 = readRules117({ ...SEED_SETTINGS, factors: freshFactors, pricingMode: 'independent' }, 2);
+    const fresh2 = readRules117({
+      ...SEED_SETTINGS,
+      factors: JSON.stringify(prices.map((row) => {
+        if (row.id === 'p') return { ...row, multiplier: '2.8' };
+        if (row.id === 'm') return { ...row, multiplier: '1.9' };
+        return row;
+      })),
+      pricingMode: 'independent',
+    }, 3);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: initial, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-f0')!)!.onChange({ target: { value: '3' } }); });
+    await act(async () => { propsOf(byTestId(container, 'rules-f1')!)!.onChange({ target: { value: '2.0' } }); });
+    await rerender(createElement(Rules117, { valores: fresh1, onSave }));
+    expect(byTestId(container, 'rules-conflict-factors')).toBeTruthy();
+    await rerender(createElement(Rules117, { valores: fresh2, onSave }));
+    expect(byTestId(container, 'rules-conflict-factors')).toBeTruthy();
+    await click(container, 'rules-theirs-factors');
+    expect(propsOf(byTestId(container, 'rules-f0'))?.value).toBe('2.8');
+    expect(propsOf(byTestId(container, 'rules-f1'))?.value).toBe('1.9');
+    expect(propsOf(byTestId(container, 'rules-f2'))?.value).toBe('1.75');
+  });
+
+  it('la pregunta de precios caduca si la fila ajena ya coincide con la mía', async () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const initial = readRules117({ ...SEED_SETTINGS, factors: JSON.stringify(prices), pricingMode: 'independent' }, 1);
+    const fresh1 = readRules117({
+      ...SEED_SETTINGS,
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row))),
+      pricingMode: 'independent',
+    }, 2);
+    const fresh2 = readRules117({
+      ...SEED_SETTINGS,
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '3' } : row))),
+      pricingMode: 'independent',
+    }, 3);
+    const onSave = vi.fn(() => undefined);
+    const container = await mount(createElement(Rules117, { valores: initial, onSave }));
+    await act(async () => { propsOf(byTestId(container, 'rules-f0')!)!.onChange({ target: { value: '3' } }); });
+    await rerender(createElement(Rules117, { valores: fresh1, onSave }));
+    expect(byTestId(container, 'rules-conflict-factors')).toBeTruthy();
+    await rerender(createElement(Rules117, { valores: fresh2, onSave }));
+    expect(byTestId(container, 'rules-conflict-factors')).toBeUndefined();
+    expect(propsOf(byTestId(container, 'rules-save'))?.disabled).toBe(false);
+  });
+
   it('enfoca el primer conflicto cada vez que llega un conflicto nuevo aunque ya hubiera otro', async () => {
     const initial = readRules117(SEED_SETTINGS, 1);
     const fresh2 = readRules117({ ...SEED_SETTINGS, depositPercent: 70 }, 2);
@@ -311,7 +370,7 @@ describe('Rules117 montada', () => {
       onSave,
       conflicto: 'No se guardaron las reglas. Otra persona cambió estos datos.',
     }));
-    expect(textOf(byTestId(container, 'rules-status'))).toBe('No se guardaron las reglas. Otra persona cambió estos datos.');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
     expect(textOf(byTestId(container, 'rules-error'))).toContain('Otra persona cambió estos datos.');
   });
 
@@ -340,7 +399,7 @@ describe('Rules117 montada', () => {
     await rerender(createElement(Rules117, { valores: fresh, onSave }));
     expect(byTestId(container, 'rules-confirm-retain')).toBeUndefined();
     expect(textOf(byTestId(container, 'rules-error'))).toBe('Otra persona cambió el plazo; revísalo.');
-    expect(textOf(byTestId(container, 'rules-status'))).toBe('Otra persona cambió el plazo; revísalo.');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
   });
 
   it('las preguntas van junto a su fila, nombran la fila y bloquean Guardar con su causa', async () => {
@@ -414,7 +473,8 @@ describe('Rules117 montada', () => {
       await Promise.resolve();
     });
     expect(liveRegions(container)).toHaveLength(1);
-    expect(textOf(byTestId(container, 'rules-status'))).toContain('Escribe un anticipo entero de 0 a 100.');
+    expect(textOf(byTestId(container, 'rules-error'))).toContain('Escribe un anticipo entero de 0 a 100.');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
     expect(focused).toBe(byTestId(container, 'rules-advance'));
     expect(focused).not.toBe(fakeDoc.body);
 
@@ -425,8 +485,10 @@ describe('Rules117 montada', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(textOf(byTestId(container, 'rules-status'))).toBe('Sin conexión.');
-    expect(focused).toBe(byTestId(container, 'rules-title'));
+    expect(textOf(byTestId(container, 'rules-error'))).toBe('Sin conexión.');
+    expect(textOf(byTestId(container, 'rules-status'))).toBe('');
+    expect(focused).toBe(byTestId(container, 'rules-error'));
+    expect(propsOf(focused ?? undefined)?.tabIndex).toBe(-1);
     expect(focused).not.toBe(fakeDoc.body);
   });
 
@@ -509,7 +571,8 @@ describe('Rules117 montada', () => {
     await act(async () => { propsOf(byTestId(container, 'rules-turn0')!)!.onChange({ target: { value: '' } }); });
     expect(propsOf(byTestId(container, 'rules-turn-remove0'))?.['aria-label']).toBe('Quitar turno sin nombre 1');
     await click(container, 'rules-turn-remove0');
-    expect(textOf(byTestId(container, 'rules-status'))).toContain('Se quitó el turno «». Puedes deshacerlo con el botón Deshacer.');
+    expect(textOf(byTestId(container, 'rules-status'))).toContain('Se quitó el turno sin nombre 1. Puedes deshacerlo con el botón Deshacer.');
+    expect(textOf(byTestId(container, 'rules-turn-undo-notice'))).toContain('Se quitó el turno sin nombre 1.');
     expect(liveRegions(container)).toHaveLength(1);
   });
 });

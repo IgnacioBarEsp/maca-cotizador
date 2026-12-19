@@ -390,6 +390,13 @@ export const rulesStyle117: string = `
 .buy117.rules549 .actions .btn {
   min-width:140px;
 }
+.buy117.rules549 .actions .error {
+  flex:1 1 100%;
+  min-height:0;
+}
+.buy117.rules549 .actions .error:empty {
+  display:none;
+}
 .buy117.rules549 .saveCause {
   color:#a53235;
   flex:1 1 160px;

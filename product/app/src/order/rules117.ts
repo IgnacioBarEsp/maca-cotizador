@@ -342,28 +342,55 @@ export interface Rules117FactorConflictRef117 {
   theirs: string;
   /** Valores exactos de la fila ajena que se aplica al responder «Conservar la otra». */
   row?: Rules117FactorRow;
+  /** Valores exactos de mi fila cuando se abrió la pregunta, para caducarla si la ajena ya coincide. */
+  mineRow?: Rules117FactorRow;
 }
 
 function factorRowKey117(row: Rules117FactorRow): string {
   return row.id ? `id:${row.id}` : `name:${row.name}`;
 }
 
+function sameFactorRow117(a: Rules117FactorRow, b: Rules117FactorRow): boolean {
+  return sameFactorField('name', a.name, b.name) && sameFactorField('multiplier', a.multiplier, b.multiplier);
+}
+
+/** Une referencias de una misma pregunta de precios sin duplicar `mine`; las nuevas reemplazan a las viejas. */
+export function mergeFactorConflictRefs117(
+  previous: readonly Rules117FactorConflictRef117[],
+  next: readonly Rules117FactorConflictRef117[],
+): Rules117FactorConflictRef117[] {
+  const byMine = new Map<string, Rules117FactorConflictRef117>();
+  for (const ref of previous) byMine.set(ref.mine, ref);
+  for (const ref of next) byMine.set(ref.mine, ref);
+  return [...byMine.values()];
+}
+
 /**
  * Actualiza las filas ajenas de una pregunta de precios contra la revisión nueva.
- * Devuelve null si alguna fila ajena ya no existe, para que la pregunta caduque.
+ * Descarta las filas donde la ajena ya coincide con la mía y devuelve null si la pregunta caduca
+ * (alguna fila ajena ya no existe o no queda ninguna fila por elegir).
  */
 export function refreshFactorConflictRefs117(
   refs: readonly Rules117FactorConflictRef117[],
   fresh: Pick<Rules117Form, 'factors'>,
+  current?: Pick<Rules117Form, 'factors'>,
 ): Rules117FactorConflictRef117[] | null {
   const freshByKey = new Map(fresh.factors.map((row) => [factorRowKey117(row), row]));
+  const currentByKey = current ? new Map(current.factors.map((row) => [factorRowKey117(row), row])) : null;
   const next: Rules117FactorConflictRef117[] = [];
   for (const ref of refs) {
     const target = freshByKey.get(ref.theirs);
     if (!target) return null;
-    next.push({ ...ref, theirs: factorRowKey117(target), row: { ...target } });
+    const mineRow = currentByKey?.get(ref.mine) ?? ref.mineRow;
+    if (mineRow && sameFactorRow117(target, mineRow)) continue;
+    next.push({
+      ...ref,
+      theirs: factorRowKey117(target),
+      row: { ...target },
+      ...(mineRow ? { mineRow: { ...mineRow } } : {}),
+    });
   }
-  return next;
+  return next.length > 0 ? next : null;
 }
 
 function findFactorIndex117(
@@ -471,6 +498,7 @@ export function rebaseRulesFactorFields117(
         mine: factorRowKey117(merged),
         theirs: factorRowKey117(freshRow),
         row: { ...freshRow },
+        mineRow: { ...merged },
       });
     }
     factors.push(merged);
@@ -601,17 +629,20 @@ export function rebaseRulesDraft117(
   form.autoNames = factorMerge.autoNames;
   form.factors = factorMerge.factors;
   let carriedRefs: Rules117FactorConflictRef117[] | undefined;
+  const refreshedDraftRefs = draft.factorRefs && draft.factorRefs.length > 0
+    ? refreshFactorConflictRefs117(draft.factorRefs, fresh, form)
+    : null;
   if (factorMerge.conflict) {
-    if (factorMerge.refs.length > 0) carriedRefs = factorMerge.refs;
+    carriedRefs = mergeFactorConflictRefs117(refreshedDraftRefs ?? [], factorMerge.refs);
+    if (carriedRefs.length === 0) carriedRefs = undefined;
     conflicts.push({
       field: 'factors',
       theirs: factorSignature(fresh),
       mine: factorSignature(form),
       ...(carriedRefs ? { factorRefs: carriedRefs } : {}),
     });
-  } else if (draft.factorRefs && draft.factorRefs.length > 0) {
-    const refreshed = refreshFactorConflictRefs117(draft.factorRefs, fresh);
-    if (refreshed) carriedRefs = refreshed;
+  } else if (refreshedDraftRefs) {
+    carriedRefs = refreshedDraftRefs;
   }
   if (carriedRefs && carriedRefs.length > 0 && factorSignature(form) !== factorSignature(fresh)) {
     form.factorRefs = carriedRefs;

@@ -52,6 +52,7 @@ describe('Rules117 web', () => {
     expect(html).toContain('data-testid="rules-example"');
     expect(html.match(/role="(?:alert|status|log)"/g) ?? []).toHaveLength(1);
     expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).toContain('class="status srOnly"');
     expect(html).not.toContain('aria-live');
     expect(html.toLowerCase()).toContain('maxlength="120"');
     expect(html).toContain('aria-label="Quitar turno Turno 1"');
@@ -109,6 +110,16 @@ describe('Rules117 web', () => {
     expect(html).toContain('Se quitó la zona «Sur».');
     expect(html).toContain('Deshacer');
     expect(html).toContain('data-testid="rules-zone-undo"');
+  });
+
+  it('la zona quitada sin nombre dice su número en el aviso', () => {
+    const html = renderToStaticMarkup(createElement(RulesZoneUndo117, {
+      label: '   ',
+      position: 2,
+      locked: false,
+      onUndo: () => undefined,
+    }));
+    expect(html).toContain('Se quitó la zona sin nombre 2.');
   });
 
   it('una fila quitada dice Quitado o Quitada y solo un turno con pedidos apagado dice Apagado', () => {

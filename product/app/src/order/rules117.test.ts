@@ -522,6 +522,73 @@ describe('rules117 · conflicto al releer sin perder el borrador', () => {
     expect(resolved.factors.map((row) => row.multiplier)).toEqual(['2.8', '1.8', '1.75']);
   });
 
+  it('Conservar la otra en precios conserva la fila del choque anterior tras otro rebase', () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const previous = formFromRules117(baseValues({ factors: JSON.stringify(prices), pricingMode: 'independent' }));
+    const draft = {
+      ...previous,
+      factors: previous.factors.map((row) => {
+        if (row.id === 'p') return { ...row, multiplier: '3' };
+        if (row.id === 'm') return { ...row, multiplier: '2.0' };
+        return row;
+      }),
+    };
+    const fresh1 = formFromRules117(baseValues({
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row))),
+      pricingMode: 'independent',
+    }));
+    const first = rebaseRulesDraft117(previous, draft, fresh1);
+    expect(first.conflicts.find((conflict) => conflict.field === 'factors')?.factorRefs).toHaveLength(1);
+
+    const fresh2 = formFromRules117(baseValues({
+      factors: JSON.stringify(prices.map((row) => {
+        if (row.id === 'p') return { ...row, multiplier: '2.8' };
+        if (row.id === 'm') return { ...row, multiplier: '1.9' };
+        return row;
+      })),
+      pricingMode: 'independent',
+    }));
+    const second = rebaseRulesDraft117(fresh1, first.form, fresh2);
+    const refs = second.conflicts.find((conflict) => conflict.field === 'factors')?.factorRefs;
+    expect(refs?.map((ref) => ref.mine)).toEqual(['id:p', 'id:m']);
+    const resolved = resolveRulesFieldConflict117(second.form, 'factors', 'theirs', fresh2, refs);
+    expect(resolved.factors.map((row) => row.multiplier)).toEqual(['2.8', '1.9', '1.75']);
+  });
+
+  it('la pregunta de precios caduca si la fila ajena ya coincide con la mía', () => {
+    const prices = [
+      { id: 'p', label: '+160 %', multiplier: '2.6', isBase: true, percent: '100', isPromo: false },
+      { id: 'm', label: '+80 %', multiplier: '1.8', isBase: false, percent: '69.2308', isPromo: false },
+      { id: 'l', label: '+75 %', multiplier: '1.75', isBase: false, percent: '67.3077', isPromo: true },
+    ];
+    const previous = formFromRules117(baseValues({ factors: JSON.stringify(prices), pricingMode: 'independent' }));
+    const draft = {
+      ...previous,
+      factors: previous.factors.map((row) => (row.id === 'p' ? { ...row, multiplier: '3' } : row)),
+    };
+    const fresh1 = formFromRules117(baseValues({
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '2.8' } : row))),
+      pricingMode: 'independent',
+    }));
+    const first = rebaseRulesDraft117(previous, draft, fresh1);
+    expect(first.conflicts).toHaveLength(1);
+    expect(first.conflicts[0]?.factorRefs).toHaveLength(1);
+
+    const fresh2 = formFromRules117(baseValues({
+      factors: JSON.stringify(prices.map((row) => (row.id === 'p' ? { ...row, multiplier: '3' } : row))),
+      pricingMode: 'independent',
+    }));
+    expect(refreshFactorConflictRefs117(first.conflicts[0]!.factorRefs!, fresh2)).toBeNull();
+    expect(refreshFactorConflictRefs117(first.conflicts[0]!.factorRefs!, fresh2, first.form)).toBeNull();
+    const second = rebaseRulesDraft117(fresh1, first.form, fresh2);
+    expect(second.conflicts).toEqual([]);
+    expect(second.form.factorRefs).toBeUndefined();
+  });
+
   it('conserva un turno renombrado y adopta una zona nueva del otro teléfono', () => {
     const values = baseValues();
     const draft = edit(values, {

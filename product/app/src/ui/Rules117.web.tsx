@@ -10,6 +10,7 @@ import {
   buildRulesPatch117,
   examplePriceCents117,
   formFromRules117,
+  mergeFactorConflictRefs117,
   newRulesRowId117,
   parseRulesRowConflictField117,
   percentLabel117,
@@ -307,20 +308,25 @@ export function RulesFieldConflict117({ field, conflict, locked, onAnswer, focus
 }
 
 /** Aviso de fila quitada con «Deshacer», como el de Fechas. */
-function undoRowText117(kind: 'turns' | 'zones', label: string): string {
+function undoRowText117(kind: 'turns' | 'zones', label: string, position = 1): string {
+  const clean = label.trim();
+  const row = kind === 'zones' ? 'zona' : 'turno';
+  const article = kind === 'zones' ? 'la' : 'el';
+  if (clean === '') return `Se quitó ${article} ${row} sin nombre ${position}.`;
   return kind === 'zones' ? `Se quitó la zona «${label}».` : `Se quitó el turno «${label}».`;
 }
 
-export function RulesRowUndo117({ kind, label, locked, onUndo }: {
+export function RulesRowUndo117({ kind, label, position, locked, onUndo }: {
   kind: 'turns' | 'zones';
   label: string;
+  position?: number;
   locked: boolean;
   onUndo: () => void;
 }) {
   const testId = kind === 'zones' ? 'rules-zone-undo' : 'rules-turn-undo';
   return (
     <div className="undoNotice" data-testid={`${testId}-notice`}>
-      <span>{undoRowText117(kind, label)}</span>
+      <span>{undoRowText117(kind, label, position)}</span>
       <button type="button" className="btn light" data-testid={testId} disabled={locked} onClick={onUndo}>
         Deshacer
       </button>
@@ -328,12 +334,12 @@ export function RulesRowUndo117({ kind, label, locked, onUndo }: {
   );
 }
 
-export function RulesZoneUndo117({ label, locked, onUndo }: { label: string; locked: boolean; onUndo: () => void }) {
-  return <RulesRowUndo117 kind="zones" label={label} locked={locked} onUndo={onUndo} />;
+export function RulesZoneUndo117({ label, position, locked, onUndo }: { label: string; position?: number; locked: boolean; onUndo: () => void }) {
+  return <RulesRowUndo117 kind="zones" label={label} position={position} locked={locked} onUndo={onUndo} />;
 }
 
-export function RulesTurnUndo117({ label, locked, onUndo }: { label: string; locked: boolean; onUndo: () => void }) {
-  return <RulesRowUndo117 kind="turns" label={label} locked={locked} onUndo={onUndo} />;
+export function RulesTurnUndo117({ label, position, locked, onUndo }: { label: string; position?: number; locked: boolean; onUndo: () => void }) {
+  return <RulesRowUndo117 kind="turns" label={label} position={position} locked={locked} onUndo={onUndo} />;
 }
 
 function RulesQuestion117({ question, label, locked, onAnswer, focusRef }: {
@@ -487,6 +493,7 @@ export function Rules117(props: Rules117Props) {
   const fieldRefs = useRef(new Map<string, HTMLInputElement>());
   const questionRefs = useRef(new Map<number, HTMLDivElement>());
   const pageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const questionsRef = useRef<Rules117Question117[]>([]);
   const buyHeadingRef = useRef<HTMLHeadingElement>(null);
   const turnsHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -525,7 +532,7 @@ export function Rules117(props: Rules117Props) {
         if (mine === theirs) continue;
         let factorRefs = conflict.factorRefs;
         if (conflict.field === 'factors' && factorRefs && factorRefs.length > 0) {
-          const refreshed = refreshFactorConflictRefs117(factorRefs, fresh);
+          const refreshed = refreshFactorConflictRefs117(factorRefs, fresh, rebased.form);
           if (!refreshed) continue;
           factorRefs = refreshed;
         }
@@ -536,7 +543,23 @@ export function Rules117(props: Rules117Props) {
           ...(factorRefs && factorRefs.length > 0 ? { factorRefs } : {}),
         });
       }
-      for (const conflict of rebased.conflicts) next.set(conflict.field, conflict);
+      for (const conflict of rebased.conflicts) {
+        if (conflict.field === 'factors') {
+          const mergedRefs = mergeFactorConflictRefs117(
+            next.get('factors')?.factorRefs ?? [],
+            conflict.factorRefs ?? [],
+          );
+          const mergedConflict: Rules117FieldConflict117 = {
+            field: conflict.field,
+            theirs: conflict.theirs,
+            mine: conflict.mine,
+            ...(mergedRefs.length > 0 ? { factorRefs: mergedRefs } : {}),
+          };
+          next.set('factors', mergedConflict);
+          continue;
+        }
+        next.set(conflict.field, conflict);
+      }
       return [...next.values()];
     });
     setErrors({});
@@ -586,10 +609,12 @@ export function Rules117(props: Rules117Props) {
     } else if (focusRequest.kind === 'heading') {
       sectionHeadingNode117(focusRequest.section)?.focus?.();
     } else if (focusRequest.kind === 'field') {
-      const node = fieldRefs.current.get(focusRequest.key) ?? pageHeadingRef.current;
+      const node = fieldRefs.current.get(focusRequest.key) ?? errorRef.current;
       node?.focus?.();
     } else if (focusRequest.kind === 'error') {
-      pageHeadingRef.current?.focus?.();
+      const node = errorRef.current;
+      node?.focus?.();
+      node?.scrollIntoView?.({ block: 'nearest' });
     } else if (focusRequest.kind === 'question') {
       questionRefs.current.get(focusRequest.id)?.focus?.();
     } else {
@@ -790,8 +815,8 @@ export function Rules117(props: Rules117Props) {
     if (answer === 'theirs') {
       const conflict = fieldConflicts.find((entry) => entry.field === field);
       if (field === 'factors' && conflict?.factorRefs && conflict.factorRefs.length > 0) {
-        const refs = refreshFactorConflictRefs117(conflict.factorRefs, baselineRef.current);
-        if (refs) setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current, refs));
+        const refs = refreshFactorConflictRefs117(conflict.factorRefs, baselineRef.current, formRef.current);
+        setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current, refs ?? []));
       } else {
         setForm((previous) => resolveRulesFieldConflict117(previous, field, answer, baselineRef.current, conflict?.factorRefs));
       }
@@ -1045,14 +1070,14 @@ export function Rules117(props: Rules117Props) {
         ? 'Responde las preguntas antes de guardar.'
         : '';
   const undoAnnouncement = [
-    removedTurn ? `${undoRowText117('turns', removedTurn.row.label)} Puedes deshacerlo con el botón Deshacer.` : '',
-    removedZone ? `${undoRowText117('zones', removedZone.row.label)} Puedes deshacerlo con el botón Deshacer.` : '',
+    removedTurn ? `${undoRowText117('turns', removedTurn.row.label, removedTurn.index + 1)} Puedes deshacerlo con el botón Deshacer.` : '',
+    removedZone ? `${undoRowText117('zones', removedZone.row.label, removedZone.index + 1)} Puedes deshacerlo con el botón Deshacer.` : '',
   ].filter(Boolean).join(' ');
   const conflictAlertText = hasFieldConflicts
     ? `Hay ${fieldConflicts.length} ${fieldConflicts.length === 1 ? 'cambio' : 'cambios'} por elegir antes de guardar.`
     : '';
-  // La única región viva anuncia el error, el conflicto, el guardado o el aviso de Deshacer.
-  const statusText = errorText || conflictAlertText || savedNotice || undoAnnouncement;
+  // La única región viva anuncia el conflicto, el guardado o el aviso de Deshacer; el error se lee al enfocarlo.
+  const statusText = conflictAlertText || savedNotice || undoAnnouncement;
   const rowErrorMap = rowErrorsRules117(form, errors, props.valores);
   const turnsListError = errors.turns && !hasRowErrors('turns') ? errors.turns : '';
   const zonesListError = errors.zones && !hasRowErrors('zones') ? errors.zones : '';
@@ -1277,7 +1302,7 @@ export function Rules117(props: Rules117Props) {
             {looseQuestions('turns').map(renderQuestion)}
             {turnsListError ? <span className="fieldError" id="rules-turns-error">{turnsListError}</span> : null}
             {removedTurn ? (
-              <RulesTurnUndo117 label={removedTurn.row.label} locked={locked} onUndo={undoRemoveTurn} />
+              <RulesTurnUndo117 label={removedTurn.row.label} position={removedTurn.index + 1} locked={locked} onUndo={undoRemoveTurn} />
             ) : null}
             <div>
               <button type="button" className="btn tint" data-testid="rules-turn-add" disabled={locked} onClick={addTurn}>
@@ -1337,7 +1362,7 @@ export function Rules117(props: Rules117Props) {
             {looseQuestions('zones').map(renderQuestion)}
             {zonesListError ? <span className="fieldError" id="rules-zones-error">{zonesListError}</span> : null}
             {removedZone ? (
-              <RulesZoneUndo117 label={removedZone.row.label} locked={locked} onUndo={undoRemoveZone} />
+              <RulesZoneUndo117 label={removedZone.row.label} position={removedZone.index + 1} locked={locked} onUndo={undoRemoveZone} />
             ) : null}
             <div>
               <button type="button" className="btn tint" data-testid="rules-zone-add" disabled={locked} onClick={addZone}>
@@ -1468,14 +1493,14 @@ export function Rules117(props: Rules117Props) {
           </label>
           {fieldConflict('retain')}
           <small>Cada día se borran los datos de entrega de los pedidos que hayan cumplido ese plazo. No se pueden recuperar.</small>
-          <div className="error" data-testid="rules-error" tabIndex={-1}>{errorText}</div>
         </section>
 
         {questions.filter((question) => !question.row).map(renderQuestion)}
 
-        <div className="status" role="status" data-testid="rules-status">{statusText}</div>
+        <div className="status srOnly" role="status" data-testid="rules-status">{statusText}</div>
 
         <div className="actions">
+          <div className="error" data-testid="rules-error" tabIndex={-1} ref={errorRef}>{errorText}</div>
           <button type="button" className="btn light" data-testid="rules-discard" disabled={locked || !dirty} onClick={requestDiscard}>
             Descartar cambios
           </button>
