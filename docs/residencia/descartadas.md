@@ -218,6 +218,14 @@ Apartar admite varios ramos y detalles al crear el pedido. El ramo acordado qued
 
 Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos de alta demanda dentro de la web. Los avisos generales de pedidos y los recordatorios fuera de la web quedan pendientes. El límite por taller es de 30 fechas propias, 60 días sin envío, 60 periodos de alta demanda y 60 promociones, sujetos al tamaño del registro. A 360 px y 200 % «promociones» puede partirse en dos líneas.
 
+### #548 · Preferencias
+
+- «Probar movimientos y sonidos» (herramienta de la demo) no se incluye; «Probar entrega» reproduce el sonido y la vibración de entrega con las preferencias actuales y no tiene animación propia; «Olvidé mi PIN» ya está.
+- «Olvidé mi PIN» pide confirmar en un diálogo modal; cerrar sesión solo quita el PIN y desbloquea si el cierre terminó bien. Si falla, el PIN sigue activo. Los cambios sin enviar quedan apartados en este dispositivo para cuando vuelva a entrar; los datos del taller no se borran.
+- El PIN local usa su propia clave `maca-device-pin-v1` porque el almacén de preferencias reescribe la suya con otra forma. Solo guarda sal y prueba PBKDF2-SHA256; no cifra los datos del navegador.
+- Tras 5 intentos incorrectos se espera 30 s, duplicando la espera en cada tanda hasta 15 min, en localStorage (`maca-device-pin-lockout-v1`). Es un bloqueo de comodidad sobre datos locales sin cifrar; quien tenga el equipo y devtools puede saltarlo; no sustituye cifrar los datos ni «Máxima seguridad».
+- [Global] v1.17 usa cápsulas 999px y diálogos de 18 px; se conservan por ser el diseño aprobado.
+
 ### #565 · Mi página del taller
 
 - «Probar publicación» no se programa: la publicación es real por la ruta pública de solo lectura del Worker, con caché de 5 minutos; al guardar, los cambios se ven en la página pública en minutos.

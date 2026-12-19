@@ -38,6 +38,7 @@ function IconShare() {
 
 export function Answer117(props: ReviewProps117) {
   const h = useAnswer117(props);
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const [showing, setShowing] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const initialAccepted = h.view?.answer?.kind === 'accepted';
@@ -64,7 +65,7 @@ export function Answer117(props: ReviewProps117) {
         });
         if (linked) {
           setExistingBooked(true);
-          h.setBooking(true);
+          if (canOrders) h.setBooking(true);
         }
         setChecking(false);
       } catch {
@@ -326,6 +327,15 @@ export function Answer117(props: ReviewProps117) {
                 <IconCheck /> {view.parts.length > 1 ? `Ya aceptó · ${h.index + 1}` : 'Ya aceptó'}
               </button>
             </>
+          ) : acceptedAnswer && !canOrders ? (
+            <button
+              className="btn light"
+              type="button"
+              disabled={h.busy}
+              onClick={() => { if (!h.busy) props.close('answered'); }}
+            >
+              Ver cotizaciones
+            </button>
           ) : (
             <button
               className="btn"
