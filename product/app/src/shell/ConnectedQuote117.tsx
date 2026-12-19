@@ -259,6 +259,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   useEffect(() => {
     if (locked || api.phase !== 'lista') return;
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    // React Native nativo y los entornos de prueba tienen `window` sin eventos del DOM.
+    if (typeof window.addEventListener !== 'function' || typeof document.addEventListener !== 'function') return;
     const touch = (): void => {
       const now = Date.now();
       lastPinActivity.current = now;
