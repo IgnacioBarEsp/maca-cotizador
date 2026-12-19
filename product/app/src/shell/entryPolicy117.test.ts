@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryPolicy117, needsEntry117 } from './entryPolicy117';
+import { entryNotice117, entryPolicy117, heldEntry117, needsEntry117, showsEntry117, UPDATE_REQUIRED_117 } from './entryPolicy117';
 
 describe('entryPolicy117', () => {
   it('rejects absent, invalid, and crossed ids', () => {
@@ -78,5 +78,102 @@ describe('needsEntry117', () => {
     expect(second).toEqual(first);
     expect(needsEntry117(first, false, false)).toBe(false);
     expect(needsEntry117(second, false, false)).toBe(false);
+  });
+});
+
+// #594: una cuenta vinculada que no puede llegar a v1.17 va a la entrada v1.17, nunca a la app anterior (#416).
+describe('heldEntry117, showsEntry117 y entryNotice117 (#594)', () => {
+  const restricted = { allowGuest: false };
+  const guestAllowed = { allowGuest: true };
+  const linked = (credential: boolean | 'none' = true) => ({
+    linkedCode: 'D1',
+    ...(credential === 'none' ? {} : { hasCredential: () => credential }),
+  });
+  const local = { linkedCode: null };
+  const report = (state: string, revoked?: 'device' | 'account') => ({ state, ...(revoked ? { revoked } : {}) });
+  const view = (session: Parameters<typeof heldEntry117>[1], state: ReturnType<typeof report> | null, welcomeOpen = false) =>
+    ({ session, report: state, welcomeOpen });
+
+  const PASSWORD = 'Escribe otra vez tu contraseña para seguir. Lo pendiente se conserva.';
+  const DEVICE_GONE = 'Este teléfono se desconectó de la cuenta. Entra otra vez con tu cuenta.';
+  const ACCOUNT_GONE = 'Tu cuenta ya no tiene acceso a MACA.';
+
+  it('needs_password: la entrada v1.17 pide la contraseña otra vez', () => {
+    for (const policy of [restricted, guestAllowed]) {
+      expect(heldEntry117(policy, linked(), report('needs_password'))).toBe('needs_password');
+      expect(showsEntry117(policy, view(linked(), report('needs_password')))).toBe(true);
+      expect(entryNotice117(policy, linked(), report('needs_password'))).toBe(PASSWORD);
+    }
+  });
+
+  it('sin credencial (hasCredential() !== true): la misma entrada, aunque la cuenta no haya respondido', () => {
+    for (const session of [linked(false), linked('none')]) {
+      for (const state of [null, report('synced'), report('offline'), report('backoff')]) {
+        expect(heldEntry117(restricted, session, state)).toBe('needs_password');
+        expect(showsEntry117(restricted, view(session, state))).toBe(true);
+        expect(entryNotice117(restricted, session, state)).toBe(PASSWORD);
+      }
+    }
+  });
+
+  it('update_required: la entrada v1.17 dice que hay que actualizar, también sin credencial', () => {
+    expect(heldEntry117(restricted, linked(), report('update_required'))).toBe('update_required');
+    expect(heldEntry117(restricted, linked(false), report('update_required'))).toBe('update_required');
+    expect(showsEntry117(restricted, view(linked(), report('update_required')))).toBe(true);
+    expect(entryNotice117(restricted, linked(), report('update_required'))).toBe(UPDATE_REQUIRED_117);
+    expect(UPDATE_REQUIRED_117).toBe('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+  });
+
+  it('revoked: la entrada v1.17 para volver a entrar, por teléfono o por cuenta', () => {
+    expect(heldEntry117(restricted, linked(), report('revoked', 'device'))).toBe('revoked');
+    expect(heldEntry117(restricted, linked(false), report('revoked'))).toBe('revoked');
+    expect(showsEntry117(restricted, view(linked(), report('revoked', 'account')))).toBe(true);
+    expect(entryNotice117(restricted, linked(), report('revoked', 'device'))).toBe(DEVICE_GONE);
+    expect(entryNotice117(restricted, linked(), report('revoked'))).toBe(DEVICE_GONE);
+    expect(entryNotice117(restricted, linked(), report('revoked', 'account'))).toBe(ACCOUNT_GONE);
+  });
+
+  it('tras la desconexión, ya sin cuenta, la entrada conserva el aviso; sin forzar la entrada si hay modo sin cuenta', () => {
+    expect(heldEntry117(restricted, local, report('revoked', 'device'))).toBeNull();
+    expect(entryNotice117(restricted, local, report('revoked', 'device'))).toBe(DEVICE_GONE);
+    expect(entryNotice117(restricted, local, report('revoked', 'account'))).toBe(ACCOUNT_GONE);
+    expect(showsEntry117(restricted, view(local, report('revoked')))).toBe(true);
+    expect(showsEntry117(guestAllowed, view(local, report('revoked')))).toBe(false);
+  });
+
+  it('sin cuenta, un aviso viejo de la cuenta no se repite', () => {
+    for (const state of ['needs_password', 'update_required', 'synced', 'offline']) {
+      expect(heldEntry117(restricted, local, report(state))).toBeNull();
+      expect(entryNotice117(restricted, local, report(state))).toBeUndefined();
+    }
+    expect(entryNotice117(restricted, local, null)).toBeUndefined();
+  });
+
+  it('una cuenta sana con credencial sigue a v1.17 sin aviso', () => {
+    for (const state of [null, report('synced'), report('offline'), report('backoff')]) {
+      expect(heldEntry117(restricted, linked(), state)).toBeNull();
+      expect(showsEntry117(restricted, view(linked(), state))).toBe(false);
+      expect(entryNotice117(restricted, linked(), state)).toBeUndefined();
+    }
+    expect(showsEntry117(restricted, view(linked(), report('synced'), true))).toBe(true);
+  });
+
+  it('sin la política 117 (la app de laboratorio) nada cambia: nunca retiene ni avisa', () => {
+    const sessions = [linked(), linked(false), linked('none'), local, null];
+    const states = [null, ...['synced', 'offline', 'backoff', 'needs_password', 'update_required', 'revoked'].map((state) => report(state))];
+    for (const session of sessions) {
+      for (const state of states) {
+        expect(heldEntry117(null, session, state)).toBeNull();
+        expect(entryNotice117(null, session, state)).toBeUndefined();
+        expect(showsEntry117(null, view(session, state))).toBe(false);
+        expect(showsEntry117(null, view(session, state, true))).toBe(false);
+      }
+    }
+  });
+
+  it('sin sesión abierta todavía no decide nada', () => {
+    expect(heldEntry117(restricted, null, report('needs_password'))).toBeNull();
+    expect(showsEntry117(restricted, view(null, report('revoked')))).toBe(false);
+    expect(entryNotice117(restricted, undefined, report('revoked'))).toBeUndefined();
   });
 });
