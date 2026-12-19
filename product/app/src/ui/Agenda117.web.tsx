@@ -160,7 +160,23 @@ export function Agenda117({ props, h }: { props: OrdersProps117; h: H117 }) {
       prev = day;
       nodes.push(<h3 className="agGroup" key={`group-${row.order.id}`}>{day ? fmtDay(day, true, today) : 'Sin fecha'}</h3>);
     }
-    nodes.push(<React.Fragment key={row.order.id}>{rowNode(row, props, h)}</React.Fragment>);
+    nodes.push(
+      <React.Fragment key={row.order.id}>
+        {rowNode(row, props, h)}
+        {row.notice ? (
+          <div className="panel" role="status" aria-live="polite">
+            <p>{row.notice}</p>
+            {row.conflictOpId ? (
+              <div className="row">
+                <button type="button" className="btn light" disabled={h.busy} onClick={() => { void h.dismissNotice(row.conflictOpId); }}>
+                  Entendido
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </React.Fragment>,
+    );
   }
 
   const choosePeriod = (i: number) => {

@@ -267,6 +267,41 @@ it('clears the mounted session when the post-logout snapshot read fails', async 
     await unmount();
   }
 });
+
+it('Minor 3: cerrar sesión borra las intenciones de pago diferido guardadas', async () => {
+  const key = 'maca-deferred-payment-v1:u1\u0002taller';
+  const fakeStorage = () => {
+    const values = new Map<string, string>([
+      [key, JSON.stringify([{ paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', at: '2026-12-18T18:00:00Z' }])],
+      ['otra-llave', 'se queda'],
+    ]);
+    return {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (name: string) => values.get(name) ?? null,
+      setItem: (name: string, value: string) => { values.set(name, String(value)); },
+      removeItem: (name: string) => { values.delete(name); },
+      clear: () => { values.clear(); },
+      remaining: (name: string) => values.get(name) ?? null,
+    };
+  };
+  const globals = globalThis as Record<string, unknown>;
+  const previous = globals.localStorage;
+  const storage = fakeStorage();
+  globals.localStorage = storage;
+  const { probe, act, until, settle, unmount } = await mount();
+  try {
+    await until(() => probe.api?.phase === 'lista');
+    await settle();
+    await act(async () => { await probe.api!.signOut(); });
+    expect(storage.remaining(key)).toBeNull();
+    expect(storage.remaining('otra-llave')).toBe('se queda');
+  } finally {
+    if (previous === undefined) delete globals.localStorage;
+    else globals.localStorage = previous;
+    await unmount();
+  }
+});
 describe('native API configuration', () => {
   it.each([
     [undefined, true],

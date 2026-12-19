@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "connect-payment-review-web-v117",
+  "issue": 550,
+  "reviewedOn": "2026-12-18",
+  "evidenceRef": "docs/residencia/evidence/E-550-revisar-pagos-web.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "El punto de entrada no cambia. La elección P-115 y el flujo F-23 se registran en el change.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance de #550 conecta una capacidad ya prevista. El plan no cambia.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No abre preguntas para MACA. La app nativa ya define P-55 A-R2.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción no cambia. La web v1.17 conecta una capacidad existente.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito se registra al fusionar el PR de #550.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis y el título no cambian. Solo se conecta la revisión de pagos en la web.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

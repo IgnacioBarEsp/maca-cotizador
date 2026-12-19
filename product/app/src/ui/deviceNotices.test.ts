@@ -27,6 +27,15 @@ it('identifica la versión guardada en un conflicto sin atribuirla a una cuenta'
   );
 });
 
+it('avisa que otra persona corrigió el pago primero cuando el reemplazo perdedor queda sin registro', () => {
+  const replacement: Operation = {
+    ...op, entity: 'payment', entityId: 'reemplazo-perdedor', kind: 'append',
+    fields: { orderId: 'pedido-ficticio', amountCents: 500, method: 'efectivo', effectiveDate: '2026-11-12', replaces: 'pago-original' },
+  };
+  expect(conflictNotice({ opId: replacement.opId, op: replacement, current: null }))
+    .toBe('Otra persona corrigió este pago primero. Revisa la fecha.');
+});
+
 it('un aviso de precios usa el nombre Precios', () => {
   expect(failedChangeNotice({ localSeq: 3, op: { ...op, entity: 'setting', entityId: 'global' }, record: null, reason: 'bad_fields:factors:lista' }))
     .toMatch(/^Precios\b/);

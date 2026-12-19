@@ -32,6 +32,16 @@ function legacyUpdate(client: TestClient): Operation {
 }
 
 describe('configuración de precios en el Worker v3', () => {
+  it('acepta una edición de precios en cola creada con protocolVersion 3', async () => {
+    const client = await device();
+    const current = (await readLocal(client))!;
+    const fields = pair('percentage', '1.6');
+    const queued: Operation = { ...legacyUpdate(client), protocolVersion: 3, baseRevision: current.revision, fields };
+    const response = await send(client, [queued]);
+    expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
+    expect(JSON.parse(String((await readServer())?.fields))).toMatchObject(fields);
+  });
+
   it('hace converger dos cuentas y guarda una cadena propia y reglas sin perder el par después de perder el ACK', async () => {
     const first = await device();
     const second = await device();
@@ -146,8 +156,8 @@ describe('configuración de precios en el Worker v3', () => {
     ).bind(one.opId, one.deviceId, one.entity, one.entityId, '2026-11-29T23:59:59Z').run();
     for (const version of [1, 2]) {
       old.transport.pullVersion = version;
-      expect(await old.transport.pull(0, old.link.epoch)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 3 } });
-      expect(await send(old, [two], version)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 3 } });
+      expect(await old.transport.pull(0, old.link.epoch)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } });
+      expect(await send(old, [two], version)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } });
     }
     expect(await readServer()).toEqual(before);
     const state = pair('independent', '1.9');

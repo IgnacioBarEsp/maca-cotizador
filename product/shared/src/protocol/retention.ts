@@ -45,7 +45,7 @@ function anonymizedKeys(cleared: ReadonlyMap<string, LocalRecord>): ClearedKeys 
 /** The record a trace whose own record the server never kept depends on: the winner of a conflict or, for a rejected
  * order the server never saved, its quote. */
 function followedKey(trace: FailedOp | Conflict): string | null {
-  if ('current' in trace) return recordKey(trace.current.entity, trace.current.id);
+  if ('current' in trace) return trace.current ? recordKey(trace.current.entity, trace.current.id) : null;
   const { op, record } = trace;
   return op.entity === 'order' && op.kind === 'create' && record === null && typeof op.fields.quoteId === 'string'
     ? recordKey('quote', op.fields.quoteId) : null;
@@ -108,8 +108,12 @@ export function redactFailed(entry: FailedOp, cleared: ReadonlyMap<string, Local
 /** A conflict also names the record that won, which can be another one (the order a quote already had). */
 export function redactConflict(conflict: Conflict, cleared: ReadonlyMap<string, LocalRecord>): Conflict | null {
   const { op, current } = conflict;
-  if (!cleared.has(recordKey(current.entity, current.id)) && !opRecords(op).some(({ key }) => cleared.has(key))) return null;
-  return { ...conflict, op: redactOp(op, cleared, followed(conflict, cleared)), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
+  if (!(current && cleared.has(recordKey(current.entity, current.id))) && !opRecords(op).some(({ key }) => cleared.has(key))) return null;
+  return {
+    ...conflict,
+    op: redactOp(op, cleared, followed(conflict, cleared)),
+    ...(current && { current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } }),
+  };
 }
 
 /** Whether the server already cleared the record of a rejected op: what waits behind it has nothing to wait for. */

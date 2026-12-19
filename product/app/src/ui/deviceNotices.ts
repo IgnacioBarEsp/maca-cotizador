@@ -84,8 +84,8 @@ export function failedNoticeAction(entries: readonly FailedOp[], erased: Fields 
 }
 
 export function conflictNoticeAction({ op, current }: Conflict) {
-  const value = current.fields[op.entity === 'quote' ? 'title' : 'name'];
-  const about = typeof value === 'string' && value.trim() ? value.trim() : lower(subject(op.entity, op.fields, current.fields));
+  const value = current?.fields[op.entity === 'quote' ? 'title' : 'name'];
+  const about = typeof value === 'string' && value.trim() ? value.trim() : lower(subject(op.entity, op.fields, current?.fields));
   return { text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
 }
 
@@ -207,10 +207,15 @@ function failedRecovery(entry: FailedOp): string {
   return recovery;
 }
 
+export const PAYMENT_REPLACEMENT_CONFLICT = 'Otra persona corrigió este pago primero. Revisa la fecha.';
+
 export function conflictNotice({ op, current }: Conflict): string {
+  if (op.entity === 'payment' && op.kind === 'append' && typeof op.fields.replaces === 'string') {
+    return PAYMENT_REPLACEMENT_CONFLICT;
+  }
   // The server compares revisions before it looks at the retention, so an order edited offline ends here.
-  if (op.kind === 'update' && op.entityId === current.id && current.fields.anonymizedAt) return expired(op.entity);
-  const name = subject(op.entity, op.fields, current.fields);
+  if (current && op.kind === 'update' && op.entityId === current.id && current.fields.anonymizedAt) return expired(op.entity);
+  const name = subject(op.entity, op.fields, current?.fields);
   const recovery = op.entity === 'quote'
     ? 'Se guardó la versión que llegó primero. Ábrela para revisar qué quedó.'
     : 'Se guardó la versión que llegó primero. Vuelve a abrirla y revisa qué quedó antes de editar.';

@@ -114,6 +114,17 @@ describe('contrato de RecordStore: adaptador IndexedDB', () => {
     }
   });
 
+  it('guarda y lee un conflicto con current null sin intentar abrir un registro', async () => {
+    const store = await IndexedDbRecordStore.open(`conflicto-null-${crypto.randomUUID()}`, new IDBFactory());
+    try {
+      const op = { opId: 'op-null', deviceId: 'dev', entity: 'material' as const, entityId: 'm1', kind: 'update' as const, fields: { name: 'Ficticio' }, protocolVersion: PROTOCOL_VERSION };
+      await store.applyPullPage([], { cursor: '1' }, [{ opId: 'op-null', op, current: null }]);
+      expect(await store.listConflicts()).toEqual([{ opId: 'op-null', op, current: null }]);
+    } finally {
+      store.close();
+    }
+  });
+
   it('conserva juntos el modo, la lista y la revisión pendiente al reabrir', async () => {
     const factory = new IDBFactory();
     const name = 'precios-ficticios';

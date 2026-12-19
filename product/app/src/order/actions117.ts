@@ -1,6 +1,7 @@
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
 import { readAgenda117 } from './agenda117';
-import { paymentSummary, savePayment, reversePayment, type Payment } from './payments';
+import { paymentSummary, savePayment, type Payment } from './payments';
+import { confirmPayment117, correctPaymentDate117, markPayment117, voidPayment117 } from './paymentReview117';
 import { moveOrder, deliverOrder, cancelOrder } from './state';
 import { correctionStates } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
@@ -84,6 +85,11 @@ function optimisticRow(
       };
       return withPayments([reversal, ...shown.payments]);
     }
+    case 'flag':
+    case 'confirm':
+    case 'correctDate':
+      // Only the review trace or a replacement changes: the row waits for the fresh read before offering anything.
+      return { ...shown, reloading: true };
     case 'prepare':
       return withState('en_produccion', 'En producción');
     case 'ready':
@@ -146,8 +152,27 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           if (!target) throw new Error('Elige un pago existente.');
           if (target.reverses || target.amountCents <= 0) throw new Error('Elige el pago original.');
           if (fresh.payments.some((payment) => payment.reverses === action.paymentId)) throw new Error('Ya se anuló este pago.');
+          if (fresh.payments.some((payment) => payment.replaces === action.paymentId)) throw new Error('Ya se corrigió este pago.');
           reversalId = deps.newId();
-          await reversePayment(deps, target, beforeCommit, reversalId);
+          await voidPayment117(deps, order, target, action.reason, beforeCommit, reversalId);
+          break;
+        }
+        case 'flag': {
+          const target = fresh.payments.find((payment) => payment.id === action.paymentId);
+          if (!target) throw new Error('Elige un pago existente.');
+          await markPayment117(deps, order, target, action.reason, beforeCommit);
+          break;
+        }
+        case 'confirm': {
+          const target = fresh.payments.find((payment) => payment.id === action.paymentId);
+          if (!target) throw new Error('Elige un pago existente.');
+          await confirmPayment117(deps, order, target, beforeCommit);
+          break;
+        }
+        case 'correctDate': {
+          const target = fresh.payments.find((payment) => payment.id === action.paymentId);
+          if (!target) throw new Error('Elige un pago existente.');
+          await correctPaymentDate117(deps, order, target, action.date, beforeCommit);
           break;
         }
         case 'prepare':

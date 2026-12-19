@@ -3,6 +3,7 @@ import { orderBalance, type PaymentMethod } from '../../../shared/src/domain/ord
 import { localDate } from '../../../shared/src/domain/quote';
 import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { paymentIssueKey, type PaymentCloseResult117, type PaymentIssue } from '../../../shared/src/domain/payment-review';
 import { formatMoney, formatShopDate } from '../catalog/format';
 import type { CatalogDeps } from '../catalog/repository';
 
@@ -16,6 +17,10 @@ export interface Payment {
   createdBy: string;
   note: string | null;
   reverses: string | null;
+  replaces?: string | null;
+  /** #550: the reason a reversal or replacement closed a reviewed payment with, kept on the new payment itself. */
+  reviewIssue117?: PaymentIssue | null;
+  reviewResult117?: PaymentCloseResult117 | null;
 }
 
 export const PAYMENT_NAMES: Record<PaymentMethod, string> = {
@@ -29,6 +34,11 @@ export function readPayments(records: LocalRecord[]): Payment[] {
       id, orderId: String(fields.orderId), amountCents: Number(fields.amountCents), method: fields.method as PaymentMethod,
       effectiveDate: String(fields.effectiveDate), createdAt: String(fields.createdAt), createdBy: String(fields.createdBy),
       note: typeof fields.note === 'string' ? fields.note : null, reverses: typeof fields.reverses === 'string' ? fields.reverses : null,
+      replaces: typeof fields.replaces === 'string' ? fields.replaces : null,
+      ...(fields.reviewIssue117 != null ? {
+        reviewIssue117: paymentIssueKey(fields.reviewIssue117),
+        reviewResult117: fields.reviewResult117 === 'anulado' || fields.reviewResult117 === 'corregido' ? fields.reviewResult117 as PaymentCloseResult117 : null,
+      } : {}),
     }];
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -42,7 +52,9 @@ export function suggestedAdvance(cents: number, percent: number): number {
   return Number((BigInt(cents) * BigInt(percent) + 50n) / 100n);
 }
 
-export interface PaymentInput { amountCents: number; method: PaymentMethod; effectiveDate: string; note?: string | null }
+export interface PaymentInput {
+  amountCents: number; method: PaymentMethod; effectiveDate: string; note?: string | null;
+}
 
 export type AdvanceReceipt =
   | { received: false }
@@ -57,9 +69,16 @@ export function reservationPayment(receipt: AdvanceReceipt): PaymentInput | unde
   return { amountCents, method, effectiveDate };
 }
 
-export function paymentFields(input: PaymentInput, orderId: string, author: string, createdAt: string, reverses: string | null = null): Fields {
+export function paymentFields(
+  input: PaymentInput, orderId: string, author: string, createdAt: string, reverses: string | null = null, replaces: string | null = null,
+  review?: { issue: PaymentIssue; result: PaymentCloseResult117 },
+): Fields {
   if (input.effectiveDate > localDate(new Date(createdAt))) throw new Error('Escribe la fecha en que recibiste el pago. No puede ser futura.');
-  const fields: Fields = { ...input, note: input.note?.trim() || null, orderId, createdAt, createdBy: author, reverses };
+  const fields: Fields = {
+    amountCents: input.amountCents, method: input.method, effectiveDate: input.effectiveDate,
+    note: input.note?.trim() || null, orderId, createdAt, createdBy: author, reverses, ...(replaces ? { replaces } : {}),
+    ...(review ? { reviewIssue117: review.issue, reviewResult117: review.result } : {}),
+  };
   if (validateRecord('payment', fields)) throw new Error('Revisa el importe, la fecha y la forma de pago.');
   return fields;
 }
@@ -76,6 +95,7 @@ async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, i
     if (reverses || reviewedBalance !== undefined) {
       const payments = readPayments(await deps.store.listRecords());
       if (reverses && payments.some((payment) => payment.reverses === reverses)) throw new Error('Ya se anuló este pago.');
+      if (reverses && payments.some((payment) => payment.replaces === reverses)) throw new Error('Ya se corrigió este pago.');
       const total = order.fields.totalCents;
       if (reviewedBalance !== undefined && (typeof total !== 'number' || !Number.isSafeInteger(total)
         || orderBalance(total, payments.filter((payment) => payment.orderId === orderId)) !== reviewedBalance)) {
@@ -157,8 +177,10 @@ export function similarPayments(fields: Fields, payments: readonly Payment[], ex
   const cents = Number(fields.amountCents);
   if (!Number.isSafeInteger(cents) || cents <= 0) return [];
   const reversed = new Set(payments.map((payment) => payment.reverses).filter((id): id is string => typeof id === 'string'));
+  const replaced = new Set(payments.map((payment) => payment.replaces).filter((id): id is string => typeof id === 'string'));
   return payments.filter((payment) => payment.amountCents === cents && payment.method === fields.method
-    && payment.effectiveDate === fields.effectiveDate && !payment.reverses && !reversed.has(payment.id) && !exceptIds.includes(payment.id));
+    && payment.effectiveDate === fields.effectiveDate && !payment.reverses && !reversed.has(payment.id)
+    && !replaced.has(payment.id) && !exceptIds.includes(payment.id));
 }
 
 /** «Ya hay un pago igual en D1-0007 · Ramo ficticio. Revisa que no sea el mismo antes de anotarlo.» (#262) */

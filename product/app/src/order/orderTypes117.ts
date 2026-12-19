@@ -1,5 +1,6 @@
 import type { OrderRecord } from './repository';
 import type { Payment } from './payments';
+import type { PaymentReviewReason117 } from './paymentReview117';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import type { Permission } from '../../../shared/src/domain/accounts';
 import type { Booking117 } from '../../../shared/src/domain/booking-fields117';
@@ -21,6 +22,9 @@ export type AgendaItem117 = {
   size?: string;
   /** The write is queued but this is an optimistic row; actions wait for a fresh read. */
   reloading?: boolean;
+  notice?: string;
+  conflictOpId?: string;
+  conflictOpIds?: string[];
 };
 
 export type OrdersProps117 = {
@@ -35,11 +39,15 @@ export type OrdersProps117 = {
   recorder?: string;
   receivers?: readonly string[];
   canWrite?: (permission: Permission | null) => boolean;
+  dismissConflict?: (opId: string) => Promise<boolean>;
 };
 
 export type OrderAction117 =
   | { kind: 'pay'; cents: number; method: PaymentMethod; at: string; receiver: string }
-  | { kind: 'reverse'; paymentId: string }
+  | { kind: 'reverse'; paymentId: string; reason?: PaymentReviewReason117 }
+  | { kind: 'flag'; paymentId: string; reason: PaymentReviewReason117 }
+  | { kind: 'confirm'; paymentId: string }
+  | { kind: 'correctDate'; paymentId: string; date: string }
   | { kind: 'prepare' | 'ready' | 'route' }
   | { kind: 'deliver'; day: string; time: string; name: string; relation: string }
   | { kind: 'cancel'; note: string; outcome: 'credito' | 'reembolso' | 'ninguno' }

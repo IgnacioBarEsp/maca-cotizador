@@ -127,7 +127,7 @@ export function SavedScreen({ api, active = true, backLabel, onBack, onOpenQuote
       {api.conflicts.length > 0 ? (
         <SettingsGroup title="Cambios al mismo tiempo">
           {api.conflicts.map((entry) => {
-            const quote = entry.op.entity === 'quote' ? quoteFor(entry.current.id) : undefined;
+            const quote = entry.op.entity === 'quote' ? quoteFor(entry.current?.id ?? '') : undefined;
             return undoLine(entry.opId) ?? (
               <View key={entry.opId} style={styles.entry}>
                 <Text style={body}>{conflictNotice(entry)}</Text>

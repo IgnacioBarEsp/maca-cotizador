@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**450 de 1055 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**458 de 1063 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (17 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -777,6 +777,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Save rules without losing concurrent changes | The session is revoked | Vitest `product/app/src/order/rulesStore117.test.ts` “no escribe si la sesión ya no está vigente” |
 | Confirm a shorter retention period | Lower the period | Vitest `product/app/src/order/rules117.test.ts` “Bajar el plazo de retiro pide confirmación y dice de cuánto a cuánto” |
 | Confirm a shorter retention period | Raise the period | Vitest `product/app/src/order/rules117.test.ts` “Subir el plazo de retiro guarda sin pedir confirmación” |
+| Review flagged payments in the connected web app | Flag a payment | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Marcar escribe solo paymentChecks117 en el pedido y deja intacto el pago.” |
+| Review flagged payments in the connected web app | Confirm a payment | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Confirmar escribe result verificado, resolvedAt y resolvedBy sin tocar el pago y lo saca de la lista.” |
+| Review flagged payments in the connected web app | Void a payment with confirmation | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Anular pide confirmación en un diálogo modal, registra la reversa y result anulado en la misma transacción y conserva el original.” |
+| Review flagged payments in the connected web app | Keep the void when the order trace loses a conflict | Vitest `product/server/test/payment-review.test.ts` “M1: a batch whose order trace loses a conflict keeps the void with its reason, and it is not pending again” |
+| Review flagged payments in the connected web app | Correct the date atomically | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Corregir fecha anota un solo pago nuevo con replaces, el mismo importe y método” |
+| Review flagged payments in the connected web app | Reject double correction or correcting a reversed payment | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Una segunda corrección, corregir un pago reversado o cambiar importe, método o fecha se rechaza sin efectos.” |
+| Review flagged payments in the connected web app | Keep stale or foreign checks untouched | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “Una revisión vieja, un pago de otro pedido o taller, campos de dinero o más de 8 KiB se rechazan sin modificar el estado.” |
+| Review flagged payments in the connected web app | Older app receives the update notice | Manual `docs/residencia/evidence/E-550-revisar-pagos-web.md` “recibe 426 protocol_unsupported con minProtocolVersion 4 y muestra el aviso de actualizar la app.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

@@ -12,6 +12,7 @@ import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentations';
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
+import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
 
 export const SHORT_TEXT_MAX = 120;
 export const NOTE_MAX = 500;
@@ -544,6 +545,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     imageKeys: opt(imageKeys),
     imageNotes: opt(imageNotes),
     notes: opt(text(NOTE_MAX)),
+    paymentChecks117: opt(paymentChecks117Check),
     anonymizedAt: opt(auditInstant),
   },
   payment: {
@@ -554,7 +556,11 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     method: req(oneOf(PAYMENT_METHODS)),
     effectiveDate: req(calendarDate),
     reverses: opt(id),
+    replaces: opt(id),
     note: opt(text(NOTE_MAX)),
+    // #550: the reversal or replacement of a reviewed payment carries its reason and result (only append, never edited).
+    reviewIssue117: opt(oneOf(PAYMENT_ISSUES)),
+    reviewResult117: opt(oneOf(PAYMENT_CLOSE_RESULTS)),
   },
 };
 
@@ -664,8 +670,15 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (fields.state === 'cancelado') return require('cancelledAt') ?? require('cancelOutcome');
     return null;
   },
-  payment: (fields) =>
-    (fields.reverses ? Number(fields.amountCents) < 0 : Number(fields.amountCents) > 0) ? null : 'bad_fields:amountCents:reversa',
+  payment: (fields) => {
+    if (fields.replaces != null && (fields.reverses != null || Number(fields.amountCents) <= 0)) return 'bad_fields:replaces:reversa';
+    const reviewIssue = fields.reviewIssue117 ?? null;
+    const reviewResult = fields.reviewResult117 ?? null;
+    if ((reviewIssue === null) !== (reviewResult === null)) return 'bad_fields:reviewResult117:par';
+    if (reviewResult === 'anulado' && fields.reverses == null) return 'bad_fields:reviewResult117:reversa';
+    if (reviewResult === 'corregido' && fields.replaces == null) return 'bad_fields:reviewResult117:reemplazo';
+    return (fields.reverses ? Number(fields.amountCents) < 0 : Number(fields.amountCents) > 0) ? null : 'bad_fields:amountCents:reversa';
+  },
 };
 
 /** Operation kinds a device may send for each dictionary entity (10-data-model §3). */
