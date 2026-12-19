@@ -664,7 +664,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               today={localDate(new Date())}
               now={() => new Date().toISOString()}
               canEdit={canEdit}
-              load={() => loadPage117(port.deps, isCurrent)}
+              load={() => {
+                const guard = writeGuard();
+                return loadPage117(port.deps, () => writeLive117(guard, null));
+              }}
               save={async (base, change) => {
                 const saved = await datesWrite((deps, live) => savePage117(deps, live, base, change));
                 if (saved === null) throw new Error('No autorizado');
