@@ -772,7 +772,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               onStock={() => openTools('stock')}
               onRules={() => setNotice(true)}
-              onPreferences={() => setNotice(true)}
+              onPreferences={() => openTools('preferences')}
             />
           ) : tools.page === 'people' ? (
             <People117
