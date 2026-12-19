@@ -42,6 +42,9 @@
 //       --max-horas (26 por omisión: el cron corre cada día). Sin pendientes, pasa. Con --primer-despliegue si,
 //       pasa solo si están pendientes todas las migraciones del repositorio y la base no tiene
 //       ninguna tabla, vista, índice ni disparador propio (esquema real vacío, sin datos que respaldar).
+//   node scripts/produccion.mjs punto-de-regreso --config <archivo>
+//       Antes de migrar: pide a D1 el bookmark actual de Time Travel e imprime «PASS punto de regreso D1: <bookmark>».
+//       Si Wrangler falla o no devuelve exactamente un bookmark, sale con 1: sin punto de regreso no se migra.
 //   node scripts/produccion.mjs confirmar-version --config <archivo> --registro <salida-de-wrangler-deploy>
 //       Comprueba que la versión que acaba de publicar wrangler deploy es la única activa al 100 %.
 //   node scripts/produccion.mjs sembrar-marcas --config <archivo> [--local si]
@@ -160,6 +163,7 @@ const ALLOWED_OPTIONS = {
   'estado-respaldo': ['config', 'max-horas'],
   'sembrar-marcas': ['config', 'local'],
   'respaldo-antes-de-migrar': ['config', 'max-horas', 'primer-despliegue'],
+  'punto-de-regreso': ['config'],
   'lista-cuentas': ACCOUNT_OPTIONS,
   'alta-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar'],
   'baja-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar', 'dispositivos-sincronizados', 'ultima-admin'],
@@ -262,7 +266,45 @@ export function exportBundle(dist) {
   if (!bundle) throw new Error('exportacion_invalida: index.html no enlaza el paquete de JavaScript');
   const file = normalize(join(dist, bundle));
   if (!file.startsWith(normalize(dist) + sep) || !existsSync(file)) throw new Error('exportacion_invalida: falta el archivo del paquete de JavaScript');
+  const maps = sourceMapLeaks(dist);
+  if (maps.length) throw new Error(`exportacion_invalida: la exportación trae mapas de código fuente: ${maps.slice(0, 5).join(', ')}`);
   return bundle;
+}
+
+/** Files below a folder, as paths relative to it with «/». */
+function filesBelow(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    return entry.isDirectory() ? filesBelow(join(dir, entry.name), path) : [path];
+  });
+}
+
+/**
+ * Source maps in a web export (auditoría de publicación, m5): every «.map» file, and every JavaScript or CSS file
+ * whose last line points to one. A string inside the code that only looks like the comment does not count.
+ */
+export function sourceMapLeaks(dist) {
+  return filesBelow(dist).filter((path) => {
+    if (/\.map$/i.test(path)) return true;
+    if (!/\.(?:c|m)?js$|\.css$/i.test(path)) return false;
+    const tail = readFileSync(join(dist, path), 'utf8').slice(-2048);
+    return /(?:^|\n)\s*(?:\/\/|\/\*)[#@]\s*sourceMappingURL=\S+(?:\s*\*\/)?\s*$/.test(tail);
+  });
+}
+
+const BOOKMARK = /\b[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}\b/gi;
+
+/** The one Time Travel bookmark in `wrangler d1 time-travel info` output (JSON or text), or null. */
+export function timeTravelBookmark(output) {
+  let text = String(output ?? '');
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed?.bookmark === 'string') text = parsed.bookmark;
+  } catch {
+    // Text output: the bookmark is in the sentence and in the restore command.
+  }
+  const found = [...new Set((text.match(BOOKMARK) ?? []).map((value) => value.toLowerCase()))];
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Reads a JSON answer without trusting it; returns null when it is not JSON. */
@@ -954,6 +996,17 @@ export async function main(argv, { env = process.env, print = console.log, run =
       return 1;
     }
     print(`PASS versión publicada activa al 100 %: ${expected}`);
+    return 0;
+  }
+  if (command === 'punto-de-regreso') {
+    const read = run(['d1', 'time-travel', 'info', 'DB', '--json', '--config', config]);
+    const bookmark = read.status === 0 ? timeTravelBookmark(read.stdout) : null;
+    if (!bookmark) {
+      print('FAIL punto de regreso D1: Wrangler no devolvió un bookmark de Time Travel; no se migra sin punto de regreso');
+      return 1;
+    }
+    print(`PASS punto de regreso D1 (Time Travel): ${bookmark}`);
+    print(`Para volver a este punto: npx wrangler d1 time-travel restore <nombre de la base D1> --bookmark ${bookmark}`);
     return 0;
   }
   if (command === 'respaldo-antes-de-migrar') {
