@@ -6,12 +6,12 @@ export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
 
-export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'order' | 'payment';
+export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'order' | 'payment' | 'redemption';
 
 /** Editable data merged field by field: the last change the server accepts wins per field. */
 export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client'];
 /** Protected data: an update must match the expected revision or chain on the previous pending op. */
-export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'order'];
+export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'order', 'redemption'];
 /** Append-only data: created once, corrected only by a reversal entry. */
 export const APPEND_ONLY_ENTITIES: readonly EntityName[] = ['payment'];
 
@@ -37,6 +37,10 @@ export interface Operation {
   counterQuote?: { fields: Fields; baseRevision: number; prevOpId?: string | null };
   /** Optional payment captured together with the sale confirmation. */
   initialPayment?: { id: string; fields: Fields };
+  /** #566: the redemption written with its gift order (`order` create) or its redo (`baseRevision` of the undone one). */
+  redemption?: { id: string; kind: 'create' | 'update'; baseRevision?: number; fields: Fields };
+  /** #566: the cancellation of the gift written with an undo (`redemption` update), with the gift's `baseRevision`. */
+  giftCancel?: { orderId: string; baseRevision: number; fields: Fields };
   protocolVersion: number;
 }
 

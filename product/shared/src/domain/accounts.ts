@@ -41,6 +41,7 @@ const ENTITY_PERMISSION: Record<EntityName, Permission | null> = {
   quote: null,
   order: 'pedidos',
   payment: 'pedidos',
+  redemption: 'pedidos',
 };
 
 /** The permission a write of this entity needs, or null when every account may write it. */

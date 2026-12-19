@@ -50,6 +50,7 @@ import {
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
 import { anonymizeFields, validateRecord } from '../domain/dictionary';
+import { resolveRedemptionRace, type ClubRedemption } from '../domain/club-florece';
 
 export class NetworkError extends Error {
   constructor(message = 'Sin internet por ahora.') {
@@ -74,6 +75,8 @@ export interface TransportResponse<T> {
 export interface Transport {
   push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
   pull(cursor: number, epoch: string, pricingReceipts?: readonly string[]): Promise<TransportResponse<PullResponse>>;
+  /** #566 M1(b): the group of merged client cards the server resolved for one client id. */
+  clubClientIds?(clientId: string): Promise<TransportResponse<{ clientIds: string[] }>>;
 }
 
 export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -128,7 +131,7 @@ export function hiddenKeys(raw: string | null): string[] {
 export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
 
 function isOrderWrite(entity: EntityName): boolean {
-  return entity === 'order' || entity === 'payment';
+  return entity === 'order' || entity === 'payment' || entity === 'redemption';
 }
 
 export const META = {
@@ -223,6 +226,21 @@ export class SyncEngine {
 
   async ordersEnabled(): Promise<boolean> {
     return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
+  }
+
+  /** #566 M1(b): the client group from the transport when it offers one; null offline or on an older transport. */
+  async clubClientIds(clientId: string): Promise<readonly string[] | null> {
+    const call = this.transport.clubClientIds;
+    if (typeof call !== 'function') return null;
+    try {
+      const response = await call.call(this.transport, clientId);
+      if (response.status !== 200 || response.body === null || typeof response.body !== 'object') return null;
+      const ids = (response.body as { clientIds?: unknown }).clientIds;
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) return null;
+      return ids.length > 0 ? ids as string[] : null;
+    } catch {
+      return null;
+    }
   }
 
   private async requireOrders(entity: EntityName): Promise<void> {
@@ -328,6 +346,69 @@ export class SyncEngine {
           : undefined;
       checkCommit?.();
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta);
+      return op;
+    });
+  }
+
+  /** #566: creates the $0 gift order and its redemption in the same local transaction and operation. */
+  createRedemptionGift(
+    giftId: string,
+    fields: Fields,
+    redemption: { id: string; kind: 'create' | 'update'; baseRevision?: number; fields: Fields },
+  ): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('order');
+      if (await this.store.getRecord('order', giftId)) throw new Error('Este pedido ya estaba guardado.');
+      const existing = await this.store.getRecord('redemption', redemption.id);
+      if (redemption.kind === 'create' && existing && !existing.deleted) throw new Error('Este canje ya estaba guardado.');
+      if (redemption.kind === 'update' && (!existing || existing.deleted)) throw new Error('Este canje ya no existe.');
+      const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
+      const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
+      const next = Math.max(localHigh, serverHigh) + 1;
+      const withFolio: Fields = { ...fields, folio: formatFolio(this.identity.deviceCode, next) };
+      if (validateRecord('order', withFolio)) throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+      const fullFields: Fields = redemption.kind === 'update' && existing
+        ? {
+            ...existing.fields,
+            ...redemption.fields,
+            ...(existing.fields.createdBy === undefined ? {} : { createdBy: existing.fields.createdBy }),
+            ...(existing.fields.createdAt === undefined ? {} : { createdAt: existing.fields.createdAt }),
+          }
+        : { ...redemption.fields };
+      if (validateRecord('redemption', fullFields)) throw new Error('Revisa los datos del canje.');
+      const op = this.op('order', giftId, 'create', withFolio, { baseRevision: 0, prevOpId: null });
+      op.redemption = {
+        id: redemption.id,
+        kind: redemption.kind,
+        ...(redemption.baseRevision === undefined ? {} : { baseRevision: redemption.baseRevision }),
+        fields: fullFields,
+      };
+      const companion: LocalRecord = redemption.kind === 'update' && existing
+        ? { ...existing, fields: fullFields }
+        : this.localRecord('redemption', redemption.id, fullFields);
+      await this.store.saveLocalMutation(this.localRecord('order', giftId, withFolio), op, { [META.folioLocalHigh]: String(next) }, [companion]);
+      return op;
+    });
+  }
+
+  /** #566: undoes a redemption and cancels its gift order in the same local transaction and operation. */
+  undoRedemption(id: string, patch: Fields, giftCancel?: { orderId: string; fields: Fields }): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('redemption');
+      const existing = await this.store.getRecord('redemption', id);
+      if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      const op = this.op('redemption', id, 'update', patch, {
+        baseRevision: existing.revision,
+        prevOpId: await this.lastPendingOpId('redemption', id),
+      });
+      const next: LocalRecord = { ...existing, fields: { ...existing.fields, ...patch } };
+      const companions: LocalRecord[] = [];
+      if (giftCancel) {
+        const gift = await this.store.getRecord('order', giftCancel.orderId);
+        if (gift && !gift.deleted) companions.push({ ...gift, fields: { ...gift.fields, ...giftCancel.fields } });
+        op.giftCancel = { orderId: giftCancel.orderId, baseRevision: gift?.revision ?? 0, fields: giftCancel.fields };
+      }
+      await this.store.saveLocalMutation(next, op, {}, companions);
       return op;
     });
   }
@@ -840,7 +921,40 @@ export class SyncEngine {
         && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
           && item.seq > 0 && item.fields.orderId === entry.op.entityId && item.fields.amountCents === initialPayment.fields.amountCents);
       const goneCapture = result.status === 'gone' && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'));
-      if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
+      const localRedemption = entry.op.redemption;
+      const adoptedRemote = result.status === 'invalid' && result.reason === 'id_in_use'
+        ? (entry.op.entity === 'redemption' && entry.op.kind === 'create'
+          ? result.record
+          : localRedemption
+            ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+            : null)
+        : null;
+      let adoptedRedemption = false;
+      if (adoptedRemote) {
+        const stored = fromRemote(adoptedRemote);
+        const storedFields = { id: stored.id, ...stored.fields } as unknown as ClubRedemption;
+        if (localRedemption) {
+          const localFields = { id: localRedemption.id, ...localRedemption.fields } as unknown as ClubRedemption;
+          latest.set(recordKey('redemption', stored.id), stored);
+          // The local gift never reached the server: it goes now, not at the next pull (m9). When the server keeps a
+          // gift with the same id, `result.record` below puts the server's copy back.
+          if (entry.op.entity === 'order') latest.set(recordKey('order', entry.op.entityId), tombstone('order', entry.op.entityId));
+          try {
+            const resolved = resolveRedemptionRace(localFields, storedFields);
+            if (resolved.extraGiftOrderId && resolved.extraGiftOrderId !== entry.op.entityId) {
+              latest.set(recordKey('order', resolved.extraGiftOrderId), tombstone('order', resolved.extraGiftOrderId));
+            }
+          } catch {
+            // Another record of the same card won: the local one was never stored either.
+            if (localRedemption.kind === 'create') latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+          }
+        } else {
+          latest.set(recordKey('redemption', stored.id), stored);
+        }
+        adoptedRedemption = true;
+        removeOpIds.push(entry.op.opId);
+        report.pushed += 1;
+      } else if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
         const reason = missingInitialPayment ? 'missing_order_payment' : result.status === 'gone' ? 'gone' : result.reason ?? 'invalid';
         failed.push({ localSeq: entry.localSeq, op: entry.op, reason, record: result.record });
         if (result.status === 'gone') {
@@ -865,8 +979,29 @@ export class SyncEngine {
       if (neverStored && (entry.op.kind === 'create' || entry.op.kind === 'append' || !result.record)) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
       }
-      if (result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
+      if (!adoptedRedemption && result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      // #566 m-c: the Worker may store a create under another id, as a Club gift and its redemption under the group's
+      // canonical holder (a phone offline without its cached group, an older app). The answer is `applied` with the
+      // server's ids, which `latest` already holds: the local copies under the old ids go, or the phone would keep two
+      // gifts and two redemptions of the same card.
+      const storedByServer = result.status === 'applied' || result.status === 'duplicate';
+      if (storedByServer && entry.op.kind === 'create' && result.record
+        && result.record.entity === entry.op.entity && result.record.id !== entry.op.entityId) {
+        latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      const storedRedemption = storedByServer && localRedemption
+        ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+        : null;
+      if (localRedemption && storedRedemption && storedRedemption.id !== localRedemption.id) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+      }
+      // A refused redemption written with its gift: a new one goes, a redo takes back the server's copy (it comes in
+      // `related`), so the card never shows a redemption the server does not have.
+      if (!adoptedRedemption && localRedemption && ['invalid', 'conflict', 'gone'].includes(result.status)
+        && localRedemption.kind === 'create' && !result.related?.some((item) => item.entity === 'redemption' && item.id === localRedemption.id)) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
       }
       if (entry.op.counterQuote && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         const quoteId = String(entry.op.fields.quoteId);
@@ -1164,5 +1299,7 @@ function mutationKeys(op: Operation): string[] {
     recordKey(op.entity, op.entityId),
     ...(op.counterQuote ? [recordKey('quote', String(op.fields.quoteId))] : []),
     ...(op.initialPayment ? [recordKey('payment', op.initialPayment.id)] : []),
+    ...(op.redemption ? [recordKey('redemption', op.redemption.id)] : []),
+    ...(op.giftCancel ? [recordKey('order', op.giftCancel.orderId)] : []),
   ];
 }

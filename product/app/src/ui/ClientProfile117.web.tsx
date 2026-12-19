@@ -6,6 +6,7 @@ import type { ClientsProps117 } from '../quote/clientTypes117';
 import { useEffect, useRef, useState } from 'react';
 import { mxn117 } from './budgetPanel117';
 import type { DraftRow117 } from '../quote/listDrafts117';
+import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
 
 const day = (value: string): string => value.slice(0, 10);
 
@@ -17,7 +18,7 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void }) {
+export function ClientProfile117({ client, props, back, edit, club }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined }) {
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -93,6 +94,17 @@ export function ClientProfile117({ client, props, back, edit }: { client: Client
         </dialog>
         {contactStatus ? <p role="status">{contactStatus}</p> : null}
       </section>
+
+      {club === undefined ? null : (
+        <ClubPanel117
+          {...club}
+          openOrder={openOrder}
+          canOpen={(id) => {
+            const order = props.people.orders.find((item) => item.id === id);
+            return order !== undefined && canOrder(order);
+          }}
+        />
+      )}
 
       <section className="panel stack">
         <h2>Pedidos · {orders.length}</h2>

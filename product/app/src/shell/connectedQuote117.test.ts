@@ -16,6 +16,8 @@ import { saveMaterial117 } from '../catalog/materials117';
 import type { RecipeLine } from '../../../shared/src/domain/catalog';
 import type { SheetRow117 } from '../catalog/sheet117';
 import { fakeScreen } from '../ui/mountedDom';
+import { firstGiftDay, giftCalendar117 } from '../../../shared/src/domain/club-gift-day117';
+import { localDate } from '../../../shared/src/domain/quote';
 
 type Props = Record<string, any>;
 const photos = vi.hoisted(() => ({
@@ -514,5 +516,25 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     third.release();
     await expect(undoing).resolves.toBeUndefined();
     expect((await loadCatalog(world.store)).materials.find((m) => m.name === 'Flor Hoja Ficticia')?.active ?? false).toBe(false);
+  });
+  it('Club Florece web (#566): leer el jardín no pide permiso; canjear pide «pedidos» y sin él no escribe nada', async () => {
+    const world = await makeWorld([]);
+    await openMore();
+    await frameOpen('clients');
+    const club = ui.clients!.people.club;
+    expect(club).toBeTruthy();
+    const read = await club.load('cliente-ficticia-1');
+    expect(read.count).toBe(0);
+    expect(read.canRedeem).toBe(false);
+    const today = localDate(new Date());
+    const day = firstGiftDay(today, giftCalendar117({ ...SEED_SETTINGS }, today))!;
+    const pickup = { date: day, time: '12:00', card: '' };
+    const before = world.changes();
+    await expect(club.redeem('cliente-ficticia-1', 1, pickup)).rejects.toThrow('No tienes permiso para pedidos y pagos');
+    await expect(club.undo('cliente-ficticia-1', 'cf-cliente-ficticia-1-1')).rejects.toThrow('No tienes permiso para pedidos y pagos');
+    expect(world.changes()).toBe(before);
+    await world.setPermissions(['pedidos']);
+    await expect(ui.clients!.people.club.redeem('cliente-ficticia-1', 1, pickup)).rejects.toThrow('Revisa el jardín. No hay ocho sellos disponibles.');
+    expect(await world.store.getMeta('clubFloreceRedemptions')).toBeNull();
   });
 });

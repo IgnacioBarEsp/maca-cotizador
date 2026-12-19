@@ -66,6 +66,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const live = !cancel && !delivered;
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
+  const gift = fields['gift'] === true || order.id.startsWith('cf-');
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const collect = !cancel && step >= 2 && balance > 0;
   const disabled = blocked || h.busy || Boolean(item.reloading) || directUndo.pending;
@@ -197,6 +198,12 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
         <div className="stack">
           <div className="panel stack">
             <h2>{ship ? 'A domicilio' : live ? 'Recoge en tienda' : 'Recolección en tienda'}</h2>
+            {gift ? (
+              <div className="stack" data-testid="gift-delivery-readonly">
+                <p>Modalidad: <b>Recoge en tienda</b></p>
+                <p>Envío: <b>$0</b></p>
+              </div>
+            ) : null}
             <h3>Acordado · {fdate(order.deliveryDate)} · {turn}</h3>
             {ship ? (
               <>

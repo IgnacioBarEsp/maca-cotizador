@@ -37,8 +37,12 @@ import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
+import { readClubGroup, readGiftCalendar } from './club';
+import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
+import { giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
+import type { ClubRedemption } from '../../shared/src/domain/club-florece';
 
-const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
+const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
@@ -82,6 +86,8 @@ interface RecordRow {
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
+  /** Statements whose RETURNING rows go back in `related` (#566: the redemption written with its gift, and back). */
+  relatedRows?: number[];
 }
 
 const RETRY = Symbol('retry');
@@ -183,6 +189,14 @@ async function applyOperation(
     const readable = ENTITIES.includes(op.entity) && typeof op.entityId === 'string' && ID_PATTERN.test(op.entityId);
     return { opId: op.opId, status: 'invalid', record: readable ? await readRecord(env, op.entity, op.entityId) : null, reason: problem };
   }
+  // #566 M1(a): a gift with its redemption may arrive from a merged-away card. Normalize the titular and both ids to
+  // the group's canonical holder before reading or validating, so the stored records always use the canonical ids.
+  let preloadedGroup: ClubGroup117 | undefined;
+  if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
+    const normalized = await normalizeOrderRedemptionOp(env, op);
+    op = normalized.op;
+    preloadedGroup = normalized.group;
+  }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
     if (await isApplied(env, op.opId)) {
@@ -192,8 +206,11 @@ async function applyOperation(
       }
       const record = row ? toRemote(row) : null;
       const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
-      const related = payment?.lastOpId === op.opId ? [payment] : undefined;
-      return { opId: op.opId, status: 'duplicate', record, ...(related && { related }) };
+      // #566: a repeated redeem gets its redemption back too, as the first answer did.
+      const redemption = op.redemption ? await readRecord(env, 'redemption', op.redemption.id) : null;
+      const related = [payment?.lastOpId === op.opId ? payment : null, redemption?.lastOpId === op.opId ? redemption : null]
+        .filter((item): item is RemoteRecord => item !== null);
+      return { opId: op.opId, status: 'duplicate', record, ...(related.length && { related }) };
     }
     let current: RecordRow | null;
     if (op.initialPayment) {
@@ -206,8 +223,9 @@ async function applyOperation(
     } else {
       current = await readRow(env, op.entity, op.entityId);
     }
-    const plan = await planOperation(env, device, op, current, nowIso);
+    const plan = await planOperation(env, device, op, current, nowIso, preloadedGroup);
     if (!('statements' in plan)) return plan;
+    let extraRelated: RemoteRecord[] = [];
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
       const guard = seed
@@ -247,10 +265,11 @@ async function applyOperation(
         : [];
       if (seed && plan.returnedRecord !== undefined) plan.returnedRecord += 1;
       const results = await env.DB.batch<RecordRow>([...guard, ...plan.statements]);
+      extraRelated = (plan.relatedRows ?? []).flatMap((index) => results[index + guard.length]?.results ?? []).map(toRemote);
       if (plan.returnedRecord !== undefined) {
         const rows = results[plan.returnedRecord]?.results ?? [];
         const row = rows.find(({ entity }) => entity === op.entity);
-        const related = rows.filter(({ entity }) => entity !== op.entity).map(toRemote);
+        const related = [...rows.filter(({ entity }) => entity !== op.entity).map(toRemote), ...extraRelated];
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
@@ -259,9 +278,37 @@ async function applyOperation(
       continue;
     }
     if (op.entity === 'client' && op.kind === 'delete') await recordClientErasure(env, op, nowIso);
-    return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId) };
+    return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId), ...(extraRelated.length && { related: extraRelated }) };
   }
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
+}
+
+async function normalizeOrderRedemptionOp(
+  env: Env,
+  op: Operation,
+): Promise<{ op: Operation; group?: ClubGroup117 }> {
+  const redemption = op.redemption;
+  if (redemption === undefined) return { op };
+  const rawClient = String(op.fields.clientId ?? redemption.fields.clientId ?? '');
+  if (!rawClient) return { op };
+  const group = await readClubGroup(env.DB, rawClient);
+  const incoming = { id: redemption.id, ...redemption.fields } as unknown as ClubRedemption;
+  const normalized = normalizeRedemption117({ group, redemption: incoming });
+  if (!normalized.ok) return { op, group };
+  const canonical = normalized.redemption;
+  const giftId = op.entityId === incoming.giftOrderId ? canonical.giftOrderId : op.entityId;
+  const fields = { ...op.fields };
+  if (typeof fields.clientId === 'string' && group.clientIds.includes(fields.clientId)) fields.clientId = canonical.clientId;
+  const redemptionFields = { ...redemption.fields, clientId: canonical.clientId, giftOrderId: canonical.giftOrderId };
+  return {
+    op: {
+      ...op,
+      entityId: giftId,
+      fields,
+      redemption: { ...redemption, id: canonical.id, fields: redemptionFields },
+    },
+    group,
+  };
 }
 
 async function planOperation(
@@ -270,6 +317,7 @@ async function planOperation(
   op: Operation,
   current: RecordRow | null,
   nowIso: string,
+  preloadedGroup?: ClubGroup117,
 ): Promise<Plan | OpResult> {
   const applied = env.DB.prepare('INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)').bind(
     op.opId,
@@ -308,10 +356,12 @@ async function planOperation(
 
   switch (op.kind) {
     case 'create': {
-      if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      if (current && (!op.redemption || current.deleted_at)) {
+        return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
-      if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
+      if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
       }
       if (op.entity === 'quote') {
@@ -333,6 +383,20 @@ async function planOperation(
         const clientProblem = await deletedClientProblem(env, op.fields.clientId);
         if (clientProblem) return invalid(op, clientProblem, null);
       }
+      if (op.entity === 'redemption') {
+        // A redemption is stored only with its gift order, in the `create` of that order (M1). Alone it would spend
+        // stamps with no gift, so it runs the same check and is always refused: a wrong id or holder with
+        // `bad_fields:id:titular`, a card already redeemed with `id_in_use` and the stored record, and a right one
+        // with `bad_gift`, because its gift order is missing.
+        const today = localDate(new Date(nowIso));
+        const check = checkRedemptionCreate({
+          group: await readClubGroup(env.DB, String(op.fields.clientId ?? '')),
+          redemption: { id: op.entityId, ...op.fields } as unknown as ClubRedemption,
+          gift: null, by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar: giftCalendar117({}, today),
+        });
+        const existing = !check.ok && check.existing ? await readRow(env, 'redemption', check.existing.id) : null;
+        return invalid(op, check.ok ? 'bad_gift' : check.reason, existing);
+      }
       if (op.entity === 'order' && op.fields.paymentChecks117 != null) {
         const checks = readPaymentChecks117(op.fields.paymentChecks117);
         if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
@@ -340,6 +404,73 @@ async function planOperation(
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
+      if (op.redemption) {
+        const r = op.redemption;
+        const clientId = String(op.fields.clientId ?? '');
+        const group = preloadedGroup ?? await readClubGroup(env.DB, clientId);
+        const { today, calendar } = await readGiftCalendar(env.DB, Date.parse(nowIso));
+        const incoming = { id: r.id, ...r.fields } as unknown as ClubRedemption;
+        const check = checkRedemptionCreate({
+          group, redemption: incoming, gift: { id: op.entityId, ...order.fields } as unknown as GiftOrder117,
+          by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar,
+          ...(r.baseRevision === undefined ? {} : { baseRevision: r.baseRevision }),
+        });
+        if (!check.ok) {
+          // The stored redemption, and its gift when it is another order, go back with any refusal: the phone adopts
+          // them or puts its own copy back instead of keeping a redemption the server never stored (m9).
+          const stored = await readRecord(env, 'redemption', check.existing?.id ?? r.id);
+          const storedGift = check.existing && check.existing.giftOrderId !== op.entityId
+            ? await readRecord(env, 'order', check.existing.giftOrderId)
+            : null;
+          const related = [stored, storedGift].filter((record): record is RemoteRecord => record !== null);
+          const reason = check.reason === 'bad_pickup_date' ? `bad_pickup_date:${check.pickup}` : check.reason;
+          return { ...invalid(op, reason, current), ...(related.length && { related }) };
+        }
+        if (current) return invalid(op, 'id_in_use', current);
+        const existingRed = await readRow(env, 'redemption', r.id);
+        // A row with this id outside the group (another group's holder, or a record that does not read) would make the
+        // INSERT fail on its primary key and every retry end in server_error: it is refused as a wrong id (M1).
+        if (check.kind === 'crear' && existingRed) return { ...invalid(op, 'bad_fields:id:titular', current), related: [toRemote(existingRed)] };
+        const existingRedFields = check.kind === 'rehacer' && existingRed ? parseFields(existingRed) : null;
+        const fullFields: Fields = existingRedFields
+          ? {
+              ...existingRedFields,
+              ...r.fields,
+              ...(existingRedFields.createdBy === undefined ? {} : { createdBy: existingRedFields.createdBy }),
+              ...(existingRedFields.createdAt === undefined ? {} : { createdAt: existingRedFields.createdAt }),
+            }
+          : { ...r.fields, ...(r.fields.createdBy === undefined ? { createdBy: device.uid } : {}), ...(r.fields.createdAt === undefined ? { createdAt: nowIso } : {}) };
+        // The author is checked when the redemption is created. A redo keeps the first author and, like any update, is
+        // written by whoever has «pedidos»; `redeemedBy` already names who redid it (M2).
+        if (check.kind === 'crear' && fullFields.createdBy !== device.uid) return invalid(op, 'bad_fields:createdBy:autor', current);
+        const recordProblem = validateRecord('redemption', fullFields);
+        if (recordProblem) return invalid(op, recordProblem, current);
+        const redemptionFields = JSON.stringify(fullFields);
+        // The redemption row comes back in `related`, so the phone keeps its new revision: an undo right after a redo
+        // sends the revision the server has (m8).
+        const redemptionWrite: D1PreparedStatement[] = check.kind === 'rehacer'
+          ? [
+              env.DB.prepare(
+                `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+                 WHERE entity = 'redemption' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+              ).bind(
+                redemptionFields,
+                receivedInstants('redemption', existingRedFields, fullFields, existingRed?.received ?? null, nowIso, existingRed?.received_fallback ?? null, existingRed?.last_write ?? null),
+                op.opId, device.code, r.id, r.baseRevision ?? -1,
+              ),
+              guard(),
+            ]
+          : [
+              env.DB.prepare(
+                `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+                 VALUES ('redemption', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?) RETURNING *`,
+              ).bind(r.id, op.opId, device.code, redemptionFields, receivedInstants('redemption', null, fullFields, null, nowIso)),
+            ];
+        const statements = [applied, log('redemption', r.id, check.kind === 'crear' ? 'create' : 'update'), ...redemptionWrite, log('order', op.entityId, 'create')];
+        const returnedRecord = statements.length;
+        statements.push(insertRecord(order.fields), ...order.extra);
+        return { statements, returnedRecord, relatedRows: [2] };
+      }
       if (op.initialPayment) {
         const payment = op.initialPayment;
         // One log statement and one record statement keep checkout within the same budget as conversion alone.
@@ -535,9 +666,72 @@ async function planOperation(
           ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
       }
+      let giftUndo: GiftUndo | null = null;
       if (op.entity === 'order') {
+        if (before.gift === true && before.state !== 'cancelado' && merged.state === 'cancelado') {
+          const historical = await historicalGiftRedemption(env, op.entityId);
+          if (historical) return invalid(op, 'regalo_historico', current);
+        }
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
         if (problem) return invalid(op, problem, current);
+        if (before.state !== 'cancelado' && merged.state === 'cancelado') {
+          const undo = await giftRedemptionUndo(env, device, op.entityId, before, current.revision, op.opId, nowIso, log, guard);
+          if (undo && 'reason' in undo) return invalid(op, undo.reason, current);
+          giftUndo = undo;
+        }
+      }
+      if (op.entity === 'redemption' && op.kind === 'update') {
+        const clientId = typeof merged.clientId === 'string' ? merged.clientId : String(before.clientId ?? '');
+        const group = await readClubGroup(env.DB, clientId);
+        const giftRow = op.giftCancel ? await readRow(env, 'order', op.giftCancel.orderId) : null;
+        const liveGift = giftRow && !giftRow.deleted_at ? giftRow : null;
+        const check = checkRedemptionUndo({
+          group, redemption: { id: op.entityId, ...merged } as unknown as ClubRedemption, baseRevision: op.baseRevision!,
+          gift: liveGift ? { id: liveGift.id, state: String(JSON.parse(liveGift.fields).state), revision: liveGift.revision } : null,
+          cancel: op.giftCancel ? { orderId: op.giftCancel.orderId, state: String(op.giftCancel.fields.state), baseRevision: op.giftCancel.baseRevision } : null,
+        });
+        if (!check.ok) return invalid(op, check.reason === 'conflicto' ? 'conflict' : check.reason, current);
+        const undoStatements: D1PreparedStatement[] = [
+          applied,
+          env.DB.prepare(
+            `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
+             WHERE entity = 'redemption' AND id = ? AND revision = ? AND deleted_at IS NULL`,
+          ).bind(
+            JSON.stringify(merged),
+            receivedInstants('redemption', before, merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+            op.opId, device.code, op.entityId, op.baseRevision,
+          ),
+          guard(),
+          log('redemption', op.entityId, 'update'),
+          touchSeq('redemption', op.entityId),
+        ];
+        const relatedRows: number[] = [];
+        if (check.cancelGiftOrderId !== null) {
+          if (!liveGift || !op.giftCancel) return invalid(op, 'bad_gift', current);
+          const giftBefore = parseFields(liveGift);
+          const giftMerged = { ...giftBefore, ...op.giftCancel.fields };
+          const immutableGift = changedImmutableField('order', giftBefore, op.giftCancel.fields);
+          if (immutableGift) return invalid(op, `immutable_field:${immutableGift}`, current);
+          const giftProblem = validateRecord('order', giftMerged)
+            ?? newImpossibleInstant('order', giftBefore, op.giftCancel.fields)
+            ?? await validateOrderChange(env, liveGift.id, giftBefore, giftMerged, device.uid, Date.parse(nowIso));
+          if (giftProblem) return invalid(op, giftProblem, current);
+          // The cancelled gift comes back in `related`, so the phone holds the server's copy and revision (m8).
+          undoStatements.push(log('order', liveGift.id, 'update'));
+          relatedRows.push(undoStatements.length);
+          undoStatements.push(
+            env.DB.prepare(
+              `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+               WHERE entity = 'order' AND id = ? AND revision = ? AND deleted_at IS NULL AND json_extract(fields, '$.state') <> 'entregado' RETURNING *`,
+            ).bind(
+              JSON.stringify(giftMerged),
+              receivedInstants('order', giftBefore, giftMerged, liveGift.received, nowIso, liveGift.received_fallback ?? null, liveGift.last_write ?? null),
+              op.opId, device.code, liveGift.id, op.giftCancel.baseRevision,
+            ),
+            guard(),
+          );
+        }
+        return { statements: undoStatements, relatedRows };
       }
       const removedImageStatements = (() => {
         if (op.entity !== 'quote' || before.draft117 == null) return [];
@@ -547,25 +741,25 @@ async function planOperation(
         const annotation = crypto.randomUUID().replaceAll('-', '');
         return pendingImageStatements(env, removed.map((key) => `${key}.${annotation}`));
       })();
-      return {
-        statements: [
-          applied,
-          env.DB.prepare(
-            `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
-             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
-          ).bind(
-            JSON.stringify(merged),
-            // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
-            receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
-            op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
-          ),
-          guard(),
-          ...reservation117,
-          log(op.entity, op.entityId, 'update'),
-          touchSeq(op.entity, op.entityId),
-          ...removedImageStatements,
-        ],
-      };
+      const updateStatements = [
+        applied,
+        env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
+           WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
+        ).bind(
+          JSON.stringify(merged),
+          // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
+          receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+          op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
+        ),
+        guard(),
+        ...reservation117,
+        log(op.entity, op.entityId, 'update'),
+        touchSeq(op.entity, op.entityId),
+        ...removedImageStatements,
+      ];
+      if (!giftUndo) return { statements: updateStatements };
+      return { statements: [...updateStatements, ...giftUndo.statements], relatedRows: [updateStatements.length + giftUndo.returning] };
     }
 
     case 'delete': {
@@ -574,6 +768,10 @@ async function planOperation(
         return invalid(op, 'bad_fields:draft117:datos', current);
       }
       if (current.deleted_at) return { opId: op.opId, status: 'applied', record: toRemote(current) };
+      const giftUndo = op.entity === 'order'
+        ? await giftRedemptionUndo(env, device, op.entityId, parseFields(current), current.revision, op.opId, nowIso, log, guard)
+        : null;
+      if (giftUndo && 'reason' in giftUndo) return invalid(op, giftUndo.reason, current);
       const clientDelete = op.entity === 'client';
       if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
         return invalid(op, 'bad_fields:clientId:en_uso', current);
@@ -589,7 +787,8 @@ async function planOperation(
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
       ];
-      return { statements };
+      if (!giftUndo) return { statements };
+      return { statements: [...statements, ...giftUndo.statements], relatedRows: [statements.length + giftUndo.returning] };
     }
 
     case 'append': {
@@ -684,6 +883,76 @@ async function planOperation(
   }
 }
 
+type GiftUndo = { statements: D1PreparedStatement[]; returning: number };
+
+/**
+ * #566 M4: Pedidos cancels or deletes a gift order of the Club. Its active redemption is undone in the same write, so
+ * the stamps come back and the phone, which already reads a cancelled gift as an undone redemption, agrees with the
+ * server; a new redemption of that card is then a redo, never `id_in_use`. The undo follows the rules of «Deshacer
+ * canje»: a later active card refuses it (`no_es_la_ultima`), and a revision that changed is a conflict. A delivered
+ * gift keeps its redemption: deleting it never gives the stamps back. Returns the statements to append (the log, the
+ * conditional UPDATE whose RETURNING row goes back in `related`, its guard), the reason to refuse, or null when the
+ * order is not the gift of an active redemption.
+ */
+async function historicalGiftRedemption(env: Env, orderId: string): Promise<boolean> {
+  const id = redemptionOfGift(orderId);
+  if (id === null) return false;
+  const row = await readRow(env, 'redemption', id);
+  if (!row || row.deleted_at) return false;
+  return parseFields(row).historical === true;
+}
+
+async function giftRedemptionUndo(
+  env: Env,
+  device: DeviceContext,
+  orderId: string,
+  gift: Fields,
+  giftRevision: number,
+  opId: string,
+  nowIso: string,
+  log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
+  guard: () => D1PreparedStatement,
+): Promise<GiftUndo | { reason: string } | null> {
+  const id = redemptionOfGift(orderId);
+  const state = String(gift.state ?? '');
+  if (id === null || gift.gift !== true) return null;
+  const row = await readRow(env, 'redemption', id);
+  if (row && !row.deleted_at && parseFields(row).historical === true) return { reason: 'regalo_historico' };
+  if (state === 'entregado' || state === 'cancelado') return null;
+  if (!row || row.deleted_at) return null;
+  const before = parseFields(row);
+  if (before.giftOrderId !== orderId || before.undoneAt != null) return null;
+  const merged: Fields = { ...before, undoneAt: nowIso };
+  const check = checkRedemptionUndo({
+    group: await readClubGroup(env.DB, String(before.clientId ?? '')),
+    redemption: { id, ...merged } as unknown as ClubRedemption,
+    baseRevision: row.revision,
+    gift: { id: orderId, state, revision: giftRevision },
+    cancel: { orderId, state: 'cancelado', baseRevision: giftRevision },
+  });
+  if (!check.ok) {
+    // m-a: cancelling the gift of an earlier card while a later one is active keeps the redemption and the newer card;
+    // the gift is cancelled like a delivered one, without undoing stamps. The app says the redemption is kept.
+    if (check.reason === 'no_es_la_ultima') return null;
+    return { reason: check.reason === 'conflicto' ? 'conflict' : check.reason };
+  }
+  return {
+    statements: [
+      log('redemption', id, 'update'),
+      env.DB.prepare(
+        `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+         WHERE entity = 'redemption' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+      ).bind(
+        JSON.stringify(merged),
+        receivedInstants('redemption', before, merged, row.received, nowIso, row.received_fallback ?? null, row.last_write ?? null),
+        opId, device.code, id, row.revision,
+      ),
+      guard(),
+    ],
+    returning: 1,
+  };
+}
+
 async function prepareOrder(
   env: Env,
   device: DeviceContext,
@@ -694,6 +963,49 @@ async function prepareOrder(
   const { quoteId, folio: requested, state, origin } = op.fields;
   const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
   if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
+  if (op.redemption) {
+    if (op.fields.quoteId !== undefined && op.fields.quoteId !== null) return invalid(op, 'bad_gift', null);
+    if (op.fields.gift !== true) return invalid(op, 'bad_gift', null);
+    // A delivered gift is only the one of a historical redemption. Whether that redemption really is the legacy upload
+    // (made before the cutoff, inside the club dates, not after the server's clock, delivered when redeemed) is decided
+    // by `checkRedemptionCreate` before anything is written, after `id_in_use`, so the op is refused with
+    // `historico_invalido` and this order never stored (re-revisión v3).
+    const historical = op.redemption?.fields.historical === true;
+    const allowedStates = historical ? ['entregado'] : ['pendiente_anticipo', 'confirmado'];
+    if (!allowedStates.includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
+      return invalid(op, 'bad_state_transition', null);
+    }
+    const now = Date.parse(nowIso);
+    const problem = auditDateProblem(op.fields, now, 'createdAt') ?? orderAuditProblem({}, op.fields, device.uid, now);
+    if (problem) return invalid(op, problem, null);
+    if (op.initialPayment || op.fields.booking117 != null) return invalid(op, 'bad_gift', null);
+    const { imageNotes: _imageNotes, ...orderFields } = op.fields;
+    const n = typeof requested === 'string' ? folioNumber(requested) : null;
+    if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || !requested.startsWith(`${device.code}-`)) {
+      return invalid(op, 'bad_folio', null);
+    }
+    const { results: takenRows } = await env.DB.prepare("SELECT folio FROM folios WHERE folio = ?1 OR folio LIKE ?1 || '-_'")
+      .bind(requested)
+      .all<{ folio: string }>();
+    const taken = new Set(takenRows.map((row) => row.folio));
+    let folio = requested;
+    let review = false;
+    if (taken.has(requested)) {
+      review = true;
+      const suffix = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find((candidate) => !taken.has(`${requested}-${candidate}`));
+      if (!suffix) return invalid(op, 'folio_exhausted', null);
+      folio = `${requested}-${suffix}`;
+    }
+    return {
+      fields: { ...orderFields, folio, folioReview: review },
+      quoteRevision: 0,
+      quoteWrites: [],
+      extra: [
+        env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
+        env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
+      ],
+    };
+  }
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
     return invalid(op, 'bad_state_transition', null);
@@ -909,6 +1221,18 @@ function validate(op: Operation, device: DeviceContext): string | null {
     const paymentFields = validatePatch(payment.fields, 'payment');
     if (paymentFields) return paymentFields;
   }
+  if (op.redemption !== undefined) {
+    const r = op.redemption;
+    if (op.entity !== 'order' || op.kind !== 'create' || !r || !ID_PATTERN.test(r.id)) return 'bad_redemption';
+    if (r.kind !== 'create' && r.kind !== 'update') return 'bad_redemption';
+    if (r.kind === 'update' && typeof r.baseRevision !== 'number') return 'missing_revision';
+    const problem = validatePatch(r.fields, 'redemption');
+    if (problem) return problem;
+  }
+  if (op.giftCancel !== undefined) {
+    const c = op.giftCancel;
+    if (op.entity !== 'redemption' || op.kind !== 'update' || !c || !ID_PATTERN.test(c.orderId) || !Number.isSafeInteger(c.baseRevision)) return 'bad_gift';
+  }
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
   return null;
@@ -1092,6 +1416,11 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
+  // m-b: a Club gift is picked up at the shop for $0. Its pickup date can move, but not its modality or shipping.
+  if (before.gift === true) {
+    if (after.modality !== 'recoleccion') return 'immutable_field:modality';
+    if (after.shippingCents !== 0) return 'immutable_field:shippingCents';
+  }
   const previousHistory = historyOf(before);
   const nextHistory = historyOf(after);
   const stateChanged = before.state !== after.state;
