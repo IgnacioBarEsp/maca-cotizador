@@ -9,7 +9,7 @@ export const answerStyle117: string = `
   --accent: #895d22;
   --button: #204766;
   --button-ink: #ffffff;
-  --focus: #895d22;
+  --focus: #155eef;
   --radius: 6px;
   --control: 48px;
   --serif: "Caslon400", Georgia, serif;

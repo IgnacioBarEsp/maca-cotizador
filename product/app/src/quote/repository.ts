@@ -1033,9 +1033,17 @@ export function saveClientField<K extends keyof ClientInput>(
   return saveClient(deps, id, { ...base, [field]: value }, base);
 }
 
-export function saveClient(deps: CatalogDeps, id: string | null, input: ClientInput, base?: ClientInput): Promise<ClientSaveResult> {
+export function saveClient(
+  deps: CatalogDeps,
+  id: string | null,
+  input: ClientInput,
+  base?: ClientInput,
+  live?: () => boolean,
+): Promise<ClientSaveResult> {
+  const unauthorized = (): never => { throw new Error('La sesión cambió. Vuelve a abrir la ficha.'); };
   const previous = clientWrites.get(deps.store) ?? Promise.resolve();
   const write = previous.catch(() => undefined).then(async (): Promise<ClientSaveResult> => {
+    if (live && !live()) return unauthorized();
     const fields = clientFields(input);
     const existing = id === null ? null : await deps.store.getRecord('client', id);
     if (id !== null && (!existing || existing.deleted)) throw new Error('Esta ficha ya no está disponible.');
@@ -1060,8 +1068,12 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
       const client = duplicate ? readClient(duplicate) : null;
       if (client) return { status: 'duplicate', client };
     }
-    if (id === null) return createClientRecord(deps, fields);
+    if (id === null) {
+      if (live && !live()) return unauthorized();
+      return createClientRecord(deps, fields, live ? async () => { if (!live()) unauthorized(); } : undefined);
+    }
     if (Object.keys(patch).length > 0) {
+      if (live && !live()) return unauthorized();
       try {
         await deps.engine.update('client', id, patch, (current) => {
           const client = readClient(current);

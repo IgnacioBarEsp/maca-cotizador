@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-preferences-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Preferencias del dispositivo en la web v1.17 con apariencia, sonido, vibración, movimiento reducido y PIN local. El bloqueo cubre el taller sin desmontarlo y «Olvidé mi PIN» cierra sesión sin borrar los datos del taller."
+}

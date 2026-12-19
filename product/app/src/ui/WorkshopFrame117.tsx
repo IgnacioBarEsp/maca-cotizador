@@ -91,7 +91,11 @@ export function WorkshopFrame117({
           />
         ) : undefined}
       </WorkshopHeader117>
-      <View testID="workshop-content" style={styles.content}>
+      <View
+        testID="workshop-content"
+        {...(Platform.OS === 'web' ? { dataSet: { workshopScreen: 'Workshop' } } : {})}
+        style={styles.content}
+      >
         {children}
       </View>
       {desktop ? null : (
