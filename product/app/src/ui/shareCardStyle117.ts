@@ -307,8 +307,8 @@ dialog.q117 button:focus-visible,
 dialog.q117 select:focus-visible,
 dialog.q117 input:focus-visible,
 dialog.q117 summary:focus-visible {
-  outline: 3px solid #1f6fb2;
-  outline-offset: 3px;
+  outline: 3px solid #155eef;
+  outline-offset: 2px;
 }
 dialog.q117 .spread {
   display: flex;
@@ -428,7 +428,7 @@ dialog.q117[data-night=true] button:focus-visible,
 dialog.q117[data-night=true] select:focus-visible,
 dialog.q117[data-night=true] input:focus-visible,
 dialog.q117[data-night=true] summary:focus-visible {
-  outline-color: #f0c674;
+  outline-color: #c8dfee;
 }
 @media (max-width: 720px) {
   dialog.q117 {
