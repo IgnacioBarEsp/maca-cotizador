@@ -9,7 +9,8 @@ export function datesConflict547(conflicts: readonly Conflict[] | null | undefin
   for (const conflict of conflicts ?? []) {
     const { op } = conflict;
     if (op.entity !== 'setting' || op.entityId !== SETTING_ID || !changesDates547(op.entity, op.fields)) continue;
-    if (found === null || conflict.current.revision > found.current.revision) found = conflict;
+    if (conflict.current === null) continue;
+    if (found === null || found.current === null || conflict.current.revision > found.current.revision) found = conflict;
   }
   return found;
 }
@@ -23,7 +24,7 @@ export function offerDates547(
   conflicts: readonly Conflict[] | null | undefined,
 ): Dates547 | null {
   const conflict = datesConflict547(conflicts);
-  if (conflict) {
+  if (conflict?.current) {
     const raw = conflict.current.fields['dates117'];
     return readDates547(typeof raw === 'string' ? raw : undefined);
   }

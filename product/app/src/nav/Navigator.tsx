@@ -443,8 +443,8 @@ function OrderRoute({ navigation, route }: Props<'Pedido'>) {
   const backLabel = useBackLabel(route.key);
   const { id, notice } = route.params;
   // Si la cuenta ya tenía este pedido con otro id, se muestra el que quedó (#262).
-  const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create' && op.entityId !== current.id && (op.entityId === id || current.id === id));
-  const order = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? id));
+  const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create' && current !== null && op.entityId !== current.id && (op.entityId === id || current.id === id));
+  const order = api.orderData?.orders.find((item) => item.id === (conflict?.current?.id ?? id));
   if (!order) {
     return <MissingOrder backLabel={backLabel} onBack={navigation.goBack} />;
   }

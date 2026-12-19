@@ -6,6 +6,7 @@ import {
   ORDERS_CAPABILITY,
   PROTOCOL_VERSION,
   PULL_PAGE_LIMIT,
+  changesPaymentChecks117,
   changesPricing,
   changesShelf541,
   changesDates547,
@@ -22,6 +23,7 @@ import {
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
 import { referencePhotoKeys } from './public-page';
@@ -334,6 +336,10 @@ async function planOperation(
         const clientProblem = await deletedClientProblem(env, op.fields.clientId);
         if (clientProblem) return invalid(op, clientProblem, null);
       }
+      if (op.entity === 'order' && op.fields.paymentChecks117 != null) {
+        const checks = readPaymentChecks117(op.fields.paymentChecks117);
+        if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
+      }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
@@ -373,17 +379,18 @@ async function planOperation(
       let before = parseFields(current);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
-      if (pricing && (op.protocolVersion !== PROTOCOL_VERSION || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
+      if (pricing && ((op.protocolVersion !== PROTOCOL_VERSION && op.protocolVersion !== 3) || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
         return invalid(op, 'bad_fields:factors:par', current);
       }
       // Shifts, zones and dates without delivery (P-11, #95) follow the same path as prices: a stale write is a conflict,
       // and the device applies its row operations again on the newer list.
       const delivery = changesDeliveryRules(op.entity, op.fields);
       const shelf = changesShelf541(op.entity, op.fields);
+      const checks = changesPaymentChecks117(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
       const page = changesPage117(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf || dates || page) {
-        if ((pricing || delivery || shelf || dates || page) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || page) {
+        if ((pricing || delivery || shelf || checks || dates || page) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
@@ -414,6 +421,10 @@ async function planOperation(
       if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {
         const pageKeys = settingPageImageKeys117(readSettingPage117(merged.page117), readPagePosts117(merged.pagePosts117));
         if ((await referencePhotoKeys(env, pageKeys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+      }
+      if (checks) {
+        const checksProblem = await paymentChecksProblem(env, op.entityId, before.paymentChecks117, merged.paymentChecks117, device.uid, Date.parse(nowIso));
+        if (checksProblem) return invalid(op, checksProblem, current);
       }
       const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       const reservation117: D1PreparedStatement[] = [];
@@ -592,7 +603,7 @@ async function planOperation(
 
     case 'append': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      const { orderId, reverses } = op.fields;
+      const { orderId, reverses, replaces } = op.fields;
       const problem = paymentProblem(op.fields, device.uid, nowIso);
       if (problem) return invalid(op, problem, null);
       if (typeof orderId !== 'string') return invalid(op, 'bad_payment', null);
@@ -611,6 +622,40 @@ async function planOperation(
         const existing = await env.DB.prepare('SELECT payment_id FROM payment_reversal WHERE reverses = ?').bind(reverses).first();
         if (existing) return conflict(op, original, 'already_reversed');
         statements.push(env.DB.prepare('INSERT INTO payment_reversal (reverses, payment_id) VALUES (?, ?)').bind(reverses, op.entityId));
+      }
+      if (typeof replaces === 'string') {
+        const original = await readRow(env, 'payment', replaces);
+        if (!original || original.deleted_at) return invalid(op, 'unknown_payment', null);
+        const originalFields = parseFields(original);
+        // #550: a replacement is recorded now; the corrected day travels in effectiveDate. Its createdAt may not claim it
+        // was captured before the payment it replaces (beyond the same clock margin), nor in the future beyond the
+        // server's clock tolerance, so it cannot backdate or postdate the audit.
+        const createdAtProblem = paymentCreatedAtProblem(op.fields, Date.parse(nowIso), originalFields);
+        if (createdAtProblem) return invalid(op, createdAtProblem, null);
+        if (
+          replaces === op.entityId
+          || originalFields.orderId !== orderId
+          || originalFields.reverses
+          || Number(originalFields.amountCents) <= 0
+          || Number(originalFields.amountCents) !== Number(op.fields.amountCents)
+          || Number(op.fields.amountCents) <= 0
+          || originalFields.method !== op.fields.method
+          || String(originalFields.effectiveDate) === String(op.fields.effectiveDate)
+        ) {
+          return invalid(op, 'replacement_mismatch', null);
+        }
+        const existing = await env.DB.prepare('SELECT payment_id FROM payment_reversal WHERE reverses = ?')
+          .bind(replaces).first<{ payment_id: string }>();
+        if (existing) {
+          const prior = await readRow(env, 'payment', existing.payment_id);
+          const priorFields = prior ? parseFields(prior) : {};
+          return conflict(op, null, typeof priorFields.replaces === 'string' ? 'already_replaced' : 'already_reversed');
+        }
+        const already = await env.DB.prepare(
+          "SELECT 1 AS ok FROM records WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.replaces') = ?",
+        ).bind(replaces).first();
+        if (already) return conflict(op, null, 'already_replaced');
+        statements.push(env.DB.prepare('INSERT INTO payment_reversal (reverses, payment_id) VALUES (?, ?)').bind(replaces, op.entityId));
       }
       return { statements, returnedRecord: 2 };
     }
@@ -669,7 +714,7 @@ async function prepareOrder(
     const fields = op.initialPayment.fields;
     const initialProblem = paymentProblem(fields, device.uid, nowIso);
     if (initialProblem) return invalid(op, initialProblem, null);
-    if (fields.orderId !== op.entityId || fields.reverses || state !== 'confirmado') return invalid(op, 'bad_initial_payment', null);
+    if (fields.orderId !== op.entityId || fields.reverses || fields.replaces || state !== 'confirmado') return invalid(op, 'bad_initial_payment', null);
   } else if (state === 'confirmado' && !hasAdvanceOverride([], overridesOf(op.fields))) {
     return invalid(op, 'advance_reason_required', null);
   }
@@ -908,8 +953,19 @@ function auditDateProblem(fields: Fields, now: number, ...names: string[]): stri
   return future ? `bad_fields:${future}:futuro` : null;
 }
 
+/** One shared createdAt check for payments and replacements: never future beyond 6 h, and never before the original minus 6 h. */
+function paymentCreatedAtProblem(fields: Fields, now: number, original?: Fields): string | null {
+  const createdAt = Date.parse(String(fields.createdAt));
+  if (!Number.isFinite(createdAt)) return null;
+  if (Number.isFinite(now) && createdAt > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:createdAt:futuro';
+  if (!original) return null;
+  const originalAt = Date.parse(String(original.createdAt));
+  if (Number.isFinite(originalAt) && createdAt < originalAt - FUTURE_DATE_MARGIN_MS) return 'bad_fields:createdAt:pasado';
+  return null;
+}
+
 function paymentProblem(fields: Fields, uid: string, nowIso: string): string | null {
-  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
+  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? paymentCreatedAtProblem(fields, Date.parse(nowIso));
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
   // Same device-clock margin as capture instants: a phone a few minutes ahead near
@@ -944,6 +1000,100 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
   }
   if (cancelling) return auditDateProblem(after, now, 'cancelledAt');
   if (cancelFields.some((key) => (before[key] ?? null) !== (after[key] ?? null))) return 'bad_fields:cancelledAt:estado';
+  return null;
+}
+
+const samePaymentCheck = (a: PaymentCheck117, b: PaymentCheck117): boolean =>
+  a.issue === b.issue && a.by === b.by && a.at === b.at && a.result === b.result
+  && a.resolvedAt === b.resolvedAt && a.resolvedBy === b.resolvedBy;
+
+async function paymentChecksProblem(
+  env: Env, orderId: string, beforeRaw: Fields[string] | undefined, raw: Fields[string] | undefined, uid: string, now: number,
+): Promise<string | null> {
+  const before = beforeRaw == null ? {} : readPaymentChecks117(beforeRaw) ?? {};
+  const resolvedBefore = Object.entries(before).filter(([, check]) => check.result !== undefined).map(([id]) => id);
+  const openBefore = Object.entries(before).filter(([, check]) => check.result === undefined).map(([id]) => id);
+  // The trace only grows: neither a resolved entry nor an open mark is erased with {} or null.
+  if (raw == null) {
+    if (resolvedBefore.length > 0) return 'bad_fields:paymentChecks117:resolved';
+    return openBefore.length > 0 ? 'bad_fields:paymentChecks117:abierta' : null;
+  }
+  const checks = readPaymentChecks117(raw);
+  if (!checks) return 'bad_fields:paymentChecks117:datos';
+  if (resolvedBefore.some((id) => !Object.hasOwn(checks, id))) return 'bad_fields:paymentChecks117:resolved';
+  if (openBefore.some((id) => !Object.hasOwn(checks, id))) return 'bad_fields:paymentChecks117:abierta';
+  const entries = Object.entries(checks);
+  if (entries.length === 0) return null;
+  for (const [id, check] of entries) {
+    const previous = before[id];
+    const unchanged = previous !== undefined && samePaymentCheck(previous, check);
+    if (!unchanged) {
+      if (previous === undefined) {
+        // A first mark belongs to the current session.
+        if (check.by !== uid) return 'bad_fields:paymentChecks117:by';
+      } else if (previous.result === undefined) {
+        // An open entry keeps its author while its issue, resolution or timestamp changes.
+        if (check.by !== previous.by) return 'bad_fields:paymentChecks117:by';
+      } else if (check.result === undefined) {
+        // A resolved entry is only reopened as a fresh mark by the current session, without leftover resolution.
+        if (check.by !== uid) return 'bad_fields:paymentChecks117:by';
+        if (check.resolvedAt !== undefined) return 'bad_fields:paymentChecks117:resolvedAt';
+        if (check.resolvedBy !== undefined) return 'bad_fields:paymentChecks117:resolvedBy';
+      } else {
+        // A resolved entry keeps its original mark intact; only its resolution may change, by the current session.
+        if (check.by !== previous.by) return 'bad_fields:paymentChecks117:by';
+        if (check.issue !== previous.issue) return 'bad_fields:paymentChecks117:issue';
+        if (check.at !== previous.at) return 'bad_fields:paymentChecks117:at';
+        if (check.resolvedAt === undefined) return 'bad_fields:paymentChecks117:resolvedAt';
+        if (check.resolvedBy !== uid) return 'bad_fields:paymentChecks117:resolvedBy';
+      }
+      if (check.result !== undefined) {
+        if (check.resolvedBy !== uid) return 'bad_fields:paymentChecks117:resolvedBy';
+      } else if (check.resolvedBy !== undefined && check.resolvedBy !== uid) {
+        return 'bad_fields:paymentChecks117:resolvedBy';
+      }
+    }
+    if (Date.parse(check.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:paymentChecks117:at';
+    if (check.resolvedAt !== undefined && Date.parse(check.resolvedAt) > now + FUTURE_DATE_MARGIN_MS) {
+      return 'bad_fields:paymentChecks117:resolvedAt';
+    }
+  }
+  const ids = entries.map(([id]) => id);
+  const { results } = await env.DB.prepare(
+    `SELECT r.id AS id, r.fields AS fields FROM records r, json_each(?) j
+     WHERE r.entity = 'payment' AND r.deleted_at IS NULL AND r.id = j.value
+       AND json_extract(r.fields, '$.orderId') = ?`,
+  ).bind(JSON.stringify(ids), orderId).all<{ id: string; fields: string }>();
+  const found = new Map((results ?? []).map((row) => [row.id, JSON.parse(row.fields) as Fields]));
+  if (ids.some((id) => !found.has(id))) return 'bad_fields:paymentChecks117:pago';
+  const { results: marks } = await env.DB.prepare(
+    `SELECT json_extract(fields, '$.reverses') AS reverses, json_extract(fields, '$.replaces') AS replaces
+     FROM records WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.orderId') = ?`,
+  ).bind(orderId).all<{ reverses: string | null; replaces: string | null }>();
+  const reversed = new Set((marks ?? []).flatMap((row) => typeof row.reverses === 'string' ? [row.reverses] : []));
+  const replaced = new Set((marks ?? []).flatMap((row) => typeof row.replaces === 'string' ? [row.replaces] : []));
+  for (const [id, check] of entries) {
+    const fields = found.get(id)!;
+    if (typeof fields.reverses === 'string' || Number(fields.amountCents) <= 0) {
+      return 'bad_fields:paymentChecks117:pago';
+    }
+    const previous = before[id];
+    const marking = previous === undefined
+      || (previous.result !== undefined && check.result === undefined)
+      || previous.issue !== check.issue
+      || previous.by !== check.by
+      || previous.at !== check.at;
+    if (marking && (reversed.has(id) || replaced.has(id))) {
+      const resolution = (check.result === 'anulado' && reversed.has(id)) || (check.result === 'corregido' && replaced.has(id));
+      if (!resolution) return 'bad_fields:paymentChecks117:pago';
+    }
+  }
+  const resolved = entries.filter(([, check]) => check.result === 'anulado' || check.result === 'corregido');
+  if (resolved.length === 0) return null;
+  for (const [id, check] of resolved) {
+    if (check.result === 'anulado' && !reversed.has(id)) return 'bad_fields:paymentChecks117:result';
+    if (check.result === 'corregido' && !replaced.has(id)) return 'bad_fields:paymentChecks117:result';
+  }
   return null;
 }
 
@@ -1164,8 +1314,8 @@ function invalid(op: Operation, reason: string, row: RecordRow | null): OpResult
   return { opId: op.opId, status: 'invalid', record: row ? toRemote(row) : null, reason };
 }
 
-function conflict(op: Operation, row: RecordRow, reason: string): OpResult {
-  return { opId: op.opId, status: 'conflict', record: toRemote(row), reason };
+function conflict(op: Operation, row: RecordRow | null, reason: string): OpResult {
+  return { opId: op.opId, status: 'conflict', record: row ? toRemote(row) : null, reason };
 }
 
 function gone(op: Operation, row: RecordRow | null): OpResult {

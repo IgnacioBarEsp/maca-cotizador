@@ -2,9 +2,24 @@ import type { AgendaItem117, OrdersProps117 } from './orderTypes117';
 import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
 import { agreedOrder117, matchesAgreed117 } from '../../../shared/src/domain/booking117';
 import { readOrders, type OrderRecord } from './repository';
-import { paymentSummary } from './payments';
+import { paymentSummary, type Payment } from './payments';
+import { readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
 
-type OpLike = { op: { entity: string; entityId: string; fields: unknown } };
+type OpLike = { opId?: string; op: { entity: string; kind?: string; entityId: string; fields: unknown } };
+export const PAYMENT_REPLACED_CONFLICT_117 = 'Otra persona corrigió este pago primero. Revisa la fecha.';
+export const PAYMENT_REVERSED_CONFLICT_117 = 'Otra persona anuló este pago primero. Revisa el saldo.';
+export const ORDER_CHANGED_CONFLICT_117 = 'Otra persona cambió este pedido. Revisa los datos.';
+export const PAYMENT_REVIEW_CONFLICT_117 = 'No se guardó tu revisión del pago. Otra persona cambió este pedido.';
+/** The order trace lost the race, but the reversal or replacement carries the reason and the result (#550). */
+export const PAYMENT_REVIEW_KEPT_CONFLICT_117 = 'Otra persona cambió este pedido. Tu revisión del pago quedó guardada en el pago.';
+const ORDER_EDIT_CONFLICT_117 = (field: 'estado' | 'entrega' | 'nota'): string =>
+  `No se guardó tu cambio en ${field}. Otra persona cambió este pedido.`;
+const DELIVERY_CONFLICT_FIELDS = [
+  'deliveryHistory', 'deliveredAt', 'deliveryCapturedAt', 'deliveryCapturedBy', 'receiverName', 'receiverRelation',
+  'deliveryDate', 'deliveryTime', 'modality', 'shiftId', 'zoneId', 'address', 'addressRefs', 'recipientName',
+  'recipientPhone', 'cardMessage',
+] as const;
+const NOTE_CONFLICT_FIELDS = ['cancelNote', 'cancelOutcome', 'notes'] as const;
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
 
@@ -41,8 +56,61 @@ function impacted(entry: OpLike, order: OrderRecord, paymentIds: ReadonlySet<str
   return false;
 }
 
+export function paymentConflictNotice117(
+  conflicts: readonly OpLike[],
+  payments: readonly Payment[],
+): { notice: string; conflictOpId: string } | null {
+  for (const entry of conflicts) {
+    const { entity, kind, fields } = entry.op;
+    if (entity !== 'payment' || kind !== 'append') continue;
+    const replaces = field(fields, 'replaces');
+    const reverses = field(fields, 'reverses');
+    if (typeof replaces !== 'string' && typeof reverses !== 'string') continue;
+    // The notice names what the other person did to the original: voided it or corrected its date.
+    const original = typeof replaces === 'string' ? replaces : reverses;
+    const reversedFirst = payments.some((payment) => payment.reverses === original);
+    const replacedFirst = payments.some((payment) => payment.replaces === original);
+    const notice = typeof replaces === 'string'
+      ? (reversedFirst && !replacedFirst ? PAYMENT_REVERSED_CONFLICT_117 : PAYMENT_REPLACED_CONFLICT_117)
+      : (replacedFirst && !reversedFirst ? PAYMENT_REPLACED_CONFLICT_117 : PAYMENT_REVERSED_CONFLICT_117);
+    const conflictOpId = typeof entry.opId === 'string' ? entry.opId : '';
+    return { notice, conflictOpId };
+  }
+  for (const entry of conflicts) {
+    if (entry.op.entity !== 'order') continue;
+    return { notice: orderConflictNotice(entry.op.fields, payments), conflictOpId: typeof entry.opId === 'string' ? entry.opId : '' };
+  }
+  for (const entry of conflicts) {
+    const { entity } = entry.op;
+    if (!['quote', 'quotation', 'sent', 'proposal', 'sentQuote'].includes(entity)) continue;
+    return { notice: ORDER_CHANGED_CONFLICT_117, conflictOpId: typeof entry.opId === 'string' ? entry.opId : '' };
+  }
+  return null;
+}
+
+function orderConflictNotice(fields: unknown, payments: readonly Payment[] = []): string {
+  if (typeof fields === 'object' && fields !== null) {
+    const keys = fields as Record<string, unknown>;
+    if (NOTE_CONFLICT_FIELDS.some((key) => key in keys)) return ORDER_EDIT_CONFLICT_117('nota');
+    if (DELIVERY_CONFLICT_FIELDS.some((key) => key in keys)) return ORDER_EDIT_CONFLICT_117('entrega');
+    if ('state' in keys || 'stateHistory' in keys) return ORDER_EDIT_CONFLICT_117('estado');
+    if ('paymentChecks117' in keys) return reviewKept(keys.paymentChecks117, payments) ? PAYMENT_REVIEW_KEPT_CONFLICT_117 : PAYMENT_REVIEW_CONFLICT_117;
+  }
+  return ORDER_CHANGED_CONFLICT_117;
+}
+
+/** A refused trace whose only news were voids or corrections already carried by their reversal or replacement. */
+function reviewKept(raw: unknown, payments: readonly Payment[]): boolean {
+  const checks = readPaymentChecks117(raw);
+  if (!checks) return false;
+  const closing = Object.entries(checks).filter(([, check]) => check.result === 'anulado' || check.result === 'corregido');
+  return closing.length > 0 && closing.every(([id, check]) => payments.some((payment) =>
+    (check.result === 'anulado' ? payment.reverses === id : payment.replaces === id) && payment.reviewIssue117 != null));
+}
+
 export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem117[]> {
-  const ok = (): boolean => props.current();
+  // #574 guard (session, store, author and permission) plus the catalog this screen was opened with.
+  const ok = (): boolean => props.current() && props.port.current(props.ctx);
   if (!ok()) return [];
   const [records, failed, conflicts] = await Promise.all([
     props.port.deps.store.listRecords(), props.port.deps.store.listFailed(), props.port.deps.store.listConflicts(),
@@ -68,8 +136,16 @@ export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem11
     const balance = safeNumber(summary.balance);
     if (paid === null || balance === null) continue;
     const ids = new Set(ps.map((payment) => payment.id));
-    const blocked = failed.some((entry) => impacted(entry, order, ids)) || conflicts.some((entry) => impacted(entry, order, ids)) || unreadablePaymentOrders.has(order.id);
-    rows.push({ order, meta, payments: ps, paid, balance, turn: meta.shift || order.deliveryTime || '', stage: stageOf(String(order.state)), photoKey: photoKey(order.fields), blocked, size: agreed.size });
+    const orderConflicts = conflicts.filter((entry) => impacted(entry, order, ids));
+    const blocked = failed.some((entry) => impacted(entry, order, ids)) || orderConflicts.length > 0 || unreadablePaymentOrders.has(order.id);
+    const conflictNotice = paymentConflictNotice117(orderConflicts, ps);
+    const conflictOpIds = orderConflicts.flatMap((entry) => typeof entry.opId === 'string' && entry.opId !== '' ? [entry.opId] : []);
+    rows.push({
+      order, meta, payments: ps, paid, balance, turn: meta.shift || order.deliveryTime || '', stage: stageOf(String(order.state)),
+      photoKey: photoKey(order.fields), blocked, size: agreed.size,
+      ...(conflictOpIds.length > 0 ? { conflictOpIds } : {}),
+      ...(conflictNotice ? { notice: conflictNotice.notice, ...(conflictNotice.conflictOpId ? { conflictOpId: conflictNotice.conflictOpId } : {}) } : {}),
+    });
   }
   return rows;
 }
