@@ -16,6 +16,7 @@ import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
 import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
+import { datesChange117 } from './datesWrite117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
@@ -444,7 +445,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
 
   const datesWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
-    return await writeChange117(api, writeGuard(), 'catalogo', work);
+    // datesChange117 deja pasar el rechazo del calendario (tope, lista llena, pregunta caducada) mientras la
+    // escritura sigue viva, para que Fechas muestre su texto en vez del error genérico (#572).
+    return await datesChange117(api, writeGuard(), work, 'catalogo');
   };
 
   const ordersCurrent = (): boolean => writeLive117(writeGuard(), null);
@@ -627,7 +630,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               newId={Crypto.randomUUID}
               alertsOnly={tools.page === 'alerts'}
               openDates={() => openTools('dates')}
-              questions={api.deliveryQuestions.filter(question => question.conflict.kind === 'dates')}
+              questions={api.deliveryQuestions.filter(question =>
+                question.conflict.kind === 'dates'
+                || (question.conflict.kind === 'full' && (question.conflict.list === 'noDeliveryDates'
+                  || question.conflict.list === 'annual' || question.conflict.list === 'peaks'
+                  || question.conflict.list === 'promos' || question.conflict.list === 'dates')))}
               answer={async (id, choice) => {
                 const result = await datesWrite(async (deps, live) => {
                   if (!live()) return null;

@@ -1,3 +1,4 @@
+import { DeliveryRefusedError } from '../../../shared/src/protocol/delivery-sync';
 import { act, createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
@@ -300,6 +301,18 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     });
     expect(saved).toMatchObject({ status: 'saved' });
     expect(await world.store.getRecord('client', (saved as { id: string }).id)).not.toBeNull();
+  });
+
+  it('Fechas recibe el rechazo del calendario con su texto y no el error genérico (#572)', async () => {
+    const world = await makeWorld(['catalogo']);
+    (world.api as unknown as { change: unknown }).change = async () => {
+      throw new DeliveryRefusedError('Tienes 30 fechas propias; quita una para recuperar esta.');
+    };
+    await openMore();
+    await frameOpen('dates');
+    expect(ui.dates!.canEdit).toBe(true);
+    await expect(ui.dates!.save({}, {})).rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
+    await expect(ui.dates!.answer('pregunta-1', 'mine')).rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
   });
 
   it('una colaboradora en solo lectura ve agenda, Fechas, Alertas y Compras', async () => {
