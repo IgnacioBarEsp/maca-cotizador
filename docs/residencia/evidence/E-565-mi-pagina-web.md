@@ -4,7 +4,7 @@
 
 ## Elección previa
 
-P-119. Mi página web v1.17: réplica del HTML v1.17 (v1.17 único diseño). La pantalla sigue `design.md` y las funciones puras de `page117.ts` y `page-prices117.ts`; no se copiaron archivos privados al repositorio. El registro de flujos es F-22 (P-119) y las retiradas de reseña y publicación quedan en `guarded` con «Deshacer»; «Quitar foto» solo cambia el borrador hasta «Guardar cambios».
+P-119. Mi página web v1.17: réplica del HTML v1.17 (v1.17 único diseño). La pantalla sigue `design.md` y las funciones puras de `page117.ts` y `page-prices117.ts`; no se copiaron archivos privados al repositorio. El registro de flujos es F-26 (P-119) y las retiradas de reseña y publicación quedan en `guarded` con «Deshacer»; «Quitar foto» solo cambia el borrador hasta «Guardar cambios».
 
 ## Resultado
 
@@ -36,7 +36,7 @@ La revisión confirmó que no hay fuga de datos ni XSS. Dejó 1 Blocker, 5 Major
 - **M3:** las entradas se separan por tipo; solo redes conserva `blog.json`, solo blog conserva `publicaciones.json` y el blog ya no sale dos veces. Prueba y humo local.
 - **M4:** Mi página guarda con `datesChange117` y su propio criterio de qué relanzar (`pageSaveFailure117`): conflicto, revisión obsoleta y validación llegan a la pantalla; Fechas no cambia. Prueba de cableado en `connectedQuote117.test.ts`.
 - **M5:** «Vista previa», «Girar el ramo» y «Probar 3D» abren `EXPO_PUBLIC_LANDING_URL` (por defecto `https://maca-floreria.pages.dev/`). Prueba en `connectedQuote117.test.ts`.
-- **Minor corregidos:** una sola lectura del JSON por visita; tope de la lectura aunque falte `AbortController` y `AbortController` en la función de Pages (2.5 s); 404 a una ruta ajena, 405 con `Allow` a otro método y HEAD; enlaces de redes revisados otra vez al pintar (https y hosts permitidos); el límite público antes de `guardIsolatedWorkshop`; F-21 corregido a F-22; la tarjeta sin foto usa el sello de MACA.
+- **Minor corregidos:** una sola lectura del JSON por visita; tope de la lectura aunque falte `AbortController` y `AbortController` en la función de Pages (2.5 s); 404 a una ruta ajena, 405 con `Allow` a otro método y HEAD; enlaces de redes revisados otra vez al pintar (https y hosts permitidos); el límite público antes de `guardIsolatedWorkshop`; F-21 corregido a F-26 (F-22 es Reglas y precios, #549); la tarjeta sin foto usa el sello de MACA.
 
 ### Pendiente de la vuelta 2
 

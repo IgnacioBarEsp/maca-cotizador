@@ -49,6 +49,7 @@ export const FLOWS: FlowRegistry = {
     Dates117: { file: 'src/ui/Dates117.web.tsx', name: 'Fechas y promociones' },
     Preferences117: { file: 'src/ui/Preferences117.web.tsx', name: 'Preferencias' },
     PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
+    Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
     MyPage117: { file: 'src/ui/MyPage117.web.tsx', name: 'Mi página' },
   },
   flows: [
@@ -426,7 +427,21 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'Preferencias guardadas en este dispositivo y taller desbloqueado o sesión cerrada sin perder datos',
     },
     {
-      id: 'F-22', name: 'Mi página del taller', tab: 'ajustes',
+      id: 'F-22', name: 'Reglas y precios', tab: 'ajustes',
+      trigger: 'Más › «Reglas y precios»',
+      steps: [
+        { screen: 'Rules117', action: 'Más › «Reglas y precios»: abrir la pantalla', result: 'El ejemplo con un ramo del taller, los valores guardados y las reglas del taller', place: 'pantalla' },
+        { screen: 'Rules117', action: 'Editar anticipo, turnos, zonas y referencias', result: 'Los campos validados en su lugar, con el ejemplo de precio actualizado', place: 'dato' },
+        { screen: 'Rules117', action: '«Guardar reglas»', result: 'Las reglas y precios guardados sobre la revisión leída, con operaciones de fila por id en turnos y zonas', place: 'dato' },
+        { screen: 'Rules117', action: '«Descartar cambios» y confirmar', result: 'Los campos vuelven a la última revisión leída sin escribir nada', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'Los valores escritos hasta «Guardar reglas»; el plazo más corto pide confirmación',
+      exit: '«Volver» regresa a Más; con cambios sin guardar pide confirmar; «Descartar cambios» pide confirmar en un diálogo y «Volver» conserva lo escrito',
+      endState: 'Las reglas y los precios de referencia guardados en el taller',
+    },
+    {
+      id: 'F-26', name: 'Mi página del taller', tab: 'ajustes',
       trigger: 'Más › «Mi página»; también «Ver en Mi página» en la ficha del ramo',
       steps: [
         { screen: 'MyPage117', action: '«Vista previa» en Mi página', result: 'La página pública en otra pestaña; controles de «Precios «Desde»» y las cinco filas con su miniatura', place: 'pantalla' },
@@ -520,5 +535,11 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar dígito', file: 'src/ui/PinLock117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 548, how: 'Se vuelve a escribir el dígito antes de completar el PIN' },
     { label: 'Quitar bloqueo con PIN', file: 'src/ui/Preferences117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 548, how: 'Pide confirmar antes de quitar el PIN de este dispositivo' },
     { label: 'Quitar PIN', file: 'src/ui/Preferences117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 548, how: 'Pide confirmar antes de quitar el PIN de este dispositivo' },
+    { label: 'Descartar cambios', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre un diálogo que pide confirmar; «Volver» lo cierra sin descartar y nada se guarda', issue: 549 },
+    { label: 'Quitar turno', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la fila del formulario y el aviso ofrece «Deshacer»; un turno con pedidos se apaga al guardar', issue: 549 },
+    { label: 'Quitar zona', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Quita la fila del formulario y el aviso ofrece «Deshacer», que la devuelve con su costo sugerido', issue: 549 },
+    { label: 'Quitar … sin nombre …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» sin fila escrita, con su número; el aviso ofrece «Deshacer»', issue: 549 },
+    { label: 'Quitar … …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» con el nombre de la fila; el aviso ofrece «Deshacer»', issue: 549 },
+    { label: 'Liquidar antes de entregar', file: 'src/ui/Rules117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El interruptor se vuelve a apagar; cambiarlo no cobra ni mueve dinero', issue: 549 },
   ],
 };

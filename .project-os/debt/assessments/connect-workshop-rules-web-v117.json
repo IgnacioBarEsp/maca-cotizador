@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-rules-web-v117",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Pantalla web de Reglas y precios sobre el registro setting existente, las operaciones de delivery y los precios del taller. Sin campos nuevos de primer nivel, migración ni dependencias."
+}

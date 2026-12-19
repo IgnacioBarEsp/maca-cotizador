@@ -49,6 +49,12 @@ import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { offerDates547 } from './offerDates117';
+import { Rules117 } from '../ui/Rules117';
+import { questionText } from '../ui/deliveryRules';
+import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
+import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
+import { modelCost, type Catalog } from '../catalog/repository';
+import type { Fields } from '../../../shared/src/protocol/types';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
@@ -124,6 +130,211 @@ type PresetState117 = {
   model?: { id: string; sizeId: string | null };
 };
 
+function rulesExample117(catalog: Catalog | null): { name: string; costCents: number } | null {
+  if (!catalog) return null;
+  for (const model of catalog.models) {
+    if (!model.active) continue;
+    const result = modelCost(model, catalog.materials, catalog.factors);
+    if (result.ok) return { name: model.name, costCents: result.totals.costCents };
+  }
+  return null;
+}
+
+function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
+  api: SessionApi;
+  port: Port117;
+  canEdit: boolean;
+  /** Guard de escritura del taller (#574): sesión, bloqueo por fase o PIN y permiso `catalogo`. */
+  writeGuard: () => WriteGuard117;
+  onBack: () => void;
+}) {
+  const store = port.deps.store;
+  const [loaded, setLoaded] = useState<{ values: Rules117Values; hasSetting: boolean } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [conflicto, setConflicto] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [answeredQuestions, setAnsweredQuestions] = useState<number[]>([]);
+  const alive = useRef(true);
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+
+  const refreshLoaded = async (): Promise<void> => {
+    try {
+      const records = await store.listRecords();
+      if (alive.current) setLoaded(readRulesFromRecords117(records));
+    } catch {
+      if (alive.current) setLoadError('No se pudieron cargar las reglas. Inténtalo de nuevo.');
+    }
+  };
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadError(null);
+    void (async () => {
+      try {
+        const records = await store.listRecords();
+        if (cancelled || !alive.current) return;
+        setLoaded(readRulesFromRecords117(records));
+      } catch {
+        if (!cancelled && alive.current) setLoadError('No se pudieron cargar las reglas. Inténtalo de nuevo.');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [store, reload]);
+
+  const conflictKey = api.conflicts.map((entry) => entry.op.opId).join(',');
+  const questionKey = api.deliveryQuestions.map((question) => question.id).join(',');
+  useEffect(() => {
+    if (!questionKey && !conflictKey) return;
+    void refreshLoaded();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionKey, conflictKey, store]);
+
+  const ejemplo = useMemo(() => rulesExample117(api.catalog), [api.catalog]);
+
+  const preguntas = useMemo(() => api.deliveryQuestions
+    .filter((question) => {
+      const conflict = question.conflict;
+      if (conflict.kind === 'full') return conflict.list === 'shifts' || conflict.list === 'zones';
+      // Las preguntas de Fechas (#547) se responden en su propia pantalla.
+      if (conflict.kind === 'dates') return false;
+      return conflict.op.kind.startsWith('shift') || conflict.op.kind.startsWith('zone');
+    })
+    .filter((question) => !answeredQuestions.includes(question.id))
+    .map((question) => {
+      const conflict = question.conflict;
+      const words = questionText(conflict);
+      if (conflict.kind === 'full') {
+        const list: 'turns' | 'zones' | null = conflict.list === 'zones' ? 'zones' : conflict.list === 'shifts' ? 'turns' : null;
+        return { id: question.id, ...words, ...(list ? { row: { list, id: '', kind: 'changed' as const } } : {}) };
+      }
+      if (conflict.kind === 'dates') return { id: question.id, ...words };
+      const list: 'zones' | 'turns' = conflict.op.kind.startsWith('zone') ? 'zones' : 'turns';
+      return { id: question.id, ...words, row: { list, id: conflict.id, kind: conflict.kind, label: conflict.label } };
+    }), [api.deliveryQuestions, answeredQuestions]);
+
+  async function handleSave(patch: Fields, baseRevision: number, form?: Rules117Form): Promise<RulesSaveResult117> {
+    if (!canEdit) throw new Error('Necesitas el permiso «Editar catálogo, precios y reglas» para cambiar las reglas.');
+    const current = loadedRef.current;
+    if (!current || !current.hasSetting) throw new Error('Entra con tu cuenta para cambiar estas reglas.');
+    if (saving) throw new Error('Ya se están guardando las reglas.');
+    const guard = writeGuard();
+    if (!writeLive117(guard, 'catalogo')) throw new Error('La operación ya no está vigente.');
+    setSaving(true);
+    setConflicto(null);
+    let failure = '';
+    try {
+      const result = await api.change(async (deps) => {
+        try {
+          const aliveNow = () => alive.current && writeLive117(guard, 'catalogo', deps);
+          if (!aliveNow()) throw new Error('La operación ya no está vigente.');
+          return await saveRules117(deps, aliveNow, current.values, form ?? formFromRules117(current.values), baseRevision);
+        } catch (error) {
+          failure = error instanceof Error && error.message.trim() !== '' ? error.message : failure;
+          throw error;
+        }
+      }, guard.start.dataScope);
+      if (result === null) {
+        throw new Error(failure || 'No se pudieron guardar las reglas. Inténtalo de nuevo.');
+      }
+      if (result.status === 'conflict') {
+        await refreshLoaded();
+        if (alive.current) setConflicto(result.message);
+        throw new Error(result.message);
+      }
+      await refreshLoaded();
+      if (alive.current) setConflicto(null);
+      return result;
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  }
+
+  async function handleAnswer(id: number, answer: 'theirs' | 'mine'): Promise<void> {
+    if (!canEdit) return;
+    const guard = writeGuard();
+    if (!writeLive117(guard, 'catalogo')) {
+      if (alive.current) setConflicto('La operación ya no está vigente.');
+      return;
+    }
+    setSaving(true);
+    let failure = '';
+    try {
+      const result = await api.change(async (deps) => {
+        try {
+          const aliveNow = () => alive.current && writeLive117(guard, 'catalogo', deps);
+          if (!aliveNow()) throw new Error('La operación ya no está vigente.');
+          await answerDeliveryQuestion(deps, id, answer, localDate(new Date()));
+          return true;
+        } catch (error) {
+          failure = error instanceof Error && error.message.trim() !== '' ? error.message : failure;
+          throw error;
+        }
+      }, guard.start.dataScope);
+      if (result !== true) throw new Error(failure || 'No se pudo responder la pregunta.');
+      setAnsweredQuestions((previous) => previous.includes(id) ? previous : [...previous, id]);
+      setConflicto(null);
+      await refreshLoaded();
+      try { await api.reread(); } catch { /* La pantalla ya releyó el almacén local. */ }
+    } catch (error) {
+      if (alive.current) setConflicto(error instanceof Error ? error.message : 'No se pudo responder la pregunta.');
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  }
+
+  if (!loaded) {
+    return (
+      <View style={{ flex: 1, padding: 20, gap: 12 }}>
+        <Text>{loadError ?? 'Cargando reglas…'}</Text>
+        {loadError ? (
+          <Pressable accessibilityRole="button" onPress={() => setReload((value) => value + 1)}>
+            <Text>Reintentar</Text>
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" onPress={onBack}>
+          <Text>Volver</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const readOnlyReason = !loaded.hasSetting
+    ? 'Entra con tu cuenta para cambiar estas reglas.'
+    : 'Solo lectura. Necesitas el permiso «Editar catálogo, precios y reglas» para cambiar las reglas y los precios.';
+
+  return (
+    <Rules117
+      valores={loaded.values}
+      onSave={handleSave}
+      onConflictResolved={() => setConflicto(null)}
+      onDiscard={() => {
+        setConflicto(null);
+        setAnsweredQuestions([]);
+        setReload((value) => value + 1);
+      }}
+      onBack={onBack}
+      conflicto={conflicto}
+      ramo={ejemplo}
+      saving={saving}
+      readOnly={!canEdit || !loaded.hasSetting}
+      readOnlyReason={readOnlyReason}
+      preguntas={preguntas}
+      onAnswer={handleAnswer}
+    />
+  );
+}
+
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
   const applied = usePrefs117Effect();
   const night = applied.night;
@@ -136,7 +347,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage'; pageEditId?: string | null }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'rules'; pageEditId?: string | null }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -437,7 +648,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage', pageEditId: string | null = null): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'rules', pageEditId: string | null = null): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
@@ -609,6 +820,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'preferences') openTools('preferences');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
+                else if (target === 'rules') openTools('rules');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
@@ -712,6 +924,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onBack={() => openTools('more')}
               onGuide={() => setNotice(true)}
               onLockNow={lockNow}
+            />
+          ) : tools.page === 'rules' ? (
+            <Rules117Page
+              api={api}
+              port={port}
+              canEdit={canEdit}
+              writeGuard={writeGuard}
+              onBack={() => openTools('more')}
             />
           ) : (
             <Materials117
