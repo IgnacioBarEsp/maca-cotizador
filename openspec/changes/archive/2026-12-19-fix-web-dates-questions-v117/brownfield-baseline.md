@@ -1,0 +1,5 @@
+# Base de trabajo
+
+Fechas web v1.17 (#547) ya está en main: `Dates117.web.tsx` muestra las preguntas de calendario, `delivery-sync.ts` responde con «Usar la mía» o «Conservar la otra», y `dateStore117.ts` encola el guardado antes de releer el ajuste. Quedan los Minor de la revisión: la pregunta de lista llena no se muestra en Fechas, el respaldo `fullDatesAnswer` puede escribir el JSON completo sobre cambios ajenos, las preguntas viejas no caducan ni tienen tope, el texto de filas quitadas no explica cada botón, el aviso usa `role="alert"` y su inserción rompe el filete CSS, y el comentario de `dateStore117.ts` habla de una recarga que no existe.
+
+[delivery-sync.ts](../../../product/shared/src/protocol/delivery-sync.ts), [deliveryRules.ts](../../../product/app/src/ui/deliveryRules.ts), [Dates117.web.tsx](../../../product/app/src/ui/Dates117.web.tsx), [dateStyle117.ts](../../../product/app/src/ui/dateStyle117.ts), [dateStore117.ts](../../../product/app/src/order/dateStore117.ts), [useSession.ts](../../../product/app/src/shell/useSession.ts), [ConnectedQuote117.tsx](../../../product/app/src/shell/ConnectedQuote117.tsx).
