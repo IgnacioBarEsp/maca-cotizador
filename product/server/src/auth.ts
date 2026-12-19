@@ -62,6 +62,14 @@ async function requireAllowlisted(env: Env, uid: string): Promise<void> {
   if (!row) throw new HttpError('not_allowed');
 }
 
+/** A removed account (`removed_at` set) gets this when it links, allowlisted or not; the app shows «Sin acceso». */
+function sinAccesoError(): HttpError {
+  return new HttpError('not_allowed', {
+    account: 'sin_acceso',
+    message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
+  });
+}
+
 /**
  * Linking needs the allowlist. An account that asked to join and waits gets `not_allowed` with `account: 'pending'`, and
  * its e-mail check is refreshed from this fresh token, so an administrator sees when the address was confirmed (P-21).
@@ -81,12 +89,7 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
           .run();
         throw new HttpError('not_allowed', { account: 'pending' });
       }
-      if (account?.status === 'sin_acceso') {
-        throw new HttpError('not_allowed', {
-          account: 'sin_acceso',
-          message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
-        });
-      }
+      if (account?.status === 'sin_acceso') throw sinAccesoError();
       throw new HttpError('not_allowed');
     }
     return;
@@ -94,22 +97,22 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
   const row = await env.DB.prepare(
     `SELECT l.uid AS allowed, ${effectiveAccountStatus('a')} AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid`,
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
+  // A removed account stays removed even when it is still, or again, in the allowlist: linking never clears
+  // `removed_at`; only «Devolver acceso» of an administrator does (#557, Minor 4).
+  if (row?.status === 'sin_acceso') throw sinAccesoError();
   if (row?.allowed) {
     // A founder added by the operator has no row yet, or only a request: she is an administrator. Everyone else keeps her role.
-    await env.DB.prepare(
+    const result = await env.DB.prepare(
       `INSERT INTO accounts (uid, email, email_verified, role, status, decided_at) VALUES (?, ?, ?, 'admin', 'activa', ?)
        ON CONFLICT (uid) DO UPDATE SET email = COALESCE(excluded.email, accounts.email), email_verified = excluded.email_verified,
-         status = 'activa', removed_at = NULL, removed_by = NULL,
+         status = 'activa',
          role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
-         permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END`,
+         permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END
+       WHERE accounts.removed_at IS NULL`,
     ).bind(identity.uid, identity.email, identity.emailVerified ? 1 : 0, new Date(now).toISOString()).run();
+    // Removed between the read and this write: the row keeps `removed_at` and the link is refused the same way.
+    if (!result.meta.changes) throw sinAccesoError();
     return;
-  }
-  if (row?.status === 'sin_acceso') {
-    throw new HttpError('not_allowed', {
-      account: 'sin_acceso',
-      message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
-    });
   }
   if (row?.status === 'pendiente') {
     await env.DB.prepare("UPDATE accounts SET email_verified = ? WHERE uid = ? AND status = 'pendiente' AND removed_at IS NULL").bind(identity.emailVerified ? 1 : 0, identity.uid).run();
@@ -233,7 +236,9 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (!row || !constantTimeEqual(presented, row.credential_hash)) throw new HttpError('unauthenticated');
   if (row.revoked_at) throw new HttpError('device_revoked');
   // The device is fine but its account left the allowlist: the phone erases only that account's data (D-054).
-  if (!row.allowed) throw new HttpError('device_revoked', { revoked: 'account' });
+  // No accounts row at all means the account deleted itself (or was forgotten): `reason: 'deleted'` lets the app say so
+  // instead of asking for access back; a removed account keeps its row with `removed_at` (#557 m4).
+  if (!row.allowed) throw new HttpError('device_revoked', row.status === null ? { revoked: 'account', reason: 'deleted' } : { revoked: 'account' });
   if (row.status === 'sin_acceso') throw new HttpError('device_revoked', { revoked: 'account' });
   if (env.isolatedWorkshop !== undefined && (row.status !== 'activa' || (row.role !== 'admin' && row.role !== 'colaboradora'))) {
     throw new HttpError('device_revoked', { revoked: 'account' });

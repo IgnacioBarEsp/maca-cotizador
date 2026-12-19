@@ -124,6 +124,12 @@ export interface ErrorBody {
    */
   revoked?: 'account';
   /**
+   * With `device_revoked` and `revoked: 'account'`: 'deleted' when the account itself was deleted (its own «Borrar mi
+   * cuenta» from another phone) and not removed by an administrator, so the app does not ask for access back (#557).
+   * An older app ignores it and shows the removed-account notice.
+   */
+  reason?: 'deleted';
+  /**
    * With `not_allowed`: 'pending' when the account asked to join and waits for an administrator (P-21), or
    * 'sin_acceso' when a removed account asks again or links; an older app ignores it and says the account is not
    * authorized. With `bad_request`: 'last_admin' when the change would leave the shop without an administrator.

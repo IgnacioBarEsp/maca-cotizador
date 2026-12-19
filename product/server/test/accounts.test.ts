@@ -411,8 +411,68 @@ describe('cuentas con roles (P-21)', () => {
       // Revoked by account, not as a device (D-054): a shared phone erases only her data, not work another account parked.
       const after = await get('/api/v1/account', helper.link.credential);
       expect(after.status).toBe(401);
-      expect(await after.json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
+      // #557 m4: a deleted account says so, so the app does not ask for access back.
+      expect(await after.json()).toMatchObject({ error: 'device_revoked', revoked: 'account', reason: 'deleted' });
       expect((await callLink({ idToken: await signToken({ sub: helper.link.uid }) })).status).toBe(403);
+    });
+
+    it('#557 m4: quitada por una admin responde sin reason; borrada por ella misma responde reason deleted', async () => {
+      const admin = await newClient();
+      const removed = await collaborator(admin, []);
+      const deleted = await collaborator(admin, []);
+      expect((await act(admin, removed.link.uid, { action: 'quitar' })).status).toBe(200);
+      expect((await post('/api/v1/account/delete', { idToken: await signToken({ sub: deleted.link.uid }) })).status).toBe(200);
+      const removedBody = await (await get('/api/v1/account', removed.link.credential)).json();
+      expect(removedBody).toEqual({ error: 'device_revoked', revoked: 'account' });
+      const deletedBody = await (await get('/api/v1/account', deleted.link.credential)).json();
+      expect(deletedBody).toEqual({ error: 'device_revoked', revoked: 'account', reason: 'deleted' });
+      const push = await post('/api/v1/push', { protocolVersion: PROTOCOL_VERSION, epoch: deleted.link.epoch, ops: [] }, deleted.link.credential);
+      expect(push.status).toBe(401);
+      expect(await push.json()).toMatchObject({ error: 'device_revoked', revoked: 'account', reason: 'deleted' });
+    });
+
+    it('#557 m7 legado: quitar a una fundadora sin fila crea su fila con removed_at y removed_by, y «Devolver acceso» funciona', async () => {
+      const admin = await newClient();
+      const founder = newUid();
+      const founderLink = await linkDevice(founder);
+      // Founder of the operator without an accounts row (the link wrote one: take it out to reproduce the legacy case).
+      await env.DB.prepare('DELETE FROM accounts WHERE uid = ?').bind(founder).run();
+      expect((await act(admin, founder, { action: 'quitar' })).status).toBe(200);
+      const row = await env.DB.prepare('SELECT role, status, permissions, removed_at, removed_by FROM accounts WHERE uid = ?').bind(founder).first<Record<string, unknown>>();
+      expect(row).toMatchObject({ role: 'admin', status: 'activa', permissions: '[]', removed_by: admin.link.uid });
+      expect(row?.removed_at).toEqual(expect.any(String));
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(founder).first()).toBeNull();
+      const revoked = await get('/api/v1/account', founderLink.credential);
+      expect(await revoked.json()).toEqual({ error: 'device_revoked', revoked: 'account' });
+      const list = (await (await get('/api/v1/accounts', admin.link.credential)).json()) as { accounts: { uid: string; status: string; role: string }[] };
+      expect(list.accounts.filter((account) => account.uid === founder)).toEqual([expect.objectContaining({ status: 'sin_acceso', role: 'admin' })]);
+      expect((await act(admin, founder, { action: 'devolver' })).status).toBe(200);
+      expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(founder).first()).not.toBeNull();
+      expect(await env.DB.prepare('SELECT removed_at, removed_by FROM accounts WHERE uid = ?').bind(founder).first()).toEqual({ removed_at: null, removed_by: null });
+      const back = await get('/api/v1/account', founderLink.credential);
+      expect(back.status).toBe(200);
+      expect(await back.json()).toMatchObject({ role: 'admin' });
+    });
+
+    it('#557 Minor 4: una cuenta quitada que sigue en la allowlist no se reactiva al vincular; solo «Devolver acceso»', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, ['pedidos']);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const before = await env.DB.prepare('SELECT removed_at, removed_by FROM accounts WHERE uid = ?').bind(helper.link.uid).first<{ removed_at: string | null; removed_by: string | null }>();
+      expect(before?.removed_at).toEqual(expect.any(String));
+      // The operator puts her back in the allowlist by hand: the removal still rules.
+      await allow(helper.link.uid);
+      const denied = await callLink({ idToken: await signToken({ sub: helper.link.uid }) });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
+      expect(await env.DB.prepare('SELECT removed_at, removed_by FROM accounts WHERE uid = ?').bind(helper.link.uid).first()).toEqual(before);
+      // Her old phone stays out too.
+      expect(await (await get('/api/v1/account', helper.link.credential)).json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
+      expect((await act(admin, helper.link.uid, { action: 'devolver' })).status).toBe(200);
+      const linked = await callLink({ idToken: await signToken({ sub: helper.link.uid }) });
+      expect(linked.status).toBe(200);
+      const fresh = (await linked.json()) as { credential: string };
+      expect(await (await get('/api/v1/account', fresh.credential)).json()).toMatchObject({ role: 'colaboradora', permissions: ['pedidos'] });
     });
 
     it('quitar conserva la baja histórica de una pendiente autorizada manualmente', async () => {

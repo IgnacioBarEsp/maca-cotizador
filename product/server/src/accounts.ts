@@ -287,14 +287,21 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       const strict = env.isolatedWorkshop !== undefined;
       const notAdmin = strict ? STRICT_NOT_ADMIN_BUT : NOT_ADMIN_BUT;
       const adminsBut = strict ? STRICT_ADMINS_BUT : ADMINS_BUT;
-      const activeAccountOnly = strict ? `status = 'activa' AND removed_at IS NULL AND ` : 'removed_at IS NULL AND ';
-      // In strict only an active account becomes sin_acceso; in legacy a founder in the allowlist without
-      // an accounts row is an admin (same rule as auth.ts) and is removed straight from the allowlist when
-      // another admin remains. Last-admin protection is the same in both paths: no false LAST_ADMIN.
-      const updateAccounts = env.DB.prepare(
-        `UPDATE accounts SET removed_at = ?, removed_by = ?
-         WHERE uid = ? AND ${activeAccountOnly}uid IN (SELECT uid FROM allowlist) AND (${notAdmin} OR (${adminsBut}) >= 1)`,
-      ).bind(nowIso, device.uid, uid, uid, uid);
+      // In strict only an active account becomes sin_acceso. In legacy a founder in the allowlist without an accounts
+      // row is an admin (same rule as auth.ts): she gets a row with removed_at and removed_by, so «Devolver acceso»
+      // finds her (#557 m7). Last-admin protection is the same in both paths: no false LAST_ADMIN.
+      const updateAccounts = strict
+        ? env.DB.prepare(
+            `UPDATE accounts SET removed_at = ?, removed_by = ?
+             WHERE uid = ? AND status = 'activa' AND removed_at IS NULL AND uid IN (SELECT uid FROM allowlist) AND (${notAdmin} OR (${adminsBut}) >= 1)`,
+          ).bind(nowIso, device.uid, uid, uid, uid)
+        : env.DB.prepare(
+            `INSERT INTO accounts (uid, role, status, permissions, removed_at, removed_by)
+             SELECT ?, 'admin', 'activa', '[]', ?, ?
+             WHERE ? IN (SELECT uid FROM allowlist) AND (${notAdmin} OR (${adminsBut}) >= 1)
+             ON CONFLICT (uid) DO UPDATE SET removed_at = excluded.removed_at, removed_by = excluded.removed_by
+               WHERE accounts.removed_at IS NULL`,
+          ).bind(uid, nowIso, device.uid, uid, uid, uid);
       const removeAllowlist = strict
         ? env.DB.prepare(
             `DELETE FROM allowlist WHERE uid = ? AND EXISTS (SELECT 1 FROM accounts WHERE uid = ? AND removed_at IS NOT NULL)`,

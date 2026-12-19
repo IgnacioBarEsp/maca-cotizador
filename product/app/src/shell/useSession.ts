@@ -88,6 +88,8 @@ const ACCOUNT_POLL_MS = 5 * 60 * 1000;
 /** D-054: the account left MACA, not the phone: only its data went. */
 export const ACCOUNT_REMOVED = 'Tu cuenta ya no tiene acceso a MACA y se borró lo suyo de este teléfono.';
 export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sigue solo en este teléfono».';
+/** #557 m4: the account was deleted (from another phone), not removed by an administrator: nothing to give back. */
+export const ACCOUNT_DELETED_ELSEWHERE = 'Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.';
 /** D-054: the parked work of the account entering belonged to a device revoked meanwhile; it went, as D-053 says. */
 export const ASIDE_REVOKED = 'Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.';
 /** The e-mail saved with the parked work now opens another account (a deleted and created again account, Q1). */
@@ -684,10 +686,15 @@ export function useSession() {
             const othersAside = accountOnly && (await readParked(current.store)).length > 0;
             if (!(await replaceSession(current))) return;
             await updateReminders(false, []);
-            setMessage(accountOnly
-              ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
-              : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
-            if (accountOnly) setSinAcceso(true);
+            // #557 m4: a deleted account is not «Sin acceso»: nobody can give it back, so no screen asks for that.
+            const deleted = accountOnly && report.revokedReason === 'deleted';
+            const aside = othersAside ? ACCOUNT_REMOVED_ASIDE : '';
+            setMessage(deleted
+              ? `${ACCOUNT_DELETED_ELSEWHERE}${aside}`
+              : accountOnly
+                ? `${ACCOUNT_REMOVED}${aside}`
+                : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+            if (accountOnly && !deleted) setSinAcceso(true);
           } catch {
             invalidateSession(current);
             throw new Error('No pude abrir la cuenta. Vuelve a abrir MACA.');

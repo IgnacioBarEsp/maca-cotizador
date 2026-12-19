@@ -827,6 +827,21 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await unmount();
   });
 
+  it('#557 m4: si la cuenta de Bety se borró desde otro teléfono, no se pide devolver el acceso', async () => {
+    state.answer = { status: 401, body: { error: 'device_revoked', revoked: 'account', reason: 'deleted' } };
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+    await until(() => probe.api!.session?.linkedCode === null);
+    const { ACCOUNT_DELETED_ELSEWHERE, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
+    expect(ACCOUNT_DELETED_ELSEWHERE).toBe('Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.');
+    expect(probe.api!.message).toBe(`${ACCOUNT_DELETED_ELSEWHERE}${ACCOUNT_REMOVED_ASIDE}`);
+    expect(probe.api!.message).not.toMatch(/devuelva|devuelvan/);
+    expect(probe.api!.sinAcceso).toBe(false);
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    await settle();
+    await unmount();
+  });
+
   it('entrar con una cuenta sin_acceso deja el estado para SinAcceso117 y «Cerrar sesión» cierra sesión de verdad', async () => {
     const { probe, act, until, settle, unmount } = await mount();
     await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
