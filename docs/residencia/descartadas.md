@@ -228,16 +228,16 @@ Se conserva el calendario del HTML. La campana recoge fechas anuales y periodos 
 
 ### #566 · Club Florece
 
-La pantalla «Arreglo sorpresa» de la web dirá «El regalo queda guardado en el taller» en vez de «El regalo se guarda en este teléfono» de v1.17 cuando el canje se guarde en el servidor (tareas 2.2 a 2.6), porque entonces el texto original deja de ser cierto. Mientras tanto la pantalla conserva el texto de v1.17, que sí es cierto: el canje vive en este navegador, como en la app (#199). La web usa «sellos», como v1.17 («Canje · 8 sellos»), y la app nativa conserva «d'tallitos»; falta elegir una sola palabra. El orquestador aprobó las dos diferencias el 18 de diciembre de 2026.
+La pantalla «Arreglo sorpresa» de la web dice «El regalo queda guardado en el taller» en vez de «El regalo se guarda en este teléfono» de v1.17 desde que el canje y su pedido de regalo se guardan en el servidor (tareas 2.1 a 2.4 y 2.6, #566). La ficha web también dice «El canje queda guardado en el taller». La web usa «sellos», como v1.17 («Canje · 8 sellos»), y la app nativa conserva «d'tallitos»; falta elegir una sola palabra. El orquestador aprobó las dos diferencias el 18 de diciembre de 2026.
 
 El día para recoger el regalo sigue `giftDate()` de v1.17: empieza dos días después de hoy y salta el domingo, los días sin envío y los días dentro de una temporada alta de #547. Una fecha anual por sí sola no bloquea nada. La web salta además los días de descanso del taller (días de la semana sin turno de entrega), que v1.17 no tiene: generalizan su domingo para un taller que no entrega otro día y evitan ofrecer un día en que nadie atiende. Sin `dates117` legible, las tres semanas de #199 hacen de temporadas altas. El orquestador aprobó esta diferencia el 18 de diciembre de 2026.
 
 Pantalla web (P-118), diferencias decididas por delegación el 18 de diciembre de 2026; Ignacio puede cambiarlas:
 
-- Hasta que exista la entidad `redemption`, «Confirmar canje» guarda el canje y la entrega elegida en este navegador y vuelve a la ficha con «Canje guardado · Nuevo jardín». No crea el pedido de regalo, no lo pone en la agenda ni abre su detalle, y no suena ni celebra como v1.17.
+- «Confirmar canje» guarda el canje y su pedido de regalo a $0 en una sola escritura en el taller y vuelve a la ficha con «Canje guardado · Nuevo jardín». El pedido de regalo queda en la agenda; no suena ni celebra como v1.17. Los canjes que quedaron en la meta del navegador se suben una vez y se borran tras la confirmación del servidor.
 - El regalo se recoge en tienda: no se ofrece «A domicilio» (fuera de alcance de #566), así que tampoco hay turno, dirección ni cobro de envío. «Por cobrar» siempre es $0.
 - «Volver» va al pie junto a «Confirmar canje», porque la web no tiene la barra de regreso de v1.17.
-- «Deshacer canje» está en la ficha, junto a «Regalo · tarjeta N», y no en el pedido de regalo, que aún no existe. Su confirmación dice «Se retirará el regalo y se devolverán los sellos válidos.», sin «de la agenda».
+- «Deshacer canje» está en la ficha, junto a «Regalo · tarjeta N», y no en el pedido de regalo. Su confirmación dice «Se retirará el regalo y se devolverán los sellos válidos.», sin «de la agenda»; deshacer marca el canje y cancela el pedido de regalo en la misma escritura.
 - «Primer día disponible para recoger» usa la regla completa (también salta temporadas altas, descansos y días sin envío); v1.17 solo saltaba el domingo en ese texto. Un día de descanso o sin envío dice «Ese día el taller no entrega. Elige otro día.». No se avisa «Elige un día dentro de la vigencia del Club.», porque el día puede caer después del cierre (regla 5).
 - Los avisos de alta demanda son los que caen en el próximo año, no todas las temporadas guardadas.
 - «Cómo suma cada pedido» dice «Pedidos del … al …» en vez de «Entregas del … al …», porque #199 cuenta por la fecha de compra, y usa «sellos» en todos los textos.

@@ -2,6 +2,7 @@
 // Fictitious data only.
 import { describe, expect, it } from 'vitest';
 import { defaultDates547, encodeDates547 } from '../../../shared/src/domain/dates117';
+import { SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
@@ -10,7 +11,7 @@ import {
   club117, clubNote117, clubProblem117, giftDayNote117, loadClub117, redeemClub117, undoClub117,
   type ClubData117, type ClubOrder117, type GiftPickup117,
 } from './club117';
-import { CLUB_META, CLUB_WINDOW, clubView, readClubRedemptions } from './clubFlorece';
+import { CLUB_META, CLUB_WINDOW, clubView, readEntityRedemptions } from './clubFlorece';
 
 /** Thursday 17 December 2026: the first pickup day is Saturday 19. */
 const TODAY = '2026-12-17';
@@ -39,11 +40,21 @@ class ShopStore extends MemoryRecordStore {
   }
 }
 
+const transport: Transport = {
+  push: async () => ({ status: 200, body: { epoch: 'e', results: [] } }),
+  pull: async () => ({ status: 200, body: { epoch: 'e', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }),
+};
+let nextOp = 0;
 function deps(store: MemoryRecordStore) {
   let tick = 0;
-  return { store, author: 'florista-ficticia', now: () => `2026-12-17T18:00:0${tick++}Z` };
+  const engine = new SyncEngine(store, transport, { deviceId: 'dev-test', deviceCode: 'L0' }, () => `op-${++nextOp}`);
+  return { store, engine, author: 'florista-ficticia', now: () => `2026-12-17T18:00:0${tick++}Z` };
 }
 const live = () => true;
+const giftOrder117 = (record: LocalRecord): ClubOrder117 => ({
+  id: record.id, clientId: CLIENT, state: 'confirmado', itemsCents: 0, totalCents: 0,
+  createdAt: String(record.fields.createdAt), fields: record.fields,
+});
 
 describe('club117: the garden of the web profile', () => {
   it('3 of 8: progress, no redemption and why each order earns a stamp', () => {
@@ -90,21 +101,44 @@ describe('club117: the garden of the web profile', () => {
 });
 
 describe('club117: redeem and undo, kept in this browser like the native card (#199)', () => {
-  it('redeems with the pickup, starts a new garden and offers «Deshacer canje»', async () => {
+  it('redeems with the pickup, writes redemption and gift together and offers «Deshacer canje»', async () => {
     const store = new ShopStore();
-    const result = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
+    const d = deps(store);
+    const result = await redeemClub117(d, live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
     expect(result).toEqual({ ok: true });
-    const raw = await store.getMeta(CLUB_META);
-    const stored = readClubRedemptions(raw);
+    const records = await store.listRecords();
+    const stored = readEntityRedemptions(records);
     expect(stored).toHaveLength(1);
-    expect(JSON.parse(raw ?? '[]')[0].pickup117).toEqual({ date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' });
-    const club = await loadClub117({ store }, live, CLIENT, data(eight));
+    const gift = records.find((record) => record.entity === 'order')!;
+    expect(gift.fields).toMatchObject({ gift: true, deliveryDate: '2026-12-19', deliveryTime: '12:00', cardMessage: 'Con cariño del taller', totalCents: 0 });
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op.redemption).toMatchObject({ id: `cf-${CLIENT}-1`, kind: 'create' });
+    expect(await store.getMeta(CLUB_META)).toBeNull();
+    const club = await loadClub117(d, live, CLIENT, data(eight));
     expect(club.count).toBe(0);
-    expect(club.gift).toEqual({ id: `cf-${CLIENT}-1`, cardNumber: 1, pickup: { date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' } });
     expect(club.undoId).toBe(`cf-${CLIENT}-1`);
     expect(club.rows.every((row) => row.note === 'Sello canjeado')).toBe(true);
-    // The native card reads the same meta and sees the same redemption.
+    const withGift = await loadClub117(d, live, CLIENT, data([...eight, giftOrder117(gift)]));
+    expect(withGift.gift).toEqual({ id: `cf-${CLIENT}-1`, cardNumber: 1, pickup: { date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' } });
+    // The native card reads the same entity and sees the same redemption.
     expect(clubView({ clientIds: [CLIENT], orders: eight, payments: data(eight).payments, stored, today: TODAY, synced: true }).count).toBe('0 de 8');
+  });
+
+  it('tolerates a synced redemption record and still opens a profile from a version without the entity', async () => {
+    const store = new ShopStore();
+    const fields = {
+      createdBy: 'florista-ficticia', createdAt: '2026-12-17T18:00:00Z', clientId: CLIENT, cardNumber: 1, attempt: 1,
+      giftOrderId: `cf-${CLIENT}-1-r1`, redeemedAt: '2026-12-17T18:00:00Z', redeemedBy: 'florista-ficticia', undoneAt: null,
+    };
+    await store.applyPullPage([{
+      entity: 'redemption', id: `cf-${CLIENT}-1`, revision: 1, lastOpId: 'op-1', updatedBy: 'D1', seq: 3, deleted: false, fields,
+    }], { cursor: '3' });
+    const club = await loadClub117(deps(store), live, CLIENT, data(eight));
+    expect(club.count).toBe(0);
+    const older = await loadClub117(deps(new ShopStore()), live, CLIENT, data(eight));
+    expect(older.count).toBe(8);
+    expect(older.canRedeem).toBe(true);
   });
 
   it('a second tap meets the first redemption instead of a second gift', async () => {
@@ -112,7 +146,7 @@ describe('club117: redeem and undo, kept in this browser like the native card (#
     await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
     const again = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
     expect(again).toEqual({ ok: false, reason: 'ya_canjeada' });
-    expect(readClubRedemptions(await store.getMeta(CLUB_META))).toHaveLength(1);
+    expect(readEntityRedemptions(await store.listRecords())).toHaveLength(1);
   });
 
   it('refuses a forbidden day, a missing time, an incomplete garden and a stale session, writing nothing', async () => {
@@ -129,25 +163,29 @@ describe('club117: redeem and undo, kept in this browser like the native card (#
     const late = () => { calls += 1; return calls === 1; };
     expect(await redeemClub117(deps(store), late, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) })).toEqual({ ok: false, reason: 'sesion' });
     expect(await store.getMeta(CLUB_META)).toBeNull();
-    await expect(loadClub117({ store }, () => false, CLIENT, data(eight))).rejects.toThrow('La sesión cambió');
+    expect((await store.listRecords()).some((record) => record.entity === 'redemption' || record.entity === 'order')).toBe(false);
+    await expect(loadClub117(deps(store), () => false, CLIENT, data(eight))).rejects.toThrow('La sesión cambió');
   });
 
-  it('undo returns the 8 stamps; with writes waiting to be sent it is not offered and is refused', async () => {
+  it('undo returns the 8 stamps and cancels the gift; with writes waiting to be sent it is not offered and is refused', async () => {
     const store = new ShopStore();
     await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
-    const pending = await loadClub117({ store }, live, CLIENT, data(eight, { synced: false }));
+    const pending = await loadClub117(deps(store), live, CLIENT, data(eight, { synced: false }));
     expect(pending.undoId).toBeNull();
     expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight, { synced: false }) }))
       .toEqual({ ok: false, reason: 'regalo_desconocido' });
     expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) })).toEqual({ ok: true });
-    const club = await loadClub117({ store }, live, CLIENT, data(eight));
+    const records = await store.listRecords();
+    expect(records.find((record) => record.entity === 'order')?.fields.state).toBe('cancelado');
+    expect(readEntityRedemptions(records)[0]?.undoneAt).not.toBeNull();
+    const club = await loadClub117(deps(store), live, CLIENT, data(eight));
     expect(club.count).toBe(8);
     expect(club.gift).toBeNull();
     expect(club.canRedeem).toBe(true);
     expect(await undoClub117(deps(store), live, { clientId: CLIENT, id: `cf-${CLIENT}-1`, data: data(eight) })).toEqual({ ok: false, reason: 'ya_deshecha' });
     const redo = await redeemClub117(deps(store), live, { clientId: CLIENT, cardNumber: 1, pickup, data: data(eight) });
     expect(redo).toEqual({ ok: true });
-    expect(readClubRedemptions(await store.getMeta(CLUB_META))[0]!.attempt).toBe(2);
+    expect(readEntityRedemptions(await store.listRecords())[0]!.attempt).toBe(2);
   });
 
   it('says each refusal in plain words', () => {

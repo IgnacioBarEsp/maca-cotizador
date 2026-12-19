@@ -158,7 +158,7 @@ describe('Reward117: «Arreglo sorpresa» de v1.17', () => {
     const shown = text();
     const order = [
       'Arreglo sorpresa', 'Canje · 8 sellos', 'Clienta Ficticia',
-      'Al confirmar, inicia un jardín nuevo. El regalo se guarda en este teléfono y puedes deshacer el canje antes de entregarlo.',
+      'Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.',
       'Elige la entrega', 'De lunes a sábado, con dos días de anticipación. Primer día disponible para recoger, 19 dic 2026.',
       'Alta demanda · San Valentín · 8 feb 2027 – 14 feb 2027', 'Día del regalo', 'Día disponible', 'Hora de recolección',
       'Texto de la tarjeta', 'Arreglo sorpresa', 'Sin costo', 'Por cobrar', '$0', 'Confirmar canje',
@@ -200,7 +200,7 @@ describe('ClubPanel117: el jardín en la ficha web', () => {
     expect(text()).toContain('Faltan 5 sellos para el regalo.');
     expect(text()).not.toContain(REDEEM_LABEL117);
     expect(text()).toContain('Cómo suma cada pedido');
-    expect(text()).toContain('Pedidos del 1 mar 2026 al 31 dic 2026. El canje se guarda en este teléfono.');
+    expect(text()).toContain('Pedidos del 1 mar 2026 al 31 dic 2026. El canje queda guardado en el taller.');
   });
 
   it('8 de 8 ofrece «Canjear arreglo sorpresa» y un regalo activo pide confirmar antes de deshacer', async () => {

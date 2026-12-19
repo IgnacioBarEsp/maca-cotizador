@@ -68,7 +68,7 @@ export function Reward117({ name, club, back, confirm }: RewardProps117) {
         <div className="panel stack garden">
           <h2>{name}</h2>
           <Blooms117 count={8} />
-          <p>Al confirmar, inicia un jardín nuevo. El regalo se guarda en este teléfono y puedes deshacer el canje antes de entregarlo.</p>
+          <p>Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.</p>
         </div>
         <div className="panel stack giftForm">
           <h2>Elige la entrega</h2>

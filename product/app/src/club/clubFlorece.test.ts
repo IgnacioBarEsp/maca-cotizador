@@ -1,10 +1,23 @@
 // Club Florece view model (#199, P-28 A3 con cambios). Fictitious data.
 import { describe, expect, it } from 'vitest';
+import { SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import {
-  CLUB_META, clubDate, clubMotive, clubView, readClubRedemptions, redeemClubCard, redemptionsFromGiftOrders, undoClubRedemption,
+  CLUB_META, clubDate, clubMotive, clubView, loadClubRedemptions, readClubRedemptions, readEntityRedemptions,
+  redeemClubCard, redemptionsFromGiftOrders, undoClubRedemption,
   type ClubInput, type ClubOrderInput,
 } from './clubFlorece';
+
+const transport: Transport = {
+  push: async () => ({ status: 200, body: { epoch: 'e', results: [] } }),
+  pull: async () => ({ status: 200, body: { epoch: 'e', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }),
+};
+function setup() {
+  const store = new MemoryRecordStore();
+  let n = 0;
+  const engine = new SyncEngine(store, transport, { deviceId: 'dev-test', deviceCode: 'L0' }, () => `op-${++n}`);
+  return { store, engine, author: 'florista' };
+}
 
 const today = '2026-12-14';
 function order(id: string, over: Partial<ClubOrderInput> = {}): ClubOrderInput {
@@ -31,48 +44,72 @@ describe('clubView', () => {
     expect(view.title).toBe('Club Florece');
   });
 
-  it('8 de 8: gold only here, redeemable, and the notice says it stays on this phone', () => {
+  it('8 de 8: gold only here, redeemable, with no notice that it stays on this phone', () => {
     const view = clubView(input(eight));
     expect(view.rings.every((ring) => ring === 'dorado')).toBe(true);
     expect(view.title).toBe('Club Florece · tarjeta 1');
     expect(view.countRest).toBe(" d'tallitos · jardín completo");
     expect(view.rule).toBe('Vigente al 31 de diciembre');
     expect(view.canRedeem).toBe(true);
-    expect(view.notice).toBe('El canje se guarda solo en este teléfono');
-    expect(view.notice).not.toMatch(/sincroniz|servidor|protege/i);
+    expect(view.notice).toBeNull();
   });
 
   it('after the redemption: card 2 at 0 de 8 with «Deshacer» while the gift is known and not delivered', async () => {
-    const store = new MemoryRecordStore();
-    const written = await redeemClubCard(store, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista' });
+    const deps = setup();
+    const written = await redeemClubCard(deps, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
     expect(written.ok).toBe(true);
-    const stored = readClubRedemptions(await store.getMeta(CLUB_META));
+    const stored = readEntityRedemptions(await deps.store.listRecords());
+    expect(stored).toHaveLength(1);
     const view = clubView(input(eight, { stored }));
     expect(view.title).toBe('Club Florece · tarjeta 2');
     expect(view.count).toBe('0 de 8');
     expect(view.undo).toEqual({ id: 'cf-c1-1', line: 'Tarjeta 1 canjeada', label: 'Deshacer canje de la tarjeta 1' });
     // Unknown gift (something waits to be sent): no «Deshacer» (Minor 4).
     expect(clubView(input(eight, { stored, synced: false })).undo).toBeNull();
+    // The gift order travels in the same local transaction as the redemption.
+    const gift = (await deps.store.listRecords()).find((record) => record.entity === 'order')!;
+    expect(gift.fields).toMatchObject({ gift: true, clientId: 'c1', itemsCents: 0, totalCents: 0, state: 'confirmado', modality: 'recoleccion', deliveryDate: '2026-12-16' });
+    expect((await deps.store.listPending())[0]?.op.redemption).toMatchObject({ id: 'cf-c1-1', kind: 'create' });
   });
 
   it('a second tap meets the first redemption instead of a second gift', async () => {
-    const store = new MemoryRecordStore();
-    const first = await redeemClubCard(store, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista' });
-    const second = await redeemClubCard(store, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:01Z', by: 'florista' });
+    const deps = setup();
+    const first = await redeemClubCard(deps, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
+    const second = await redeemClubCard(deps, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:01Z', by: 'florista', pickup: { date: '2026-12-16' } });
     expect(first.ok).toBe(true);
     expect(second).toEqual({ ok: false, reason: 'ya_canjeada' });
-    expect(readClubRedemptions(await store.getMeta(CLUB_META))).toHaveLength(1);
+    expect(readEntityRedemptions(await deps.store.listRecords())).toHaveLength(1);
   });
 
-  it('undo gives the 8 flowers back; a redo uses attempt 2', async () => {
-    const store = new MemoryRecordStore();
-    await redeemClubCard(store, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista' });
-    const undone = await undoClubRedemption(store, { ...input(eight), id: 'cf-c1-1', now: '2026-12-14T18:01:00Z' });
+  it('undo gives the 8 flowers back and cancels the gift; a redo uses attempt 2', async () => {
+    const deps = setup();
+    await redeemClubCard(deps, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
+    const undone = await undoClubRedemption(deps, { ...input(eight), id: 'cf-c1-1', now: '2026-12-14T18:01:00Z' });
     expect(undone.ok).toBe(true);
-    const stored = readClubRedemptions(await store.getMeta(CLUB_META));
+    const records = await deps.store.listRecords();
+    const stored = readEntityRedemptions(records);
     expect(clubView(input(eight, { stored })).count).toBe('8 de 8');
-    const redo = await redeemClubCard(store, { ...input(eight, { stored }), cardNumber: 1, now: '2026-12-14T18:02:00Z', by: 'florista' });
+    expect(records.find((record) => record.entity === 'order')?.fields.state).toBe('cancelado');
+    const redo = await redeemClubCard(deps, { ...input(eight, { stored }), cardNumber: 1, now: '2026-12-14T18:02:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
     expect(redo.ok && redo.stored[0]!.attempt).toBe(2);
+  });
+
+  it('uploads the legacy meta once and clears it only after the server confirmed all redemptions', async () => {
+    const deps = setup();
+    const legacy = { id: 'cf-c1-1', clientId: 'c1', cardNumber: 1, attempt: 1, giftOrderId: 'cf-c1-1-r1', redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista', undoneAt: null };
+    await deps.store.setMeta({ [CLUB_META]: JSON.stringify([legacy]) });
+    expect(await loadClubRedemptions(deps)).toHaveLength(1);
+    const pending = await deps.store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op).toMatchObject({ entity: 'redemption', entityId: 'cf-c1-1', kind: 'create' });
+    expect(await deps.store.getMeta(CLUB_META)).not.toBeNull();
+    await deps.store.applyPullPage([{
+      entity: 'redemption', id: 'cf-c1-1', revision: 1, lastOpId: pending[0]!.op.opId, updatedBy: 'D1', seq: 8, deleted: false,
+      fields: { ...pending[0]!.op.fields },
+    }], { cursor: '8' });
+    await deps.store.applyPushResults({ removeOpIds: [pending[0]!.op.opId], records: [], conflicts: [], failed: [] });
+    expect(await loadClubRedemptions(deps)).toHaveLength(1);
+    expect(await deps.store.getMeta(CLUB_META)).toBeNull();
   });
 
   it('never offers «Deshacer» once the gift was delivered', () => {

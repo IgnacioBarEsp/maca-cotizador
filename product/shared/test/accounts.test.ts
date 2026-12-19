@@ -10,6 +10,7 @@ describe('cuentas y permisos (P-21)', () => {
     expect(permissionFor('model')).toBe('catalogo');
     expect(permissionFor('order')).toBe('pedidos');
     expect(permissionFor('payment')).toBe('pedidos');
+    expect(permissionFor('redemption')).toBe('pedidos');
   });
 
   it('una colaboradora nueva no tiene permisos; una administradora los tiene todos', () => {

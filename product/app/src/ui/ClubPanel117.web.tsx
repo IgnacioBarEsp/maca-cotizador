@@ -98,7 +98,7 @@ export function ClubPanel117({ club, state, status, busy, reward, undo, openOrde
       <details>
         <summary>Cómo suma cada pedido</summary>
         <p>Un sello por pedido entregado y liquidado con al menos $500 MXN en productos. Cuentan los ramos y los detalles cobrados. Se excluyen el envío y las cortesías. El regalo no suma.</p>
-        <p className="small space">{`Pedidos del ${clubDay117(club.window.startDate)}${club.window.endDate ? ` al ${clubDay117(club.window.endDate)}` : ''}. El canje se guarda en este teléfono.`}</p>
+        <p className="small space">{`Pedidos del ${clubDay117(club.window.startDate)}${club.window.endDate ? ` al ${clubDay117(club.window.endDate)}` : ''}. El canje queda guardado en el taller.`}</p>
         {club.rows.map((row) => (
           <div className="item" key={row.id}><span className="grow">{row.folio}<small>{row.note}</small></span></div>
         ))}

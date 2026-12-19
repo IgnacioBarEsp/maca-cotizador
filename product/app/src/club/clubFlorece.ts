@@ -6,16 +6,19 @@ import {
   CLUB_FLORECE_CARD_SIZE, clubCard, flowerVerdict, isGiftOrderId, planRedemption,
   planUndoRedemption, type ClubOrder, type ClubPayment, type ClubRedemption, type ClubWindow, type GiftState,
 } from '../../../shared/src/domain/club-florece';
-import type { RecordStore } from '../../../shared/src/protocol/store';
+import { CLUB_FLORECE_WINDOW } from '../../../shared/src/domain/club-redemption117';
+import type { SyncEngine } from '../../../shared/src/protocol/engine';
+import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
+import type { Fields } from '../../../shared/src/protocol/types';
 
-/** Device meta with this phone's redemptions, until the sync entity exists (3.3). */
+/** Legacy device meta with the redemptions made before the sync entity existed (#566, task 3.3.1). */
 export const CLUB_META = 'clubFloreceRedemptions';
 
 /**
  * The club dates of #199: purchases count from March and the club closes on 31 December 2026. Ajustes will keep them
  * (issue #199, «Club Florece» en Ajustes); until then they are fixed here.
  */
-export const CLUB_WINDOW: ClubWindow = { startDate: '2026-03-01', endDate: '2026-12-31' };
+export const CLUB_WINDOW: ClubWindow = CLUB_FLORECE_WINDOW;
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -55,6 +58,122 @@ export function readClubRedemptions(raw: string | null | undefined): ClubRedempt
   } catch {
     return [];
   }
+}
+
+/** The `redemption` entity records as the domain reads them; anything unreadable is ignored. */
+export function readEntityRedemptions(records: readonly LocalRecord[]): ClubRedemption[] {
+  const found: ClubRedemption[] = [];
+  for (const record of records) {
+    if (record.entity !== 'redemption' || record.deleted) continue;
+    const [redemption] = readClubRedemptions(JSON.stringify([{ id: record.id, ...record.fields }]));
+    if (redemption) found.push(redemption);
+  }
+  return found;
+}
+
+export interface ClubEngineDeps {
+  store: RecordStore;
+  engine: SyncEngine;
+  author: string;
+}
+
+export interface GiftPickup {
+  date: string;
+  time?: string;
+  card?: string;
+}
+
+/** The fields of the $0 gift order written with its redemption (#566, design rule 3). */
+export function giftOrderFields117(input: {
+  clientId: string;
+  now: string;
+  by: string;
+  pickup: GiftPickup;
+}): Fields {
+  const card = input.pickup.card?.trim();
+  return {
+    createdBy: input.by,
+    createdAt: input.now,
+    gift: true,
+    clientId: input.clientId,
+    description: 'Arreglo sorpresa · Club Florece',
+    lines: JSON.stringify([{ type: 'ajuste', label: 'Arreglo sorpresa · Club Florece', amountCents: 0, applyFactor: false }]),
+    itemsCents: 0,
+    shippingCents: 0,
+    totalCents: 0,
+    modality: 'recoleccion',
+    deliveryDate: input.pickup.date,
+    ...(input.pickup.time ? { deliveryTime: input.pickup.time } : {}),
+    ...(card ? { cardMessage: card } : {}),
+    origin: 'propio',
+    state: 'confirmado',
+    stateHistory: '[]',
+  };
+}
+
+export function redemptionFields117(redemption: ClubRedemption, createdBy: string, createdAt: string): Fields {
+  return {
+    createdBy,
+    createdAt,
+    clientId: redemption.clientId,
+    cardNumber: redemption.cardNumber,
+    attempt: redemption.attempt,
+    giftOrderId: redemption.giftOrderId,
+    redeemedAt: redemption.redeemedAt,
+    redeemedBy: redemption.redeemedBy,
+    undoneAt: redemption.undoneAt,
+  };
+}
+
+/** The cancellation patch of the gift order for an undo; null when it was already delivered. */
+export function giftCancelFields117(before: Fields, author: string, now: string): Fields | null {
+  const state = String(before.state ?? '');
+  if (state === 'entregado') return null;
+  if (state === 'cancelado') return { state: 'cancelado' };
+  const history = JSON.parse(String(before.stateHistory ?? '[]')) as unknown[];
+  return {
+    state: 'cancelado',
+    stateHistory: JSON.stringify([...history, { from: state, to: 'cancelado', at: now, by: author }]),
+    cancelledAt: now,
+    cancelOutcome: 'ninguno',
+  };
+}
+
+/**
+ * Uploads the redemptions kept in the phone's legacy meta once, as `redemption` records with no gift order, and clears
+ * the meta only after the server confirmed all of them (task 3.3.1). A later load finishes what a cut left pending.
+ */
+export async function uploadClubMeta(deps: ClubEngineDeps, live: () => boolean = () => true): Promise<ClubRedemption[]> {
+  const legacy = readClubRedemptions(await deps.store.getMeta(CLUB_META));
+  if (legacy.length === 0) return [];
+  const records = await deps.store.listRecords();
+  const existing = new Map(records.filter((record) => record.entity === 'redemption').map((record) => [record.id, record] as const));
+  const pending = await deps.store.listPending();
+  for (const redemption of legacy) {
+    if (!live()) return legacy;
+    const record = existing.get(redemption.id);
+    if (record && !record.deleted) continue;
+    if (pending.some(({ op }) => op.entity === 'redemption' && op.entityId === redemption.id && op.kind === 'create')) continue;
+    const fields = redemptionFields117(redemption, deps.author, redemption.redeemedAt);
+    try {
+      await deps.engine.create('redemption', redemption.id, fields);
+    } catch {
+      return legacy;
+    }
+  }
+  const after = await deps.store.listRecords();
+  const confirmed = new Map(after.filter((record) => record.entity === 'redemption' && !record.deleted).map((record) => [record.id, record] as const));
+  if (legacy.every((redemption) => (confirmed.get(redemption.id)?.seq ?? 0) > 0)) {
+    if (live()) await deps.store.setMeta({ [CLUB_META]: null });
+  }
+  return legacy;
+}
+
+/** Reads the entity redemptions, uploading the legacy meta first; a cut never loses the legacy copy. */
+export async function loadClubRedemptions(deps: ClubEngineDeps, live: () => boolean = () => true): Promise<ClubRedemption[]> {
+  await uploadClubMeta(deps, live);
+  if (!live()) return [];
+  return readEntityRedemptions(await deps.store.listRecords());
 }
 
 /**
@@ -158,8 +277,8 @@ export function clubView(input: ClubInput): ClubView {
     + (full ? ', jardín completo' : '') + (card.owed > 0 ? `, debe ${card.owed}` : '');
   return {
     cardNumber: card.cardNumber, title, count, countRest, rings, rule, full, canRedeem: card.canRedeem,
-    // Persistent while a redemption can be made or undone: it lives only in this phone's meta (no dismiss control).
-    notice: card.canRedeem || undo ? 'El canje se guarda solo en este teléfono' : null,
+    // The redemption lives in the workshop's synced entity (#566): nothing stays only on this phone.
+    notice: null,
     undo, owed: card.owed, label,
   };
 }
@@ -192,26 +311,45 @@ export function clubMotive(order: ClubOrderInput, payments: readonly ClubPayment
 
 export type ClubWrite = { ok: true; stored: ClubRedemption[] } | { ok: false; reason: string };
 
-async function storedRedemptions(store: RecordStore) {
-  return readClubRedemptions(await store.getMeta(CLUB_META));
-}
-
-/** Redeems the card the florist saw; a second tap meets the first redemption (`ya_canjeada`) instead of a second gift. */
-export async function redeemClubCard(store: RecordStore, input: Omit<ClubInput, 'stored'> & { cardNumber: number; now: string; by: string }): Promise<ClubWrite> {
-  const stored = await storedRedemptions(store);
+/** Redeems the card the florist saw, writing its redemption and $0 gift order in one write (#566). */
+export async function redeemClubCard(
+  deps: ClubEngineDeps,
+  input: Omit<ClubInput, 'stored'> & { cardNumber: number; now: string; by: string; pickup: GiftPickup },
+): Promise<ClubWrite> {
+  const stored = await loadClubRedemptions(deps);
   const window = input.window ?? CLUB_WINDOW;
   const plan = planRedemption({
     clientIds: input.clientIds, orders: clubOrders(input.orders), payments: input.payments, window, today: input.today,
     redemptions: [...stored, ...redemptionsFromGiftOrders(input.orders)], cardNumber: input.cardNumber, now: input.now, by: input.by,
   });
   if (!plan.ok) return { ok: false, reason: plan.reason };
-  const next = [...stored.filter((r) => r.id !== plan.redemption.id), plan.redemption];
-  await store.setMeta({ [CLUB_META]: JSON.stringify(next) });
-  return { ok: true, stored: next };
+  const redemption = plan.redemption;
+  let baseRevision: number | undefined;
+  if (plan.kind === 'rehacer') {
+    const record = await deps.store.getRecord('redemption', redemption.id);
+    if (!record || record.deleted) return { ok: false, reason: 'no_existe' };
+    baseRevision = record.revision;
+  }
+  const fields = redemptionFields117(redemption, input.by, input.now);
+  const gift = giftOrderFields117({ clientId: redemption.clientId, now: input.now, by: input.by, pickup: input.pickup });
+  try {
+    await deps.engine.createRedemptionGift(redemption.giftOrderId, gift, {
+      id: redemption.id,
+      kind: plan.kind === 'crear' ? 'create' : 'update',
+      ...(baseRevision === undefined ? {} : { baseRevision }),
+      fields,
+    });
+  } catch {
+    return { ok: false, reason: 'no_guardado' };
+  }
+  return { ok: true, stored: [...stored.filter((r) => r.id !== redemption.id), redemption] };
 }
 
-export async function undoClubRedemption(store: RecordStore, input: Omit<ClubInput, 'stored'> & { id: string; now: string }): Promise<ClubWrite> {
-  const stored = await storedRedemptions(store);
+export async function undoClubRedemption(
+  deps: ClubEngineDeps,
+  input: Omit<ClubInput, 'stored'> & { id: string; now: string },
+): Promise<ClubWrite> {
+  const stored = await loadClubRedemptions(deps);
   const redemptions = [...stored, ...redemptionsFromGiftOrders(input.orders)];
   const current = redemptions.find((r) => r.id === input.id && r.undoneAt === null);
   const plan = planUndoRedemption({
@@ -219,8 +357,19 @@ export async function undoClubRedemption(store: RecordStore, input: Omit<ClubInp
     giftState: current ? giftState(current.giftOrderId, input.orders, input.synced) : null,
   });
   if (!plan.ok) return { ok: false, reason: plan.reason };
+  const giftRecord = await deps.store.getRecord('order', plan.cancelGiftOrderId);
+  let giftCancel: { orderId: string; fields: Fields } | undefined;
+  if (giftRecord && !giftRecord.deleted) {
+    const cancel = giftCancelFields117(giftRecord.fields, deps.author, input.now);
+    if (!cancel) return { ok: false, reason: 'regalo_entregado' };
+    giftCancel = { orderId: giftRecord.id, fields: cancel };
+  }
+  try {
+    await deps.engine.undoRedemption(input.id, { undoneAt: plan.redemption.undoneAt }, giftCancel);
+  } catch {
+    return { ok: false, reason: 'no_guardado' };
+  }
   const next = [...stored.filter((r) => r.id !== plan.redemption.id), plan.redemption];
-  await store.setMeta({ [CLUB_META]: JSON.stringify(next) });
   return { ok: true, stored: next };
 }
 
@@ -234,4 +383,5 @@ export const CLUB_PROBLEMS: Record<string, string> = {
   no_es_la_ultima: 'Solo se deshace la última tarjeta.',
   no_existe: 'Ese canje ya no está.',
   ya_deshecha: 'Ese canje ya se deshizo.',
+  no_guardado: 'No se guardó el canje. Vuelve a intentar.',
 };

@@ -8,7 +8,7 @@
 |---|---|
 | Elegido por Ignacio | P-118. Club Florece y Arreglo sorpresa: réplica del HTML v1.17 (v1.17 único diseño). |
 | Huecos | La ficha web muestra el jardín después de sus datos y antes de Pedidos, como v1.17. «Arreglo sorpresa» se abre desde «Canjear arreglo sorpresa» y vuelve a la ficha. |
-| Alcance | El regalo se recoge en tienda. Hasta que el taller guarde los canjes, el canje vive en este navegador, como en la app (#199). |
+| Alcance | El regalo se recoge en tienda. El canje y su pedido de regalo a $0 se guardan juntos en el taller; la meta antigua del navegador se sube una vez y se borra tras la confirmación. |
 | Símbolo | Los ocho botones del jardín y el loto de v1.17, con «n sellos de 8» como nombre accesible. |
 | Familia | Etiquetas, avisos, panel dorado, renglones y pie fijo con las medidas de v1.17, dentro del estilo de Clientes. |
 | Captura | Pendiente: contraste en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 (tarea 3.1). |
@@ -16,9 +16,10 @@
 ## Resultado
 
 - `ClubPanel117.web.tsx`: «Club Florece» con «n de 8», los ocho botones, el avance en sellos, «Canjear arreglo sorpresa» con 8 de 8, «Regalo · tarjeta N» con su día y hora, «Ver pedido» del siguiente pedido que sumará y «Cómo suma cada pedido».
-- `Reward117.web.tsx` (`data-workshop-screen="Reward117"`): «Arreglo sorpresa», «Canje · 8 sellos», el jardín completo, «Elige la entrega» con el primer día disponible, avisos de alta demanda, «Día del regalo», «Hora de recolección», «Texto de la tarjeta», «Sin costo», «Por cobrar» y «Confirmar canje». Sin jardín completo, «Ya no hay un jardín completo disponible.» con «Abrir la ficha».
-- `club/club117.ts`: el jardín sale de `clubView` y `clubCard` de #199; el día, de `club-gift-day117.ts`. El canje y el deshacer usan `planRedemption` y `planUndoRedemption` sobre la misma meta que la app.
+- `Reward117.web.tsx` (`data-workshop-screen="Reward117"`): «Arreglo sorpresa», «Canje · 8 sellos», el jardín completo, «Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.», «Elige la entrega» con el primer día disponible, avisos de alta demanda, «Día del regalo», «Hora de recolección», «Texto de la tarjeta», «Sin costo», «Por cobrar» y «Confirmar canje». Sin jardín completo, «Ya no hay un jardín completo disponible.» con «Abrir la ficha».
+- `club/club117.ts` y `club/clubFlorece.ts`: el jardín sale de `clubView` y `clubCard` de #199; el día, de `club-gift-day117.ts`. El canje escribe la entidad `redemption` y su pedido de regalo a $0 en la misma operación; deshacer actualiza el canje y cancela el regalo en la misma escritura. La meta antigua (`clubFloreceRedemptions`) se sube una vez como entidad y se borra solo tras la confirmación.
 - `ConnectedQuote117.tsx`: leer no pide permiso; canjear y deshacer pasan por `writeChange117` con el permiso `pedidos` y el guard `writeLive117`. Sin permiso no se escribe nada.
+- La ficha web dice «El canje queda guardado en el taller.» y la hoja nativa lee la entidad `redemption` y ya no dice «El canje se guarda solo en este teléfono».
 
 ## Pruebas
 
@@ -28,5 +29,5 @@
 
 ## Pendiente
 
-- Tareas 2.1 a 2.4 y 2.6: la entidad `redemption`, el pedido de regalo en la misma escritura y la subida de la meta. Hasta entonces no hay pedido de regalo en la agenda y otro teléfono no ve el canje.
 - Tarea 3.1: verificación manual en navegadores con datos ficticios.
+- Tareas 3.2 y 4.1: marcar 3.3 y 3.3.1 de `redeem-club-florece-once` y revisión independiente final.

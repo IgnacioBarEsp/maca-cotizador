@@ -2,14 +2,12 @@
 // The stamps come from `club-florece.ts` (#199) through `clubView`; the pickup day from `club-gift-day117.ts`
 // (design rule 5). Nothing here counts flowers again.
 //
-// Until the Worker has the `redemption` entity (tasks 2.2 to 2.4 and 2.6 of connect-workshop-club-web-v117), a
-// redemption made on the web lives in this browser's meta, exactly like the native card of #199 (`CLUB_META`), with
-// the pickup the florist chose next to it. The screen says so («El regalo se guarda en este teléfono», the v1.17
-// copy) and the upload of rule 6 takes these records to the server once the entity exists.
+// The redemption lives in the synced `redemption` entity and its gift order in the same write (#566). Redemptions
+// left in the legacy meta are uploaded once and cleared after the server confirms them (rule 6, task 3.3.1).
 import type { CatalogDeps } from '../catalog/repository';
 import {
-  CLUB_FLORECE_CARD_SIZE, CLUB_FLORECE_MIN_ITEMS_CENTS, clubCard, flowerVerdict, insideWindow, planRedemption,
-  planUndoRedemption, type ClubOrder, type ClubRedemption, type ClubWindow, type GiftState,
+  CLUB_FLORECE_CARD_SIZE, CLUB_FLORECE_MIN_ITEMS_CENTS, clubCard, flowerVerdict, insideWindow,
+  type ClubOrder, type ClubRedemption, type ClubWindow,
 } from '../../../shared/src/domain/club-florece';
 import {
   addDays, firstGiftDay, giftCalendar117, giftDayVerdict, highDemandNotices,
@@ -21,7 +19,8 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { mxn117 } from '../ui/budgetPanel117';
 import {
-  CLUB_META, CLUB_PROBLEMS, CLUB_WINDOW, clubView, readClubRedemptions, redemptionsFromGiftOrders,
+  CLUB_PROBLEMS, CLUB_WINDOW, clubView, loadClubRedemptions, readClubRedemptions, redeemClubCard,
+  redemptionsFromGiftOrders, undoClubRedemption, CLUB_META,
   type ClubOrderInput, type ClubPaymentInput,
 } from './clubFlorece';
 
@@ -91,10 +90,15 @@ function isPickup(value: unknown): value is GiftPickup117 {
     && typeof pickup.time === 'string' && typeof pickup.card === 'string';
 }
 
-function giftState(giftOrderId: string, orders: readonly ClubOrderInput[], synced: boolean): GiftState {
-  const gift = orders.find((order) => order.id === giftOrderId);
-  if (gift) return gift.state;
-  return synced ? 'sin_pedido' : null;
+/** The pickup chosen on «Elige la entrega» lives in the gift order's delivery fields (#566). */
+function pickupFromGift(order: ClubOrder117 | undefined): GiftPickup117 | null {
+  const fields = order?.fields;
+  if (!fields || typeof fields.deliveryDate !== 'string') return null;
+  return {
+    date: fields.deliveryDate,
+    time: typeof fields.deliveryTime === 'string' ? fields.deliveryTime : '',
+    card: typeof fields.cardMessage === 'string' ? fields.cardMessage : '',
+  };
 }
 
 function own(clientId: string, data: ClubData117): ClubOrder117[] {
@@ -143,7 +147,8 @@ export function club117(input: {
   const active = redemptions
     .filter((redemption) => redemption.clientId === clientId && redemption.undoneAt === null)
     .sort((a, b) => b.cardNumber - a.cardNumber || b.attempt - a.attempt)[0] ?? null;
-  const pickup = active ? (active as Stored117).pickup117 : undefined;
+  const giftOrder = active ? orders.find((order) => order.id === active.giftOrderId) : undefined;
+  const pickup = active ? (isPickup((active as Stored117).pickup117) ? (active as Stored117).pickup117 : pickupFromGift(giftOrder)) : undefined;
   const giftOrderIds = new Set(redemptions.map((redemption) => redemption.giftOrderId));
   const counting = own(clientId, data)
     .filter((order) => card.countingOrderIds.includes(order.id))
@@ -186,15 +191,24 @@ async function settingFields(deps: Pick<CatalogDeps, 'store'>): Promise<Fields> 
 const STALE = 'La sesión cambió. Vuelve a abrir la ficha.';
 
 export async function loadClub117(
-  deps: Pick<CatalogDeps, 'store'>,
+  deps: Pick<CatalogDeps, 'store' | 'engine' | 'author'>,
   live: () => boolean,
   clientId: string,
   data: ClubData117,
 ): Promise<Club117> {
   if (!live()) throw new Error(STALE);
-  const [raw, setting] = await Promise.all([deps.store.getMeta(CLUB_META), settingFields(deps)]);
+  const [stored, setting, raw] = await Promise.all([
+    loadClubRedemptions({ store: deps.store, engine: deps.engine, author: deps.author }, live),
+    settingFields(deps),
+    deps.store.getMeta(CLUB_META),
+  ]);
   if (!live()) throw new Error(STALE);
-  return club117({ clientId, stored: readClubRedemptions(raw), setting, data });
+  const legacy = readClubRedemptions(raw) as Stored117[];
+  const merged = stored.map((redemption) => {
+    const old = legacy.find((entry) => entry.id === redemption.id && isPickup(entry.pickup117));
+    return old?.pickup117 ? ({ ...redemption, pickup117: old.pickup117 } as ClubRedemption) : redemption;
+  });
+  return club117({ clientId, stored: merged, setting, data });
 }
 
 /** v1.17 `dateNote`, over the reasons of rule 5. `null` means the day can be chosen. */
@@ -221,47 +235,38 @@ export const GIFT_CARD_MAX = 280;
  * the first redemption (`ya_canjeada`) instead of a second gift; a day that rule 5 forbids is refused (`dia`).
  */
 export async function redeemClub117(
-  deps: Pick<CatalogDeps, 'store' | 'author' | 'now'>,
+  deps: Pick<CatalogDeps, 'store' | 'engine' | 'author' | 'now'>,
   live: () => boolean,
   input: { clientId: string; cardNumber: number; pickup: GiftPickup117; data: ClubData117 },
 ): Promise<ClubResult117> {
   if (!live()) return { ok: false, reason: 'sesion' };
-  const [raw, setting] = await Promise.all([deps.store.getMeta(CLUB_META), settingFields(deps)]);
-  const stored = readClubRedemptions(raw) as Stored117[];
+  const setting = await settingFields(deps);
   const calendar = giftCalendar117(setting, input.data.today);
   if (!giftDayVerdict(input.pickup.date, input.data.today, calendar).ok) return { ok: false, reason: 'dia' };
   if (!TIME.test(input.pickup.time)) return { ok: false, reason: 'hora' };
-  const plan = planRedemption({
-    clientIds: [input.clientId], orders: clubOrders(input.data.orders), payments: input.data.payments, window: CLUB_WINDOW,
-    today: input.data.today, redemptions: [...stored, ...redemptionsFromGiftOrders(input.data.orders)],
-    cardNumber: input.cardNumber, now: deps.now(), by: deps.author,
-  });
-  if (!plan.ok) return { ok: false, reason: plan.reason };
+  const stored = await loadClubRedemptions({ store: deps.store, engine: deps.engine, author: deps.author }, live);
   if (!live()) return { ok: false, reason: 'sesion' };
   const pickup117: GiftPickup117 = { date: input.pickup.date, time: input.pickup.time, card: input.pickup.card.trim().slice(0, GIFT_CARD_MAX) };
-  const next: Stored117[] = [...stored.filter((redemption) => redemption.id !== plan.redemption.id), { ...plan.redemption, pickup117 }];
-  await deps.store.setMeta({ [CLUB_META]: JSON.stringify(next) });
+  const result = await redeemClubCard({ store: deps.store, engine: deps.engine, author: deps.author }, {
+    clientIds: [input.clientId], orders: input.data.orders, payments: input.data.payments, window: CLUB_WINDOW,
+    today: input.data.today, synced: input.data.synced, cardNumber: input.cardNumber, now: deps.now(), by: deps.author, pickup: pickup117,
+  });
+  if (!result.ok) return { ok: false, reason: result.reason };
   return { ok: true };
 }
 
 /** Undoes the latest redemption of this client while its gift is known and not delivered (`planUndoRedemption`). */
 export async function undoClub117(
-  deps: Pick<CatalogDeps, 'store' | 'now'>,
+  deps: Pick<CatalogDeps, 'store' | 'engine' | 'author' | 'now'>,
   live: () => boolean,
   input: { clientId: string; id: string; data: ClubData117 },
 ): Promise<ClubResult117> {
   if (!live()) return { ok: false, reason: 'sesion' };
-  const stored = readClubRedemptions(await deps.store.getMeta(CLUB_META)) as Stored117[];
-  const redemptions = [...stored, ...redemptionsFromGiftOrders(input.data.orders)];
-  const current = redemptions.find((redemption) => redemption.id === input.id && redemption.undoneAt === null);
-  const plan = planUndoRedemption({
-    clientIds: [input.clientId], redemptions, id: input.id, now: deps.now(), orders: clubOrders(input.data.orders),
-    giftState: current ? giftState(current.giftOrderId, input.data.orders, input.data.synced) : null,
+  const result = await undoClubRedemption({ store: deps.store, engine: deps.engine, author: deps.author }, {
+    clientIds: [input.clientId], orders: input.data.orders, payments: input.data.payments, window: CLUB_WINDOW,
+    today: input.data.today, synced: input.data.synced, id: input.id, now: deps.now(),
   });
-  if (!plan.ok) return { ok: false, reason: plan.reason };
-  if (!live()) return { ok: false, reason: 'sesion' };
-  const next = [...stored.filter((redemption) => redemption.id !== plan.redemption.id), plan.redemption];
-  await deps.store.setMeta({ [CLUB_META]: JSON.stringify(next) });
+  if (!result.ok) return { ok: false, reason: result.reason };
   return { ok: true };
 }
 
