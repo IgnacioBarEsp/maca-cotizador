@@ -60,11 +60,12 @@ function nativeApiBase(value: string | undefined): string | null {
   }
 }
 
-const connected117 = entryPolicy117(
+const policy117 = entryPolicy117(
   process.env.EXPO_PUBLIC_WORKSHOP_ID,
   process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
   process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
-) !== null;
+);
+const connected117 = policy117 !== null;
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : nativeApiBase(process.env.EXPO_PUBLIC_API_URL);
 const ACCOUNT_UNAVAILABLE = 'No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.';
@@ -90,6 +91,11 @@ export const ACCOUNT_REMOVED = 'Tu cuenta ya no tiene acceso a MACA y se borró 
 export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sigue solo en este teléfono».';
 /** #557 m4: the account was deleted (from another phone), not removed by an administrator: nothing to give back. */
 export const ACCOUNT_DELETED_ELSEWHERE = 'Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.';
+// #557 n1 (re-revisión v3): sin modo sin cuenta (la web publicada, #592) no se ofrece «seguir sin cuenta».
+export const ACCOUNT_DELETED_ELSEWHERE_NO_GUEST = 'Tu cuenta se borró. Puedes crear una nueva.';
+export function accountDeletedMessage117(policy: { allowGuest: boolean } | null): string {
+  return policy !== null && !policy.allowGuest ? ACCOUNT_DELETED_ELSEWHERE_NO_GUEST : ACCOUNT_DELETED_ELSEWHERE;
+}
 /** D-054: the parked work of the account entering belonged to a device revoked meanwhile; it went, as D-053 says. */
 export const ASIDE_REVOKED = 'Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.';
 /** The e-mail saved with the parked work now opens another account (a deleted and created again account, Q1). */
@@ -690,7 +696,7 @@ export function useSession() {
             const deleted = accountOnly && report.revokedReason === 'deleted';
             const aside = othersAside ? ACCOUNT_REMOVED_ASIDE : '';
             setMessage(deleted
-              ? `${ACCOUNT_DELETED_ELSEWHERE}${aside}`
+              ? `${accountDeletedMessage117(policy117)}${aside}`
               : accountOnly
                 ? `${ACCOUNT_REMOVED}${aside}`
                 : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');

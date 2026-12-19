@@ -834,6 +834,10 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await until(() => probe.api!.session?.linkedCode === null);
     const { ACCOUNT_DELETED_ELSEWHERE, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
     expect(ACCOUNT_DELETED_ELSEWHERE).toBe('Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.');
+    const { accountDeletedMessage117 } = await import('./useSession');
+    expect(accountDeletedMessage117({ allowGuest: false })).toBe('Tu cuenta se borró. Puedes crear una nueva.');
+    expect(accountDeletedMessage117({ allowGuest: true })).toBe(ACCOUNT_DELETED_ELSEWHERE);
+    expect(accountDeletedMessage117(null)).toBe(ACCOUNT_DELETED_ELSEWHERE);
     expect(probe.api!.message).toBe(`${ACCOUNT_DELETED_ELSEWHERE}${ACCOUNT_REMOVED_ASIDE}`);
     expect(probe.api!.message).not.toMatch(/devuelva|devuelvan/);
     expect(probe.api!.sinAcceso).toBe(false);
