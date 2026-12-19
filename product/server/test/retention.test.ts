@@ -140,7 +140,7 @@ describe('retención y anonimización (#97)', () => {
     expect(await device.engine.sync()).toMatchObject({ state: 'synced', conflicts: 1, pending: 0 });
     const [conflict] = await device.store.listConflicts();
     // conflictNotice reads this field to say that the period ended.
-    expect(conflict?.current.fields.anonymizedAt).toBeTruthy();
+    expect(conflict?.current?.fields.anonymizedAt).toBeTruthy();
     expect(JSON.stringify([conflict, await device.store.getRecord('order', 'p-sin-red')])).not.toContain('Ficticia');
   });
 

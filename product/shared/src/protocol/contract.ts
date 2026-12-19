@@ -150,13 +150,30 @@ export const contractCases: ContractCase[] = [
     },
   },
   {
+    name: 'conserva un conflicto sin registro actual (current null)',
+    async run(store) {
+      const conflict = { opId: 'op-null', op: op('op-null', 'm-null'), current: null };
+      await store.applyPullPage([], { cursor: 'null' }, [conflict]);
+      const stored = await store.listConflicts();
+      check(stored.length === 1 && stored[0]?.opId === 'op-null' && stored[0]?.current === null, 'no conservó current null');
+      await store.applyPushResults({
+        removeOpIds: [],
+        records: [],
+        conflicts: [{ opId: 'op-push-null', op: op('op-push-null', 'm-null-2'), current: null }],
+        failed: [],
+      });
+      const pushed = await store.listConflicts();
+      check(pushed.some((entry) => entry.opId === 'op-push-null' && entry.current === null), 'no guardó el conflicto de push con current null');
+    },
+  },
+  {
     name: 'una página repetida reemplaza el conflicto por opId',
     async run(store) {
       const conflict = { opId: 'op-1', op: op('op-1', 'm1'), current: remote('m1') };
       await store.applyPullPage([], { cursor: '1' }, [conflict]);
-      await store.applyPullPage([], { cursor: '2' }, [{ ...conflict, current: { ...conflict.current, seq: 2 } }]);
+      await store.applyPullPage([], { cursor: '2' }, [{ ...conflict, current: { ...conflict.current!, seq: 2 } }]);
       const result = await store.listConflicts();
-      check(result.length === 1 && result[0]?.current.seq === 2, 'duplicó el opId o conservó una versión anterior');
+      check(result.length === 1 && result[0]?.current?.seq === 2, 'duplicó el opId o conservó una versión anterior');
     },
   },
   {

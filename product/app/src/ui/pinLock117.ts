@@ -1,6 +1,7 @@
 // Bloqueo con PIN local v1.17 (#548): lógica pura + almacenamiento del dispositivo.
 // No cifra los datos del taller: solo guarda una prueba PBKDF2-SHA256 del PIN.
 // Usa su propia clave porque el almacén de preferencias reescribe la suya con otra forma.
+import { clearDeferredPaymentIntents117 } from '../order/deferredPayment117';
 
 export const PIN_STORAGE_KEY = 'maca-device-pin-v1';
 export const PIN_LOCKOUT_KEY = 'maca-device-pin-lockout-v1';
@@ -277,6 +278,7 @@ export async function signOutThenClearPin117(signOut: () => Promise<boolean>): P
   try {
     const ok = await signOut();
     if (!ok) return false;
+    clearDeferredPaymentIntents117();
     clearPin117();
     return true;
   } catch {
