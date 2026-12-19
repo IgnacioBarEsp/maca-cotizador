@@ -207,14 +207,17 @@ describe('Web de QA con los flujos v1.17 del taller (#552)', () => {
     return text.slice(start, start + 1 + rest.indexOf('\n      - name:'));
   };
 
-  it('pone el taller en los cinco selectores públicos con APP_VARIANT=aislado, sin bienvenida ni arte privado', () => {
+  it('pone el taller en los cuatro selectores públicos con APP_VARIANT=aislado, sin modo sin cuenta, bienvenida ni arte privado', () => {
     const text = step();
     assert.match(text, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
     assert.match(text, /set -euo pipefail/);
     assert.match(text, /export APP_VARIANT=aislado WORKSHOP_ID="\$QA_WORKSHOP_ID"/);
-    for (const name of ['WORKSHOP_ID', 'ENTRY_WORKSHOP', 'QUOTE_WORKSHOP', 'STORAGE_WORKSHOP', 'GUEST_WORKSHOP']) {
+    for (const name of ['WORKSHOP_ID', 'ENTRY_WORKSHOP', 'QUOTE_WORKSHOP', 'STORAGE_WORKSHOP']) {
       assert.match(text, new RegExp(`EXPO_PUBLIC_${name}="\\$QA_WORKSHOP_ID"`), name);
     }
+    // #592: sin cuenta, la web abre la entrada v1.17, igual que el laboratorio; nunca el espacio local de la app anterior.
+    assert.ok(!/EXPO_PUBLIC_GUEST_WORKSHOP=/.test(text.replace(/^\s*#.*$/gm, '')), 'la producción no enciende el modo sin cuenta');
+    assert.match(text, /unset EXPO_PUBLIC_GUEST_WORKSHOP/);
     assert.ok(!/EXPO_PUBLIC_WELCOME_WORKSHOP=|MACA_ENTRY_ART_DIR/.test(text.replace(/^\s*#.*$/gm, '')), 'el arte de bienvenida es privado (E-467)');
     assert.ok(text.indexOf('::error::Falta QA_WORKSHOP_ID') < text.indexOf('npm run export:web'), 'valida antes de exportar');
   });
