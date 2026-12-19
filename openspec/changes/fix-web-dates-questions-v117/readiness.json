@@ -246,6 +246,14 @@
       "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
       "justification": "Sin datos nuevos ni retención nueva.",
       "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-572-fechas-preguntas-web.md",
+      "justification": "Revisiones independientes de código y diseño en cuatro vueltas; la última, 0 Blocker y 0 Major.",
+      "profileCondition": null
     }
   ],
   "rollback": {
