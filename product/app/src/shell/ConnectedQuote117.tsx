@@ -1005,7 +1005,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 return result ?? { ok: false, message: 'No se pudo guardar el cambio. Inténtalo de nuevo.' };
               }}
               onStock={() => openTools('stock')}
-              onRules={() => setNotice(true)}
+              onRules={() => openTools('rules')}
               onPreferences={() => openTools('preferences')}
             />
           ) : tools.page === 'people' ? (

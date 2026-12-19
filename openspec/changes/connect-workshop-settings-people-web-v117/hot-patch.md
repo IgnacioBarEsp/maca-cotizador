@@ -805,6 +805,12 @@ fusionados:
   `Rules117` de su pantalla y cambiar `onRules` a `() => openTools('rules')`, añadir `'rules'` al
   tipo y una rama `tools.page === 'rules'` que monte `Rules117` con `back={() => openTools('more')}`
   y el permiso de catálogo/solo lectura que defina #549.
+  **Hecho al fusionar `main` con #549 (2026-12-18).** `ToolsPage117` incluye `'rules'` y la rama
+  `tools.page === 'rules'` monta el `Rules117Page` de #549 (escribe con
+  `writeLive117(guard, 'catalogo', deps)`; sin permiso de catálogo queda en solo lectura con la causa
+  escrita; «Volver» llama a `openTools('more')`). «Reglas y precios» de Ajustes del taller llama a
+  `openTools('rules')` en lugar del aviso. Prueba montada en
+  `product/app/src/shell/connectedQuote117.test.ts`: con y sin permiso de catálogo, y vuelta a Más.
 - (c) #555: quitar de #557 la copia de la Papelera y usar la API real de #555:
   - `product/app/src/order/bin117.ts:1-6` es un stub con `createBinBatch117` y `Math.random()`
     (`:4`); borrarlo y cambiar `product/app/src/shell/ConnectedQuote117.tsx:37` (import) y `:350`
