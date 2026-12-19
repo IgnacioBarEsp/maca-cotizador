@@ -29,13 +29,15 @@ F-22. Referencias del HTML `rules`, `advance`, `days`, `turns`, `zones`, `cut`, 
 - Subir los días de retiro guarda el valor sin pedir confirmación.
 - Cada turno y cada zona es una fila con su id; los nombres repetidos se rechazan sin importar mayúsculas, acentos ni espacios y una etiqueta con coma no se parte.
 - El porcentaje de cada precio de referencia se muestra aunque el nombre sea personalizado.
-- Al volver con cambios sin guardar se confirma con «Descartar cambios» o «Seguir editando»; al guardar aparece «Reglas guardadas» con un solo aviso `role=status` y nunca junto a un conflicto.
+- Al volver con cambios sin guardar se confirma con «Descartar cambios» o «Seguir editando»; al guardar aparece «Reglas guardadas» visible junto a Guardar, anunciada una sola vez por la región `role=status`, y nunca junto a un conflicto ni a un error.
 - Tras un conflicto se relee el `setting` vigente sin perder el borrador local: solo el campo que choca queda con la pregunta «Conservar la otra / Usar la mía» y «El tuyo: …» junto al campo, y los demás campos editados siguen con su valor; las preguntas de entrega de turnos y zonas se responden mediante `answerDeliveryQuestion`, van junto a su fila y bloquean Guardar con su causa mientras estén abiertas.
 - Guardar escribe los escalares y, si cambiaron turnos o zonas, una segunda escritura de filas por id: si la primera entra y la segunda choca, el estado intermedio vale y la pregunta aparece solo para la segunda. Los precios se rebasan campo por campo por factor, de modo que una promoción cambiada en otro teléfono y un factor cambiado aquí se conservan. Quitar un turno o una zona muestra un aviso con «Deshacer» que devuelve la fila con su costo sugerido.
 
 El ejemplo con ramo usa el primer ramo activo con costo del catálogo y el multiplicador base en edición, sin escribir. El guardado reutiliza `buildRulesScalarPatch117` para los campos escalares del `setting` con `baseRevision` y las operaciones de fila de `delivery.ts` a través de `saveDeliveryOps` y `DELIVERY_OPS_META`, conserva la fila base, los identificadores, las promociones y los precios extra. En la integración web editan una administradora o una colaboradora con el permiso de catálogo («Editar catálogo, precios y reglas»); sin permiso, la pantalla queda en solo lectura con la causa escrita. El aviso de retiro conserva «Cada día se borran los datos de entrega que hayan cumplido ese plazo. No se pueden recuperar.» según `descartadas.md`.
 
 Vuelta 7: revisión independiente con 2 Major y 4 Minor corregidos (referencias de precios al conservar la otra tras otro rebase, foco en el aviso de error, aviso de fila sin nombre, estado solo para lectores de pantalla, caducidad de la pregunta de precios cuando la fila ajena ya coincide y actualización de spec y evidencia).
+
+Vuelta 8: re-revisión independiente con 1 Major y 5 Minor. El Major (la confirmación de guardado solo existía para lectores de pantalla) quedó corregido con una línea visible junto a Guardar y su prueba. Minors anotados para después: errores que no mueven el foco al responder una pregunta o al cambiar el plazo en otro teléfono, una fila ajena de precios que desaparece sin aviso, `patch.factors` como JSON completo y la relectura tras una excepción al guardar.
 
 ## Control
 

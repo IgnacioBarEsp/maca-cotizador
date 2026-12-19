@@ -365,6 +365,9 @@ describe('Rules117 montada', () => {
       await Promise.resolve();
     });
     expect(textOf(byTestId(container, 'rules-status'))).toBe('Reglas guardadas');
+    // La confirmación también se ve junto a Guardar, sin repetirse para el lector de pantalla.
+    expect(textOf(byTestId(container, 'rules-saved'))).toBe('Reglas guardadas');
+    expect(propsOf(byTestId(container, 'rules-saved')!)!['aria-hidden']).toBe('true');
     await rerender(createElement(Rules117, {
       valores: values,
       onSave,

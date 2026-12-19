@@ -1501,6 +1501,8 @@ export function Rules117(props: Rules117Props) {
 
         <div className="actions">
           <div className="error" data-testid="rules-error" tabIndex={-1} ref={errorRef}>{errorText}</div>
+          {/* Confirmación visible junto a Guardar; la región de estado de arriba ya la anuncia, por eso aria-hidden. */}
+          <p className="saved" data-testid="rules-saved" aria-hidden="true">{errorText ? '' : savedNotice}</p>
           <button type="button" className="btn light" data-testid="rules-discard" disabled={locked || !dirty} onClick={requestDiscard}>
             Descartar cambios
           </button>

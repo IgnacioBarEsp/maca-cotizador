@@ -397,6 +397,16 @@ export const rulesStyle117: string = `
 .buy117.rules549 .actions .error:empty {
   display:none;
 }
+.buy117.rules549 .actions .saved {
+  flex:1 1 100%;
+  margin:0;
+  color:#166534;
+  font:600 .9375rem/1.45 var(--ag-sans);
+  overflow-wrap:anywhere;
+}
+.buy117.rules549 .actions .saved:empty {
+  display:none;
+}
 .buy117.rules549 .saveCause {
   color:#a53235;
   flex:1 1 160px;
