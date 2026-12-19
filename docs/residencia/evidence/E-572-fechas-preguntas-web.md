@@ -19,9 +19,9 @@
 - Recuperar una fecha propia con 30 ya guardadas se rechaza con «Tienes 30 fechas propias; quita una para recuperar esta.» y no escribe nada.
 - Una pregunta caduca cuando su fila cambia o desaparece, y no se vuelve a ofrecer.
 - «Usar la mía» sobre una fila ya quitada no la revive ni escribe nada.
-- Se guardan como máximo las 20 preguntas más recientes; las más viejas se descartan.
+- Se guardan como máximo las 20 preguntas más recientes de cada lista; las más viejas se descartan.
 - Cuando el otro teléfono quitó una fila, el texto dice «En el otro teléfono se quitó X.» y los botones son «Quitarla también» y «Conservarla» («Quitarlos también» para varias filas).
-- La pregunta se anuncia una vez como estado cortés y el filete entre secciones se conserva.
+- La pregunta se anuncia una vez en la región viva de la pantalla, sin interrumpir, y el filete entre secciones se conserva.
 - Si la relectura falla después de encolar, el cambio queda guardado, no se duplica y no se informa un falso error.
 - Con la lista de días sin envío llena se conservan siempre los días del otro teléfono, los propios entran mientras quepan, primero los de hoy en adelante, y la pregunta nombra solo los propios que no cupieron.
 - Con una lista de fechas propias, fechas fuertes o promociones llena se nombra la fila que no cupo y el resto del cambio sí se guarda.
@@ -52,6 +52,9 @@ Paquete de laboratorio 572-web-2, recorrido completo de `test-workshop-quote-117
 - Revisión independiente de la PR #581: 0 Blocker, 6 Major y 5 Minor, corregidos en la vuelta 2.
 - Re-revisión: 0 Blocker, 3 Major y 6 Minor, corregidos en la vuelta 3.
 
+- Minors anotados para después: una respuesta «Usar la mía» a una pregunta vieja de #547 con el campo igual al ajeno escribe todo el campo propio; con un campo ilegible el error dice «Cambiaste estas fechas…»; sin autor registrado, una versión ajena no hace caducar la pregunta.
+- Re-revisión de la vuelta 3: 0 Blocker, 1 Major y 3 Minor. El Major (el rechazo del calendario se perdía en el cableado de la pantalla tras fusionar #574) quedó corregido con su prueba.
+
 ## Vuelta atrás
 
-Revertir la PR. El cambio es solo de la app: el registro del calendario y el protocolo no cambian.
+Revertir la PR. El cambio es de la app y de la lógica compartida de fechas; la forma del registro del calendario y la versión del protocolo no cambian.
