@@ -42,12 +42,14 @@ export function Answer117(props: ReviewProps117) {
   const [showing, setShowing] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const initialAccepted = h.view?.answer?.kind === 'accepted';
-  const [checking, setChecking] = useState(initialAccepted);
+  const fromEditor = props.fromEditor117;
+  const [checking, setChecking] = useState(initialAccepted && fromEditor === undefined);
   const [existingBooked, setExistingBooked] = useState(false);
-  const bookDraft = useRef<NonNullable<ReviewProps117['bookDraft']>['current']>(null);
+  const ownDraft = useRef<NonNullable<ReviewProps117['bookDraft']>['current']>(null);
+  const bookDraft = fromEditor?.bookDraft ?? ownDraft;
 
   useEffect(() => {
-    if (!initialAccepted) return;
+    if (!initialAccepted || fromEditor !== undefined) return;
     let alive = true;
     void (async () => {
       try {
@@ -82,7 +84,8 @@ export function Answer117(props: ReviewProps117) {
         base={h.base}
         bookDraft={bookDraft}
         back={() => {
-          if (existingBooked) props.close('answered');
+          if (fromEditor !== undefined && !existingBooked) fromEditor.back(h.base);
+          else if (existingBooked) props.close('answered');
           else h.setBooking(false);
         }}
       />

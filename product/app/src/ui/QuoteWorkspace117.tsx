@@ -64,6 +64,8 @@ type QuoteWorkspace117Props = {
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
   offers?: Offers117;
   onEditing117?: (editing: boolean) => void;
+  /** #597 · `false` oculta «Apartar pedido» del borrador: la cuenta no puede apartar pedidos. */
+  canBook117?: boolean;
   photos?: Parameters<typeof useQuotePhoto117>[0]['photos'];
 };
 
@@ -89,6 +91,7 @@ export function QuoteWorkspace117({
   busy,
   onDesk,
   onEditing117,
+  canBook117,
   people,
   presetClient,
   presetModel,
@@ -614,6 +617,7 @@ export function QuoteWorkspace117({
           draft={editorDraft ?? draft}
           night={night}
           textScale={scale}
+          canBook={canBook117}
           onEvent={(event) => {
             if (
               photos !== undefined &&

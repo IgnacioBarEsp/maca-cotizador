@@ -56,7 +56,13 @@ export type Input117 =
   | { kind: 'close' | 'create' | 'undo' | 'expire' }
   | { kind: 'navigation'; target: WorkshopTarget117 };
 
-export type Handoff117 = { input: Input117; state: Workspace117; savedName117?: (name: string) => void };
+export type Handoff117 = {
+  input: Input117;
+  state: Workspace117;
+  savedName117?: (name: string) => void;
+  /** #597 · Aviso que la navegación muestra al llegar, como «Borrador guardado en Mis cotizaciones». */
+  notice117?: string;
+};
 type ScopeOf117 = Binding117['pair']['scope'];
 type Result117 = { state: Workspace117; handoff: Handoff117 | null };
 
@@ -98,7 +104,10 @@ function send117(input: Input117, s: Workspace117): Result117 | null {
   const state: Workspace117 = { ...s };
   if (s.names === undefined) return { state, handoff: { input, state } };
   const ids = new Set((s.binding?.pair.parts ?? []).map((part) => part.id));
-  const save117 = input.kind === 'editor' && (input.event.kind === 'save' || input.event.kind === 'preview') && s.undo === null;
+  const save117 = s.undo === null && (
+    (input.kind === 'editor' && (input.event.kind === 'save' || input.event.kind === 'preview' || input.event.kind === 'book' || input.event.kind === 'back'))
+    || (input.kind === 'navigation' && s.page === 'editor')
+  );
   if (save117) {
     for (const option of s.names.keys()) {
       if (!ids.has(option)) return null;
