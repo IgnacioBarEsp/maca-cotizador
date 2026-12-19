@@ -10,6 +10,7 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesPage117,
   changesDeliveryRules,
   folioNumber,
   isProtected,
@@ -24,6 +25,8 @@ import {
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
+import { readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
+import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
@@ -385,8 +388,9 @@ async function planOperation(
       const shelf = changesShelf541(op.entity, op.fields);
       const checks = changesPaymentChecks117(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates) {
-        if ((pricing || delivery || shelf || checks || dates) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      const page = changesPage117(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || page) {
+        if ((pricing || delivery || shelf || checks || dates || page) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
@@ -413,6 +417,11 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      // Mi página (#565): una foto de referencia de una cotización o un pedido nunca se publica.
+      if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {
+        const pageKeys = settingPageImageKeys117(readSettingPage117(merged.page117), readPagePosts117(merged.pagePosts117));
+        if ((await referencePhotoKeys(env, pageKeys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+      }
       if (checks) {
         const checksProblem = await paymentChecksProblem(env, op.entityId, before.paymentChecks117, merged.paymentChecks117, device.uid, Date.parse(nowIso));
         if (checksProblem) return invalid(op, checksProblem, current);

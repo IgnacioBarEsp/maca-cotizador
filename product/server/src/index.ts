@@ -6,6 +6,7 @@ import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
 import { getImage, putImage } from './images';
+import { answerPublicPage, clientAddress, openPublicPage } from './public-page';
 import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
 
@@ -73,11 +74,17 @@ export default {
 
       // Before any D1 read: bounds the D1 reads, CPU and token checks one address can cause (X-02 m3, partial). It does
       // not protect the daily request quota: a request answered with 429 already invoked this Worker and counts.
-      await limit(rawEnv, ipKey(request.headers.get('cf-connecting-ip')));
+      // On Mi página's public paths the landing's Pages function may forward the visitor's address (#565, M1).
+      const address = clientAddress(request, rawEnv, url.pathname);
+      await limit(rawEnv, ipKey(address));
       if (rawEnv.DB === undefined) throw new HttpError('server_error');
       if (rawEnv.isolatedWorkshop !== undefined && rawEnv.KV === undefined) throw new HttpError('server_error');
       const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
+      // Mi página (#565): read-only public data, without a device; 404 unless PUBLIC_PAGE_WORKSHOP is set. Its own
+      // limit goes before the isolated-workshop reads, which it then needs like every other route.
+      const publicWorkshop = await openPublicPage(request, env, url, address);
       await guardIsolatedWorkshop(env);
+      if (publicWorkshop !== null) return await answerPublicPage(env, url, publicWorkshop);
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));

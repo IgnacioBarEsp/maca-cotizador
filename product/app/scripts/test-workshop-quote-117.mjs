@@ -231,7 +231,7 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-'));
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-page-'));
   if (name.includes('-season-sales')) {
     const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
       .filter((element) => {
@@ -702,6 +702,90 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await dt('workshop-alerts').click();
       await dt('dates-page').locator('button', { hasText: 'Ensayo oferta' }).waitFor({ state: 'visible' });
       await page.reload();
+      await dt('home-start').waitFor({ state: 'visible' });
+    }
+    if (process.env.MACA_PAGE_TEST === '1') {
+      // Mi página (#565, tarea 4.2): un texto, una entrada de blog y una de redes; se guardan, se reabren y l.php se rechaza.
+      // Va antes de Preferencias: page.clock inyecta su script en cada marco y WebKit avisa que la vista previa
+      // (iframe sandbox sin allow-scripts) lo bloquea; el aviso es de la prueba, no de la app.
+      const description = 'Descripción de ensayo para la página.';
+      const blogTitle = 'Entrada de ensayo';
+      const redTitle = 'Publicación de ensayo';
+      const redUrl = 'https://instagram.com/p/Ensayo565/?igsh=ficticio';
+      const redCanonical = 'https://www.instagram.com/p/Ensayo565/';
+      const linkError = 'Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.';
+      const openPage = async () => {
+        await dt('tab-more').click();
+        await dt('more-manage').click();
+        await dt('mypage-page').waitFor({ state: 'visible' });
+        await dt('mypage-open-ramos').waitFor({ state: 'visible' });
+      };
+      const back = async () => {
+        await dt('mypage-page').getByRole('button', { name: 'Volver', exact: true }).first().click();
+      };
+      const postRow = (title) => dt('mypage-page').locator('[data-testid^="mypage-post-"]').filter({ hasText: title });
+      await openPage();
+      await assertNoHorizontalOverflow(page, 'mypage-home');
+      await capture(page, captureDir, `${target.key}-page-home`);
+
+      await dt('mypage-open-ramos').click();
+      await dt(`mypage-ramo-edit-${MODEL_ID}`).click();
+      await dt('mypage-ramo-description').fill(description);
+      await capture(page, captureDir, `${target.key}-page-ramo`);
+      await dt('mypage-save').click();
+      await dt(`mypage-ramo-${MODEL_ID}`).waitFor({ state: 'visible' });
+      await back();
+      await dt('mypage-open-redes').click();
+
+      await dt('mypage-add-blog').click();
+      await dt('mypage-post-title').fill(blogTitle);
+      await dt('mypage-post-text').fill('Texto de ensayo del blog.');
+      await dt('mypage-save').click();
+      await postRow(blogTitle).waitFor({ state: 'visible' });
+
+      await dt('mypage-add-red').click();
+      await dt('mypage-post-url').fill('https://www.facebook.com/l.php?u=https%3A%2F%2Fejemplo.test%2F');
+      await dt('mypage-post-title').fill(redTitle);
+      await dt('mypage-post-text').fill('Texto de ensayo de redes.');
+      await dt('mypage-save').click();
+      // Como v1.17: el error va junto a «Guardar cambios», recibe el foco y no ofrece «Recargar».
+      const errorBox = dt('mypage-draft-error');
+      await page.waitForFunction((expected) => (
+        document.querySelector('[data-testid="mypage-draft-error"]')?.textContent?.trim() === expected
+      ), linkError);
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'mypage-draft-error');
+      assert.equal(await errorBox.getAttribute('role'), 'alert');
+      assert.equal(await dt('mypage-error').count(), 0, 'el error del enlace salió arriba');
+      assert.equal(await dt('mypage-page').getByRole('button', { name: 'Recargar' }).count(), 0, 'el error del enlace ofrece Recargar');
+      assert.equal(await dt('mypage-post-url').count(), 1, 'el enlace l.php cerró el borrador');
+      await assertNoHorizontalOverflow(page, 'mypage-red-error');
+      await capture(page, captureDir, `${target.key}-page-red-error`);
+      await dt('mypage-post-url').fill(redUrl);
+      await dt('mypage-save').click();
+      await postRow(redTitle).waitFor({ state: 'visible' });
+      assert.equal(await dt('mypage-draft-error').count(), 0, 'el error del enlace siguió visible');
+      assert.match(await postRow(redTitle).innerText(), /Instagram/);
+      assert.match(await postRow(blogTitle).innerText(), /Blog del taller/);
+      await capture(page, captureDir, `${target.key}-page-redes`);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await dt('home-start').waitFor({ state: 'visible' });
+      await openPage();
+      await dt('mypage-open-ramos').click();
+      await dt(`mypage-ramo-edit-${MODEL_ID}`).click();
+      assert.equal(await dt('mypage-ramo-description').inputValue(), description, 'la descripción no se guardó');
+      await back();
+      await back();
+      await dt('mypage-open-redes').click();
+      await postRow(blogTitle).waitFor({ state: 'visible' });
+      await postRow(redTitle).locator('button').first().click();
+      assert.equal(await dt('mypage-post-url').inputValue(), redCanonical, 'el enlace no quedó en su forma canónica');
+      assert.equal(await dt('mypage-post-title').inputValue(), redTitle);
+      await capture(page, captureDir, `${target.key}-page-reopen`);
+      await back();
+      await back();
+      await back();
+      await dt('tab-home').click();
       await dt('home-start').waitFor({ state: 'visible' });
     }
     if (prefsTest) {

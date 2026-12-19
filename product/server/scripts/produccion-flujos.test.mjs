@@ -459,3 +459,66 @@ describe('Llave pública del respaldo al publicar el taller (D-063)', () => {
     });
   });
 });
+
+// Re-revisión v2 de #565: la web del taller sabe dónde está la landing (N4) y la publicación avisa, sin fallar, si falta
+// el secreto del límite por visitante de Mi página (N3). Solo nombres de secretos, nunca valores.
+describe('Mi página al publicar el taller (#565, N3 y N4)', () => {
+  const text = flow('deploy-qa.yml');
+  const deploy = job(text, 'deploy');
+
+  it('la exportación fija EXPO_PUBLIC_LANDING_URL con la landing pública que la app usa de respaldo', () => {
+    const start = text.indexOf('- name: Exportar web para QA');
+    const step = text.slice(start, text.indexOf('\n      - name:', start + 1));
+    const line = step.match(/^\s*export EXPO_PUBLIC_LANDING_URL="([^"]+)"$/m);
+    assert.ok(line, 'falta EXPO_PUBLIC_LANDING_URL junto a las otras EXPO_PUBLIC_*');
+    const landing = readFileSync(join(ROOT, 'product', 'app', 'src', 'page', 'landingUrl117.ts'), 'utf8');
+    assert.equal(line[1], landing.match(/LANDING_URL_DEFAULT_117 = '([^']+)'/)?.[1]);
+    assert.equal(line[1], 'https://maca-floreria.pages.dev/');
+    assert.ok(step.indexOf('EXPO_PUBLIC_LANDING_URL') < step.indexOf('npm run export:web'), 'antes de exportar');
+  });
+
+  /** Runs the workflow's check with a fake wrangler; returns the log and the step summary. */
+  const runCheck = (wranglerBody) => {
+    const start = deploy.indexOf('          proxy_secret="?"');
+    assert.ok(start > 0, 'falta la comprobación de PUBLIC_PAGE_PROXY_SECRET');
+    const end = deploy.indexOf('          fi\n', deploy.indexOf('elif [[ "$proxy_secret" != "si" ]]', start)) + '          fi\n'.length;
+    const block = deploy.slice(start, end).replace(/^ {10}/gm, '');
+    const dir = mkdtempSync(join(tmpdir(), 'secreto-pagina-'));
+    try {
+      const summary = join(dir, 'resumen');
+      writeFileSync(summary, '');
+      const script = ['set -eo pipefail', `temporary=${JSON.stringify(dir.replace(/\\/g, '/'))}`, `wrangler() { ${wranglerBody}; }`, block, 'echo FIN'].join('\n');
+      const run = spawnSync('bash', ['-c', script], { env: { ...process.env, GITHUB_STEP_SUMMARY: summary }, encoding: 'utf8' });
+      return { status: run.status, out: `${run.stdout}${run.stderr}`, summary: readFileSync(summary, 'utf8') };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('con el secreto no dice nada; sin él, o sin poder leer la lista, avisa y la publicación sigue', () => {
+    const present = runCheck(`printf '%s' '[{"name":"BACKUP_PUBLIC_JWK","type":"secret_text"},{"name":"PUBLIC_PAGE_PROXY_SECRET","type":"secret_text"}]'`);
+    assert.equal(present.status, 0, present.out);
+    assert.ok(!/::warning::/.test(present.out), present.out);
+    assert.match(present.out, /FIN/);
+
+    const missing = runCheck(`printf '%s' '[{"name":"BACKUP_PUBLIC_JWK","type":"secret_text"}]'`);
+    assert.equal(missing.status, 0, missing.out);
+    assert.match(missing.out, /::warning::Falta PUBLIC_PAGE_PROXY_SECRET en el Worker/);
+    assert.match(missing.out, /FIN/);
+    assert.match(missing.summary, /AVISO: falta PUBLIC_PAGE_PROXY_SECRET/);
+
+    for (const body of ['return 1', `printf '%s' 'no es json'`]) {
+      const unknown = runCheck(body);
+      assert.equal(unknown.status, 0, unknown.out);
+      assert.match(unknown.out, /::warning::No se pudo comprobar si existe PUBLIC_PAGE_PROXY_SECRET/);
+      assert.match(unknown.out, /FIN/);
+    }
+  });
+
+  it('va antes de migrar y no imprime la lista de secretos', () => {
+    const at = deploy.indexOf('wrangler secret list --format json >"$temporary/secret-names" 2>/dev/null');
+    assert.ok(at > 0);
+    assert.ok(at < deploy.indexOf('migrations apply DB --remote'));
+    assert.ok(!/cat "\$temporary\/secret-names"|secret put/.test(deploy), 'ni muestra la lista ni crea secretos');
+  });
+});

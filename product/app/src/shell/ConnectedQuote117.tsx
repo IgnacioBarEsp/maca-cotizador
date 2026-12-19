@@ -14,9 +14,13 @@ import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
+import { MyPage117 } from '../ui/MyPage117';
+import { loadPage117, savePage117 } from '../page/pageStore117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
 import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
 import { datesChange117 } from './datesWrite117';
+import { pageSaveFailure117 } from '../page/myPageTypes117';
+import { landingUrl117 } from '../page/landingUrl117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
@@ -343,7 +347,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'rules'; pageEditId?: string | null }) | null>(null);
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
@@ -644,12 +648,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules'): void => {
+  const openTools = (page: 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'rules', pageEditId: string | null = null): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
-    setTools({ session, workshop, page });
+    setTools({ session, workshop, page, ...(pageEditId !== null ? { pageEditId } : {}) });
     setListOnOpen(false);
   };
 
@@ -659,6 +663,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     // datesChange117 deja pasar el rechazo del calendario (tope, lista llena, pregunta caducada) mientras la
     // escritura sigue viva, para que Fechas muestre su texto en vez del error genérico (#572).
     return await datesChange117(api, writeGuard(), work, 'catalogo');
+  };
+
+  // Mi página usa el mismo guard con permiso 'catalogo', pero deja pasar su conflicto (diálogo «Elegir»), la revisión
+  // obsoleta y la validación con su propio texto en vez de «No autorizado» (M4 de #565). Fechas no cambia.
+  const pageWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    return await datesChange117(api, writeGuard(), work, 'catalogo', pageSaveFailure117);
   };
 
   const ordersCurrent = (): boolean => writeLive117(writeGuard(), null);
@@ -807,6 +817,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'supply') openTools('purchases');
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
+                else if (target === 'manage') openTools('manage');
                 else if (target === 'preferences') openTools('preferences');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
@@ -875,6 +886,31 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               stock={() => openTools('stock')}
               openOrder={id => openAgenda(id)}
             />
+          ) : tools.page === 'manage' ? (
+            <MyPage117
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.pageEditId ?? ''}`}
+              today={localDate(new Date())}
+              now={() => new Date().toISOString()}
+              canEdit={canEdit}
+              load={() => {
+                const guard = writeGuard();
+                return loadPage117(port.deps, () => writeLive117(guard, null));
+              }}
+              save={async (base, change) => {
+                const saved = await pageWrite((deps, live) => savePage117(deps, live, base, change));
+                if (saved === null) throw new Error('No autorizado');
+                return saved;
+              }}
+              back={() => openTools('more')}
+              preview={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
+                  window.open(landingUrl117(), '_blank', 'noopener,noreferrer');
+                }
+              }}
+              editId={tools.pageEditId ?? null}
+              newId={Crypto.randomUUID}
+              photos={photos}
+            />
           ) : tools.page === 'catalog' ? (
             <Bouquets117
               port={bouquetPort}
@@ -882,6 +918,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               quote={model => { setStartRecipe(model); home(); }}
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
+              pageEdit={id => openTools('manage', id)}
             />
           ) : tools.page === 'preferences' ? (
             <Preferences117

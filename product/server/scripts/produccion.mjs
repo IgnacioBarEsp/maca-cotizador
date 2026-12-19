@@ -497,6 +497,8 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
     ...config.vars,
     FIREBASE_PROJECT_ID: value('PROD_FIREBASE_PROJECT_ID'),
     WORKSHOP_ID: value('PROD_WORKSHOP_ID'),
+    // Mi página (#565): la ruta pública solo publica el taller de esta entrada aislada.
+    PUBLIC_PAGE_WORKSHOP: value('PROD_WORKSHOP_ID'),
     // Wrangler pisa en cada deploy las variables puestas en el panel: la llave tiene que ir aquí, ya limpia.
     BACKUP_PUBLIC_JWK: key.publicJwk,
   };

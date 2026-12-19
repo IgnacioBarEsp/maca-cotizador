@@ -47,6 +47,16 @@
       "name": "RATE_LIMITER",
       "namespace_id": "2470",
       "simple": { "limit": 300, "period": 60 }
+    },
+    {
+      "name": "PUBLIC_RATE_LIMITER",
+      "namespace_id": "2471",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "PUBLIC_IMAGE_RATE_LIMITER",
+      "namespace_id": "2472",
+      "simple": { "limit": 240, "period": 60 }
     }
   ],
   "triggers": {
@@ -54,6 +64,7 @@
   },
   "vars": {
     "FIREBASE_PROJECT_ID": "maca-producto-ficticio",
-    "WORKSHOP_ID": "taller-ficticio"
+    "WORKSHOP_ID": "taller-ficticio",
+    "PUBLIC_PAGE_WORKSHOP": "taller-ficticio"
   }
 }
