@@ -10,100 +10,107 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de ejecutar la validación estricta.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de redactar la evidencia.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Índice de residencia, F-21, P-113 y evidencia E-548.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente en CI.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Enlaces de evidencia, galería y recorridos verificados.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente en CI.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · E-548 a un salto del README de residencia.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de revisión.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Textos neutros en evidencia y especificación.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "constructor-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de ejecutar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Gate local de archivo del constructor.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "sync-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de ejecutar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · project-os sync sin deriva tras el archivo.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "capability-matrix-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de ejecutar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Matriz de capacidades sin cambios.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "doctor-json-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de ejecutar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Doctor del constructor en el gate local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · project-os opsx-check en el gate local.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "second-run-idempotence",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de ejecutar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Segunda corrida del sync sin cambios.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de implementar y probar.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Recorrido web MACA_PREFS_TEST en Edge y WebKit: Noche, texto grande, reducir movimiento, PIN a los 15 minutos, recarga y desbloqueo.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de revisar teclado, foco y ampliación.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Contraste de Noche ≥ 4,5:1 medido, foco visible con Tab, foco devuelto tras desbloquear y Escape o Atrás sin cerrar el bloqueo.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de comparar P-113 y F-21.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Capturas de Preferencias, Noche, texto grande y bloqueo contra P-113.",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pendiente de probar 360 x 800 y escritorio.",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-18-connect-preferences-web-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y texto al 200 %.",
+      "justification": null,
       "profileCondition": null
     }
   ],
@@ -111,93 +118,93 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de revisión independiente de código y diseño.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "Revisiones independientes de código y diseño en contexto limpio (3 rondas y revisión de la PR #579), sin Blockers ni Majors pendientes.",
       "profileCondition": null
     },
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/548",
-      "justification": "Issue #548 recibida; gh no disponible.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "#548 con DoR en PASS.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de revisar Preferencias en la web.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "App web, navegadores y preferencias del dispositivo.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de revisión adversarial.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "Preferencias solo del dispositivo; el taller no cambia.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de registrar límites y alcance.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "Límites y alcance en descartadas.md (#548).",
       "profileCondition": null
     },
     {
       "id": "review-of-declared-degradations",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de registrar avisos y límites.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "Bloqueo de comodidad sobre datos locales sin cifrar, declarado en la pantalla; la falla de guardado al 200 % pertenece a #574.",
       "profileCondition": null
     },
     {
       "id": "recovery-rehearsal-for-one-transaction",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de ensayar ocultar Preferencias y volver a valores por defecto.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "Quitar el PIN al final del recorrido y «Olvidé mi PIN» con cierre de sesión correcto.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de comparar P-113 en Más con el flujo F-21.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "P-113 contra Preferencias del HTML v1.17.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de revisar teclado, foco y movimiento reducido.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "Tab por cada interruptor con foco visible, diálogos modales y foco devuelto.",
       "profileCondition": null
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/connect-preferences-web-v117/design.md",
-      "justification": "Pendiente de probar recarga, PIN y datos locales.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
+      "justification": "PIN equivocado, espera por intentos, recarga con PIN activo y valores por defecto sin preferencias.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Ocultar la pantalla web de Preferencias y volver a los valores por defecto.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Se verifica al cerrar."
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-548-preferencias-web.md",
+    "justification": "Ocultar Preferencias en Más y volver a los valores por defecto; el PIN se quita con confirmación."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/connect-preferences-web-v117/tasks.md",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-548-preferencias-web.md",
     "blockers": 0,
     "majors": 0
   },
