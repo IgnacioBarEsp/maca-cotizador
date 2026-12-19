@@ -4,7 +4,8 @@
   "change": "fix-web-write-race-v117",
   "surfaces": [
     "ui",
-    "data-migration-sync"
+    "data-migration-sync",
+    "documentation"
   ],
   "validations": [
     {
