@@ -97,7 +97,7 @@ export function paymentReasonLabel117(
   return key ? PAYMENT_ISSUE_LABELS[key] : null;
 }
 
-/** «Pago anulado · Duplicado.» / «Pago corregido · Fecha incorrecta.»: the outcome and its reason, when known. */
+/** «Pago anulado · Motivo: Duplicado.» / «Pago corregido con una fecha nueva.»: the outcome and its reason, when known. */
 export function paymentOutcomeText117(
   order: Pick<OrderRecord, 'fields'> | null | undefined,
   paymentId: string,
@@ -107,6 +107,8 @@ export function paymentOutcomeText117(
   if (!check || (check.result !== 'anulado' && check.result !== 'corregido')) return null;
   const label = paymentIssueLabel(check.issue);
   const outcome = check.result === 'anulado' ? 'Pago anulado' : 'Pago corregido con una fecha nueva';
+  // «Fecha incorrecta» is the reason of every correction; saying it after the outcome repeats it.
+  if (check.result === 'corregido' && check.issue === 'fecha_incorrecta') return `${outcome}.`;
   return label ? `${outcome} · Motivo: ${label}.` : `${outcome}.`;
 }
 

@@ -4,7 +4,17 @@ import { readAgenda117 } from "../order/agenda117";
 import { applyOrder117 } from "../order/actions117";
 import { money117 } from "../quote/publicCard117";
 import { NO_PEDIDOS_PERMISSION117 } from "../shell/writeLive117";
-import { reportDeferredFailure117, subscribeDeferredFailures117 } from "../order/deferredPayment117";
+import {
+  deferredPaymentScope117,
+  readDeferredPaymentIntents117,
+  removeDeferredPaymentIntent117,
+  saveDeferredPaymentIntent117,
+  type DeferredPaymentIntent117,
+  type DeferredPaymentKind117,
+} from "../order/deferredPayment117";
+import type { PaymentReviewReason117 } from "../order/paymentReview117";
+
+export type PendingPayment117 = DeferredPaymentIntent117 & { buyer: string };
 
 type Snap117 = { rows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
 type Hook117 = {
@@ -23,9 +33,12 @@ type Hook117 = {
   runOn: (orderId: string, action: OrderAction117) => Promise<boolean>;
   /** A deferred void or date correction (#550): runs even after this hook unmounted. */
   writeDeferred: (orderId: string, action: OrderAction117, leaving: boolean) => Promise<boolean>;
-  /** A deferred payment write that was not saved, until «Entendido». */
-  lost: string;
-  dismissLost: () => void;
+  /** Saved deferred writes for this account and workshop, with the buyer read from the order. */
+  pending: PendingPayment117[];
+  /** Applies a saved deferred write now with the current guard (the florist asked for it). */
+  applyPending: (intent: DeferredPaymentIntent117) => Promise<boolean>;
+  /** Drops a saved deferred write without writing anything. */
+  discardPending: (intent: DeferredPaymentIntent117) => void;
 };
 const EMPTY117: AgendaItem117[] = [];
 
@@ -38,7 +51,13 @@ const deferredFailure117 = (action: OrderAction117, item: AgendaItem117 | null, 
 };
 
 /** Account and workshop a deferred failure belongs to: another account never reads it. */
-const scope117 = (p: OrdersProps117): string => `${p.port.deps.author}\u0002${p.ctx.data?.workshop ?? ""}`;
+const scope117 = (p: OrdersProps117): string => {
+  const ctx = p.ctx as { data?: { workshop?: string } } | undefined;
+  return deferredPaymentScope117(p.port.deps.author, ctx?.data?.workshop);
+};
+
+const deferredKind117 = (action: OrderAction117): DeferredPaymentKind117 | null =>
+  action.kind === "reverse" ? "void" : action.kind === "correctDate" ? "correct" : null;
 
 const notice117 = (action: OrderAction117 | null, orderId: string, selected: AgendaItem117 | null, rows: AgendaItem117[]): string => {
   if (!action || (action.kind !== "pay" && action.kind !== "reverse")) return "";
@@ -69,7 +88,15 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   const [conflictId, setConflictId] = useState("");
   const conflictRef = useRef("");
   const failureRef = useRef("");
-  const [lost, setLost] = useState("");
+  const deferredScope = scope117(props);
+  const [pendingStored, setPendingStored] = useState<{ scope: string; intents: DeferredPaymentIntent117[] }>(() => ({
+    scope: deferredScope,
+    intents: readDeferredPaymentIntents117(deferredScope),
+  }));
+  const refreshPending = (scope = deferredScope): void => {
+    const intents = readDeferredPaymentIntents117(scope);
+    if (aliveRef.current) setPendingStored({ scope, intents });
+  };
   // The last rows read, kept while a reload empties the screen: a deferred write still finds the order it was shown.
   const knownRef = useRef<Map<string, AgendaItem117>>(new Map());
   const isCurrent = props.current();
@@ -151,11 +178,10 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     };
   }, []);
 
-  // What a deferred payment write could not save while this screen was closed, and what fails while it is open.
-  const lostScope = scope117(props);
-  useEffect(() => subscribeDeferredFailures117(lostScope, (message) => {
-    if (aliveRef.current) setLost(message);
-  }), [lostScope]);
+  // What a deferred payment write could not save while this screen was closed, or failed while it is open.
+  useEffect(() => {
+    setPendingStored({ scope: deferredScope, intents: readDeferredPaymentIntents117(deferredScope) });
+  }, [deferredScope]);
 
   useEffect(() => {
     const p = liveRef.current;
@@ -343,24 +369,55 @@ export function useOrders117(props: OrdersProps117): Hook117 {
    * Runs a void or a date correction whose 8 s of «Deshacer» ended (#550). With this hook mounted and idle it goes through
    * the normal action (busy state, reload, notice). Otherwise — the screen left, the page is hidden or the agenda is
    * reloading — it writes straight with the props of the last render: `mutate` re-checks the write guard of #574 now, so a
-   * changed session, a lock or a lost permission writes nothing. What is not saved is reported for the next screen.
+   * changed session, a lock or a lost permission writes nothing. The saved intention is removed only when the write
+   * succeeds; anything not saved keeps it for the next Pedidos screen of the same account and workshop.
    */
   const writeDeferred = async (orderId: string, action: OrderAction117, leaving: boolean): Promise<boolean> => {
     const p = liveRef.current;
     const cur = snapRef.current;
+    const scope = scope117(p);
+    const kind = deferredKind117(action);
+    const paymentId = "paymentId" in action ? action.paymentId : null;
+    const clearIntent = (): void => {
+      if (kind && paymentId) removeDeferredPaymentIntent117(scope, { orderId, paymentId, kind });
+      refreshPending(scope);
+    };
+    const keepIntent = (shown: AgendaItem117 | null): void => {
+      if (kind && paymentId && shown) {
+        const existing = readDeferredPaymentIntents117(scope).some((entry) =>
+          entry.orderId === orderId && entry.paymentId === paymentId && entry.kind === kind);
+        if (!existing) {
+          const now = (p.port.deps as { now?: () => string }).now;
+          saveDeferredPaymentIntent117(scope, {
+            paymentId,
+            orderId,
+            folio: shown.order.folio,
+            kind,
+            ...(action.kind === "reverse" && action.reason ? { reason: action.reason } : {}),
+            ...(action.kind === "correctDate" ? { reason: "fecha_incorrecta", date: action.date } : {}),
+            at: typeof now === "function" ? now() : new Date().toISOString(),
+          });
+        }
+      }
+      refreshPending(scope);
+    };
     const onScreen = cur.ready ? (cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null) : null;
     const shown = onScreen ?? knownRef.current.get(orderId) ?? null;
     if (!shown) {
       const message = deferredFailure117(action, null, "Este pedido ya no está disponible.");
       failureRef.current = message;
-      reportDeferredFailure117(message, scope117(p));
+      keepIntent(null);
       return false;
     }
     if (!leaving && onScreen && aliveRef.current && writeRef.current === 0 && busyRef.current === 0 && cur.scope === scopeRef.current && p.current()) {
-      return executeAction(onScreen, action, cur.selected?.order.id ?? orderId, cur.selected?.order.id === orderId);
+      const ok = await executeAction(onScreen, action, cur.selected?.order.id ?? orderId, cur.selected?.order.id === orderId);
+      if (ok) clearIntent();
+      else keepIntent(shown);
+      return ok;
     }
     try {
       await applyOrder117(p, shown, action);
+      clearIntent();
       if (aliveRef.current) refresh();
       return true;
     } catch (cause) {
@@ -372,12 +429,27 @@ export function useOrders117(props: OrdersProps117): Hook117 {
           : cause instanceof Error && cause.message ? cause.message : "No se pudo completar la acción. Intenta de nuevo.";
       const message = deferredFailure117(action, shown, reason);
       failureRef.current = message;
-      reportDeferredFailure117(message, scope117(p));
+      keepIntent(shown);
       return false;
     }
   };
 
-  const dismissLost = (): void => setLost("");
+  const applyPending = async (intent: DeferredPaymentIntent117): Promise<boolean> => {
+    const action: OrderAction117 = intent.kind === "void"
+      ? {
+          kind: "reverse",
+          paymentId: intent.paymentId,
+          ...(intent.reason ? { reason: intent.reason as PaymentReviewReason117 } : {}),
+        }
+      : { kind: "correctDate", paymentId: intent.paymentId, date: intent.date ?? "" };
+    return writeDeferred(intent.orderId, action, false);
+  };
+
+  const discardPending = (intent: DeferredPaymentIntent117): void => {
+    const scope = scope117(liveRef.current);
+    removeDeferredPaymentIntent117(scope, { orderId: intent.orderId, paymentId: intent.paymentId, kind: intent.kind });
+    refreshPending(scope);
+  };
 
   const dismissNotice = async (opId?: string): Promise<boolean> => {
     const p = liveRef.current;
@@ -444,6 +516,14 @@ export function useOrders117(props: OrdersProps117): Hook117 {
 
   const visible = isCurrent && snap.scope === scopeKey;
   const ready = visible && snap.ready;
+  const pending: PendingPayment117[] = isCurrent ? (pendingStored.scope === deferredScope ? pendingStored.intents : []).map((intent) => {
+    const row = snap.rows.find((entry) => entry.order.id === intent.orderId)
+      ?? (snap.selected?.order.id === intent.orderId ? snap.selected : null)
+      ?? knownRef.current.get(intent.orderId)
+      ?? null;
+    const rawBuyer = row && typeof row.meta?.buyer === "string" ? row.meta.buyer.trim() : "";
+    return { ...intent, buyer: rawBuyer || "Cliente" };
+  }) : [];
   return {
     rows: ready ? snap.rows : EMPTY117,
     selected: ready ? snap.selected : null,
@@ -459,7 +539,8 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     run,
     runOn,
     writeDeferred,
-    lost: isCurrent ? lost : "",
-    dismissLost,
+    pending,
+    applyPending,
+    discardPending,
   };
 }

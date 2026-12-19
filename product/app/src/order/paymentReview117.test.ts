@@ -393,4 +393,18 @@ describe('paymentReview117', () => {
     expect(paymentOutcomeText117(bare, 'pay-1', payments)).toBe('Pago anulado · Motivo: Duplicado.');
     expect(paymentSummary(1000, payments).balance).toBe(1000n);
   });
+
+  it('Minor: «Pago corregido con una fecha nueva.» no repite el motivo Fecha incorrecta', () => {
+    const corrected = order('order-1', 'confirmado', 1000, {
+      'pay-1': {
+        issue: 'fecha_incorrecta', by: 'u1', at: nowIso, result: 'corregido', resolvedAt: nowIso, resolvedBy: 'u1',
+      },
+    });
+    expect(paymentOutcomeText117(corrected, 'pay-1', [payment()])).toBe('Pago corregido con una fecha nueva.');
+
+    const other = order('order-1', 'confirmado', 1000, {
+      'pay-1': { issue: 'duplicado', by: 'u1', at: nowIso, result: 'corregido', resolvedAt: nowIso, resolvedBy: 'u1' },
+    });
+    expect(paymentOutcomeText117(other, 'pay-1', [payment()])).toBe('Pago corregido con una fecha nueva · Motivo: Duplicado.');
+  });
 });

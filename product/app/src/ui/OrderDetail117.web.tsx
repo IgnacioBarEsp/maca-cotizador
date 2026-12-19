@@ -9,6 +9,7 @@ import { PaymentIssue117 } from './PaymentIssue117.web';
 import { paymentOutcomeText117, paymentReasonLabel117, REVIEW_REASONS_117, type PaymentReviewReason117 } from '../order/paymentReview117';
 import { Receipt117 } from './Receipt117.web';
 import { PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
+import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import type { useOrders117 } from './useOrders117';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
@@ -43,6 +44,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
   const directUndo = usePaymentUndo117();
+  const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -105,13 +107,24 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
     setConfirmId(null);
     setVoidReason('');
     setUndoNotice(PAYMENT_VOID_NOTICE);
+    const now = (props.port.deps as { now?: () => string }).now;
     directUndo.schedule(async (leaving) => {
       // The write does not depend on this screen or on Pedidos staying mounted; a refusal is reported by the hook.
       try {
-        await h.writeDeferred(order.id, { kind: 'reverse', paymentId: id, reason }, leaving);
+        return await h.writeDeferred(order.id, { kind: 'reverse', paymentId: id, reason }, leaving);
       } finally {
         if (!leaving) setUndoNotice(null);
       }
+    }, {
+      scope: deferredScope,
+      intent: {
+        paymentId: id,
+        orderId: order.id,
+        folio: order.folio,
+        kind: 'void',
+        reason,
+        at: typeof now === 'function' ? now() : new Date().toISOString(),
+      },
     });
   };
   const undoVoid = () => {
@@ -303,8 +316,9 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
           payments={payments}
           buyer={buyer || 'Cliente'}
           folio={order.folio}
-          receiver={issuePayment.id === initialPayment?.id && received ? received : actor(issuePayment.createdBy, props.port.deps.author)}
+          receiver={issuePayment.id === initialPayment?.id && received ? received : undefined}
           author={actor(issuePayment.createdBy, props.port.deps.author)}
+          scope={deferredScope}
           now={new Date(props.port.deps.now())}
           fromOrder
           close={() => setIssueId(null)}

@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deferPayment117,
+  deferredPaymentScope117,
+  deferredPaymentStorageKey117,
   PAYMENT_UNDO_MS,
-  reportDeferredFailure117,
-  subscribeDeferredFailures117,
+  readDeferredPaymentIntents117,
+  removeDeferredPaymentIntent117,
+  saveDeferredPaymentIntent117,
   waitingPayments117,
 } from './deferredPayment117';
 
@@ -20,9 +23,21 @@ function fakeTarget() {
 }
 
 const globals = globalThis as Record<string, unknown>;
-const previous = { window: globals.window, document: globals.document };
+const previous = { window: globals.window, document: globals.document, localStorage: globals.localStorage };
 let win = fakeTarget();
 let doc = fakeTarget();
+
+function memoryStorage() {
+  const values = new Map<string, string>();
+  return {
+    get length() { return values.size; },
+    key: (index: number) => [...values.keys()][index] ?? null,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, String(value)); },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => { values.clear(); },
+  };
+}
 
 describe('deferPayment117 (#550, M2)', () => {
   beforeEach(() => {
@@ -31,11 +46,13 @@ describe('deferPayment117 (#550, M2)', () => {
     doc = fakeTarget();
     globals.window = win;
     globals.document = doc;
+    globals.localStorage = memoryStorage();
   });
   afterEach(() => {
     vi.useRealTimers();
     globals.window = previous.window;
     globals.document = previous.document;
+    globals.localStorage = previous.localStorage;
   });
 
   it('vencer los 8 s escribe una sola vez y deja de escuchar la página', async () => {
@@ -100,19 +117,39 @@ describe('deferPayment117 (#550, M2)', () => {
     expect(entry.done).toBe(true);
   });
 
-  it('lo no guardado espera a la próxima pantalla de la misma cuenta y taller', () => {
-    reportDeferredFailure117('No se anuló el pago de $4.', 'u1\u0002taller');
-    const other = vi.fn();
-    subscribeDeferredFailures117('u2\u0002taller', other)();
-    expect(other).not.toHaveBeenCalled();
-    const same = vi.fn();
-    const stop = subscribeDeferredFailures117('u1\u0002taller', same);
-    expect(same).toHaveBeenCalledWith('No se anuló el pago de $4.');
-    reportDeferredFailure117('No se corrigió la fecha del pago de $4.', 'u1\u0002taller');
-    expect(same).toHaveBeenCalledTimes(2);
-    stop();
-    const again = vi.fn();
-    subscribeDeferredFailures117('u1\u0002taller', again)();
-    expect(again).not.toHaveBeenCalled();
+  it('la intención guarda solo ids y datos no personales en una llave por cuenta y taller', () => {
+    const scope = deferredPaymentScope117('u1', 'taller');
+    const other = deferredPaymentScope117('u2', 'taller');
+    const raw = {
+      paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void' as const, reason: 'duplicado', at: '2026-12-18T18:00:00Z',
+      buyer: 'Rosa Ficticia', phone: '5550000000', amountCents: 400,
+    };
+    saveDeferredPaymentIntent117(scope, raw as never);
+    expect(readDeferredPaymentIntents117(scope)).toEqual([
+      { paymentId: 'p1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', at: '2026-12-18T18:00:00Z' },
+    ]);
+    const stored = globalThis.localStorage.getItem(deferredPaymentStorageKey117(scope)) ?? '';
+    expect(stored).toContain('D1-0001');
+    expect(stored).not.toContain('Rosa Ficticia');
+    expect(stored).not.toContain('5550000000');
+    expect(stored).not.toContain('400');
+    expect(globalThis.localStorage.length).toBe(1);
+    expect(readDeferredPaymentIntents117(other)).toEqual([]);
+
+    saveDeferredPaymentIntent117(scope, {
+      paymentId: 'p2', orderId: 'o2', folio: 'D1-0002', kind: 'correct', reason: 'fecha_incorrecta',
+      date: '2026-12-09T10:00', at: '2026-12-18T18:01:00Z',
+    });
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(2);
+    expect(globalThis.localStorage.length).toBe(1);
+    removeDeferredPaymentIntent117(scope, { orderId: 'o1', paymentId: 'p1', kind: 'void' });
+    expect(readDeferredPaymentIntents117(scope)).toEqual([
+      {
+        paymentId: 'p2', orderId: 'o2', folio: 'D1-0002', kind: 'correct', reason: 'fecha_incorrecta',
+        date: '2026-12-09T10:00', at: '2026-12-18T18:01:00Z',
+      },
+    ]);
+    removeDeferredPaymentIntent117(scope, { orderId: 'o2', paymentId: 'p2', kind: 'correct' });
+    expect(globalThis.localStorage.getItem(deferredPaymentStorageKey117(scope))).toBeNull();
   });
 });

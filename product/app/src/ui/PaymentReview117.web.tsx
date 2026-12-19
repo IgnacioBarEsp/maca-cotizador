@@ -11,6 +11,7 @@ import {
 import { formatMoney } from '../catalog/format';
 import { purchaseStyle117 } from './purchaseStyle117';
 import { PaymentIssue117, reviewStyle550 } from './PaymentIssue117.web';
+import { deferredPaymentScope117 } from '../order/deferredPayment117';
 
 type OrderLike = { id?: string; folio?: string; buyer?: string; clientName?: string; fields?: Record<string, unknown> };
 type ItemLike = {
@@ -27,6 +28,7 @@ export interface PaymentReview117Props {
   agenda?: readonly unknown[];
   payments?: readonly Payment[];
   workshop?: string;
+  scope?: string;
   now?: Date | string;
   recorder?: string;
   receiver?: string;
@@ -117,6 +119,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
       .find((value) => value.length > 0 && value !== payment.createdBy);
     return name ?? 'Otra persona';
   };
+  const deferredScope = props.scope ?? (props.authorId ? deferredPaymentScope117(props.authorId, props.workshop) : undefined);
 
   return (
     <div className="buy117 review550" data-workshop-screen="PaymentReview117" data-testid="review-page">
@@ -190,6 +193,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
           folio={selected.order.folio}
           receiver={props.receiver}
           author={authorFor(selected.payment)}
+          scope={deferredScope}
           now={now}
           close={() => setSelected(null)}
           lastError={props.lastError}

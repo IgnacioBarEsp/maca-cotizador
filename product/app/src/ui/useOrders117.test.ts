@@ -1,7 +1,13 @@
 import { act, createElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from '../order/orderTypes117';
 import type { OrderRecord } from '../order/repository';
+import {
+  deferredPaymentScope117,
+  deferredPaymentStorageKey117,
+  readDeferredPaymentIntents117,
+  saveDeferredPaymentIntent117,
+} from '../order/deferredPayment117';
 import { fakeScreen } from './mountedDom';
 
 const mocks = vi.hoisted(() => ({ readAgenda: vi.fn(), applyOrder: vi.fn(), dismissConflict: vi.fn() }));
@@ -367,20 +373,44 @@ describe('useOrders117: pago después de encolar', () => {
   });
 });
 
+function memoryStorage() {
+  const values = new Map<string, string>();
+  return {
+    get length() { return values.size; },
+    key: (index: number) => [...values.keys()][index] ?? null,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, String(value)); },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => { values.clear(); },
+  };
+}
+
 describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () => {
   const paid = { id: 'pay-1', orderId: 'o1', amountCents: 400, method: 'efectivo', effectiveDate: '2026-12-10', createdAt: '2026-12-10T18:00:00Z', createdBy: 'u1', note: null, reverses: null, replaces: null } as const;
   const shown = (): AgendaItem117 => row('o1', { payments: [{ ...paid }], paid: 400, balance: 600 });
   const action: OrderAction117 = { kind: 'reverse', paymentId: 'pay-1', reason: 'duplicado' };
+  const scope = deferredPaymentScope117('u1', undefined);
+  const globals = globalThis as Record<string, unknown>;
+  const previousStorage = globals.localStorage;
+  const storage = () => globals.localStorage as ReturnType<typeof memoryStorage>;
+  const intent = {
+    paymentId: 'pay-1', orderId: 'o1', folio: 'D1-0001', kind: 'void' as const, reason: 'duplicado', at: '2026-12-18T18:00:00Z',
+  };
 
   beforeEach(() => {
     latest = null;
     mocks.readAgenda.mockReset();
     mocks.applyOrder.mockReset();
+    globals.localStorage = memoryStorage();
+  });
+  afterEach(() => {
+    globals.localStorage = previousStorage;
   });
 
-  it('salir de Pedidos: con el hook desmontado la anulación se escribe igual, con el pedido que se mostraba', async () => {
+  it('salir de Pedidos: con el hook desmontado la anulación se escribe igual y borra la intención', async () => {
     mocks.readAgenda.mockImplementation(async () => [shown()]);
     mocks.applyOrder.mockImplementation(async () => shown());
+    saveDeferredPaymentIntent117(scope, intent);
     const live = makeProps();
     await screen.mount(() => createElement(Harness, { props: live }));
     await settle();
@@ -392,11 +422,14 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     expect(ok).toBe(true);
     expect(mocks.applyOrder).toHaveBeenCalledTimes(1);
     expect(mocks.applyOrder).toHaveBeenCalledWith(live, expect.objectContaining({ order: expect.objectContaining({ id: 'o1' }) }), action);
+    expect(readDeferredPaymentIntents117(scope)).toEqual([]);
+    expect(storage().getItem(deferredPaymentStorageKey117(scope))).toBeNull();
   });
 
-  it('vencer el plazo con Pedidos montado y libre pasa por la acción normal y recarga', async () => {
+  it('vencer el plazo con Pedidos montado y libre pasa por la acción normal, recarga y borra la intención', async () => {
     mocks.readAgenda.mockImplementation(async () => [shown()]);
     mocks.applyOrder.mockImplementation(async () => shown());
+    saveDeferredPaymentIntent117(scope, intent);
     await screen.mount(() => createElement(Harness, { props }));
     await settle();
     const reads = mocks.readAgenda.mock.calls.length;
@@ -407,7 +440,8 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     expect(ok).toBe(true);
     expect(mocks.applyOrder).toHaveBeenCalledTimes(1);
     expect(mocks.readAgenda.mock.calls.length).toBeGreaterThan(reads);
-    expect(latest?.lost).toBe('');
+    expect(readDeferredPaymentIntents117(scope)).toEqual([]);
+    expect(latest?.pending).toEqual([]);
   });
 
   it('con el guard ya no vivo no escribe y lo avisa la próxima vez, solo a la misma cuenta', async () => {
@@ -425,23 +459,29 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     let ok: boolean | undefined;
     await act(async () => { ok = await hook.writeDeferred('o1', action, true); });
     expect(ok).toBe(false);
+    expect(readDeferredPaymentIntents117(scope)).toMatchObject([
+      { paymentId: 'pay-1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado' },
+    ]);
 
     // Otra cuenta abre Pedidos: no ve el aviso ajeno.
     const other = makeProps({ port: { deps: { store: {}, engine: {}, author: 'u2' }, current: () => true } } as unknown as Partial<OrdersProps117>);
     await screen.mount(() => createElement(Harness, { props: other }));
     await settle();
-    expect(latest?.lost).toBe('');
+    expect(latest?.pending).toEqual([]);
     await screen.unmount();
 
-    // La misma cuenta vuelve a Pedidos: ve qué no se guardó y lo descarta con «Entendido».
+    // La misma cuenta vuelve a Pedidos: ve la intención guardada y la descarta con «Descartar».
     await screen.mount(() => createElement(Harness, { props }));
     await settle();
-    expect(latest?.lost).toBe('No se anuló el pago de $4. La sesión cambió antes de guardarlo. Revisa el pedido y vuelve a intentarlo.');
-    await act(async () => { latest!.dismissLost(); });
-    expect(latest?.lost).toBe('');
+    expect(latest?.pending).toMatchObject([
+      { paymentId: 'pay-1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', buyer: 'Cliente' },
+    ]);
+    await act(async () => { latest!.discardPending(latest!.pending[0]!); });
+    expect(latest?.pending).toEqual([]);
+    expect(readDeferredPaymentIntents117(scope)).toEqual([]);
   });
 
-  it('un rechazo mientras Pedidos sigue abierto se muestra de inmediato', async () => {
+  it('un rechazo mientras Pedidos sigue abierto guarda la intención para sobrevivir a recargar', async () => {
     mocks.readAgenda.mockImplementation(async () => [shown()]);
     mocks.applyOrder.mockImplementation(async () => { throw new Error('Ya se anuló este pago.'); });
     await screen.mount(() => createElement(Harness, { props }));
@@ -451,7 +491,10 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     await act(async () => { ok = await latest!.writeDeferred('o1', { kind: 'correctDate', paymentId: 'pay-1', date: '2026-12-09' }, true); });
     await settle();
     expect(ok).toBe(false);
-    expect(latest?.lost).toBe('No se corrigió la fecha del pago de $4. Ya se anuló este pago.');
+    expect(latest?.pending).toMatchObject([
+      { paymentId: 'pay-1', orderId: 'o1', folio: 'D1-0001', kind: 'correct', reason: 'fecha_incorrecta', date: '2026-12-09' },
+    ]);
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
     expect(latest?.lastError()).toBe('No se corrigió la fecha del pago de $4. Ya se anuló este pago.');
   });
 });

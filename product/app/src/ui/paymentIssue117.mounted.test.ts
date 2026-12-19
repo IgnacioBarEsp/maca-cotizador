@@ -178,13 +178,19 @@ describe('PaymentIssue117 montado', () => {
     expect(field().getAttribute('aria-describedby')).toBeNull();
   });
 
-  it('Minor: «Recibió» nombra a quien anotó el pago, no a quien revisa ahora', async () => {
+  it('Minor: «Recibió» no se inventa ni repite a quien anotó el pago', async () => {
     const other = { ...payment, createdBy: 'u2' };
     await screen.mount(() => createElement(PaymentIssue117, issueProps({
       payment: other, payments: [other], receiver: undefined, recorder: 'Ana Ficticia', author: 'Otra persona',
     })));
-    expect(screen.container.textContent).toContain('Recibió Otra persona. Lo anotó Otra persona.');
+    expect(screen.container.textContent).toContain('Lo anotó Otra persona.');
+    expect(screen.container.textContent).not.toContain('Recibió');
     expect(screen.container.textContent).not.toContain('Ana Ficticia');
+
+    await screen.mount(() => createElement(PaymentIssue117, issueProps({
+      payment: other, payments: [other], receiver: 'Ana Ficticia', author: 'Otra persona',
+    })));
+    expect(screen.container.textContent).toContain('Recibió Ana Ficticia. Lo anotó Otra persona.');
   });
 
   it('M1: un pago ya anulado por una reversa no vuelve a ofrecerse como marcado', async () => {

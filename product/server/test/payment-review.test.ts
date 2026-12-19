@@ -284,6 +284,23 @@ describe('payment review on the Worker (#550)', () => {
     });
   });
 
+  it('Minor: a replacement createdAt beyond now plus the server clock margin is refused', async () => {
+    const { user, oid, pid } = await capturedPayment(500);
+    const futureId = id();
+    // asOf is 2026-11-29T06:00:00Z and FUTURE_DATE_MARGIN_MS is 6 h: 13:00Z is past the tolerance.
+    expect((await send(user, operation(user, 'payment', futureId, 'append', paymentFields(user, oid, 500, {
+      replaces: pid, effectiveDate: '2026-11-12', createdAt: '2026-11-29T13:00:00Z',
+    })))).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:createdAt:futuro' });
+    expect(await serverRecord('payment', futureId)).toBeNull();
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?').bind(pid).first<{ n: number }>()).toEqual({ n: 0 });
+
+    // Within the margin the real capture instant is accepted.
+    const edgeId = id();
+    expect((await send(user, operation(user, 'payment', edgeId, 'append', paymentFields(user, oid, 500, {
+      replaces: pid, effectiveDate: '2026-11-12', createdAt: '2026-11-29T11:59:00Z',
+    })))).results[0]).toMatchObject({ status: 'applied' });
+  });
+
   it('M1: a batch whose order trace loses a conflict keeps the void with its reason, and it is not pending again', async () => {
     const a = await newClient();
     const b = await newClient();

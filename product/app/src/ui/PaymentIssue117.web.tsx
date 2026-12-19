@@ -311,6 +311,7 @@ export interface PaymentIssue117Props {
   cliente?: string;
   client?: string;
   folio?: string;
+  scope?: string;
   receiver?: string;
   receiverName?: string;
   receivedBy?: string;
@@ -365,8 +366,11 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     ? namedAuthor
     : (props.recorder && props.recorder.trim() && props.recorder.trim() !== 'Tú' && props.recorder.trim() !== payment.createdBy
       ? props.recorder.trim() : 'Otra persona');
-  // «Recibió» names who recorded the payment unless the caller knows who received it; never the person reviewing now.
-  const receiver = props.receiver ?? props.receiverName ?? props.receivedBy ?? author;
+  // «Recibió» only shows when the caller actually knows who received it; it never repeats who recorded the payment.
+  const namedReceiver = [props.receiver, props.receiverName, props.receivedBy]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .find((value) => value.length > 0);
+  const receiver = namedReceiver && namedReceiver !== author ? namedReceiver : null;
   const fromOrder = props.fromOrder === true || props.inOrder === true;
 
   const checks = readPaymentChecks117(order.fields?.paymentChecks117) ?? {};
@@ -512,15 +516,17 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
   // The replacement is recorded now: only the day of the payment changes (effectiveDate), never its capture instant.
   const corrected = (date: string): Payment => ({ ...payment, effectiveDate: normalizeCorrectedDate(date) });
 
-  const commitDeferred = async (kind: 'void' | 'correct', date: string, leaving: boolean) => {
+  const commitDeferred = async (kind: 'void' | 'correct', date: string, leaving: boolean): Promise<boolean> => {
     if (leaving) {
       try {
-        if (kind === 'void') await props.onVoid?.(payment, { ...payment }, true);
-        else await props.onCorrect?.(payment, date, corrected(date), true);
+        const outcome = kind === 'void'
+          ? await props.onVoid?.(payment, { ...payment }, true)
+          : await props.onCorrect?.(payment, date, corrected(date), true);
+        return outcome !== false;
       } catch {
         // Leaving the screen: the caller reports what was not saved to the next Pedidos screen.
+        return false;
       }
-      return;
     }
     setBusy(true);
     setError('');
@@ -533,10 +539,12 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
       setConfirm(null);
       focusSummary.current = true;
       closeNow();
+      return true;
     } catch (cause) {
       setResult(null);
       setConfirm(null);
       setError(cause instanceof Error && cause.message ? cause.message : props.lastError?.() || 'No se pudo completar la revisión.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -547,7 +555,17 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     setError('');
     setConfirm(null);
     setResult({ kind: 'void', text: PAYMENT_VOID_NOTICE });
-    undo.schedule((leaving) => commitDeferred('void', '', leaving));
+    undo.schedule((leaving) => commitDeferred('void', '', leaving), {
+      scope: props.scope ?? '',
+      intent: {
+        paymentId: payment.id,
+        orderId: orderId ?? '',
+        folio,
+        kind: 'void',
+        ...(key ? { reason: key } : {}),
+        at: now.toISOString(),
+      },
+    });
   };
 
   const doCorrect = () => {
@@ -564,7 +582,18 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
     const chosen = fixAt;
     setConfirm(null);
     setResult({ kind: 'correct', text: PAYMENT_CORRECT_NOTICE });
-    undo.schedule((leaving) => commitDeferred('correct', chosen, leaving));
+    undo.schedule((leaving) => commitDeferred('correct', chosen, leaving), {
+      scope: props.scope ?? '',
+      intent: {
+        paymentId: payment.id,
+        orderId: orderId ?? '',
+        folio,
+        kind: 'correct',
+        reason: 'fecha_incorrecta',
+        date: chosen,
+        at: now.toISOString(),
+      },
+    });
   };
 
   const undoResult = () => {
@@ -610,7 +639,7 @@ export function PaymentIssue117(props: PaymentIssue117Props) {
         <p className="issueMeta">
           {paymentMethodText117(payment.method)} · {formatShopDate(payment.effectiveDate, now)}
           <br />
-          Recibió {receiver}. Lo anotó {author}.
+          {receiver ? `Recibió ${receiver}. ` : ''}Lo anotó {author}.
         </p>
 
         {result ? (

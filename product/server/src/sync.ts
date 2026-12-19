@@ -619,9 +619,15 @@ async function planOperation(
         if (!original || original.deleted_at) return invalid(op, 'unknown_payment', null);
         const originalFields = parseFields(original);
         // #550: a replacement is recorded now; the corrected day travels in effectiveDate. Its createdAt may not claim it
-        // was captured before the payment it replaces (beyond the same clock margin), so it cannot backdate the audit.
+        // was captured before the payment it replaces (beyond the same clock margin), nor in the future beyond the
+        // server's clock tolerance, so it cannot backdate or postdate the audit.
+        const nowAt = Date.parse(nowIso);
+        const replacementAt = Date.parse(String(op.fields.createdAt));
+        if (Number.isFinite(nowAt) && Number.isFinite(replacementAt) && replacementAt > nowAt + FUTURE_DATE_MARGIN_MS) {
+          return invalid(op, 'bad_fields:createdAt:futuro', null);
+        }
         const originalAt = Date.parse(String(originalFields.createdAt));
-        if (Number.isFinite(originalAt) && Date.parse(String(op.fields.createdAt)) < originalAt - FUTURE_DATE_MARGIN_MS) {
+        if (Number.isFinite(originalAt) && Number.isFinite(replacementAt) && replacementAt < originalAt - FUTURE_DATE_MARGIN_MS) {
           return invalid(op, 'bad_fields:createdAt:pasado', null);
         }
         if (

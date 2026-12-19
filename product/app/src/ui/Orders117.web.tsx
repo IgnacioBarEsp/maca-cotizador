@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { Agenda117 } from './Agenda117.web';
 import { OrderDetail117 } from './OrderDetail117.web';
 import { PaymentReview117 } from './PaymentReview117.web';
+import { PendingPayment117 } from './PendingPayment117.web';
 import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
 import type { OrdersProps117 } from '../order/orderTypes117';
+import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { useOrders117 } from './useOrders117';
 
 export function Orders117(props: OrdersProps117) {
   const h = useOrders117(props);
   const [review, setReview] = useState(false);
+  const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const initialLoading = h.busy && h.rows.length === 0 && h.error === '';
   const hideAgenda = h.selected !== null || initialLoading || (h.error !== '' && h.rows.length === 0);
   const showReview = review && h.selected !== null && (props.canWrite ? props.canWrite('pedidos') : true);
@@ -39,14 +42,17 @@ export function Orders117(props: OrdersProps117) {
           </div>
         ) : null}
 
-        {h.lost !== '' ? (
-          <div className="panel" data-testid="orders-lost">
-            <div className="msg warn" role="alert">{h.lost}</div>
-            <div className="row">
-              <button type="button" className="btn light" data-testid="orders-lost-dismiss" onClick={h.dismissLost}>
-                Entendido
-              </button>
-            </div>
+        {h.pending.length > 0 ? (
+          <div className="stack" data-testid="orders-pending-list">
+            {h.pending.map((notice) => (
+              <PendingPayment117
+                key={`${notice.orderId}:${notice.paymentId}:${notice.kind}`}
+                notice={notice}
+                disabled={h.busy}
+                onApply={h.applyPending}
+                onDiscard={h.discardPending}
+              />
+            ))}
           </div>
         ) : null}
 
@@ -67,6 +73,7 @@ export function Orders117(props: OrdersProps117) {
           <PaymentReview117
             items={h.rows}
             workshop={props.ctx.data.workshop}
+            scope={deferredScope}
             now={new Date(props.port.deps.now())}
             recorder={props.recorder}
             author={props.recorder}

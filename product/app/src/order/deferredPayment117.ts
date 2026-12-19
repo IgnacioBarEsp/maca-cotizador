@@ -4,8 +4,13 @@
  * happen: it runs when the timer ends, when its screen leaves (flush), when the page is hidden (visibilitychange) or
  * about to go away (pagehide). Only «Deshacer» drops it. Whether it may still be written is decided by the work itself
  * at that moment (the write guard of #574); a refusal nobody can show any more is kept for the next time Pedidos opens.
+ *
+ * The pending intention is saved synchronously in localStorage, one key per account and workshop, with ids and
+ * non-personal fields only (payment id, order id, folio, kind, reason, corrected date, moment). The buyer is always
+ * read from the order when Pedidos opens, never from storage.
  */
 export const PAYMENT_UNDO_MS = 8000;
+export const DEFERRED_PAYMENT_STORAGE_PREFIX = 'maca-deferred-payment-v1:';
 
 /** Why a deferred write runs: its 8 s ended, its screen flushed it, or the page was hidden or left. */
 export type DeferredRun117 = 'timer' | 'flush' | 'page';
@@ -16,6 +21,19 @@ export interface DeferredPayment117 {
   /** Runs the write now (the screen is leaving). */
   flush(): void;
   readonly done: boolean;
+}
+
+export type DeferredPaymentKind117 = 'void' | 'correct';
+
+/** Only ids and non-personal data of a deferred payment write; never buyer, phone or amount. */
+export interface DeferredPaymentIntent117 {
+  paymentId: string;
+  orderId: string;
+  folio: string;
+  kind: DeferredPaymentKind117;
+  reason?: string;
+  date?: string;
+  at: string;
 }
 
 type Entry = { work: (why: DeferredRun117) => Promise<void>; timer: ReturnType<typeof setTimeout> | null; done: boolean };
@@ -87,33 +105,97 @@ export function waitingPayments117(): number {
   return entries.size;
 }
 
-const failures: Array<{ scope: string; message: string }> = [];
-const listeners = new Map<(message: string) => void, string>();
-
-/**
- * A deferred write that was not saved: shown by an open Pedidos screen of the same account and workshop (`scope`), or
- * kept until the next one opens. Another account never sees it.
- */
-export function reportDeferredFailure117(message: string, scope: string): void {
-  const open = [...listeners].filter(([, owner]) => owner === scope);
-  if (open.length > 0) {
-    for (const [listener] of open) listener(message);
-    return;
-  }
-  failures.push({ scope, message });
+/** Account and workshop scope used both for the notice and for the localStorage key. */
+export function deferredPaymentScope117(author: unknown, workshop: unknown): string {
+  return `${typeof author === 'string' ? author : ''}\u0002${typeof workshop === 'string' ? workshop : ''}`;
 }
 
-/** The Pedidos screen listens while it is open and first receives what failed for its scope while it was closed. */
-export function subscribeDeferredFailures117(scope: string, listener: (message: string) => void): () => void {
-  listeners.set(listener, scope);
-  for (let index = 0; index < failures.length;) {
-    const entry = failures[index]!;
-    if (entry.scope === scope) {
-      failures.splice(index, 1);
-      listener(entry.message);
-    } else {
-      index += 1;
-    }
+export function deferredPaymentStorageKey117(scope: string): string {
+  return `${DEFERRED_PAYMENT_STORAGE_PREFIX}${scope}`;
+}
+
+function storage117(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null {
+  try {
+    const candidate = (globalThis as { localStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> }).localStorage;
+    return candidate && typeof candidate.getItem === 'function' && typeof candidate.setItem === 'function' && typeof candidate.removeItem === 'function'
+      ? candidate
+      : null;
+  } catch {
+    return null;
   }
-  return () => { listeners.delete(listener); };
+}
+
+function cleanIntent117(value: unknown): DeferredPaymentIntent117 | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (
+    typeof raw.paymentId !== 'string' || raw.paymentId === ''
+    || typeof raw.orderId !== 'string' || raw.orderId === ''
+    || typeof raw.folio !== 'string'
+    || (raw.kind !== 'void' && raw.kind !== 'correct')
+    || typeof raw.at !== 'string' || raw.at === ''
+  ) return null;
+  // Copy only the allowed fields: extra data (even if someone tampered with storage) never survives a save.
+  const intent: DeferredPaymentIntent117 = {
+    paymentId: raw.paymentId,
+    orderId: raw.orderId,
+    folio: raw.folio,
+    kind: raw.kind,
+    at: raw.at,
+  };
+  if (typeof raw.reason === 'string' && raw.reason !== '') intent.reason = raw.reason;
+  if (typeof raw.date === 'string' && raw.date !== '') intent.date = raw.date;
+  return intent;
+}
+
+export function readDeferredPaymentIntents117(scope: string): DeferredPaymentIntent117[] {
+  const store = storage117();
+  if (!store) return [];
+  try {
+    const raw = store.getItem(deferredPaymentStorageKey117(scope));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(cleanIntent117).filter((entry): entry is DeferredPaymentIntent117 => entry !== null);
+  } catch {
+    return [];
+  }
+}
+
+function writeDeferredIntents117(scope: string, intents: readonly DeferredPaymentIntent117[]): void {
+  const store = storage117();
+  if (!store) return;
+  try {
+    const key = deferredPaymentStorageKey117(scope);
+    if (intents.length === 0) store.removeItem(key);
+    else store.setItem(key, JSON.stringify(intents.map(cleanIntent117).filter((entry): entry is DeferredPaymentIntent117 => entry !== null)));
+  } catch {
+    // Sin localStorage la escritura diferida sigue viviendo en memoria durante la sesión.
+  }
+}
+
+const sameIntentTarget117 = (
+  a: Pick<DeferredPaymentIntent117, 'orderId' | 'paymentId' | 'kind'>,
+  b: Pick<DeferredPaymentIntent117, 'orderId' | 'paymentId' | 'kind'>,
+): boolean => a.orderId === b.orderId && a.paymentId === b.paymentId && a.kind === b.kind;
+
+/** Saves the intention synchronously before its 8 s wait starts. */
+export function saveDeferredPaymentIntent117(scope: string, intent: DeferredPaymentIntent117): void {
+  const clean = cleanIntent117(intent);
+  if (!clean) return;
+  const intents = readDeferredPaymentIntents117(scope);
+  const index = intents.findIndex((entry) => sameIntentTarget117(entry, clean));
+  if (index >= 0) intents[index] = clean;
+  else intents.push(clean);
+  writeDeferredIntents117(scope, intents);
+}
+
+/** Removes the matching intention (on success, on «Deshacer» or on «Descartar»). */
+export function removeDeferredPaymentIntent117(
+  scope: string,
+  target: Pick<DeferredPaymentIntent117, 'orderId' | 'paymentId' | 'kind'>,
+): void {
+  const intents = readDeferredPaymentIntents117(scope);
+  const next = intents.filter((entry) => !sameIntentTarget117(entry, target));
+  if (next.length !== intents.length) writeDeferredIntents117(scope, next);
 }
