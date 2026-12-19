@@ -91,11 +91,11 @@ export function savePayment(deps: CatalogDeps, orderId: string, input: PaymentIn
   return append(deps, orderId, input, id, null, reviewedBalance, beforeCommit);
 }
 
-export function reversePayment(deps: CatalogDeps, payment: Payment, beforeCommit?: () => Promise<void>) {
+export function reversePayment(deps: CatalogDeps, payment: Payment, beforeCommit?: () => Promise<void>, id = deps.newId()) {
   if (payment.amountCents <= 0 || payment.reverses) throw new Error('Elige el pago original.');
   return append(deps, payment.orderId, {
     amountCents: -payment.amountCents, method: payment.method, effectiveDate: localDate(new Date(deps.now())),
-  }, deps.newId(), payment.id, undefined, beforeCommit);
+  }, id, payment.id, undefined, beforeCommit);
 }
 
 /**

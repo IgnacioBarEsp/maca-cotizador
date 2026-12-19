@@ -1,0 +1,368 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 574,
+  "change": "fix-web-write-race-v117",
+  "surfaces": [
+    "ui",
+    "data-migration-sync",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Índice de residencia, spec product-experience y evidencia E-574.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Enlaces de evidencia, PR y recorridos verificados.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · E-574 a un salto del README de residencia.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Textos neutros en evidencia y especificación.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sin secretos ni datos reales en el diff; solo pruebas sintéticas.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Gate local de archivo del constructor.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · project-os sync sin deriva tras el archivo.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Matriz de capacidades sin cambios.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Doctor del constructor en el gate local.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Segunda corrida del sync sin cambios.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · project-os opsx-check en el gate local.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sin cambio de protocolo ni de Worker; pruebas de shared en verde.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Rechazo antes de encolar por sesión, permiso, fase y PIN; relectura fallida tras cobrar sin cobro doble.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Misma versión de protocolo; la app vieja y la nueva escriben el mismo registro.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Avisos visibles de permiso y de recarga en el recorrido web.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Cableado con ctx nuevo a mitad de cada guardado y recorrido web 574-web-3 en Edge y WebKit.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Avisos en región viva, botones ocultos sin huecos de foco y texto al 200 % en WebKit.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Capturas del recorrido 574-web-3 contra v1.17.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Edge 1366 × 850, WebKit 390 × 844 y texto al 200 %.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Permiso por familia: pedidos, catálogo, lectura y retirada del permiso a mitad.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sesión cerrada o cambiada, fase bloqueada o frase y PIN puesto rechazan antes de encolar.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sin migración: el registro y el protocolo no cambian.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sin migración: revertir la PR no deja datos huérfanos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Nada se reporta fallido después de encolarlo; la cola conserva cada escritura.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-19-fix-web-write-race-v117/tasks.md · Sync a mitad de guardado y WebKit bajo carga en 3 corridas seguidas.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Revisión de la PR #582 y re-revisión en contexto limpio por otra silla: 0 Blocker, 0 Major; Minors corregidos o anotados.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "#574 con DoR en PASS.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "App web: guardados del taller, Apartar y carga de Fechas.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "El guard vive en la app; cada familia declara su permiso.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Botones ocultos sin pedidos y aviso exacto, anotados en la evidencia.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Fila «recargando» tras relectura fallida; Minors anotados en E-574.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Cobro con relectura fallida: fila optimista, acciones desactivadas y recuperación con Actualizar.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Pantallas sin cambios frente al HTML v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Avisos anunciados y foco sin caer en botones ocultos.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Sync a mitad, relectura fallida, permiso retirado y carga de Fechas cruzando un refresh.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Escrituras con permiso viejo, sesión cambiada, PIN puesto y cobro doble.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Permiso por familia antes de encolar; las lecturas no piden escritura.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Revertir la PR; sin cambios de datos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Sin cambio de protocolo ni de API.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Recorrido web completo en el paquete de laboratorio 574-web-3.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Compatible: misma versión de protocolo.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Delegación de Ignacio (D-051). Solo datos sintéticos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Sin migración ni borrado; el respaldo de producción no cambia.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+      "justification": "Sin datos nuevos ni retención nueva.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio de los guardados web y sus pruebas. Las escrituras ya encoladas en el store local se conservan y sincronizan igual; no hay migración ni dato nuevo que deshacer.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+    "justification": "Revertir la PR; el cambio es solo de la app y no toca protocolo, Worker ni base de datos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-574-guardados-estables-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

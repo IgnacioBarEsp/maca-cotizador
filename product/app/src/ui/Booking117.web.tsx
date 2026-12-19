@@ -164,6 +164,7 @@ function CheckField({
 
 export function Booking117(props: ReviewProps117 & { back: () => void }) {
   const h = useBooking117(props);
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const [confirmReverse, setConfirmReverse] = useState(false);
   const {
     a,
@@ -242,7 +243,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
             </p>
           ) : null}
 
-          {saved.payment !== null ? (
+          {canOrders && saved.payment !== null ? (
             confirmReverse ? (
               <div className="panel stack">
                 <p className="msg warn" role="alert">
@@ -691,19 +692,21 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
         </div>
 
         <div className="sticky actions">
-          <button
-            type="button"
-            className="btn"
-            data-testid="book-confirm"
-            onClick={() => save()}
-            disabled={busy}
-            aria-busy={busy}
-          >
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span style={{ marginInlineStart: 6 }}>Confirmar pedido · {money117(calc.total)}</span>
-          </button>
+          {canOrders ? (
+            <button
+              type="button"
+              className="btn"
+              data-testid="book-confirm"
+              onClick={() => save()}
+              disabled={busy}
+              aria-busy={busy}
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span style={{ marginInlineStart: 6 }}>Confirmar pedido · {money117(calc.total)}</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </BookingPage>
