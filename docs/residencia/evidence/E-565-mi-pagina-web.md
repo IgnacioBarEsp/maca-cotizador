@@ -4,7 +4,21 @@
 
 ## Elección previa
 
+| Revisión visual | Decisión |
+|---|---|
+| Elegido por Ignacio | P-119. Mi página web v1.17: réplica del HTML v1.17, el único diseño aprobado. |
+| Huecos | En la vista previa local, una sección vacía dice «Pronto tendremos ramos para mostrar.», «Pronto compartiremos más reseñas.» o «Aún no hay publicaciones aquí.». En la landing, la sección sin nada publicado conserva lo del paquete, y sin Mi página siguen sus JSON fijos. Un ramo publicado sin foto lleva el sello de MACA. |
+| Alcance | Inicio con «Vista previa» y «Precios «Desde»», cinco secciones con mostrar u ocultar y sus editores, y la lectura pública en la landing. «Probar publicación» y «Restablecer» no se replican. |
+| Símbolo | Cada fila lleva su miniatura y «Visible» u «Oculto». En la landing, cada entrada de redes lleva «Abrir en Instagram» o «Abrir en Facebook». |
+| Familia | La app conserva la familia de Más y de Compras: filas con miniatura, «Volver», «Guardar cambios» y avisos arriba. La landing conserva sus propias tarjetas, vistas y navegación. |
+| v1.17 · catálogo | Igual: foto, nombre, estilo y filtros Todos, Redondo y Abierto. Cambia: el precio dice «Desde $650», sin «MXN» ni «Envío aparte». |
+| v1.17 · reseñas | Igual: «Clientes felices» y una tarjeta por imagen con su texto alternativo. Cambia: el subtítulo es el de la landing, y se conserva su navegación (Redes y Volver a los ramos), que la vista previa de v1.17 no tiene. |
+| v1.17 · redes | Igual: título, texto y enlace a la publicación. Cambia: el botón dice «Abrir en …» y no «Ver en …», como fija `design.md`. La fecha sale como «2026-12-10 · Instagram · Publicación»; v1.17 y las tarjetas del paquete la escriben «Instagram · 10 dic 2026». Los filtros son Todo, Fotos y Videos, y el blog va aparte en «Blog de MACA»; v1.17 usa Todo, Blog del taller y Redes en una sola lista. Queda la nota de cookies de Meta, aunque estas tarjetas no cargan nada de Meta. |
+| v1.17 · editor de la app | Igual: campos, «Guardar cambios» y «Vista previa». Cambia: el error del enlace sale arriba de la pantalla con «Recargar»; en v1.17 sale junto a «Guardar cambios» y recibe el foco. |
+
 P-119. Mi página web v1.17: réplica del HTML v1.17 (v1.17 único diseño). La pantalla sigue `design.md` y las funciones puras de `page117.ts` y `page-prices117.ts`; no se copiaron archivos privados al repositorio. El registro de flujos es F-26 (P-119) y las retiradas de reseña y publicación quedan en `guarded` con «Deshacer»; «Quitar foto» solo cambia el borrador hasta «Guardar cambios».
+
+F-26. Los datos de las pruebas son ficticios. No se usan valores reales.
 
 ## Resultado
 
@@ -21,14 +35,32 @@ P-119. Mi página web v1.17: réplica del HTML v1.17 (v1.17 único diseño). La 
 - `npx vitest run src/ui/More117.test.ts`: PASS (2 pruebas). Cubren abrir Mi página desde Más y el aviso de permiso de catálogo.
 - `npx vitest run` completo en `product/app`: PASS (194 archivos, 2455 pruebas).
 
-## Pendiente
+## QA visual (tarea 4.2)
 
-- Hot-patches 1 a 3 de `hot-patch.md` (`dictionary.ts`, `sync.ts`, `retention.ts`) y configuración de despliegue del parche 4: no se tocaron en este encargo. Mientras falte el parche 1, el servidor rechaza `page117` y `pagePosts117` como campos desconocidos; la app ya los valida con las funciones compartidas.
-- Tareas 3.2, 4.1, 4.2 y 5.1: función de Pages y lectura en la landing, prueba entre sesiones, QA visual en WebKit/Edge y revisión adversarial independiente.
+Desde D-063 el entorno de QA es la producción del taller, así que nada se publicó. La verificación se hizo en el laboratorio local con el paquete web 565-web-1, exportado de `6d9a9094`.
 
-## Revisión independiente (tarea 5.1), vuelta 2
+e2e: `product/app/scripts/test-workshop-quote-117.mjs` con el paso nuevo `MACA_PAGE_TEST=1`. El paso va a Más › Mi página y edita la descripción pública de un ramo. Después agrega una entrada de blog y una de redes. Un enlace `l.php` muestra «Pega el enlace de la publicación de Instagram o Facebook que empieza con https://.» y deja el borrador abierto. El enlace ficticio `https://instagram.com/p/Ensayo565/?igsh=ficticio` se guarda. Tras recargar, la prueba reabre Mi página y encuentra la descripción, las dos entradas y el enlace en su forma canónica `https://www.instagram.com/p/Ensayo565/`. Cada estado tiene su captura, y al 200 % las de Mi página también pasan la comprobación de desborde y de controles de 48 px.
 
-La revisión confirmó que no hay fuga de datos ni XSS. Dejó 1 Blocker, 5 Major y 14 Minor; se corrigieron el Blocker, los 5 Major y 7 Minor.
+| Navegador | Resultado |
+|---|---|
+| Edge 1366 × 850 | PASS |
+| WebKit 390 × 844 | PASS en la segunda corrida. La primera falló fuera de Mi página: en la revisión de la cotización, `review-confirm` seguía habilitado justo después de poner una fecha vencida. Esa misma línea pasó en la corrida anterior y en la repetición. |
+| WebKit con texto al 200 % | PASS |
+
+- WARN clasificado: en WebKit, `page.clock` de Preferencias inyecta su script en cada marco. La vista previa local (`iframe` con `sandbox` sin `allow-scripts`) lo bloquea, y WebKit lo anota como error de consola. Con solo Mi página no aparece; con Preferencias y Mi página se repite. Por eso el paso va antes de Preferencias. La vista previa de la app no lleva scripts.
+- Landing: un servidor local sirvió `landing/` con un `pagina.json` ficticio de 3 ramos (uno sin foto), 3 reseñas y 2 entradas de redes y 1 de blog, en WebKit 390 × 844. El catálogo se pintó una sola vez: 3 tarjetas en un lote, `aria-busy` de true a false y una sola petición de `pagina.json`. Reseñas mostró las 3 tarjetas publicadas, sin las del paquete, con la navegación Redes y Volver a los ramos. Redes mostró «Abrir en Instagram» hacia `https://www.instagram.com/p/Ensayo565/` y «Abrir en Facebook» hacia `https://www.facebook.com/watch/?v=1234567890`, sin `iframe`. La entrada del blog apareció en «Blog de MACA». El control, sin `pagina.json` (404), pintó los 22 ramos del paquete y conservó la misma navegación.
+- WARN clasificado: hubo dos 404 de `assets/ramos-norm/600/*.webp`. La variante de 600 px falta en los recursos locales ignorados de este equipo, y no depende de Mi página.
+- Comparación: la vista previa de Mi página del HTML v1.17 se abrió en WebKit 390 × 844 en sus secciones de ramos, reseñas y redes. Las diferencias están en la tabla del inicio, y nada del HTML se copió al repositorio.
+- Referencias locales en `contraste-1214-20261217` de la máquina de ensayo; las capturas no están en el repositorio. Capturas: `565-shots-edge-1`, `565-shots-webkit-1` y `565-shots-zoom-1` (`workshop-quote-117-*-page-*.png`), `565-landing-webkit-1` (`landing-565-*` y el control `landing-paquete-*`) y `565-v117-webkit-1`. Registros: `565-e2e-edge-1.log`, `565-e2e-webkit-1.log` y `565-e2e-zoom-1.log`.
+- `npx tsc --noEmit` en `product/app`: PASS. `npx vitest run src/flows`: PASS (11).
+
+## Revisión adversarial (tarea 5.1)
+
+Dos vueltas de código y diseño en otra silla. v1: 1 Blocker, 5 Major y 14 Minor. v2: 0 Blocker, 0 Major y 11 Minor, cerrada con 6 corregidos y 6 aceptados.
+
+### v1
+
+La revisión confirmó que no hay fuga de datos ni XSS. Dejó 1 Blocker, 5 Major y 14 Minor; se corrigieron el Blocker, los 5 Major y 7 Minor. Los otros 7 volvieron en la v2 como m3, m5, m8, m9, m10, m12 y m13.
 
 - **B1:** `app.js` vuelve a pintar el catálogo del paquete con `loadCatalog`, que llena `catalogById`, sin esperar a Mi página; la respuesta se aplica encima al llegar. Los ramos del hero (`[data-open-ramo]`) abren su ficha. Prueba: `landing-pagina-datos.test.ts` y humo local con datos ficticios (ficha de Evy con su precio publicado).
 - **M1:** con el secreto compartido (`PAGINA_API_SECRETO` en Pages y `PUBLIC_PAGE_PROXY_SECRET` en el Worker) la función reenvía la IP de la visitante y el Worker la acepta solo en las dos rutas públicas; sin secreto todo sigue igual. Las fotos de `/datos/img` vuelven a la del paquete si no cargan. Pruebas: `public-page.test.ts` y `landing-datos-function.test.ts`.
@@ -38,14 +70,7 @@ La revisión confirmó que no hay fuga de datos ni XSS. Dejó 1 Blocker, 5 Major
 - **M5:** «Vista previa», «Girar el ramo» y «Probar 3D» abren `EXPO_PUBLIC_LANDING_URL` (por defecto `https://maca-floreria.pages.dev/`). Prueba en `connectedQuote117.test.ts`.
 - **Minor corregidos:** una sola lectura del JSON por visita; tope de la lectura aunque falte `AbortController` y `AbortController` en la función de Pages (2.5 s); 404 a una ruta ajena, 405 con `Allow` a otro método y HEAD; enlaces de redes revisados otra vez al pintar (https y hosts permitidos); el límite público antes de `guardIsolatedWorkshop`; F-21 corregido a F-26 (F-22 es Reglas y precios, #549); la tarjeta sin foto usa el sello de MACA.
 
-### Pendiente de la vuelta 2
-
-- Los otros 7 Minor de la revisión: este encargo no trajo su lista; quedan para la siguiente vuelta, con su motivo en la revisión.
-- Crear el secreto compartido (gate en «Te espera a ti» de `design.md`). Sin él, las visitas por Pages siguen en una sola cubeta de 60 por minuto.
-- Con Mi página lenta, catálogo y vitrina 3D esperan lo que quede del tope de 3 s (N1 de la re-revisión v2).
-- El sello de MACA como respaldo de una tarjeta sin foto es un ajuste visible: su captura antes y después va en la QA de la tarea 4.2.
-
-## Re-revisión v2
+### v2
 
 Otra silla dio 0 Blocker, 0 Major y 11 Minor. Se corrigieron 6 y se aceptaron 6 (N2 corrige solo un comentario).
 
@@ -55,7 +80,7 @@ Otra silla dio 0 Blocker, 0 Major y 11 Minor. Se corrigieron 6 y se aceptaron 6 
 - **N4:** `deploy-qa.yml` fija `EXPO_PUBLIC_LANDING_URL=https://maca-floreria.pages.dev/` junto a las otras `EXPO_PUBLIC_*`. La landing no abre un ramo por dirección (ni hash ni query), así que «Girar el ramo» y «Probar 3D» abren la raíz. Prueba en `produccion-flujos.test.mjs`.
 - **N3:** antes de migrar, la publicación lee los nombres de secretos del Worker y, si falta `PUBLIC_PAGE_PROXY_SECRET`, deja `::warning::` y una línea en el resumen sin fallar. Si no puede leer la lista, también avisa. Nunca imprime valores. `PAGINA_API_SECRETO` de Pages no tiene flujo de publicación que lo lea, y el aviso lo nombra. Prueba con un `wrangler` falso en `produccion-flujos.test.mjs`.
 - **HEAD:** `[[ruta]].js` responde HEAD con el estado y las cabeceras de GET, sin cuerpo, y cancela el cuerpo del Worker sin leerlo. El Worker solo contesta GET. Prueba en `landing-datos-function.test.ts`.
-- **Revisión visual (08):** son ajustes, sin cambio de flujo: la navegación restaurada en Reseñas y una espera del esqueleto de hasta 3 s. Los textos del enlace de redes en la app no cambian. Las capturas de antes y después van en la QA de la tarea 4.2.
+- **Revisión visual (08):** son ajustes, sin cambio de flujo: la navegación restaurada en Reseñas y una espera del esqueleto de hasta 3 s. Los textos del enlace de redes en la app no cambian. Las capturas de antes (control sin `pagina.json`) y después están en la QA de la tarea 4.2.
 
 - **Pruebas:** `npx tsc --noEmit` en app, shared y server: PASS. `npx vitest run`: shared PASS (51 archivos, 780 pruebas, con las de la landing), server PASS (37 archivos, 388 pruebas) y app PASS (215 archivos, 2666 pruebas). `npx vitest run src/flows`: PASS (11). `node --test` de `product/server/scripts`: 175 PASS, 1 SKIP y 4 FAIL de `produccion-codex.test.mjs`. Esos 4 FAIL son del entorno: el equipo no tiene `keytool`, y ni la prueba ni los flujos de APK que lee cambiaron. El aviso de workerd «code had hung» es el WARN ya clasificado en E-054.
 
@@ -68,6 +93,11 @@ Otra silla dio 0 Blocker, 0 Major y 11 Minor. Se corrigieron 6 y se aceptaron 6 
 - **m13:** la prueba del cableado de `app.js` es por regex. La cubre la e2e de la landing.
 - **N2:** se corrigió el comentario de `PUBLIC_PAGE_KV_TTL` (y la misma frase de `design.md`): una escritura por revisión vista, como máximo una cada 300 s por revisión.
 
+## Abierto después del archivo
+
+- Crear el secreto compartido (gate en «Te espera a ti» de `design.md`). Sin él, las visitas por Pages comparten una sola cubeta de 60 por minuto.
+- Las diferencias con v1.17 de la tabla del inicio quedan anotadas para que Ignacio decida si se alinean: la fecha de las entradas de redes, el precio sin «MXN» ni «Envío aparte», los filtros y el blog aparte en Redes, la nota de cookies con tarjetas que no cargan nada de Meta y el error del enlace arriba con «Recargar». Cada una es un ajuste visible y pasa por `08-protocolo-de-diseno.md`.
+
 ## Recuperación
 
-Si algo de Mi página no debe verse, ocultar el ramo, reseña o publicación en la app y volver a guardar; lo oculto se conserva y sale de la respuesta pública. Si el guardado falla, recargar y aplicar de nuevo la operación. Ver [límites](../descartadas.md).
+Si algo de Mi página no debe verse, ocultar el ramo, reseña o publicación en la app y volver a guardar; lo oculto se conserva y sale de la respuesta pública. Si el guardado falla, recargar y aplicar de nuevo la operación. Reversión: quitar `PUBLIC_PAGE_WORKSHOP` del Worker o `PAGINA_API` de Pages; la landing vuelve a sus JSON fijos y lo guardado en Mi página queda sin efecto (`design.md`). Ver [límites](../descartadas.md).
