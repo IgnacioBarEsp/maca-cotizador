@@ -55,7 +55,11 @@ export function projectOrder(record: LocalRecord, payments: readonly Payment[]):
   const total = int(record.fields.totalCents);
   const own = payments.filter((p) => p.orderId === record.id);
   const reversed = new Set<string>();
-  for (const p of own) if (p.reverses) reversed.add(p.reverses);
+  const replaced = new Set<string>();
+  for (const p of own) {
+    if (p.reverses) reversed.add(p.reverses);
+    if (p.replaces) replaced.add(p.replaces);
+  }
   let payment: Payment | null = null;
   if (booking.paidAt !== null) {
     const expectedDate = localDate(new Date(booking.paidAt));
@@ -67,7 +71,7 @@ export function projectOrder(record: LocalRecord, payments: readonly Payment[]):
       p.effectiveDate === expectedDate,
     );
     const [candidate] = candidates;
-    if (candidates.length === 1 && candidate !== undefined && !reversed.has(candidate.id)) {
+    if (candidates.length === 1 && candidate !== undefined && !reversed.has(candidate.id) && !replaced.has(candidate.id)) {
       payment = candidate;
     }
   }

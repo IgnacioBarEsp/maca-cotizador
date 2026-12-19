@@ -43,8 +43,9 @@ export function OrderPayments({ api, order, payments, historyFirst = false, savi
   const { c, t } = useSystem();
   const { balance } = paymentSummary(order.totalCents, payments);
   const reversed = new Set(payments.map((payment) => payment.reverses));
+  const replaced = new Set(payments.map((payment) => payment.replaces).filter((id): id is string => typeof id === 'string'));
   const suggestMethod = () => payments.reduce<Payment | undefined>((latest, item) =>
-    !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? null;
+    !item.reverses && !reversed.has(item.id) && !replaced.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? null;
   const [adding, setAdding] = useSheetState('payment.adding', !historyFirst);
   const [draft, setDraft] = useSheetState<{ amount: string; balance: bigint } | null>('payment.draft', null);
   // Se propone lo último con lo que pagó; si es su primer pago, ella elige: nunca se supone efectivo.
@@ -165,7 +166,9 @@ export function OrderPayments({ api, order, payments, historyFirst = false, savi
             </View>
           ) : payment.amountCents <= 0 ? null : reversed.has(payment.id)
             ? <Text style={[t.meta, { color: c.meta }]}>Ya se anuló este pago.</Text>
-            : <View style={formStyles.start}><SystemButton level="terciario" inline destructive label="Anular pago" disabled={locked} onPress={() => setReversing(payment.id)} /></View>}
+            : replaced.has(payment.id)
+              ? <Text style={[t.meta, { color: c.meta }]}>Corregido</Text>
+              : <View style={formStyles.start}><SystemButton level="terciario" inline destructive label="Anular pago" disabled={locked} onPress={() => setReversing(payment.id)} /></View>}
         </View>
       )) : null}
       {historyFirst && payments.length === 0 ? <Text style={[t.body, { color: c.meta }]}>Todavía no hay pagos anotados.</Text> : null}

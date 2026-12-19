@@ -96,7 +96,7 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
     const orders = await live(client, 'order');
     const converted = new Set(orders.map((order) => order.fields.quoteId));
     for (const { op, current } of await client.store.listConflicts()) {
-      if (op.entity === 'order' && op.kind === 'create' && op.entityId !== current.id) converted.add(op.fields.quoteId);
+      if (op.entity === 'order' && op.kind === 'create' && current && op.entityId !== current.id) converted.add(op.fields.quoteId);
     }
     const quote = pick(random, (await live(client, 'quote')).filter((candidate) => candidate.fields.status === 'aceptada' && !converted.has(candidate.id)));
     if (!quote) return;

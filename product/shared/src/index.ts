@@ -14,3 +14,4 @@ export * from './domain/season-report';
 export * from './domain/club-florece';
 export * from './domain/password-rule';
 export * from './domain/reference-photos';
+export * from './domain/payment-review';

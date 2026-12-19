@@ -1769,7 +1769,11 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       const voidPayment = orderDetail.getByRole('button', { name: /^Anular pago de/ });
       await voidPayment.waitFor({ state: 'visible' });
       await voidPayment.click();
-      await page.getByRole('button', { name: 'Confirmar anulación', exact: true }).click();
+      // #550: el motivo es obligatorio y no viene elegido; sin él, «Confirmar anulación» queda deshabilitado.
+      const voidConfirm = page.getByRole('button', { name: 'Confirmar anulación', exact: true });
+      assert.equal(await voidConfirm.isDisabled(), true, 'void confirm should wait for a reason');
+      await page.getByTestId('order-void-reason').selectOption({ index: 1 });
+      await voidConfirm.click();
       const zeroPaidSpread = orderDetail.locator('.spread').filter({ hasText: /Recibido\s*\$0(?![.\d])/ });
       await zeroPaidSpread.waitFor({ state: 'visible' });
       const fullBalanceRegex = new RegExp('Resta\\s*\\$' + expectedTotal.replace('$', '').replace('.', '\\.'));

@@ -76,8 +76,15 @@ export function orderTransition(from: OrderState, to: OrderState, modality: Deli
   return correctionStates(from, modality).includes(to) ? 'correction' : null;
 }
 
-export function orderBalance(totalCents: number, payments: readonly { amountCents: number }[]): bigint {
-  return payments.reduce((balance, payment) => balance - BigInt(payment.amountCents), BigInt(totalCents));
+export function orderBalance(
+  totalCents: number,
+  payments: readonly { id?: string; amountCents: number; replaces?: string | null; reverses?: string | null }[],
+): bigint {
+  const replaced = new Set(payments.flatMap((payment) => typeof payment.replaces === 'string' ? [payment.replaces] : []));
+  return payments.reduce(
+    (balance, payment) => payment.id && replaced.has(payment.id) ? balance : balance - BigInt(payment.amountCents),
+    BigInt(totalCents),
+  );
 }
 
 /** One frozen line at a time; grouping and the supplies screen belong to the post-pilot change. */
