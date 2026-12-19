@@ -43,6 +43,8 @@ import {
 export const DELIVERY_OPS_META = 'deliveryOps';
 /** Questions waiting for the florist: the other phone changed the same datum, or removed the row. */
 export const DELIVERY_QUESTIONS_META = 'deliveryQuestions';
+/** Trace of the full-list questions the florist closed with «Entendido». */
+export const DELIVERY_NOTICES_META = 'deliveryNotices';
 
 /**
  * A delivery write refused for what it asks (the list is full, the validator): the same operations get the same answer
@@ -91,6 +93,32 @@ export interface DeliveryQuestion {
   restore: DeliveryOp | null;
   /** For a calendar conflict: this phone's fields to write if she answers «Usar la mía». */
   fields?: Fields;
+  /** Revision of the other phone's version when the question was made, to tell own edits from a new version. */
+  theirsRevision?: number;
+  /** Device that wrote that version: a newer revision ends the question only when it comes from that device again. */
+  theirsBy?: string | null;
+}
+
+export interface DeliveryNotice {
+  id: number;
+  at: string;
+  conflict: DeliveryConflict;
+}
+
+/** Notices kept at once: past this cap the oldest are dropped. */
+export const MAX_DELIVERY_NOTICES = 20;
+
+const isNotice = (value: unknown): value is DeliveryNotice => {
+  if (!value || typeof value !== 'object') return false;
+  const notice = value as Partial<DeliveryNotice>;
+  return typeof notice.id === 'number' && typeof notice.at === 'string'
+    && !!notice.conflict && typeof notice.conflict === 'object' && typeof notice.conflict.kind === 'string';
+};
+
+/** The newest notices, at most MAX_DELIVERY_NOTICES; entries of an unknown shape are skipped, never thrown. */
+export async function readDeliveryNotices(store: RecordStore): Promise<DeliveryNotice[]> {
+  const raw = readJson<unknown>(await store.getMeta(DELIVERY_NOTICES_META), []);
+  return Array.isArray(raw) ? raw.filter(isNotice).slice(-MAX_DELIVERY_NOTICES) : [];
 }
 
 /** The operations behind one queued write. `opId` is null only between storing them and queueing the write. */
@@ -228,9 +256,123 @@ const newRef = () => `${Date.now().toString(36)}-${(refs += 1).toString(36)}-${M
 const FIRST_QUESTION_ID = 2 ** 32;
 let lastQuestionId = 0;
 
+/** Questions kept at once per list: past this cap the oldest of that list are dropped. */
+export const MAX_DELIVERY_QUESTIONS = 20;
+
+function questionListKey(question: DeliveryQuestion): string {
+  const conflict = question.conflict;
+  if (conflict.kind === 'full') return conflict.list;
+  if (conflict.kind === 'dates') {
+    if (conflict.field === 'noDeliveryDates') return 'noDeliveryDates';
+    if (conflict.list === 'annual' || conflict.list === 'peaks' || conflict.list === 'promos' || conflict.list === 'enabled') {
+      return conflict.list;
+    }
+    return 'dates117';
+  }
+  return conflict.op.kind.startsWith('zone') ? 'zones' : 'shifts';
+}
+
+function keepNewestQuestions(questions: readonly DeliveryQuestion[]): DeliveryQuestion[] {
+  const seen = new Map<string, number>();
+  const totalByList = new Map<string, number>();
+  for (const question of questions) {
+    const key = questionListKey(question);
+    totalByList.set(key, (totalByList.get(key) ?? 0) + 1);
+  }
+  const drop = new Map<string, number>();
+  for (const [key, total] of totalByList) drop.set(key, Math.max(0, total - MAX_DELIVERY_QUESTIONS));
+  return questions.filter((question) => {
+    const key = questionListKey(question);
+    const index = (seen.get(key) ?? 0) + 1;
+    seen.set(key, index);
+    return index > (drop.get(key) ?? 0);
+  });
+}
+
+/**
+ * A calendar question lasts only while its row still matches what the other phone left when the question was made.
+ * A whole-field question instead expires only when the other phone's version changes: own edits or removing one row
+ * do not drop it.
+ */
+function dateQuestionStillCurrent(
+  question: DeliveryQuestion,
+  conflict: DatesConflict,
+  fields: Fields | undefined,
+  record: LocalRecord | null | undefined,
+  pendingFields: ReadonlySet<string>,
+): boolean {
+  if (!fields) return true;
+  if (conflict.field === 'dates117') {
+    if (conflict.list === 'annual' || conflict.list === 'peaks' || conflict.list === 'promos') {
+      const current = parseDatesField(fields['dates117']);
+      if (!current) return false;
+      const row = conflict.list === 'annual'
+        ? current.annual.find((item) => item.id === conflict.id) ?? null
+        : conflict.list === 'peaks'
+          ? current.peaks.find((item) => item.id === conflict.id) ?? null
+          : current.promos.find((item) => item.id === conflict.id) ?? null;
+      return sameEntry(row, conflict.theirs ?? null);
+    }
+    if (conflict.list === 'enabled') {
+      const current = parseDatesField(fields['dates117']);
+      return current !== null && current.enabled === Boolean(conflict.theirs);
+    }
+    return wholeFieldStillCurrent(question, conflict, fields, record, pendingFields);
+  }
+  if (conflict.field === 'noDeliveryDates') {
+    if (conflict.id !== 'noDeliveryDates' && validDay547(conflict.id)) {
+      const days = parseDaysField(fields['noDeliveryDates']);
+      if (!days) return false;
+      return days.includes(conflict.id) === Boolean(conflict.theirs);
+    }
+    return wholeFieldStillCurrent(question, conflict, fields, record, pendingFields);
+  }
+  return true;
+}
+
+/**
+ * A whole-field question ends only with a new version from the other phone. This phone's own edits, pending or already
+ * uploaded, keep it: an upload raises the revision too, but the version then comes from this device (re-review of #581).
+ */
+function wholeFieldStillCurrent(
+  question: DeliveryQuestion,
+  conflict: DatesConflict,
+  fields: Fields,
+  record: LocalRecord | null | undefined,
+  pendingFields: ReadonlySet<string>,
+): boolean {
+  const raw = fields[conflict.field] ?? null;
+  if (sameEntry(raw, conflict.theirs ?? null) || sameEntry(raw, conflict.mine ?? null)) return true;
+  if (question.theirsRevision !== undefined && record && record.revision !== question.theirsRevision) {
+    // A question saved before `theirsBy` cannot tell who wrote the newer version: it ends, as it did before.
+    return question.theirsBy !== undefined && record.updatedBy !== question.theirsBy;
+  }
+  return pendingFields.has(conflict.field);
+}
+
+function questionStillCurrent(
+  question: DeliveryQuestion,
+  fields: Fields | undefined,
+  record: LocalRecord | null | undefined,
+  pendingFields: ReadonlySet<string>,
+): boolean {
+  return question.conflict.kind === 'dates'
+    ? dateQuestionStillCurrent(question, question.conflict, fields, record, pendingFields)
+    : true;
+}
+
 export async function readDeliveryQuestions(store: RecordStore): Promise<DeliveryQuestion[]> {
   const saved = readJson(await store.getMeta(DELIVERY_QUESTIONS_META), [] as DeliveryQuestion[]);
-  return saved.map((question, index) => ({ ...question, id: question.id ?? FIRST_QUESTION_ID + index }));
+  const record = await store.getRecord('setting', SETTING_ID);
+  const fields = record && !record.deleted ? record.fields : undefined;
+  const pendingFields = new Set<string>();
+  for (const { op } of await store.listPending()) {
+    if (op.entity === 'setting' && op.entityId === SETTING_ID) {
+      for (const key of Object.keys(op.fields)) pendingFields.add(key);
+    }
+  }
+  const questions = saved.map((question, index) => ({ ...question, id: question.id ?? FIRST_QUESTION_ID + index }));
+  return keepNewestQuestions(questions.filter((question) => questionStillCurrent(question, fields, record, pendingFields)));
 }
 
 const questionMeta = (questions: readonly DeliveryQuestion[]) => questions.length ? JSON.stringify(questions) : null;
@@ -398,11 +540,46 @@ function mergeList<T extends { id: string; name?: string }>(
   return result;
 }
 
+const DATE_LIST_CAPS = { annual: 30, peaks: 60, promos: 60 } as const;
+
+/**
+ * Keeps every row the other phone has and this phone's own additions while they fit (re-review of #581). The own
+ * additions go last in the merged list, in the order they were made: those past the cap are left out from the end,
+ * and the full-list question names them.
+ */
+function fitOwnRows<T extends { id: string; name: string }>(
+  rows: readonly T[],
+  theirs: readonly T[],
+  counts: (row: T) => boolean,
+  list: keyof typeof DATE_LIST_CAPS,
+  full: CalendarConflict[],
+): T[] {
+  let over = rows.filter(counts).length - DATE_LIST_CAPS[list];
+  if (over <= 0) return [...rows];
+  const theirsIds = new Set(theirs.map((row) => row.id));
+  const kept = [...rows];
+  const left: string[] = [];
+  for (let at = kept.length - 1; at >= 0 && over > 0; at -= 1) {
+    const row = kept[at]!;
+    if (theirsIds.has(row.id) || !counts(row)) continue;
+    kept.splice(at, 1);
+    left.unshift(row.name);
+    over -= 1;
+  }
+  full.push({ kind: 'full', list, names: left });
+  return kept;
+}
+
+/** This phone's added days in the order they get the free places: from today on first, then past ones, by date. */
+const ownDaysFirst = (today: string) => (a: string, b: string): number =>
+  Number(a < today) - Number(b < today) || a.localeCompare(b);
+
 /** Three-way merge of a calendar write over the newer setting fields. Conflicts mean: write nothing and ask. */
 function mergeDatesWrite(
   fields: Fields,
   baseFields: Fields | undefined,
   theirsFields: Fields,
+  today: string,
 ): { fields: Fields; base: Fields; conflicts: CalendarConflict[] } {
   const mineByKey = fields;
   const baseOut: Fields = {};
@@ -416,13 +593,61 @@ function mergeDatesWrite(
     baseOut[key] = theirsRaw ?? null;
 
     if (!baseFields) {
-      // A queue entry from a build before the base snapshot: without a base there is no safe merge, so ask.
-      const field: 'dates117' | 'noDeliveryDates' = key === 'noDeliveryDates' ? 'noDeliveryDates' : 'dates117';
-      conflicts.push({
-        kind: 'dates', field, id: field, label: field === 'dates117' ? 'Fechas' : 'Días sin envío',
-        theirs: theirsRaw ?? null, mine: mineRaw,
-      });
+      // Without a base there is no safe merge: every row that differs becomes its own question and nothing is written.
       out[key] = theirsRaw ?? null;
+      if (key === 'dates117') {
+        const mineDates = parseDatesField(mineRaw);
+        const theirsDates = parseDatesField(theirsRaw);
+        if (!mineDates || !theirsDates) {
+          conflicts.push({ kind: 'dates', field: 'dates117', id: 'dates117', label: 'Fechas', theirs: theirsRaw ?? null, mine: mineRaw, noBase: true });
+          continue;
+        }
+        if (mineDates.enabled !== theirsDates.enabled) {
+          conflicts.push({
+            kind: 'dates', field: 'dates117', list: 'enabled', id: 'enabled', label: 'Avisos anuales',
+            theirs: theirsDates.enabled, mine: mineDates.enabled, noBase: true,
+          });
+        }
+        const diffList = <T extends { id: string; name?: string }>(
+          list: 'annual' | 'peaks' | 'promos', mineRows: readonly T[], theirsRows: readonly T[],
+        ) => {
+          const mineById = new Map(mineRows.map((item) => [item.id, item] as const));
+          const theirsById = new Map(theirsRows.map((item) => [item.id, item] as const));
+          const ids: string[] = [];
+          for (const item of theirsRows) if (!ids.includes(item.id)) ids.push(item.id);
+          for (const item of mineRows) if (!ids.includes(item.id)) ids.push(item.id);
+          for (const id of ids) {
+            const mineRow = mineById.get(id) ?? null;
+            const theirsRow = theirsById.get(id) ?? null;
+            if (sameEntry(mineRow, theirsRow)) continue;
+            const label = mineRow?.name?.trim() || theirsRow?.name?.trim() || id;
+            conflicts.push({ kind: 'dates', field: 'dates117', list, id, label, theirs: theirsRow, mine: mineRow, noBase: true });
+          }
+        };
+        diffList('annual', mineDates.annual, theirsDates.annual);
+        diffList('peaks', mineDates.peaks, theirsDates.peaks);
+        diffList('promos', mineDates.promos, theirsDates.promos);
+      } else if (key === 'noDeliveryDates') {
+        const mineDays = parseDaysField(mineRaw);
+        const theirsDays = parseDaysField(theirsRaw);
+        if (!mineDays || !theirsDays) {
+          conflicts.push({ kind: 'dates', field: 'noDeliveryDates', id: 'noDeliveryDates', label: 'Días sin envío', theirs: theirsRaw ?? null, mine: mineRaw, noBase: true });
+          continue;
+        }
+        const mineSet = new Set(mineDays);
+        const theirsSet = new Set(theirsDays);
+        for (const day of [...new Set([...theirsDays, ...mineDays])].sort()) {
+          if (mineSet.has(day) === theirsSet.has(day)) continue;
+          conflicts.push({
+            kind: 'dates', field: 'noDeliveryDates', id: day, label: day,
+            theirs: theirsSet.has(day), mine: mineSet.has(day), noBase: true,
+          });
+        }
+      } else {
+        conflicts.push({
+          kind: 'dates', field: 'dates117', id: 'dates117', label: 'Fechas', theirs: theirsRaw ?? null, mine: mineRaw, noBase: true,
+        });
+      }
       continue;
     }
     const baseRaw = baseFields[key];
@@ -447,17 +672,29 @@ function mergeDatesWrite(
           });
         }
       }
+      const full: CalendarConflict[] = [];
       const merged: Dates547 = {
         enabled,
-        annual: mergeList<Annual547>(baseDates.annual, mineDates.annual, theirsDates.annual, 'dates117', 'annual', conflicts),
-        peaks: mergeList<Peak547>(baseDates.peaks, mineDates.peaks, theirsDates.peaks, 'dates117', 'peaks', conflicts),
-        promos: mergeList<Promo547>(baseDates.promos, mineDates.promos, theirsDates.promos, 'dates117', 'promos', conflicts),
+        annual: fitOwnRows(
+          mergeList<Annual547>(baseDates.annual, mineDates.annual, theirsDates.annual, 'dates117', 'annual', conflicts),
+          theirsDates.annual, (row) => row.custom, 'annual', full,
+        ),
+        peaks: fitOwnRows(
+          mergeList<Peak547>(baseDates.peaks, mineDates.peaks, theirsDates.peaks, 'dates117', 'peaks', conflicts),
+          theirsDates.peaks, () => true, 'peaks', full,
+        ),
+        promos: fitOwnRows(
+          mergeList<Promo547>(baseDates.promos, mineDates.promos, theirsDates.promos, 'dates117', 'promos', conflicts),
+          theirsDates.promos, () => true, 'promos', full,
+        ),
       };
       let encoded: string;
       try {
         encoded = encodeDates547(merged);
+        conflicts.push(...full);
       } catch {
-        conflicts.push({ kind: 'dates', field: 'dates117', id: 'dates117', label: 'Fechas', theirs: theirsRaw ?? null, mine: mineRaw });
+        // Past the 16 KiB of the field even with the rows that fit: the other phone's calendar stays as it is.
+        conflicts.push({ kind: 'full', list: 'dates' });
         encoded = typeof theirsRaw === 'string' ? theirsRaw
           : typeof mineRaw === 'string' ? mineRaw
             : encodeDates547(defaultDates547());
@@ -477,17 +714,20 @@ function mergeDatesWrite(
       }
       const baseSet = new Set(baseDays);
       const mineSet = new Set(mineDays);
-      const theirsSet = new Set(theirsDays);
+      // theirs ∪ (mine − base) − (base − mine), with every day of the other phone kept: only this phone's own
+      // additions wait for a free place, and the question names those that found none (re-review of #581).
       const result = new Set(theirsDays);
-      // theirs ∪ (mine − base) − (base − mine)
-      for (const day of mineSet) if (!baseSet.has(day)) result.add(day);
       for (const day of baseSet) if (!mineSet.has(day)) result.delete(day);
-      if (result.size > MAX_NO_DELIVERY_DATES) {
-        const added = mineDays.find((day) => !theirsSet.has(day))
-          ?? mineDays.find((day) => !baseSet.has(day)) ?? mineDays[0] ?? '';
-        conflicts.push({ kind: 'full', op: { kind: 'date-add', date: added }, list: 'noDeliveryDates' });
-        out[key] = typeof theirsRaw === 'string' ? theirsRaw : JSON.stringify([...theirsSet].sort());
-        continue;
+      const missing: string[] = [];
+      for (const day of [...mineSet].filter((item) => !baseSet.has(item) && !result.has(item)).sort(ownDaysFirst(today))) {
+        if (result.size < MAX_NO_DELIVERY_DATES) result.add(day);
+        else missing.push(day);
+      }
+      if (missing.length > 0) {
+        missing.sort();
+        conflicts.push({
+          kind: 'full', op: { kind: 'date-add', date: missing[0] ?? '' }, list: 'noDeliveryDates', dates: missing,
+        });
       }
       out[key] = JSON.stringify([...result].sort());
       continue;
@@ -635,13 +875,16 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
 
           const existing = await currentSetting(store);
           if (entry.fields) {
-            const merge = mergeDatesWrite(entry.fields, entry.base, existing.fields);
+            const merge = mergeDatesWrite(entry.fields, entry.base, existing.fields, today);
             const added: PendingQuestion[] = merge.conflicts.map((found) => {
               if (found.kind === 'full') return { conflict: found, restore: null };
               const wanted = entry.fields?.[found.field];
+              const keeps = found.list === 'annual' || found.list === 'peaks' || found.list === 'promos' || found.list === 'enabled'
+                || found.id === 'dates117' || found.id === 'noDeliveryDates';
               return {
                 conflict: found,
                 restore: null,
+                ...(keeps ? { theirsRevision: existing.revision, theirsBy: existing.updatedBy } : {}),
                 ...(wanted !== undefined ? { fields: { [found.field]: wanted } } : {}),
               };
             });
@@ -652,9 +895,11 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
               [DELIVERY_OPS_META]: JSON.stringify(saved),
               [DELIVERY_QUESTIONS_META]: questionMeta(await readDeliveryQuestions(store)),
             });
-            return merge.conflicts.length
-              ? { entry, index, applied: [], added }
-              : { entry, index, applied: [], added, fields: merge.fields, base: merge.base };
+            const blocking = merge.conflicts.some((found) => found.kind !== 'full');
+            const fieldsChanged = Object.keys(merge.fields).some((key) => merge.fields[key] !== existing.fields[key]);
+            return merge.conflicts.length === 0 || (!blocking && fieldsChanged)
+              ? { entry, index, applied: [], added, fields: merge.fields, base: merge.base }
+              : { entry, index, applied: [], added };
           }
           const result = applyDeliveryOps(readDeliveryRules(existing.fields), entry.ops);
           const rowConflicts = result.conflicts.filter(isRowConflict);
@@ -701,7 +946,7 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
               [DELIVERY_OPS_META]: savedOpsMeta(refused
                 ? saved.filter(({ ref }) => ref !== entry.ref)
                 : saved.map((item) => item.ref === entry.ref ? entry : item)),
-              [DELIVERY_QUESTIONS_META]: questionMeta(questions),
+              [DELIVERY_QUESTIONS_META]: questionMeta(keepNewestQuestions(questions)),
             });
           });
           asked += added.length;
@@ -728,45 +973,79 @@ function applyCalendarRow<T extends { id: string }>(list: readonly T[], id: stri
   return list.map((item, index) => index === at ? row : item);
 }
 
-function fullDatesAnswer(question: DeliveryQuestion, field: 'dates117' | 'noDeliveryDates'): Fields | null {
-  const stored = question.fields?.[field];
-  if (stored !== undefined) return { [field]: stored };
-  if (question.conflict.kind === 'dates' && question.conflict.field === field && typeof question.conflict.mine === 'string') {
-    return { [field]: question.conflict.mine };
+function encodeDatesAnswer(next: Dates547): string {
+  try {
+    return encodeDates547(next);
+  } catch {
+    if (next.annual.filter((entry) => entry.custom).length > 30) {
+      throw new DeliveryRefusedError('Tienes 30 fechas propias; quita una para recuperar esta.');
+    }
+    if (next.peaks.length > 60) {
+      throw new DeliveryRefusedError('Tienes 60 fechas fuertes; quita una para recuperar esta.');
+    }
+    if (next.promos.length > 60) {
+      throw new DeliveryRefusedError('Tienes 60 promociones; quita una para recuperar esta.');
+    }
+    throw new DeliveryRefusedError('No se pudo recuperar: el calendario está al límite o no es válido.');
   }
-  return null;
+}
+
+/**
+ * «Usar la mía» on a whole-field question (a field this version could not read row by row). With nothing changed since,
+ * this phone's version replaces the other one; after own edits, what this phone changed against the other version is
+ * merged over them, and this phone's side wins where both touched the same row. A new version from the other phone
+ * already ended the question (`wholeFieldStillCurrent`), so the answer never lands on it (re-review of #581).
+ */
+function wholeFieldAnswer(conflict: DatesConflict, currentFields: Fields, today: string): Fields | null {
+  const field = conflict.field;
+  const raw = currentFields[field] ?? null;
+  const mine = (conflict.mine ?? null) as FieldValue;
+  const theirs = (conflict.theirs ?? null) as FieldValue;
+  if (sameEntry(raw, mine)) return null;
+  if (sameEntry(raw, theirs)) return { [field]: mine };
+  const merge = mergeDatesWrite({ [field]: mine }, { [field]: theirs }, currentFields, today);
+  if (merge.conflicts.some((found) => found.kind === 'full')) {
+    throw new DeliveryRefusedError('La lista está llena: quita una fila para usar la tuya.');
+  }
+  const rows = merge.conflicts.filter((found): found is DatesConflict => found.kind === 'dates');
+  if (rows.some((found) => found.list === undefined)) {
+    throw new DeliveryRefusedError('Cambiaste estas fechas después de la pregunta. Vuelve a hacer tu cambio en la lista.');
+  }
+  const merged = merge.fields[field] ?? null;
+  if (field !== 'dates117' || rows.length === 0) return { [field]: merged };
+  let next = parseDatesField(merged);
+  if (!next) throw new DeliveryRefusedError('No se pudo leer el calendario actual. Vuelve a cargar la página.');
+  for (const found of rows) {
+    if (found.list === 'enabled') next = { ...next, enabled: Boolean(found.mine) };
+    else if (found.list === 'annual') next = { ...next, annual: applyCalendarRow<Annual547>(next.annual, found.id, (found.mine ?? null) as Annual547 | null) };
+    else if (found.list === 'peaks') next = { ...next, peaks: applyCalendarRow<Peak547>(next.peaks, found.id, (found.mine ?? null) as Peak547 | null) };
+    else if (found.list === 'promos') next = { ...next, promos: applyCalendarRow<Promo547>(next.promos, found.id, (found.mine ?? null) as Promo547 | null) };
+  }
+  return { dates117: encodeDatesAnswer(next) };
 }
 
 /** «Usar la mía» on a calendar question changes only the disputed row or day over the current setting fields. */
-function datesAnswerFields(question: DeliveryQuestion, currentFields: Fields): Fields | null {
+function datesAnswerFields(question: DeliveryQuestion, currentFields: Fields, today: string): Fields | null {
   const conflict = question.conflict;
   if (conflict.kind !== 'dates') return null;
   if (conflict.field === 'dates117') {
     if (conflict.list === 'annual' || conflict.list === 'peaks' || conflict.list === 'promos') {
       const current = parseDatesField(currentFields['dates117']);
-      if (!current) return fullDatesAnswer(question, 'dates117');
+      if (!current) throw new DeliveryRefusedError('No se pudo leer el calendario actual. Vuelve a cargar la página.');
       const row = conflict.mine == null ? null : conflict.mine as Annual547 | Peak547 | Promo547;
       const next: Dates547 = conflict.list === 'annual'
         ? { ...current, annual: applyCalendarRow<Annual547>(current.annual, conflict.id, row as Annual547 | null) }
         : conflict.list === 'peaks'
           ? { ...current, peaks: applyCalendarRow<Peak547>(current.peaks, conflict.id, row as Peak547 | null) }
           : { ...current, promos: applyCalendarRow<Promo547>(current.promos, conflict.id, row as Promo547 | null) };
-      try {
-        return { dates117: encodeDates547(next) };
-      } catch {
-        return fullDatesAnswer(question, 'dates117');
-      }
+      return { dates117: encodeDatesAnswer(next) };
     }
     if (conflict.list === 'enabled') {
       const current = parseDatesField(currentFields['dates117']);
-      if (!current) return fullDatesAnswer(question, 'dates117');
-      try {
-        return { dates117: encodeDates547({ ...current, enabled: Boolean(conflict.mine) }) };
-      } catch {
-        return fullDatesAnswer(question, 'dates117');
-      }
+      if (!current) throw new DeliveryRefusedError('No se pudo leer el calendario actual. Vuelve a cargar la página.');
+      return { dates117: encodeDatesAnswer({ ...current, enabled: Boolean(conflict.mine) }) };
     }
-    return fullDatesAnswer(question, 'dates117');
+    return wholeFieldAnswer(conflict, currentFields, today);
   }
   if (conflict.field === 'noDeliveryDates') {
     if (conflict.id !== 'noDeliveryDates' && validDay547(conflict.id)) {
@@ -777,7 +1056,7 @@ function datesAnswerFields(question: DeliveryQuestion, currentFields: Fields): F
         : [...new Set([...days, conflict.id])].sort();
       return { noDeliveryDates: JSON.stringify(next) };
     }
-    return fullDatesAnswer(question, 'noDeliveryDates');
+    return wholeFieldAnswer(conflict, currentFields, today);
   }
   return null;
 }
@@ -791,11 +1070,24 @@ export async function answerDeliveryQuestion(
 ): Promise<void> {
   const questions = await readDeliveryQuestions(deps.store);
   const question = id >= FIRST_QUESTION_ID ? questions.find((item) => item.id === id) : questions[id];
-  if (!question) return;
+  if (!question) {
+    // A whole-field question still on screen that a new version of the other phone already ended: «Usar la mía» says
+    // so instead of writing over that version or failing with «Vuelve a intentarlo» every time (re-review of #581).
+    if (answer !== 'mine' || id < FIRST_QUESTION_ID) return;
+    const ended = await withMetaLock(deps.store, async () => {
+      const saved = readJson(await deps.store.getMeta(DELIVERY_QUESTIONS_META), [] as DeliveryQuestion[]);
+      const old = saved.find((item) => item.id === id)?.conflict;
+      if (old?.kind !== 'dates' || (old.id !== 'dates117' && old.id !== 'noDeliveryDates')) return false;
+      await deps.store.setMeta({ [DELIVERY_QUESTIONS_META]: questionMeta(await readDeliveryQuestions(deps.store)) });
+      return true;
+    });
+    if (ended) throw new DeliveryRefusedError('Esta pregunta ya no aplica: en el otro teléfono cambiaron estas fechas otra vez.');
+    return;
+  }
   if (answer === 'mine') {
     if (question.conflict.kind === 'dates') {
       const existing = await currentSetting(deps.store);
-      const patch = datesAnswerFields(question, existing.fields);
+      const patch = datesAnswerFields(question, existing.fields, today);
       if (patch) await saveDatesWrite(deps, patch);
     } else if (question.conflict.kind === 'full') {
       // A full list has no «Usar la mía»: the other phone's list stays.
@@ -812,6 +1104,12 @@ export async function answerDeliveryQuestion(
   // Read again under the meta lock: the retry may have added a question while this answer was being saved (D-059).
   await withMetaLock(deps.store, async () => {
     const left = (await readDeliveryQuestions(deps.store)).filter((item) => item.id !== question.id);
-    await deps.store.setMeta({ [DELIVERY_QUESTIONS_META]: questionMeta(left) });
+    const meta: Record<string, string | null> = { [DELIVERY_QUESTIONS_META]: questionMeta(left) };
+    if (answer === 'theirs' && question.conflict.kind === 'full') {
+      const notices = await readDeliveryNotices(deps.store);
+      notices.push({ id: question.id, at: today, conflict: question.conflict });
+      meta[DELIVERY_NOTICES_META] = JSON.stringify(notices.slice(-MAX_DELIVERY_NOTICES));
+    }
+    await deps.store.setMeta(meta);
   });
 }
