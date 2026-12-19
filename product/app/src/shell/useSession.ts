@@ -21,7 +21,7 @@ import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
 import { saveSpecialDateBack, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
-import { entryPolicy117 } from './entryPolicy117';
+import { entryPolicy117, UPDATE_REQUIRED_117 } from './entryPolicy117';
 import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, usesPassphrase, verifyPassphrase, writeMaxSecurity } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
@@ -717,7 +717,7 @@ export function useSession() {
         const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images, (work) => current.engine.withImageQueue(work)) : null;
         const ordersAfter = await current.engine.ordersEnabled();
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Cuenta». Lo pendiente se conserva.');
-        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+        if (result.state === 'update_required') setMessage(UPDATE_REQUIRED_117);
         // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
         if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos, retriedDelivery })) {
           // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are

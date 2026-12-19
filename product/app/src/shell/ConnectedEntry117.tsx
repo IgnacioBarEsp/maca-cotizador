@@ -30,9 +30,12 @@ export function ConnectedEntry117({
   allowGuest,
   photo = welcomePhoto117,
   flower = welcomeFlower117,
+  notice,
 }: {
   api: SessionApi;
   allowGuest: boolean;
+  /** #594: why the linked account is here (password, disconnection, update); it takes the place of the welcome note. */
+  notice?: string;
   photo?: ImageSourcePropType;
   flower?: ImageSourcePropType;
 }) {
@@ -40,7 +43,8 @@ export function ConnectedEntry117({
   const linked = Boolean(api.session?.linkedCode);
   const scale = useTextScale();
   const guestAllowed = allowGuest && !api.session?.linkedCode;
-  const showBack = api.welcomeReplay && (linked || guestAllowed);
+  // An account held by its state has no workshop to go back to: «Volver al taller» would open this entry again (#594).
+  const showBack = api.welcomeReplay && (linked || guestAllowed) && !notice;
   const submitLock = useRef<Promise<EntryResult> | null>(null);
 
   const onGuest = (): void => {
@@ -75,7 +79,7 @@ export function ConnectedEntry117({
       onGuest={onGuest}
       {...(showBack ? { onBack } : {})}
       submit={submit}
-      copy={copy}
+      copy={notice ? { ...copy, accountNote: notice } : copy}
     />
   );
 }

@@ -20,7 +20,7 @@ import { color } from '../ui/theme';
 import { Door } from './Door';
 import { FirstRunWelcome } from './FirstRunWelcome';
 import { useSession, type SessionApi } from './useSession';
-import { entryPolicy117, needsEntry117 } from './entryPolicy117';
+import { entryNotice117, entryPolicy117, showsEntry117 } from './entryPolicy117';
 import type { ComponentType } from 'react';
 
 const READING_WIDTH = 720;
@@ -57,7 +57,7 @@ function Gate({ api }: { api: SessionApi }) {
     api.phase !== 'otra-pestaña' &&
     api.phase !== 'frase' &&
     api.phase !== 'bloqueada' &&
-    needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))
+    showsEntry117(policy117, api)
   ) return <GateBody api={api} />;
   return <View style={[styles.reading, wide && { alignSelf: 'flex-start', marginLeft: wide.left, width: wide.width }]}><GateBody api={api} /></View>;
 }
@@ -82,11 +82,11 @@ function GateBody({ api }: { api: SessionApi }) {
   if (api.session && api.catalog) {
     // #137 (P-32): the first time without an account, or from Ajustes › Ayuda, the welcome comes before the tabs.
     if (!locked && !api.welcomeReady) return <Loading label="Abriendo MACA…" />;
-    if (policy117 && needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))) {
+    if (policy117 && showsEntry117(policy117, api)) {
       if (locked) return lockView;
       if (process.env.EXPO_PUBLIC_ENTRY_WORKSHOP) {
-        const ConnectedEntry117 = require('./ConnectedEntry117').ConnectedEntry117 as ComponentType<{ api: SessionApi; allowGuest: boolean }>;
-        return <ConnectedEntry117 api={api} allowGuest={policy117.allowGuest} />;
+        const ConnectedEntry117 = require('./ConnectedEntry117').ConnectedEntry117 as ComponentType<{ api: SessionApi; allowGuest: boolean; notice?: string }>;
+        return <ConnectedEntry117 api={api} allowGuest={policy117.allowGuest} notice={entryNotice117(policy117, api.session, api.report)} />;
       }
     }
     if (!locked && api.welcomeOpen) return <FirstRunWelcome api={api} />;
