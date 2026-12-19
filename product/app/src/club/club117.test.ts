@@ -121,6 +121,10 @@ describe('club117: redeem and undo, kept in this browser like the native card (#
     expect(club.rows.every((row) => row.note === 'Sello canjeado')).toBe(true);
     const withGift = await loadClub117(d, live, CLIENT, data([...eight, giftOrder117(gift)]));
     expect(withGift.gift).toEqual({ id: `cf-${CLIENT}-1`, cardNumber: 1, pickup: { date: '2026-12-19', time: '12:00', card: 'Con cariño del taller' } });
+    // Delivered, nothing is left «Por recoger» (m5); the redemption still counts.
+    const delivered = await loadClub117(d, live, CLIENT, data([...eight, { ...giftOrder117(gift), state: 'entregado' }]));
+    expect(delivered.gift).toBeNull();
+    expect(delivered.count).toBe(0);
     // The native card reads the same entity and sees the same redemption.
     expect(clubView({ clientIds: [CLIENT], orders: eight, payments: data(eight).payments, stored, today: TODAY, synced: true }).count).toBe('0 de 8');
   });

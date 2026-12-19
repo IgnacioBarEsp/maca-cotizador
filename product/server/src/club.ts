@@ -1,10 +1,10 @@
 // Club Florece web v1.17 (#566): what the Worker reads from D1 to check a redemption («canje») with the rules of
-// `shared/src/domain/club-redemption117.ts`. Read only: it writes nothing and no route calls it yet. Wiring it into
-// `sync.ts` (the `redemption` entity, the attached write and its rejections) is a hot file: the patch is in
-// `openspec/changes/connect-workshop-club-web-v117/hot-patch.md`.
+// `shared/src/domain/club-redemption117.ts`. Read only: `sync.ts` calls it when a gift order travels with its
+// redemption, when a redemption is undone and when Pedidos cancels or deletes a gift order.
 //
-// The server counts with its own data, never the phone's: the group of merged client cards as `mergedInto` stores it,
-// its orders (deleted ones included, so they answer «borrado»), its live payments and its live redemptions.
+// The server counts with its own data, never the phone's: the group of merged client cards as `client_alias` stores it
+// (the merges `accept_merge` writes), its orders (deleted ones included, so they answer «borrado»), its live payments and
+// its live redemptions.
 
 import { localDate } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -13,9 +13,6 @@ import { giftCalendar117, type GiftCalendar117, type HighDemandWindow } from '..
 import type { ClubGroup117, StoredClubPayment, StoredClubRedemption } from '../../shared/src/domain/club-redemption117';
 import type { OrderState } from '../../shared/src/domain/order';
 import { ORDER_STATES } from '../../shared/src/domain/order';
-
-/** A group of merged cards is small; past this many rounds the chain is broken data and the read stops. */
-const MAX_MERGE_ROUNDS = 8;
 
 interface Row {
   id: string;
@@ -37,27 +34,22 @@ const isInteger = (value: unknown): value is number => typeof value === 'number'
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 /**
- * Every client card of the group that `clientId` belongs to: the cards it was merged into and the cards merged into
- * them, followed both ways until nothing new appears. A deleted card still names the group, so its orders still count.
+ * Every client card of the group that `clientId` belongs to: `accept_merge` stores each merge as a `client_alias` row
+ * (the absorbed card → the kept one) and empties the absorbed card, so the group follows those rows both ways until
+ * nothing new appears. An absorbed card still names the group, so its orders still count. One recursive query; UNION
+ * stops on a cycle.
  */
 export async function readClientGroup(db: D1Database, clientId: string): Promise<string[]> {
-  const group = new Set([clientId]);
-  for (let round = 0; round < MAX_MERGE_ROUNDS; round += 1) {
-    const ids = JSON.stringify([...group]);
-    const { results } = await db.prepare(
-      `SELECT id, revision, deleted_at, fields FROM records
-       WHERE entity = 'client'
-         AND (id IN (SELECT value FROM json_each(?)) OR json_extract(fields, '$.mergedInto') IN (SELECT value FROM json_each(?)))`,
-    ).bind(ids, ids).all<Row>();
-    const before = group.size;
-    for (const row of results) {
-      group.add(row.id);
-      const into = parse(row.fields)?.mergedInto;
-      if (isText(into)) group.add(into);
-    }
-    if (group.size === before) break;
-  }
-  return [...group].sort();
+  const { results } = await db.prepare(
+    `WITH RECURSIVE grp(id) AS (
+       SELECT ?
+       UNION
+       SELECT CASE WHEN link.alias_id = grp.id THEN link.target_id ELSE link.alias_id END
+       FROM client_alias AS link JOIN grp ON link.alias_id = grp.id OR link.target_id = grp.id
+     )
+     SELECT id FROM grp`,
+  ).bind(clientId).all<{ id: string }>();
+  return [...new Set([clientId, ...results.map((row) => row.id)])].sort();
 }
 
 function toOrder(row: Row): ClubOrder | null {
@@ -111,21 +103,23 @@ export function toRedemption(row: Row): StoredClubRedemption | null {
 export async function readClubGroup(db: D1Database, clientId: string): Promise<ClubGroup117> {
   const clientIds = await readClientGroup(db, clientId);
   const clients = JSON.stringify(clientIds);
+  // CROSS JOIN keeps json_each outside, so SQLite looks each id up in the partial index of 0008 instead of walking
+  // every record of the entity by its primary key (checked with EXPLAIN QUERY PLAN). The ids are unique.
   const [orders, redemptions] = await db.batch<Row>([
     db.prepare(
-      `SELECT id, revision, deleted_at, fields FROM records
-       WHERE entity = 'order' AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))`,
+      `SELECT r.id, r.revision, r.deleted_at, r.fields FROM json_each(?) AS g CROSS JOIN records AS r
+       WHERE r.entity = 'order' AND json_extract(r.fields, '$.clientId') = g.value`,
     ).bind(clients),
     db.prepare(
-      `SELECT id, revision, deleted_at, fields FROM records
-       WHERE entity = 'redemption' AND deleted_at IS NULL AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))`,
+      `SELECT r.id, r.revision, r.deleted_at, r.fields FROM json_each(?) AS g CROSS JOIN records AS r
+       WHERE r.entity = 'redemption' AND r.deleted_at IS NULL AND json_extract(r.fields, '$.clientId') = g.value`,
     ).bind(clients),
   ]);
   const orderList = (orders?.results ?? []).map(toOrder).filter((order): order is ClubOrder => order !== null);
   const orderIds = JSON.stringify(orderList.map((order) => order.id));
   const { results: paymentRows } = await db.prepare(
-    `SELECT id, revision, deleted_at, fields FROM records
-     WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.orderId') IN (SELECT value FROM json_each(?))`,
+    `SELECT r.id, r.revision, r.deleted_at, r.fields FROM json_each(?) AS g CROSS JOIN records AS r
+     WHERE r.entity = 'payment' AND r.deleted_at IS NULL AND json_extract(r.fields, '$.orderId') = g.value`,
   ).bind(orderIds).all<Row>();
   return {
     clientIds,

@@ -3,7 +3,8 @@
 // (design rule 5). Nothing here counts flowers again.
 //
 // The redemption lives in the synced `redemption` entity and its gift order in the same write (#566). Redemptions
-// left in the legacy meta are uploaded once and cleared after the server confirms them (rule 6, task 3.3.1).
+// left in the legacy meta are uploaded once with their gift order and cleared after the server confirms them (rule 6,
+// task 3.3.1).
 import type { CatalogDeps } from '../catalog/repository';
 import {
   CLUB_FLORECE_CARD_SIZE, CLUB_FLORECE_MIN_ITEMS_CENTS, clubCard, flowerVerdict, insideWindow,
@@ -60,7 +61,7 @@ export interface Club117 {
   count: number;
   full: boolean;
   canRedeem: boolean;
-  /** The latest active redemption of this client, shown as «Regalo». */
+  /** The latest active redemption of this client while its gift waits to be picked up, shown as «Regalo». */
   gift: { id: string; cardNumber: number; pickup: GiftPickup117 | null } | null;
   /** The redemption «Deshacer canje» may undo: latest card, gift state known and not delivered. */
   undoId: string | null;
@@ -148,6 +149,8 @@ export function club117(input: {
     .filter((redemption) => redemption.clientId === clientId && redemption.undoneAt === null)
     .sort((a, b) => b.cardNumber - a.cardNumber || b.attempt - a.attempt)[0] ?? null;
   const giftOrder = active ? orders.find((order) => order.id === active.giftOrderId) : undefined;
+  // Once delivered there is nothing left «Por recoger» (m5).
+  const waiting = active !== null && giftOrder?.state !== 'entregado';
   const pickup = active ? (isPickup((active as Stored117).pickup117) ? (active as Stored117).pickup117 : pickupFromGift(giftOrder)) : undefined;
   const giftOrderIds = new Set(redemptions.map((redemption) => redemption.giftOrderId));
   const counting = own(clientId, data)
@@ -171,7 +174,7 @@ export function club117(input: {
     count,
     full: view.full,
     canRedeem: view.canRedeem,
-    gift: active ? { id: active.id, cardNumber: active.cardNumber, pickup: isPickup(pickup) ? pickup : null } : null,
+    gift: active && waiting ? { id: active.id, cardNumber: active.cardNumber, pickup: isPickup(pickup) ? pickup : null } : null,
     undoId: view.undo?.id ?? null,
     soon: open && soonNote ? { id: open.id, folio: open.folio ?? 'Pedido', note: soonNote } : null,
     rows,
@@ -227,6 +230,8 @@ export function giftDayNote117(date: string, today: string, calendar: GiftCalend
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** The gift is picked up at $0: the time note names no shipping charge (m7). */
+export const GIFT_TIME_NOTE117 = 'Elige la hora de recolección.';
 /** The card text keeps what a gift card holds. */
 export const GIFT_CARD_MAX = 280;
 
@@ -273,7 +278,7 @@ export async function undoClub117(
 /** What the web says for each refusal. The domain's words come from the native card, without «d'tallitos». */
 export function clubProblem117(reason: string): string {
   if (reason === 'dia') return 'Elige un día disponible con dos días de anticipación.';
-  if (reason === 'hora') return 'Completa la entrega y revisa el cobro del envío.';
+  if (reason === 'hora') return GIFT_TIME_NOTE117;
   if (reason === 'sesion') return STALE;
   if (reason === 'jardin_incompleto') return 'Revisa el jardín. No hay ocho sellos disponibles.';
   if (reason === 'regalo_desconocido') return 'Espera a que se guarden los cambios pendientes antes de deshacer.';

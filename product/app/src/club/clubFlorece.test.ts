@@ -94,22 +94,45 @@ describe('clubView', () => {
     expect(redo.ok && redo.stored[0]!.attempt).toBe(2);
   });
 
-  it('uploads the legacy meta once and clears it only after the server confirmed all redemptions', async () => {
+  it('uploads the legacy meta once with its $0 gift and clears it only after the server confirmed all redemptions', async () => {
     const deps = setup();
     const legacy = { id: 'cf-c1-1', clientId: 'c1', cardNumber: 1, attempt: 1, giftOrderId: 'cf-c1-1-r1', redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista', undoneAt: null };
-    await deps.store.setMeta({ [CLUB_META]: JSON.stringify([legacy]) });
+    const undone = { ...legacy, id: 'cf-c2-1', clientId: 'c2', giftOrderId: 'cf-c2-1-r1', undoneAt: '2026-12-14T19:00:00Z' };
+    await deps.store.setMeta({ [CLUB_META]: JSON.stringify([legacy, undone]) });
+    expect(await loadClubRedemptions(deps)).toHaveLength(1);
+    // A second load while it waits sends nothing again.
     expect(await loadClubRedemptions(deps)).toHaveLength(1);
     const pending = await deps.store.listPending();
     expect(pending).toHaveLength(1);
-    expect(pending[0]?.op).toMatchObject({ entity: 'redemption', entityId: 'cf-c1-1', kind: 'create' });
+    // The server keeps a redemption only with its gift order in the same write (#566 M1); the undone one spent nothing.
+    expect(pending[0]?.op).toMatchObject({ entity: 'order', entityId: 'cf-c1-1-r1', kind: 'create', redemption: { id: 'cf-c1-1', kind: 'create' } });
+    expect(pending[0]?.op.fields).toMatchObject({ gift: true, clientId: 'c1', totalCents: 0, modality: 'recoleccion', deliveryTime: '12:00' });
     expect(await deps.store.getMeta(CLUB_META)).not.toBeNull();
     await deps.store.applyPullPage([{
       entity: 'redemption', id: 'cf-c1-1', revision: 1, lastOpId: pending[0]!.op.opId, updatedBy: 'D1', seq: 8, deleted: false,
-      fields: { ...pending[0]!.op.fields },
+      fields: { ...pending[0]!.op.redemption!.fields },
     }], { cursor: '8' });
     await deps.store.applyPushResults({ removeOpIds: [pending[0]!.op.opId], records: [], conflicts: [], failed: [] });
     expect(await loadClubRedemptions(deps)).toHaveLength(1);
     expect(await deps.store.getMeta(CLUB_META)).toBeNull();
+  });
+
+  it('a legacy redemption the server refused still counts on this phone and is not sent again', async () => {
+    const deps = setup();
+    const legacy = { id: 'cf-c1-1', clientId: 'c1', cardNumber: 1, attempt: 1, giftOrderId: 'cf-c1-1-r1', redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista', undoneAt: null };
+    await deps.store.setMeta({ [CLUB_META]: JSON.stringify([legacy]) });
+    await loadClubRedemptions(deps);
+    const [entry] = await deps.store.listPending();
+    await deps.store.applyPushResults({
+      removeOpIds: [], conflicts: [], failed: [{ localSeq: entry!.localSeq, op: entry!.op, reason: 'jardin_incompleto', record: null }],
+      records: [
+        { entity: 'order', id: 'cf-c1-1-r1', revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} },
+        { entity: 'redemption', id: 'cf-c1-1', revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} },
+      ],
+    });
+    expect((await loadClubRedemptions(deps)).map((r) => r.id)).toEqual(['cf-c1-1']);
+    expect(await deps.store.listPending()).toHaveLength(0);
+    expect(await deps.store.getMeta(CLUB_META)).not.toBeNull();
   });
 
   it('never offers «Deshacer» once the gift was delivered', () => {

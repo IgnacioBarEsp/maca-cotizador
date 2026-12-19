@@ -3,7 +3,8 @@
 // shows the v1.17 empty state with «Abrir la ficha».
 import { useState } from 'react';
 import { addDays } from '../../../shared/src/domain/club-gift-day117';
-import { giftDayNote117, GIFT_CARD_MAX, type Club117, type GiftPickup117 } from '../club/club117';
+import { giftDayNote117, GIFT_CARD_MAX, GIFT_TIME_NOTE117, type Club117, type GiftPickup117 } from '../club/club117';
+import { GIFT_PICKUP_TIME } from '../club/clubFlorece';
 import { Blooms117, Lotus117 } from './ClubPanel117.web';
 import { clubDay117 } from './clubDay117';
 
@@ -14,12 +15,11 @@ export type RewardProps117 = {
   confirm: (pickup: GiftPickup117) => Promise<void>;
 };
 
-const PICKUP_DEFAULT = '12:00';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function Reward117({ name, club, back, confirm }: RewardProps117) {
   const [day, setDay] = useState(club?.firstDay ?? '');
-  const [time, setTime] = useState(PICKUP_DEFAULT);
+  const [time, setTime] = useState(GIFT_PICKUP_TIME);
   const [card, setCard] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,7 +44,7 @@ export function Reward117({ name, club, back, confirm }: RewardProps117) {
       return;
     }
     if (!TIME.test(time)) {
-      setErr('Completa la entrega y revisa el cobro del envío.');
+      setErr(GIFT_TIME_NOTE117);
       return;
     }
     setErr('');

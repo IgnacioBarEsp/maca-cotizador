@@ -1,12 +1,15 @@
 // Club Florece MACA (#199, P-28 «A3 con cambios»): the view model of the card on the client's profile.
-// The flowers come from `club-florece.ts`; this module only turns them into what the screen says and keeps the
-// redemptions this phone made. The Worker has no `redemption` entity yet (task 3.3 of redeem-club-florece-once), so a
-// redemption lives in this phone's store (meta) and nothing on the server protects it: the copy never says otherwise.
+// The flowers come from `club-florece.ts`; this module turns them into what the screen says and writes the
+// redemptions. Since #566 a redemption lives in the synced `redemption` entity and is written only with its $0 gift
+// order, in one operation the Worker checks; the phone's legacy meta (#199) is uploaded once the same way.
 import {
-  CLUB_FLORECE_CARD_SIZE, clubCard, flowerVerdict, isGiftOrderId, planRedemption,
+  CLUB_FLORECE_CARD_SIZE, clubCard, flowerVerdict, giftOrderIdFor, isGiftOrderId, planRedemption,
   planUndoRedemption, type ClubOrder, type ClubPayment, type ClubRedemption, type ClubWindow, type GiftState,
 } from '../../../shared/src/domain/club-florece';
+import { firstGiftDay, giftCalendar117 } from '../../../shared/src/domain/club-gift-day117';
 import { CLUB_FLORECE_WINDOW } from '../../../shared/src/domain/club-redemption117';
+import { localDate } from '../../../shared/src/domain/quote';
+import { SETTING_ID } from '../../../shared/src/domain/seed';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
@@ -77,6 +80,9 @@ export interface ClubEngineDeps {
   author: string;
 }
 
+/** The pickup time «Elige la entrega» proposes (v1.17); the phone's card writes the same one (#566 m4). */
+export const GIFT_PICKUP_TIME = '12:00';
+
 export interface GiftPickup {
   date: string;
   time?: string;
@@ -140,40 +146,54 @@ export function giftCancelFields117(before: Fields, author: string, now: string)
 }
 
 /**
- * Uploads the redemptions kept in the phone's legacy meta once, as `redemption` records with no gift order, and clears
- * the meta only after the server confirmed all of them (task 3.3.1). A later load finishes what a cut left pending.
+ * Uploads once the redemptions kept in the phone's legacy meta (#199). The Worker stores a redemption only with its $0
+ * gift order in the same write (#566 M1), and a redemption made before the entity existed never created one, so each
+ * active one goes up with its gift for pickup on the first day available, which Pedidos shows like any other gift. An
+ * undone one spent nothing and is not sent. A card the server already knows (from this phone or another) is never
+ * sent again. While a write waits or was refused it is not repeated, and the meta is cleared only after the server
+ * confirmed every active one.
  */
-export async function uploadClubMeta(deps: ClubEngineDeps, live: () => boolean = () => true): Promise<ClubRedemption[]> {
+export async function uploadClubMeta(deps: ClubEngineDeps, live: () => boolean = () => true, now: () => Date = () => new Date()): Promise<ClubRedemption[]> {
   const legacy = readClubRedemptions(await deps.store.getMeta(CLUB_META));
   if (legacy.length === 0) return [];
-  const records = await deps.store.listRecords();
-  const existing = new Map(records.filter((record) => record.entity === 'redemption').map((record) => [record.id, record] as const));
-  const pending = await deps.store.listPending();
-  for (const redemption of legacy) {
+  const active = legacy.filter((redemption) => redemption.undoneAt === null).sort((a, b) => a.cardNumber - b.cardNumber);
+  const waiting = [...await deps.store.listPending(), ...await deps.store.listFailed()]
+    .map(({ op }) => op.redemption?.id ?? (op.entity === 'redemption' ? op.entityId : null));
+  const setting = await deps.store.getRecord('setting', SETTING_ID);
+  const at = now();
+  const today = localDate(at);
+  const day = firstGiftDay(today, giftCalendar117(setting && !setting.deleted ? setting.fields : {}, today));
+  for (const redemption of active) {
     if (!live()) return legacy;
-    const record = existing.get(redemption.id);
-    if (record && !record.deleted) continue;
-    if (pending.some(({ op }) => op.entity === 'redemption' && op.entityId === redemption.id && op.kind === 'create')) continue;
-    const fields = redemptionFields117(redemption, deps.author, redemption.redeemedAt);
+    if (await deps.store.getRecord('redemption', redemption.id) || waiting.includes(redemption.id) || day === null) continue;
+    const iso = at.toISOString();
+    const giftOrderId = giftOrderIdFor(redemption.id, 1);
+    const upload: ClubRedemption = { ...redemption, attempt: 1, giftOrderId, redeemedBy: deps.author, undoneAt: null };
+    const gift = giftOrderFields117({ clientId: redemption.clientId, now: iso, by: deps.author, pickup: { date: day, time: GIFT_PICKUP_TIME } });
     try {
-      await deps.engine.create('redemption', redemption.id, fields);
+      await deps.engine.createRedemptionGift(giftOrderId, gift, { id: redemption.id, kind: 'create', fields: redemptionFields117(upload, deps.author, iso) });
     } catch {
       return legacy;
     }
   }
   const after = await deps.store.listRecords();
-  const confirmed = new Map(after.filter((record) => record.entity === 'redemption' && !record.deleted).map((record) => [record.id, record] as const));
-  if (legacy.every((redemption) => (confirmed.get(redemption.id)?.seq ?? 0) > 0)) {
+  const confirmed = new Set(after.filter((record) => record.entity === 'redemption' && record.seq > 0).map((record) => record.id));
+  if (active.every((redemption) => confirmed.has(redemption.id))) {
     if (live()) await deps.store.setMeta({ [CLUB_META]: null });
   }
   return legacy;
 }
 
-/** Reads the entity redemptions, uploading the legacy meta first; a cut never loses the legacy copy. */
+/**
+ * The entity redemptions, uploading the legacy meta first. An active legacy redemption the server has not confirmed
+ * still counts on this phone, as in #199: a cut or a refusal never gives its stamps back here.
+ */
 export async function loadClubRedemptions(deps: ClubEngineDeps, live: () => boolean = () => true): Promise<ClubRedemption[]> {
-  await uploadClubMeta(deps, live);
+  const legacy = await uploadClubMeta(deps, live);
   if (!live()) return [];
-  return readEntityRedemptions(await deps.store.listRecords());
+  const entity = readEntityRedemptions(await deps.store.listRecords());
+  const known = new Set(entity.map((redemption) => redemption.id));
+  return [...entity, ...legacy.filter((redemption) => redemption.undoneAt === null && !known.has(redemption.id))];
 }
 
 /**

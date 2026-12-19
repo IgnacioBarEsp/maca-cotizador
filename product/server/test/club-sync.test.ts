@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { giftOrderIdFor, redemptionId } from '../../shared/src/domain/club-florece';
+import { NetworkError, SyncEngine, type Transport } from '../../shared/src/protocol/engine';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
@@ -23,6 +24,7 @@ afterEach(async () => {
   const p = prefix;
   const cp = `cf-${prefix}`;
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM client_alias WHERE alias_id LIKE ? || '%'").bind(p),
     env.DB.prepare("DELETE FROM records WHERE id LIKE ? || '%' OR id LIKE ? || '%'").bind(p, cp),
     env.DB.prepare("DELETE FROM change_log WHERE entity_id LIKE ? || '%' OR entity_id LIKE ? || '%'").bind(p, cp),
     env.DB.prepare("DELETE FROM applied_ops WHERE entity_id LIKE ? || '%' OR entity_id LIKE ? || '%'").bind(p, cp),
@@ -135,16 +137,44 @@ describe('redemption entity on the Worker', () => {
     expect(outcome.results[0]).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
   });
 
-  it('stores a redemption uploaded without a gift order and answers a repeat with id_in_use', async () => {
+  it('never stores a redemption without its gift order: a direct create is refused and burns no stamp (M1)', async () => {
     const client = await newClient();
     const holder = `${prefix}-a`;
+    await seedGroup(holder);
     const data = redemption(client, holder);
-    const fields = { ...data.fields, giftOrderId: `${data.id}-r1` };
-    const first = await send(client, operation(client, 'redemption', data.id, 'create', fields));
-    expect(first.results[0]).toMatchObject({ status: 'applied', record: { entity: 'redemption', id: data.id } });
-    const second = await send(client, operation(client, 'redemption', data.id, 'create', fields));
-    expect(second.results[0]).toMatchObject({ status: 'invalid', reason: 'id_in_use', record: { id: data.id } });
-    expect(await serverRecord('order', fields.giftOrderId as string)).toBeNull();
+    const alone = await send(client, operation(client, 'redemption', data.id, 'create', data.fields));
+    expect(alone.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_gift', record: null });
+    expect(await serverRecord('redemption', data.id)).toBeNull();
+    expect(await serverRecord('order', data.giftId)).toBeNull();
+    // The 8 stamps are still there: the real redemption, with its gift, is applied.
+    expect((await send(client, createRedeemOp(client, holder, data))).results[0]?.status).toBe('applied');
+    const repeat = await send(client, operation(client, 'redemption', data.id, 'create', data.fields));
+    expect(repeat.results[0]).toMatchObject({ status: 'invalid', reason: 'id_in_use', record: { id: data.id } });
+  });
+
+  it('refuses a holder id written with the client of another group as bad_fields, and the real redemption still applies (M1)', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    const other = `${prefix}-z`;
+    await seedGroup(holder);
+    await put('client', other, { createdBy: 'prueba', createdAt: NOW_ISO, name: 'Otra clienta ficticia', channel: 'whatsapp' });
+    const data = redemption(client, holder);
+    const stray = await send(client, operation(client, 'redemption', data.id, 'create', { ...data.fields, clientId: other }));
+    expect(stray.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:id:titular' });
+    expect(await serverRecord('redemption', data.id)).toBeNull();
+    expect((await send(client, createRedeemOp(client, holder, data))).results[0]?.status).toBe('applied');
+  });
+
+  it('a stray row with the holder id of another group answers bad_fields, never server_error (M1)', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder);
+    const data = redemption(client, holder);
+    // Written before this check existed: the id of this group with the client of another one.
+    await put('redemption', data.id, { ...data.fields, clientId: `${prefix}-z` });
+    const outcome = await send(client, createRedeemOp(client, holder, data));
+    expect(outcome.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:id:titular', related: [{ entity: 'redemption', id: data.id }] });
+    expect(await serverRecord('order', data.giftId)).toBeNull();
   });
 });
 
@@ -350,5 +380,212 @@ describe('undo the redemption before the gift is delivered', () => {
     const deliveredFirst = red.undoneAt === null && after.state === 'entregado';
     const undoneFirst = red.undoneAt === LATER && after.state === 'cancelado';
     expect(deliveredFirst || undoneFirst).toBe(true);
+  });
+});
+
+const LATEST = '2026-12-14T20:00:00.000Z';
+const LATEST_MS = Date.parse(LATEST);
+
+function redoData(client: TestClient, holder: string, attempt: number, at = LATEST) {
+  const data = redemption(client, holder, 1, attempt);
+  data.fields = { ...data.fields, redeemedAt: at, createdAt: at };
+  return data;
+}
+
+function redoOp(client: TestClient, holder: string, data: ReturnType<typeof redemption>, baseRevision: number, folio: string): Operation {
+  const op = operation(client, 'order', data.giftId, 'create', giftFields(client, holder, { folio, createdAt: LATEST }), { baseRevision: 0, prevOpId: null });
+  op.redemption = { id: data.id, kind: 'update', baseRevision, fields: data.fields };
+  return op;
+}
+
+describe('redo, merged cards and the answer of each write', () => {
+  it('another florist with «pedidos» redoes a card the first one undid (M2)', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder);
+    const data = redemption(a, holder);
+    expect((await send(a, createRedeemOp(a, holder, data))).results[0]?.status).toBe('applied');
+    expect((await send(a, undoOp(a, data.id, data.giftId, 1, 1, cancelPatch(a)), { now: LATER_MS })).results[0]?.status).toBe('applied');
+    const helper = { ...deviceOf(b), role: 'colaboradora', permissions: ['pedidos'] } as unknown as ReturnType<typeof deviceOf>;
+    const redo = redoData(b, holder, 2);
+    const outcome = await send(b, redoOp(b, holder, redo, 2, `${b.link.deviceCode}-0001`), { now: LATEST_MS, device: helper });
+    expect(outcome.results[0]).toMatchObject({ status: 'applied', record: { id: redo.giftId } });
+    const stored = JSON.parse((await serverRecord('redemption', data.id))!.fields);
+    expect(stored).toMatchObject({ attempt: 2, giftOrderId: redo.giftId, redeemedBy: b.link.uid, createdBy: a.link.uid, undoneAt: null });
+  });
+
+  it('a redeem over two merged cards is applied with the group holder (M3)', async () => {
+    const client = await newClient();
+    const kept = `${prefix}-a`;
+    const absorbed = `${prefix}-b`;
+    await seedGroup(kept, 4);
+    await put('client', absorbed, { createdBy: 'prueba', createdAt: NOW_ISO, name: 'Clienta ficticia B', channel: 'whatsapp' });
+    for (let n = 11; n <= 14; n += 1) {
+      await put('order', `${prefix}-o${n}`, { clientId: absorbed, state: 'entregado', itemsCents: 60_000, totalCents: 60_000, createdAt: '2026-06-10T18:00:00.000Z' });
+      await put('payment', `${prefix}-p${n}`, { orderId: `${prefix}-o${n}`, amountCents: 60_000 });
+    }
+    const data = redemption(client, kept);
+    expect((await send(client, createRedeemOp(client, kept, data))).results[0]).toMatchObject({ status: 'invalid', reason: 'jardin_incompleto' });
+    await env.DB.prepare('INSERT INTO client_alias (alias_id, target_id) VALUES (?, ?)').bind(absorbed, kept).run();
+    expect((await send(client, createRedeemOp(client, kept, data))).results[0]?.status).toBe('applied');
+  });
+
+  it('the redemption comes back with its gift, the redo and the undo, so an undo after a redo is not a conflict (m8)', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder);
+    const data = redemption(client, holder);
+    const first = await send(client, createRedeemOp(client, holder, data));
+    expect(first.results[0]).toMatchObject({ status: 'applied', related: [{ entity: 'redemption', id: data.id, revision: 1, fields: { undoneAt: null } }] });
+    const undone = await send(client, undoOp(client, data.id, data.giftId, 1, 1, cancelPatch(client)), { now: LATER_MS });
+    expect(undone.results[0]).toMatchObject({
+      status: 'applied', record: { id: data.id, revision: 2 }, related: [{ entity: 'order', id: data.giftId, revision: 2, fields: { state: 'cancelado' } }],
+    });
+    const redo = redoData(client, holder, 2);
+    const redone = await send(client, redoOp(client, holder, redo, 2, `${client.link.deviceCode}-0002`), { now: LATEST_MS });
+    const back = redone.results[0]?.related?.find((item) => item.entity === 'redemption');
+    expect(back).toMatchObject({ id: data.id, revision: 3, fields: { attempt: 2, undoneAt: null } });
+    const again = undoOp(client, data.id, redo.giftId, back!.revision, 1, cancelPatch(client, '2026-12-14T20:30:00.000Z'));
+    again.fields = { undoneAt: '2026-12-14T20:30:00.000Z' };
+    const outcome = await send(client, again, { now: Date.parse('2026-12-14T20:30:00.000Z') });
+    expect(outcome.results[0]?.status).toBe('applied');
+  });
+});
+
+describe('a gift order cancelled or deleted from Pedidos undoes its redemption (M4)', () => {
+  async function redeemed(client: TestClient, holder: string, count = 8) {
+    await seedGroup(holder, count);
+    const data = redemption(client, holder);
+    expect((await send(client, createRedeemOp(client, holder, data))).results[0]?.status).toBe('applied');
+    return data;
+  }
+
+  function cancelGift(client: TestClient, giftId: string, baseRevision = 1): Operation {
+    return operation(client, 'order', giftId, 'update', cancelPatch(client), { baseRevision });
+  }
+
+  it('cancelling the gift gives the stamps back in the same write; the card is redeemed again without id_in_use', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    const data = await redeemed(client, holder);
+    const cancelled = await send(client, cancelGift(client, data.giftId), { now: LATER_MS });
+    expect(cancelled.results[0]).toMatchObject({
+      status: 'applied', record: { id: data.giftId, fields: { state: 'cancelado' } },
+      related: [{ entity: 'redemption', id: data.id, revision: 2, fields: { undoneAt: LATER } }],
+    });
+    expect(JSON.parse((await serverRecord('redemption', data.id))!.fields).undoneAt).toBe(LATER);
+    const redo = redoData(client, holder, 2);
+    const again = await send(client, redoOp(client, holder, redo, 2, `${client.link.deviceCode}-0002`), { now: LATEST_MS });
+    expect(again.results[0]).toMatchObject({ status: 'applied', record: { id: redo.giftId } });
+  });
+
+  it('refuses to cancel the gift of an earlier card while a later one is active, and writes nothing', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    const first = await redeemed(client, holder, 16);
+    const second = redemption(client, holder, 2);
+    expect((await send(client, createRedeemOp(client, holder, second, {}, `${client.link.deviceCode}-0002`))).results[0]?.status).toBe('applied');
+    const outcome = await send(client, cancelGift(client, first.giftId), { now: LATER_MS });
+    expect(outcome.results[0]).toMatchObject({ status: 'invalid', reason: 'no_es_la_ultima' });
+    expect(JSON.parse((await serverRecord('order', first.giftId))!.fields).state).toBe('confirmado');
+    expect(JSON.parse((await serverRecord('redemption', first.id))!.fields).undoneAt).toBeNull();
+  });
+
+  it('deleting the gift undoes its redemption', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    const data = await redeemed(client, holder);
+    const deleted = await send(client, operation(client, 'order', data.giftId, 'delete', {}, { baseRevision: 1 }), { now: LATER_MS });
+    expect(deleted.results[0]).toMatchObject({ status: 'applied', related: [{ entity: 'redemption', id: data.id, fields: { undoneAt: LATER } }] });
+  });
+
+  it('deleting a delivered gift keeps its redemption: the stamps stay spent', async () => {
+    const other = await newClient();
+    const holderB = `${prefix}-b`;
+    const delivered = await redeemed(other, holderB);
+    await env.DB.prepare("UPDATE records SET revision = 2, fields = json_set(fields, '$.state', 'entregado') WHERE entity = 'order' AND id = ?")
+      .bind(delivered.giftId).run();
+    const gone = await send(other, operation(other, 'order', delivered.giftId, 'delete', {}, { baseRevision: 2 }), { now: LATER_MS });
+    expect(gone.results[0]?.status).toBe('applied');
+    expect(JSON.parse((await serverRecord('redemption', delivered.id))!.fields).undoneAt).toBeNull();
+  });
+});
+
+describe('the phone after each answer, before any pull', () => {
+  /** An engine over the client's store whose push runs the Worker at a fixed instant and whose pull never arrives. */
+  function engineAt(client: TestClient, now: () => number): SyncEngine {
+    const transport: Transport = {
+      push: async (request) => {
+        const outcome = await push({ ...env } as Env, deviceOf(client), request.ops, new QueryBudget(), now());
+        return { status: 200, body: { epoch: client.link.epoch, results: outcome.results } };
+      },
+      pull: async () => { throw new NetworkError(); },
+    };
+    return new SyncEngine(client.store, transport, { deviceId: client.link.deviceId, deviceCode: client.link.deviceCode }, () => crypto.randomUUID());
+  }
+
+  function phoneGift(client: TestClient, holder: string, patch: Fields = {}): Fields {
+    const { folio: _folio, ...fields } = giftFields(client, holder, patch);
+    return fields;
+  }
+
+  it('redeem, undo, redo and undo again from one phone: no conflict, no failed write (m8)', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder);
+    let clock = NOW;
+    const phone = engineAt(client, () => clock);
+    const data = redemption(client, holder);
+    await phone.createRedemptionGift(data.giftId, phoneGift(client, holder), { id: data.id, kind: 'create', fields: data.fields });
+    expect(await phone.sync()).toMatchObject({ failed: 0, conflicts: 0 });
+    expect(await client.store.getRecord('redemption', data.id)).toMatchObject({ revision: 1 });
+    clock = LATER_MS;
+    await phone.undoRedemption(data.id, { undoneAt: LATER }, { orderId: data.giftId, fields: cancelPatch(client) });
+    expect(await phone.sync()).toMatchObject({ failed: 0, conflicts: 0 });
+    clock = LATEST_MS;
+    const redo = redoData(client, holder, 2);
+    const local = await client.store.getRecord('redemption', data.id);
+    expect(local?.revision).toBe(2);
+    await phone.createRedemptionGift(redo.giftId, phoneGift(client, holder, { createdAt: LATEST }), { id: data.id, kind: 'update', baseRevision: local!.revision, fields: redo.fields });
+    expect(await phone.sync()).toMatchObject({ failed: 0, conflicts: 0 });
+    expect(await client.store.getRecord('redemption', data.id)).toMatchObject({ revision: 3, fields: { attempt: 2 } });
+    clock = Date.parse('2026-12-14T20:30:00.000Z');
+    await phone.undoRedemption(data.id, { undoneAt: '2026-12-14T20:30:00.000Z' }, { orderId: redo.giftId, fields: cancelPatch(client, '2026-12-14T20:30:00.000Z') });
+    expect(await phone.sync()).toMatchObject({ failed: 0, conflicts: 0 });
+    expect(JSON.parse((await serverRecord('redemption', data.id))!.fields).undoneAt).toBe('2026-12-14T20:30:00.000Z');
+  });
+
+  it('a phone that lost the race holds the stored redemption and gifts at once, without its own gift (m9)', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder);
+    const data = redemption(a, holder);
+    expect((await send(a, createRedeemOp(a, holder, data))).results[0]?.status).toBe('applied');
+    expect((await send(a, undoOp(a, data.id, data.giftId, 1, 1, cancelPatch(a)), { now: LATER_MS })).results[0]?.status).toBe('applied');
+    const redo = redoData(a, holder, 2);
+    expect((await send(a, redoOp(a, holder, redo, 2, `${a.link.deviceCode}-0002`), { now: LATEST_MS })).results[0]?.status).toBe('applied');
+    // B never pulled: it redeems the card as new, with the first gift id and another day.
+    const phone = engineAt(b, () => LATEST_MS);
+    const mine = redemption(b, holder);
+    await phone.createRedemptionGift(mine.giftId, phoneGift(b, holder, { deliveryDate: '2026-12-17' }), { id: mine.id, kind: 'create', fields: mine.fields });
+    expect(await phone.sync()).toMatchObject({ failed: 0 });
+    expect(await b.store.getRecord('redemption', data.id)).toMatchObject({ fields: { attempt: 2, giftOrderId: redo.giftId, undoneAt: null } });
+    expect(await b.store.getRecord('order', mine.giftId)).toMatchObject({ deleted: false, fields: { state: 'cancelado', deliveryDate: '2026-12-16' } });
+    expect(await b.store.getRecord('order', redo.giftId)).toMatchObject({ deleted: false, fields: { state: 'confirmado' } });
+    expect(await b.store.listPending()).toHaveLength(0);
+  });
+
+  it('a refused redemption leaves no redemption and no gift on the phone (m9)', async () => {
+    const client = await newClient();
+    const holder = `${prefix}-a`;
+    await seedGroup(holder, 7);
+    const phone = engineAt(client, () => NOW);
+    const data = redemption(client, holder);
+    await phone.createRedemptionGift(data.giftId, phoneGift(client, holder), { id: data.id, kind: 'create', fields: data.fields });
+    expect(await phone.sync()).toMatchObject({ failed: 1 });
+    expect(await client.store.getRecord('redemption', data.id)).toMatchObject({ deleted: true });
+    expect(await client.store.getRecord('order', data.giftId)).toMatchObject({ deleted: true });
   });
 });

@@ -117,7 +117,7 @@ export function Clients117(props: ClientsProps117) {
     }).finally(() => setClubBusy(false));
   };
   const clubProps = hasClub && selected
-    ? { club: club?.clientId === selected.id ? club : null, state: clubState, status: clubStatus, busy: clubBusy, reward: openReward, undo: undoRedeem }
+    ? { club: club?.clientId === selected.id ? club : null, state: clubState, status: clubStatus, busy: clubBusy, writable: clubPort.canWrite(), reward: openReward, undo: undoRedeem }
     : undefined;
 
   const listBody = (

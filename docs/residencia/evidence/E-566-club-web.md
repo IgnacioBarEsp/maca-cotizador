@@ -23,9 +23,10 @@
 
 ## Pruebas
 
-- `product/app`: `npx tsc --noEmit` PASS; `npx vitest run` PASS con 209 archivos y 2552 pruebas, entre ellas `src/club/club117.test.ts` (9), `src/ui/reward117.test.ts` (6), el caso del Club en `src/shell/connectedQuote117.test.ts` y `src/flows` (11).
-- `product/server`: `npx tsc --noEmit` PASS; `npx vitest run` PASS con 36 archivos y 370 pruebas.
-- `product/shared`: `npx tsc --noEmit` PASS.
+- `product/app`: `npx tsc --noEmit` PASS; `npx vitest run` PASS con 210 archivos y 2569 pruebas, entre ellas `src/club/club117.test.ts` (10), `src/club/clubFlorece.test.ts` (13), `src/ui/reward117.test.ts` (7), el caso del Club en `src/shell/connectedQuote117.test.ts` y `src/flows` (11).
+- `product/server`: `npx tsc --noEmit` PASS; `npx vitest run` PASS con 37 archivos y 402 pruebas, entre ellas `test/club-sync.test.ts` (30) y `test/club.test.ts` (10).
+- `product/shared`: `npx tsc --noEmit` PASS; `npx vitest run` PASS con 47 archivos y 671 pruebas, entre ellas `test/club-redemption117.test.ts` (21).
+- Revisión independiente del PR #586 (0 Blocker, 4 Major, 9 Minor): los cuatro Major y los nueve Minor corregidos con pruebas; `EXPLAIN QUERY PLAN` local (SQLite 3.50) confirma que las lecturas del grupo usan los índices parciales de 0008. Diferencias anotadas en `descartadas.md` (#566).
 
 ## Pendiente
 

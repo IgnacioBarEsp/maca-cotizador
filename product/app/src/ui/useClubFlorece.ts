@@ -3,7 +3,7 @@ import type { ClubRedemption } from '../../../shared/src/domain/club-florece';
 import { firstGiftDay, giftCalendar117 } from '../../../shared/src/domain/club-gift-day117';
 import { localDate } from '../../../shared/src/domain/quote';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
-import { CLUB_PROBLEMS, clubMotive, clubView, loadClubRedemptions, redeemClubCard, undoClubRedemption, type ClubView, type ClubWrite } from '../club/clubFlorece';
+import { CLUB_PROBLEMS, GIFT_PICKUP_TIME, clubMotive, clubView, loadClubRedemptions, redeemClubCard, undoClubRedemption, type ClubView, type ClubWrite } from '../club/clubFlorece';
 import type { SessionApi } from '../shell/useSession';
 
 export interface ClubOfClient {
@@ -65,7 +65,8 @@ export function useClubFlorece(api: SessionApi, clientId: string): ClubOfClient 
       const calendar = giftCalendar117(setting && !setting.deleted ? setting.fields : {}, today);
       const day = firstGiftDay(today, calendar);
       if (!day) return { ok: false as const, reason: 'dia' };
-      return await redeemClubCard(deps, { ...base, cardNumber: view.cardNumber, now: at(), by: author, pickup: { date: day } });
+      // The first day and the pickup time the web proposes (m4); choosing them here waits for the native redesign.
+      return await redeemClubCard(deps, { ...base, cardNumber: view.cardNumber, now: at(), by: author, pickup: { date: day, time: GIFT_PICKUP_TIME } });
     }),
     undo: (id) => void write(() => undoClubRedemption(deps, { ...base, id, now: at() })),
     motive: (orderId) => {

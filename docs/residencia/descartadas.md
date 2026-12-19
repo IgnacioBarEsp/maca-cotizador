@@ -234,7 +234,13 @@ El día para recoger el regalo sigue `giftDate()` de v1.17: empieza dos días de
 
 Pantalla web (P-118), diferencias decididas por delegación el 18 de diciembre de 2026; Ignacio puede cambiarlas:
 
-- «Confirmar canje» guarda el canje y su pedido de regalo a $0 en una sola escritura en el taller y vuelve a la ficha con «Canje guardado · Nuevo jardín». El pedido de regalo queda en la agenda; no suena ni celebra como v1.17. Los canjes que quedaron en la meta del navegador se suben una vez y se borran tras la confirmación del servidor.
+- «Confirmar canje» guarda el canje y su pedido de regalo a $0 en una sola escritura en el taller y vuelve a la ficha con «Canje guardado · Nuevo jardín». El pedido de regalo queda en la agenda; no suena ni celebra como v1.17. Los canjes activos que quedaron en la meta del navegador o del teléfono se suben una vez, cada uno con su regalo a $0 para recoger el primer día disponible a las 12:00, porque el taller no guarda un canje sin su regalo; un canje deshecho no se sube. La meta se borra tras la confirmación del servidor.
+- Cancelar o borrar el pedido de regalo en Pedidos deshace su canje en la misma escritura y devuelve los sellos, con las reglas de «Deshacer canje» (solo la última tarjeta). Borrar un regalo ya entregado no devuelve los sellos. Se eligió esto sobre bloquear la cancelación y pedir «Deshacer canje», porque Pedidos ya pide confirmar al cancelar y así la tarjeta nunca queda trabada.
+- Sin el permiso de pedidos, la ficha no muestra «Canjear arreglo sorpresa» ni «Deshacer canje», como el detalle del pedido oculta sus acciones.
+- Al entregarse el regalo, la ficha deja de mostrar «Regalo · tarjeta N · Por recoger».
+- Si falta la hora, el aviso dice «Elige la hora de recolección.»; no menciona el cobro del envío, porque el regalo se recoge a $0. El HTML v1.17 no está en el repositorio para confirmar su texto exacto.
+- La app nativa canjea con el primer día disponible y las 12:00, sin elegir día ni hora y sin los avisos de alta demanda; elegirlos queda para el rediseño nativo.
+- El servidor une las fichas con `client_alias`, que escribe `accept_merge`. La app aún no tiene unión de fichas ni recibe esos alias, así que cuenta el jardín de una sola ficha; el servidor decide con el grupo completo.
 - El regalo se recoge en tienda: no se ofrece «A domicilio» (fuera de alcance de #566), así que tampoco hay turno, dirección ni cobro de envío. «Por cobrar» siempre es $0.
 - «Volver» va al pie junto a «Confirmar canje», porque la web no tiene la barra de regreso de v1.17.
 - «Deshacer canje» está en la ficha, junto a «Regalo · tarjeta N», y no en el pedido de regalo. Su confirmación dice «Se retirará el regalo y se devolverán los sellos válidos.», sin «de la agenda»; deshacer marca el canje y cancela el pedido de regalo en la misma escritura.

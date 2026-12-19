@@ -38,6 +38,8 @@ export type ClubPanelProps117 = {
   state: 'loading' | 'ready' | 'error';
   status: string;
   busy: boolean;
+  /** The account has «pedidos»: only then «Canjear arreglo sorpresa» and «Deshacer canje» are shown, as in Pedidos. */
+  writable: boolean;
   reward: () => void;
   undo: (id: string) => void;
   openOrder?: ((id: string) => void) | undefined;
@@ -49,7 +51,7 @@ function progress(count: number, gift: boolean): string {
   return lead + (count === CARD - 1 ? '¡Solo falta un sello para el regalo!' : `Faltan ${CARD - count} sellos para el regalo.`);
 }
 
-export function ClubPanel117({ club, state, status, busy, reward, undo, openOrder, canOpen }: ClubPanelProps117) {
+export function ClubPanel117({ club, state, status, busy, writable, reward, undo, openOrder, canOpen }: ClubPanelProps117) {
   const undoRef = useRef<HTMLDialogElement>(null);
   if (state === 'loading' && club === null) {
     return <section className="panel stack garden" data-testid="client-club"><h2>Club Florece</h2><p>Cargando el jardín…</p></section>;
@@ -70,7 +72,7 @@ export function ClubPanel117({ club, state, status, busy, reward, undo, openOrde
       {ready ? (
         <>
           <p>{club.canRedeem ? '¡Jardín completo! Puedes ofrecerle un arreglo sorpresa.' : '¡Jardín completo! El Club ya cerró.'}</p>
-          {club.canRedeem ? (
+          {club.canRedeem && writable ? (
             <button type="button" className="btn" data-testid="club-reward" disabled={busy} onClick={reward}><Lotus117 />{REDEEM_LABEL117}</button>
           ) : null}
         </>
@@ -81,7 +83,7 @@ export function ClubPanel117({ club, state, status, busy, reward, undo, openOrde
             {`Regalo · tarjeta ${gift.cardNumber}`}
             <small>{gift.pickup ? `Por recoger · ${clubDay117(gift.pickup.date)} · ${gift.pickup.time}` : 'Por recoger'}</small>
           </span>
-          {club.undoId === gift.id ? (
+          {writable && club.undoId === gift.id ? (
             <button type="button" className="link" data-testid="club-undo" disabled={busy} onClick={() => undoRef.current?.showModal()}>Deshacer canje</button>
           ) : null}
         </div>

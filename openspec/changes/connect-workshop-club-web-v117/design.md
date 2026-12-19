@@ -24,9 +24,10 @@ El canje es un `create` de `order` (el regalo) que lleva el canje adjunto, como 
 
 | Comprueba | Si falla |
 | --- | --- |
-| Los ids: canje `cf-<titular>-<tarjeta>`, regalo `…-r<intento>`, titular = id menor del grupo de fichas unidas (`mergedInto`) que guarda el servidor | `bad_redemption` |
+| Los ids: canje `cf-<titular>-<tarjeta>`, regalo `…-r<intento>`, titular = id menor del grupo de fichas unidas (`client_alias`, lo que escribe `accept_merge`) que guarda el servidor | `bad_fields:id:titular` (id o ficha de otro grupo) y `bad_redemption` (intento o regalo) |
 | El jardín, con `clubCard` sobre sus propios pedidos, pagos y canjes del grupo: la tarjeta en mano es la que vio la florista y está completa, dentro de las fechas del Club | `jardin_incompleto`, `tarjeta_equivocada`, `fuera_de_fechas` |
 | Que no exista un canje activo de esa tarjeta | `id_in_use` con el canje guardado |
+| Que el canje llegue con su regalo: un `create` de `redemption` sin pedido no se guarda | `bad_gift` |
 | Que el regalo valga cero: `itemsCents`, `shippingCents` y `totalCents` en 0, `modality` `recoleccion` | `bad_gift` |
 | Que el día para recoger cumpla la regla 5 | `bad_pickup_date` |
 
@@ -36,7 +37,7 @@ El pedido de regalo: `origin` `propio`, la ficha titular, una línea «Arreglo s
 
 ### 4. Deshacer antes de entregar
 
-Deshacer es un `update` del canje (`undoneAt`, `baseRevision`) con la cancelación del regalo adjunta (`baseRevision` del pedido), en la misma transacción. El servidor rechaza si el regalo está `entregado` (`regalo_entregado`), si hay una tarjeta posterior activa (`no_es_la_ultima`) o si alguna revisión cambió (conflicto). Como entregar un pedido `cancelado` ya es imposible, entregar y deshacer a la vez desde dos teléfonos deja siempre uno de los dos: el que llega primero. Esto cierra la carrera deshacer/entregar de 199D m-a. Con escrituras pendientes de enviar la app no ofrece deshacer (`regalo_desconocido`), y el servidor decide de todos modos.
+Deshacer es un `update` del canje (`undoneAt`, `baseRevision`) con la cancelación del regalo adjunta (`baseRevision` del pedido), en la misma transacción. El servidor rechaza si el regalo está `entregado` (`regalo_entregado`), si hay una tarjeta posterior activa (`no_es_la_ultima`) o si alguna revisión cambió (conflicto). Como entregar un pedido `cancelado` ya es imposible, entregar y deshacer a la vez desde dos teléfonos deja siempre uno de los dos: el que llega primero. Esto cierra la carrera deshacer/entregar de 199D m-a. Cancelar o borrar el regalo desde Pedidos deshace su canje en la misma escritura y con las mismas reglas (`no_es_la_ultima`, conflicto); borrar un regalo ya entregado no devuelve los sellos. Así la tarjeta se puede volver a canjear con un `update` y nunca queda en `id_in_use`. La respuesta de cada escritura trae el canje o el regalo que cambió, para que el teléfono tenga su revisión sin esperar a la siguiente lectura. Con escrituras pendientes de enviar la app no ofrece deshacer (`regalo_desconocido`), y el servidor decide de todos modos.
 
 ### 5. Elegir el día para recoger
 
@@ -48,7 +49,7 @@ El servidor repite la anticipación, el domingo, los descansos, los días sin en
 
 El HTML v1.17 dice «El regalo se guarda en este teléfono». Con la entidad deja de ser cierto, y la casa no muestra un texto falso, así que la web dice «Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.» Lo aprobó el orquestador el 18 de diciembre y la diferencia está anotada en `descartadas.md`. La hoja nativa deja de mostrar «El canje se guarda solo en este teléfono» cuando el teléfono ya subió su meta.
 
-Al primer arranque con la entidad, la app sube cada canje de la meta como `create` de `redemption` sin regalo (`giftOrderId` sin pedido, que el dominio ya trata como `sin_pedido`). Un `id_in_use` se adopta igual que en la regla 3. La meta se borra solo cuando el servidor confirmó todos.
+Al primer arranque con la entidad, la app sube cada canje activo de la meta con su regalo a $0 para recoger el primer día disponible a las 12:00, como un canje nuevo: el servidor nunca guarda un canje sin su regalo (regla 3). Un canje deshecho no gastó sellos y no se sube. Un `id_in_use` se adopta igual que en la regla 3, y una tarjeta que el servidor ya conoce no se vuelve a subir. La meta se borra solo cuando el servidor confirmó todos los activos.
 
 ### 7. Lugar en el flujo
 

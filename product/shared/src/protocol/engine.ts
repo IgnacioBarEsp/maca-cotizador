@@ -880,18 +880,18 @@ export class SyncEngine {
         const storedFields = { id: stored.id, ...stored.fields } as unknown as ClubRedemption;
         if (localRedemption) {
           const localFields = { id: localRedemption.id, ...localRedemption.fields } as unknown as ClubRedemption;
+          latest.set(recordKey('redemption', stored.id), stored);
+          // The local gift never reached the server: it goes now, not at the next pull (m9). When the server keeps a
+          // gift with the same id, `result.record` below puts the server's copy back.
+          if (entry.op.entity === 'order') latest.set(recordKey('order', entry.op.entityId), tombstone('order', entry.op.entityId));
           try {
             const resolved = resolveRedemptionRace(localFields, storedFields);
-            latest.set(recordKey('redemption', stored.id), stored);
-            const adoptedGift = typeof resolved.adopt.giftOrderId === 'string' ? resolved.adopt.giftOrderId : storedFields.giftOrderId;
-            if (entry.op.entity === 'order' && adoptedGift !== entry.op.entityId) {
-              latest.set(recordKey('order', entry.op.entityId), tombstone('order', entry.op.entityId));
-            }
             if (resolved.extraGiftOrderId && resolved.extraGiftOrderId !== entry.op.entityId) {
               latest.set(recordKey('order', resolved.extraGiftOrderId), tombstone('order', resolved.extraGiftOrderId));
             }
           } catch {
-            latest.set(recordKey('redemption', stored.id), stored);
+            // Another record of the same card won: the local one was never stored either.
+            if (localRedemption.kind === 'create') latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
           }
         } else {
           latest.set(recordKey('redemption', stored.id), stored);
@@ -926,6 +926,12 @@ export class SyncEngine {
       }
       if (!adoptedRedemption && result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      // A refused redemption written with its gift: a new one goes, a redo takes back the server's copy (it comes in
+      // `related`), so the card never shows a redemption the server does not have.
+      if (!adoptedRedemption && localRedemption && ['invalid', 'conflict', 'gone'].includes(result.status)
+        && localRedemption.kind === 'create' && !result.related?.some((item) => item.entity === 'redemption' && item.id === localRedemption.id)) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
       }
       if (entry.op.counterQuote && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         const quoteId = String(entry.op.fields.quoteId);

@@ -1,6 +1,6 @@
 # Parches para archivos calientes (#566)
 
-Este change no edita archivos calientes: `sync.ts`, `registry.ts`, `ConnectedQuote117.tsx`, `dictionary.ts`, `protocol/*`, `package.json` ni migraciones. Lo que hace falta en ellos para cerrar las tareas 2.1 a 2.4 está aquí, para que lo aplique quien tenga esos archivos. La lógica ya está escrita y probada en archivos nuevos:
+Estos parches se aplicaron en el mismo change (PR #586): `sync.ts`, `ConnectedQuote117.tsx`, `dictionary.ts`, `protocol/*` y la migración 0008 ya los traen, con los arreglos de la revisión independiente (M1 a M4). Este archivo queda como registro de lo que se pidió; donde difiera del código, manda el código. Lo que hacía falta para cerrar las tareas 2.1 a 2.4 está aquí. La lógica ya está escrita y probada en archivos nuevos:
 
 - `product/shared/src/domain/club-gift-day117.ts`: el día para recoger (regla 5, tarea 2.5).
 - `product/shared/src/domain/club-redemption117.ts`: lo que el Worker comprueba al canjear y al deshacer (reglas 3 y 4).

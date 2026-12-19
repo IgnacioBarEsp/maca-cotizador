@@ -21,8 +21,18 @@ async function put(entity: string, id: string, fields: Fields, options: { revisi
   ]);
 }
 
+/** What `accept_merge` stores (sync.ts): the alias row and the absorbed card emptied and deleted. */
+async function merge(absorbed: string, kept: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO client_alias (alias_id, target_id) VALUES (?, ?)').bind(absorbed, kept),
+    env.DB.prepare("UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1 WHERE entity = 'client' AND id = ?")
+      .bind(new Date(NOW).toISOString(), absorbed),
+  ]);
+}
+
 afterEach(async () => {
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM client_alias WHERE alias_id LIKE 'club-%' OR target_id LIKE 'club-%'"),
     env.DB.prepare("DELETE FROM records WHERE id LIKE 'club-%' OR id LIKE 'cf-club-%'"),
     env.DB.prepare("DELETE FROM change_log WHERE actor = 'prueba' AND (entity_id LIKE 'club-%' OR entity_id LIKE 'cf-club-%')"),
   ]);
@@ -58,24 +68,46 @@ async function check(clientId: string, r: ClubRedemption, by = UID) {
 }
 
 describe('readClientGroup', () => {
-  it('follows mergedInto both ways', async () => {
+  it('follows the client_alias rows of accept_merge both ways (M3)', async () => {
     await put('client', 'club-a', { name: 'Clienta ficticia A' });
-    await put('client', 'club-b', { name: 'Clienta ficticia B', mergedInto: 'club-a' });
-    await put('client', 'club-c', { name: 'Clienta ficticia C', mergedInto: 'club-b' }, { deleted: true });
+    await put('client', 'club-b', { name: 'Clienta ficticia B' });
+    await put('client', 'club-c', { name: 'Clienta ficticia C' });
     await put('client', 'club-z', { name: 'Otra clienta ficticia' });
+    await merge('club-b', 'club-a');
+    await merge('club-c', 'club-b');
     expect(await readClientGroup(env.DB, 'club-c')).toEqual(['club-a', 'club-b', 'club-c']);
     expect(await readClientGroup(env.DB, 'club-a')).toEqual(['club-a', 'club-b', 'club-c']);
     expect(await readClientGroup(env.DB, 'club-z')).toEqual(['club-z']);
+  });
+
+  it('ignores mergedInto, which only the server could write and nothing writes', async () => {
+    await put('client', 'club-a', { name: 'Clienta ficticia A' });
+    await put('client', 'club-b', { name: 'Clienta ficticia B', mergedInto: 'club-a' });
+    expect(await readClientGroup(env.DB, 'club-b')).toEqual(['club-b']);
+  });
+
+  it('two merged cards add up their stamps (M3)', async () => {
+    await put('client', 'club-a', { name: 'Clienta ficticia A' });
+    await put('client', 'club-b', { name: 'Clienta ficticia B' });
+    await paidOrders(8, ['club-a', 'club-b']);
+    expect((await readClubGroup(env.DB, 'club-a')).orders).toHaveLength(4);
+    expect(await check('club-a', redemption('club-a'))).toEqual({ ok: false, reason: 'jardin_incompleto' });
+    await merge('club-b', 'club-a');
+    const group = await readClubGroup(env.DB, 'club-a');
+    expect(group.clientIds).toEqual(['club-a', 'club-b']);
+    expect(group.orders).toHaveLength(8);
+    expect(await check('club-a', redemption('club-a'))).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
   });
 });
 
 describe('the server validates the stamps with its own data', () => {
   it('accepts a full garden spread over merged cards, with the titular card', async () => {
     await put('client', 'club-a', { name: 'Clienta ficticia A' });
-    await put('client', 'club-b', { name: 'Clienta ficticia B', mergedInto: 'club-a' });
+    await put('client', 'club-b', { name: 'Clienta ficticia B' });
+    await merge('club-b', 'club-a');
     await paidOrders(8, ['club-a', 'club-b']);
     expect(await check('club-b', redemption('club-a'))).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
-    expect(await check('club-b', redemption('club-b'))).toEqual({ ok: false, reason: 'bad_redemption' });
+    expect(await check('club-b', redemption('club-b'))).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
   });
 
   it('never counts an order twice: an order edited many times is one stamp', async () => {

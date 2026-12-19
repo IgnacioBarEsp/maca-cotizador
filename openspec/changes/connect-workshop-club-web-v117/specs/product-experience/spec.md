@@ -54,12 +54,17 @@ The screen «Arreglo sorpresa» SHALL show the client's garden of 8 stamps, the 
 
 ### Requirement: Redeem each card once across phones
 
-The server SHALL keep at most one active redemption and one gift order per card of a group of merged clients, recount the garden from its own records before accepting a redemption and answer a second redemption of the same card with `id_in_use` and the stored record.
+The server SHALL keep at most one active redemption and one gift order per card of a group of merged clients, recount the garden from its own records before accepting a redemption, store a redemption only with its gift order in the same write and answer a second redemption of the same card with `id_in_use` and the stored record.
 
 #### Scenario: Two phones redeem the same card
 
 - **WHEN** two phones offline redeem the same full card and then sync
 - **THEN** the server keeps the first redemption and its gift, the second phone adopts it, and the workshop has one gift
+
+#### Scenario: A redemption without its gift
+
+- **WHEN** a phone sends a redemption record without its gift order
+- **THEN** the server rejects it with `bad_gift`, stores nothing and the 8 stamps stay available
 
 #### Scenario: A phone with an old count redeems
 
@@ -68,7 +73,7 @@ The server SHALL keep at most one active redemption and one gift order per card 
 
 ### Requirement: Undo the redemption before the gift is delivered
 
-Undoing SHALL apply only to the latest active card of the group, cancel its gift order and return the 8 stamps in one write, and the server SHALL reject it when the gift was delivered or any revision changed.
+Undoing SHALL apply only to the latest active card of the group, cancel its gift order and return the 8 stamps in one write, and the server SHALL reject it when the gift was delivered or any revision changed. Cancelling or deleting a gift order that was not delivered SHALL undo its redemption in the same write, with the same rules.
 
 #### Scenario: Undo in time
 
@@ -79,6 +84,11 @@ Undoing SHALL apply only to the latest active card of the group, cancel its gift
 
 - **WHEN** one phone delivers the gift while another undoes the redemption
 - **THEN** the server accepts only the write that arrives first, and the other phone sees the gift delivered or the redemption undone
+
+#### Scenario: The gift is cancelled in Pedidos
+
+- **WHEN** a florist cancels the gift order of the latest card from Pedidos
+- **THEN** its redemption is undone in the same write, the garden shows 8 of 8 again and the card can be redeemed again without `id_in_use`
 
 #### Scenario: Undo with unsent writes
 
@@ -96,7 +106,7 @@ When the screen opens or returns without a full garden available, it SHALL show 
 
 ### Requirement: Keep the redemptions saved on a phone
 
-The app SHALL upload once the redemptions kept in the phone's meta as redemption records, adopt any that the server already has and clear the meta only after the server confirmed all of them.
+The app SHALL upload once each active redemption kept in the phone's meta with its $0 gift order in the same write, adopt any that the server already has and clear the meta only after the server confirmed all of them.
 
 #### Scenario: A phone with earlier redemptions
 

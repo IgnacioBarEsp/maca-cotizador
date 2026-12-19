@@ -478,6 +478,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     if (!result.ok) throw new Error(clubProblem117(result.reason));
   };
   const club: ClientPort117['club'] = orderData ? {
+    canWrite: () => canWritePermission('pedidos'),
     load: async (clientId) => {
       const guard = writeGuard();
       return await loadClub117(port.deps, () => writeLive117(guard, null), clientId, clubData());

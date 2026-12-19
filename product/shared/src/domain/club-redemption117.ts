@@ -51,7 +51,7 @@ export interface StoredClubRedemption extends ClubRedemption {
 
 /** Everything the server read for one group of merged client cards. */
 export interface ClubGroup117 {
-  /** Every client card of the group, as the server resolves `mergedInto`. */
+  /** Every client card of the group, as the server resolves `client_alias` (the merges `accept_merge` stores). */
   clientIds: readonly string[];
   orders: readonly ClubOrder[];
   payments: readonly StoredClubPayment[];
@@ -73,6 +73,8 @@ export interface GiftOrder117 {
 
 export type RedemptionRejection =
   | 'bad_redemption'
+  /** The id or the holder is not the one of this group: `cf-<holder>-<card>` with the group's smallest client id. */
+  | 'bad_fields:id:titular'
   | 'id_in_use'
   | 'conflicto'
   | 'fuera_de_fechas'
@@ -130,6 +132,14 @@ export function groupCard117(group: ClubGroup117, window: ClubWindow, today: str
   });
 }
 
+/**
+ * The redemption a gift order belongs to, read from its id (`<redemption>-r<attempt>`); null for any other order.
+ * Pedidos uses it to undo the redemption when its gift is cancelled or deleted (#566 M4).
+ */
+export function redemptionOfGift(orderId: string): string | null {
+  return /^(cf-.+-\d+)-r\d+$/.exec(orderId)?.[1] ?? null;
+}
+
 /** Whether `gift` is the $0 pickup order a redemption creates (design rule 3). */
 export function isClubGift117(gift: GiftOrder117, redemption: Pick<ClubRedemption, 'giftOrderId' | 'clientId'>): boolean {
   return gift.id === redemption.giftOrderId
@@ -144,20 +154,23 @@ export function isClubGift117(gift: GiftOrder117, redemption: Pick<ClubRedemptio
 
 /**
  * The `create` of a gift order with its redemption attached (or the redo of an undone card, an `update` of the
- * redemption with `baseRevision`). The checks run in this order:
+ * redemption with `baseRevision`). Every create of a redemption goes through here: one written without its gift order
+ * (`gift` null) never passes, so no stamp is spent without a gift. The checks run in this order:
  * 1. the shape of the redemption and its author → `bad_redemption`;
  * 2. an active redemption of the same card in the group → `id_in_use` with the stored record;
- * 3. the ids: `cf-<holder>-<card>`, the holder = smallest id of the group (or the stored record's for a redo), the
- *    next attempt and `…-r<attempt>` for the gift → `bad_redemption`; a redo on a changed record → `conflicto`;
+ * 3. the ids: `cf-<holder>-<card>` with the holder = smallest id of the group (or the stored record's for a redo) →
+ *    `bad_fields:id:titular`; the next attempt and `…-r<attempt>` for the gift → `bad_redemption`; a redo on a
+ *    changed record → `conflicto`;
  * 4. the garden recounted by the server: inside the club dates, the card in hand, complete →
  *    `fuera_de_fechas`, `tarjeta_equivocada`, `jardin_incompleto`;
- * 5. the gift is the $0 pickup order of the titular card → `bad_gift`;
+ * 5. the gift is the $0 pickup order of the titular card, written in the same operation → `bad_gift`;
  * 6. the pickup day follows rule 5 → `bad_pickup_date` with the reason.
  */
 export function checkRedemptionCreate(input: {
   group: ClubGroup117;
   redemption: ClubRedemption;
-  gift: GiftOrder117;
+  /** The gift order of the same operation; null when the redemption travels alone, which is always refused. */
+  gift: GiftOrder117 | null;
   /** The uid of the session that writes; it must be `redeemedBy`. */
   by: string;
   /** Today in the shop's calendar, from the server's clock. */
@@ -191,10 +204,8 @@ export function checkRedemptionCreate(input: {
   }
   const expectedClient = sameCard?.clientId ?? holder;
   const expectedAttempt = sameCard ? sameCard.attempt + 1 : 1;
-  if (
-    redemption.id !== expectedId || redemption.clientId !== expectedClient
-    || redemption.attempt !== expectedAttempt || redemption.giftOrderId !== expectedGift
-  ) return { ok: false, reason: 'bad_redemption' };
+  if (redemption.id !== expectedId || redemption.clientId !== expectedClient) return { ok: false, reason: 'bad_fields:id:titular' };
+  if (redemption.attempt !== expectedAttempt || redemption.giftOrderId !== expectedGift) return { ok: false, reason: 'bad_redemption' };
   if (sameCard && input.baseRevision !== sameCard.revision) return { ok: false, reason: 'conflicto', existing: sameCard };
 
   const card = groupCard117(group, input.window, input.today);
@@ -203,7 +214,7 @@ export function checkRedemptionCreate(input: {
   if (card.cardNumber !== redemption.cardNumber) return { ok: false, reason: 'tarjeta_equivocada' };
   if (!card.canRedeem) return { ok: false, reason: 'jardin_incompleto' };
 
-  if (!isClubGift117(gift, redemption)) return { ok: false, reason: 'bad_gift' };
+  if (gift === null || !isClubGift117(gift, redemption)) return { ok: false, reason: 'bad_gift' };
   const pickup = giftDayVerdict(gift.deliveryDate, input.today, input.calendar);
   if (!pickup.ok) return { ok: false, reason: 'bad_pickup_date', pickup: pickup.reason };
 

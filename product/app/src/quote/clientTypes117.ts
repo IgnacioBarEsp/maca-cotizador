@@ -15,6 +15,8 @@ export const channels117: Record<ClientInput["channel"], string> = {
 /** Club Florece web v1.17 (#566): the garden of one client, its redemption and its undo. Errors carry the message to show. */
 export type ClubPort117 = {
   load: (clientId: string) => Promise<Club117>;
+  /** Whether this account may redeem and undo («pedidos»); without it neither action is shown (m6). */
+  canWrite: () => boolean;
   redeem: (clientId: string, cardNumber: number, pickup: GiftPickup117) => Promise<void>;
   undo: (clientId: string, id: string) => Promise<void>;
 };

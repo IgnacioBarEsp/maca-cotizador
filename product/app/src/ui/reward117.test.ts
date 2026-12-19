@@ -192,7 +192,7 @@ describe('Reward117: «Arreglo sorpresa» de v1.17', () => {
 });
 
 describe('ClubPanel117: el jardín en la ficha web', () => {
-  const base = { state: 'ready' as const, status: '', busy: false, reward() {}, undo() {} };
+  const base = { state: 'ready' as const, status: '', busy: false, writable: true, reward() {}, undo() {} };
 
   it('3 de 8: etiqueta dorada, tres flores y cuánto falta, sin canje', async () => {
     await mount(createElement(ClubPanel117, { ...base, club: clubOf(3) }));
@@ -225,6 +225,21 @@ describe('ClubPanel117: el jardín en la ficha web', () => {
     expect(undo).not.toHaveBeenCalled();
     await click('club-undo-yes');
     expect(undo).toHaveBeenCalledWith(`cf-${CLIENT}-1`);
+  });
+
+  it('sin permiso de pedidos no ofrece «Canjear» ni «Deshacer canje» (m6)', async () => {
+    await mount(createElement(ClubPanel117, { ...base, writable: false, club: clubOf(8) }));
+    expect(text()).toContain('¡Jardín completo!');
+    expect(text()).not.toContain(REDEEM_LABEL117);
+    const stored = [{
+      id: `cf-${CLIENT}-1`, clientId: CLIENT, cardNumber: 1, attempt: 1, giftOrderId: `cf-${CLIENT}-1-r1`,
+      redeemedAt: '2026-12-17T18:00:00Z', redeemedBy: 'florista-ficticia', undoneAt: null,
+      pickup117: { date: '2026-12-19', time: '12:00', card: '' },
+    }];
+    if (root) await act(async () => root?.unmount());
+    await mount(createElement(ClubPanel117, { ...base, writable: false, club: clubOf(8, stored) }));
+    expect(text()).toContain('Por recoger');
+    expect(() => byTestId('club-undo')).toThrow('sin club-undo');
   });
 
   it('los estilos replican las medidas de v1.17 y la vuelta mide 48', () => {

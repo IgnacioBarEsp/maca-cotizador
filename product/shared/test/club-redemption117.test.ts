@@ -152,7 +152,7 @@ describe('checkRedemptionCreate: idempotent per card and gift order', () => {
       redemptions: [],
     };
     g.payments = g.orders.map(paid);
-    expect(create(g, redemption(1, 1, 'cli-ficticia-02'))).toEqual({ ok: false, reason: 'bad_redemption' });
+    expect(create(g, redemption(1, 1, 'cli-ficticia-02'))).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
     const holder = redemption(1, 1, CLIENT);
     expect(create(g, holder)).toMatchObject({ ok: true, kind: 'crear', card: { earned: 8 } });
     expect(create({ ...g, redemptions: [stored(holder)] }, holder)).toMatchObject({ ok: false, reason: 'id_in_use' });
@@ -163,7 +163,8 @@ describe('checkRedemptionCreate: idempotent per card and gift order', () => {
     const r = redemption();
     expect(create(g, { ...r, attempt: 2, giftOrderId: giftOrderIdFor(r.id, 2) })).toEqual({ ok: false, reason: 'bad_redemption' });
     expect(create(g, { ...r, giftOrderId: `${r.id}-r9` })).toEqual({ ok: false, reason: 'bad_redemption' });
-    expect(create(g, { ...r, id: 'cf-otra-1' })).toEqual({ ok: false, reason: 'bad_redemption' });
+    expect(create(g, { ...r, id: 'cf-otra-1' })).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
+    expect(create(g, { ...r, clientId: 'cli-otra' })).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
     expect(create(g, r, { by: 'uid-otro' })).toEqual({ ok: false, reason: 'bad_redemption' });
     expect(create(g, { ...r, undoneAt: NOW })).toEqual({ ok: false, reason: 'bad_redemption' });
     expect(create(g, { ...r, cardNumber: 0 })).toEqual({ ok: false, reason: 'bad_redemption' });
@@ -182,6 +183,15 @@ describe('checkRedemptionCreate: idempotent per card and gift order', () => {
 });
 
 describe('checkRedemptionCreate: the gift and its day', () => {
+  it('never stores a redemption without its gift order in the same write (M1)', () => {
+    const g = group(8);
+    const r = redemption();
+    const alone = checkRedemptionCreate({ group: g, redemption: r, gift: null, by: UID, today: TODAY, window: CLUB_FLORECE_WINDOW, calendar: CALENDAR });
+    expect(alone).toEqual({ ok: false, reason: 'bad_gift' });
+    const stray = checkRedemptionCreate({ group: g, redemption: { ...r, id: 'cf-otra-1' }, gift: null, by: UID, today: TODAY, window: CLUB_FLORECE_WINDOW, calendar: CALENDAR });
+    expect(stray).toEqual({ ok: false, reason: 'bad_fields:id:titular' });
+  });
+
   it('accepts only the $0 pickup order of the titular card', () => {
     const g = group(8);
     const r = redemption();
