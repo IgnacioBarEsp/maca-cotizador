@@ -60,8 +60,6 @@ function fakeApi(deps: CatalogDeps, current: () => DatesSession117 | null): { ch
   };
 }
 
-const allow = () => true;
-
 describe('datesWrite117: sesión estable de Dates117', () => {
   it('un ctx nuevo o una sync que termina entre los dos guardados no rechaza el segundo', async () => {
     const deps = makeDeps();
@@ -74,12 +72,12 @@ describe('datesWrite117: sesión estable de Dates117', () => {
     const guard: DatesGuard117 = {
       start,
       current: () => current,
-      allowed: allow,
-      canEdit: () => true,
+      can: () => true,
+      blocked: () => false,
     };
     const api = fakeApi(deps, () => current);
 
-    const base = await datesChange117(api as never, guard, (d, live) => loadDates547(d, live));
+    const base = await datesChange117(api as never, guard, (d, live) => loadDates547(d, live), null);
     expect(base).not.toBeNull();
 
     const withAnnual = clone547(base!);
@@ -87,7 +85,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       id: 'anual-ensayo', name: 'Ensayo anual', m: 5, d: 15, lead: 4, on: true, custom: true,
     });
     const first = await datesChange117(api as never, guard, (d, live) =>
-      saveDates547(d, live, base!, withAnnual));
+      saveDates547(d, live, base!, withAnnual), null);
     expect(first).not.toBeNull();
 
     // Termina la sync detrás de la primera escritura: el refresh cambia el ctx y la vista se marca vieja.
@@ -100,7 +98,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       id: 'peak-ensayo', name: 'Ensayo oferta', from: '2025-01-01', to: '2030-12-31',
     });
     const second = await datesChange117(api as never, guard, (d, live) =>
-      saveDates547(d, live, first!, withPeak));
+      saveDates547(d, live, first!, withPeak), null);
     expect(second).not.toBeNull();
     expect(second!.dates.annual.find((a) => a.id === 'anual-ensayo')).toBeTruthy();
     expect(second!.dates.peaks.find((p) => p.id === 'peak-ensayo')).toBeTruthy();
@@ -109,17 +107,16 @@ describe('datesWrite117: sesión estable de Dates117', () => {
     expect(viewStale).toBe(true);
   });
 
-  it('una sesión cerrada o cambiada sí lo rechaza, y allowed/canEdit se leen al último valor', async () => {
+  it('una sesión cerrada o cambiada y el permiso de catálogo retirado se leen al último valor', async () => {
     const deps = makeDeps();
     const start = sessionOf(deps, 'scope-1');
     let current: DatesSession117 | null = start;
     let allowed = true;
-    let canEdit = true;
     const guard: DatesGuard117 = {
       start,
       current: () => current,
-      allowed: () => allowed,
-      canEdit: () => canEdit,
+      can: permission => allowed || permission === null,
+      blocked: () => false,
     };
     const api = fakeApi(deps, () => current);
     const writes: string[] = [];
@@ -128,18 +125,14 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       return true;
     };
 
-    expect(await datesChange117(api as never, guard, work)).toBe(true);
+    expect(await datesChange117(api as never, guard, work, null)).toBe(true);
 
     allowed = false;
-    expect(await datesChange117(api as never, guard, work)).toBeNull();
+    expect(await datesChange117(api as never, guard, work, 'catalogo')).toBeNull();
     allowed = true;
 
-    canEdit = false;
-    expect(await datesChange117(api as never, guard, work)).toBeNull();
-    canEdit = true;
-
     current = null;
-    expect(await datesChange117(api as never, guard, work)).toBeNull();
+    expect(await datesChange117(api as never, guard, work, null)).toBeNull();
 
     for (const changed of [
       { ...start, store: {} as never },
@@ -148,7 +141,7 @@ describe('datesWrite117: sesión estable de Dates117', () => {
       { ...start, dataScope: 'scope-2' },
     ]) {
       current = changed;
-      expect(await datesChange117(api as never, guard, work)).toBeNull();
+      expect(await datesChange117(api as never, guard, work, null)).toBeNull();
     }
 
     expect(writes).toEqual(['write']);

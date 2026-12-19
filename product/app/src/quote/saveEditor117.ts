@@ -57,7 +57,6 @@ export async function writeReview117(port:Port117,ctx:Catalog117,proposal:string
    if('pending' in expected){if(expected.pending!==(pending??existing.lastOpId))throw new Error('stale');}
    else if(pending!==null||existing.revision!==expected.revision||existing.lastOpId!==expected.lastOpId)throw new Error('stale');
   },action.kind==='confirm'?port.staged:undefined);
-  if(!port.current(ctx))return null;
   return stamped117(fields,op.opId);
  }catch{return null;}
 }
@@ -99,7 +98,6 @@ export async function saveEditor117(port:Port117,ctx:Catalog117,state:Binding117
   const next=sanitizedState117(saved,ctx);
   if(!transition117(null,next.pair,saved.details))return null;
     const op=await deps.engine.create('quote',proposal,fields,assertClient117,()=>{if(!port.current(ctx))throw new Error('stale');},port.staged);
-  if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }
   const expectedBase=copyFields(base);
@@ -134,7 +132,6 @@ const op=await deps.engine.update('quote',proposal,fields,(existing,pending)=>{
  if('pending' in expected){if(expected.pending!==(pending??existing.lastOpId))throw new Error('stale');}
  else if(pending!==null||existing.revision!==expected.revision||existing.lastOpId!==expected.lastOpId)throw new Error('stale');
 },port.staged,assertClient117);
- if(!port.current(ctx))return null;
   return {state:next,base:stamped117(fields,op.opId),...(saved.details!==undefined?{details:saved.details}:{})};
  }catch{return null;}
 }
