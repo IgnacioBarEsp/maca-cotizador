@@ -569,7 +569,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
     const encoladas: EscrituraLote117[] = [];
     for (const write of writes) {
-      const saved = await mutateOrders(async (deps) => {
+      // Permiso por familia (#574): modelos y materiales son catálogo; clientas no piden permiso extra.
+      const saved = await mutateOrders(entity === 'client' ? null : 'catalogo', async (deps) => {
         await deps.engine.update(entity, write.id, write.fields);
         return true;
       });
@@ -780,9 +781,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onRecoverBatch={onRecoverList117}
               shelfMode={settingsState.shelfMode}
               onShelfMode={async mode => {
-                const result = await mutateOrders(async deps => {
-                  const base = await loadPurchases117(deps, () => isCurrent() && allowedRef.current);
-                  await savePurchases117(deps, () => isCurrent() && allowedRef.current, base, { kind: 'mode', mode });
+                const result = await mutateOrders('catalogo', async (deps, live) => {
+                  const base = await loadPurchases117(deps, () => live());
+                  await savePurchases117(deps, () => live(), base, { kind: 'mode', mode });
                   return { ok: true };
                 });
                 await readSettingsState(session).catch(() => undefined);
