@@ -1,11 +1,255 @@
-# Cotizar y pedido más simples · rondas 1 a 4
+# Cotizar y pedido más simples · rondas 1 a 5
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
 [F-01, F-02, F-05, F-06 y F-08](../../10-flujos.md). La ronda 1 trajo tres variantes; Ignacio eligió el 19 de diciembre y
 la [ronda 2](#ronda-2-19-de-diciembre) las junta en una sola dirección. La [ronda 3](#ronda-3-19-de-diciembre) lleva
 esa dirección a toda la app, en tres propuestas para elegir. La [ronda 4](#ronda-4-19-de-diciembre) trae tres variantes nuevas sobre la
-estructura de la B, con las notas de Ignacio sobre la ronda 3.
+estructura de la B, con las notas de Ignacio sobre la ronda 3. Ignacio eligió la D, y la
+[ronda 5](#ronda-5-19-de-diciembre) le aplica sus notas, con cuatro ejes para comparar.
+
+## Ronda 5 (19 de diciembre)
+
+**TLDR.**
+- Ignacio eligió **D · Libreta en rejilla** y dejó notas sobre cada pantalla; todas valen para cualquier variante. La ronda
+  5 es una sola D con sus notas, en [`prototipo-r5.html`](prototipo-r5.html).
+- **Cotizar** pregunta «¿Cómo cotizamos hoy?» y vuelve a los tres botones grandes de producción y v1.17, en este orden:
+  «Desde cero», «Desde un ramo» y «Por presupuesto». Van apilados en el teléfono, con «Mis cotizaciones» debajo.
+- **El catálogo** vuelve a los arcos de producción (corazón, nombre y precio o «Revisar precio»), con filtros nuevos:
+  por flor en «Desde un ramo» y por precio, de mayor a menor o al revés, en «Por presupuesto».
+- **Precio:** sin el renglón del anticipo; «Te cuesta» y «Ganas» juntos; las fichas de margen sin precios; «Precios de
+  temporada» y «Descuento» en dos filas, sin filetes, porque todo habla del precio.
+- **Apartar:** tres maneras de elegir el día (tira, calendario que se abre y mes en la pantalla); «Pago inicial»; el
+  botón dice cuánto aparta y, si se toca sin día, tiembla y se enciende en rojo un momento.
+- **«¿Para quién es?»** ya no es un paso: «Apartar pedido» abre la lista de clientes. El buscador y «Nuevo cliente»
+  quedan fijos arriba y solo la lista corre.
+- **El pedido:**
+  - el seguimiento con folio pasa a ⋮;
+  - «Ver movimientos» abre un recibo y «Ver receta», una hoja de libreta;
+  - tres diseños del avance para comparar; la ruta ya no repite el estado sobre el nombre.
+- **Agenda:** sin la fecha escrita (un calendario la abre), sin «N por entregar», y cada pedido con el fondo de su estado,
+  como en v1.17. Dos modos: «Lo que sigue», la lista continua de F, y por pestañas.
+- **Secciones chicas:** a pedido de Ignacio, una opción las junta (la entrega bajo el día en Apartar; la entrega sin
+  título en el pedido) y la otra deja cada una con su título.
+
+### Qué pidió Ignacio y qué se hizo
+
+| Nota | Qué se hizo |
+|---|---|
+| Cotizar con los tres botones de producción, apilados en el teléfono, y «Mis cotizaciones» abajo | Tarjetas con degradado de su tono, ícono en círculo y dibujo de flores de línea, como v1.17. En escritorio van en fila |
+| «¿Cómo cotizamos hoy?» en vez de repetir «Cotizar», en una línea en el teléfono; «Desde cero» primero, luego «Desde un ramo» y «Por presupuesto», con los colores que marcó | Hecho. Cabe en una línea de 320 a 390 px: en el teléfono el título mide 8 % del ancho como máximo (29 px a 360). «Desde cero» es la azul clara con su círculo oscuro, «Desde un ramo» la oscura y «Por presupuesto» la arena |
+| «Desde un ramo» y «Por presupuesto» con la vista clásica de arcos | Rejilla de arcos de dos columnas en el teléfono (más en escritorio) con corazón, nombre y precio; «Revisar precio» si el precio es viejo |
+| Mejores filtros: por flor en «Desde un ramo» | Buscador, «Favoritos» y una tira de flores con su color; cuenta los ramos que quedan |
+| Por precio, de mayor a menor o al revés, en «Por presupuesto» | El importe, cuatro importes rápidos y el orden. Cada arco dice cuánto se cobra y cuánto se gana; los que no alcanzan se doblan en «No alcanzan · N», y abajo «Armar uno desde cero con $X» |
+| Sin el renglón del anticipo en Precio | Se fue: el pago inicial vive en Apartar |
+| «Ajustes y descuentos» con otro diseño; sin filetes, porque todo habla del precio; el descuento abajo de la temporada | Dos filas sin filetes: «Precios de temporada», un interruptor que dice «Las flores suben 30 %» al prenderse, y «Descuento» («Agregar», o «− $X» con su motivo y su lápiz) |
+| «Te cuesta» y «Ganas» juntos | Lado a lado, arriba de las fichas de margen |
+| Las fichas de porcentaje sin precios; el diseño de D es el mejor | Las fichas de D, solo con su nombre y su porcentaje |
+| Un selector de día y hora más bonito | Tres opciones (abajo) |
+| «Pago inicial» en vez de «Anticipo que deja hoy»; «Anticipo · 50 %» | Hecho |
+| Sin «Sin anticipo por ahora»: «Otro importe» puede ser 0 | Se fue. Bajo «Otro importe»: «Déjalo vacío o en 0 si hoy no deja nada». El botón dice «Apartar sin pago inicial» |
+| «Tarjeta» quedaba huérfana abajo | «Cómo pagó» es una lista de bolitas, una por renglón; solo sale si hoy deja algo |
+| Sin «en efectivo» en el botón; «Faltará» abajo | El botón dice «Apartar con $566.48»; abajo, «Faltará $566.47 al entregar» |
+| El error, con mejor aviso: que tiemble con un rebote sutil y se encienda en rojo, cada vez que se toca | El botón tiembla de lado a lado en medio segundo (el rebote crece y se apaga), se enciende en rojo y vuelve a su color en menos de un segundo; vibra en Android; la página baja al primer dato que falta. Con «Reducir movimiento» no tiembla: solo se enciende |
+| Saltar «¿Para quién es?» y abrir la lista con «Nuevo cliente» siempre a la vista; el buscador arriba y «Nuevo cliente» debajo, los dos fijos, con el mismo degradado | La hoja abre la lista. El buscador y «Nuevo cliente» quedan fijos y sin fondo propio, así el degradado sigue; solo la lista corre. Si se busca un nombre que no está, «Nuevo cliente» lo ofrece con ese nombre |
+| El folio de la clienta a ⋮ | Primer renglón del menú: «La clienta ve el avance», con su interruptor («Ve el avance» o «No lo ve») |
+| «Movimientos» en vez de «Movimientos y anular un pago»; después, un ojo con «Ver movimientos» subrayado como las otras acciones, que abra un recibo | «Ver movimientos» va junto a «Anotar pago» y «Comprobante». Abre una hoja con un recibo de papel: MACA y el folio, cada pago con su forma, fecha y «Anular», y abajo el total, lo pagado y «Resta» bajo doble raya. «Conservar pago» regresa al recibo |
+| «Ver receta» con el ojo y una hoja de libreta | Abre una hoja de libreta con renglones y margen: cada flor o insumo con su cantidad y su costo, y el costo total. En escritorio la receta sigue a la vista, sin hoja |
+| El nombre y «En preparación» peleaban; quizá el estado bajo la barra o solo la barra | En la ruta (B) queda solo la barra, con más aire bajo el nombre: la parada de ahora va en negrita con su glifo, y el lector de pantalla sigue oyendo «En preparación, 2 de 4». En el pie (A) el estado vive abajo; en el anillo (C), junto al anillo |
+| Varios diseños del avance (le gustó el de F en la barra de abajo) | Tres: A en el pie, B ruta y C anillo (abajo) |
+| Agenda sin «Sábado 19 de diciembre»: un ícono de calendario | El título es «Agenda»; el calendario abre el mes, y «Volver a hoy» regresa |
+| Sin «2 por entregar» | Se fue. «Por cobrar» sale solo si en el día hay dos pedidos o más con saldo |
+| El estado claro con un fondo por estado, como v1.17 | Cada fila lleva el degradado de su estado, su glifo y la palabra |
+| La lista continua de F, como opción que elijan las floristas en Taller | Modo A de la Agenda; queda como preferencia de Taller cuando se programe |
+| «Recoge en tienda / A domicilio» bajo la fecha y la hora, sin filete entre ellas | Opción A de «Secciones chicas»; se quitó el filete para que se lean juntas |
+
+### Cómo verlo
+
+- **Prototipo:** [`prototipo-r5.html`](prototipo-r5.html), un solo archivo. Trae las mismas letras (OFL 1.1) y los mismos
+  sonidos de la ronda 4, con la misma licencia. Los datos son 100 % ficticios y los ramos son ilustraciones; las fotos de
+  la landing no entran al repo. El reloj está fijo en el sábado 19 de diciembre a las 11:20 a. m.
+- **Barra de arriba** (no es parte de la app): pantalla, Día o Noche, teléfono, escritorio o «Lado a lado», texto al
+  200 %, sonido, y los cuatro ejes que se comparan:
+  - **Avance del pedido:** A · En el pie · B · Ruta · C · Anillo.
+  - **Día de entrega:** A · Tira · B · Calendario que se abre · C · Mes en la pantalla.
+  - **Agenda:** A · Lo que sigue · B · Por pestañas.
+  - **Secciones chicas:** A · Juntas · B · Cada una con su título.
+  - «Lado a lado» pone juntas las opciones del eje de esa pantalla.
+  - Todo queda en la URL: `?p=…&m=dia|noche&d=telefono|escritorio|tres&t=200&av=pie|ruta|anillo&cal=tira|hoja|mes&ag=sigue|pestanas&ent=junta|titulo`.
+- **Capturas:** [`capturas-r5/`](capturas-r5/), a 360 × 800 salvo las de escritorio y las de lado a lado.
+  - 01 a 08: Cotizar, el catálogo con sus filtros, Precio, la hoja del descuento y la lista de clientes.
+  - 09 a 15: Apartar: los tres días lado a lado, cada uno, el pago inicial, la entrega con su título y el error.
+  - 16 a 19c: el avance lado a lado, el seguimiento en ⋮, el recibo de movimientos y la receta en libreta (también en Noche).
+  - 20 a 22: la Agenda lado a lado, su calendario y «Lo que sigue».
+  - 23 a 29: Noche y texto al 200 %.
+  - 30 a 35: escritorio.
+  - 36 a 38: el avance en movimiento, con cada diseño.
+
+### Los ejes que se comparan
+
+**Avance del pedido.**
+- **A · En el pie** (la de F): en el teléfono, la línea vive en la barra de abajo, pegada al botón que la mueve; en
+  escritorio, arriba.
+- **B · Ruta:** cuatro paradas con su glifo (círculo vacío, medio, palomita y doble palomita), unidas por la ruta; la
+  parada de ahora va llena.
+- **C · Anillo:** un anillo de cuatro arcos con la palabra del estado al centro, y la lista de fases a un lado.
+- En las tres, cada toque llena el tramo nuevo con su tono y su vibración, como en la ronda 4.
+
+**Día de entrega.**
+- **A · Tira:** catorce días en una tira que corre, con puntos de carga (uno a tres) por día y «Otra fecha» al final,
+  que abre el mes. La hora es otra tira.
+- **B · Calendario que se abre:** un solo renglón, «¿Cuándo se entrega?», que abre una hoja con el mes, la hora y «Listo».
+- **C · Mes en la pantalla:** el mes completo, sin las semanas que ya pasaron, con los puntos de carga; la hora abajo.
+
+**Agenda.**
+- **A · Lo que sigue** (la de F): una sola lista por día, de hoy en adelante.
+- **B · Por pestañas:** Hoy · Mañana · Semana · Todos.
+
+**Secciones chicas** (nota de Ignacio: «tomar con pinzas»). Se revisaron todas las secciones de la app:
+
+| Sección | ¿Es un paso que falta? | A · Juntas | B · Con su título |
+|---|---|---|---|
+| Apartar: «¿Qué día se entrega?» | Sí: no tiene valor de inicio | Con título | Con título |
+| Apartar: «¿Cómo se entrega?» | No: empieza en «Recoge en tienda» | Bajo el día y la hora, sin título ni filete | Con su título |
+| Apartar: «Pago inicial» | Sí: dinero que entra | Con título | Con título |
+| Pedido: «Entrega» | No: es un dato que se cambia con el lápiz | Sin título: la ficha del día con su lápiz, bajo el avance | Con título y «Cambiar» |
+| Pedido: «Pagos» y «Ramo»; Cotización: «Receta», «Precio» y «Tarjeta» | Son grandes y tienen sus acciones | Con título | Con título |
+
+La regla que sale: **un título por cada decisión que falta**. Lo que ya trae un valor de inicio, o es un dato del pedido,
+va sin título junto a lo que lo explica. Así los títulos que quedan se leen como la lista de pasos que pidió Ignacio.
+
+### Mínimos de 08, medidos
+
+Medido sobre la versión final: `flow5.mjs` a 360 y a 1280, en tres combinaciones de ejes; `verifica5.mjs`; una sonda de 120 vistas (20
+pantallas y hojas, a 320 y 360, al 200 %, en escritorio, en Día y en Noche) y `contrast5.py`.
+
+| Mínimo | Resultado |
+|---|---|
+| Objetivo de 48 | PASS, con una excepción anotada: a 320 px, las celdas del mes miden 46 × 52 (siete columnas en 320 px). Se tocan entre sí y toda la celda es el objetivo; a 360 miden 51 o más |
+| Desborde a 320 y a 360, al 100 % y al 200 % | PASS: 0 px. Las tiras de días y horas corren por dentro |
+| Texto al 200 % sin cortes | PASS: las tiras de días y horas se doblan en escritorio y al 200 %; «Recoge en tienda» y «A domicilio» van una sobre otra |
+| Radios (hoja 24, tarjeta 16, control 4) | PASS: las tarjetas de modo, 16; los arcos, el de producción |
+| Contraste de texto (4.5) | PASS: mínimo 4.98 en Día y 4.88 en Noche, también sobre los seis fondos de estado de la Agenda |
+| Borde o marca (3) | PASS: 3.10 y 3.04 |
+| Noche sin sombras | PASS |
+| «Reducir movimiento» | PASS: el botón no tiembla (solo se enciende); ningún tramo ni arco se anima |
+| Escritorio: nada fijo y columnas parejas | PASS: sin `sticky`; las tiras se doblan; el lápiz de la entrega queda sobre la columna de Pagos |
+| Errores de consola | 0 |
+
+La tabla de los 664 pares está en [`contraste-r5.md`](contraste-r5.md).
+
+### Toques
+
+| Caso | Hoy (v1.17) | Ronda 4 | Ronda 5 |
+|---|---|---|---|
+| Cotizar hasta apartar, usual: existente, en tienda, sin pago inicial | 15 y 2 | 12 y 1 | **12 y 1** con la tira o el mes; 14 y 1 con el calendario que se abre |
+| Desde Apartar, con el día puesto y el anticipo del 50 % en efectivo | — | 1 | **1** |
+| Del pedido apartado a entregado, efectivo | 6 | 4 | **4** |
+
+Elegir el modo en Cotizar suma un toque; quitar «¿Para quién es?» resta uno. El calendario que se abre cuesta dos más
+(abrir y «Listo»).
+
+### Las cuatro preguntas
+
+| Pregunta de 08 | Respuesta |
+|---|---|
+| 1. ¿Huecos muertos o acciones lejos de lo que mueven? | No. «Faltará» va bajo el botón que lo decide; el lápiz de la entrega, junto a la ficha del día; «Nuevo cliente», fijo sobre la lista |
+| 2. ¿Patrón fuera de su alcance, y justificado? | Sí, declarados abajo: las tarjetas de modo y los fondos de estado (regla 2), pedidos por Ignacio con v1.17 de antecedente |
+| 3. ¿Algún símbolo dice dos cosas? | No. Cada glifo de estado es uno solo, igual en la Agenda y en la ruta; el rojo es solo error; el corazón es solo favorito |
+| 4. ¿Es de la familia de Clientes y Precios? | Sí: la letra de P-53, los arcos de producción y la D sin cajas |
+
+### Crítica independiente
+
+Un agente aparte, en contexto limpio, revisó las dos mitades (código y diseño) contra 08, P-53, F-06 y las notas de
+Ignacio. Midió 104 casos a 360 × 800 (todas las pantallas, opciones y hojas, en Día y en Noche, al 100 % y al 200 %),
+escritorio a 1280 y la conducta (botón apagado, movimiento reducido, foco, Deshacer e importe 0). Aparte, DeepSeek
+(OpenCode) leyó el código buscando errores de lógica.
+
+**Resultado:**
+- la crítica: 0 Blocker, 5 Major, 14 Minor y 3 Pregunta;
+- DeepSeek: 6 Major, 4 Minor y 2 Pregunta (una de sus Minor no se sostuvo: el importe con coma sí se lee).
+
+**Los 11 Major, corregidos.** `verifica5.mjs` los convierte en 18 comprobaciones, con las notas nuevas de Ignacio:
+18 de 18.
+
+| # | Hallazgo | Corrección |
+|---|---|---|
+| R1 | «Nuevo cliente» salía como botón del sistema | Es una fila a lo ancho, como las clientas, bajo el buscador |
+| R2 | Con el calendario que se abre, el foco se perdía al llegar a Apartar; al cambiar de clienta no volvía a «Cambiar» | Llega a «¿Cuándo se entrega?» y vuelve a «Cambiar» |
+| R3 | Al 200 %, «En preparación» se salía junto al anillo | Al 200 % la palabra va bajo el anillo |
+| R4 | Al 200 %: «Receta» se partía en tres; los ajustes invadían el margen; el buscador se cortaba; las iniciales salían del círculo | El título toma su renglón; los ajustes se doblan; «Buscar»; el círculo crece con el texto |
+| R5 | En la ruta, los pasos que faltaban llevaban palomitas | Hecho lleva palomita; ahora, su glifo; lo que falta, un círculo vacío con contorno de 3:1 o más |
+| R5-01 | Quitar un favorito con el filtro puesto perdía el foco | Pasa al corazón siguiente |
+| R5-02 | Volver de un ramo de «No alcanzan» perdía el foco | Vuelve a su fila, con el pliegue abierto |
+| R5-03, 04 y 05 | En el mes, el foco se perdía y el mes navegado quedaba al volver | Al entrar a Apartar y con el error del día, el mes es el de la fecha o el de hoy |
+| R5-06 | El descuento no se redondeaba a centavos | Se redondea antes de validar y guardar |
+
+**Minor corregidos:**
+- R8: con el botón apagado, la causa va justo debajo y «Faltará» después;
+- R10: los puntos de carga van en gris, no en dorado;
+- R11: el pago inicial va en una columna en escritorio;
+- R12: al 200 %, «Nuevo cliente» sin subtítulo;
+- R13: «Agregar» sin «+», sin «Apagado», y el motivo «Temporada» pasa a «Promoción»;
+- R14: sin la franja lateral en la Agenda;
+- R15: «Revisar precio» también en presupuesto;
+- R17: el folio una sola vez en ⋮, y «después, Listo» en el anillo;
+- R20: en «Lo que sigue», lo entregado va al final de su día;
+- de DeepSeek: la nota del presupuesto se borra al cambiar el precio, el anillo cancelado se lee bien y el error del
+  descuento se apaga al corregirlo.
+
+**Minor anotados para la implementación:**
+- R7: los tramos vacíos miden 1.19:1; los llenos sí pasan contra el fondo y contra el vacío;
+- R9: «Otra fecha» al final de la tira, y la hoja «Cambiar la entrega» pregunta el cómo antes que el cuándo;
+- R10: en el mes, el subrayado de hoy se encima con los puntos;
+- R18: restos de código de rondas pasadas y los radiogrupos, que se rehacen al programar;
+- R19: los topes de escala de las cifras del día;
+- de DeepSeek: el guardado automático de presupuesto (R5-11) y el mes que abre el calendario desde «Mañana» (R5-13).
+
+**Van a Ignacio:**
+- R6: los glifos de estado (palomita, camión y doble palomita) no son el círculo por cuartos de P-53;
+- R16: el corazón usa el rojo de peligro, como en producción;
+- R21 ya la respondió él: cada modo conserva su tono.
+
+### Excepciones
+
+Entran a [11](../../11-galeria.md) con la fila P-NN cuando Ignacio elija. Las de la ronda 4 que valen para D siguen.
+
+| Regla o patrón | Alcance | Razón | Evidencia |
+|---|---|---|---|
+| Regla 2: tarjetas de modo con degradado, ícono en círculo y dibujo de flores | `[Local]` de Cotizar | Ignacio las pidió como en producción y v1.17 | Capturas 01, 23, 27 y 30 |
+| Regla 2: fondo de estado en cada fila de la Agenda | `[Local]` de la Agenda | Ignacio pidió ver el estado de un vistazo, como v1.17; el fondo nunca va solo: lleva glifo y palabra | Capturas 20, 22 y 25; contraste de los seis fondos |
+| Objetivo de 48: celdas del mes de 46 × 52 a 320 px | `[Local]` del mes | Siete columnas no caben con 48 en 320 px; las celdas se tocan y toda la celda es el objetivo | Sonda a 320 |
+| El botón que tiembla y se enciende en rojo al tocarlo sin los datos | `[Local]` del botón de Apartar | Ignacio no se daba cuenta de por qué no apartaba; el temblor nunca va solo (el motivo está escrito) y no se mueve con «Reducir movimiento» | Captura 15 |
+| Regla 2: el recibo y la libreta, papel sobre una base | `[Local]` de esas dos hojas | Ignacio los pidió así, para que los movimientos y la receta se lean como papeles aparte; el papel es el de la tarjeta para la clienta, igual en Día y en Noche | Capturas 19 a 19c |
+| «Nuevo cliente» fijo arriba, bajo el buscador, en vez de «+» al final de la lista | `[Local]` de la lista de clientes | Ignacio quiere crearlo sin bajar la lista | Captura 08 |
+
+### Recomendación por eje
+
+- **Avance: B · Ruta.** Responde «¿cómo va?» arriba, al 100 % y al 200 %, y deja el botón solo en el pie. A, la que te
+  gustó, esconde el estado al 200 % (queda al final de la página); C no nombra las fases.
+- **Día de entrega: C · Mes en la pantalla.** Muestra la carga sin desplazar de lado, y es la misma pieza que «Cambiar la
+  entrega» e «Ir a una fecha». B cuesta dos toques más.
+- **Agenda: A · Lo que sigue.** Hoy, mañana y lo que viene sin tocar nada; el calendario cubre lo lejano. B queda como
+  preferencia en Taller.
+- **Secciones chicas: A · Juntas.** Un título por cada decisión que falta.
+
+La crítica llegó a lo mismo en los cuatro ejes.
+
+### Preguntas para Ignacio
+
+- **Avance:** ¿A, B o C?
+- **Día de entrega:** ¿A, B o C?
+- **Agenda:** ¿cuál es la de inicio? La otra queda como preferencia en Taller.
+- **Secciones chicas:** ¿A o B? Con A, la regla queda escrita: un título por cada decisión que falta.
+- **Fotos de los ramos:** el prototipo usa ilustraciones porque las fotos de la landing no entran al repo. La copia
+  privada que te mando lleva las fotos.
+
+### Qué sigue
+
+1. Ignacio elige en cada eje.
+2. La elección entra en [11](../../11-galeria.md) como fila P-NN, con las excepciones de arriba, y la tira y los toques
+   en [10](../../10-flujos.md) (F-01, F-02, F-05, F-06 y F-08).
+3. Se abre el change SDD de #596.
 
 ## Ronda 4 (19 de diciembre)
 
