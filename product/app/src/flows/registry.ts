@@ -524,7 +524,6 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar foto', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la foto del borrador de Mi página; no se guarda hasta «Guardar cambios»' },
     { label: 'Quitar reseña', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la reseña quitada en Mi página' },
     { label: 'Quitar publicación', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la publicación quitada en Mi página' },
-    { label: 'Anular pago', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación con «Confirmar anulación» y «Volver» la cierra sin anular' },
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
     { label: 'Anular pago', file: 'src/ui/PaymentIssue117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre «¿Anular pago?» con el saldo resultante, «Confirmar anulación» y «Volver»; «Deshacer» durante 8 s cancela la reversa antes de encolarla y el original se conserva', issue: 550 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },
