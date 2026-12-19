@@ -63,8 +63,8 @@ describe('retención y anonimización (#97)', () => {
     const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
     const recent = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-cuenta-vieja', 'vieja@ejemplo.test', 'Vieja Ficticia', 'colaboradora', 'sin_acceso', '[]', ?)").bind(old),
-      env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-cuenta-reciente', 'reciente@ejemplo.test', 'Reciente Ficticia', 'colaboradora', 'sin_acceso', '[]', ?)").bind(recent),
+      env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, removed_at, removed_by) VALUES ('uid-cuenta-vieja', 'vieja@ejemplo.test', 'Vieja Ficticia', 'colaboradora', 'activa', '[]', ?, 'uid-otra')").bind(old),
+      env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, removed_at, removed_by) VALUES ('uid-cuenta-reciente', 'reciente@ejemplo.test', 'Reciente Ficticia', 'colaboradora', 'activa', '[]', ?, 'uid-otra')").bind(recent),
     ]);
     await runRetention(env, step);
     expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-cuenta-vieja'").first()).toBeNull();

@@ -122,6 +122,30 @@ describe('cuentas con roles (P-21)', () => {
         .toEqual({ status: 'activa' });
       expect(await (await get('/api/v1/account', admin.link.credential)).json()).toMatchObject({ role: 'admin' });
     });
+
+    it('email_verified se exige del token: solo cuenta con correo y claim verdadero (m1)', async () => {
+      const admin = await newClient();
+      const uid = newUid();
+      const email = `${uid}@ejemplo.test`;
+      expect((await post('/api/v1/accounts/request', {
+        idToken: await signToken({ sub: uid, email, emailVerified: false }),
+        name: 'Sin confirmar',
+      })).status).toBe(200);
+      const stored = () => env.DB.prepare('SELECT email_verified FROM accounts WHERE uid = ?').bind(uid).first<{ email_verified: number }>();
+      expect((await stored())?.email_verified).toBe(0);
+      // Un token fresco con el correo verificado actualiza el aviso mientras la solicitud espera.
+      expect((await callLink({ idToken: await signToken({ sub: uid, email, emailVerified: true }) })).status).toBe(403);
+      expect((await stored())?.email_verified).toBe(1);
+      const list = (await (await get('/api/v1/accounts', admin.link.credential)).json()) as { accounts: { uid: string; emailVerified: boolean }[] };
+      expect(list.accounts.find((account) => account.uid === uid)).toMatchObject({ emailVerified: true });
+      // Sin correo en el token, email_verified: true no basta.
+      const noEmail = newUid();
+      expect((await post('/api/v1/accounts/request', {
+        idToken: await signToken({ sub: noEmail, emailVerified: true }),
+        name: 'Sin correo',
+      })).status).toBe(200);
+      expect((await env.DB.prepare('SELECT email_verified FROM accounts WHERE uid = ?').bind(noEmail).first<{ email_verified: number }>())?.email_verified).toBe(0);
+    });
   });
 
   describe('permisos', () => {
@@ -219,6 +243,67 @@ describe('cuentas con roles (P-21)', () => {
       expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(only).first()).not.toBeNull();
     });
 
+    it('estricto: dos bajas en carrera conservan una administradora y la otra recibe last_admin (m1)', async () => {
+      const first = newUid();
+      const second = newUid();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO allowlist (uid) VALUES (?)').bind(first),
+        env.DB.prepare('INSERT INTO allowlist (uid) VALUES (?)').bind(second),
+        env.DB.prepare("INSERT INTO accounts (uid, role, status) VALUES (?, 'admin', 'activa')").bind(first),
+        env.DB.prepare("INSERT INTO accounts (uid, role, status) VALUES (?, 'admin', 'activa')").bind(second),
+      ]);
+      const strict = { ...env, isolatedWorkshop: { id: 'taller-ficticio' } };
+      const firstDevice = { id: 'dev-primera', code: 'D1', uid: first, role: 'admin' as const, permissions: [] as [] };
+      const secondDevice = { id: 'dev-segunda', code: 'D2', uid: second, role: 'admin' as const, permissions: [] as [] };
+      const results = await Promise.allSettled([
+        changeAccount(strict, firstDevice, second, { action: 'quitar' }),
+        changeAccount(strict, secondDevice, first, { action: 'quitar' }),
+      ]);
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      const rejected = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]!.reason).toMatchObject({ code: 'bad_request', extra: { account: 'last_admin' } });
+      const active = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM allowlist l JOIN accounts a ON a.uid = l.uid WHERE a.role = 'admin' AND a.status = 'activa' AND a.removed_at IS NULL",
+      ).first<{ n: number }>();
+      expect(active?.n).toBe(1);
+    });
+
+    it('last_admin cuenta solo administradoras con removed_at IS NULL', async () => {
+      const active = newUid();
+      const removed = newUid();
+      const removedAt = new Date().toISOString();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO allowlist (uid) VALUES (?)').bind(active),
+        env.DB.prepare('INSERT INTO allowlist (uid) VALUES (?)').bind(removed),
+        env.DB.prepare("INSERT INTO accounts (uid, role, status) VALUES (?, 'admin', 'activa')").bind(active),
+        env.DB.prepare("INSERT INTO accounts (uid, role, status, removed_at, removed_by) VALUES (?, 'admin', 'activa', ?, 'uid-otra')").bind(removed, removedAt),
+      ]);
+      const strict = { ...env, isolatedWorkshop: { id: 'taller-ficticio' } };
+      const device = { id: 'dev-caller', code: 'D9', uid: 'uid-caller', role: 'admin' as const, permissions: [] as [] };
+      await expect(changeAccount(strict, device, active, { action: 'cambiar', role: 'colaboradora', permissions: [] }))
+        .rejects.toMatchObject({ code: 'bad_request', extra: { account: 'last_admin' } });
+      const row = await env.DB.prepare('SELECT role, status, removed_at FROM accounts WHERE uid = ?').bind(active).first();
+      expect(row).toEqual({ role: 'admin', status: 'activa', removed_at: null });
+    });
+
+    it('legado: una fundadora en allowlist sin fila se lista como admin activa, y removed_at manda sin_acceso (m7)', async () => {
+      const admin = await newClient();
+      const founder = newUid();
+      await allow(founder);
+      const list = async () => (await (await get('/api/v1/accounts', admin.link.credential)).json()) as {
+        accounts: { uid: string; role: string; status: string; removedAt?: string | null }[];
+      };
+      expect((await list()).accounts.find((account) => account.uid === founder)).toMatchObject({ role: 'admin', status: 'activa' });
+      // Si un operador la vuelve a poner en allowlist con una fila quitada, removed_at sigue mandando: sin_acceso.
+      const removedAt = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO accounts (uid, role, status, removed_at, removed_by) VALUES (?, 'admin', 'activa', ?, 'uid-otra')",
+      ).bind(founder, removedAt).run();
+      const rows = (await list()).accounts.filter((account) => account.uid === founder);
+      expect(rows).toEqual([expect.objectContaining({ uid: founder, role: 'admin', status: 'sin_acceso', removedAt })]);
+    });
+
     it('devolver en taller aislado rota credenciales como aprobar: teléfonos viejos piden entrar otra vez', async () => {
       const admin = await newClient();
       const helper = await collaborator(admin, ['pedidos']);
@@ -237,15 +322,15 @@ describe('cuentas con roles (P-21)', () => {
       const admin = await newClient();
       const helper = await collaborator(admin, ['catalogo']);
       expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
-      const row = await env.DB.prepare('SELECT name, email, role, status, permissions, decided_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first<Record<string, unknown>>();
-      expect(row).toMatchObject({ name: 'Ayudante ficticia', email: `${helper.link.uid}@ejemplo.test`, role: 'colaboradora', status: 'sin_acceso', permissions: '["catalogo"]' });
-      expect(row?.decided_at).toEqual(expect.any(String));
+      const row = await env.DB.prepare('SELECT name, email, role, status, permissions, removed_at, removed_by FROM accounts WHERE uid = ?').bind(helper.link.uid).first<Record<string, unknown>>();
+      expect(row).toMatchObject({ name: 'Ayudante ficticia', email: `${helper.link.uid}@ejemplo.test`, role: 'colaboradora', status: 'activa', permissions: '["catalogo"]', removed_by: admin.link.uid });
+      expect(row?.removed_at).toEqual(expect.any(String));
       expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
       const list = (await (await get('/api/v1/accounts', admin.link.credential)).json()) as { accounts: { uid: string; status: string; removedAt: string | null }[] };
-      expect(list.accounts.find((account) => account.uid === helper.link.uid)).toMatchObject({ status: 'sin_acceso', removedAt: row?.decided_at });
+      expect(list.accounts.find((account) => account.uid === helper.link.uid)).toMatchObject({ status: 'sin_acceso', removedAt: row?.removed_at });
       expect((await act(admin, helper.link.uid, { action: 'devolver' })).status).toBe(200);
-      const restored = await env.DB.prepare('SELECT status, role, permissions FROM accounts WHERE uid = ?').bind(helper.link.uid).first();
-      expect(restored).toEqual({ status: 'activa', role: 'colaboradora', permissions: '["catalogo"]' });
+      const restored = await env.DB.prepare('SELECT status, role, permissions, removed_at, removed_by FROM accounts WHERE uid = ?').bind(helper.link.uid).first();
+      expect(restored).toEqual({ status: 'activa', role: 'colaboradora', permissions: '["catalogo"]', removed_at: null, removed_by: null });
       expect((await get('/api/v1/account', helper.link.credential)).status).toBe(200);
       // Repetir devolver no duplica allowlist ni rompe.
       expect((await act(admin, helper.link.uid, { action: 'devolver' })).status).toBe(404);
@@ -260,14 +345,31 @@ describe('cuentas con roles (P-21)', () => {
       const response = await askToJoin(helper.link.uid);
       expect(response.status).toBe(403);
       expect(await response.json()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
-      expect(await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(helper.link.uid).first()).toEqual({ status: 'sin_acceso' });
+      const row = await env.DB.prepare('SELECT status, removed_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first<{ status: string; removed_at: string | null }>();
+      expect(row?.status).toBe('activa');
+      expect(row?.removed_at).toEqual(expect.any(String));
+    });
+
+    it('una cuenta quitada no autentica ni sincroniza: 401 device_revoked y 403 al vincular', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, ['catalogo']);
+      expect((await act(admin, helper.link.uid, { action: 'quitar' })).status).toBe(200);
+      const account = await get('/api/v1/account', helper.link.credential);
+      expect(account.status).toBe(401);
+      expect(await account.json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
+      const sync = await post('/api/v1/push', { protocolVersion: PROTOCOL_VERSION, epoch: helper.link.epoch, ops: [] }, helper.link.credential);
+      expect(sync.status).toBe(401);
+      expect(await sync.json()).toMatchObject({ error: 'device_revoked', revoked: 'account' });
+      const denied = await callLink({ idToken: await signToken({ sub: helper.link.uid }) });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ error: 'not_allowed', account: 'sin_acceso' });
     });
 
     it('forgetRemovedAccounts olvida a los 91 días y conserva a los 89; listAccounts y la baja propia limpian', async () => {
       const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
       const recent = new Date(Date.now() - 89 * 24 * 60 * 60 * 1000).toISOString();
-      await env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-vieja', 'v@ejemplo.test', 'Vieja', 'colaboradora', 'sin_acceso', '[]', ?)").bind(old).run();
-      await env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, decided_at) VALUES ('uid-reciente', 'r@ejemplo.test', 'Reciente', 'colaboradora', 'sin_acceso', '[]', ?)").bind(recent).run();
+      await env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, removed_at, removed_by) VALUES ('uid-vieja', 'v@ejemplo.test', 'Vieja', 'colaboradora', 'activa', '[]', ?, 'uid-otra')").bind(old).run();
+      await env.DB.prepare("INSERT INTO accounts (uid, email, name, role, status, permissions, removed_at, removed_by) VALUES ('uid-reciente', 'r@ejemplo.test', 'Reciente', 'colaboradora', 'activa', '[]', ?, 'uid-otra')").bind(recent).run();
       expect(await forgetRemovedAccounts(env)).toBe(1);
       expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-vieja'").first()).toBeNull();
       expect(await env.DB.prepare("SELECT uid FROM accounts WHERE uid = 'uid-reciente'").first()).not.toBeNull();
@@ -325,8 +427,9 @@ describe('cuentas con roles (P-21)', () => {
       const res = await act(admin, uid, { action: 'quitar' });
       expect(res.status).toBe(200);
 
-      const account = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(uid).first<{ status: string }>();
-      expect(account).toEqual({ status: 'sin_acceso' });
+      const account = await env.DB.prepare('SELECT status, removed_at FROM accounts WHERE uid = ?').bind(uid).first<{ status: string; removed_at: string | null }>();
+      expect(account?.status).toBe('pendiente');
+      expect(account?.removed_at).toEqual(expect.any(String));
       const allowlistRow = await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(uid).first<{ uid: string }>();
       expect(allowlistRow).toBeNull();
     });
@@ -386,13 +489,18 @@ describe('cuentas con roles (P-21)', () => {
       expect(row).toEqual({ role: 'admin', status: 'activa' });
     });
 
-    it('el esquema admite status sin_acceso y conserva una fila activa existente', async () => {
+    it('el esquema guarda status pendiente/activa y removed_at; rechaza sin_acceso en status', async () => {
       const uid = newUid();
       await env.DB.prepare(
-        "INSERT INTO accounts (uid, email, name, role, status, permissions) VALUES (?, 'f@ejemplo.test', 'Ficticia', 'colaboradora', 'sin_acceso', '[]')",
-      ).bind(uid).run();
-      const row = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(uid).first<{ status: string }>();
-      expect(row?.status).toBe('sin_acceso');
+        "INSERT INTO accounts (uid, email, name, role, status, permissions, removed_at, removed_by) VALUES (?, 'f@ejemplo.test', 'Ficticia', 'colaboradora', 'activa', '[]', ?, 'uid-otra')",
+      ).bind(uid, new Date().toISOString()).run();
+      const row = await env.DB.prepare('SELECT status, removed_at, removed_by FROM accounts WHERE uid = ?').bind(uid).first<{ status: string; removed_at: string; removed_by: string }>();
+      expect(row?.status).toBe('activa');
+      expect(row?.removed_at).toEqual(expect.any(String));
+      expect(row?.removed_by).toBe('uid-otra');
+      await expect(env.DB.prepare(
+        "INSERT INTO accounts (uid, email, name, role, status, permissions) VALUES (?, 'g@ejemplo.test', 'Otra', 'colaboradora', 'sin_acceso', '[]')",
+      ).bind(newUid()).run()).rejects.toThrow(/CHECK/);
       await env.DB.prepare('DELETE FROM accounts WHERE uid = ?').bind(uid).run();
     });
 

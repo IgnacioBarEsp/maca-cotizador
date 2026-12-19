@@ -1205,11 +1205,14 @@ export function useSession() {
     }
   }, [run, replaceSession]);
 
-  const clearSinAcceso = useCallback(() => {
-    setSinAcceso(false);
-    setMessage('');
-  }, []);
-  const signOut = useCallback(() => leaveAccount('sign-out'), [leaveAccount]);
+  const signOut = useCallback(async () => {
+    const ok = await leaveAccount('sign-out');
+    if (ok) {
+      setSinAcceso(false);
+      setMessage('');
+    }
+    return ok;
+  }, [leaveAccount]);
 
   /**
    * «Borrar mi cuenta» (P-21): her password again, then the Worker forgets her and disconnects her phones, this phone
@@ -1362,7 +1365,6 @@ export function useSession() {
     account,
     people,
     sinAcceso,
-    clearSinAcceso,
     refreshAccount,
     loadPeople,
     changePerson,

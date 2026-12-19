@@ -31,6 +31,9 @@ import {
 } from '../order/settings117';
 import { settingsStyle117 } from './settingsStyle117';
 
+/** La sección de borrado en lote de «Datos del taller» espera a la Papelera de #555: se enciende en #555. */
+export const BATCH_BIN_ENABLED117 = false; // se enciende en #555
+
 export type CopiaLista117 = { rows: number; at: string };
 
 export type ResultadoLote117 =
@@ -292,7 +295,7 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
             </section>
           ) : null}
 
-          {props.admin ? (
+          {props.admin && BATCH_BIN_ENABLED117 ? (
             <section className="stack">
               <h2>Datos del taller</h2>
               <div className="stack">

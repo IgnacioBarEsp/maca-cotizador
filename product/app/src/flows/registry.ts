@@ -52,7 +52,7 @@ export const FLOWS: FlowRegistry = {
     Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
     WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
     People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
-    SinAcceso117: { file: 'src/ui/SinAcceso117.tsx', name: 'Sin acceso' },
+    SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
   },
   flows: [
     {

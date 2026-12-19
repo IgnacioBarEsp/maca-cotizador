@@ -85,7 +85,7 @@ function GateBody({ api }: { api: SessionApi }) {
     // #137 (P-32): the first time without an account, or from Ajustes › Ayuda, the welcome comes before the tabs.
     if (!locked && !api.welcomeReady) return <Loading label="Abriendo MACA…" />;
     if (!locked && api.sinAcceso) {
-      return <SinAcceso117 onSignOut={() => api.clearSinAcceso()} busy={api.busy} />;
+      return <SinAcceso117 onSignOut={() => api.signOut()} busy={api.busy} />;
     }
     if (policy117 && needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))) {
       if (locked) return lockView;

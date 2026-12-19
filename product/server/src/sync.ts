@@ -42,6 +42,8 @@ export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
 const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.
 const DAY_MS = 24 * 60 * 60 * 1000;
+const BIN_UNDO_MS117 = 8_000;
+const isBinEntity117 = (entity: EntityName): boolean => entity === 'client' || entity === 'model' || entity === 'material';
 const MAX_ATTEMPTS = 5;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Exact shape of a folio a device requests: its code and a number. It also bounds the LIKE pattern (D1 allows 50 bytes). */
@@ -218,7 +220,7 @@ async function applyOperation(
                 FROM devices d
                 JOIN accounts a ON a.uid=d.uid
                 JOIN allowlist l ON l.uid=d.uid
-                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.role='admin'
+                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.removed_at IS NULL AND a.role='admin'
               )
               OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
               OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
@@ -260,6 +262,23 @@ async function applyOperation(
     return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId) };
   }
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
+}
+
+/** Deshacer de quien puso binnedAt117: misma cuenta, `baseRevision` exacta y dentro de 8 s. */
+function undoBin117(
+  op: Operation,
+  current: RecordRow,
+  before: Fields,
+  device: DeviceContext,
+  nowIso: string,
+): boolean {
+  if (current.updated_by !== device.code || before.binnedAt117 == null || op.baseRevision !== current.revision) {
+    return false;
+  }
+  if (current.last_write == null) return false;
+  const written = Date.parse(current.last_write);
+  const now = Date.parse(nowIso);
+  return Number.isFinite(written) && Number.isFinite(now) && now - written >= 0 && now - written <= BIN_UNDO_MS117;
 }
 
 async function planOperation(
@@ -307,12 +326,8 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      if (
-        (op.entity === 'client' || op.entity === 'model' || op.entity === 'material') &&
-        Object.hasOwn(op.fields, 'binnedAt117') &&
-        op.fields.binnedAt117 === null &&
-        device.role !== 'admin'
-      ) {
+      // #557: la UI de lotes está apagada hasta #555, pero el servidor sigue vetando binBatch117 a quien no es admin.
+      if (isBinEntity117(op.entity) && op.fields.binBatch117 != null && device.role !== 'admin') {
         return invalid(op, 'forbidden', null);
       }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
@@ -406,17 +421,17 @@ async function planOperation(
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
       }
+      // #557: sigue el veto de binBatch117 a una cuenta que no es administradora.
+      if (isBinEntity117(op.entity) && op.fields.binBatch117 != null && device.role !== 'admin') {
+        return invalid(op, 'forbidden', current);
+      }
+      // Pendiente de #555: regla de la Papelera copiada aquí; se sustituye cuando exista #555.
       if (
-        (op.entity === 'client' || op.entity === 'model' || op.entity === 'material') &&
+        isBinEntity117(op.entity) &&
         Object.hasOwn(op.fields, 'binnedAt117') &&
         op.fields.binnedAt117 === null &&
         device.role !== 'admin' &&
-        !(
-          // Deshacer de quien lo puso sobre la misma revisión, sin otra escritura en medio.
-          current.updated_by === device.code &&
-          before.binnedAt117 != null &&
-          (op.baseRevision === undefined || op.baseRevision === current.revision)
-        )
+        !undoBin117(op, current, before, device, nowIso)
       ) {
         return invalid(op, 'forbidden', current);
       }

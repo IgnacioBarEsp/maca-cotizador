@@ -308,10 +308,182 @@ describe('protocolo v1 contra el Worker', () => {
     const two = await pushOne(admin, { binnedAt117: at, binBatch117: 'lote-1' });
     expect(one).toMatchObject({ status: 'applied' });
     expect(two).toMatchObject({ status: 'applied' });
-    const denied = await pushOne(helper, { binnedAt117: null, binBatch117: null });
+    const denied = await pushOne(helper, { binnedAt117: at, binBatch117: 'lote-1' });
     expect(denied).toMatchObject({ status: 'invalid', reason: 'forbidden' });
     const restored = await pushOne(admin, { binnedAt117: null, binBatch117: null });
     expect(restored).toMatchObject({ status: 'applied' });
+  });
+
+  it('colaboradora no puede poner binBatch117 no nulo en create ni update; administradora sí (M2)', async () => {
+    const admin = await newClient();
+    const uid = `uid-${crypto.randomUUID()}`;
+    await allow(uid);
+    await env.DB.prepare(
+      "INSERT INTO accounts (uid, role, status, permissions) VALUES (?, 'colaboradora', 'activa', '[\"catalogo\"]')",
+    ).bind(uid).run();
+    const helper = await newClient(uid);
+    const helperDevice = {
+      id: helper.link.deviceId, code: helper.link.deviceCode, uid,
+      role: 'colaboradora' as const, permissions: ['catalogo' as const],
+    };
+    const at = '2026-12-18T10:00:00.000Z';
+    const fields = (patch: Fields = {}): Fields => ({
+      createdBy: 'uid-ficticio',
+      createdAt: '2026-11-13T18:00:00Z',
+      name: 'Ramo ficticio',
+      recipe: JSON.stringify([{ materialId: 'mat-ficticio', measure: 'unidad', qty: '1', alternatives: [] }]),
+      active: true,
+      favorite117: false,
+      ...patch,
+    });
+    const create = (deviceId: string, entityId: string, patch: Fields): Operation => ({
+      opId: crypto.randomUUID(),
+      deviceId,
+      entity: 'model',
+      entityId,
+      kind: 'create',
+      fields: fields(patch),
+      protocolVersion: PROTOCOL_VERSION,
+    });
+    const deniedCreate = await push(
+      env,
+      helperDevice,
+      [create(helperDevice.id, id('mod'), { binnedAt117: at, binBatch117: 'lote-1' })],
+      new QueryBudget(),
+    );
+    expect(deniedCreate.results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+
+    const model = id('mod');
+    const acceptedCreate = await push(
+      env,
+      deviceOf(admin),
+      [create(admin.link.deviceId, model, { binnedAt117: at, binBatch117: 'lote-1' })],
+      new QueryBudget(),
+    );
+    expect(acceptedCreate.results[0]).toMatchObject({ status: 'applied' });
+
+    const deniedUpdate = await push(
+      env,
+      helperDevice,
+      [{
+        opId: crypto.randomUUID(),
+        deviceId: helperDevice.id,
+        entity: 'model',
+        entityId: model,
+        kind: 'update',
+        fields: { binnedAt117: at, binBatch117: 'lote-1' },
+        protocolVersion: PROTOCOL_VERSION,
+      }],
+      new QueryBudget(),
+    );
+    expect(deniedUpdate.results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+
+    const acceptedUpdate = await push(
+      env,
+      deviceOf(admin),
+      [{
+        opId: crypto.randomUUID(),
+        deviceId: admin.link.deviceId,
+        entity: 'model',
+        entityId: model,
+        kind: 'update',
+        fields: { binnedAt117: at, binBatch117: 'lote-1' },
+        protocolVersion: PROTOCOL_VERSION,
+      }],
+      new QueryBudget(),
+    );
+    expect(acceptedUpdate.results[0]).toMatchObject({ status: 'applied' });
+  });
+
+  it('Deshacer de una colaboradora exige baseRevision exacta y 8 s (m8)', async () => {
+    const uid = `uid-${crypto.randomUUID()}`;
+    await allow(uid);
+    await env.DB.prepare(
+      "INSERT INTO accounts (uid, role, status, permissions) VALUES (?, 'colaboradora', 'activa', '[\"catalogo\"]')",
+    ).bind(uid).run();
+    const helper = await newClient(uid);
+    const helperDevice = {
+      id: helper.link.deviceId, code: helper.link.deviceCode, uid,
+      role: 'colaboradora' as const, permissions: ['catalogo' as const],
+    };
+    const at = '2026-12-18T10:00:00.000Z';
+    const t0 = Date.parse(at);
+    const fields = (): Fields => ({
+      createdBy: 'uid-ficticio',
+      createdAt: '2026-11-13T18:00:00Z',
+      name: 'Ramo ficticio',
+      recipe: JSON.stringify([{ materialId: 'mat-ficticio', measure: 'unidad', qty: '1', alternatives: [] }]),
+      active: true,
+      favorite117: false,
+      binnedAt117: at,
+    });
+    const createBinned = async (entityId: string) => {
+      const outcome = await push(
+        env,
+        helperDevice,
+        [{
+          opId: crypto.randomUUID(),
+          deviceId: helperDevice.id,
+          entity: 'model',
+          entityId,
+          kind: 'create',
+          fields: fields(),
+          protocolVersion: PROTOCOL_VERSION,
+        }],
+        new QueryBudget(),
+        t0,
+      );
+      expect(outcome.results[0]).toMatchObject({ status: 'applied' });
+    };
+    const undo = (entityId: string, baseRevision?: number) => push(
+      env,
+      helperDevice,
+      [{
+        opId: crypto.randomUUID(),
+        deviceId: helperDevice.id,
+        entity: 'model',
+        entityId,
+        kind: 'update',
+        fields: { binnedAt117: null, binBatch117: null },
+        ...(baseRevision === undefined ? {} : { baseRevision }),
+        protocolVersion: PROTOCOL_VERSION,
+      }],
+      new QueryBudget(),
+      t0 + 1_000,
+    );
+
+    const fresh = id('mod');
+    await createBinned(fresh);
+    expect((await undo(fresh, 1)).results[0]).toMatchObject({ status: 'applied' });
+    expect(JSON.parse((await serverRecord('model', fresh))?.fields ?? '{}')).toMatchObject({ binnedAt117: null, binBatch117: null });
+
+    const stale = id('mod');
+    await createBinned(stale);
+    expect((await undo(stale, 0)).results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+
+    const missing = id('mod');
+    await createBinned(missing);
+    expect((await undo(missing)).results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+
+    const late = id('mod');
+    await createBinned(late);
+    const lateOutcome = await push(
+      env,
+      helperDevice,
+      [{
+        opId: crypto.randomUUID(),
+        deviceId: helperDevice.id,
+        entity: 'model',
+        entityId: late,
+        kind: 'update',
+        fields: { binnedAt117: null, binBatch117: null },
+        baseRevision: 1,
+        protocolVersion: PROTOCOL_VERSION,
+      }],
+      new QueryBudget(),
+      t0 + 8_001,
+    );
+    expect(lateOutcome.results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
   });
 
   it('acepta un folio repetido con sufijo y lo marca para revisión', async () => {

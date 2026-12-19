@@ -2,12 +2,12 @@
 
 ### Requirement: Show workshop settings on the web
 
-The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in order: Apariencia, Acceso, Datos del taller, Compras and the rows for Reglas y precios and Preferencias, showing Acceso and Datos del taller only to an administrator. The screen SHALL show the Reglas y precios row to every account: an administrator or a collaborator with catalog rights («Editar catálogo, precios y reglas») SHALL be able to edit it, and the rest SHALL see it in read-only mode.
+The workshop SHALL open Ajustes del taller from Más with the v1.17 sections in order: Apariencia, Acceso, Datos del taller, Compras and the rows for Reglas y precios and Preferencias, showing Acceso and Datos del taller only to an administrator. While the Papelera of #555 does not exist, the batch deletion section of Datos del taller SHALL stay hidden behind `BATCH_BIN_ENABLED117 = false` («se enciende en #555»), and the rest of the screen SHALL stay available. The screen SHALL show the Reglas y precios row to every account: an administrator or a collaborator with catalog rights («Editar catálogo, precios y reglas») SHALL be able to edit it, and the rest SHALL see it in read-only mode.
 
 #### Scenario: Open as an administrator
 
 - **WHEN** an administrator chooses Ajustes del taller in Más
-- **THEN** the screen shows Apariencia, Acceso, Datos del taller with the count of each list, Compras and the two rows, with the saved values
+- **THEN** the screen shows Apariencia, Acceso, Compras and the two rows, with the saved values, and no Datos del taller section appears while #555 is pending
 
 #### Scenario: Open as a collaborator
 
@@ -50,11 +50,21 @@ Ajustes del taller SHALL let a florist with catalog rights choose Descontar flor
 
 ### Requirement: Clear and restore workshop lists in batches
 
-Datos del taller SHALL let an administrator move every active bouquet, supply or client to the Papelera as one batch after typing BORRAR, and restore the last batch of that list after typing RECUPERAR, keeping orders, payments and quotes.
+While the Papelera of #555 does not exist, the batch deletion section of Datos del taller SHALL stay hidden and SHALL NOT offer Borrar todos; the server SHALL still refuse a non-administrator setting `binBatch117` to a non-null value. Once #555 exists and the flag is enabled, Datos del taller SHALL let an administrator move every active bouquet, supply or client to the Papelera as one batch after typing BORRAR, and restore the last batch of that list after typing RECUPERAR, keeping orders, payments and quotes.
+
+#### Scenario: The batch section is hidden while #555 is pending
+
+- **WHEN** an administrator opens Ajustes del taller while `BATCH_BIN_ENABLED117` is false
+- **THEN** the Datos del taller section and Borrar todos do not appear, and the rest of the screen works
+
+#### Scenario: A collaborator tries to set a batch id
+
+- **WHEN** an account without the administrator role sends a write that sets `binBatch117` to a non-null value
+- **THEN** the server refuses it with `forbidden`
 
 #### Scenario: Clear a list
 
-- **WHEN** the administrator confirms Borrar todos los ramos after typing BORRAR
+- **WHEN** an administrator confirms Borrar todos los ramos after typing BORRAR
 - **THEN** every active bouquet gets the same bin time and batch id, the confirmation showed the count now and after and the effect on Mi página, and orders, payments and quotes keep their references
 
 #### Scenario: Restore the previous list
@@ -79,7 +89,7 @@ Datos del taller SHALL let an administrator move every active bouquet, supply or
 
 ### Requirement: Manage workshop people on the web
 
-The workshop SHALL show Personas del taller only to an administrator, in the groups Por aprobar, Con acceso and Sin acceso, and SHALL let her approve, reject, change permissions, remove and give back access through account operations the server checks, never on her own account.
+The workshop SHALL show Personas del taller only to an administrator, in the groups Por aprobar, Con acceso and Sin acceso, and SHALL let her approve, reject, change permissions, remove and give back access through account operations the server checks, never on her own account. The v1.17 web Personas screen SHALL manage collaborators only: it SHALL NOT offer a role selector nor actions on an active administrator, so `last_admin` is covered by the server tests instead of the UI.
 
 #### Scenario: Open as an administrator
 
@@ -89,7 +99,12 @@ The workshop SHALL show Personas del taller only to an administrator, in the gro
 #### Scenario: Open as a collaborator
 
 - **WHEN** a collaborator reaches Personas del taller
-- **THEN** the screen shows Mi cuenta and no other account's data
+- **THEN** the screen redirects to Mi cuenta (or to Ajustes del taller while #562 does not exist) and shows no other account's data
+
+#### Scenario: An active administrator is not managed from the web
+
+- **WHEN** an administrator opens the detail of another active administrator
+- **THEN** the screen offers no role selector and no actions over her; `last_admin` is enforced and tested on the server
 
 #### Scenario: Approve a request
 
@@ -113,8 +128,8 @@ The workshop SHALL show Personas del taller only to an administrator, in the gro
 
 #### Scenario: Protect the last administrator
 
-- **WHEN** a change would remove or demote the last administrator
-- **THEN** the server refuses it, the screen shows its message and the role stays
+- **WHEN** a server change would remove or demote the last administrator, including two removals in a race in the strict workshop
+- **THEN** the server refuses it with `last_admin` and an active administrator remains; the server tests in `product/server/test/accounts.test.ts` cover this rule because the v1.17 web Personas screen only manages collaborators
 
 #### Scenario: Another device decided first
 

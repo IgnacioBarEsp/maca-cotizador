@@ -214,7 +214,8 @@ export async function backupPage(env: Env, id: string, table: BackupTable, index
     if (!anonymizeAt) return row;
     if (table === 'records') return withoutPersonalData(row, anonymizeAt);
     // A monthly backup keeps who has which role, not names nor e-mails (P-21); requests are not kept at all.
-    if (table === 'accounts') return row.status === 'pendiente' ? null : { ...row, name: null, email: null };
+    // A removed account is not a waiting request: its row stays, anonymized, like before #557.
+    if (table === 'accounts') return row.status === 'pendiente' && row.removed_at == null ? null : { ...row, name: null, email: null };
     if (table === 'meta') return row.key === PENDING_IMAGES_KEY ? null : row;
     return row;
   }).filter((row): row is Row => row !== null);

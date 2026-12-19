@@ -51,7 +51,7 @@ import { People117 } from '../ui/People117';
 import { createBinBatch117 } from '../order/bin117';
 import {
   entryPolicy117,
-  readGuestPreference117,
+  guestAccess117,
   writeGuestPreference117,
 } from './entryPolicy117';
 import { readStock541, type Mode541 } from '../../../shared/src/domain/shelf117';
@@ -390,7 +390,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117 }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117 }) | null>(null);
   const [settingsState, setSettingsState] = useState<{
     counts: Record<ListaTaller117, number>;
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
@@ -490,7 +490,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [savedNotice]);
 
   useEffect(() => {
-    const guest = readGuestPreference117();
+    const guest = guestAccess117(entryPolicy117(
+      process.env.EXPO_PUBLIC_WORKSHOP_ID,
+      process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
+      process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
+    ));
     setSettingsState((previous) => ({ ...previous, guestAccess: guest }));
   }, []);
 
@@ -752,12 +756,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: ToolsPage117): void => {
+  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more'): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
-    setTools({ session, workshop, page });
+    setTools({ session, workshop, page, from });
     setListOnOpen(false);
   };
 
@@ -780,6 +784,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
 
   const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
+    // TODO(#555): el lote cuenta lo encolado en local, no lo que confirma el servidor, y hace un api.change por registro.
     const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
     const encoladas: EscrituraLote117[] = [];
     for (const write of writes) {
@@ -1004,9 +1009,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 await readSettingsState(session).catch(() => undefined);
                 return result ?? { ok: false, message: 'No se pudo guardar el cambio. Inténtalo de nuevo.' };
               }}
-              onStock={() => openTools('stock')}
-              onRules={() => openTools('rules')}
-              onPreferences={() => openTools('preferences')}
+              onStock={() => openTools('stock', 'workshopSettings')}
+              onRules={() => openTools('rules', 'workshopSettings')}
+              onPreferences={() => openTools('preferences', 'workshopSettings')}
             />
           ) : tools.page === 'people' ? (
             <People117
@@ -1016,7 +1021,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               busy={api.busy}
               message={api.message}
               back={() => openTools('more')}
-              onAccount={() => openTools('more')}
+              // TODO(#562): abrir «Mi cuenta» cuando exista; mientras tanto, una colaboradora vuelve a Ajustes del taller.
+              onAccount={() => openTools('workshopSettings')}
               loadPeople={api.loadPeople}
               changePerson={api.changePerson}
             />
@@ -1088,7 +1094,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           ) : tools.page === 'preferences' ? (
             <Preferences117
-              onBack={() => openTools('more')}
+              onBack={() => openTools(tools.from)}
               onGuide={() => setNotice(true)}
               onLockNow={lockNow}
             />
@@ -1098,7 +1104,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               port={port}
               canEdit={canEdit}
               writeGuard={writeGuard}
-              onBack={() => openTools('more')}
+              onBack={() => openTools(tools.from)}
             />
           ) : (
             <Materials117
@@ -1128,7 +1134,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                   if (ok !== true) throw new Error('No autorizado');
                 },
               } : null}
-              back={() => openTools('more')}
+              back={() => openTools(tools.from)}
               purchase={() => openTools('purchases')}
               save={async (id, input, base) => {
                 const guard = writeGuard();

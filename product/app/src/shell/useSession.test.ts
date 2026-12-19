@@ -792,7 +792,7 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await unmount();
   });
 
-  it('entrar con una cuenta sin_acceso deja el estado para SinAcceso117 y «Cerrar sesión» lo limpia', async () => {
+  it('entrar con una cuenta sin_acceso deja el estado para SinAcceso117 y «Cerrar sesión» cierra sesión de verdad', async () => {
     const { probe, act, until, settle, unmount } = await mount();
     await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
     state.signIn = async () => token('uid-ana', 'ana.ficticia@ejemplo.test');
@@ -804,11 +804,14 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await until(() => probe.api?.sinAcceso === true);
     expect(entered).toBe(false);
     expect(probe.api!.sinAcceso).toBe(true);
+    let signedOut = false;
     await act(async () => {
-      probe.api!.clearSinAcceso();
+      signedOut = await probe.api!.signOut();
     });
     await settle();
+    expect(signedOut).toBe(true);
     expect(probe.api!.sinAcceso).toBe(false);
+    expect(probe.api!.accountNote).toContain('Cerraste sesión');
     await unmount();
   });
 

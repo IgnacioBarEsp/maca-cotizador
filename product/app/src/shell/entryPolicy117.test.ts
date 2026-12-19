@@ -71,12 +71,14 @@ describe('needsEntry117', () => {
     expect(needsEntry117(guestAllowed, false, true)).toBe(false);
   });
 
-  it('hides guest-allowed entry unless the welcome is open and the browser allows it', () => {
+  it('hides guest-allowed entry unless the welcome is open or the browser forbids it', () => {
     expect(needsEntry117(guestAllowed, false, false, true)).toBe(false);
     expect(needsEntry117(guestAllowed, false, true, true)).toBe(false);
     expect(needsEntry117(guestAllowed, true, false, true)).toBe(true);
     expect(needsEntry117(guestAllowed, false, false, false)).toBe(true);
-    expect(needsEntry117(guestAllowed, false, false)).toBe(true);
+    expect(needsEntry117(guestAllowed, true, false, false)).toBe(true);
+    // Sin preferencia guardada manda el despliegue: con invitado permitido, entra.
+    expect(needsEntry117(guestAllowed, false, false, null)).toBe(false);
   });
 
   it('replays deterministically', () => {
@@ -103,9 +105,13 @@ describe('preferencia Permitir entrar sin cuenta', () => {
     const deploymentAllows = entryPolicy117('lab-1', 'lab-1', 'lab-1');
     const deploymentForbids = entryPolicy117('lab-1', 'lab-1', undefined);
 
-    expect(readGuestPreference117()).toBe(false);
-    expect(guestAccess117(deploymentAllows)).toBe(false);
-    expect(needsEntry117(deploymentAllows, false, false)).toBe(true);
+    // Sin preferencia guardada manda el despliegue: «Seguir sin cuenta» aparece.
+    expect(readGuestPreference117()).toBeNull();
+    expect(guestAccess117(deploymentAllows)).toBe(true);
+    expect(needsEntry117(deploymentAllows, false, false)).toBe(false);
+    expect(needsEntry117(deploymentAllows, true, false)).toBe(true);
+    expect(guestAccess117(deploymentForbids)).toBe(false);
+    expect(needsEntry117(deploymentForbids, false, false)).toBe(true);
 
     writeGuestPreference117(true);
     expect(readGuestPreference117()).toBe(true);
@@ -114,6 +120,7 @@ describe('preferencia Permitir entrar sin cuenta', () => {
     expect(guestAccess117(deploymentForbids)).toBe(false);
     expect(needsEntry117(deploymentForbids, false, false)).toBe(true);
 
+    // La preferencia explícita false apaga la entrada sin cuenta aunque el despliegue la permita.
     writeGuestPreference117(false);
     expect(readGuestPreference117()).toBe(false);
     expect(guestAccess117(deploymentAllows)).toBe(false);

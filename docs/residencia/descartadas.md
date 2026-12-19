@@ -232,9 +232,9 @@ El orden, los campos y los textos siguen el HTML v1.17; turnos y zonas son filas
 
 ### #557 · Ajustes del taller y Personas
 
-El HTML v1.17 ofrece en Ajustes del taller «Restablecer registros iniciales», que vuelve a cargar los datos de ejemplo de la demo. Se descarta en la aplicación conectada porque mezclaría datos ficticios con los del taller. Vaciar y recuperar listas se hace por lote sobre la Papelera ([#555](https://github.com/IgnacioBarEsp/maca-cotizador/issues/555)). «Seguimiento de pedidos» sale a su propio SDD.
+El HTML v1.17 ofrece en Ajustes del taller «Restablecer registros iniciales», que vuelve a cargar los datos de ejemplo de la demo. Se descarta en la aplicación conectada porque mezclaría datos ficticios con los del taller. Vaciar y recuperar listas se hace por lote sobre la Papelera ([#555](https://github.com/IgnacioBarEsp/maca-cotizador/issues/555)), que todavía no existe: la sección de borrado en lote de «Datos del taller» queda oculta tras `BATCH_BIN_ENABLED117 = false` («se enciende en #555») y «Borrar todos» no se ofrece; el resto de la pantalla sigue igual. El servidor conserva el veto de `binBatch117` no nulo a quien no es administradora, y la copia de la regla de `binnedAt117` en `product/server/src/sync.ts` queda marcada como pendiente de #555. «Seguimiento de pedidos» sale a su propio SDD.
 
-En Personas del taller, el HTML confirma «Rechazar solicitud» con «Podrás devolverle el acceso.». La aplicación conectada sigue olvidando una solicitud rechazada, así que esa frase no se muestra al rechazar. Solo una cuenta quitada pasa a «Sin acceso», y se olvida a los 90 días.
+En Personas del taller, el HTML confirma «Rechazar solicitud» con «Podrás devolverle el acceso.». La aplicación conectada sigue olvidando una solicitud rechazada, así que esa frase no se muestra al rechazar. Solo una cuenta quitada pasa a «Sin acceso», y se olvida a los 90 días. Personas web v1.17 gestiona solo colaboradoras: no hay selector de rol ni acciones sobre una administradora activa, así que `last_admin` no se alcanza desde esa pantalla; queda cubierto por las pruebas de servidor de `product/server/test/accounts.test.ts` (rechazo sobre la propia cuenta y carrera de dos bajas en taller estricto).
 
 ## Decisión posterior
 

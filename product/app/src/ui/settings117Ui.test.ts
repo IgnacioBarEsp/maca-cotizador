@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SinAcceso117 } from './SinAcceso117.web';
-import { WorkshopSettings117, type WorkshopSettings117Props } from './WorkshopSettings117.web';
+import { BATCH_BIN_ENABLED117, WorkshopSettings117, type WorkshopSettings117Props } from './WorkshopSettings117.web';
 
 function settings(extra: Partial<WorkshopSettings117Props> = {}): WorkshopSettings117Props {
   return {
@@ -36,7 +36,7 @@ describe('Ajustes del taller (#557) · visibilidad de secciones', () => {
     expect(administrator).toContain('Reglas y precios');
     expect(administrator).toContain('Anticipo y entregas');
     expect(administrator).toContain('Acceso');
-    expect(administrator).toContain('Datos del taller');
+    expect(administrator).not.toContain('Datos del taller');
 
     const catalogCollaborator = render(settings({ admin: false, canCatalog: true }));
     expect(catalogCollaborator).toContain('Reglas y precios');
@@ -49,6 +49,15 @@ describe('Ajustes del taller (#557) · visibilidad de secciones', () => {
     expect(readOnlyCollaborator).toContain('disabled=""');
     expect(readOnlyCollaborator).not.toContain('>Acceso<');
     expect(readOnlyCollaborator).not.toContain('Datos del taller');
+  });
+
+  it('la sección de borrado en lote de «Datos del taller» espera a #555 y no aparece (M1)', () => {
+    expect(BATCH_BIN_ENABLED117).toBe(false);
+    const administrator = render(settings({ admin: true, canCatalog: true }));
+    expect(administrator).not.toContain('Datos del taller');
+    expect(administrator).not.toContain('settings-list-models');
+    expect(administrator).not.toContain('Borrar todos');
+    expect(administrator).toContain('Reglas y precios');
   });
 });
 

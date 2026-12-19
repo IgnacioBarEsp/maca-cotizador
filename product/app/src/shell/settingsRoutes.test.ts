@@ -83,9 +83,10 @@ describe('navegación de la app (#416)', () => {
     expect(nav).toContain('listenForOrderReminder((ids) => go.current.order(ids))');
   });
 
-  it('una cuenta en sin_acceso monta SinAcceso117 con «Cerrar sesión»', () => {
+  it('una cuenta en sin_acceso monta SinAcceso117 con «Cerrar sesión» que cierra sesión de verdad', () => {
     expect(root).toContain("import { SinAcceso117 } from '../ui/SinAcceso117';");
-    expect(root).toMatch(/api\.sinAcceso[\s\S]{0,120}<SinAcceso117 onSignOut=\{\(\) => api\.clearSinAcceso\(\)\}/);
+    expect(root).toMatch(/api\.sinAcceso[\s\S]{0,120}<SinAcceso117 onSignOut=\{\(\) => api\.signOut\(\)\}/);
+    expect(root).not.toContain('clearSinAcceso');
     expect(root).toContain('if (api.sinAcceso) return <GateBody api={api} />;');
   });
 });

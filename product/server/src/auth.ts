@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { parsePermissions, type Role } from '../../shared/src/domain/accounts';
 import { PROTOCOL_VERSION, type LinkResponse } from '../../shared/src/protocol/types';
+import { effectiveAccountStatus } from './account-status';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
 
@@ -68,14 +69,14 @@ async function requireAllowlisted(env: Env, uid: string): Promise<void> {
 async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number): Promise<void> {
   if (env.isolatedWorkshop !== undefined) {
     const result = await env.DB.prepare(
-      "UPDATE accounts SET email = COALESCE(?, email), email_verified = ? WHERE uid = ? AND status = 'activa' AND role IN ('admin', 'colaboradora') AND EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)",
+      "UPDATE accounts SET email = COALESCE(?, email), email_verified = ? WHERE uid = ? AND status = 'activa' AND removed_at IS NULL AND role IN ('admin', 'colaboradora') AND EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)",
     )
       .bind(identity.email, identity.emailVerified ? 1 : 0, identity.uid, identity.uid)
       .run();
     if (!result.meta.changes) {
-      const account = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(identity.uid).first<{ status: string | null }>();
+      const account = await env.DB.prepare(`SELECT ${effectiveAccountStatus()} AS status FROM accounts WHERE uid = ?`).bind(identity.uid).first<{ status: string | null }>();
       if (account?.status === 'pendiente') {
-        await env.DB.prepare("UPDATE accounts SET email = ?, email_verified = ? WHERE uid = ? AND status = 'pendiente'")
+        await env.DB.prepare("UPDATE accounts SET email = ?, email_verified = ? WHERE uid = ? AND status = 'pendiente' AND removed_at IS NULL")
           .bind(identity.email, identity.emailVerified ? 1 : 0, identity.uid)
           .run();
         throw new HttpError('not_allowed', { account: 'pending' });
@@ -91,14 +92,15 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
     return;
   }
   const row = await env.DB.prepare(
-    "SELECT l.uid AS allowed, a.status AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid",
+    `SELECT l.uid AS allowed, ${effectiveAccountStatus('a')} AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid`,
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
   if (row?.allowed) {
     // A founder added by the operator has no row yet, or only a request: she is an administrator. Everyone else keeps her role.
     await env.DB.prepare(
       `INSERT INTO accounts (uid, email, email_verified, role, status, decided_at) VALUES (?, ?, ?, 'admin', 'activa', ?)
        ON CONFLICT (uid) DO UPDATE SET email = COALESCE(excluded.email, accounts.email), email_verified = excluded.email_verified,
-         status = 'activa', role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
+         status = 'activa', removed_at = NULL, removed_by = NULL,
+         role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
          permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END`,
     ).bind(identity.uid, identity.email, identity.emailVerified ? 1 : 0, new Date(now).toISOString()).run();
     return;
@@ -110,7 +112,7 @@ async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number
     });
   }
   if (row?.status === 'pendiente') {
-    await env.DB.prepare('UPDATE accounts SET email_verified = ? WHERE uid = ?').bind(identity.emailVerified ? 1 : 0, identity.uid).run();
+    await env.DB.prepare("UPDATE accounts SET email_verified = ? WHERE uid = ? AND status = 'pendiente' AND removed_at IS NULL").bind(identity.emailVerified ? 1 : 0, identity.uid).run();
     throw new HttpError('not_allowed', { account: 'pending' });
   }
   throw new HttpError('not_allowed');
@@ -222,7 +224,7 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (!match) throw new HttpError('unauthenticated');
   const [, id, secret] = match as unknown as [string, string, string];
   const row = await env.DB.prepare(
-    'SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, acc.status AS status, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?',
+    `SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, ${effectiveAccountStatus('acc')} AS status, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?`,
   )
     .bind(id)
     .first<DeviceRow>();
@@ -232,6 +234,7 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (row.revoked_at) throw new HttpError('device_revoked');
   // The device is fine but its account left the allowlist: the phone erases only that account's data (D-054).
   if (!row.allowed) throw new HttpError('device_revoked', { revoked: 'account' });
+  if (row.status === 'sin_acceso') throw new HttpError('device_revoked', { revoked: 'account' });
   if (env.isolatedWorkshop !== undefined && (row.status !== 'activa' || (row.role !== 'admin' && row.role !== 'colaboradora'))) {
     throw new HttpError('device_revoked', { revoked: 'account' });
   }
@@ -251,13 +254,13 @@ export async function revoke(env: Env, targetDeviceId: string, idToken: unknown,
   await requireAllowlisted(env, uid);
   if (env.isolatedWorkshop !== undefined) {
     const result = await env.DB.prepare(
-      "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM accounts acc JOIN allowlist l ON l.uid = acc.uid WHERE acc.uid = ? AND acc.status = 'activa' AND acc.role IN ('admin', 'colaboradora') AND (acc.role = 'admin' OR devices.uid = acc.uid))",
+      "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM accounts acc JOIN allowlist l ON l.uid = acc.uid WHERE acc.uid = ? AND acc.status = 'activa' AND acc.removed_at IS NULL AND acc.role IN ('admin', 'colaboradora') AND (acc.role = 'admin' OR devices.uid = acc.uid))",
     )
       .bind(new Date(now).toISOString(), targetDeviceId, uid)
       .run();
     if (result.meta.changes) return;
     const caller = await env.DB.prepare(
-      'SELECT l.uid AS allowed, acc.status AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts acc ON acc.uid = q.uid',
+      `SELECT l.uid AS allowed, ${effectiveAccountStatus('acc')} AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts acc ON acc.uid = q.uid`,
     )
       .bind(targetDeviceId, uid)
       .first<{ allowed: string | null; status: string | null; role: string | null; owner: string | null }>();
@@ -268,8 +271,9 @@ export async function revoke(env: Env, targetDeviceId: string, idToken: unknown,
   }
   // P-21: a collaborator disconnects only her own phones; an administrator, any phone of the shop.
   const caller = await env.DB.prepare(
-    'SELECT acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN accounts acc ON acc.uid = q.uid',
-  ).bind(targetDeviceId, uid).first<{ role: string | null; owner: string | null }>();
+    `SELECT ${effectiveAccountStatus('acc')} AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN accounts acc ON acc.uid = q.uid`,
+  ).bind(targetDeviceId, uid).first<{ status: string | null; role: string | null; owner: string | null }>();
+  if (caller?.status === 'sin_acceso') throw new HttpError('not_allowed');
   if (caller?.role === 'colaboradora' && caller.owner !== null && caller.owner !== uid) throw new HttpError('not_allowed');
   const result = await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
     .bind(new Date(now).toISOString(), targetDeviceId)

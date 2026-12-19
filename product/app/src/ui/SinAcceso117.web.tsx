@@ -10,7 +10,7 @@ export type SinAcceso117Props = {
 /** Pantalla de una cuenta en `sin_acceso`: explica el estado y ofrece «Cerrar sesión»; #562 agrega «Borrar mi cuenta». */
 export function SinAcceso117({ onSignOut, busy = false, message = '' }: SinAcceso117Props) {
   return (
-    <main className="buy117 settings557 sinAcceso557" data-testid="sin-access-page" aria-busy={busy}>
+    <main className="buy117 settings557 sinAcceso557" data-testid="sin-access-page" data-workshop-screen="SinAcceso117" aria-busy={busy}>
       <style>{settingsStyle117}</style>
       <div className="wrap">
         <header className="head">
