@@ -7,6 +7,15 @@ import { WelcomeAction117 } from './WelcomeAction117';
 import { WelcomeArt117 } from './WelcomeArt117';
 import { WelcomeBackground117 } from './WelcomeBackground117';
 
+export type WelcomePrimaryAction117 = {
+  label: string;
+  onPress: () => void | Promise<unknown>;
+  busy?: boolean;
+  busyLabel?: string;
+  error?: string;
+  focusOnMount?: boolean;
+};
+
 type Welcome117Props = {
   night: boolean;
   installed: string;
@@ -14,6 +23,7 @@ type Welcome117Props = {
   photo?: ImageSourcePropType;
   accountNote?: string;
   form?: {title:string; render:(style:{night:boolean;scale:number;centered:boolean;fontsReady:boolean})=>ReactNode};
+  primaryAction?: WelcomePrimaryAction117;
   flower?: ImageSourcePropType;
   textScale?: number;
   onLogin: () => void;
@@ -44,12 +54,25 @@ const styles = StyleSheet.create({
 
 export function Welcome117({
   night, installed, allowGuest, photo, flower, textScale = 1, accountNote,
-  form,
+  form, primaryAction,
   onLogin, onCreate, onGuest, onBack, returnFocus,
 }: Welcome117Props) {
   const { width } = useWindowDimensions();
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const rootRef = useRef<View>(null);
+  const primaryLock = useRef<Promise<unknown> | null>(null);
+  const primaryFocus = primaryAction ? primaryAction.focusOnMount !== false : false;
+  const pressPrimary = () => {
+    if (!primaryAction || primaryAction.busy) return;
+    const inFlight = primaryLock.current;
+    if (inFlight !== null) return inFlight;
+    const pending = Promise.resolve().then(() => primaryAction.onPress());
+    const locked = pending.finally(() => {
+      primaryLock.current = null;
+    });
+    primaryLock.current = locked;
+    return locked;
+  };
   const outlineX = Math.max(20, (width - 1240) / 2) - 6;
   const mobile = width <= 800;
   const scale = Number.isFinite(textScale) ? Math.min(Math.max(textScale, 1), 2) : 1;
@@ -62,12 +85,12 @@ export function Welcome117({
   const columnStyle = mobile ? styles.columnMobile : styles.columnDesktop;
   const action = { night, scale, centered: mobile, fontsReady };
   useEffect(() => {
-    if (Platform.OS !== 'web' || returnFocus) return;
+    if (Platform.OS !== 'web' || returnFocus || primaryFocus) return;
     const doc = (globalThis as unknown as { document?: { activeElement?: unknown; body?: unknown } }).document;
     if (!doc || doc.activeElement !== doc.body) return;
     const node = rootRef.current as unknown as { focus?: () => void } | null;
     node?.focus?.();
-  }, [returnFocus]);
+  }, [returnFocus, primaryFocus]);
   const webRootReset = { outlineStyle: 'none', outlineWidth: 0 } as unknown as ViewStyle;
   const webRootProps = Platform.OS === 'web' ? ({
     tabIndex: -1,
@@ -95,12 +118,30 @@ export function Welcome117({
             {form ? form.render(action) : (
               <>
                 <Text testID="welcome-body" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 15.36 * scale, lineHeight: 23.04 * scale, marginBottom: 14, color: main, textAlign }}>Prepara una cotización, aparta un ramo y sigue cada entrega.</Text>
-                <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary focusOnMount={returnFocus === 'login'} {...action} />
-                <WelcomeAction117 label="Crear cuenta" onPress={onCreate} focusOnMount={returnFocus === 'create'} {...action} />
-                {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
+                {primaryAction ? (
+                  <>
+                    <WelcomeAction117
+                      label={primaryAction.busy ? primaryAction.busyLabel ?? primaryAction.label : primaryAction.label}
+                      onPress={pressPrimary}
+                      primary
+                      focusOnMount={primaryFocus}
+                      busy={primaryAction.busy}
+                      {...action}
+                    />
+                    {primaryAction.error ? (
+                      <Text testID="welcome-primary-error" accessibilityRole="alert" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: night ? '#f3b79f' : '#9a3412', textAlign }}>{primaryAction.error}</Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary focusOnMount={returnFocus === 'login'} {...action} />
+                    <WelcomeAction117 label="Crear cuenta" onPress={onCreate} focusOnMount={returnFocus === 'create'} {...action} />
+                    {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
+                  </>
+                )}
                 <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{accountNote ?? (allowGuest ? NOTE_GUEST : NOTE_REQUIRED)}</Text>
                 <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
-                {onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
+                {!primaryAction && onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
               </>
             )}
           </View>

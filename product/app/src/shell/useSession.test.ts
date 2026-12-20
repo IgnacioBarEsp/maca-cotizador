@@ -4,12 +4,13 @@ import { REFRESH_FAILED } from './session-action';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import type { RemoteRecord } from '../../../shared/src/protocol/types';
+import type { Operation, PushRequest, RemoteRecord } from '../../../shared/src/protocol/types';
 import type { Reminder, ReminderIdentity } from '../order/notifications';
 
 const state = vi.hoisted(() => ({
   transport: null as unknown,
   store: null as unknown,
+  credential: 'credencial-ficticia' as string | null,
   maxSecurity: null as boolean | null,
   appState: new Set<(next: string) => void>(),
   unlocks: 0,
@@ -47,7 +48,7 @@ vi.mock('../platform/store', () => ({
   writeMaxSecurity: async (on: boolean) => { state.maxSecurity = on; },
 }));
 vi.mock('../platform/vault', () => ({
-  readCredential: async () => 'credencial-ficticia',
+  readCredential: async () => state.credential,
   saveCredential: async () => {},
   clearCredential: async () => {},
 }));
@@ -63,21 +64,25 @@ vi.mock('../sync/http-transport', () => ({
     async pull() { throw new Error('sin red'); }
   },
 }));
-vi.mock('../sync/identity', () => ({
-  DeviceRevokedError: state.DeviceRevokedError,
-  linkDevice: (...args: unknown[]) => state.linkDevice(...args),
-  signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
-  // P-21: the account calls of a linked device; these tests run without them (offline keeps the last known account).
-  AccountClient: class {
-    me() { return Promise.reject(new Error('sin red')); }
-    people() { return Promise.reject(new Error('sin red')); }
-    change() { return Promise.reject(new Error('sin red')); }
-  },
-  REQUEST_SENT: 'solicitud enviada',
-  SignUpError: class extends Error { code?: string; },
-  SinAccesoError: state.SinAccesoError,
-  requestAccess: (...args: unknown[]) => state.requestAccess(...args),
-}));
+vi.mock('../sync/identity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../sync/identity')>();
+  return {
+    ...actual,
+    DeviceRevokedError: state.DeviceRevokedError,
+    linkDevice: (...args: unknown[]) => state.linkDevice(...args),
+    signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
+    // P-21: the account calls of a linked device; these tests run without them (offline keeps the last known account).
+    AccountClient: class {
+      me() { return Promise.reject(new Error('sin red')); }
+      people() { return Promise.reject(new Error('sin red')); }
+      change() { return Promise.reject(new Error('sin red')); }
+    },
+    REQUEST_SENT: 'solicitud enviada',
+    SignUpError: class extends Error { code?: string; },
+    SinAccesoError: state.SinAccesoError,
+    requestAccess: (...args: unknown[]) => state.requestAccess(...args),
+  };
+});
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
   registerServiceWorker: async () => 'no-soportado', requestPersistence: async () => null,
@@ -120,11 +125,18 @@ function remoteOrder(id: string, deliveryDate: string, seq: number): RemoteRecor
   };
 }
 
-async function mount(prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>) {
+async function mount(
+  prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>,
+  options: {
+    factory?: IDBFactory;
+    beforeRequest?: Promise<void>;
+    push?: (request: PushRequest) => { status: number; body: unknown };
+  } = {},
+) {
   const { IndexedDbRecordStore } = await import('../storage/indexeddb-store');
   const { META } = await import('../../../shared/src/protocol/engine');
   const { ORDERS_CAPABILITY } = await import('../../../shared/src/protocol/types');
-  const store = await IndexedDbRecordStore.open('sesion-ficticia', new IDBFactory());
+  const store = await IndexedDbRecordStore.open('sesion-ficticia', options.factory ?? new IDBFactory());
   await store.setMeta({ deviceId: 'dev-ficticio', deviceCode: 'D3', [META.ordersCapability]: ORDERS_CAPABILITY });
   if (prepare) await prepare(store);
   const listRecords = vi.spyOn(store, 'listRecords');
@@ -144,11 +156,14 @@ async function mount(prepare?: (store: import('../../../shared/src/protocol/stor
   state.maxSecurity = null;
   const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
   state.transport = {
-    async push() {
+    async push(request: PushRequest) {
+      if (options.beforeRequest) await options.beforeRequest;
+      if (options.push) return options.push(request);
       if (state.answer) return state.answer;
       return { status: 200, body: { epoch: '', results: [] } };
     },
     async pull() {
+      if (options.beforeRequest) await options.beforeRequest;
       server.pulls += 1;
       if (state.answer) return state.answer;
       const records = server.records.splice(0);
@@ -210,6 +225,7 @@ beforeEach(() => {
   vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://maca.example');
   vi.stubGlobal('__DEV__', true);
   state.answer = null;
+  state.credential = 'credencial-ficticia';
   state.signIn = async () => '';
   state.linkDevice = async () => { throw new Error('sin red'); };
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
@@ -1033,5 +1049,184 @@ describe('#262 rerevisión 2 de 262b: el borrado diferido de lo perdido y el dis
     expect(probe.api!.pending).toBe(1);
     await settle();
     await unmount();
+  });
+});
+
+describe('#594: estados de la entrada v1.17 con la sesión montada', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('credencial ausente: la sesión enlazada pide la contraseña otra vez y conserva lo pendiente', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    state.credential = null;
+    const { probe, until, settle, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
+      await settle();
+      const { entryNotice117, showsEntry117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(probe.api!.session!.linkedCode).toBe('D3');
+      expect(probe.api!.session!.hasCredential?.()).toBe(false);
+      expect(showsEntry117(policy, probe.api!)).toBe(true);
+      expect(entryNotice117(policy, probe.api!.session, probe.api!.report)).toBe('Escribe otra vez tu contraseña para seguir. Lo pendiente se conserva.');
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('revocación: el reporte revocado acompaña a la sesión que lo produjo y la entrada lo explica', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    state.answer = { status: 401, body: { error: 'device_revoked' } };
+    const { probe, until, settle, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+      await until(() => probe.api!.session?.linkedCode === null);
+      const { entryNotice117, showsEntry117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(showsEntry117(policy, probe.api!)).toBe(true);
+      expect(entryNotice117(policy, probe.api!.session, probe.api!.report)).toBe('Este teléfono se desconectó de la cuenta. Entra otra vez con tu cuenta.');
+      await settle();
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('cambio de cuenta: con pendientes de la cuenta original no manda al taller, oculta identidades y no descarta nada', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithBetysWork);
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1 && probe.api.pending === 1);
+      state.signIn = async (email) => token('uid-carla', email);
+      const failures: string[] = [];
+      let entered = true;
+      await act(async () => {
+        entered = await probe.api!.link('carla.ficticia@ejemplo.com', 'clave-ficticia', { onEntryFailure: (message) => failures.push(message) });
+      });
+      expect(entered).toBe(false);
+      const { OTHER_ACCOUNT_ENTRY } = await import('./useSession');
+      expect(failures).toEqual([OTHER_ACCOUNT_ENTRY]);
+      expect(failures[0]).toMatch(/cuenta original/i);
+      expect(failures[0]).not.toMatch(/taller/i);
+      expect(failures[0]).not.toContain('@');
+      expect(failures[0]).not.toMatch(/ana|bety/i);
+      expect(probe.api!.pending).toBe(1);
+      expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+      expect(probe.api!.session?.linkedCode).toBe('E2');
+      expect(probe.api!.switchPrompt).toBeNull();
+      await settle();
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('snapshot viejo: el reporte de la cuenta anterior no retiene a la cuenta nueva', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    state.answer = { status: 401, body: { error: 'device_revoked' } };
+    const { probe, act, until, settle, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+      await until(() => probe.api!.session?.linkedCode === null);
+      const { showsEntry117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(probe.api!.report?.state).toBe('revoked');
+      expect(showsEntry117(policy, probe.api!)).toBe(true);
+
+      state.answer = null;
+      state.signIn = async (email) => token('uid-carla', email);
+      state.linkDevice = async () => ({ deviceId: 'dev-carla', deviceCode: 'E5', uid: 'uid-carla', credential: 'credencial-carla', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 });
+      let entered = false;
+      await act(async () => {
+        entered = await probe.api!.link('carla.ficticia@ejemplo.com', 'clave-ficticia');
+      });
+      expect(entered).toBe(true);
+      await until(() => probe.api!.session?.linkedCode === 'E5');
+      expect(probe.api!.report?.state).not.toBe('revoked');
+      expect(showsEntry117(policy, probe.api!)).toBe(false);
+      await settle();
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('regresión #594: 426 -> cortar -> rehidratar -> 200 conserva la cola y bloquea el taller antes de sincronizar', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    const { META } = await import('../../../shared/src/protocol/engine');
+    const factory = new IDBFactory();
+    const first = await mount(undefined, { factory });
+    let store: import('../../../shared/src/protocol/store').RecordStore | null = null;
+    let pendingBefore: import('../../../shared/src/protocol/store').PendingOp[] = [];
+    try {
+      await first.until(() => first.probe.api?.phase === 'lista' && first.probe.api.report?.state === 'synced');
+      store = first.probe.api!.session!.store;
+      await first.act(async () => {
+        await first.probe.api!.session!.engine.create('client', 'clienta-594', { name: 'Clienta ficticia' });
+      });
+      pendingBefore = await store.listPending();
+      expect(pendingBefore).toHaveLength(1);
+      state.answer = { status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 4 } };
+      await first.act(async () => {
+        await first.probe.api!.sync();
+      });
+      await first.until(() => first.probe.api?.report?.state === 'update_required');
+      expect(await store.listPending()).toEqual(pendingBefore);
+      const raw = await store.getMeta(META.updateRequired117);
+      expect(JSON.parse(raw!)).toEqual({ deviceId: 'dev-ficticio', deviceCode: 'D3', minProtocolVersion: 4 });
+      expect(raw).not.toMatch(/credencial|token|@/);
+      await first.settle();
+    } finally {
+      await first.unmount();
+    }
+    (store as unknown as { close?: () => void } | null)?.close?.();
+
+    // Rehidratar con el JS ya aparentemente compatible: sin respuesta del servidor la entrada sigue bloqueando.
+    const { held, release } = gate();
+    const sent: Operation[] = [];
+    state.answer = null;
+    const second = await mount(undefined, {
+      factory,
+      beforeRequest: held,
+      push: (request) => ({
+        status: 200,
+        body: {
+          epoch: '',
+          results: request.ops.map((op) => {
+            sent.push(op);
+            return {
+              opId: op.opId, status: 'applied',
+              record: { entity: op.entity, id: op.entityId, revision: 1, lastOpId: op.opId, updatedBy: 'D3', seq: 1, deleted: false, fields: { ...op.fields } },
+            };
+          }),
+        },
+      }),
+    });
+    try {
+      await second.until(() => second.probe.api?.phase === 'lista' && second.probe.api.session?.linkedCode === 'D3');
+      expect(second.probe.api?.report?.state).toBe('update_required');
+      const { showsEntry117, entryNotice117, UPDATE_REQUIRED_117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(showsEntry117(policy, second.probe.api!)).toBe(true);
+      expect(entryNotice117(policy, second.probe.api!.session, second.probe.api!.report)).toBe(UPDATE_REQUIRED_117);
+      expect(await second.probe.api!.session!.store.listPending()).toEqual(pendingBefore);
+      expect(sent).toEqual([]);
+
+      release();
+      await second.until(() => second.probe.api?.report?.state === 'synced');
+      expect(showsEntry117(policy, second.probe.api!)).toBe(false);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ entity: 'client', entityId: 'clienta-594', fields: { name: 'Clienta ficticia' } });
+      expect(await second.probe.api!.session!.store.listPending()).toEqual([]);
+      expect(await second.probe.api!.session!.store.getMeta(META.updateRequired117)).toBeNull();
+      await second.settle();
+    } finally {
+      release();
+      await second.unmount();
+    }
   });
 });
