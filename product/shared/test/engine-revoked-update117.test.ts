@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LocalWriteScopeError, META, NetworkError, SyncEngine, type Transport, type TransportResponse } from '../src/protocol/engine';
 import { MemoryRecordStore } from '../src/protocol/memory-store';
-import { PROTOCOL_VERSION, type ErrorBody, type PullResponse, type RemoteRecord } from '../src/protocol/types';
+import { PROTOCOL_VERSION, type ErrorBody, type PullResponse, type PushResponse, type RemoteRecord } from '../src/protocol/types';
 
 const IDENTITY = { deviceId: 'dev-594-rev', deviceCode: 'D5' };
 const HOLD_MIN = PROTOCOL_VERSION + 1;
 const LOCAL_FIELDS = { title: 'Cotización local' };
 const ASIDE = 'trabajo-de-otra-cuenta';
 
-function unsupported(min?: number): TransportResponse<PullResponse> {
+function unsupported<T = PullResponse>(min?: number): TransportResponse<T> {
   return {
     status: 426,
     body: {
@@ -23,7 +23,7 @@ async function seedHeld() {
   await store.setMeta({ [META.cursor]: '7' });
   const engine = new SyncEngine(store, {
     async push() {
-      return unsupported(HOLD_MIN);
+      return unsupported<PushResponse>(HOLD_MIN);
     },
     async pull() {
       return { status: 503, body: { error: 'server_error' } };

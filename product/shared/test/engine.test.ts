@@ -527,7 +527,7 @@ describe('#594: barrera durable de entrada v1.17 entre 426, offline y recarga', 
     expect(sent[0]).toMatchObject({ entityId: 'cotizacion-594', fields: { title: 'Cotización ficticia' } });
   });
 
-  it('un JS anterior al protocolo mínimo guardado no envía la cola y sigue bloqueado', async () => {
+  it('un JS anterior al protocolo mínimo guardado hace solo el pull de autorización, no envía la cola y sigue bloqueado', async () => {
     const store = new MemoryRecordStore();
     const mode = { value: '426' as '426' | 'offline' | 'ok' };
     const transport = heldTransport(mode, PROTOCOL_VERSION + 1);
@@ -537,16 +537,20 @@ describe('#594: barrera durable de entrada v1.17 entre 426, offline y recarga', 
     const before = await store.listPending();
     expect(await engine.sync()).toMatchObject({ state: 'update_required', pending: 1, minProtocolVersion: PROTOCOL_VERSION + 1 });
 
-    let requests = 0;
+    let pulls = 0;
+    let pushes = 0;
     const untouched: Transport = {
-      async push() { requests += 1; return { status: 200, body: { epoch: '', results: [] } }; },
-      async pull() { requests += 1; return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }; },
+      async push() { pushes += 1; return { status: 200, body: { epoch: '', results: [] } }; },
+      async pull() { pulls += 1; return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }; },
     };
+    const metaBefore = await store.getMeta(META.updateRequired117);
     const old = new SyncEngine(store, untouched, IDENTITY, () => 'no-debe-usarse');
     expect(await old.sync()).toMatchObject({ state: 'update_required', pending: 1, minProtocolVersion: PROTOCOL_VERSION + 1 });
-    expect(requests).toBe(0);
+    expect(pulls).toBe(1);
+    expect(pushes).toBe(0);
     expect(await store.listPending()).toEqual(before);
-    expect(JSON.parse((await store.getMeta(META.updateRequired117))!)).toMatchObject({ minProtocolVersion: PROTOCOL_VERSION + 1 });
+    expect(await store.getMeta(META.updateRequired117)).toBe(metaBefore);
+    expect(JSON.parse(metaBefore!)).toMatchObject({ minProtocolVersion: PROTOCOL_VERSION + 1 });
   });
 });
 

@@ -182,6 +182,147 @@ function waitForIncomingWorker117(
   });
 }
 
+function expoIndexKey117(src: string): string | null {
+  let path = src.split(/[?#]/, 1)[0] ?? src;
+  try {
+    const base = typeof window !== 'undefined' && typeof window.location?.href === 'string'
+      ? window.location.href
+      : 'https://local.invalid/';
+    path = new URL(src, base).pathname;
+  } catch {
+    // A relative src already stripped of query/hash is enough for the filename check.
+  }
+  const match = /(?:^|\/)index[-.]([^/]+)\.js$/i.exec(path);
+  return match?.[1] ?? null;
+}
+
+function scriptSources117(root: unknown): string[] {
+  if (!root || typeof root !== 'object') return [];
+  const record = root as Record<string, unknown>;
+  let nodes: unknown[] = [];
+  const query = record.querySelectorAll;
+  if (typeof query === 'function') {
+    for (const selector of ['script[src]', 'script']) {
+      try {
+        const found = query.call(root, selector);
+        if (found && typeof (found as ArrayLike<unknown>).length === 'number' && (found as ArrayLike<unknown>).length > 0) {
+          nodes = Array.from(found as ArrayLike<unknown>);
+          break;
+        }
+      } catch {
+        // Try the broader selector or the scripts collection below.
+      }
+    }
+  }
+  if (nodes.length === 0 && record.scripts && typeof (record.scripts as ArrayLike<unknown>).length === 'number') {
+    nodes = Array.from(record.scripts as ArrayLike<unknown>);
+  }
+  const sources: string[] = [];
+  for (const node of nodes) {
+    if (!node || typeof node !== 'object') continue;
+    const element = node as Record<string, unknown>;
+    let src: unknown;
+    if (typeof element.getAttribute === 'function') {
+      try {
+        src = (element.getAttribute as (name: string) => unknown).call(node, 'src');
+      } catch {
+        // Fall back to the reflected src property.
+      }
+    }
+    if ((typeof src !== 'string' || src === '') && typeof element.src === 'string') src = element.src;
+    if (typeof src === 'string' && src !== '') sources.push(src);
+  }
+  return sources;
+}
+
+function expoIndexHashes117(root: unknown): string[] {
+  const hashes = new Set<string>();
+  for (const src of scriptSources117(root)) {
+    const key = expoIndexKey117(src);
+    if (key !== null) hashes.add(key);
+  }
+  return [...hashes].sort();
+}
+
+function currentDocument117(): unknown {
+  try {
+    const candidate = (globalThis as { document?: unknown }).document;
+    if (candidate) return candidate;
+  } catch {
+    // Fall through to the window document.
+  }
+  if (typeof window !== 'undefined') {
+    const candidate = (window as unknown as { document?: unknown }).document;
+    if (candidate) return candidate;
+  }
+  return null;
+}
+
+function parseInertHtml117(html: string): unknown {
+  let Parser: unknown;
+  try {
+    Parser = (globalThis as { DOMParser?: unknown }).DOMParser;
+  } catch {
+    // Fall through to the window parser.
+  }
+  if (typeof Parser !== 'function' && typeof window !== 'undefined') {
+    Parser = (window as unknown as { DOMParser?: unknown }).DOMParser;
+  }
+  if (typeof Parser !== 'function') return null;
+  try {
+    const parser = new (Parser as new () => { parseFromString: (source: string, type: string) => unknown })();
+    return parser.parseFromString(html, 'text/html');
+  } catch {
+    return null;
+  }
+}
+
+function sameDocumentHost117(responseUrl: unknown, href: string): boolean {
+  if (typeof responseUrl !== 'string' || responseUrl === '') return true;
+  try {
+    const base = new URL(href);
+    const received = new URL(responseUrl, href);
+    return received.protocol === base.protocol && received.host === base.host && received.pathname === base.pathname;
+  } catch {
+    return false;
+  }
+}
+
+function hashesDiffer117(current: string[], received: string[]): boolean {
+  if (current.length === 0 || received.length === 0) return false;
+  if (current.length !== received.length) return true;
+  return current.some((hash, index) => hash !== received[index]);
+}
+
+/** After a missing worker change, trusts only a different network shell, never a 200 with the same hash. */
+async function networkShellChanged117(href: string, reloadAllowed: () => boolean): Promise<boolean> {
+  const runningDocument = currentDocument117();
+  if (!reloadAllowed() || !runningDocument) return false;
+  let html: string | null = null;
+  try {
+    html = await withTimeout117(
+      (async () => {
+        const response = await fetch(href, { cache: 'no-store' });
+        if (!response.ok) return null;
+        if (!sameDocumentHost117(response.url, href)) return null;
+        const text = await response.text();
+        return text;
+      })(),
+      UPDATE_WAIT_TIMEOUT_117,
+    );
+  } catch {
+    return false;
+  }
+  if (html === null || !reloadAllowed()) return false;
+  const currentHashes = expoIndexHashes117(runningDocument);
+  if (currentHashes.length === 0) return false;
+  const receivedHashes = expoIndexHashes117(parseInertHtml117(html));
+  if (!hashesDiffer117(currentHashes, receivedHashes)) return false;
+  if (!reloadAllowed()) return false;
+  window.location.reload();
+  return true;
+}
+
 /** Web update for `update_required`: wait for the new worker, verify the shell and reload, leaving local data untouched. */
 export async function refreshCurrentVersion117(canReload?: () => boolean): Promise<boolean> {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
@@ -198,7 +339,10 @@ export async function refreshCurrentVersion117(canReload?: () => boolean): Promi
     if (serviceWorker && typeof serviceWorker.getRegistration === 'function') {
       let registration: Registration117 | undefined;
       try {
-        registration = await serviceWorker.getRegistration();
+        registration = await withTimeout117(
+          Promise.resolve().then(() => serviceWorker.getRegistration!()),
+          UPDATE_WAIT_TIMEOUT_117,
+        );
       } catch {
         return false;
       }
@@ -237,7 +381,13 @@ export async function refreshCurrentVersion117(canReload?: () => boolean): Promi
               activeBefore,
               UPDATE_WAIT_TIMEOUT_117,
             );
-            if (!ready) return false;
+            if (!ready) {
+              const pendingIncoming = registration.installing ?? registration.waiting;
+              if (pendingIncoming) return false;
+              const href = window.location?.href;
+              if (typeof href !== 'string' || typeof fetch !== 'function') return false;
+              return await networkShellChanged117(href, reloadAllowed);
+            }
             for (const worker of [serviceWorker.controller, registration.active, registration.installing, registration.waiting]) {
               if (worker && typeof worker === 'object') activatedWorkers117.add(worker);
             }
@@ -249,7 +399,10 @@ export async function refreshCurrentVersion117(canReload?: () => boolean): Promi
     const href = window.location?.href;
     if (typeof href !== 'string') return false;
     if (typeof fetch !== 'function') return false;
-    const response = await fetch(href, { cache: 'reload' });
+    const response = await withTimeout117(
+      Promise.resolve().then(() => fetch(href, { cache: 'no-store' })),
+      UPDATE_WAIT_TIMEOUT_117,
+    );
     if (response && response.ok === false) return false;
     if (!reloadAllowed()) return false;
     window.location.reload();

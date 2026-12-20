@@ -45,6 +45,16 @@ const flushMicrotasks = async (): Promise<void> => {
   for (let round = 0; round < 10; round += 1) await Promise.resolve();
 };
 
+function okResponse(body: string | null = null): Response {
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
+}
+
+function shellResponse(html: string, url: string): Response {
+  const response = okResponse(html);
+  Object.defineProperty(response, 'url', { configurable: true, value: url });
+  return response;
+}
+
 function stubProperty(target: object, key: PropertyKey, value: unknown): void {
   const previous = Object.getOwnPropertyDescriptor(target, key);
   Object.defineProperty(target, key, { configurable: true, enumerable: previous?.enumerable ?? true, writable: true, value });
@@ -91,6 +101,33 @@ function fakeWorker(state = 'installing'): Record<string, any> {
     for (const listener of [...listeners]) listener();
   };
   return worker;
+}
+
+function stubRunningShell(src: string): void {
+  const script = { src, getAttribute: (name: string) => (name === 'src' ? src : null) };
+  vi.stubGlobal('document', {
+    scripts: [script],
+    querySelectorAll: (selector: string) => (selector === 'script[src]' ? [script] : []),
+  });
+}
+
+function stubInertHtmlParser(): ReturnType<typeof vi.fn> {
+  const parse = vi.fn((html: string, _type: string) => {
+    const match = /<script[^>]+src=["']([^"']+)["']/i.exec(html);
+    const script = match
+      ? { src: match[1], getAttribute: (name: string) => (name === 'src' ? match[1] : null) }
+      : null;
+    return {
+      querySelectorAll: (selector: string) => (selector === 'script[src]' && script ? [script] : []),
+    };
+  });
+  class FakeDOMParser117 {
+    parseFromString(html: string, type: string) {
+      return parse(html, type);
+    }
+  }
+  vi.stubGlobal('DOMParser', FakeDOMParser117);
+  return parse;
 }
 
 function fakeServiceWorker(registration: Record<string, any>, initialController: Record<string, any>): Record<string, any> {
@@ -145,7 +182,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
 
   it('update_required: el CTA visible pide la versión vigente con la caché actual y recarga sin borrar datos', async () => {
     api.report = { state: 'update_required' };
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const update = vi.fn(async () => {});
     await mount(entryNotice117(restricted, api.session, api.report));
     const reload = stubReload();
@@ -154,7 +191,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     const action = ui.entry!.primaryAction;
     expect(action.label).toBe('Actualizar');
     const result = await action.onPress();
-    expect(fetchMock).toHaveBeenCalledWith(window.location.href, { cache: 'reload' });
+    expect(fetchMock).toHaveBeenCalledWith(window.location.href, { cache: 'no-store' });
     expect(update).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ kind: 'notice', message: '' });
@@ -170,7 +207,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     const held = new Promise<void>((resolve) => { release = resolve; });
     const fetchMock = vi.fn(async () => {
       await held;
-      return { ok: true };
+      return okResponse();
     });
     const update = vi.fn(async () => {});
     await mount(entryNotice117(restricted, api.session, api.report));
@@ -193,7 +230,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     api.report = { state: 'update_required' };
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new Error('sin red'))
-      .mockResolvedValueOnce({ ok: true });
+      .mockResolvedValueOnce(okResponse());
     await mount(entryNotice117(restricted, api.session, api.report));
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
@@ -211,7 +248,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     const retry = ui.entry!.primaryAction;
     const second = await retry.onPress();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenNthCalledWith(2, window.location.href, { cache: 'reload' });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, window.location.href, { cache: 'no-store' });
     expect(reload).toHaveBeenCalledTimes(1);
     expect(second).toEqual({ kind: 'notice', message: '' });
     await settle();
@@ -243,7 +280,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       }),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -257,7 +294,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(pending).resolves.toEqual({ kind: 'notice', message: '' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(window.location.href, { cache: 'reload' });
+    expect(fetchMock).toHaveBeenCalledWith(window.location.href, { cache: 'no-store' });
     expect(reload).toHaveBeenCalledTimes(1);
     expect(newWorker.listeners.size).toBe(0);
     expect(serviceWorker.listeners.size).toBe(0);
@@ -285,7 +322,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       }),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -316,7 +353,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       update: vi.fn(async () => {}),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -347,7 +384,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       configurable: true,
       get: () => (reads++ === 0 ? oldWorker : newWorker),
     });
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -381,7 +418,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
         }),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -421,7 +458,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       update: vi.fn(() => new Promise(() => {})),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -463,7 +500,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       }),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
@@ -493,6 +530,111 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('update_required: con el controlador ya nuevo antes del CTA verifica el documento de red y recarga si cambió el hash', async () => {
+    api.report = { state: 'update_required' };
+    await mount(entryNotice117(restricted, api.session, api.report));
+    vi.useFakeTimers();
+    const newWorker = fakeWorker('activated');
+    const registration: Record<string, any> = {
+      active: newWorker,
+      installing: null,
+      waiting: null,
+      update: vi.fn(async () => {}),
+    };
+    const serviceWorker = fakeServiceWorker(registration, newWorker);
+    const reload = stubReload();
+    const href = window.location.href;
+    const fetchMock = vi.fn(async () => shellResponse('<!DOCTYPE html><script src="/_expo/static/js/web/index-nuevo456.js"></script>', href));
+    stubRunningShell('/_expo/static/js/web/index-viejo123.js');
+    const parseFromString = stubInertHtmlParser();
+    vi.stubGlobal('fetch', fetchMock);
+    stubServiceWorker(serviceWorker);
+    const pending = ui.entry!.primaryAction.onPress();
+    await flushMicrotasks();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(UPDATE_WAIT_TIMEOUT_117);
+    await expect(pending).resolves.toEqual({ kind: 'notice', message: '' });
+    expect(fetchMock).toHaveBeenCalledWith(href, { cache: 'no-store' });
+    expect(parseFromString).toHaveBeenCalledWith(expect.stringContaining('index-nuevo456.js'), 'text/html');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(serviceWorker.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('update_required: un 200 con el mismo shell no recarga con el SW viejo y el reintento recarga cuando cambia el hash', async () => {
+    api.report = { state: 'update_required' };
+    await mount(entryNotice117(restricted, api.session, api.report));
+    vi.useFakeTimers();
+    const oldWorker = fakeWorker('activated');
+    const registration: Record<string, any> = {
+      active: oldWorker,
+      installing: null,
+      waiting: null,
+      update: vi.fn(async () => {}),
+    };
+    const serviceWorker = fakeServiceWorker(registration, oldWorker);
+    const reload = stubReload();
+    const href = window.location.href;
+    const sameShell = '<!DOCTYPE html><script src="/_expo/static/js/web/index-viejo123.js"></script>';
+    const newShell = '<!DOCTYPE html><script src="/_expo/static/js/web/index-nuevo456.js"></script>';
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(shellResponse(sameShell, href))
+      .mockResolvedValueOnce(shellResponse(newShell, href));
+    stubRunningShell('/_expo/static/js/web/index-viejo123.js');
+    stubInertHtmlParser();
+    vi.stubGlobal('fetch', fetchMock);
+    stubServiceWorker(serviceWorker);
+
+    const first = ui.entry!.primaryAction.onPress();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(UPDATE_WAIT_TIMEOUT_117);
+    await expect(first).resolves.toEqual({ kind: 'error', message: UPDATE_FAILED_117 });
+    await flushMicrotasks();
+    expect(ui.entry!.primaryAction.error).toBe(UPDATE_FAILED_117);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    expect(serviceWorker.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+
+    const second = ui.entry!.primaryAction.onPress();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(UPDATE_WAIT_TIMEOUT_117);
+    await expect(second).resolves.toEqual({ kind: 'notice', message: '' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(2, href, { cache: 'no-store' });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(serviceWorker.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('update_required: acota getRegistration y fetch con timeout sin dejar timers', async () => {
+    api.report = { state: 'update_required' };
+    await mount(entryNotice117(restricted, api.session, api.report));
+    vi.useFakeTimers();
+    const reload = stubReload();
+    const fetchMock = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+    stubServiceWorker({ getRegistration: vi.fn(() => new Promise(() => {})) });
+    const first = ui.entry!.primaryAction.onPress();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(UPDATE_WAIT_TIMEOUT_117);
+    await expect(first).resolves.toEqual({ kind: 'error', message: UPDATE_FAILED_117 });
+    await flushMicrotasks();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+
+    stubServiceWorker(undefined);
+    const second = ui.entry!.primaryAction.onPress();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(UPDATE_WAIT_TIMEOUT_117);
+    await expect(second).resolves.toEqual({ kind: 'error', message: UPDATE_FAILED_117 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('update_required: revalida el callback justo antes de recargar y cancela si cambió', async () => {
     api.report = { state: 'update_required' };
     await mount(entryNotice117(restricted, api.session, api.report));
@@ -500,7 +642,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
     let mounted = true;
     const fetchMock = vi.fn(async () => {
       mounted = false;
-      return { ok: true };
+      return okResponse();
     });
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(undefined);
@@ -532,7 +674,7 @@ describe('ConnectedEntry117 con el aviso del estado (#594)', () => {
       }),
     };
     const serviceWorker = fakeServiceWorker(registration, oldWorker);
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+    const fetchMock = vi.fn(async () => okResponse());
     const reload = stubReload();
     vi.stubGlobal('fetch', fetchMock);
     stubServiceWorker(serviceWorker);
