@@ -276,3 +276,7 @@ Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegi
 ### #562 · Pruebas de Ayuda del prototipo
 
 La web del taller exige cuenta. «Probar avisos y errores», «Alcance de la demo» y el vaciado de un espacio de invitada pertenecen al HTML de ensayo. Ayuda conecta los recorridos, los valores del taller y la versión instalada.
+
+### #96 · Avisos simulados del teléfono
+
+El HTML simula un resumen de las 8:00 y un recordatorio en la pantalla bloqueada. La web del taller conserva la campana, los avisos reales dentro de la aplicación y la recuperación de los avisos descartados.

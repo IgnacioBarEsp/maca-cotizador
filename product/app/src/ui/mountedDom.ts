@@ -39,7 +39,11 @@ export function fakeScreen(beforePass: () => void) {
   beforeAll(async () => {
     globals.IS_REACT_ACT_ENVIRONMENT = true;
     globals.document = fakeDoc;
-    globals.window = { document: fakeDoc, HTMLIFrameElement: function FakeIframe() {} };
+    globals.window = {
+      document: fakeDoc,
+      HTMLIFrameElement: function FakeIframe() {},
+      addEventListener() {}, removeEventListener() {},
+    };
     globals.requestAnimationFrame = (fn: () => void) => setTimeout(fn, 0);
     globals.cancelAnimationFrame = (id: ReturnType<typeof setTimeout>) => clearTimeout(id);
     const clientModule: string = 'react-dom/client';

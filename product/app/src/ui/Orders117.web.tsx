@@ -109,6 +109,7 @@ function OrdersBody117(props: Orders117Props) {
   const inboxReturnRef = useRef<{ orderId: string; paymentId?: string } | null>(null);
   const reviewFocusToken = useRef(0);
   const hadDetailRef = useRef(false);
+  const noticeOpenedRef = useRef(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
   const [editSession, setEditSession] = useState<{
     item: AgendaItem117;
@@ -506,6 +507,16 @@ function OrdersBody117(props: Orders117Props) {
     if (selected === null) setReview(false);
   }, [selected]);
   useEffect(() => {
+    if (!inbox || !props.reviewTarget) return;
+    const target = props.reviewTarget;
+    reviewFocusToken.current += 1;
+    setReviewFocus({
+      ...(target.orderId ? { orderId: target.orderId } : {}),
+      ...(target.paymentId ? { paymentId: target.paymentId } : {}),
+      token: reviewFocusToken.current,
+    });
+  }, [inbox, props.reviewTarget?.orderId, props.reviewTarget?.paymentId]);
+  useEffect(() => {
     const detailOpen = selected !== null;
     const hadDetail = hadDetailRef.current;
     hadDetailRef.current = detailOpen;
@@ -518,6 +529,17 @@ function OrdersBody117(props: Orders117Props) {
       token: reviewFocusToken.current,
     });
   }, [inbox, showReview, selected]);
+  // F-24: un pedido abierto desde Avisos vuelve a la bandeja al cerrar su detalle, para devolver el foco a la fila.
+  useEffect(() => {
+    if (!props.onNoticeBack) return;
+    if (h.selected !== null) {
+      noticeOpenedRef.current = true;
+      return;
+    }
+    if (!noticeOpenedRef.current || initialLoading || loadFailed || h.busy) return;
+    noticeOpenedRef.current = false;
+    props.onNoticeBack();
+  }, [props.onNoticeBack, h.selected, h.busy, initialLoading, loadFailed]);
 
   const rejectedForView = rejectedEdit !== null
     && sameEditDeliveryScope117(rejectedEdit.scope, editScopeFor(rejectedEdit.orderId))
