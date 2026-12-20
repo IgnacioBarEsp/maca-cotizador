@@ -40,6 +40,10 @@ export type OrdersProps117 = {
   receivers?: readonly string[];
   canWrite?: (permission: Permission | null) => boolean;
   dismissConflict?: (opId: string) => Promise<boolean>;
+  /** Bandeja global de Pagos por revisar abierta desde Más (#605), sin pedido seleccionado. */
+  reviewInbox?: boolean;
+  /** Vuelve a Más al cerrar la bandeja global; el origen recupera el foco. */
+  onReviewBack?: () => void;
 };
 
 export type OrderAction117 =
