@@ -499,6 +499,115 @@ describe('canje que el servidor guarda con los ids del grupo (#566 m-c)', () => 
   });
 });
 
+describe('#594: barrera durable de entrada v1.17 entre 426, offline y recarga', () => {
+  const IDENTITY = { deviceId: 'dev-594', deviceCode: 'D5' };
+
+  function heldTransport(mode: { value: '426' | 'offline' | 'ok' }, min: number, sent: Operation[] = []): Transport {
+    const unsupported = { status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: min } } as const;
+    return {
+      async push(request) {
+        if (mode.value === 'offline') throw new NetworkError();
+        if (mode.value === '426') return unsupported;
+        sent.push(...request.ops.map((op) => JSON.parse(JSON.stringify(op)) as Operation));
+        return {
+          status: 200,
+          body: {
+            epoch: '',
+            results: request.ops.map((op) => ({
+              opId: op.opId,
+              status: 'applied' as const,
+              record: {
+                entity: op.entity, id: op.entityId, revision: 1, lastOpId: op.opId, updatedBy: 'D5', seq: 1, deleted: false,
+                fields: { ...op.fields },
+              },
+            })),
+          },
+        };
+      },
+      async pull() {
+        if (mode.value === 'offline') throw new NetworkError();
+        if (mode.value === '426') return unsupported;
+        return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } };
+      },
+    };
+  }
+
+  it('426 -> cortar -> rehidratar -> 200 conserva la cola intacta, limpia la señal y no la hereda otra identidad', async () => {
+    const store = new MemoryRecordStore();
+    const mode = { value: '426' as '426' | 'offline' | 'ok' };
+    const sent: Operation[] = [];
+    const transport = heldTransport(mode, PROTOCOL_VERSION, sent);
+    let ops = 0;
+    const engine = new SyncEngine(store, transport, IDENTITY, () => `op-594-${++ops}`);
+    await engine.create('quote', 'cotizacion-594', { title: 'Cotización ficticia' });
+    const before = await store.listPending();
+    expect(before).toHaveLength(1);
+
+    expect(await engine.sync()).toMatchObject({ state: 'update_required', pending: 1, minProtocolVersion: PROTOCOL_VERSION });
+    expect(await store.listPending()).toEqual(before);
+    const raw = await store.getMeta(META.updateRequired117);
+    expect(JSON.parse(raw!)).toEqual({ deviceId: 'dev-594', deviceCode: 'D5', minProtocolVersion: PROTOCOL_VERSION });
+    expect(raw).not.toMatch(/credencial|token|@/);
+
+    // Offline/backoff no levanta la barrera ni toca la cola.
+    mode.value = 'offline';
+    expect(await engine.sync()).toMatchObject({ state: 'update_required', pending: 1 });
+    expect(await store.listPending()).toEqual(before);
+
+    // Otra identidad no hereda la señal y un sync completo suyo no la borra.
+    const otherStore = new MemoryRecordStore();
+    await otherStore.setMeta({ [META.updateRequired117]: raw! });
+    const other = new SyncEngine(otherStore, transport, { deviceId: 'otro-dev', deviceCode: 'E9' }, () => 'otro-op');
+    expect(await other.heldUpdateRequiredReport117()).toBeNull();
+    mode.value = 'ok';
+    expect(await other.sync()).toMatchObject({ state: 'synced' });
+    expect(await otherStore.getMeta(META.updateRequired117)).toBe(raw);
+    expect(await store.listPending()).toEqual(before);
+
+    // Cortar y rehidratar: un motor nuevo sobre el mismo almacén conserva barrera y cola.
+    mode.value = 'offline';
+    const reopened = new SyncEngine(store, transport, IDENTITY, () => `op-594-reabierto-${++ops}`);
+    expect(await reopened.heldUpdateRequiredReport117()).toMatchObject({ state: 'update_required', pending: 1 });
+    expect(await reopened.sync()).toMatchObject({ state: 'update_required', pending: 1 });
+    expect(await store.listPending()).toEqual(before);
+
+    // Un 200 completo y compatible sí confirma: envía la cola intacta y recién entonces quita la barrera.
+    mode.value = 'ok';
+    expect(await reopened.sync()).toMatchObject({ state: 'synced', pending: 0 });
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.getMeta(META.updateRequired117)).toBeNull();
+    expect(await reopened.heldUpdateRequiredReport117()).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ entityId: 'cotizacion-594', fields: { title: 'Cotización ficticia' } });
+  });
+
+  it('un JS anterior al protocolo mínimo guardado hace solo el pull de autorización, no envía la cola y sigue bloqueado', async () => {
+    const store = new MemoryRecordStore();
+    const mode = { value: '426' as '426' | 'offline' | 'ok' };
+    const transport = heldTransport(mode, PROTOCOL_VERSION + 1);
+    let ops = 0;
+    const engine = new SyncEngine(store, transport, IDENTITY, () => `op-594-viejo-${++ops}`);
+    await engine.create('client', 'clienta-594', { name: 'Clienta ficticia' });
+    const before = await store.listPending();
+    expect(await engine.sync()).toMatchObject({ state: 'update_required', pending: 1, minProtocolVersion: PROTOCOL_VERSION + 1 });
+
+    let pulls = 0;
+    let pushes = 0;
+    const untouched: Transport = {
+      async push() { pushes += 1; return { status: 200, body: { epoch: '', results: [] } }; },
+      async pull() { pulls += 1; return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }; },
+    };
+    const metaBefore = await store.getMeta(META.updateRequired117);
+    const old = new SyncEngine(store, untouched, IDENTITY, () => 'no-debe-usarse');
+    expect(await old.sync()).toMatchObject({ state: 'update_required', pending: 1, minProtocolVersion: PROTOCOL_VERSION + 1 });
+    expect(pulls).toBe(1);
+    expect(pushes).toBe(0);
+    expect(await store.listPending()).toEqual(before);
+    expect(await store.getMeta(META.updateRequired117)).toBe(metaBefore);
+    expect(JSON.parse(metaBefore!)).toMatchObject({ minProtocolVersion: PROTOCOL_VERSION + 1 });
+  });
+});
+
 describe('presentaciones de material con revisión (#611)', () => {
   const materialFields = (presentations: string | null) => ({ name: 'Material ficticio', presentations });
 

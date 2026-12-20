@@ -455,3 +455,31 @@ La ficha y el pegado desde Excel SHALL permitir guardar presentaciones de la mis
 - **WHEN** varias filas válidas en Excel comparten su agrupador Insumo
 - **THEN** la revisión previa agrupa las filas bajo el mismo insumo y muestra una presentación por fila
 - **AND** el formato anterior de una fila por insumo todavía se puede importar
+
+### Requirement: Planificar una unión de insumos sin mutar el catálogo
+
+El dominio SHALL calcular un plan verificable de unión de dos fichas sin aplicar escrituras ni modificar el historial público o privado de pedidos y cotizaciones.
+
+#### Scenario: Unir compras de dos fichas con identificadores repetidos
+
+- **WHEN** se previsualiza unir dos insumos compatibles con compras de identificación igual bajo insumos distintos
+- **THEN** cada compra tiene su destino no ambiguo, conserva unidad y costo y las recetas y tamaños mantienen cantidad y medida con las nuevas referencias
+
+#### Scenario: Detectar una referencia que no puede preservarse
+
+- **WHEN** un factor, costo de temporada, color o referencia no puede conservarse inequívocamente
+- **THEN** el plan identifica qué requiere revisión y no cambia el catálogo original
+
+### Requirement: Igualdad de identidades entre las vistas de catálogo
+
+Por separado SHALL proyectar opciones de los mismos registros que Agrupadas. El nombre de ficha y opción SHALL ser buscable en ambos modos. Cada presentación sin costo SHALL identificar esa condición y no se puede añadir con costo inventado.
+
+#### Scenario: Elegir presentación o tamaño
+
+- **WHEN** se elige la fila separada de un insumo o tamaño de ramo
+- **THEN** se usa la misma identidad y costo que al elegir la opción dentro de su ficha. Compras, existencias e historial conservan los datos
+
+#### Scenario: Búsqueda compuesta
+
+- **WHEN** se busca por nombre de ficha y opción en ambos modos
+- **THEN** se obtienen las mismas coincidencias representadas según el modo.

@@ -83,25 +83,42 @@ export function isPendingPresentation(presentation: { packagePriceCents: unknown
   return presentation.packagePriceCents === null;
 }
 
+export type SeasonPriceForUnitsResult =
+  | { representable: true; cents: number | null }
+  | { representable: false };
+
 /**
  * Package season price for `toUnitsPerPackage` units that keeps the exact unit season price of
  * `seasonPriceCents` over `fromUnitsPerPackage`, rounded half up once at the end.
- * `null`/`undefined` means there is no season price to preserve.
+ * `null`/`undefined` means there is no season price to preserve. A result above
+ * `Number.MAX_SAFE_INTEGER` is reported as `{ representable: false }`; invalid inputs still throw.
  */
+export function seasonPriceForUnitsResult(
+  seasonPriceCents: number | null | undefined,
+  fromUnitsPerPackage: number,
+  toUnitsPerPackage: number,
+): SeasonPriceForUnitsResult {
+  if (seasonPriceCents == null) return { representable: true, cents: null };
+  if (!Number.isSafeInteger(toUnitsPerPackage) || toUnitsPerPackage < 1 || toUnitsPerPackage > MAX_UNITS_PER_PACKAGE) {
+    throw new RangeError('toUnitsPerPackage debe ser un entero de 1 a 100 000');
+  }
+  const wholeCents = unitCost({ packagePriceCents: seasonPriceCents, unitsPerPackage: fromUnitsPerPackage })
+    .mul(Rational.of(toUnitsPerPackage))
+    .roundHalfUp();
+  if (wholeCents < 0n) throw new RangeError('centavos fuera del rango seguro');
+  if (wholeCents > BigInt(Number.MAX_SAFE_INTEGER)) return { representable: false };
+  return { representable: true, cents: Number(wholeCents) };
+}
+
+/** Same as `seasonPriceForUnitsResult`, but throws RangeError when the price is out of safe range. */
 export function seasonPriceForUnits(
   seasonPriceCents: number | null | undefined,
   fromUnitsPerPackage: number,
   toUnitsPerPackage: number,
 ): number | null {
-  if (seasonPriceCents == null) return null;
-  if (!Number.isSafeInteger(toUnitsPerPackage) || toUnitsPerPackage < 1 || toUnitsPerPackage > MAX_UNITS_PER_PACKAGE) {
-    throw new RangeError('toUnitsPerPackage debe ser un entero de 1 a 100 000');
-  }
-  return toSafeWholeCents(
-    unitCost({ packagePriceCents: seasonPriceCents, unitsPerPackage: fromUnitsPerPackage })
-      .mul(Rational.of(toUnitsPerPackage))
-      .roundHalfUp(),
-  );
+  const result = seasonPriceForUnitsResult(seasonPriceCents, fromUnitsPerPackage, toUnitsPerPackage);
+  if (!result.representable) throw new RangeError('centavos fuera del rango seguro');
+  return result.cents;
 }
 
 /** Presentations that can be chosen for a new recipe line. */
@@ -119,11 +136,14 @@ export function selectablePresentations(
  * The purchase that prices a line. Without a presentation id the base purchase is returned exactly as before
  * presentations existed; with one, its own price and units are used, even if it was deactivated later. A dangling id never throws: the base purchase
  * prices the line and `presentationMissing` flags it, so a synced record cannot break a recipe or a quote.
+ * For a `base:true` presentation whose derived season package price is out of safe range, the regular purchase
+ * keeps `otherPriceCents: null`; if season applies, InvalidPresentationError rejects it instead of charging regular.
  */
 export function purchaseFor(material: PricedMaterial, presentationId?: string | null, useSeasonPrices = false): Purchase {
   let purchase: Pick<PricedMaterial, 'packagePriceCents' | 'unitsPerPackage' | 'seasonPriceCents'> = material;
   let usesBaseSeason = true;
   let missing = false;
+  let unrepresentableSeasonPresentationId: string | null = null;
   if (presentationId != null) {
     const presentation = material.presentations?.find((entry) => entry.id === presentationId);
     if (!presentation) missing = true;
@@ -132,18 +152,44 @@ export function purchaseFor(material: PricedMaterial, presentationId?: string | 
       if (packagePriceCents === null) throw new InvalidPresentationError(material.id, presentationId);
       if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
       usesBaseSeason = presentation.base === true;
-      const seasonPriceCents = usesBaseSeason
-        ? seasonPriceForUnits(material.seasonPriceCents, material.unitsPerPackage, presentation.unitsPerPackage)
-        : presentation.seasonPriceCents;
-      purchase = {
-        packagePriceCents,
-        unitsPerPackage: presentation.unitsPerPackage,
-        ...(seasonPriceCents === undefined ? {} : { seasonPriceCents }),
-      };
+      if (usesBaseSeason) {
+        const derivedSeason = seasonPriceForUnitsResult(material.seasonPriceCents, material.unitsPerPackage, presentation.unitsPerPackage);
+        if (!derivedSeason.representable) {
+          unrepresentableSeasonPresentationId = presentationId;
+          purchase = {
+            packagePriceCents,
+            unitsPerPackage: presentation.unitsPerPackage,
+          };
+        } else {
+          purchase = {
+            packagePriceCents,
+            unitsPerPackage: presentation.unitsPerPackage,
+            seasonPriceCents: derivedSeason.cents,
+          };
+        }
+      } else {
+        const seasonPriceCents = presentation.seasonPriceCents;
+        purchase = {
+          packagePriceCents,
+          unitsPerPackage: presentation.unitsPerPackage,
+          ...(seasonPriceCents === undefined ? {} : { seasonPriceCents }),
+        };
+      }
     }
   }
+  const seasonClock = usesBaseSeason && material.seasonActive117 !== undefined ? material.seasonActive117 : useSeasonPrices;
+  if (unrepresentableSeasonPresentationId !== null) {
+    if (seasonClock) throw new InvalidPresentationError(material.id, unrepresentableSeasonPresentationId);
+    return {
+      presentationId: unrepresentableSeasonPresentationId,
+      packagePriceCents: purchase.packagePriceCents,
+      unitsPerPackage: purchase.unitsPerPackage,
+      seasonApplied: false,
+      otherPriceCents: null,
+    };
+  }
   const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
-  const seasonal = (usesBaseSeason && material.seasonActive117 !== undefined ? material.seasonActive117 : useSeasonPrices) && typeof seasonPriceCents === 'number';
+  const seasonal = seasonClock && typeof seasonPriceCents === 'number';
   return {
     presentationId: missing ? null : presentationId ?? null,
     packagePriceCents: seasonal ? seasonPriceCents : packagePriceCents,

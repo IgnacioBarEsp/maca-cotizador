@@ -4,6 +4,8 @@ import type { OrderRecord } from './repository';
 import { FUTURE_TRIM_MS_541, changeStock541, purchases117 } from './purchases117';
 import type { ShelfRow541, Source541, View541 } from './purchaseTypes117';
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
+import { encodeBooking117 } from '../../../shared/src/domain/booking-fields117';
+import type { Extra545 } from '../../../shared/src/domain/additions117';
 
 const MS = (iso: string): number => Date.parse(iso);
 
@@ -29,6 +31,8 @@ function orderLine(
   qty: string,
   measure: 'unidad' | 'paquete',
   unitsPerPackage: number,
+  presentationId?: string,
+  presentationLabel?: string,
 ): OrderRecord['lines'][number] {
   return {
     type: 'material',
@@ -42,7 +46,55 @@ function orderLine(
     kind: 'flor',
     recipeUnit,
     seasonApplied: false,
+    ...(presentationId === undefined ? {} : { presentationId }),
+    ...(presentationLabel === undefined ? {} : { presentationLabel }),
   };
+}
+
+function withPresentations(
+  record: MaterialRecord,
+  presentations: NonNullable<MaterialRecord['presentations']>,
+): MaterialRecord {
+  return { ...record, presentations } as MaterialRecord;
+}
+
+function presentation(
+  id: string,
+  label: string,
+  unitsPerPackage: number,
+  recipeUnit?: string,
+): NonNullable<MaterialRecord['presentations']>[number] {
+  return {
+    id,
+    label,
+    unitsPerPackage,
+    ...(recipeUnit === undefined ? {} : { recipeUnit }),
+    packagePriceCents: 1000,
+    active: true,
+  };
+}
+
+function withBookingExtras(
+  order: OrderRecord,
+  extras: readonly Extra545[],
+): OrderRecord {
+  const encoded = encodeBooking117({
+    version: '1',
+    option: 'test',
+    answeredAt: '2026-11-30T12:00:00.000Z',
+    job: '',
+    buyer: 'Prueba',
+    channel: 'WhatsApp',
+    zone: '',
+    shift: '',
+    driver: '',
+    surprise: false,
+    paidAt: null,
+    reason: '',
+    extras: [...extras],
+  });
+  if (encoded === null) throw new Error('Expected valid booking extras');
+  return { ...order, fields: { ...order.fields, booking117: encoded } };
 }
 
 type OrderInput = {
@@ -827,6 +879,505 @@ describe('purchases117', () => {
     expect(markedAgainRow.total).toBe(200);
     expect(markedAgainRow.need).toBe(300);
     expect(markedAgain.bought).toContain(newToken);
+  });
+
+  it('separates two presentations of the same material and unit, keeping legacy balance on its own key', () => {
+    const day = '2026-12-01';
+    const order = makeOrder({
+      id: 'o-presentations',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [
+        orderLine('rosa', 'Rosa', 'tallo', '2', 'unidad', 10, 'p-chico', 'Mazo chico'),
+        orderLine('rosa', 'Rosa', 'tallo', '1', 'paquete', 25, 'p-grande', 'Caja grande'),
+      ],
+    });
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-chico', 'Mazo chico', 10),
+      presentation('p-grande', 'Caja grande', 25),
+    ]);
+    const stock = stockOf({
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo', 500],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-chico', 300],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-grande', 1000],
+      ],
+    });
+
+    const view = purchases117(
+      sourceOf([order], [item], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo')).toMatchObject({
+      name: 'Rosa',
+      unit: 'tallo',
+      pack: 10,
+      total: 500,
+      held: 0,
+      available: 500,
+      required: 0,
+      need: 0,
+    });
+    expect(findRow(view, 'rosa|tallo|p-chico')).toMatchObject({
+      name: 'Rosa · Mazo chico',
+      unit: 'tallo',
+      pack: 10,
+      total: 300,
+      held: 0,
+      available: 300,
+      required: 200,
+      need: 0,
+    });
+    expect(findRow(view, 'rosa|tallo|p-grande')).toMatchObject({
+      name: 'Rosa · Caja grande',
+      unit: 'tallo',
+      pack: 25,
+      total: 1000,
+      held: 0,
+      available: 1000,
+      required: 2500,
+      need: 1500,
+    });
+    expect(findRow(view, 'rosa|tallo|p-grande').orders).toEqual([
+      { id: 'o-presentations', qty: 2500 },
+    ]);
+  });
+
+  it('keeps an old order line in legacy and preserves presentation ID and label in extras', () => {
+    const day = '2026-12-01';
+    const legacyOrder = makeOrder({
+      id: 'o-legacy',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [orderLine('rosa', 'Rosa', 'tallo', '2', 'unidad', 10)],
+    });
+    const extrasOrder = withBookingExtras(
+      makeOrder({
+        id: 'o-extras',
+        deliveryDate: day,
+        state: 'confirmado',
+        lines: [],
+      }),
+      [
+        {
+          kind: 'model',
+          id: 'm-extra',
+          name: 'Ramo extra',
+          size: 'Normal',
+          price: 1000,
+          lines: [
+            {
+              materialId: 'rosa',
+              name: 'Rosa',
+              recipeUnit: 'tallo',
+              qty: '1',
+              measure: 'paquete',
+              unitsPerPackage: 12,
+              presentationId: 'p-docena',
+              presentationLabel: 'Docena',
+            },
+          ],
+        },
+      ],
+    );
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-docena', 'Docena', 12),
+      presentation('p-mazo', 'Mazo', 6),
+    ]);
+    const stock = stockOf({
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo', 100],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-docena', 200],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-mazo', 50],
+      ],
+    });
+
+    const view = purchases117(
+      sourceOf([legacyOrder, extrasOrder], [item], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo')).toMatchObject({
+      name: 'Rosa',
+      total: 100,
+      required: 200,
+      need: 100,
+    });
+    expect(findRow(view, 'rosa|tallo|p-docena')).toMatchObject({
+      name: 'Rosa · Docena',
+      unit: 'tallo',
+      pack: 12,
+      total: 200,
+      required: 1200,
+      need: 1000,
+    });
+    expect(findRow(view, 'rosa|tallo|p-mazo')).toMatchObject({
+      name: 'Rosa · Mazo',
+      total: 50,
+      required: 0,
+      need: 0,
+    });
+  });
+
+  it('disambiguates same-label presentations with the commercial size and color qualifier, preferring active catalog', () => {
+    const day = '2026-12-01';
+    const archivedItem = {
+      ...withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+        {
+          ...presentation('p-rojo', 'Paquete', 10),
+          size: 'Grande',
+          colorId: 'rojo',
+        },
+        {
+          ...presentation('p-azul', 'Paquete', 20),
+          size: 'Chico',
+          colorId: 'azul',
+        },
+      ]),
+      active: false,
+    } as MaterialRecord;
+    const activeItem = {
+      ...withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+        {
+          ...presentation('p-rojo', 'Paquete', 10),
+          size: 'Grande',
+          colorId: 'rojo',
+        },
+        {
+          ...presentation('p-azul', 'Paquete', 20),
+          size: 'Chico',
+          colorId: 'azul',
+        },
+      ]),
+      colors: [
+        { id: 'rojo', name: 'Rojo', active: true },
+        { id: 'azul', name: 'Azul', active: true },
+      ],
+    } as unknown as MaterialRecord;
+    const order = makeOrder({
+      id: 'o-same-label',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [
+        orderLine('rosa', 'Rosa', 'tallo', '1', 'unidad', 10, 'p-rojo', 'Paquete'),
+        orderLine('rosa', 'Rosa', 'tallo', '2', 'unidad', 20, 'p-azul', 'Paquete'),
+      ],
+    });
+    const stock = stockOf({
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-rojo', 100],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-azul', 200],
+      ],
+    });
+
+    const view = purchases117(
+      sourceOf([order], [archivedItem, activeItem], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo|p-rojo')).toMatchObject({
+      name: 'Rosa · Paquete · Grande · Rojo',
+      unit: 'tallo',
+      pack: 10,
+      total: 100,
+      required: 100,
+      need: 0,
+    });
+    expect(findRow(view, 'rosa|tallo|p-azul')).toMatchObject({
+      name: 'Rosa · Paquete · Chico · Azul',
+      unit: 'tallo',
+      pack: 20,
+      total: 200,
+      required: 200,
+      need: 0,
+    });
+  });
+
+  it('disambiguates same-looking presentations with case and accent differences while keeping visible labels and legacy keys', () => {
+    const day = '2026-12-01';
+    const item = {
+      ...withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+        { ...presentation('p-mayus', 'PAQUETE', 10), packagePriceCents: 1000 },
+        { ...presentation('p-min', 'Paquete', 10), packagePriceCents: 1000 },
+        { ...presentation('p-acento', 'Café', 10), packagePriceCents: 1000 },
+        { ...presentation('p-sin', 'Cafe', 10), packagePriceCents: 1000 },
+      ]),
+      colors: [],
+    } as unknown as MaterialRecord;
+    const stock = stockOf({
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo', 50],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-mayus', 100],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-min', 200],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-acento', 300],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-sin', 400],
+      ],
+    });
+
+    const view = purchases117(
+      sourceOf([], [item], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo')).toMatchObject({
+      name: 'Rosa',
+      total: 50,
+    });
+    expect(findRow(view, 'rosa|tallo|p-mayus')).toMatchObject({
+      name: 'Rosa · PAQUETE · p-mayus',
+      total: 100,
+    });
+    expect(findRow(view, 'rosa|tallo|p-min')).toMatchObject({
+      name: 'Rosa · Paquete · p-min',
+      total: 200,
+    });
+    expect(findRow(view, 'rosa|tallo|p-acento')).toMatchObject({
+      name: 'Rosa · Café · p-acento',
+      total: 300,
+    });
+    expect(findRow(view, 'rosa|tallo|p-sin')).toMatchObject({
+      name: 'Rosa · Cafe · p-sin',
+      total: 400,
+    });
+    expect(new Set(view.rows.map((row) => row.name)).size).toBe(view.rows.length);
+  });
+
+  it('uses snapshot size and color when the catalog presentation is missing', () => {
+    const day = '2026-12-01';
+    const line = {
+      ...orderLine('rosa', 'Rosa', 'tallo', '1', 'paquete', 25, 'p-retirada', 'Paquete'),
+      presentationSize: 'Grande',
+      colorLabel: 'Rojo',
+    } as unknown as OrderRecord['lines'][number];
+    const order = makeOrder({
+      id: 'o-missing-presentation',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [line],
+    });
+    const stock = stockOf({
+      counts: [[INITIAL_COUNT_AT, 'rosa|tallo|p-retirada', 50]],
+    });
+
+    const view = purchases117(
+      sourceOf([order], [material('rosa', 'Rosa', 'tallo', 10)], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo|p-retirada')).toMatchObject({
+      name: 'Rosa · Paquete · Grande · Rojo',
+      unit: 'tallo',
+      pack: 25,
+      total: 50,
+      required: 2500,
+      need: 2450,
+    });
+  });
+
+  it('falls back to pieces and cost when presentation qualifiers tie, and to stable ids when data is identical', () => {
+    const day = '2026-12-01';
+    const tiedItem = {
+      ...withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+        { ...presentation('p-10', 'Paquete', 10), packagePriceCents: 1000 },
+        { ...presentation('p-25', 'Paquete', 25), packagePriceCents: 2500 },
+      ]),
+      colors: [],
+    } as unknown as MaterialRecord;
+    const tiedOrder = makeOrder({
+      id: 'o-tied',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [
+        orderLine('rosa', 'Rosa', 'tallo', '1', 'paquete', 10, 'p-10', 'Paquete'),
+        orderLine('rosa', 'Rosa', 'tallo', '1', 'paquete', 25, 'p-25', 'Paquete'),
+      ],
+    });
+    const tiedStock = stockOf({
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-10', 0],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-25', 0],
+      ],
+    });
+
+    const tiedView = purchases117(
+      sourceOf([tiedOrder], [tiedItem], tiedStock),
+      { from: day, to: day },
+    );
+    const tenth = findRow(tiedView, 'rosa|tallo|p-10');
+    const twentyFifth = findRow(tiedView, 'rosa|tallo|p-25');
+    expect(tenth.name).toBe('Rosa · Paquete · 10 piezas · costo $10');
+    expect(twentyFifth.name).toBe('Rosa · Paquete · 25 piezas · costo $25');
+    expect(tenth.name).not.toBe(twentyFifth.name);
+    expect(tenth.required).toBe(1000);
+    expect(twentyFifth.required).toBe(2500);
+
+    const identicalItem = {
+      ...withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+        { ...presentation('p-a', 'Paquete', 10), packagePriceCents: 1000 },
+        { ...presentation('p-b', 'Paquete', 10), packagePriceCents: 1000 },
+      ]),
+      colors: [],
+    } as unknown as MaterialRecord;
+    const identicalOrder = makeOrder({
+      id: 'o-identical',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [
+        orderLine('rosa', 'Rosa', 'tallo', '1', 'unidad', 10, 'p-a', 'Paquete'),
+        orderLine('rosa', 'Rosa', 'tallo', '1', 'unidad', 10, 'p-b', 'Paquete'),
+      ],
+    });
+    const identicalStock = stockOf({
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-a', 0],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-b', 0],
+      ],
+    });
+
+    const identicalView = purchases117(
+      sourceOf([identicalOrder], [identicalItem], identicalStock),
+      { from: day, to: day },
+    );
+    const first = findRow(identicalView, 'rosa|tallo|p-a');
+    const second = findRow(identicalView, 'rosa|tallo|p-b');
+    expect(first.name).toBe('Rosa · Paquete · p-a');
+    expect(second.name).toBe('Rosa · Paquete · p-b');
+    expect(first.name).not.toBe(second.name);
+    expect(first.required).toBe(100);
+    expect(second.required).toBe(100);
+  });
+
+  it('keeps a legacy base row beside two same-label presentations and preserves keys and reservations', () => {
+    const day = '2026-12-01';
+    const legacyOrder = makeOrder({
+      id: 'o-legacy-base',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [orderLine('rosa', 'Rosa', 'tallo', '2', 'unidad', 10)],
+    });
+    const presentationOrder = makeOrder({
+      id: 'o-legacy-presentations',
+      deliveryDate: day,
+      state: 'listo',
+      stateHistory: [
+        { from: 'en_produccion', to: 'listo', at: '2026-12-01T09:00:00.000Z', by: 'test' },
+      ],
+      lines: [
+        orderLine('rosa', 'Rosa', 'tallo', '10', 'unidad', 10, 'p-uno', 'Paquete'),
+        orderLine('rosa', 'Rosa', 'tallo', '20', 'unidad', 20, 'p-dos', 'Paquete'),
+      ],
+    });
+    const item = {
+      ...withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+        { ...presentation('p-uno', 'Paquete', 10), size: 'Grande', colorId: 'rojo' },
+        { ...presentation('p-dos', 'Paquete', 20), size: 'Chico', colorId: 'azul' },
+      ]),
+      colors: [
+        { id: 'rojo', name: 'Rojo', active: true },
+        { id: 'azul', name: 'Azul', active: true },
+      ],
+    } as unknown as MaterialRecord;
+    const stock = stockOf({
+      modes: [[MS('2026-12-01T08:00:00.000Z'), 'Al entregar']],
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo', 500],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-uno', 1500],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-dos', 2500],
+      ],
+    });
+
+    const view = purchases117(
+      sourceOf([legacyOrder, presentationOrder], [item], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo')).toMatchObject({
+      name: 'Rosa',
+      unit: 'tallo',
+      total: 500,
+      required: 200,
+      need: 0,
+    });
+    expect(findRow(view, 'rosa|tallo|p-uno')).toMatchObject({
+      name: 'Rosa · Paquete · Grande · Rojo',
+      unit: 'tallo',
+      total: 1500,
+      held: 1000,
+      available: 500,
+      required: 0,
+      need: 0,
+    });
+    expect(findRow(view, 'rosa|tallo|p-dos')).toMatchObject({
+      name: 'Rosa · Paquete · Chico · Azul',
+      unit: 'tallo',
+      total: 2500,
+      held: 2000,
+      available: 500,
+      required: 0,
+      need: 0,
+    });
+  });
+
+  it('keeps holds and delivery discounts by presentation through the order stages', () => {
+    const day = '2026-12-01';
+    const readyOrder = makeOrder({
+      id: 'o-ready-presentation',
+      deliveryDate: day,
+      state: 'listo',
+      stateHistory: [
+        { from: 'en_produccion', to: 'listo', at: '2026-12-01T10:00:00.000Z', by: 'test' },
+      ],
+      lines: [orderLine('rosa', 'Rosa', 'tallo', '4', 'unidad', 5, 'p-chico', 'Mazo chico')],
+    });
+    const deliveredOrder = makeOrder({
+      id: 'o-delivered-presentation',
+      deliveryDate: day,
+      state: 'entregado',
+      stateHistory: [
+        { from: 'en_produccion', to: 'listo', at: '2026-12-01T09:00:00.000Z', by: 'test' },
+        { from: 'listo', to: 'en_camino', at: '2026-12-01T09:30:00.000Z', by: 'test' },
+        { from: 'en_camino', to: 'entregado', at: '2026-12-01T10:30:00.000Z', by: 'test' },
+      ],
+      lines: [orderLine('rosa', 'Rosa', 'tallo', '2', 'unidad', 10, 'p-grande', 'Caja grande')],
+    });
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-chico', 'Mazo chico', 5),
+      presentation('p-grande', 'Caja grande', 10),
+    ]);
+    const stock = stockOf({
+      modes: [[MS('2026-12-01T08:00:00.000Z'), 'Al entregar']],
+      counts: [
+        [INITIAL_COUNT_AT, 'rosa|tallo', 900],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-chico', 1000],
+        [INITIAL_COUNT_AT, 'rosa|tallo|p-grande', 500],
+      ],
+    });
+
+    const view = purchases117(
+      sourceOf([readyOrder, deliveredOrder], [item], stock),
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, 'rosa|tallo')).toMatchObject({
+      total: 900,
+      held: 0,
+      available: 900,
+    });
+    expect(findRow(view, 'rosa|tallo|p-chico')).toMatchObject({
+      total: 1000,
+      held: 400,
+      available: 600,
+      required: 0,
+      need: 0,
+    });
+    expect(findRow(view, 'rosa|tallo|p-grande')).toMatchObject({
+      total: 300,
+      held: 0,
+      available: 300,
+      required: 0,
+      need: 0,
+    });
   });
 });
 
