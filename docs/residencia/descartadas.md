@@ -268,3 +268,7 @@ En producción, la primera publicación conserva Quitar acceso desactivado con `
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
+
+### #562 · Pruebas de Ayuda del prototipo
+
+La web del taller exige cuenta. «Probar avisos y errores», «Alcance de la demo» y el vaciado de un espacio de invitada pertenecen al HTML de ensayo. Ayuda conecta los recorridos, los valores del taller y la versión instalada.

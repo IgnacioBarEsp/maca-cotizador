@@ -249,7 +249,10 @@ export function Preferences117(props: { onBack(): void; onGuide(): void; onLockN
           type="button"
           className="link guide"
           data-testid="prefs-guide"
-          onClick={props.onGuide}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            props.onGuide();
+          }}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v6m0-10v.5" />
