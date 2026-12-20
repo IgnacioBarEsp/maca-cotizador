@@ -855,6 +855,68 @@ describe('paired quote 117', () => {
     expect(r7.fields['answer117']).toBeNull();
     expect(r7.fields['status']).toBe('borrador');
   });
+  it('#597: booking from the draft needs send then answer, and answer null then undo; one combined op is invalid', async () => {
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const header = makeHeader(device.uid, new Date().toISOString());
+    const pair = makePair(proposal);
+    const draft = pairedFields117(pair, pair.scope, header, { job: 'Synthetic', channel: 'WhatsApp', names: [] })!;
+    expect(await send(scoped, device, operation(device, proposal, 'create', draft, 0))).toBe('applied');
+
+    const now = Date.now();
+    const confirmation: Confirmation117 = {
+      version: 'v1', percent: 50, terms: 'Synthetic terms', how: 'En el mensaje', folio: null,
+      options: [{ option: 'a', size: '', source: 'none', key: null }, { option: 'b', size: '', source: 'none', key: null }],
+    };
+    const sent = confirmFields117(draft, origin(proposal), confirmation, new Date(now).toISOString(), new Date(now + 3 * 86_400_000).toISOString().slice(0, 10))!;
+    const accepted = answerFields117(sent, origin(proposal), { kind: 'accepted', option: 'b', version: 'v1', at: new Date(now + 1000).toISOString() })!;
+    // Enviada y aceptada en una sola operación: el servidor la rechaza y nada cambia.
+    expect(await send(scoped, device, operation(device, proposal, 'update', accepted, 1))).toBe('invalid');
+    expect((await readStored(proposal)).revision).toBe(1);
+
+    // Lo que escribe «Apartar pedido» del borrador: el envío y luego la aceptación.
+    expect(await send(scoped, device, operation(device, proposal, 'update', sent, 1))).toBe('applied');
+    expect(await send(scoped, device, operation(device, proposal, 'update', accepted, 2))).toBe('applied');
+    expect((await readStored(proposal)).fields).toEqual(accepted);
+
+    // Volver a borrador en una sola operación también se rechaza.
+    const cleared = answerFields117(accepted, origin(proposal), null)!;
+    const reopened = undoFields117(cleared, origin(proposal))!;
+    expect(await send(scoped, device, operation(device, proposal, 'update', reopened, 3))).toBe('invalid');
+
+    // Lo que escribe «Volver» en Apartar: quitar la respuesta y luego el envío.
+    expect(await send(scoped, device, operation(device, proposal, 'update', cleared, 3))).toBe('applied');
+    expect(await send(scoped, device, operation(device, proposal, 'update', reopened, 4))).toBe('applied');
+    const stored = await readStored(proposal);
+    expect(stored.fields['status']).toBe('borrador');
+    expect(stored.fields['draft117']).toBe(draft['draft117']);
+
+    // La forma real de la cola: las dos operaciones en un mismo envío, con la misma revisión y la segunda encadenada.
+    const queued = crypto.randomUUID();
+    const pair2 = makePair(queued);
+    const draft2 = pairedFields117(pair2, pair2.scope, header, { job: 'Synthetic', channel: 'WhatsApp', names: [] })!;
+    expect(await send(scoped, device, operation(device, queued, 'create', draft2, 0))).toBe('applied');
+    const sent2 = confirmFields117(draft2, origin(queued), confirmation, new Date(now).toISOString(), new Date(now + 3 * 86_400_000).toISOString().slice(0, 10))!;
+    const accepted2 = answerFields117(sent2, origin(queued), { kind: 'accepted', option: 'a', version: 'v1', at: new Date(now + 1000).toISOString() })!;
+    const chain = (fields: Fields, baseRevision: number, prev: Operation | null): Operation => ({
+      ...operation(device, queued, 'update', fields, baseRevision),
+      prevOpId: prev?.opId ?? null,
+    });
+    const send2 = chain(sent2, 1, null);
+    const accept2 = chain(accepted2, 1, send2);
+    const booked = await push(scoped, device, [send2, accept2], new QueryBudget());
+    expect(booked.results.map((result) => result.status)).toEqual(['applied', 'applied']);
+    expect((await readStored(queued)).fields).toEqual(accepted2);
+    const cleared2 = answerFields117(accepted2, origin(queued), null)!;
+    const reopened2 = undoFields117(cleared2, origin(queued))!;
+    const clear2 = chain(cleared2, 3, null);
+    const reopen2 = chain(reopened2, 3, clear2);
+    const back = await push(scoped, device, [clear2, reopen2], new QueryBudget());
+    expect(back.results.map((result) => result.status)).toEqual(['applied', 'applied']);
+    expect((await readStored(queued)).fields['status']).toBe('borrador');
+  });
   it('persists paired projections, replays, updates both options, and conflicts stale devices', async () => {
     const a = await newClient();
     const b = await newClient();
