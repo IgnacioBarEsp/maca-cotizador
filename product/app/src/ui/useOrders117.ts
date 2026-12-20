@@ -66,9 +66,16 @@ const scope117 = (p: OrdersProps117): string => {
 const deferredKind117 = (action: OrderAction117): DeferredPaymentKind117 | null =>
   action.kind === "reverse" ? "void" : action.kind === "correctDate" ? "correct" : null;
 
-/** Session and permission still allow reading and acting on orders for the current scope. */
+/** Permission for writes to orders and payments; reads only require it in the review inbox. */
+const canWrite117 = (p: OrdersProps117): boolean =>
+  p.canWrite ? p.canWrite("pedidos") : true;
+
+/** Session allows reading; normal agenda/detail stay readable without pedidos, only the inbox requires that permission. */
+const hasReadPermission117 = (p: OrdersProps117): boolean =>
+  p.reviewInbox !== true || canWrite117(p);
+
 const canRead117 = (p: OrdersProps117): boolean =>
-  p.current() && (p.canWrite ? p.canWrite("pedidos") : true);
+  p.current() && hasReadPermission117(p);
 
 const notice117 = (action: OrderAction117 | null, orderId: string, selected: AgendaItem117 | null, rows: AgendaItem117[]): string => {
   if (!action || (action.kind !== "pay" && action.kind !== "reverse")) return "";
@@ -84,6 +91,8 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   const reqRef = useRef(0);
   const busyRef = useRef(0);
   const writeRef = useRef(0);
+  const softRef = useRef(0);
+  const preservedCurrentRef = useRef(false);
   const receiversKey = JSON.stringify(props.receivers ?? []);
   const scopeKey = `${props.initialId ?? ""}\u0002${props.recorder ?? ""}\u0002${receiversKey}`;
   const scopeRef = useRef(scopeKey);
@@ -111,7 +120,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   // The last rows read, kept while a reload empties the screen: a deferred write still finds the order it was shown.
   const knownRef = useRef<Map<string, AgendaItem117>>(new Map());
   const isCurrent = props.current();
-  const permitted = props.canWrite ? props.canWrite("pedidos") : true;
+  const permitted = isCurrent && (props.reviewInbox !== true || canWrite117(props));
   const snapshotSeenRef = useRef(props.snapshot);
 
   const put = (next: Snap117): void => {
@@ -133,6 +142,8 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   const clear117 = (scope: string): void => {
     ++reqRef.current;
     busyRef.current = 0;
+    softRef.current = 0;
+    preservedCurrentRef.current = false;
     pendingActionRef.current = null;
     knownRef.current = new Map();
     if (!aliveRef.current) return;
@@ -173,6 +184,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       }
       if (busyRef.current === token) {
         busyRef.current = 0;
+        if (softRef.current === token) softRef.current = 0;
         setBusy(false);
       }
     } catch {
@@ -183,6 +195,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         }
         if (keepOnError && snapRef.current.ready && snapRef.current.scope === scope) {
           busyRef.current = 0;
+          if (softRef.current === token) softRef.current = 0;
           setBusy(false);
           return;
         }
@@ -190,6 +203,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         put({ rows: EMPTY117, selected: null, scope, ready: false });
         setError("No se pudo cargar la agenda. Intenta de nuevo.");
         busyRef.current = 0;
+        if (softRef.current === token) softRef.current = 0;
         setBusy(false);
       }
     }
@@ -203,6 +217,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const cur = snapRef.current;
     // Same-scope snapshot refresh: keep the last rows and open sheet mounted while the agenda rereads.
     const soft = keepRows && cur.ready && cur.scope === scope;
+    softRef.current = soft ? token : 0;
     if (aliveRef.current) {
       if (soft) {
         setError("");
@@ -213,7 +228,15 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         put({ rows: EMPTY117, selected: null, scope, ready: false });
       }
     }
-    void load(token, scope, keepId);
+    void load(token, scope, keepId, soft);
+  };
+
+  // A soft refresh can be superseded by open/back without leaving its old response able to paint.
+  const cancelSoft = (): void => {
+    ++reqRef.current;
+    busyRef.current = 0;
+    softRef.current = 0;
+    if (aliveRef.current) setBusy(false);
   };
 
   useEffect(() => {
@@ -231,14 +254,25 @@ export function useOrders117(props: OrdersProps117): Hook117 {
 
   useEffect(() => {
     const p = liveRef.current;
+    if (!canRead117(p)) {
+      if (!hasReadPermission117(p) || snapRef.current.scope !== scopeKey) {
+        preservedCurrentRef.current = false;
+        syncRef.current = false;
+        clear117(scopeKey);
+      }
+      return;
+    }
+    if (preservedCurrentRef.current) {
+      preservedCurrentRef.current = false;
+      if (snapRef.current.ready && snapRef.current.scope === scopeKey && writeRef.current === 0) {
+        if (aliveRef.current) setBusy(false);
+        return;
+      }
+    }
     selectedIdRef.current = p.initialId ?? null;
     pendingActionRef.current = null;
     syncRef.current = false;
     if (aliveRef.current) showNotice("");
-    if (!canRead117(p)) {
-      clear117(scopeKey);
-      return;
-    }
     if (writeRef.current !== 0) {
       syncRef.current = true;
       return;
@@ -264,19 +298,27 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   }, [props.snapshot]);
 
   const open = (id: string): void => {
-    if (!aliveRef.current || busyRef.current !== 0 || writeRef.current !== 0) return;
+    if (!aliveRef.current || writeRef.current !== 0) return;
     const p = liveRef.current;
     if (!canRead117(p)) return;
     if (snapRef.current.scope !== scopeRef.current) return;
+    if (busyRef.current !== 0) {
+      if (softRef.current !== busyRef.current) return;
+      cancelSoft();
+    }
     pendingActionRef.current = null;
     if (aliveRef.current) showNotice("");
     startLoad(id, true);
   };
 
   const back = (): void => {
-    if (!aliveRef.current || busyRef.current !== 0 || writeRef.current !== 0) return;
+    if (!aliveRef.current || writeRef.current !== 0) return;
     const cur = snapRef.current;
     if (cur.scope !== scopeRef.current || !cur.ready) return;
+    if (busyRef.current !== 0) {
+      if (softRef.current !== busyRef.current) return;
+      cancelSoft();
+    }
     selectedIdRef.current = null;
     pendingActionRef.current = null;
     showNotice("");
@@ -288,14 +330,14 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const p = liveRef.current;
     if (!canRead117(p)) return;
     const id = selectedIdRef.current ?? p.initialId ?? null;
-    startLoad(id, true);
+    startLoad(id, true, true);
   };
 
   const executeAction = async (shown: AgendaItem117, action: OrderAction117, keepId: string | null, announce: boolean): Promise<boolean> => {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || cur.scope !== scope) return false;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return false;
     if (shown.reloading) return false;
     const orderId = shown.order.id;
     selectedIdRef.current = keepId;
@@ -313,15 +355,17 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       if (!aliveRef.current) return false;
       const now = liveRef.current;
       if (scopeRef.current !== scope) {
+        preservedCurrentRef.current = false;
         pendingActionRef.current = null;
         syncRef.current = true;
         return false;
       }
-      if (!canRead117(now)) {
+      if (!hasReadPermission117(now)) {
         syncRef.current = false;
         clear117(scopeRef.current);
         return false;
       }
+      if (!canWrite117(now)) throw new Error(NO_PEDIDOS_PERMISSION117);
       pendingActionRef.current = announce ? action : null;
       writeRef.current = 0;
       selectedIdRef.current = keepId;
@@ -342,8 +386,9 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       }
       if (updated.reloading) showNotice("Cambio guardado, recargando…");
       if (!now.current()) {
-        // The write is already queued: keep the saved row on screen and let the next live render reload.
-        syncRef.current = true;
+        // The write is already queued in this scope: keep the saved projection without another read.
+        preservedCurrentRef.current = true;
+        syncRef.current = false;
         busyRef.current = 0;
         setBusy(false);
         return true;
@@ -356,7 +401,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
       void load(loadToken, scope, keepId, true);
       return true;
     } catch (cause) {
-      const allowed = liveRef.current.canWrite ? liveRef.current.canWrite("pedidos") : true;
+      const allowed = canWrite117(liveRef.current);
       const message = !allowed
         ? NO_PEDIDOS_PERMISSION117
         : cause instanceof Error && cause.message ? cause.message : "No se pudo completar la acción. Intenta de nuevo.";
@@ -397,7 +442,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || cur.scope !== scope) return false;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return false;
     if (!cur.ready || !cur.selected) {
       if (aliveRef.current && p.current() && cur.scope === scope && cur.ready && !cur.selected) setError("Selecciona un pedido.");
       return false;
@@ -409,7 +454,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const p = liveRef.current;
     const cur = snapRef.current;
     const scope = scopeRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || cur.scope !== scope) return false;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope) return false;
     if (!cur.ready) return false;
     const shown = cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null;
     if (!shown) return false;
@@ -456,6 +501,12 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     };
     const onScreen = cur.ready ? (cur.selected?.order.id === orderId ? cur.selected : cur.rows.find((row) => row.order.id === orderId) ?? null) : null;
     const shown = onScreen ?? knownRef.current.get(orderId) ?? null;
+    if (!canWrite117(p)) {
+      const message = deferredFailure117(action, shown, NO_PEDIDOS_PERMISSION117);
+      failureRef.current = message;
+      keepIntent(shown);
+      return false;
+    }
     if (!shown) {
       const message = deferredFailure117(action, null, "Este pedido ya no está disponible.");
       failureRef.current = message;
@@ -471,11 +522,12 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     }
     try {
       await applyOrder117(p, shown, action);
+      if (!canWrite117(liveRef.current)) throw new Error(NO_PEDIDOS_PERMISSION117);
       clearIntent();
       if (aliveRef.current) refresh();
       return true;
     } catch (cause) {
-      const allowed = p.canWrite ? p.canWrite("pedidos") : true;
+      const allowed = canWrite117(liveRef.current);
       const reason = !allowed
         ? NO_PEDIDOS_PERMISSION117
         : !p.current()
@@ -510,7 +562,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     const cur = snapRef.current;
     const scope = scopeRef.current;
     const conflict = opId ?? conflictRef.current;
-    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || cur.scope !== scope || !conflict || !p.dismissConflict) return false;
+    if (writeRef.current !== 0 || busyRef.current !== 0 || !aliveRef.current || !canRead117(p) || !canWrite117(p) || cur.scope !== scope || !conflict || !p.dismissConflict) return false;
     const keepId = selectedIdRef.current ?? p.initialId ?? null;
     pendingActionRef.current = null;
     syncRef.current = false;
