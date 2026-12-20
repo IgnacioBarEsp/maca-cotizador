@@ -11,12 +11,171 @@ import type { Payment } from '../order/payments';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
+import { applyOrder117 } from '../order/actions117';
+import { EditDelivery117 } from './EditDelivery117.web';
+import {
+  EDIT_DELIVERY_CONFLICT_NOTICE_117,
+  EDIT_DELIVERY_OFFLINE_NOTICE_117,
+  EDIT_DELIVERY_PENDING_NOTICE_117,
+  EDIT_DELIVERY_REJECTED_NOTICE_117,
+  EDIT_DELIVERY_SAVED_NOTICE_117,
+  EDIT_DELIVERY_SAVE_ERROR_117,
+  clearEditDeliveryDraft117,
+  clearEditDeliveryPending117,
+  editDeliveryAction117,
+  isEditDeliveryConflict117,
+  readEditDeliveryAck117,
+  readEditDeliveryPending117,
+  type EditDeliveryDraftScope117,
+  type EditDeliveryPort117,
+  type EditDeliveryRequest117,
+  type EditDeliverySaveResult117,
+} from './editDelivery117';
 
-export function Orders117(props: OrdersProps117) {
+export type Orders117Props = OrdersProps117 & { editDelivery?: EditDeliveryPort117 };
+
+export function Orders117(props: Orders117Props) {
   const h = useOrders117(props);
   const [review, setReview] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
-  const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
+  const [editSession, setEditSession] = useState<{
+    item: AgendaItem117;
+    workshop: string;
+    session: string;
+  } | null>(null);
+  const [editNotice, setEditNotice] = useState('');
+  const [editFocus, setEditFocus] = useState(false);
+  const [backgroundEdit, setBackgroundEdit] = useState<{ scope: EditDeliveryDraftScope117; orderId: string; opId: string } | null>(null);
+  const [online, setOnline] = useState<boolean>(() => (
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  ));
+  const data = props.ctx as { data?: { workshop?: string; sessionKey?: string } } | undefined;
+  const workshop = data?.data?.workshop ?? '';
+  const session = data?.data?.sessionKey ?? '';
+  const scopeKey = `${workshop}\u0002${session}`;
+  const deferredScope = deferredPaymentScope117(props.port.deps.author, data?.data?.workshop);
+  // Never mask the hook's fresh selected row: no optimistic overlay may hide canonical revisions or a new balance.
+  const selected = h.selected;
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
+
+  useEffect(() => {
+    setEditSession((current) => (current && (current.workshop !== workshop || current.session !== session) ? null : current));
+    setBackgroundEdit(null);
+    setEditNotice('');
+    setEditFocus(false);
+    // Only a change of workshop/session closes the editor; the form itself is keyed by workshop, session and order.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey]);
+
+  useEffect(() => {
+    const updateOnline = (): void => {
+      setOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+    };
+    updateOnline();
+    if (typeof window === 'undefined') return;
+    window.addEventListener('online', updateOnline);
+    window.addEventListener('offline', updateOnline);
+    return () => {
+      window.removeEventListener('online', updateOnline);
+      window.removeEventListener('offline', updateOnline);
+    };
+  }, []);
+
+  // If the editor was closed while its op was still queued, the shell keeps following the same opId to ACK/refusal.
+  useEffect(() => {
+    if (backgroundEdit === null) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const pending = backgroundEdit;
+    const check = async (): Promise<void> => {
+      if (cancelled || !props.current()) return;
+      const state = await readEditDeliveryAck117(props, pending.orderId, pending.opId);
+      if (cancelled || state.status === 'stale') return;
+      if (state.status === 'pending') {
+        timer = setTimeout(() => { void check(); }, 500);
+        return;
+      }
+      clearEditDeliveryPending117(pending.scope);
+      setBackgroundEdit(null);
+      setEditFocus(true);
+      if (state.status === 'acknowledged') {
+        clearEditDeliveryDraft117(pending.scope);
+        setEditNotice(EDIT_DELIVERY_SAVED_NOTICE_117);
+      } else if (state.status === 'conflict') {
+        setEditNotice(EDIT_DELIVERY_CONFLICT_NOTICE_117);
+      } else {
+        setEditNotice(EDIT_DELIVERY_REJECTED_NOTICE_117);
+      }
+      h.refresh();
+    };
+    void check();
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backgroundEdit, online, props.snapshot]);
+
+  const startEditDelivery = (item: AgendaItem117): void => {
+    if (!canOrders) return;
+    if (item.order.state === 'cancelado' || item.order.state === 'entregado' || item.blocked) return;
+    if (backgroundEdit?.orderId === item.order.id) setBackgroundEdit(null);
+    setReview(false);
+    setEditNotice('');
+    setEditSession({ item, workshop, session });
+  };
+  const leaveEditDelivery = (): void => {
+    const current = editSession;
+    if (current !== null) {
+      const scope: EditDeliveryDraftScope117 = {
+        workshop: current.workshop,
+        session: current.session,
+        orderId: current.item.order.id,
+      };
+      const opId = readEditDeliveryPending117(scope);
+      if (opId !== null) {
+        setBackgroundEdit({ scope, orderId: current.item.order.id, opId });
+      }
+    }
+    setEditSession(null);
+    setEditFocus(true);
+    setEditNotice('');
+  };
+  const finishEditDelivery = (message: string, refresh: boolean): void => {
+    setBackgroundEdit(null);
+    setEditSession(null);
+    setEditFocus(true);
+    setEditNotice(message);
+    if (refresh) h.refresh();
+  };
+  const saveEditDelivery = async (request: EditDeliveryRequest117): Promise<EditDeliverySaveResult117> => {
+    const shown = h.selected?.order.id === request.orderId
+      ? h.selected
+      : h.rows.find((entry) => entry.order.id === request.orderId) ?? null;
+    if (shown === null) {
+      return { status: 'error', message: 'Este pedido ya no está disponible.' };
+    }
+    try {
+      const result = await applyOrder117(props, shown, editDeliveryAction117(request));
+      if (
+        typeof result === 'object' && result !== null
+        && (result as { status?: unknown }).status === 'pending'
+        && typeof (result as { opId?: unknown }).opId === 'string'
+      ) {
+        return { status: 'pending', opId: (result as { opId: string }).opId };
+      }
+      return { status: 'saved', item: result as AgendaItem117 };
+    } catch (cause) {
+      const message = cause instanceof Error && cause.message
+        ? cause.message
+        : typeof cause === 'string' && cause.trim() !== ''
+          ? cause
+          : EDIT_DELIVERY_SAVE_ERROR_117;
+      return isEditDeliveryConflict117(cause)
+        ? { status: 'conflict', message }
+        : { status: 'error', message };
+    }
+  };
   const openPending = (intent: PendingNotice117): void => {
     if (h.busy) return;
     const item = h.selected?.order.id === intent.orderId
@@ -26,12 +185,12 @@ export function Orders117(props: OrdersProps117) {
     if (!item || !payment) return;
     setPendingConfirm({ intent, item, payment });
   };
-  const initialLoading = h.busy && h.rows.length === 0 && h.error === '';
-  const hideAgenda = h.selected !== null || initialLoading || (h.error !== '' && h.rows.length === 0);
-  const showReview = review && h.selected !== null && (props.canWrite ? props.canWrite('pedidos') : true);
+  const initialLoading = editSession === null && h.busy && h.rows.length === 0 && h.error === '';
+  const hideAgenda = editSession !== null || selected !== null || initialLoading || (h.error !== '' && h.rows.length === 0);
+  const showReview = review && selected !== null && canOrders;
   useEffect(() => {
-    if (h.selected === null) setReview(false);
-  }, [h.selected]);
+    if (selected === null) setReview(false);
+  }, [selected]);
 
   return (
     <div className="answer117 book117 orders117" data-testid="orders-shell">
@@ -82,6 +241,19 @@ export function Orders117(props: OrdersProps117) {
           </div>
         ) : null}
 
+        {editSession === null && backgroundEdit !== null ? (
+          <div className="panel stack" role="status" aria-live="polite" data-testid="order-edit-pending">
+            <p>{online ? EDIT_DELIVERY_PENDING_NOTICE_117 : EDIT_DELIVERY_OFFLINE_NOTICE_117}</p>
+            <progress aria-label="Guardando entrega" aria-valuetext={online ? EDIT_DELIVERY_PENDING_NOTICE_117 : EDIT_DELIVERY_OFFLINE_NOTICE_117} />
+          </div>
+        ) : null}
+
+        {editSession === null && editNotice !== '' && h.notice === '' ? (
+          <div className="panel" role="status" aria-live="polite" data-testid="order-edit-notice">
+            <p>{editNotice}</p>
+          </div>
+        ) : null}
+
         {pendingConfirm ? (
           <PaymentIssue117
             key={`${pendingConfirm.intent.orderId}:${pendingConfirm.intent.paymentId}:${pendingConfirm.intent.kind}`}
@@ -112,7 +284,23 @@ export function Orders117(props: OrdersProps117) {
           />
         ) : null}
 
-        {showReview ? (
+        {editSession !== null ? (
+          <EditDelivery117
+            key={`${editSession.workshop}\u0002${editSession.session}\u0002${editSession.item.order.id}`}
+            props={props}
+            item={editSession.item}
+            embedded
+            save={props.editDelivery ?? saveEditDelivery}
+            onBack={leaveEditDelivery}
+            onSaved={() => finishEditDelivery(EDIT_DELIVERY_SAVED_NOTICE_117, true)}
+            onConflict={(_current, message) => {
+              const text = message && message !== 'El pedido cambió. Vuelve a intentarlo.'
+                ? message
+                : EDIT_DELIVERY_CONFLICT_NOTICE_117;
+              finishEditDelivery(text, true);
+            }}
+          />
+        ) : showReview ? (
           <PaymentReview117
             items={h.rows}
             workshop={props.ctx.data.workshop}
@@ -136,8 +324,17 @@ export function Orders117(props: OrdersProps117) {
           />
         ) : (
           <>
-            {h.selected !== null ? (
-              <OrderDetail117 key={h.selected.order.id} props={props} h={h} item={h.selected} onReview={() => setReview(true)} />
+            {selected !== null ? (
+              <OrderDetail117
+                key={selected.order.id}
+                props={props}
+                h={h}
+                item={selected}
+                onReview={() => setReview(true)}
+                onEditDelivery={() => startEditDelivery(selected)}
+                focusEditTrigger={editFocus}
+                onEditTriggerFocused={() => setEditFocus(false)}
+              />
             ) : null}
 
             <div hidden={hideAgenda} style={hideAgenda ? { display: 'none' } : undefined} aria-hidden={hideAgenda || undefined}>

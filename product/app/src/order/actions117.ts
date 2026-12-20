@@ -1,14 +1,30 @@
-import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
+import type { AgendaItem117, EditDeliveryAction117, OrderAction117, OrdersProps117 } from './orderTypes117';
+import type { DeliveryEditInput117 } from '../../../shared/src/domain/delivery-edit117';
 import { readAgenda117 } from './agenda117';
 import { paymentSummary, savePayment, type Payment } from './payments';
 import { confirmPayment117, correctPaymentDate117, markPayment117, voidPayment117 } from './paymentReview117';
 import { moveOrder, deliverOrder, cancelOrder } from './state';
+import { editDeliveryOrder117 } from './repository';
+import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { correctionStates } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 
 type Row = AgendaItem117;
 type Deps = Parameters<typeof savePayment>[0];
 const CHANGED = 'El pedido cambió. Vuelve a intentarlo.';
+const DELIVERY_CHANGED = 'El pedido cambió. Revisa la entrega vigente y vuelve a intentar.';
+
+function editDeliveryInput(action: EditDeliveryAction117): DeliveryEditInput117 {
+  return action.delivery ?? action.payload ?? action.fields ?? action.edit ?? action.deliveryEdit ?? action;
+}
+
+function editDeliveryRevision(action: EditDeliveryAction117): number | undefined {
+  const nested = (action.delivery ?? action.payload ?? action.fields ?? action.edit ?? action.deliveryEdit) as
+    | (DeliveryEditInput117 & { revision?: number; baseRevision?: number; expectedRevision?: number; orderRevision?: number })
+    | undefined;
+  return action.baseRevision ?? action.revision ?? action.expectedRevision ?? action.orderRevision
+    ?? nested?.baseRevision ?? nested?.revision ?? nested?.expectedRevision ?? nested?.orderRevision;
+}
 
 function sameIds(a: Row, b: Row): boolean {
   if (a.payments.length !== b.payments.length) return false;
@@ -20,6 +36,7 @@ function sameRow(a: Row, b: Row): boolean {
   return a.order.id === b.order.id
     && a.order.quoteId === b.order.quoteId
     && a.order.state === b.order.state
+    && (a.order.revision === undefined || b.order.revision === undefined || a.order.revision === b.order.revision)
     && JSON.stringify(a.order.stateHistory) === JSON.stringify(b.order.stateHistory)
     && JSON.stringify(a.order.fields) === JSON.stringify(b.order.fields)
     && a.order.totalCents === b.order.totalCents
@@ -48,6 +65,21 @@ async function reloadCommitted(props: OrdersProps117, id: string): Promise<Row> 
   const row = rows.find((item) => item.order.id === id);
   if (!row) throw new Error('Este pedido ya no está disponible.');
   return row;
+}
+
+export type EditDeliveryQueued117 = {
+  status: 'pending';
+  opId: string;
+  orderId: string;
+};
+
+export type OrderApplyResult117 = AgendaItem117 | EditDeliveryQueued117;
+
+export function isEditDeliveryQueued117(result: OrderApplyResult117): result is EditDeliveryQueued117 {
+  return typeof result === 'object' && result !== null
+    && (result as { status?: unknown }).status === 'pending'
+    && typeof (result as { opId?: unknown }).opId === 'string'
+    && (result as { opId: string }).opId.length > 0;
 }
 
 function optimisticRow(
@@ -105,16 +137,26 @@ function optimisticRow(
       const previous = allowed[allowed.length - 1];
       return previous ? withState(previous, shown.stage) : { ...shown, reloading: true };
     }
+    case 'editDelivery':
+      // Delivery edits are never projected as saved: the queued op waits for its real ACK by opId.
+      return { ...shown, reloading: true };
   }
 }
 
-export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: OrderAction117): Promise<AgendaItem117> {
+export function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: Exclude<OrderAction117, EditDeliveryAction117>): Promise<AgendaItem117>;
+export function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: EditDeliveryAction117): Promise<OrderApplyResult117>;
+export function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: OrderAction117): Promise<OrderApplyResult117>;
+export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117, action: OrderAction117): Promise<OrderApplyResult117> {
   try {
-    const result = await props.mutate(async (deps, live) => {
+    if (action.kind === 'editDelivery' && props.canWrite && !props.canWrite('pedidos')) {
+      throw new Error(NO_PEDIDOS_PERMISSION117);
+    }
+    const result = await props.mutate(async (deps, live): Promise<OrderApplyResult117> => {
       const base = props.port.deps;
       let paymentId: string | undefined;
       let reversalId: string | undefined;
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
+      if (!props.current() || (props.port.current && !props.port.current(props.ctx))) throw new Error(CHANGED);
       const fresh = await reload(props, shown.order.id);
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
       if (fresh.blocked || shown.blocked) throw new Error('Este pedido está bloqueado.');
@@ -122,6 +164,7 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
       const order = fresh.order;
       const beforeCommit = async () => {
         if (live && !live()) throw new Error(CHANGED);
+        if (!props.current() || (props.port.current && !props.port.current(props.ctx))) throw new Error(CHANGED);
         const current = await reload(props, order.id);
         if (!sameDeps(deps, base)) throw new Error(CHANGED);
         if (!props.current()) throw new Error(CHANGED);
@@ -210,6 +253,26 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           if (!previous || previous === 'pendiente_anticipo') throw new Error('Este pedido no se puede corregir.');
           await moveOrder(deps, order, previous, { reason, beforeCommit });
           break;
+        }
+        case 'editDelivery': {
+          const input = editDeliveryInput(action);
+          const requestedRevision = editDeliveryRevision(action);
+          const expectedRevision = requestedRevision ?? fresh.order.revision;
+          if (requestedRevision !== undefined && shown.order.revision !== undefined && requestedRevision !== shown.order.revision) {
+            throw new Error(DELIVERY_CHANGED);
+          }
+          if (expectedRevision !== undefined && fresh.order.revision !== undefined && expectedRevision !== fresh.order.revision) {
+            throw new Error(DELIVERY_CHANGED);
+          }
+          const plan = await editDeliveryOrder117(deps, order, input, {
+            expectedRevision,
+            beforeCommit,
+          });
+          if (typeof plan.opId !== 'string' || plan.opId.length === 0) {
+            throw new Error('No se pudo guardar la entrega. Inténtalo de nuevo.');
+          }
+          // The op is durable in the outbox; its canonical result comes only from the server ACK by opId.
+          return { status: 'pending', opId: plan.opId, orderId: order.id };
         }
       }
       // The write is already queued: if the fresh read fails, return the optimistic row marked as reloading so the

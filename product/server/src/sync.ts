@@ -29,8 +29,10 @@ import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
+import { deliveryEditProblem117, isDeliveryEditFields117 } from '../../shared/src/domain/delivery-edit117';
+import { readDeliveryRules } from '../../shared/src/domain/delivery';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
-import { SETTING_ID } from '../../shared/src/domain/seed';
+import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
@@ -83,9 +85,29 @@ interface RecordRow {
   last_write?: string | null;
 }
 
+interface DeliveryEditSettingSnapshot622 {
+  /** Absence is recorded explicitly: an absent setting row is not the same precondition as any existing row. */
+  present: boolean;
+  revision?: number;
+  deletedAt?: string | null;
+  fields?: string;
+}
+
+interface DeliveryEditGuard622 {
+  setting: DeliveryEditSettingSnapshot622;
+  /** Module permission the current session must still hold; null means any active collaborator qualifies. */
+  permission: string | null;
+}
+
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
+  /**
+   * #622 (local, combinable with the #555 live guard): «Editar entrega» rechecks inside its D1 batch that
+   * the account/device/permission still holds the current session and that the setting row read for rule
+   * validation is exactly the same, including absence versus row.
+   */
+  deliveryEditGuard622?: DeliveryEditGuard622;
 }
 
 const RETRY = Symbol('retry');
@@ -249,8 +271,11 @@ async function applyOperation(
             ),
           ]
         : [];
-      if (seed && plan.returnedRecord !== undefined) plan.returnedRecord += 1;
-      const results = await env.DB.batch<RecordRow>([...guard, ...plan.statements]);
+      const liveGuards = plan.deliveryEditGuard622
+        ? deliveryEditGuardStatements622(env, device, plan.deliveryEditGuard622)
+        : [];
+      if (plan.returnedRecord !== undefined) plan.returnedRecord += (seed ? 1 : 0) + liveGuards.length;
+      const results = await env.DB.batch<RecordRow>([...liveGuards, ...guard, ...plan.statements]);
       if (plan.returnedRecord !== undefined) {
         const rows = results[plan.returnedRecord]?.results ?? [];
         const row = rows.find(({ entity }) => entity === op.entity);
@@ -258,6 +283,14 @@ async function applyOperation(
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
+      // #622: a live delivery-edit guard aborted because the current session lost its right: answer like a fresh
+      // validation. Any other abort (setting rule change, stale order, duplicate) re-reads and revalidates the op.
+      if (
+        plan.deliveryEditGuard622
+        && await currentSessionInvalid622Now(env, device, plan.deliveryEditGuard622.permission)
+      ) {
+        return invalid(op, 'sin_permiso', current);
+      }
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
       continue;
@@ -313,6 +346,10 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      // A new pickup order starts without shipping fee; an existing order may keep the agreed fee when edited.
+      if (op.entity === 'order' && op.fields.modality === 'recoleccion' && Number(op.fields.shippingCents) !== 0) {
+        return invalid(op, 'bad_fields:shippingCents:recoleccion', null);
+      }
       // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
       if (
         isBinEntity117(op.entity) &&
@@ -387,6 +424,7 @@ async function planOperation(
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
       const pricing = changesPricing(op.entity, op.fields);
+      const deliveryEdit = op.entity === 'order' && isDeliveryEditFields117(op.fields);
       let before = parseFields(current);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
@@ -403,6 +441,11 @@ async function planOperation(
       if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || presentations) {
         if ((pricing || delivery || shelf || checks || dates || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
+        }
+        // «Editar entrega» is one exact write from the revision the form opened; never chain it.
+        if (deliveryEdit) {
+          if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
+          if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
         // A presentation list that declares a predecessor must prove it even when baseRevision matches current.
@@ -564,8 +607,13 @@ async function planOperation(
           ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
       }
+      let deliverySettingRow: RecordRow | null = null;
       if (op.entity === 'order') {
-        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
+        // «Editar entrega» reads the rule source once and carries its exact precondition into the D1 batch (#622).
+        if (deliveryEdit) deliverySettingRow = await readRow(env, 'setting', SETTING_ID);
+        const problem = await validateOrderChange(
+          env, op.entityId, before, merged, device.uid, Date.parse(nowIso), deliveryEdit, deliverySettingRow,
+        );
         if (problem) return invalid(op, problem, current);
       }
       const removedImageStatements = (() => {
@@ -594,6 +642,7 @@ async function planOperation(
           touchSeq(op.entity, op.entityId),
           ...removedImageStatements,
         ],
+        ...(deliveryEdit ? { deliveryEditGuard622: deliveryEditGuard622(deliverySettingRow) } : {}),
       };
     }
 
@@ -711,6 +760,90 @@ async function planOperation(
       };
     }
   }
+}
+
+/**
+ * #622 local live guard in the style of #555: SQL boolean that is true when the session no longer has the current
+ * right (revoked device, inactive/removed account, missing permission or workshop mismatch).
+ */
+function sessionInvalid622(
+  env: Env,
+  device: DeviceContext,
+  permission: string | null,
+  placeholder: (position: number) => string = () => '?',
+): { sql: string; params: unknown[] } {
+  const params: unknown[] = [device.id, device.uid];
+  let permissionClause = '';
+  if (permission !== null) {
+    permissionClause = `
+          AND EXISTS (
+            SELECT 1
+            FROM json_each(CASE WHEN json_valid(a.permissions) THEN a.permissions ELSE '[]' END)
+            WHERE value = ${placeholder(3)}
+          )`;
+    params.push(permission);
+  }
+  let sql = `(NOT EXISTS (
+    SELECT 1
+    FROM devices d
+    JOIN accounts a ON a.uid = d.uid
+    JOIN allowlist l ON l.uid = d.uid
+    WHERE d.id = ${placeholder(1)} AND d.uid = ${placeholder(2)} AND d.revoked_at IS NULL
+      AND a.status = 'activa' AND a.removed_at IS NULL
+      AND (
+        a.role = 'admin'
+        OR (a.role = 'colaboradora'${permissionClause})
+      )
+  )`;
+  const workshop = env.isolatedWorkshop?.id;
+  if (typeof workshop === 'string') {
+    sql += ` OR NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ${placeholder(params.length + 1)})`;
+    params.push(workshop);
+  }
+  return { sql: `${sql})`, params };
+}
+
+async function currentSessionInvalid622Now(env: Env, device: DeviceContext, permission: string | null): Promise<boolean> {
+  const invalid = sessionInvalid622(env, device, permission);
+  const row = await env.DB.prepare(`SELECT ${invalid.sql} AS invalid`).bind(...invalid.params)
+    .first<{ invalid: number | boolean }>();
+  return Boolean(row?.invalid);
+}
+
+/** Exact rule-source precondition: same present row (revision, deletion and fields) or still absent. */
+function deliverySettingChanged622(setting: DeliveryEditSettingSnapshot622): { sql: string; params: unknown[] } {
+  if (!setting.present) {
+    return {
+      sql: "EXISTS (SELECT 1 FROM records WHERE entity = 'setting' AND id = ?)",
+      params: [SETTING_ID],
+    };
+  }
+  return {
+    sql: `NOT EXISTS (
+      SELECT 1
+      FROM records
+      WHERE entity = 'setting' AND id = ? AND revision = ? AND deleted_at IS ? AND fields = ?
+    )`,
+    params: [SETTING_ID, setting.revision, setting.deletedAt, setting.fields],
+  };
+}
+
+function deliveryEditGuardStatements622(env: Env, device: DeviceContext, guard: DeliveryEditGuard622): D1PreparedStatement[] {
+  const session = sessionInvalid622(env, device, guard.permission);
+  const setting = deliverySettingChanged622(guard.setting);
+  return [
+    env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${session.sql}`).bind(...session.params),
+    env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${setting.sql}`).bind(...setting.params),
+  ];
+}
+
+function deliveryEditGuard622(row: RecordRow | null): DeliveryEditGuard622 {
+  return {
+    setting: row === null
+      ? { present: false }
+      : { present: true, revision: row.revision, deletedAt: row.deleted_at, fields: row.fields },
+    permission: permissionFor('order') ?? null,
+  };
 }
 
 /**
@@ -1137,10 +1270,29 @@ async function paymentChecksProblem(
   return null;
 }
 
-async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
-  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
+async function validateOrderChange(
+  env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, deliveryEdit = false,
+  deliverySettingRow: RecordRow | null = null,
+): Promise<string | null> {
+  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'shippingCents', 'totalCents', 'lines', 'imageKeys', 'imageNotes'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
+  if ((before.booking117 ?? null) !== (after.booking117 ?? null) && !deliveryEdit) return 'immutable_field:booking117';
+  if (deliveryEdit) {
+    const settingRow = deliverySettingRow;
+    const settingFields = settingRow && !settingRow.deleted_at ? parseFields(settingRow) : SEED_SETTINGS;
+    const rules = readDeliveryRules(settingFields);
+    const leadHours = typeof settingFields.leadTimeHours === 'number' && Number.isFinite(settingFields.leadTimeHours)
+      ? settingFields.leadTimeHours
+      : Number(SEED_SETTINGS.leadTimeHours);
+    const deliveryProblem = deliveryEditProblem117(before, after, {
+      rules,
+      leadHours,
+      at: new Date(now).toISOString(),
+      by: uid,
+    });
+    if (deliveryProblem) return deliveryProblem;
+  }
   const previousHistory = historyOf(before);
   const nextHistory = historyOf(after);
   const stateChanged = before.state !== after.state;

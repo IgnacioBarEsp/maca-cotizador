@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
 import type { ReviewProps117 } from './reviewProps117';
-import { answerStyle117 } from './answerStyle117';
-import { bookingStyle117 } from './bookingStyle117';
 import { money117 } from '../quote/publicCard117';
 import { PAYMENT_NAMES } from '../order/payments';
 import { useBooking117 } from './useBooking117';
 import type { BookForm117 } from '../order/bookingRules117';
 import { Additions117 } from './Additions117.web';
+import {
+  BookingFooter117,
+  BookingHeader117,
+  BookingPage,
+  CheckIcon,
+  DeliveryFields117,
+  Field,
+  RulesPanel117,
+  SelectField,
+  type Option117,
+} from './bookingParts117.web';
 
 const METHODS = ['transferencia', 'efectivo', 'deposito', 'tarjeta'] as const;
 const CHANNELS = ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] as const;
-
-type Option117 = { value: string; label: string };
 
 function paymentLabel(method: BookForm117['method']): string {
   const key = method as keyof typeof PAYMENT_NAMES;
@@ -22,144 +28,6 @@ function paymentLabel(method: BookForm117['method']): string {
 
 function centsToInput(cents: number): string {
   return (cents / 100).toFixed(2);
-}
-
-function BookingPage({ children, back }: { children: ReactNode; back: () => void }) {
-  return (
-    <div className="answer117 book117" data-testid="book-page">
-      <style>{answerStyle117 + bookingStyle117}</style>
-      <div className="wrap">
-        <div className="row">
-          <button
-            type="button"
-            className="back"
-            data-testid="book-back"
-            onClick={back}
-            aria-label="Volver"
-          >
-            ← Volver
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Photo({ src, alt }: { src: string | null; alt: string }) {
-  return (
-    <div className="photo">
-      {src ? <img src={src} alt={alt} /> : <span aria-hidden="true">—</span>}
-    </div>
-  );
-}
-
-type FieldProps = {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: 'text' | 'date' | 'time' | 'number' | 'datetime-local';
-  list?: string;
-  multiline?: boolean;
-  step?: string;
-  min?: string;
-  disabled?: boolean;
-};
-
-function Field({
-  id,
-  label,
-  value,
-  onChange,
-  type = 'text',
-  list,
-  multiline = false,
-  step,
-  min,
-  disabled = false,
-}: FieldProps) {
-  return (
-    <div className="stack">
-      <label htmlFor={id}>{label}</label>
-      {multiline ? (
-        <textarea
-          id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          disabled={disabled}
-          rows={3}
-        />
-      ) : (
-        <input
-          id={id}
-          type={type}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          list={list}
-          step={step}
-          min={min}
-          disabled={disabled}
-        />
-      )}
-    </div>
-  );
-}
-
-type SelectFieldProps = {
-  id: string;
-  label: string;
-  value: string;
-  options: readonly Option117[];
-  onChange: (value: string) => void;
-  disabled?: boolean;
-};
-
-function SelectField({ id, label, value, options, onChange, disabled = false }: SelectFieldProps) {
-  return (
-    <div className="stack">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function CheckField({
-  id,
-  label,
-  checked,
-  onChange,
-  disabled = false,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label className="check" htmlFor={id}>
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        disabled={disabled}
-      />
-      {label}
-    </label>
-  );
 }
 
 export function Booking117(props: ReviewProps117 & { back: () => void }) {
@@ -416,173 +284,35 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
       }}
     >
       <div className="stack" aria-busy={busy}>
-        <h1 tabIndex={-1}>Apartar el pedido</h1>
-        <div className="panel spread wrap">
-          <div className="row">
-            <Photo src={photo} alt={picked ?? a.name} />
-            <div>
-              {picked !== undefined ? <b data-testid="book-option">{picked}</b> : <><b>{a.name}</b><small>{a.size}</small></>}
-              <small>{b.buyer || 'Sin cliente'}</small>
-            </div>
-          </div>
-          <h2 id="bookTotal">{money117(calc.total)}</h2>
-        </div>
+        <BookingHeader117
+          title="Apartar el pedido"
+          photo={photo}
+          name={a.name}
+          size={a.size}
+          picked={picked}
+          buyer={b.buyer}
+          total={calc.total}
+        />
 
         <div className="split">
-          <div className="panel stack">
-            <details className="adjust job">
-              <summary>{b.job.trim() || 'Nombre del encargo'}</summary>
-              <Field
-                id="b.job"
-                label="Solo para el taller (opcional)"
-                value={b.job}
-                onChange={(value) => edit({ job: value })}
-                disabled={busy}
+          <DeliveryFields117
+            b={b}
+            edit={edit}
+            busy={busy}
+            shifts={shifts}
+            zones={zones}
+            showFee
+            additions={
+              <Additions117
+                ctx={props.ctx}
+                a={a}
+                extras={b.extras ?? []}
+                busy={busy}
+                ideas={r?.detailIdeas ?? []}
+                onChange={(extras) => edit({ extras })}
               />
-            </details>
-            <Additions117 ctx={props.ctx} a={a} extras={b.extras ?? []} busy={busy} ideas={r?.detailIdeas ?? []} onChange={(extras) => edit({ extras })} />
-            {b.ship ? (
-              <Field
-                id="b.fee"
-                label="Costo de envío · MXN"
-                type="number"
-                step="0.01"
-                min="0"
-                value={b.fee}
-                onChange={(value) => edit({ fee: value })}
-                disabled={busy}
-              />
-            ) : null}
-            <h2>Entrega</h2>
-            <Field
-              id="b.day"
-              label="Fecha"
-              type="date"
-              value={b.day}
-              onChange={(value) => edit({ day: value })}
-              disabled={busy}
-            />
-            <div className="chips" role="group" aria-label="Entrega">
-              <button
-                type="button"
-                className={b.ship ? 'chip' : 'chip on'}
-                aria-pressed={!b.ship}
-                onClick={() => edit({ ship: false })}
-                disabled={busy}
-              >
-                Recoge en tienda
-              </button>
-              <button
-                type="button"
-                className={b.ship ? 'chip on' : 'chip'}
-                aria-pressed={b.ship}
-                onClick={() => edit({ ship: true })}
-                disabled={busy}
-              >
-                A domicilio
-              </button>
-            </div>
-
-            {b.ship ? (
-              <div className="stack">
-                <Field
-                  id="b.shift"
-                  label="Turno"
-                  value={b.shift}
-                  onChange={(value) => edit({ shift: value })}
-                  list="turnList"
-                  disabled={busy}
-                />
-                <datalist id="turnList">
-                  {shifts.map((shift, index) => (
-                    <option key={`${shift}-${index}`} value={shift} />
-                  ))}
-                </datalist>
-                {shifts.length > 0 ? (
-                  <div className="row tiny">
-                    {shifts.map((shift, index) => (
-                      <button
-                        key={`${shift}-${index}`}
-                        type="button"
-                        className={b.shift === shift ? 'chip on' : 'chip'}
-                        onClick={() => edit({ shift })}
-                        disabled={busy}
-                      >
-                        {shift}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                <Field
-                  id="b.dest"
-                  label="Nombre del destinatario"
-                  value={b.dest}
-                  onChange={(value) => edit({ dest: value })}
-                  disabled={busy}
-                />
-                <Field
-                  id="b.addr"
-                  label="Calle y número"
-                  value={b.addr}
-                  onChange={(value) => edit({ addr: value })}
-                  disabled={busy}
-                />
-                <Field
-                  id="b.zone"
-                  label="Zona o colonia"
-                  value={b.zone}
-                  onChange={(value) => edit({ zone: value })}
-                  list="zoneList"
-                  disabled={busy}
-                />
-                <datalist id="zoneList">
-                  {zones.map((zone, index) => (
-                    <option key={`${zone}-${index}`} value={zone} />
-                  ))}
-                </datalist>
-                <Field
-                  id="b.details"
-                  label="Referencias del domicilio"
-                  value={b.details}
-                  onChange={(value) => edit({ details: value })}
-                  disabled={busy}
-                />
-                <Field
-                  id="b.driver"
-                  label="Quién reparte (opcional)"
-                  value={b.driver}
-                  onChange={(value) => edit({ driver: value })}
-                  disabled={busy}
-                />
-                <CheckField
-                  id="b.surprise"
-                  label="Es sorpresa"
-                  checked={b.surprise}
-                  onChange={(checked) => edit({ surprise: checked })}
-                  disabled={busy}
-                />
-              </div>
-            ) : (
-              <Field
-                id="b.pickup"
-                label="Hora de recolección"
-                type="time"
-                value={b.pickup}
-                onChange={(value) => edit({ pickup: value })}
-                disabled={busy}
-              />
-            )}
-
-            <Field
-              id="b.card"
-              label="Mensaje de la tarjeta"
-              multiline
-              value={b.card}
-              onChange={(value) => edit({ card: value })}
-              disabled={busy}
-            />
-          </div>
+            }
+          />
 
           <div className="stack">
             <div className="panel stack">
@@ -653,47 +383,18 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               </small>
             </div>
 
-            <div className="panel stack">
-              <h2>Reglas de compra</h2>
-              <div id="rulesNote" className="stack">
-                {warnings.length === 0 && errorText.length === 0 && !calc.error ? (
-                  <p>El pedido cumple las reglas de compra.</p>
-                ) : (
-                  <>
-                    <p>Revisa antes de continuar</p>
-                    {warnings.length > 0 ? (
-                      <p>Puedes hacer una excepción con motivo.</p>
-                    ) : null}
-                  </>
-                )}
-                {warnings.map((warning, index) => (
-                  <div className="msg warn" key={index}>
-                    {warning}
-                  </div>
-                ))}
-              </div>
-              <div id="exception" hidden={warnings.length === 0}>
-                <Field
-                  id="b.reason"
-                  label="Motivo de la excepción"
-                  multiline
-                  value={b.reason}
-                  onChange={(value) => edit({ reason: value })}
-                  disabled={busy}
-                />
-              </div>
-              {errorText ? (
-                <div id="err" role="alert" tabIndex={-1} autoFocus key={errorText}>
-                  {errorText}
-                </div>
-              ) : (
-                <div id="err" role="alert" tabIndex={-1} />
-              )}
-            </div>
+            <RulesPanel117
+              warnings={warnings}
+              errorText={errorText}
+              invalid={Boolean(calc.error)}
+              reason={b.reason}
+              onReason={(value) => edit({ reason: value })}
+              busy={busy}
+            />
           </div>
         </div>
 
-        <div className="sticky actions">
+        <BookingFooter117>
           {canOrders ? (
             <button
               type="button"
@@ -703,13 +404,11 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               disabled={busy}
               aria-busy={busy}
             >
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <CheckIcon />
               <span style={{ marginInlineStart: 6 }}>Confirmar pedido · {money117(calc.total)}</span>
             </button>
           ) : null}
-        </div>
+        </BookingFooter117>
       </div>
     </BookingPage>
   );

@@ -66,6 +66,15 @@ const scope117 = (p: OrdersProps117): string => {
 const deferredKind117 = (action: OrderAction117): DeferredPaymentKind117 | null =>
   action.kind === "reverse" ? "void" : action.kind === "correctDate" ? "correct" : null;
 
+type QueuedEditDelivery117 = { status: "pending"; opId: string; orderId: string };
+
+function isQueuedEditDelivery117(result: Awaited<ReturnType<typeof applyOrder117>>): result is QueuedEditDelivery117 {
+  return typeof result === "object" && result !== null
+    && (result as { status?: unknown }).status === "pending"
+    && typeof (result as { opId?: unknown }).opId === "string"
+    && (result as { opId: string }).opId.length > 0;
+}
+
 const notice117 = (action: OrderAction117 | null, orderId: string, selected: AgendaItem117 | null, rows: AgendaItem117[]): string => {
   if (!action || (action.kind !== "pay" && action.kind !== "reverse")) return "";
   const item = selected && selected.order.id === orderId ? selected : rows.find((r) => r.order.id === orderId) ?? null;
@@ -274,6 +283,15 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     try {
       const updated = await applyOrder117(p, shown, action);
       if (!aliveRef.current) return false;
+      if (isQueuedEditDelivery117(updated)) {
+        // A delivery edit is pending its ACK by opId; it is never announced or projected as saved here.
+        pendingActionRef.current = null;
+        writeRef.current = 0;
+        syncRef.current = false;
+        busyRef.current = 0;
+        setBusy(false);
+        return true;
+      }
       const now = liveRef.current;
       if (scopeRef.current !== scope) {
         pendingActionRef.current = null;

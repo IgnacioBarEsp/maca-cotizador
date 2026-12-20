@@ -197,12 +197,14 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       steps: [
         { screen: 'OrdersScreen', action: 'Ver lo que falta entregar, atrasados primero; buscar, tocar un día del calendario o abrir «Por cobrar»', result: 'Los pedidos de ese día, de esa clienta o que deben', place: 'dato' },
         { screen: 'OrderDetail', action: 'Abrir un pedido y ver la calle con «Abrir mapa», quién recibe, el saldo, la receta y el paso siguiente; llamar o escribir', result: 'Lo que falta para entregarlo', place: 'pantalla' },
+        { screen: 'OrderDetail', action: '«Editar entrega» en un pedido vigente con permiso: cambiar la fecha o los datos de entrega y «Guardar entrega»', result: 'El mismo folio con la entrega nueva, sin cambiar cargo, pagos ni receta; «Volver» conserva el borrador y devuelve el foco a «Editar entrega»', place: 'dato' },
+        { screen: 'OrderDetail', action: 'Domicilio con excepción: elegir turno o zona restringida, escribir el «Motivo de la excepción» y guardar; o «Recoge en tienda»', result: 'La advertencia se anuncia al recalcular y el motivo recibe el foco si falta; al pasar de En ruta a Recoge queda Listo y limpia los datos del reparto', place: 'dato' },
         { screen: 'Receipt', action: '«Comprobante del pedido» y «Enviar»', result: 'El comprobante en la app elegida', place: 'pantalla' },
       ],
-      taps: { usual: 2, long: 5, source: 'recorrido' },
-      remember: 'La pestaña, la búsqueda y el día elegidos',
-      exit: '«Ver todos» o Atrás quita el día y «Por cobrar»; desde el pedido, ‹ vuelve a la lista',
-      endState: 'La florista sabe qué sigue y abre el pedido',
+      taps: { usual: 3, long: 10, source: 'recorrido' },
+      remember: 'La pestaña, la búsqueda y el día elegidos; el borrador de entrega mientras siga el mismo taller y pedido',
+      exit: '«Ver todos» o Atrás quita el día y «Por cobrar»; desde el pedido, ‹ vuelve a la lista; «Volver» de Editar entrega regresa al detalle sin guardar y un conflicto conserva el borrador mostrando la entrega vigente',
+      endState: 'La florista sabe qué sigue y abre el pedido, con la entrega corregida en el mismo folio',
     },
     {
       id: 'F-09', name: 'Armar, entregar y avisar', tab: 'hoy',
