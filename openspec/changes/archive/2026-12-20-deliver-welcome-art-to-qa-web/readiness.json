@@ -1,0 +1,318 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 569,
+  "change": "deliver-welcome-art-to-qa-web",
+  "surfaces": [
+    "ui",
+    "auth-security",
+    "documentation",
+    "harness-tooling",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "configuration-validation",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "status": "passed",
+      "justification": null
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "deployment-dry-run-or-preview",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "status": "passed",
+      "justification": null
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "health-check",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "status": "passed",
+      "justification": null
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "rollback-command-check",
+      "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "status": "passed",
+      "justification": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/569",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "status": "verified",
+      "kind": "manual",
+      "justification": null
+    },
+    {
+      "status": "verified",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "budget-and-license-approval",
+      "justification": null,
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md"
+    },
+    {
+      "status": "verified",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "environment-smoke",
+      "justification": null,
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md"
+    },
+    {
+      "status": "verified",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "rollback-or-failover-rehearsal",
+      "justification": null,
+      "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md"
+    }
+  ],
+  "rollback": {
+    "strategy": "Quitar QA_ENTRY_ART_KV_ID y volver a publicar desde el escritor compatible activo. Se conservan ambos archivos en el almacén dedicado para recuperación autorizada.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+    "justification": "La ausencia de la referencia se ensayó y la publicación conserva las sondas y la reversión de Pedidos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-569-bienvenida-produccion-v117.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

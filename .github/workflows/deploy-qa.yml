@@ -141,10 +141,14 @@ jobs:
           ACTIVAR_PEDIDOS: ${{ inputs.activar_pedidos }}
           EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED: ${{ inputs.preparar_pedidos == false }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+          QA_ENTRY_ART_KV_ID: ${{ secrets.QA_ENTRY_ART_KV_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         # La web de QA enciende los flujos v1.17 del taller QA_WORKSHOP_ID (#552), como el build del laboratorio.
-        # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. Sin EXPO_PUBLIC_WELCOME_WORKSHOP:
-        # el arte de bienvenida es privado y no está en el repositorio (E-467). La base del navegador pasa de «maca»
-        # a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
+        # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. El arte de bienvenida es privado y no
+        # está en el repositorio (E-467): con QA_ENTRY_ART_KV_ID se recuperan solo los dos medios aprobados desde KV
+        # dedicado (#569); sin ese secreto la exportación sigue con la marca actual. La base del navegador pasa de
+        # «maca» a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
         run: |
           set -euo pipefail
           # #628: el flujo que exporta p6 no acepta las entradas históricas de corte de Presentaciones (#615):
@@ -176,6 +180,61 @@ jobs:
           export EXPO_PUBLIC_WORKSHOP_ID="$QA_WORKSHOP_ID" EXPO_PUBLIC_ENTRY_WORKSHOP="$QA_WORKSHOP_ID" \
             EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID"
           unset EXPO_PUBLIC_GUEST_WORKSHOP
+          # #569: arte de Bienvenida autorizado (E-467) desde un KV dedicado. Sin QA_ENTRY_ART_KV_ID la
+          # exportación sigue igual, con la marca y sin los dos medios, y lo registra en el resumen. Con el secreto
+          # configurado se leen solo los dos archivos aprobados mediante la API de Cloudflare, se guardan en una
+          # carpeta temporal restringida y se decodifican; el lector entry-art-117 comprueba taller, tamaño y huella
+          # al exportar y falla antes de migrar. La carpeta se borra siempre al salir.
+          umask 077
+          entry_art_dir=""
+          cleanup_entry_art() {
+            if [[ -n "${entry_art_dir:-}" ]]; then rm -rf -- "$entry_art_dir" 2>/dev/null || true; fi
+          }
+          trap cleanup_entry_art EXIT
+          unset MACA_ENTRY_ART_DIR EXPO_PUBLIC_WELCOME_WORKSHOP
+          entry_art_kv="${QA_ENTRY_ART_KV_ID:-}"
+          if [[ -z "${entry_art_kv//[[:space:]]/}" ]]; then
+            echo "SKIP arte de Bienvenida: falta QA_ENTRY_ART_KV_ID; se exporta la web con la marca sin los dos medios." >> "$GITHUB_STEP_SUMMARY"
+          else
+            if [[ ! "$entry_art_kv" =~ ^[0-9a-fA-F]{32}$ ]]; then
+              echo "::error::QA_ENTRY_ART_KV_ID no es un ID de KV válido de 32 caracteres hexadecimales. No se exportó la web."
+              exit 1
+            fi
+            cloudflare_token="${CLOUDFLARE_API_TOKEN:-}"
+            cloudflare_account="${CLOUDFLARE_ACCOUNT_ID:-}"
+            if [[ -z "${cloudflare_token//[[:space:]]/}" || ! "$cloudflare_account" =~ ^[0-9a-fA-F]{32}$ ]]; then
+              echo "::error::Falta CLOUDFLARE_API_TOKEN o CLOUDFLARE_ACCOUNT_ID no es una cuenta válida para leer el arte de Bienvenida. No se exportó la web."
+              exit 1
+            fi
+            if [[ -z "${RUNNER_TEMP:-}" || ! -d "$RUNNER_TEMP" ]]; then
+              echo "::error::Falta RUNNER_TEMP para preparar el arte de Bienvenida. No se exportó la web."
+              exit 1
+            fi
+            if ! entry_art_dir=$(mktemp -d "$RUNNER_TEMP/maca-entry-art.XXXXXX" 2>/dev/null); then
+              echo "::error::No se pudo crear la carpeta temporal del arte de Bienvenida. No se exportó la web."
+              entry_art_dir=""
+              exit 1
+            fi
+            art_api="https://api.cloudflare.com/client/v4/accounts/$cloudflare_account/storage/kv/namespaces/$entry_art_kv/values"
+            download_entry_art() {
+              local key=$1 destination=$2
+              if ! curl --silent --fail --max-time 30 --header "Authorization: Bearer $cloudflare_token" --output "$destination" "$art_api/$key" 2>/dev/null; then
+                echo "::error::No se pudo descargar uno de los dos medios del arte de Bienvenida desde Cloudflare KV. No se exportó la web."
+                exit 1
+              fi
+            }
+            download_entry_art 'entry-art%2Fphoto.webp' "$entry_art_dir/photo.b64"
+            download_entry_art 'entry-art%2Fflower.svg' "$entry_art_dir/flower.b64"
+            if ! base64 --decode "$entry_art_dir/photo.b64" > "$entry_art_dir/photo.webp" 2>/dev/null \
+              || ! base64 --decode "$entry_art_dir/flower.b64" > "$entry_art_dir/flower.svg" 2>/dev/null; then
+              echo "::error::El arte de Bienvenida descargado no es base64 válido. No se exportó la web."
+              exit 1
+            fi
+            rm -f -- "$entry_art_dir/photo.b64" "$entry_art_dir/flower.b64"
+            export MACA_ENTRY_ART_DIR="$entry_art_dir" EXPO_PUBLIC_WELCOME_WORKSHOP="$QA_WORKSHOP_ID"
+          fi
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID QA_ENTRY_ART_KV_ID
+          unset cloudflare_token cloudflare_account entry_art_kv art_api
           # app.config.js exige el paquete derivado en APP_VARIANT=aislado y lo vuelve a calcular: si no coincide, falla.
           WORKSHOP_PACKAGE=$(node -e 'const e = process.env; process.stdout.write("com.residencia.maca.w" + require("node:crypto").createHash("sha256").update(JSON.stringify([e.WORKSHOP_ID, e.EXPO_PUBLIC_API_URL, e.EXPO_PUBLIC_FIREBASE_API_KEY]), "utf8").digest("hex").slice(0, 32))')
           export WORKSHOP_PACKAGE
