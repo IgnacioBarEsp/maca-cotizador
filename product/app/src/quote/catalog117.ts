@@ -5,6 +5,7 @@
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import {
   isPendingPresentation,
+  purchaseFor,
   unitCostCents,
   type MaterialPresentation,
 } from '../../../shared/src/domain/material-presentations';
@@ -19,9 +20,22 @@ export type MaterialListingRecord117 = {
   recipeUnit: string;
   packagePriceCents: number;
   unitsPerPackage: number;
+  seasonPriceCents?: number | null;
+  seasonUntil117?: string | null;
   applyFactor?: boolean;
   presentations?: readonly MaterialPresentation[];
 };
+
+/** Current-date/season projection for the separate presentation rows. */
+export type MaterialPriceProjection117 = {
+  /** Quote day (YYYY-MM-DD) used by the base/Actual presentation's season expiry. */
+  today?: string;
+  /** Current season regime of the quote engine (`ctx.data.season`). */
+  season?: boolean;
+  /** Alias kept for callers that name the regime like `purchaseFor`. */
+  useSeasonPrices?: boolean;
+};
+export type MaterialProjection117 = MaterialPriceProjection117;
 
 export type MaterialListRow117<T extends MaterialListingRecord117 = MaterialListingRecord117> = {
   key: string;
@@ -37,6 +51,10 @@ export type MaterialListRow117<T extends MaterialListingRecord117 = MaterialList
   unitCostCents: number | null;
   /** True only for a real pending cost (a `null` presentation price). */
   pending: boolean;
+  /** Whether the projected separate-row price uses an active season price. */
+  seasonApplied?: boolean;
+  /** The projected price exists but cannot be represented; never fall back to the regular price. */
+  priceUnavailable?: true;
   searchText: string;
 };
 
@@ -127,10 +145,25 @@ function legacyRow117<T extends MaterialListingRecord117>(
   };
 }
 
+function projectedMaterial117(
+  material: MaterialListingRecord117,
+  today: string | undefined,
+): MaterialListingRecord117 & { seasonActive117?: boolean } {
+  if (typeof material.seasonUntil117 !== 'string' || today === undefined) {
+    return material;
+  }
+  // Same date regime as the quote catalog: base/Actual season is active until its day.
+  return {
+    ...material,
+    seasonActive117: material.seasonUntil117 >= today,
+  };
+}
+
 function presentationRow117<T extends MaterialListingRecord117>(
   material: T,
   presentation: MaterialPresentation,
   query: string,
+  projection?: MaterialPriceProjection117,
 ): MaterialListRow117<T> | null {
   if (
     !matchesCombinedSearch117(
@@ -143,9 +176,54 @@ function presentationRow117<T extends MaterialListingRecord117>(
   const qualifier = presentationQualifier117(presentation);
   const unit = nonEmptyPart(presentation.recipeUnit) || material.recipeUnit;
   const pending = isPendingPresentation(presentation);
-  const unitCost = pending
-    ? null
-    : safeUnitCost117(presentation.packagePriceCents, presentation.unitsPerPackage);
+  let packageCostCents: number | null;
+  let unitCostCents: number | null;
+  let seasonApplied: boolean | undefined;
+  let priceUnavailable = false;
+
+  if (projection === undefined) {
+    packageCostCents = presentation.packagePriceCents;
+    unitCostCents = pending
+      ? null
+      : safeUnitCost117(presentation.packagePriceCents, presentation.unitsPerPackage);
+  } else {
+    seasonApplied = false;
+    if (pending) {
+      packageCostCents = null;
+      unitCostCents = null;
+    } else {
+      try {
+        const useSeason =
+          projection.season ?? projection.useSeasonPrices ?? false;
+        const purchase = purchaseFor(
+          projectedMaterial117(material, projection.today) as unknown as Parameters<
+            typeof purchaseFor
+          >[0],
+          presentation.id,
+          useSeason,
+        );
+        const projectedUnitCost = safeUnitCost117(
+          purchase.packagePriceCents,
+          purchase.unitsPerPackage,
+        );
+        if (projectedUnitCost === null) {
+          packageCostCents = null;
+          unitCostCents = null;
+          priceUnavailable = true;
+        } else {
+          packageCostCents = purchase.packagePriceCents;
+          unitCostCents = projectedUnitCost;
+          seasonApplied = purchase.seasonApplied;
+        }
+      } catch {
+        // A price that cannot be projected/represented is never replaced by the habitual one.
+        packageCostCents = null;
+        unitCostCents = null;
+        priceUnavailable = true;
+      }
+    }
+  }
+
   return {
     key: `${material.id}:${presentation.id}`,
     material,
@@ -154,9 +232,11 @@ function presentationRow117<T extends MaterialListingRecord117>(
     qualifier,
     unit,
     unitsPerPackage: presentation.unitsPerPackage,
-    packageCostCents: presentation.packagePriceCents,
-    unitCostCents: unitCost,
+    packageCostCents,
+    unitCostCents,
     pending,
+    ...(seasonApplied === undefined ? {} : { seasonApplied }),
+    ...(priceUnavailable ? { priceUnavailable: true as const } : {}),
     searchText: combinedSearchText117([
       material.name,
       presentation.label,
@@ -171,11 +251,14 @@ function presentationRow117<T extends MaterialListingRecord117>(
  *   query matches the name or any active presentation/size.
  * - separate: one row per active presentation; a legacy material without
  *   presentations keeps its single exact row.
+ * An active material whose presentations are all inactive keeps its base row
+ * in both views so its administrative record remains reachable.
  */
 export function materialListRows117<T extends MaterialListingRecord117>(
   items: readonly T[],
   view: PresentationView117,
   query = '',
+  projection?: MaterialPriceProjection117,
 ): MaterialListRow117<T>[] {
   const rows: MaterialListRow117<T>[] = [];
 
@@ -190,7 +273,11 @@ export function materialListRows117<T extends MaterialListingRecord117>(
     }
 
     const active = activeListPresentations117(material);
-    if (active.length === 0) continue;
+    if (active.length === 0) {
+      const row = legacyRow117(material, query);
+      if (row) rows.push(row);
+      continue;
+    }
 
     if (view === 'grouped') {
       const matches = active.some((presentation) =>
@@ -206,7 +293,7 @@ export function materialListRows117<T extends MaterialListingRecord117>(
     }
 
     for (const presentation of active) {
-      const row = presentationRow117(material, presentation, query);
+      const row = presentationRow117(material, presentation, query, projection);
       if (row) rows.push(row);
     }
   }

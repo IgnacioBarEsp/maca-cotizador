@@ -15,8 +15,6 @@ import {
   catalog117,
   type Filter117,
 } from '../../../shared/src/domain/bouquet-filter117';
-import { normalizeName } from '../../../shared/src/domain/catalog';
-import { bouquetMatchesSearch117 } from '../quote/catalog117';
 import { usePresentationView117 } from './usePresentationView117';
 
 export function HomeCatalog117({
@@ -35,68 +33,16 @@ export function HomeCatalog117({
   const [flowerOpen, setFlowerOpen] = React.useState(false);
   const [focused, setFocused] = React.useState<string | null>(null);
   const presentationView = usePresentationView117();
-  const searchActive = normalizeName(search).length > 0;
   const separate = presentationView === 'separate';
-  const nativeResult =
-    !separate && searchActive
-      ? catalog117(
-          data.bouquets,
-          data.supplies,
-          data.factors,
-          data.season,
-          filter,
-          search,
-        )
-      : null;
-  const nativeMatchedIds =
-    nativeResult !== null
-      ? new Set(nativeResult.cards.map((card) => card.id))
-      : new Set<string>();
-
-  let result: ReturnType<typeof catalog117>;
-  if (separate) {
-    result = catalog117(
-      data.bouquets,
-      data.supplies,
-      data.factors,
-      data.season,
-      filter,
-      search,
-      { view: 'separate' },
-    );
-  } else if (!searchActive) {
-    result = catalog117(
-      data.bouquets,
-      data.supplies,
-      data.factors,
-      data.season,
-      filter,
-      search,
-    );
-  } else {
-    const combinedModels = data.bouquets.filter((model) =>
-      bouquetMatchesSearch117(model.name, model.sizes, search),
-    );
-    const unionIds = new Set<string>(nativeMatchedIds);
-    for (const model of combinedModels) unionIds.add(model.id);
-
-    if (combinedModels.length === 0 || unionIds.size === 0) {
-      result = nativeResult!;
-    } else {
-      const selected =
-        unionIds.size >= data.bouquets.length
-          ? data.bouquets
-          : data.bouquets.filter((model) => unionIds.has(model.id));
-      result = catalog117(
-        selected,
-        data.supplies,
-        data.factors,
-        data.season,
-        filter,
-        '',
-      );
-    }
-  }
+  const result = catalog117(
+    data.bouquets,
+    data.supplies,
+    data.factors,
+    data.season,
+    filter,
+    search,
+    separate ? { view: 'separate' } : undefined,
+  );
 
   const appliedFilter = result.filter;
   const appliedKind = appliedFilter.kind;

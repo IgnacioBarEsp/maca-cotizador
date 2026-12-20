@@ -208,3 +208,106 @@ it('keeps colliding bouquet names, size ids and labels distinct by real ids', ()
     ['dup-b', null],
   ]);
 });
+
+it('keeps the grouped default without search but opens the explicit size id on search', () => {
+  const R = bouquet(
+    'R',
+    [size(null, [line('lily')], 'Base'), size('g', [line('rose1', '2')], 'Grande')],
+    { name: 'Ramo Inicial' },
+  );
+  const byDefault = catalog117([R], supplies, factors, false, { kind: 'all' }, '');
+  expect(byDefault.cards).toEqual([
+    { id: 'R', sizeId: null, minimumCents: 160, review: false },
+  ]);
+  const byName = catalog117([R], supplies, factors, false, { kind: 'all' }, 'ramo inicial');
+  expect(byName.cards).toEqual([
+    { id: 'R', sizeId: null, minimumCents: 160, review: false },
+  ]);
+  const bySize = catalog117([R], supplies, factors, false, { kind: 'all' }, 'Ramo Inicial Grande');
+  expect(bySize.cards).toEqual([
+    { id: 'R', sizeId: 'g', minimumCents: 600, review: false },
+  ]);
+  const onlySize = catalog117([R], supplies, factors, false, { kind: 'all' }, 'grande');
+  expect(onlySize.cards).toEqual([
+    { id: 'R', sizeId: 'g', minimumCents: 600, review: false },
+  ]);
+});
+
+it('matches ingredient and traditional variant search on the real grouped size', () => {
+  const T = bouquet(
+    'T',
+    [
+      size(null, [line('lily')], 'Normal'),
+      { ...size('trad', [line('paper')], 'Tradicional'), source: 'legacy' as const },
+    ],
+    { name: 'Ramo Clásico' },
+  );
+  const bySupply = catalog117([T], supplies, factors, false, { kind: 'all' }, 'papel');
+  expect(bySupply.cards).toEqual([
+    { id: 'T', sizeId: 'trad', minimumCents: 60, review: false },
+  ]);
+  expect(bySupply.families.map((f) => f.key)).toEqual(['f:lirio']);
+  const byVariant = catalog117([T], supplies, factors, false, { kind: 'all' }, 'tradicional');
+  expect(byVariant.cards).toEqual([
+    { id: 'T', sizeId: 'trad', minimumCents: 60, review: false },
+  ]);
+});
+
+it('keeps grouped search minimum coherent with family filter and family search', () => {
+  const familyHit = catalog117([famMix], famMap, factors, false, { kind: 'all' }, 'tulipan');
+  expect(familyHit.cards).toEqual([
+    { id: 'Mix', sizeId: 'mix2', minimumCents: 420, review: false },
+  ]);
+  const F = bouquet(
+    'F',
+    [size(null, [line('lily')], 'Normal'), size('r', [line('rose1')], 'Rosa')],
+    { name: 'Ramo Filtro' },
+  );
+  const filtered = catalog117([F], supplies, factors, false, flower117('Rosa'), 'ramo filtro');
+  expect(filtered.filter).toEqual(flower117('Rosa'));
+  expect(filtered.cards).toEqual([
+    { id: 'F', sizeId: 'r', minimumCents: 300, review: false },
+  ]);
+  const G = bouquet(
+    'G',
+    [size(null, [line('rose1')], 'Normal'), size('g', [line('lily')], 'Grande')],
+    { name: 'Ramo Filtro' },
+  );
+  const excluded = catalog117([G], supplies, factors, false, flower117('Rosa'), 'grande');
+  expect(excluded.filter).toEqual(flower117('Rosa'));
+  expect(excluded.cards).toEqual([]);
+});
+
+it('scopes grouped search review and price to matching sizes and keeps no-query legacy', () => {
+  const mixed = bouquet(
+    'MX',
+    [
+      size(null, [line('lily')], 'Normal'),
+      size('chico', [line('ribbon')], 'Chico'),
+      size('grande', [line('rose1', '2')], 'Grande'),
+    ],
+    { name: 'Ramo Mixto' },
+  );
+  const grande = catalog117([mixed], supplies, factors, false, { kind: 'all' }, 'grande');
+  expect(grande.cards).toEqual([
+    { id: 'MX', sizeId: 'grande', minimumCents: 600, review: false },
+  ]);
+  const normal = catalog117([mixed], supplies, factors, false, { kind: 'all' }, 'normal');
+  expect(normal.cards).toEqual([
+    { id: 'MX', sizeId: null, minimumCents: 160, review: false },
+  ]);
+  const pending = catalog117([mixed], supplies, factors, false, { kind: 'all' }, 'chico');
+  expect(pending.cards).toEqual([
+    { id: 'MX', sizeId: 'chico', minimumCents: null, review: true },
+  ]);
+  const legacy = catalog117([mixed], supplies, factors, false, { kind: 'all' }, '');
+  expect(legacy.cards).toEqual([
+    { id: 'MX', sizeId: null, minimumCents: null, review: true },
+  ]);
+  const reviewSearch = catalog117([mixed], supplies, factors, false, { kind: 'review' }, 'grande');
+  expect(reviewSearch.cards).toEqual([]);
+  const reviewLegacy = catalog117([mixed], supplies, factors, false, { kind: 'review' }, '');
+  expect(reviewLegacy.cards).toEqual([
+    { id: 'MX', sizeId: null, minimumCents: null, review: true },
+  ]);
+});

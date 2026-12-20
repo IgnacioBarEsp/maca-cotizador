@@ -114,7 +114,7 @@ function presentationSummary117(
 ): string {
   const chunks: string[] =
     row.packageCostCents === null
-      ? ['Costo pendiente']
+      ? [row.pending ? 'Costo pendiente' : 'Costo por revisar']
       : [
           ...(row.unitCostCents !== null
             ? [`${formatMoney(row.unitCostCents)} / ${row.unit}`]
@@ -124,6 +124,15 @@ function presentationSummary117(
 
   if (row.packageCostCents === null) {
     chunks.push(`${row.unitsPerPackage} ${row.unit} por paquete`);
+  }
+  if (row.seasonApplied) {
+    const until =
+      row.presentation?.base === true ? row.material.seasonUntil117 : null;
+    chunks.push(
+      typeof until === 'string' && until.trim() !== ''
+        ? `Temporada hasta ${until}`
+        : 'Temporada',
+    );
   }
   if (!row.material.applyFactor) {
     chunks.push('Se cobra a su precio');
@@ -135,6 +144,7 @@ function presentationSummary117(
 
 export function Materials117(props: MaterialsProps117) {
   const { items, today, back, purchase } = props;
+  const season = props.season ?? false;
   const presentationView = usePresentationView117();
   const [editing, setEditing] = useState<MaterialRecord | null | undefined>(undefined);
   const [focusPresentationId, setFocusPresentationId] = useState<string | null>(null);
@@ -145,7 +155,10 @@ export function Materials117(props: MaterialsProps117) {
   const [undoing, setUndoing] = useState(false);
 
   const normalizedQuery = normalizeName(query);
-  const rows = materialListRows117(items, presentationView, query);
+  const rows = materialListRows117(items, presentationView, query, {
+    today,
+    season,
+  });
   const pendingRows: MaterialListRow117<MaterialRecord>[] = [];
   const foundRows: MaterialListRow117<MaterialRecord>[] = [];
 

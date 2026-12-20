@@ -16,3 +16,5 @@ Preferencia reversible en el navegador, con Agrupadas como valor inicial. Por se
 ## Impact
 
 Web v1.17 en F-21, F-11 y F-02. Reusa #548. Integración contra el corte de #608 antes del merge. Sin nuevas escrituras del catálogo ni cambios de sincronización.
+
+[Issue #614](https://github.com/IgnacioBarEsp/maca-cotizador/issues/614).

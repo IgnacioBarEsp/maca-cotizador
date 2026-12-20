@@ -179,9 +179,10 @@ export function Preferences117(props: { onBack(): void; onGuide(): void; onLockN
             <span>Usar texto grande</span>
           </label>
 
-          <label className="field">
+          <label className="field prefs548-presentationField">
             <span>Cómo ver insumos y ramos</span>
             <select
+              className="prefs548-presentationView"
               data-testid="prefs-presentation-view"
               value={prefs.presentationView}
               onChange={(event) =>

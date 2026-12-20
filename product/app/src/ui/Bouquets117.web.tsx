@@ -52,6 +52,33 @@ const inputStyle = { minHeight: 48, width: '100%', boxSizing: 'border-box' } as 
 type Detail117 = { id: string; sizeId: string | null };
 type Notice117 = { id: string; text: string; expected: boolean };
 type Edit117 = { base: ModelRecord; sizeId: string | null };
+type PricedRecipeLine117 = { materialId?: unknown; presentationId?: unknown; recipeUnit?: unknown };
+
+function nonEmptyText117(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+function pricedLineUnit117(
+  pricedLine: PricedRecipeLine117 | undefined,
+  line: { materialId: string; presentationId?: string | null },
+): string | null {
+  const matches =
+    pricedLine !== undefined &&
+    (pricedLine.materialId === undefined || pricedLine.materialId === line.materialId) &&
+    (pricedLine.presentationId === undefined ||
+      (pricedLine.presentationId ?? null) === (line.presentationId ?? null));
+  return matches ? nonEmptyText117(pricedLine.recipeUnit) : null;
+}
+
+function recipeLineUnit117(
+  measure: string,
+  pricedUnit: string | null,
+  presentationUnit: string | null,
+  materialUnit: string | null | undefined,
+): string {
+  if (measure !== 'unidad') return 'paquete';
+  return pricedUnit ?? presentationUnit ?? materialUnit ?? 'paquete';
+}
 
 export function Bouquets117({ port, back, quote, pending, stock, initialId }: BouquetsProps117) {
   const { width } = useWindowDimensions();
@@ -318,11 +345,25 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
                     {recipe.map((line, index) => {
                       const material = port.items.find((item) => item.id === line.materialId);
                       const name = material?.name ?? 'Insumo no disponible';
-                      const qty = priced?.lines[index]?.qty ?? line.qty;
-                      const unit = line.measure === 'unidad' ? (material?.recipeUnit ?? 'paquete') : 'paquete';
+                      const pricedLine = priced?.lines[index];
+                      const pricedRecord = pricedLine as unknown as PricedRecipeLine117 | undefined;
+                      const pricedUnit = pricedLineUnit117(pricedRecord, line);
+                      const presentation =
+                        line.presentationId != null
+                          ? material?.presentations?.find((entry) => entry.id === line.presentationId)
+                          : undefined;
+                      const presentationUnit = nonEmptyText117(presentation?.recipeUnit);
+                      const presentationLabel = nonEmptyText117(presentation?.label);
+                      const qty = pricedLine?.qty ?? line.qty;
+                      const unit = recipeLineUnit117(
+                        line.measure,
+                        pricedUnit,
+                        presentationUnit,
+                        material?.recipeUnit,
+                      );
                       return (
                         <li key={`${line.materialId}-${index}`}>
-                          {name}: {qty} {unit}
+                          {name}: {qty} {unit}{presentationLabel ? ` · ${presentationLabel}` : ''}
                         </li>
                       );
                     })}

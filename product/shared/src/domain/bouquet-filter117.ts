@@ -20,8 +20,14 @@ export type CatalogOptions117 =
       presentationView?: 'grouped' | 'separate';
     };
 type Price = ReturnType<typeof pricedSize117>;
-type SizeInfo = { size: Size117; fams: Set<string>; price: Price };
-type Row = { bouquet: Bouquet117; sizes: SizeInfo[]; review: boolean; search: string };
+type SizeInfo = {
+  size: Size117;
+  fams: Set<string>;
+  price: Price;
+  search: string;
+  combinedSearch: string;
+};
+type Row = { bouquet: Bouquet117; sizes: SizeInfo[]; review: boolean };
 type SizeRow = {
   bouquet: Bouquet117;
   size: Size117;
@@ -56,6 +62,23 @@ function perSizeOption117(options?: CatalogOptions117): boolean {
 
 function searchTokensMatch117(haystack: string, sought: string): boolean {
   return sought.split(' ').every((token) => token !== '' && haystack.includes(token));
+}
+
+function matchesSizeSearch117(search: string, combinedSearch: string, sought: string): boolean {
+  return sought === '' || search.includes(sought) || searchTokensMatch117(combinedSearch, sought);
+}
+
+function groupedReview117(row: Row, eligible: SizeInfo[], sought: string): boolean {
+  return sought === '' ? row.review : eligible.some((info) => info.price === null);
+}
+
+function groupedMinimumCents117(eligible: SizeInfo[], review: boolean): number | null {
+  if (review) return null;
+  let minimum = Infinity;
+  for (const info of eligible) {
+    if (info.price !== null && info.price.priceCents < minimum) minimum = info.price.priceCents;
+  }
+  return Number.isFinite(minimum) ? minimum : null;
 }
 
 function sortedFamilies117(families: Map<string, Family>): { key: string; name: string; count: number }[] {
@@ -137,11 +160,7 @@ export function catalogPerSize117(
     const { bouquet, size } = row;
     if (activeFilter.kind === 'favorites' && bouquet.favorite !== true) continue;
     if (activeFilter.kind === 'review' && !row.review) continue;
-    if (
-      sought !== '' &&
-      !row.search.includes(sought) &&
-      !searchTokensMatch117(row.combinedSearch, sought)
-    ) {
+    if (!matchesSizeSearch117(row.search, row.combinedSearch, sought)) {
       continue;
     }
     if (activeFilter.kind === 'flower' && !row.fams.has(activeFilter.key)) continue;
@@ -176,11 +195,12 @@ export function catalog117(
 
   for (const bouquet of bouquets) {
     if (!bouquet.active || bouquet.sizes.length === 0) continue;
-    const parts: string[] = [bouquet.name, bouquet.group ?? ''];
     const sizeInfos: SizeInfo[] = [];
     const bouquetFams = new Set<string>();
 
     for (const size of bouquet.sizes) {
+      const label = sizeLabel117(size);
+      const parts: string[] = [bouquet.name, bouquet.group ?? '', label];
       const fams = new Set<string>();
       for (const line of size.recipe) {
         const material = supplies.get(line.materialId);
@@ -197,7 +217,13 @@ export function catalog117(
       }
       if (fams.size > 1) fams.add('*mix');
       for (const key of fams) bouquetFams.add(key);
-      sizeInfos.push({ size, fams, price: pricedSize117(bouquet, size.id, supplies, factors, season) });
+      sizeInfos.push({
+        size,
+        fams,
+        price: pricedSize117(bouquet, size.id, supplies, factors, season),
+        search: normalizeName(parts.join(' ')),
+        combinedSearch: normalizeName([bouquet.name, label].join(' ')),
+      });
     }
 
     for (const key of bouquetFams) {
@@ -207,7 +233,7 @@ export function catalog117(
     }
     const review = sizeInfos.some((info) => info.price === null);
     if (review) hasReview = true;
-    rows.push({ bouquet, sizes: sizeInfos, review, search: normalizeName(parts.join(' ')) });
+    rows.push({ bouquet, sizes: sizeInfos, review });
   }
 
   const sought = normalizeName(search);
@@ -220,27 +246,30 @@ export function catalog117(
   for (const row of rows) {
     const { bouquet } = row;
     if (activeFilter.kind === 'favorites' && bouquet.favorite !== true) continue;
-    if (activeFilter.kind === 'review' && !row.review) continue;
-    if (sought !== '' && !row.search.includes(sought)) continue;
 
     const flowerKey = activeFilter.kind === 'flower' ? activeFilter.key : null;
-    const selected = flowerKey === null ? row.sizes[0] : row.sizes.find((info) => info.fams.has(flowerKey));
+    const eligible = row.sizes.filter(
+      (info) =>
+        (flowerKey === null || info.fams.has(flowerKey)) &&
+        matchesSizeSearch117(info.search, info.combinedSearch, sought),
+    );
+    if (eligible.length === 0) continue;
+
+    const review = groupedReview117(row, eligible, sought);
+    if (activeFilter.kind === 'review' && !review) continue;
+
+    const preferred =
+      sought !== ''
+        ? eligible.find((info) =>
+            searchTokensMatch117(info.combinedSearch, sought),
+          )
+        : undefined;
+    const selected = preferred ?? eligible[0];
     if (!selected) continue;
 
-    let minimumCents: number | null = null;
-    if (!row.review) {
-      let minimum = Infinity;
-      for (const info of row.sizes) {
-        if ((flowerKey === null || info.fams.has(flowerKey)) && info.price !== null && info.price.priceCents < minimum) minimum = info.price.priceCents;
-      }
-      minimumCents = Number.isFinite(minimum) ? minimum : null;
-    }
-    cards.push({ id: bouquet.id, sizeId: selected.size.id, minimumCents, review: row.review });
+    const minimumCents = groupedMinimumCents117(eligible, review);
+    cards.push({ id: bouquet.id, sizeId: selected.size.id, minimumCents, review });
   }
 
   return { families: sortedFamilies117(families), cards, filter: activeFilter, hasReview };
 }
-
-export const catalogBySize117 = catalogPerSize117;
-export const catalogSizes117 = catalogPerSize117;
-export const catalogSeparate117 = catalogPerSize117;

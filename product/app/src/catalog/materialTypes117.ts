@@ -10,6 +10,8 @@ export type MaterialsProps117 = {
   back: () => void;
   purchase: () => void;
   today: string;
+  /** Current `ctx.data.season` of the quote engine; omitted falls back to false. */
+  season?: boolean;
   sheet: import('./sheetService117').SheetPort117 | null;
 };
 
