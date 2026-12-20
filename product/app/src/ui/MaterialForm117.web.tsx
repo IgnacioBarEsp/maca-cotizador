@@ -158,7 +158,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
   const optionsRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const mergeWasOpen = useRef(false);
-  const presentationBin = props.presentationBin ?? null;
+  const { presentationBin = null } = props;
   const holdPresentations =
     process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === "true";
   const canPresentationBin = !holdPresentations && Boolean(presentationBin?.can && original);
