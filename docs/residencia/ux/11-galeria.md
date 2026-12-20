@@ -386,4 +386,6 @@ Por delegación (Claude, 14 de diciembre):
 
 Confirmación de paridad de P-117 para [#603](https://github.com/IgnacioBarEsp/maca-cotizador/issues/603). Se conserva «Ajustes del taller» del HTML v1.17 elegido por Ignacio. «Ver existencias y faltantes» abre Compras desde la fila existente. Evidencia base y criterios de [E-603](../evidence/E-603-ajustes-abre-compras.md).
 
+**P-115 · Entrada desde Más (#605).** Se conserva el diseño elegido por Ignacio para Pagos por revisar. El HTML v1.17 conecta la fila de Más con esa bandeja. Se restaura ese destino, con retorno según el origen y acceso sujeto a permiso de pedidos. [Referencia P-115](../evidence/E-550-revisar-pagos-web.md).
+
 **P-106/P-107 · Pausa temporal (#621).** La fase previa conserva la ficha y la carga Excel de v1.17. Los controles para escrituras nuevas se deshabilitan y la edición legada sigue disponible.

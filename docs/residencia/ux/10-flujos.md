@@ -382,3 +382,5 @@ Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3
 | F-02 / F-11 | Receta | Quitar el renglón junto al dato y pulsar Deshacer si corresponde. | Recupera la referencia completa. |
 
 Un toque desde la búsqueda con una presentación, dos con varias. Cerrar no edita la receta. La elección A y la comparación están en [E-606](../evidence/E-606-eleccion-presentaciones-web.md).
+
+**F-23 · Entrada desde Más (#605).** Más → «Pagos por revisar» → bandeja P-115. Volver regresa a Más. Caso largo: la fila abre el pedido y deja disponible el regreso. Sin permiso de pedidos, explica el permiso al abrir. La revisión conserva confirmación y Deshacer de P-115. Previsto un toque desde Más y tres para revisar una fila; se verificará en la app.

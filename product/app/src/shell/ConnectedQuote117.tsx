@@ -98,7 +98,7 @@ function readLastPinActivity(): number | null {
 
 const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people' | 'bin';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review';
 
 function writeLastPinActivity(value: number): void {
   try {
@@ -434,7 +434,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number; moreFocus?: { target: 'review'; token: number } }) | null>(null);
   const [settingsState, setSettingsState] = useState<{
     counts: Record<ListaTaller117, number>;
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
@@ -453,6 +453,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
   const leaveRef = useRef<(() => void) | null>(null);
   const stockFocusToken = useRef(0);
+  const moreFocusToken = useRef(0);
   const settingsMetaRef = useRef<MetaLotes117>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [locked, setLocked] = useState<boolean>(() => {
@@ -521,6 +522,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   useEffect(() => {
     stockFocusToken.current = 0;
+    moreFocusToken.current = 0;
     setAgenda(null);
     setClients(null);
     setPreset(null);
@@ -529,7 +531,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setStartRecipe(undefined);
     setSavePart(null);
     setSavedNotice(null);
-  }, [api.session, session?.dataScope, api.phase]);
+  }, [api.session, session?.dataScope, api.phase, workshop]);
+
+  // Más › Pagos por revisar (#605): al volver desde la bandeja global, el foco regresa a su fila.
+  useEffect(() => {
+    if (tools?.page !== 'more' || !tools.moreFocus || typeof document === 'undefined') return;
+    const focusRow = (): boolean => {
+      if (typeof document.querySelector !== 'function') return false;
+      const row = document.querySelector<HTMLElement>('[data-testid="more-host"] [data-testid="more-review"]');
+      if (!row || typeof row.focus !== 'function') return false;
+      row.focus();
+      return true;
+    };
+    if (focusRow()) return;
+    const timer = setTimeout(() => { focusRow(); }, 0);
+    return () => clearTimeout(timer);
+  }, [tools?.page, tools?.moreFocus]);
 
   useEffect(() => {
     if (!savedNotice) return;
@@ -804,17 +821,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more', focusStock = 0): void => {
+  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more', focusStock = 0, focusMore: 'review' | null = null): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
+    if (focusMore) moreFocusToken.current += 1;
     setTools({
       session,
       workshop,
       page,
       from,
       ...(focusStock > 0 ? { stockFocusToken: focusStock } : {}),
+      ...(focusMore ? { moreFocus: { target: focusMore, token: moreFocusToken.current } } : {}),
     });
     setListOnOpen(false);
   };
@@ -1035,7 +1054,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const presetClient = preset !== null && preset.session === session && preset.workshop === workshop && isCurrent() && directoryClients.some(c => c.id === preset.id) ? preset.id : undefined;
 
-  const ordersProps: OrdersProps117 | null = agendaOn && agenda && photos ? {
+  const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
+
+  const orderBaseProps: OrdersProps117 = {
     port,
     ctx,
     photos,
@@ -1043,16 +1064,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     mutate: work => mutateOrders('pedidos', work),
     canWrite: canWritePermission,
     home,
-    ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
     snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed]),
     recorder,
     receivers,
     dismissConflict: (opId) => api.dismissConflict(opId, session.dataScope),
+  };
+
+  const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
+    ...orderBaseProps,
+    ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
   } : null;
 
-  const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
   // Si la pausa se activa con la ruta de Papelera ya abierta, se muestra Más sin perder el lector ni el tracker.
   const toolsPage: ToolsPage117 | undefined = tools && hold555 && tools.page === 'bin' ? 'more' : tools?.page;
+  const reviewOrdersProps: OrdersProps117 | null = toolsOn && tools?.page === 'review' ? {
+    ...orderBaseProps,
+    reviewInbox: true,
+    onReviewBack: () => openTools('more', 'more', 0, 'review'),
+  } : null;
 
   return (
     <View style={{ flex: 1 }}>
@@ -1081,7 +1110,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           reducedMotion={reducedMotion}
           textScale={textScale}
         >
-          {toolsPage === 'more' ? (
+          {toolsPage === 'review' ? (
+            reviewOrdersProps !== null ? <Orders117 key={`${screenScopeKey}|review`} {...reviewOrdersProps} /> : null
+          ) : toolsPage === 'more' ? (
+            <View testID="more-host" style={{ flex: 1 }}>
             <More117
               night={night}
               textScale={textScale}
@@ -1105,12 +1137,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
                 else if (target === 'bin') { if (!hold555) openTools('bin'); }
+                else if (target === 'review') openTools('review');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
                 } else setNotice(UNAVAILABLE117);
               }}
             />
+            </View>
           ) : toolsPage === 'workshopSettings' ? (
             <WorkshopSettings117
               admin={account?.role === 'admin'}
