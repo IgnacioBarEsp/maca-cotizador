@@ -1,0 +1,3 @@
+# Ajustes del taller y Personas del taller
+
+[#557](https://github.com/IgnacioBarEsp/maca-cotizador/issues/557) · [Base](brownfield-baseline.md), [decisión](design.md) y [tareas](tasks.md). Conecta Más › Ajustes del taller y Más › Personas del taller con el orden y los textos de v1.17. Ajustes: apariencia del dispositivo, entrada sin cuenta en este navegador, modo de descuento de existencias y accesos a Reglas y Preferencias. Personas, solo para administradoras: por aprobar, con acceso y sin acceso, con permisos, quitar y devolver acceso. La gestión por lote se activa con la Papelera de #555. Seguimiento de pedidos va en #560. La primera publicación conserva Quitar acceso en pausa hasta tener una versión compatible para revertir.

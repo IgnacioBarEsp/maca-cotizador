@@ -1,5 +1,6 @@
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import type { ErrorBody, LinkResponse } from '../../../shared/src/protocol/types';
+import { esSinAcceso117, SIN_ACCESO_TEXTO117 } from '../order/people117';
 
 /**
  * Firebase is used only here, through its REST API, to prove the password once. The ID token goes
@@ -91,13 +92,24 @@ export const ACCOUNT_LEFT_FIREBASE = 'Borré tu cuenta de MACA. Tu correo y cont
 export const REQUEST_SENT = 'Listo: tu solicitud llegó a las administradoras. Cuando te aprueben, entra con «Iniciar sesión».';
 export const REQUEST_WAITS = 'Tu cuenta todavía espera a que una administradora la apruebe.';
 
+/** La cuenta quedó en «Sin acceso»: la app muestra la pantalla explicativa, no un error de red. */
+export class SinAccesoError extends Error {
+  constructor() {
+    super(SIN_ACCESO_TEXTO117);
+    this.name = 'SinAccesoError';
+  }
+}
+
 /** Asks to join the shop with a new account; `activa` when it was already allowed. */
 export async function requestAccess(baseUrl: string, idToken: string, name: string): Promise<'pendiente' | 'activa'> {
   const response = await reach(`${baseUrl}/api/v1/accounts/request`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken, name }),
   });
   const body = (await response.json().catch(() => ({}))) as { status?: string } & Partial<ErrorBody>;
-  if (!response.ok) throw new Error(body.error === 'rate_limited' || body.error === 'bad_request' ? (body.message ?? NOT_SENT) : NOT_SENT);
+  if (!response.ok) {
+    if (esSinAcceso117(body)) throw new SinAccesoError();
+    throw new Error(body.error === 'rate_limited' || body.error === 'bad_request' ? (body.message ?? NOT_SENT) : NOT_SENT);
+  }
   return body.status === 'activa' ? 'activa' : 'pendiente';
 }
 
@@ -166,6 +178,7 @@ export async function linkDevice(
   });
   const body = (await response.json().catch(() => ({}))) as LinkResponse & Partial<ErrorBody>;
   if (!response.ok && body.error === 'device_revoked') throw new DeviceRevokedError();
+  if (!response.ok && esSinAcceso117(body)) throw new SinAccesoError();
   if (!response.ok && body.error === 'not_allowed' && body.account === 'pending') throw new Error(REQUEST_WAITS);
   if (!response.ok) {
     throw new Error(body.error === 'not_allowed'

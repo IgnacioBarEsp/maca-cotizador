@@ -143,6 +143,108 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.ok(!/\$\{\{ inputs\./.test(block()), 'el script no interpola la casilla');
   });
 
+  const compatBlock = () => {
+    const startAnchor = '          if [[ "${HOLD_ACCOUNT_REMOVAL117:-false}" != "true" ]]; then';
+    const endAnchor = '          if ! wrangler d1 migrations list DB --remote >"$temporary/migrations" 2>&1; then';
+    const start = text.indexOf(startAnchor);
+    const end = text.indexOf(endAnchor, start + startAnchor.length);
+    assert.notEqual(start, -1, 'falta el ancla inicial del bloque de compatibilidad');
+    assert.notEqual(end, -1, 'falta el ancla final del bloque de compatibilidad');
+    return text.slice(start, end).trimEnd();
+  };
+
+  it('preparar reversión es booleana, apagada por omisión, y llega como HOLD_ACCOUNT_REMOVAL117', () => {
+    assert.match(text, /^ {6}preparar_reversion_personas:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(text, /^ {10}HOLD_ACCOUNT_REMOVAL117: \$\{\{ inputs\.preparar_reversion_personas \}\}$/m);
+    assert.ok(!/\$\{\{ inputs\./.test(compatBlock()), 'el bloque de compatibilidad no interpola la casilla');
+  });
+
+  /** Runs the compatibility block with a synthetic curl; no network is used. */
+  const runCompat = ({ hold = 'false', status = '401', headers = '', apiUrl = 'https://api.example.test' } = {}) => {
+    const dir = mkdtempSync(join(work, 'compat-'));
+    const script = [
+      'set -eo pipefail',
+      `temporary=${JSON.stringify(dir)}`,
+      'curl() {',
+      '  local headers="" status=""',
+      '  while (($#)); do',
+      '    case "$1" in',
+      '      -D) headers=$2; shift 2 ;;',
+      '      --write-out) status=$2; shift 2 ;;',
+      '      *) shift ;;',
+      '    esac',
+      '  done',
+      '  printf "%s" "$FAKE_HEADERS" > "$headers"',
+      '  printf "%s" "$FAKE_STATUS"',
+      '}',
+      'previous="11111111-1111-4111-8111-111111111111"',
+      compatBlock(),
+      'echo COMPAT_OK',
+    ].join('\n');
+    return spawnSync('bash', ['-c', script], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HOLD_ACCOUNT_REMOVAL117: hold,
+        EXPO_PUBLIC_API_URL: apiUrl,
+        GITHUB_RUN_ID: '123',
+        FAKE_HEADERS: headers,
+        FAKE_STATUS: status,
+      },
+    });
+  };
+
+  it('hold=true omite solo la compatibilidad', () => {
+    const result = runCompat({ hold: 'true', apiUrl: 'no-es-un-origen', status: '000', headers: '' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /COMPAT_OK/);
+  });
+
+  it('acepta 401 con los marcadores de compatibilidad', () => {
+    const result = runCompat({
+      status: '401',
+      headers: 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /COMPAT_OK/);
+  });
+
+  it('rechaza 401 sin el marcador', () => {
+    const result = runCompat({ status: '401', headers: 'content-type: application/json\r\n' });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+  });
+
+  it('rechaza 200 aunque tenga el marcador', () => {
+    const result = runCompat({ status: '200', headers: 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n' });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+  });
+
+  it('rechaza 401 con un marcador distinto de 1', () => {
+    const result = runCompat({ status: '401', headers: 'x-maca-personas-revision: 10\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n' });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+  });
+
+  it('rechaza 401 con una versión de personas distinta de la anterior', () => {
+    const result = runCompat({
+      status: '401',
+      headers: 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 22222222-2222-4222-8222-222222222222\r\n',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+  });
+
+  it('rechaza 401 con más de una cabecera de versión de personas', () => {
+    const result = runCompat({
+      status: '401',
+      headers: 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+  });
+
   /** Runs the M1 block with a fake `node` whose answers come from the environment. */
   const runBlock = ({ pending, bookmark, backup, skip }) => {
     const summary = join(mkdtempSync(join(work, 'resumen-')), 'resumen.md');

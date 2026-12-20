@@ -70,7 +70,7 @@ html.night dialog.q117 .cardFoot{background:var(--sheet)!important;border-color:
 html.night .answer117.people117 .clientRow{background:var(--field)!important;border-color:var(--edge)!important;color:var(--ink)!important}
 html.night .answer117.people117 .initials{background:var(--layer)!important;color:var(--accent)!important}
 html.night .answer117.people117 .clientDialog .clientForm{background:transparent!important}
-html.night .answer117 .notice{background:var(--tint)!important;border-color:var(--rule)!important;color:var(--ink)!important}
+html.night .answer117 .notice, html.night .buy117.people557 .notice, html.night .buy117.people557 .warn, html.night .buy117.people557 [role='alert'], html.night .buy117.settings557 .notice, html.night .buy117.settings557 .warn, html.night .buy117.settings557 [role='alert']{background:var(--tint)!important;border-color:var(--rule)!important;color:var(--ink)!important}
 html.night dialog.rcpt117 .rcptPaper117{background:#fffbf2!important;color:#183551!important;border-color:#e9b44c!important}
 html.night dialog.rcpt117 .rcptClose117{background:var(--field)!important;color:var(--ink)!important;border-color:var(--edge)!important}
 html.night dialog.pay117 .payErr{background:var(--tint)!important;border-color:var(--rule)!important;color:var(--ink)!important}
@@ -84,6 +84,8 @@ html.night .buy117 .chip.on{background:var(--accent)!important;border-color:var(
 html.night .sales117 .rankBar{background:var(--rule)!important}
 html.night .sales117 .rankBar i{background:var(--accent)!important}
 html.night .answer117 dialog,
+html.night .buy117.people557 dialog,
+html.night .buy117.settings557 dialog,
 html.night .answer117.book117.orders117 .agDialog,
 html.night dialog.q117,
 html.night dialog.pay117,

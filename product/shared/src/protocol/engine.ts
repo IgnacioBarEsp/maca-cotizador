@@ -93,6 +93,8 @@ export interface SyncReport {
    * aside (D-054).
    */
   revoked?: 'device' | 'account';
+  /** With `revoked: 'account'`: 'deleted' when the account was deleted, not removed by an administrator (#557). */
+  revokedReason?: 'deleted';
 }
 
 export type PaymentReconcileWrite =
@@ -195,6 +197,7 @@ export class SyncEngine {
   private serialWork: Promise<unknown> = Promise.resolve();
   private closed: 'retired' | 'revoking' | 'revoked' | null = null;
   private revokedScope: 'device' | 'account' = 'device';
+  private revokedReason: 'deleted' | undefined;
 
   constructor(
     private readonly store: RecordStore,
@@ -727,6 +730,7 @@ export class SyncEngine {
     if (this.closed === 'retired' || this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
     if (this.closed === 'revoked') {
       report.revoked = this.revokedScope;
+      if (this.revokedReason) report.revokedReason = this.revokedReason;
       return this.finish(report, 'revoked');
     }
     if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
@@ -1021,7 +1025,11 @@ export class SyncEngine {
         await this.store.setMeta({ [META.syncState]: 'needs_password' });
         return this.finish(report, 'needs_password');
       case 'device_revoked':
-        return this.wipeRevokedStore(report, body.revoked === 'account' ? 'account' : 'device');
+        return this.wipeRevokedStore(
+          report,
+          body.revoked === 'account' ? 'account' : 'device',
+          body.revoked === 'account' && body.reason === 'deleted' ? 'deleted' : undefined,
+        );
       case 'epoch_changed':
         if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
         await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
@@ -1033,9 +1041,14 @@ export class SyncEngine {
     }
   }
 
-  private async wipeRevokedStore(report: SyncReport, scope: 'device' | 'account' = this.revokedScope): Promise<SyncReport> {
+  private async wipeRevokedStore(
+    report: SyncReport,
+    scope: 'device' | 'account' = this.revokedScope,
+    reason: 'deleted' | undefined = this.revokedReason,
+  ): Promise<SyncReport> {
     // A wipe that failed halfway is retried with the same scope, never widened nor narrowed.
     this.revokedScope = scope;
+    this.revokedReason = reason;
     this.closed = 'revoking';
     if (scope === 'account') {
       // Only this account left: its data go, other accounts' work kept aside on this phone stays (D-054). The mark
@@ -1048,6 +1061,7 @@ export class SyncEngine {
     }
     this.closed = 'revoked';
     report.revoked = scope;
+    if (reason) report.revokedReason = reason;
     return this.finish(report, 'revoked');
   }
 
