@@ -42,6 +42,9 @@
   },
   "devDependencies": {
     "@types/react": "19.2.18",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "fake-indexeddb": "6.2.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12",
@@ -54,6 +57,7 @@
     "export:web": "node scripts/check-web-export-env.mjs && npm run export:web:local",
     "export:web:local": "expo export --platform web --clear && node scripts/check-no-vitrina.mjs && node scripts/build-service-worker.mjs",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run && node --test scripts/check-web-export-env.test.mjs scripts/audit-orders-dom.test.mjs scripts/precache-fonts.test.mjs scripts/offline-policy.test.mjs scripts/fixture-patches.test.mjs scripts/app-variant.test.mjs scripts/workshop-install.test.mjs scripts/qa-icon-contrast.test.mjs scripts/check-no-vitrina.test.mjs scripts/metro-cache-version.test.mjs scripts/entry-art-117.test.mjs"
   },
   "private": true,

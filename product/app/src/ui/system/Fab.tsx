@@ -35,7 +35,9 @@ export function fabShadow(scheme: Scheme, pressed = false): object {
 
 export function Fab({ icon, label, onPress, compact, style }: FabProps) {
   const { c, t, scheme, reduced } = useSystem();
-  const small = compact ?? fabCompacts(useTextScale());
+  // El hook va siempre, antes de mirar `compact`: llamarlo solo a veces rompe el orden de los hooks.
+  const textScale = useTextScale();
+  const small = compact ?? fabCompacts(textScale);
   const [pressed, setPressed] = useState(false);
   return (
     <View style={[styles.wrap, fabShadow(scheme, pressed), shadowTransition(reduced, Platform.OS === 'web'), style]}>
