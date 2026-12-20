@@ -244,7 +244,18 @@ describe('Revisión #384: autor, envío antes de borrar, copia que no viaja', ()
     const refused = await sendCarried(entry, 'e1', async ({ ops }) => {
       calls += 1;
       // It answers only the first change each time, and nothing once a single change is left.
-      return ops.length > 1 ? [{ opId: ops[0]!.opId, status: 'applied' as const, record: null }] : [];
+      const first = ops[0]!;
+      const orderWithPayment = first.entity === 'order' && first.initialPayment;
+      return ops.length > 1 ? [{
+        opId: first.opId,
+        status: 'applied' as const,
+        record: orderWithPayment
+          ? { entity: first.entity, id: first.entityId, revision: 1, lastOpId: first.opId, updatedBy: first.deviceId, seq: 1, deleted: false, fields: first.fields }
+          : null,
+        ...(orderWithPayment ? { related: [{
+          entity: 'payment' as const, id: first.initialPayment!.id, revision: 1, lastOpId: first.opId, updatedBy: first.deviceId, seq: 2, deleted: false, fields: first.initialPayment!.fields,
+        }] } : {}),
+      }] : [];
     });
     expect(refused.map((result) => `${result.opId}:${result.reason}`)).toEqual(['op-clienta-2:sin_respuesta']);
     expect(calls).toBe(4);

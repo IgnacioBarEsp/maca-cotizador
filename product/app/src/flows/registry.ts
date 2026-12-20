@@ -54,6 +54,7 @@ export const FLOWS: FlowRegistry = {
     WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
     People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
     SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
+    Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
   },
   flows: [
     {
@@ -476,10 +477,29 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'La lista abierta y el último lote de cada lista en este teléfono; el detalle de la persona abierta',
       exit: '«← Volver» regresa a Más; «Cancelar» cierra la confirmación sin mover la lista ni quitar el acceso',
       endState: 'La apariencia, la entrada sin cuenta, las listas y las personas con su acceso al día',
+    },
+    {
+      id: 'F-27', name: 'Papelera', tab: 'ajustes',
+      trigger: 'En la ficha de un cliente, ramo o insumo: «Mover a la papelera»; Más › «Papelera» (P-121)',
+      steps: [
+        { screen: 'Bin555', action: 'Más › «Papelera»: filtrar por tipo o buscar por nombre o folio', result: 'Los clientes, ramos e insumos en la papelera y los pedidos cancelados del taller', place: 'pantalla' },
+        { screen: 'Bin555', action: '«Recuperar» (solo administradora)', result: 'El registro vuelve a su lista con todos sus campos, o el aviso de duplicado activo sin escribir', place: 'dato' },
+        { screen: 'Bin555', action: '«Reactivar» un pedido cancelado y confirmar', result: 'El pedido vuelve a su estado anterior y a Agenda con su fecha; la confirmación nombra el reembolso o crédito', place: 'hoja' },
+      ],
+      taps: { usual: 3, long: 5, source: 'codigo' },
+      remember: 'Mover a la papelera (hoja con «Conservar …» y el enlace rojo) no borra: el registro sale de las listas activas, el aviso «En Más → Papelera.» ofrece «Deshacer» y pedidos, pagos y cotizaciones lo siguen mostrando',
+      exit: '«Conservar …» cierra la hoja sin escribir; «Deshacer» devuelve el registro movido; «Conservar cancelado» cierra la confirmación',
+      endState: 'El registro en la papelera o de vuelta en su lista; el pedido reactivado en Agenda',
     }
   ],
   guarded: [
     { label: 'Salir sin guardar', file: 'src/ui/LeaveSheet117.tsx', kind: 'borra', guard: 'confirmar', issue: 597, how: 'Solo aparece cuando el borrador no se pudo guardar al salir; «Seguir editando» es la acción principal y conserva todo lo escrito' },
+    { label: 'Mover a la papelera', file: 'src/ui/MoveToBin555.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'La hoja abre con el foco en «Conservar …»; mover no borra y el aviso «En Más → Papelera.» ofrece «Deshacer»' },
+    { label: 'Mover a la papelera', file: 'src/ui/ClientProfile117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Mover a la papelera', file: 'src/ui/Bouquets117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Mover a la papelera', file: 'src/ui/MaterialForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que nombra los ramos que quedan por revisar; después el aviso ofrece «Deshacer»' },
+    { label: 'Reactivar', file: 'src/ui/Bin555.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 555, how: 'Abre la confirmación que dice a qué estado vuelve y nombra el reembolso o crédito; «Conservar cancelado» no escribe' },
+    { label: 'Reactivar pedido …', file: 'src/ui/Bin555.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 555, how: 'Es el nombre accesible de «Reactivar» con el folio; abre la misma confirmación' },
     { label: 'Quitar …', file: 'src/ui/Additions117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 545, how: 'El anfitrión restaura el detalle quitado en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar fecha', file: 'src/ui/Annual117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'El anfitrión restaura la fecha quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/Dates117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'Deshacer restaura la fecha fuerte o la promoción si el calendario no cambió' },
