@@ -14,6 +14,6 @@
   - Hecho (P-116, F-24): `product/app/src/ui/TrackSettings117.web.tsx` desde Más › «Ajustes del taller», solo con esta sección hasta #557; `product/app/src/ui/TrackOrder117.web.tsx` en el detalle del pedido; lecturas y escrituras en `product/app/src/order/track117.ts`; pedidos nuevos encendidos en `book117.ts` y `repository.ts`. Pruebas en `product/app/src/order/track117.test.ts` y `product/app/src/ui/Track117.test.ts`. Diferencias con v1.17 en `docs/residencia/descartadas.md`.
 - [x] 2.5 Agregar la página pública «¿Cómo va tu ramo?»: código desde `#acceso=`, campo de folio, «Buscando tu pedido…», etapas de v1.17 según la modalidad, fecha y turno sin hora, foto, el 404 único y el error de red de v1.17.
   - Hecho (P-116): `product/app/src/ui/PublicTrack117.web.tsx` en `/seguimiento` (`App.tsx`, `noindex` y `no-store` en `public/_headers`); pruebas en `product/app/src/ui/Track117.test.ts`. Abre de verdad cuando P3 y P5 monten la ruta; su composición se contrasta en 3.2.
-- [ ] 3.1 Probar una versión anterior de la app contra pedidos con `track117` y la sesión revocada al encender.
-- [ ] 3.2 Verificar en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 con datos ficticios.
-- [ ] 4.1 Revisar código y diseño de forma independiente, con modelo de amenazas de la ruta pública, y documentar la reversión.
+- [x] 3.1 Verificar la pausa para el lector anterior, el aviso ante revisión anterior y la sesión revocada al encender. La activación del contrato se entrega en #628.
+- [x] 3.2 Verificar en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 con datos ficticios. Evidencia E-560.
+- [x] 4.1 Revisar código y diseño de forma independiente, con modelo de amenazas de la ruta pública, y documentar la reversión al lector compatible. Evidencia E-560 y D-016.

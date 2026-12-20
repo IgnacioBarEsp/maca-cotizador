@@ -5,7 +5,10 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import {
+  orderExtensions117Enabled,
   orderTrack117,
+  saveOrderTrack117,
+  saveTrackNew117,
   trackCanShare117,
   trackChoice117,
   trackPending117,
@@ -60,5 +63,43 @@ describe('seguimiento local y enlaces (#560)', () => {
     expect(trackShareLink117('https://taller.example/', ready)).toBe('https://taller.example/seguimiento#acceso=0123456789');
     expect(trackCanShare117({ on: false, code: '0123456789' })).toBe(false);
     expect(trackShareLink117('https://taller.example', { on: false, code: '0123456789' })).toBeNull();
+  });
+
+  it('sin EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED true no encola escrituras track', async () => {
+    const previous = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+    delete process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+    try {
+      expect(orderExtensions117Enabled()).toBe(false);
+      await expect(saveOrderTrack117(
+        {} as unknown as Parameters<typeof saveOrderTrack117>[0],
+        () => true,
+        {} as unknown as Parameters<typeof saveOrderTrack117>[2],
+        { on: true },
+      )).rejects.toThrow();
+      await expect(saveTrackNew117(
+        {} as unknown as Parameters<typeof saveTrackNew117>[0],
+        () => true,
+        { on: false, recipientDays: 30, revision: 1 },
+        true,
+      )).rejects.toThrow();
+    } finally {
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+      else process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = previous;
+    }
+  });
+
+  it('solo EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED exactamente true activa las escrituras de seguimiento', () => {
+    const previous = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+    try {
+      for (const value of ['false', '1', 'TRUE', '']) {
+        process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = value;
+        expect(orderExtensions117Enabled()).toBe(false);
+      }
+      process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = 'true';
+      expect(orderExtensions117Enabled()).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+      else process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = previous;
+    }
   });
 });

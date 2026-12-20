@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**550 de 1154 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**569 de 1174 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -884,6 +884,26 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reactivate a cancelled order while it keeps its delivery data | Delivery data already retired | Vitest `product/app/src/ui/Bin555.test.ts` “un pedido con datos retirados no ofrece reactivar” |
 | Reactivate a cancelled order while it keeps its delivery data | The cancellation recorded a refund or credit | Vitest `product/server/test/bin555.test.ts` “con crédito vuelve a confirmado y conserva su pago”<br>Vitest `product/app/src/ui/Bin555.test.ts` “reactivar con reembolso dice que se cobrará el anticipo otra vez antes de escribir y confirma Agenda solo con el acuse canónico” |
 | Retirar y recuperar una presentación | Recuperar una presentación retirada | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “La presentación restaurada recuperó su identificador” |
+| Turn on order tracking from workshop settings | Turn on for new orders | Vitest `product/server/test/tracking-sync.test.ts` “un pedido nuevo con el ajuste canónico encendido sale con código y su instante” |
+| Turn on order tracking from workshop settings | Turn on an earlier order by folio | Manual `docs/residencia/evidence/E-560-seguimiento-web-v117.md` “Ajustes y detalle se verificaron con un montaje de las pantallas integradas.” |
+| Turn on order tracking from workshop settings | Copy the link | Manual `docs/residencia/evidence/E-560-seguimiento-web-v117.md` “Copiar confirma el resultado y ofrece un campo seleccionable cuando el navegador lo impide.” |
+| Turn on order tracking from workshop settings | Unknown folio | sin cobertura |
+| Turn on order tracking from workshop settings | Account without permission | Vitest `product/server/test/tracking-sync.test.ts` “revalida dispositivo, cuenta y permiso en D1 dentro de tracking” |
+| Generate the tracking code on the server | First activation | Vitest `product/server/test/tracking.test.ts` “adds a new code and its instant when tracking turns on” |
+| Generate the tracking code on the server | Turn off and on again | Vitest `product/server/test/tracking-sync.test.ts` “encender guarda un código; apagar lo conserva; volver a encender lo cambia” |
+| Generate the tracking code on the server | A device sets the code | Vitest `product/server/test/tracking-sync.test.ts` “un dispositivo no escribe el código ni su instante” |
+| Open public tracking only with folio and code | Open a shared link | Vitest `product/server/test/tracking.test.ts` “opens with folio and code, field by field” |
+| Open public tracking only with folio and code | Folio alone or wrong code | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
+| Open public tracking only with folio and code | Network failure | Manual `docs/residencia/evidence/E-560-seguimiento-web-v117.md` “Si una lectura falla, conserva la etapa y dice «Sin conexión».” |
+| Open public tracking only with folio and code | Too many attempts | Vitest `product/server/test/tracking.test.ts` “answers 429 when the address limiter says no or fails” |
+| Show only minimal public data | Read the tracking | Vitest `product/server/test/tracking.test.ts` “opens with folio and code, field by field” |
+| Show only minimal public data | Stage by modality | Vitest `product/server/test/tracking.test.ts` “reads the pickup labels” |
+| Show only minimal public data | Order without deposit | Vitest `product/shared/test/tracking117.test.ts` “Aceptada · Falta apartar” |
+| Show only minimal public data | Keep private data out | Vitest `product/server/test/tracking.test.ts` “never sends money, time, people, notes, codes or photo keys” |
+| Show only minimal public data | Choose a reference photo | Vitest `product/server/test/tracking.test.ts` “refuses a reference photo of this order or of any other record” |
+| Expire public tracking | After the retention period | Vitest `product/server/test/tracking.test.ts` “expires with the workshop retention days, counting from the later receipt” |
+| Expire public tracking | Delivery data removed | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
+| Expire public tracking | Turned off | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

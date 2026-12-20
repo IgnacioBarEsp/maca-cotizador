@@ -11,6 +11,7 @@ import { Receipt117 } from './Receipt117.web';
 import { PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { TrackOrder117 } from './TrackOrder117.web';
+import { orderExtensions117Enabled } from '../order/track117';
 import type { useOrders117 } from './useOrders117';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
@@ -68,7 +69,7 @@ export function OrderDetail117({ props, h, item, onReview, backLabel }: { props:
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
-  const holdTracking117 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
+  const trackEditing117 = orderExtensions117Enabled();
   const collect = !cancel && step >= 2 && balance > 0;
   const disabled = blocked || h.busy || Boolean(item.reloading) || directUndo.pending;
   const address = str(fields['address']);
@@ -195,7 +196,7 @@ export function OrderDetail117({ props, h, item, onReview, backLabel }: { props:
         {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
         {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
       </div>
-      {!order.practice && !holdTracking117 ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
+      {!order.practice && trackEditing117 ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
       <div className="split">
         <div className="stack">
           <div className="panel stack">

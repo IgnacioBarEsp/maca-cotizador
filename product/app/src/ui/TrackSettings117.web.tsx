@@ -7,6 +7,7 @@ import type { OrderRecord } from '../order/repository';
 import {
   NO_CATALOGO_PERMISSION117,
   findTrackOrder117,
+  orderExtensions117Enabled,
   orderTrack117,
   trackCanShare117,
   trackChoice117,
@@ -73,6 +74,7 @@ function themeNow(): 'day' | 'night' {
 }
 
 export function TrackSettings117(props: TrackSettingsProps117) {
+  const enabled117 = orderExtensions117Enabled();
   const [setting, setSetting] = useState<TrackSetting117 | null>(null);
   const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState(props.initialSearch ?? '');
@@ -85,6 +87,7 @@ export function TrackSettings117(props: TrackSettingsProps117) {
 
   useEffect(() => {
     alive.current = true;
+    if (!enabled117) return () => { alive.current = false; };
     void (async () => {
       try {
         const loaded = await props.load();
@@ -96,7 +99,9 @@ export function TrackSettings117(props: TrackSettingsProps117) {
     return () => {
       alive.current = false;
     };
-  }, []);
+  }, [enabled117]);
+
+  if (!enabled117) return null;
 
   const run = async (work: () => Promise<void>): Promise<void> => {
     if (busyRef.current) return;

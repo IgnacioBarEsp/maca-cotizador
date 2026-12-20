@@ -84,7 +84,7 @@ import {
   type MetaLotes117,
   type RegistroLista117,
 } from '../order/settings117';
-import { loadTrackSetting117, saveOrderTrack117, saveTrackNew117 } from '../order/track117';
+import { loadTrackSetting117, orderExtensions117Enabled, saveOrderTrack117, saveTrackNew117 } from '../order/track117';
 import { openTrackerWindow117, type TrackSettingsSection117Props } from '../ui/TrackSettings117.web';
 import { Rules117 } from '../ui/Rules117';
 import { Bin555 } from '../ui/Bin555';
@@ -1363,7 +1363,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     onReviewBack: () => openTools('more', 'more', 0, 'review'),
   } : null;
 
-  const trackSettings117: TrackSettingsSection117Props | undefined = hold555 ? undefined : {
+  const trackSettings117: TrackSettingsSection117Props | undefined = orderExtensions117Enabled() ? {
     canEditSetting: canEdit && canWritePermission('catalogo'),
     canEditOrders: canWritePermission('pedidos'),
     orders: api.orderData?.orders ?? [],
@@ -1385,7 +1385,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
     openOrder: id => openAgenda(id, true),
     openTracker: openTrackerWindow117,
-  };
+  } : undefined;
 
   return (
     <View style={{ flex: 1 }}>

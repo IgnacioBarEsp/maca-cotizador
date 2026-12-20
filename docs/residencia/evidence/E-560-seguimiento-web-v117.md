@@ -45,4 +45,10 @@ La segunda revisión confirmó el regreso a «Ver como cliente» desde Escape y 
 
 [Edge · foco de regreso](../ux/propuestas/seguimiento-560/edge-foco-regreso-Escape.png) · [WebKit · foco de regreso](../ux/propuestas/seguimiento-560/webkit-foco-regreso-Listo.png) · [Folio Edge de Día](../ux/propuestas/seguimiento-560/edge-folio-foco-day.png) · [Folio WebKit en Noche](../ux/propuestas/seguimiento-560/webkit-folio-foco-night.png).
 
-Pruebas actuales App y flujos 44/44, tipos de la app en verde. Worker y compartido tienen una nueva validación pendiente sobre la integración con `main`.
+El candidato sobre protocolo 5 pasó el tipado del Worker y 101 pruebas focales de seguimiento, Papelera y unión de presentaciones. Con la activación ausente, siguen entrando pedidos y anticipos y se rechazan las escrituras nuevas de seguimiento sin modificar datos ni registrar la operación.
+
+Al habilitarse el contrato en el laboratorio, el ajuste de D1 gobierna también un alta guardada en un teléfono con el ajuste anterior. La misma transacción compara la revisión del ajuste y conserva el anticipo. Una edición de ajuste con revisión vieja falla, y el lote de seguimiento vuelve a comprobar el permiso de la sesión. Un encendido local espera el código nuevo antes de habilitar Copiar enlace. La revalidación independiente cerró con cero Blockers y Majors.
+
+El taller puede integrar el lector en protocolo 5 con las escrituras de seguimiento pausadas. La activación y la reversión al lector compatible se entregan en [#628](https://github.com/IgnacioBarEsp/maca-cotizador/issues/628). Antes de ese corte, la versión anterior mantiene el formato que conoce. Se reprodujo en laboratorio el rechazo de las escrituras nuevas con la bandera apagada y se comprobó que los pedidos, cobros y vínculos no cambian. iPhone físico diferido por Ignacio.
+
+La app pasó 371 pruebas focales y tipado. Las pruebas de dominio y diccionario pasaron 52. En D1, retención y ensayo de restauración pasaron 22. El límite del folio mantiene disponible la consulta con su código vigente aunque otra persona haya fallado; el límite por dirección corta la consulta antes de comprobarla.

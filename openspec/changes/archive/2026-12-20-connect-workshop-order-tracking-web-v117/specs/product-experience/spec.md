@@ -70,7 +70,7 @@ The public tracking page SHALL open an order only with its folio and its current
 #### Scenario: Too many attempts
 
 - **WHEN** an address passes the per-minute limit or a folio passes the hourly limit of failed attempts
-- **THEN** the server answers that there are too many attempts and does not check the code
+- **THEN** the address limit stops the lookup. The folio limit rejects further wrong codes, and a matching current code still opens that order
 
 ### Requirement: Show only minimal public data
 

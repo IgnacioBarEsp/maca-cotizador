@@ -30,6 +30,15 @@ export const TRACK_CHANGED117 = 'El pedido cambió. Revisa el último estado y v
 const SETTING_MISSING = 'No se pudieron cargar los ajustes del taller.';
 const SETTING_CHANGED = 'Los ajustes cambiaron en otro teléfono. Vuelve a intentarlo.';
 const SESSION_CHANGED = 'La sesión cambió. Vuelve a abrir Ajustes del taller.';
+const ORDER_EXTENSIONS_DISABLED117 = 'El seguimiento de pedidos no está disponible.';
+
+/**
+ * #560/#628: only the exact literal "true" enables tracking edition and its writes in the app.
+ * Absent, false or any other value keeps the tracking UI hidden and avoids writing track fields.
+ */
+export function orderExtensions117Enabled(): boolean {
+  return process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED === 'true';
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Ajustes del taller: «Activar en pedidos nuevos»
@@ -61,6 +70,7 @@ export async function loadTrackSetting117(deps: Pick<CatalogDeps, 'store'>, live
 
 /** Enciende o apaga «Activar en pedidos nuevos» sobre la revisión leída. Pide «Editar catálogo, precios y reglas». */
 export async function saveTrackNew117(deps: CatalogDeps, live: () => boolean, base: TrackSetting117, on: boolean): Promise<TrackSetting117> {
+  if (!orderExtensions117Enabled()) throw new Error(ORDER_EXTENSIONS_DISABLED117);
   if (!live()) throw new Error(SESSION_CHANGED);
   await deps.engine.update('setting', SETTING_ID, { trackNew117: on }, (existing) => {
     if (!live()) throw new Error(SESSION_CHANGED);
@@ -123,6 +133,7 @@ export function trackShareLink117(origin: string, track: Pick<OrderTrack117, 'on
 
 /** Enciende o apaga el seguimiento de un pedido, o cambia su foto. Pide «Gestionar pedidos y pagos». */
 export async function saveOrderTrack117(deps: CatalogDeps, live: () => boolean, order: OrderRecord, next: Track117): Promise<true> {
+  if (!orderExtensions117Enabled()) throw new Error(ORDER_EXTENSIONS_DISABLED117);
   if (!live()) throw new Error(SESSION_CHANGED);
   // The app never sends a photo that the server would refuse (#560 review M3).
   const safe: Track117 = next.photoKey !== undefined && (await trackPhotos117(deps, order.fields)).allowed.has(next.photoKey)
@@ -176,17 +187,6 @@ export async function trackPhotos117(deps: Pick<CatalogDeps, 'store'>, fields: F
   ];
   const bouquet = candidates.find((key): key is string => allowedTrackPhoto117(key, allowed, references)) ?? null;
   return { bouquet, allowed };
-}
-
-/** La foto del ramo que el seguimiento puede mostrar, con la misma regla que el Worker. */
-export async function bouquetPhoto117(deps: Pick<CatalogDeps, 'store'>, fields: Fields): Promise<string | null> {
-  return (await trackPhotos117(deps, fields)).bouquet;
-}
-
-/** El valor de `track117` de un pedido nuevo con «Activar en pedidos nuevos» encendido, con la foto del ramo si hay. */
-export function newTrack117(settingOn: boolean, photoKey: string | null): string | undefined {
-  if (!settingOn) return undefined;
-  return encodeTrack117(photoKey ? { on: true, photoKey } : { on: true });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

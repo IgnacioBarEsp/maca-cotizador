@@ -11,7 +11,6 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { localDate } from '../../../shared/src/domain/quote';
 import { checkChoices545 } from './additions117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
-import { bouquetPhoto117, newTrack117 } from './track117';
 
 export type Booked117 = { id: string; folio: string; name: string; buyer: string; day: string; delivery: string; total: number; paid: number; balance: number; payment: Payment | null };
 
@@ -202,11 +201,6 @@ export async function submitBook117(
       pickupByOther: false, state: 'confirmado', stateHistory: '[]',
       ruleOverrides, booking117: encoded,
     };
-    // #560: con «Activar en pedidos nuevos», el pedido nace con seguimiento y la foto del ramo; el código lo pone el Worker.
-    const setting = await deps.store.getRecord('setting', SETTING_ID);
-    const trackOn = setting !== null && !setting.deleted && setting.fields.trackNew117 === true;
-    const track117 = newTrack117(trackOn, trackOn ? await bouquetPhoto117(deps, fields) : null);
-    if (track117 !== undefined) fields.track117 = track117;
     if (live && !live()) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
     await deps.engine.createOrder(id, fields, undefined, initial, {
       workshop: props.ctx.data.workshop,

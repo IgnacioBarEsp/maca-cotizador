@@ -7,6 +7,7 @@ import { buildPublicTrack117, shiftNames117, type PublicTrack117 as PublicTrackD
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import {
+  orderExtensions117Enabled,
   orderTrack117,
   saveOrderTrack117,
   trackCanShare117,
@@ -46,6 +47,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
   initialOpen?: boolean;
 }) {
   const { order } = item;
+  const enabled117 = orderExtensions117Enabled();
   const [setting, setSetting] = useState<Fields | null | undefined>(undefined);
   const [photos, setPhotos] = useState<{ bouquet: string | null; allowed: string }>({ bouquet: null, allowed: '' });
   const [thumb, setThumb] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
   // allowed sources live in the local store, so each change of the order reads them again instead of every render.
   useEffect(() => {
     let active = true;
+    if (!enabled117) return () => { active = false; };
     void (async () => {
       try {
         const [record, fresh] = await Promise.all([deps.store.getRecord('setting', SETTING_ID), trackPhotos117(deps, order.fields)]);
@@ -110,7 +113,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     return () => {
       active = false;
     };
-  }, [deps, order.fields, order.modelId, order.quoteId]);
+  }, [deps, enabled117, order.fields, order.modelId, order.quoteId]);
 
   const days = setting?.retentionRecipientDays;
   const recipientDays = Number.isInteger(days) && (days as number) >= 1 ? (days as number) : null;
@@ -123,7 +126,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     let active = true;
     let owned: string | null = null;
     setThumb(null);
-    if (shown === null) return () => { active = false; };
+    if (!enabled117 || shown === null) return () => { active = false; };
     void (async () => {
       try {
         const url = await props.photos.preview(shown);
@@ -143,7 +146,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
         try { URL.revokeObjectURL(owned); } catch { /* nada */ }
       }
     };
-  }, [shown, props.photos]);
+  }, [enabled117, shown, props.photos]);
 
   // Apagar y volver a encender invalida el enlace anterior: no se conserva el aviso ni el enlace manual.
   useEffect(() => {
@@ -162,7 +165,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     };
   }, [preview]);
 
-  if (setting === undefined || track.expired) return null;
+  if (!enabled117 || setting === undefined || track.expired) return null;
 
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const cancelled = order.state === 'cancelado';

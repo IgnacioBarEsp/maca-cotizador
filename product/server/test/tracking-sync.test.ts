@@ -18,10 +18,33 @@ const op = (user: TestClient, entity: Operation['entity'], entityId: string, kin
   ({ opId: id(), deviceId: user.link.deviceId, entity, entityId, kind, fields, protocolVersion: 1, ...extras });
 
 const HOLD = { HOLD_MATERIAL_PRESENTATIONS117: 'true' } as const;
+const ENABLED = { ORDER_EXTENSIONS117_ENABLED: 'true' } as const;
 
-function send(user: TestClient, operation: Operation, device: DeviceContext = deviceOf(user), now = asOf, overrides: Partial<Env> = {}) {
+function pushWith(
+  user: TestClient,
+  operation: Operation,
+  device: DeviceContext = deviceOf(user),
+  now = asOf,
+  overrides: Partial<Env> = {},
+) {
   const budget = new QueryBudget();
   return push({ ...env, ...overrides, DB: countingDb(env.DB, budget) } as Env, device, [operation], budget, now);
+}
+
+/** Positive fixture for #560/#628: the explicit flag is enabled unless a case overrides it. */
+function send(user: TestClient, operation: Operation, device: DeviceContext = deviceOf(user), now = asOf, overrides: Partial<Env> = {}) {
+  return pushWith(user, operation, device, now, { ...ENABLED, ...overrides });
+}
+
+/** Negative fixture: leaves ORDER_EXTENSIONS117_ENABLED absent (the default compatibility mode). */
+function sendWithoutFlag(
+  user: TestClient,
+  operation: Operation,
+  device: DeviceContext = deviceOf(user),
+  now = asOf,
+  overrides: Partial<Env> = {},
+) {
+  return pushWith(user, operation, device, now, overrides);
 }
 
 async function stored(oid: string): Promise<Fields> {
@@ -44,15 +67,18 @@ async function ownOrder(user: TestClient, patch: Fields = {}) {
 }
 
 describe('seguimiento en el Worker (#560)', () => {
-  it('un pedido nuevo con track117 encendido sale con código y su instante', async () => {
+  it('un pedido nuevo con el ajuste canónico encendido sale con código y su instante', async () => {
     const user = await newClient();
-    const { oid, create } = await ownOrder(user, { track117: '{"on":true}' });
+    await send(user, await settingOp(user, { trackNew117: true }));
+    const { oid, create } = await ownOrder(user);
     const { results } = await send(user, create);
     expect(results[0]?.status).toBe('applied');
     const fields = await stored(oid);
+    expect(fields.track117).toBe('{"on":true}');
     expect(String(fields.trackCode117)).toMatch(CODE);
     expect(fields.trackSince117).toBe(new Date(asOf).toISOString());
     expect(results[0]?.record?.fields.trackCode117).toBe(fields.trackCode117);
+    await send(user, await settingOp(user, { trackNew117: false }));
   });
 
   it('encender guarda un código; apagar lo conserva; volver a encender lo cambia', async () => {
@@ -135,8 +161,9 @@ describe('seguimiento en el Worker (#560)', () => {
     expect((await stored(oid)).trackCode117).toBeUndefined();
   });
 
-  it('un pedido nuevo con anticipo y foto no permitida se crea sin foto', async () => {
+  it('un pedido nuevo con anticipo descarta la foto implícita y sigue el ajuste canónico', async () => {
     const user = await newClient();
+    await send(user, await settingOp(user, { trackNew117: true }));
     const { oid, create } = await ownOrder(user, {
       state: 'confirmado',
       track117: JSON.stringify({ on: true, photoKey: 'ef'.repeat(16) }),
@@ -150,52 +177,136 @@ describe('seguimiento en el Worker (#560)', () => {
     expect(fields.track117).toBe('{"on":true}');
     expect(String(fields.trackCode117)).toMatch(CODE);
     expect(fields.trackSince117).toBe(new Date(asOf).toISOString());
+    await send(user, await settingOp(user, { trackNew117: false }));
   });
 
-  it('durante la pausa rechaza trackNew117 y los cambios de track117 sin tocar el código', async () => {
+  it('sin flag por omisión rechaza trackNew117 y track117 con D1 y ACK intactos; el resto de ventas sigue', async () => {
     const user = await newClient();
     const { oid, create } = await ownOrder(user);
-    await send(user, create);
-    const on = await send(user, op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }));
-    expect(on.results[0]?.status).toBe('applied');
-    const before = await stored(oid);
+    const created = await sendWithoutFlag(user, create);
+    expect(created.results[0]?.status).toBe('applied');
+    const createdFields = await stored(oid);
+    expect(createdFields.folio).toBeTruthy();
+    expect(created.results[0]?.record?.fields.folio).toBe(createdFields.folio);
+    expect(created.results[0]?.record?.fields.track117).toBeUndefined();
+    expect(createdFields.trackCode117).toBeUndefined();
 
-    const setting = await send(user, await settingOp(user, { trackNew117: true }), deviceOf(user), asOf, HOLD);
+    const beforeOrder = await serverRecord('order', oid);
+    const beforeSetting = await serverRecord('setting', SETTING_ID);
+    const beforeSettingSeq = await env.DB.prepare("SELECT seq FROM records WHERE entity = 'setting' AND id = ?").bind(SETTING_ID).first<{ seq: number }>();
+    const settingChange = await settingOp(user, { trackNew117: true });
+    const setting = await sendWithoutFlag(user, settingChange);
     expect(setting.results[0]).toMatchObject({ status: 'invalid', reason: PRESENTATIONS_HOLD_REASON });
-    const off = await send(user, op(user, 'order', oid, 'update', { track117: '{"on":false}' }, { baseRevision: 2 }), deviceOf(user), asOf, HOLD);
-    expect(off.results[0]).toMatchObject({ status: 'invalid', reason: PRESENTATIONS_HOLD_REASON });
+    expect(setting.results[0]?.status).not.toBe('applied');
+    const afterSetting = await serverRecord('setting', SETTING_ID);
+    const afterSettingSeq = await env.DB.prepare("SELECT seq FROM records WHERE entity = 'setting' AND id = ?").bind(SETTING_ID).first<{ seq: number }>();
+    expect(afterSetting?.fields).toBe(beforeSetting?.fields);
+    expect(afterSetting?.revision).toBe(beforeSetting?.revision);
+    expect(afterSettingSeq?.seq).toBe(beforeSettingSeq?.seq);
+    expect(await env.DB.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(settingChange.opId).first()).toBeNull();
 
+    const on = await sendWithoutFlag(user, op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }));
+    expect(on.results[0]).toMatchObject({ status: 'invalid', reason: PRESENTATIONS_HOLD_REASON });
+    expect(on.results[0]?.record?.revision).toBe(1);
+    const afterOrder = await serverRecord('order', oid);
+    expect(afterOrder?.revision).toBe(beforeOrder?.revision);
     const after = await stored(oid);
-    expect(after.track117).toBe(before.track117);
-    expect(after.trackCode117).toBe(before.trackCode117);
-    const ordinary = await send(user, op(user, 'order', oid, 'update', { notes: 'Pausa' }, { baseRevision: 2 }), deviceOf(user), asOf, HOLD);
+    expect(after.track117).toBeUndefined();
+    expect(after.trackCode117).toBeUndefined();
+    expect(after.trackSince117).toBeUndefined();
+
+    const ordinary = await sendWithoutFlag(user, op(user, 'order', oid, 'update', { notes: 'Venta legacy' }, { baseRevision: 1 }));
     expect(ordinary.results[0]?.status).toBe('applied');
-    expect((await stored(oid)).trackCode117).toBe(before.trackCode117);
+    expect(ordinary.results[0]?.record?.fields.notes).toBe('Venta legacy');
+    expect((await stored(oid)).notes).toBe('Venta legacy');
+    expect((await serverRecord('order', oid))?.revision).toBe(2);
   });
 
-  it('durante la pausa el permiso se revisa antes que la pausa', async () => {
+  it('solo ORDER_EXTENSIONS117_ENABLED exactamente true activa las escrituras de seguimiento', async () => {
     const user = await newClient();
     const { oid, create } = await ownOrder(user);
-    await send(user, create);
+    const created = await sendWithoutFlag(user, create);
+    expect(created.results[0]?.status).toBe('applied');
+    for (const value of ['1', 'TRUE', 'false', '']) {
+      const result = await pushWith(
+        user,
+        op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }),
+        deviceOf(user),
+        asOf,
+        { ORDER_EXTENSIONS117_ENABLED: value },
+      );
+      expect(result.results[0]).toMatchObject({ status: 'invalid', reason: PRESENTATIONS_HOLD_REASON });
+    }
+    expect((await stored(oid)).track117).toBeUndefined();
+    const enabled = await send(user, op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }));
+    expect(enabled.results[0]?.status).toBe('applied');
+    expect(String((await stored(oid)).trackCode117)).toMatch(CODE);
+  });
+
+  it('HOLD_MATERIAL_PRESENTATIONS117 ya no bloquea seguimiento cuando ORDER_EXTENSIONS117_ENABLED está activo', async () => {
+    const user = await newClient();
+    const { oid, create } = await ownOrder(user);
+    await sendWithoutFlag(user, create);
+    const device = deviceOf(user);
+    const on = await send(user, op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }), device, asOf, HOLD);
+    expect(on.results[0]?.status).toBe('applied');
+    expect(String((await stored(oid)).trackCode117)).toMatch(CODE);
+    const setting = await send(user, await settingOp(user, { trackNew117: true }), device, asOf, HOLD);
+    expect(setting.results[0]?.status).toBe('applied');
+    expect(JSON.parse((await serverRecord('setting', SETTING_ID))!.fields).trackNew117).toBe(true);
+    await send(user, await settingOp(user, { trackNew117: false }));
+  });
+
+  it('sin permiso se revisa antes que el bloqueo de extensiones de pedido', async () => {
+    const user = await newClient();
+    const { oid, create } = await ownOrder(user);
+    await sendWithoutFlag(user, create);
     const catalogOnly: DeviceContext = { ...deviceOf(user), role: 'colaboradora', permissions: ['catalogo'] };
-    const order = await send(user, op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }), catalogOnly, asOf, HOLD);
+    const order = await sendWithoutFlag(user, op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }), catalogOnly);
     expect(order.results[0]).toMatchObject({ status: 'invalid', reason: 'sin_permiso' });
     const ordersOnly: DeviceContext = { ...deviceOf(user), role: 'colaboradora', permissions: ['pedidos'] };
-    const setting = await send(user, op(user, 'setting', SETTING_ID, 'update', { trackNew117: true }), ordersOnly, asOf, HOLD);
+    const setting = await sendWithoutFlag(user, op(user, 'setting', SETTING_ID, 'update', { trackNew117: true }), ordersOnly);
     expect(setting.results[0]).toMatchObject({ status: 'invalid', reason: 'sin_permiso' });
+    expect((await stored(oid)).track117).toBeUndefined();
   });
 
-  it('durante la pausa el alta normal con seguimiento automático descarta solo la metadata track', async () => {
+  it('sin flag el alta legacy sigue y descarta solo la metadata track, también con anticipo', async () => {
     const user = await newClient();
     await send(user, await settingOp(user, { trackNew117: true }));
-    const { oid, create } = await ownOrder(user, { track117: '{"on":true}' });
-    const result = await send(user, create, deviceOf(user), asOf, HOLD);
-    expect(result.results[0]?.status).toBe('applied');
-    const fields = await stored(oid);
-    expect(fields.folio).toBeTruthy();
-    expect(fields.track117).toBeUndefined();
-    expect(fields.trackCode117).toBeUndefined();
-    expect(fields.trackSince117).toBeUndefined();
+    const auto = await ownOrder(user);
+    const autoResult = await sendWithoutFlag(user, auto.create);
+    expect(autoResult.results[0]?.status).toBe('applied');
+    const autoFields = await stored(auto.oid);
+    expect(autoFields.folio).toBeTruthy();
+    expect(autoFields.track117).toBeUndefined();
+    expect(autoFields.trackCode117).toBeUndefined();
+    expect(autoFields.trackSince117).toBeUndefined();
+
+    const explicit = await ownOrder(user, { track117: '{"on":true}' });
+    const explicitResult = await sendWithoutFlag(user, explicit.create);
+    expect(explicitResult.results[0]?.status).toBe('applied');
+    expect(explicitResult.results[0]?.record?.fields.track117).toBeUndefined();
+    expect(explicitResult.results[0]?.record?.fields.trackCode117).toBeUndefined();
+    const explicitFields = await stored(explicit.oid);
+    expect(explicitFields.folio).toBeTruthy();
+    expect(explicitFields.track117).toBeUndefined();
+    expect(explicitFields.trackCode117).toBeUndefined();
+    expect(explicitFields.trackSince117).toBeUndefined();
+
+    const paid = await ownOrder(user, {
+      state: 'confirmado',
+      track117: JSON.stringify({ on: true, photoKey: 'ef'.repeat(16) }),
+    });
+    const paymentId = id();
+    const paidResult = await sendWithoutFlag(user, {
+      ...paid.create,
+      initialPayment: { id: paymentId, fields: paymentFields(user, paid.oid, 250) },
+    });
+    expect(paidResult.results[0]?.status).toBe('applied');
+    const paidFields = await stored(paid.oid);
+    expect(paidFields.track117).toBeUndefined();
+    expect(paidFields.trackCode117).toBeUndefined();
+    expect(await serverRecord('payment', paymentId)).not.toBeNull();
     await send(user, await settingOp(user, { trackNew117: false }));
   });
 
@@ -216,7 +327,7 @@ describe('seguimiento en el Worker (#560)', () => {
     expect(JSON.parse((await serverRecord('setting', SETTING_ID))!.fields).trackNew117).toBe(false);
   });
 
-  it('alta sin pausa toma el ajuste D1 canónico y respeta la opción explícita sin tumbar el pedido', async () => {
+  it('alta sin pausa toma siempre el ajuste D1 canónico y descarta cualquier track117 del teléfono', async () => {
     const user = await newClient();
     await send(user, await settingOp(user, { trackNew117: true }));
 
@@ -227,12 +338,12 @@ describe('seguimiento en el Worker (#560)', () => {
     expect(autoFields.track117).toBe('{"on":true}');
     expect(String(autoFields.trackCode117)).toMatch(CODE);
 
-    const explicitOff = await ownOrder(user, { track117: '{"on":false}' });
-    const explicitResult = await send(user, explicitOff.create);
-    expect(explicitResult.results[0]?.status).toBe('applied');
-    const explicitFields = await stored(explicitOff.oid);
-    expect(explicitFields.track117).toBe('{"on":false}');
-    expect(explicitFields.trackCode117).toBeUndefined();
+    const phoneOff = await ownOrder(user, { track117: '{"on":false}' });
+    const phoneOffResult = await send(user, phoneOff.create);
+    expect(phoneOffResult.results[0]?.status).toBe('applied');
+    const phoneOffFields = await stored(phoneOff.oid);
+    expect(phoneOffFields.track117).toBe('{"on":true}');
+    expect(String(phoneOffFields.trackCode117)).toMatch(CODE);
 
     const paid = await ownOrder(user, { state: 'confirmado' });
     const paymentId = id();
@@ -245,6 +356,35 @@ describe('seguimiento en el Worker (#560)', () => {
     expect(await serverRecord('payment', paymentId)).not.toBeNull();
 
     await send(user, await settingOp(user, { trackNew117: false }));
+  });
+
+  it('alta con cliente desactualizado que envía track117 true y ajuste canónico false: sin publicación, pedido y anticipo intactos', async () => {
+    const user = await newClient();
+    await send(user, await settingOp(user, { trackNew117: false }));
+    const stale = await ownOrder(user, { state: 'confirmado', track117: '{"on":true}' });
+    const paymentId = id();
+    const result = await send(user, {
+      ...stale.create,
+      initialPayment: { id: paymentId, fields: paymentFields(user, stale.oid, 250) },
+    });
+    expect(result.results[0]?.status).toBe('applied');
+    const fields = await stored(stale.oid);
+    expect(fields.folio).toBeTruthy();
+    expect(fields.track117).toBeUndefined();
+    expect(fields.trackCode117).toBeUndefined();
+    expect(fields.trackSince117).toBeUndefined();
+    expect(result.results[0]?.record?.fields.track117).toBeUndefined();
+    expect(result.results[0]?.record?.fields.trackCode117).toBeUndefined();
+    expect(result.results[0]?.record?.fields.trackSince117).toBeUndefined();
+    expect(await serverRecord('order', stale.oid)).not.toBeNull();
+    expect(await serverRecord('payment', paymentId)).not.toBeNull();
+
+    // La edición explícita posterior sigue permitida y genera el código.
+    const explicit = await send(user, op(user, 'order', stale.oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 }));
+    expect(explicit.results[0]?.status).toBe('applied');
+    const after = await stored(stale.oid);
+    expect(after.track117).toBe('{"on":true}');
+    expect(String(after.trackCode117)).toMatch(CODE);
   });
 
   it('revalida dispositivo, cuenta y permiso en D1 dentro de tracking', async () => {

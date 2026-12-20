@@ -7,18 +7,17 @@ import { ORDERS_CAPABILITY, type Fields } from '../../../shared/src/protocol/typ
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
-import { convertOrder, defaultDelivery, readOrder, type OrderRecord } from './repository';
+import { convertOrder, defaultDelivery, readOrder, type OrderRecord, type OrderSource } from './repository';
 import {
   TRACK_CHANGED117,
-  bouquetPhoto117,
   findTrackOrder117,
   loadTrackSetting117,
-  newTrack117,
   orderTrack117,
   saveOrderTrack117,
   saveTrackNew117,
   trackExpired117,
   trackLink117,
+  trackPhotos117,
   trackStateLabel117,
   trackViewLink117,
 } from './track117';
@@ -33,7 +32,7 @@ const draft: QuoteDraft = {
   modelId: null, variantId: null, clientId: null, useSeasonPrices: false, finalReason: null, shareImage: false,
   finalPriceCents: 500, manualPriceReferenceCents: null, budgetCents: null,
 };
-const source = { kind: 'counter', id: 'quote-ficticia', draft } as const;
+const source: OrderSource = { kind: 'counter', id: 'quote-ficticia', draft };
 
 const offline: Transport = {
   async push() {
@@ -63,29 +62,32 @@ async function storedOrder(deps: CatalogDeps, id: string): Promise<OrderRecord> 
 
 const live = () => true;
 
+async function withTrackingWrites<T>(work: () => Promise<T>): Promise<T> {
+  const previous = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+  process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = 'true';
+  try {
+    return await work();
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
+    else process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = previous;
+  }
+}
+
 describe('seguimiento del pedido en el dispositivo (#560)', () => {
-  it('un pedido nuevo nace con seguimiento solo si «Activar en pedidos nuevos» está encendido', async () => {
-    const on = await fixture({ ...SEED_SETTINGS, trackNew117: true });
-    await convertOrder(on, 'pedido-con', source, defaultDelivery(new Date(now)));
-    expect((await storedOrder(on, 'pedido-con')).fields.track117).toBe('{"on":true}');
-
-    const off = await fixture({ ...SEED_SETTINGS, trackNew117: false });
-    await convertOrder(off, 'pedido-sin', source, defaultDelivery(new Date(now)));
-    expect((await storedOrder(off, 'pedido-sin')).fields.track117).toBeUndefined();
-  });
-
   it('lee y guarda el switch del taller sobre la revisión leída', async () => {
     const deps = await fixture({ ...SEED_SETTINGS, retentionRecipientDays: 30 });
     const base = await loadTrackSetting117(deps, live);
     expect(base).toEqual({ on: false, recipientDays: 30, revision: 3 });
-    const saved = await saveTrackNew117(deps, live, base, true);
-    expect(saved.on).toBe(true);
-    expect((await deps.store.getRecord('setting', SETTING_ID))?.fields.trackNew117).toBe(true);
-    await expect(saveTrackNew117(deps, live, base, false)).rejects.toThrow('Los ajustes cambiaron');
+    await withTrackingWrites(async () => {
+      const saved = await saveTrackNew117(deps, live, base, true);
+      expect(saved.on).toBe(true);
+      expect((await deps.store.getRecord('setting', SETTING_ID))?.fields.trackNew117).toBe(true);
+      await expect(saveTrackNew117(deps, live, base, false)).rejects.toThrow('Los ajustes cambiaron');
+    });
     await expect(loadTrackSetting117(deps, () => false)).rejects.toThrow('La sesión cambió');
   });
 
-  it('enciende, cambia la foto y apaga un pedido; rechaza un pedido que cambió', async () => {
+  it('enciende, cambia la foto y apaga un pedido; rechaza un pedido que cambió', () => withTrackingWrites(async () => {
     const deps = await fixture();
     await convertOrder(deps, 'pedido-1', source, defaultDelivery(new Date(now)));
     await deps.store.applyPullPage([
@@ -102,24 +104,28 @@ describe('seguimiento del pedido en el dispositivo (#560)', () => {
     const third = await storedOrder(deps, 'pedido-1');
     await saveOrderTrack117(deps, live, third, { on: true, photoKey: PHOTO_B });
     expect((await storedOrder(deps, 'pedido-1')).fields.track117).toBe('{"on":true}');
-  });
+  }));
 
   it('la foto del ramo nunca es una foto de referencia', async () => {
     const deps = await fixture();
     await deps.store.applyPullPage([
       { entity: 'model', id: 'ramo', fields: { photoKey: PHOTO_A }, revision: 1, lastOpId: null, updatedBy: null, seq: 2, deleted: false },
     ], {});
-    expect(await bouquetPhoto117(deps, { modelId: 'ramo' })).toBe(PHOTO_A);
+    const onlyModel = await trackPhotos117(deps, { modelId: 'ramo' });
+    expect(onlyModel.bouquet).toBe(PHOTO_A);
+    expect([...onlyModel.allowed]).toEqual([PHOTO_A]);
     await deps.store.applyPullPage([
       { entity: 'model', id: 'ramo', fields: { photoKey: PHOTO_A }, revision: 2, lastOpId: null, updatedBy: null, seq: 3, deleted: false },
       { entity: 'quote', id: 'cot', fields: { imageKeys: JSON.stringify([PHOTO_A]), shareImage: true, sharePhotoKey: PHOTO_B }, revision: 1, lastOpId: null, updatedBy: null, seq: 4, deleted: false },
     ], {});
-    expect(await bouquetPhoto117(deps, { modelId: 'ramo' })).toBeNull();
-    expect(await bouquetPhoto117(deps, { modelId: 'ramo', quoteId: 'cot' })).toBe(PHOTO_B);
-    expect(await bouquetPhoto117(deps, { modelId: 'ramo', imageKeys: JSON.stringify([PHOTO_A]) })).toBeNull();
-    expect(await bouquetPhoto117(deps, {})).toBeNull();
-    expect(newTrack117(true, PHOTO_A)).toBe(`{"on":true,"photoKey":"${PHOTO_A}"}`);
-    expect(newTrack117(false, PHOTO_A)).toBeUndefined();
+    const reference = await trackPhotos117(deps, { modelId: 'ramo' });
+    expect(reference.bouquet).toBeNull();
+    expect([...reference.allowed]).toEqual([]);
+    const shared = await trackPhotos117(deps, { modelId: 'ramo', quoteId: 'cot' });
+    expect(shared.bouquet).toBe(PHOTO_B);
+    expect([...shared.allowed]).toEqual([PHOTO_B]);
+    expect((await trackPhotos117(deps, { modelId: 'ramo', imageKeys: JSON.stringify([PHOTO_A]) })).bouquet).toBeNull();
+    expect((await trackPhotos117(deps, {})).bouquet).toBeNull();
   });
 
   it('el plazo termina con los datos retirados o pasado el plazo de Reglas y precios', () => {
@@ -136,7 +142,7 @@ describe('seguimiento del pedido en el dispositivo (#560)', () => {
     expect(orderTrack117({ state: 'entregado', deliveredAt: '2026-11-01T12:00:00.000Z' }, 30, at).expired).toBe(true);
   });
 
-  it('nombra el estado como v1.17 y arma los enlaces con el código en el fragmento', () => {
+  it('nombra el estado como v1.17 y arma los enlaces con el código en el fragmento', async () => {
     expect(trackStateLabel117('entregado', 'recoleccion')).toBe('Recogido');
     expect(trackStateLabel117('entregado', 'envio')).toBe('Entregado');
     expect(trackStateLabel117('confirmado', 'envio')).toBe('Apartado');
@@ -144,8 +150,9 @@ describe('seguimiento del pedido en el dispositivo (#560)', () => {
     expect(trackLink117('https://taller.example/', 'BCD1234567')).toBe('https://taller.example/seguimiento#acceso=BCD1234567');
     expect(trackViewLink117('https://taller.example', 'D3-0001', 'BCD1234567')).toBe('https://taller.example/seguimiento#acceso=BCD1234567&folio=D3-0001');
     expect(trackViewLink117('https://taller.example', null, null)).toBe('https://taller.example/seguimiento');
-    const orders = [{ id: 'x', folio: 'D3-0142' }] as unknown as OrderRecord[];
-    expect(findTrackOrder117(' d3-0142 ', orders)?.id).toBe('x');
-    expect(findTrackOrder117('D3-0143', orders)).toBeNull();
+    const deps = await fixture();
+    const order = await convertOrder(deps, 'pedido-1', source, defaultDelivery(new Date(now)));
+    expect(findTrackOrder117(` ${order.folio.toLowerCase()} `, [order])?.id).toBe('pedido-1');
+    expect(findTrackOrder117('D9-9999', [order])).toBeNull();
   });
 });

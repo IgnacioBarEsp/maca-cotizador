@@ -40,7 +40,7 @@ import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import type { QueryBudget } from './db-budget';
-import { presentationWriterHeld, type DeviceContext, type Env } from './env';
+import { orderExtensions117Enabled, presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
 import { prepareTrackWrite } from './tracking';
@@ -200,11 +200,12 @@ export function heldPapeleraWrite117(env: Env, op: Operation, before?: Fields | 
 }
 
 /**
- * #560: while the #615 hold is active, refuse the new-order tracking switch and order tracking changes.
- * Existing tracking and its public read stay untouched; a new order with tracking metadata discards only it.
+ * #560/#628: while the explicit order-extensions flag is off (the default), refuse the new-order tracking
+ * switch and order tracking changes. Existing tracking, ordinary sales and its public read stay untouched;
+ * a new order with tracking metadata discards only it. HOLD_MATERIAL_PRESENTATIONS117 is not involved.
  */
 export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | null): boolean {
-  if (!presentationWriterHeld(env)) return false;
+  if (orderExtensions117Enabled(env)) return false;
   if (
     op.entity === 'setting' && (op.kind === 'create' || op.kind === 'update')
     && Object.hasOwn(op.fields, 'trackNew117')
@@ -348,7 +349,7 @@ async function applyOperation(
     if (heldPresentationWrite(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     // #555: the deployment barrier reuses the same hold marker for the Papelera writers only.
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
-    // #560: the same #615 hold freezes new tracking writes without touching existing reads.
+    // #560/#628: the explicit order-extensions flag freezes new tracking writes without touching existing reads.
     if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     const plan = await planOperation(env, device, op, current, nowIso);
     if (!('statements' in plan)) return plan;
@@ -472,7 +473,10 @@ async function planOperation(
           return invalid(op, 'forbidden', null);
         }
       }
-      const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
+      // #560: el alta de un pedido descarta la metadata implícita de seguimiento antes de validar; decide el Worker.
+      const recordFields = op.entity === 'order' ? { ...op.fields } : op.fields;
+      if (op.entity === 'order') delete recordFields.track117;
+      const createProblem = validateRecord(op.entity, recordFields) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
@@ -505,27 +509,27 @@ async function planOperation(
       }
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
-      // #560: un pedido nuevo con «Activar en pedidos nuevos» llega con track117.on; el código lo pone el Worker.
+      // #560: en el alta no hay elección por pedido. Se descarta la metadata de seguimiento que envíe el
+      // teléfono (aunque venga de un ajuste local viejo) y solo decide el ajuste canónico de D1.
       let trackingPermission555: PapeleraPermission555 | null = null;
-      if (presentationWriterHeld(env)) {
-        // #615: durante la pausa el alta sigue; solo se descarta la metadata de seguimiento del pedido nuevo.
-        delete order.fields.track117;
-        delete order.fields.trackCode117;
-        delete order.fields.trackSince117;
-      } else {
-        let trackPatch = op.fields;
-        if (!Object.hasOwn(op.fields, 'track117')) {
-          // #560: auto seguimiento desde los ajustes canónicos de D1, no desde el op viejo del teléfono.
-          const autoTrack = await canonicalTrackNew117(env);
-          if (autoTrack !== undefined) {
-            order.fields.track117 = autoTrack;
-            trackPatch = { ...op.fields, track117: autoTrack };
-          }
-        }
-        if (trackPatch.track117 !== undefined) {
+      let trackingSettingGuard: D1PreparedStatement | null = null;
+      delete order.fields.track117;
+      delete order.fields.trackCode117;
+      delete order.fields.trackSince117;
+      if (orderExtensions117Enabled(env)) {
+        // #560/#628: con la bandera explícita, el alta toma el ajuste canónico de D1 y su guard de carrera.
+        const canonical = await canonicalTrackNew117(env);
+        trackingSettingGuard = canonical.guard;
+        if (canonical.track !== undefined) {
+          order.fields.track117 = canonical.track;
           let track: TrackWrite117 | null = null;
           try {
-            track = await prepareTrackWrite(env.DB, { before: null, patch: trackPatch, rights: device, now: nowIso });
+            track = await prepareTrackWrite(env.DB, {
+              before: null,
+              patch: { ...order.fields, track117: canonical.track },
+              rights: device,
+              now: nowIso,
+            });
           } catch {
             track = null;
           }
@@ -561,6 +565,7 @@ async function planOperation(
         );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
         const checkoutStatements = [...prefix, checkout, ...order.extra];
+        if (trackingSettingGuard) checkoutStatements.push(trackingSettingGuard);
         if (trackingPermission555) checkoutStatements.push(papeleraPermissionGuard555(env, device, trackingPermission555));
         return {
           statements: checkoutStatements,
@@ -574,6 +579,7 @@ async function planOperation(
         insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }),
         ...order.extra,
       ];
+      if (trackingSettingGuard) createStatements.push(trackingSettingGuard);
       if (trackingPermission555) createStatements.push(papeleraPermissionGuard555(env, device, trackingPermission555));
       return {
         statements: createStatements,
@@ -800,7 +806,7 @@ async function planOperation(
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, refundAtomic);
         if (problem) return invalid(op, problem, current);
         // #560: encender genera el código en esta misma escritura; la foto no puede ser de referencia.
-        if (!presentationWriterHeld(env)) {
+        if (orderExtensions117Enabled(env)) {
           const track = await prepareTrackWrite(env.DB, { before, patch: op.fields, rights: device, now: nowIso });
           if (!track.ok) return invalid(op, track.refusal === 'sin_permiso' ? 'sin_permiso' : `bad_fields:track117:${track.refusal}`, current);
           Object.assign(merged, track.extra);
@@ -1610,19 +1616,46 @@ function trackingPermission117(op: Operation): PapeleraPermission555 | null {
   return null;
 }
 
-/** Canonical D1 setting for automatic tracking on new orders; any read or shape problem leaves the order untracked. */
-async function canonicalTrackNew117(env: Env): Promise<string | undefined> {
+/**
+ * Canonical D1 setting for automatic tracking on new orders; any read or shape problem leaves the order untracked.
+ * The returned guard aborts the create batch if the setting changes meanwhile, so the retry decides from the new value
+ * instead of losing the order. A read failure leaves no guard, as the order still lands untracked.
+ */
+async function canonicalTrackNew117(
+  env: Env,
+): Promise<{ track: string | undefined; guard: D1PreparedStatement | null }> {
+  let row: { fields: string; revision: number } | null;
   try {
-    const row = await env.DB.prepare(
-      "SELECT fields FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL",
-    ).bind(SETTING_ID).first<{ fields: string }>();
-    if (!row) return undefined;
-    const parsed: unknown = JSON.parse(row.fields);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
-    return newOrderTrack117(parsed as Fields);
+    row = await env.DB.prepare(
+      "SELECT fields, revision FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL",
+    ).bind(SETTING_ID).first<{ fields: string; revision: number }>();
   } catch {
-    return undefined;
+    return { track: undefined, guard: null };
   }
+  if (!row) {
+    const guard = env.DB.prepare(
+      `INSERT INTO abort_guard (must_not_be_null)
+       SELECT NULL WHERE EXISTS (
+         SELECT 1 FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL
+       )`,
+    ).bind(SETTING_ID);
+    return { track: undefined, guard };
+  }
+  const guard = env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null)
+     SELECT NULL WHERE NOT EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL AND revision = ? AND fields = ?
+     )`,
+  ).bind(SETTING_ID, row.revision, row.fields);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(row.fields);
+  } catch {
+    return { track: undefined, guard };
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { track: undefined, guard };
+  return { track: newOrderTrack117(parsed as Fields), guard };
 }
 
 /** SQL boolean that is true when the account no longer has the current right, in the style of the existing admin guard. */
