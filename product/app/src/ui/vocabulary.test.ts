@@ -87,6 +87,8 @@ const PREFS117_PERMITTED_TEXTS: readonly string[] = [
   'En este dispositivo',
   '¿Quitar el bloqueo con PIN de este dispositivo?',
 ];
+/** Etiqueta literal del estado en «Seguimiento de pedidos» de v1.17 (#560), la misma que lee la página pública. */
+const TRACK117_PERMITTED_TEXTS: readonly string[] = ['En preparación'];
 const PINLOCK117_PERMITTED_TEXTS: readonly string[] = [
   'Solo en este dispositivo',
   'Se cerrará la sesión en este dispositivo y se quitará el PIN. Los cambios sin enviar quedan guardados en este dispositivo para cuando vuelva a entrar. Los datos del taller no se borran.',
@@ -116,6 +118,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isPrefs117 = file === join('src', 'ui', 'Preferences117.web.tsx');
   const isPinLock117 = file === join('src', 'ui', 'PinLock117.web.tsx');
   const isSettings117 = file === join('src', 'order', 'settings117.ts');
+  const isTrack117 = file === join('src', 'order', 'track117.ts');
   const isRules117 = file === join('src', 'ui', 'Rules117.web.tsx');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
@@ -124,6 +127,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !(isPrefs117 && rule.word.source === 'dispositivo' && PREFS117_PERMITTED_TEXTS.includes(text)) &&
       !(isPinLock117 && rule.word.source === 'dispositivo' && PINLOCK117_PERMITTED_TEXTS.includes(text)) &&
       !(isSettings117 && SETTINGS117_PERMITTED_TEXTS.includes(text)) &&
+      !(isTrack117 && rule.word.source === 'en preparación|pasar a producción' && TRACK117_PERMITTED_TEXTS.includes(text)) &&
       !(isMoreMenu117 && rule.word.source === '\\bregistros?\\b' && text === 'Recuperar registros y pedidos cancelados') &&
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización') &&

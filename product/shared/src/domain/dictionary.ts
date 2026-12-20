@@ -16,9 +16,10 @@ export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
+import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
+import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 
-export const SHORT_TEXT_MAX = 120;
-export const NOTE_MAX = 500;
+export { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 export const JSON_FIELD_MAX_BYTES = 16 * 1024;
 export const RECORD_MAX_BYTES = 32 * 1024;
 export const LIST_MAX_ITEMS = 60;
@@ -45,7 +46,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
   material: ['mergedInto117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
-  order: ['folioReview', 'anonymizedAt'],
+  order: ['folioReview', 'anonymizedAt', 'trackCode117', 'trackSince117'],
 };
 
 /**
@@ -91,6 +92,11 @@ function anonymizeTraceReasons(value: string): string {
   }
 }
 
+/** #560: a setting write that touches «Activar en pedidos nuevos»; the Worker requires the current revision. */
+export function changesTrackNew117(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && Object.hasOwn(fields, 'trackNew117');
+}
+
 /**
  * The record without its personal fields and with `anonymizedAt`, the only way the product anonymizes: the daily
  * retention and the monthly backup both use it. An already anonymized record keeps its first instant.
@@ -130,6 +136,8 @@ interface FieldRule {
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** The tracking code (#560): only the Worker writes it, so a device op that sets it is refused before this rule. */
+const TRACK_CODE117 = new RegExp(`^[${TRACK_CODE_ALPHABET117}]{${TRACK_CODE_LENGTH117}}$`);
 const LOCAL_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SEED_DIGEST = /^[0-9a-f]{64}$/;
@@ -460,6 +468,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     retentionRecipientDays: req(integer(1, 3650)),
     retentionOpenQuoteDays: req(integer(1, 3650)),
     quoteValidDays: opt(integer(1, 60)),
+    // Seguimiento (#560): «Activar en pedidos nuevos»; ausente es apagado.
+    trackNew117: opt(bool),
   },
   material: {
     ...common,
@@ -482,7 +492,6 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     photoKey: opt(text(200)),
     seedDigest: opt(seedDigestCheck),
-    // #555: en la papelera desde este instante. Ausente o null: activo.
     binnedAt117: opt(instant),
     binBatch117: opt(id),
     // #609: material origen unido; apunta al material destino. Sólo Worker. Mientras existe,
@@ -610,6 +619,10 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     imageNotes: opt(imageNotes),
     notes: opt(text(NOTE_MAX)),
     paymentChecks117: opt(paymentChecks117Check),
+    // Seguimiento (#560): el switch del pedido y, solo del servidor, su código y el instante del último encendido.
+    track117: opt((value) => (readTrack117(value) ? null : 'json')),
+    trackCode117: opt((value) => (typeof value === 'string' && TRACK_CODE117.test(value) ? null : 'codigo')),
+    trackSince117: opt(auditInstant),
     anonymizedAt: opt(auditInstant),
   },
   payment: {

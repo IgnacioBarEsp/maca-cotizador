@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../src/domain/dictionary';
 import { reversalMatches } from '../src/domain/order';
+import { SEED_SETTINGS } from '../src/domain/seed';
 
 const audit = { createdAt: '2026-11-29T19:00:00Z', createdBy: 'staff-test' };
 const order = {
@@ -47,5 +48,28 @@ describe('order and payment dictionary', () => {
     expect(reversalMatches(reversal, payment)).toBe(true);
     expect(reversalMatches({ ...reversal, orderId: 'other-order' }, payment)).toBe(false);
     expect(reversalMatches({ ...reversal, amountCents: -20 }, payment)).toBe(false);
+  });
+});
+
+describe('seguimiento en el diccionario (#560, P1 de hot-patch.md)', () => {
+  it('acepta el switch del pedido y rechaza uno mal formado', () => {
+    expect(validateRecord('order', { ...order, track117: '{"on":true}' })).toBeNull();
+    expect(validateRecord('order', { ...order, track117: '{"on":false,"photoKey":"0123456789abcdef0123456789abcdef"}' })).toBeNull();
+    expect(validateRecord('order', { ...order, track117: '{"on":1}' })).toBe('bad_fields:track117:json');
+    expect(validateRecord('order', { ...order, track117: '{"on":true,"extra":1}' })).toBe('bad_fields:track117:json');
+  });
+
+  it('valida el código y su instante, que solo escribe el servidor', () => {
+    expect(validateRecord('order', { ...order, trackCode117: 'B2C3D4F5G6', trackSince117: audit.createdAt })).toBeNull();
+    expect(validateRecord('order', { ...order, trackCode117: 'AEIOU12345' })).toBe('bad_fields:trackCode117:codigo');
+    expect(serverOnlyField('order', { trackCode117: 'B2C3D4F5G6' })).toBe('trackCode117');
+    expect(serverOnlyField('order', { trackSince117: audit.createdAt })).toBe('trackSince117');
+    expect(serverOnlyField('order', { track117: '{"on":true}' })).toBeNull();
+  });
+
+  it('«Activar en pedidos nuevos» es un booleano opcional del taller', () => {
+    expect(validateRecord('setting', { ...SEED_SETTINGS, trackNew117: true })).toBeNull();
+    expect(validateRecord('setting', { ...SEED_SETTINGS, trackNew117: false })).toBeNull();
+    expect(validateRecord('setting', { ...SEED_SETTINGS, trackNew117: 'si' })).toBe('bad_fields:trackNew117:booleano');
   });
 });

@@ -68,6 +68,10 @@ export interface Rules117Props {
   onDiscard?: () => void;
   onConflictResolved?: () => void;
   onBack?: () => void;
+  /** Apertura directa de P-39 («Cómo sale el precio») desde Ayuda: el ejemplo queda desplegado. */
+  priceGuide?: boolean;
+  /** Texto del botón de regreso; desde Ayuda vuelve a Ayuda en vez de a Más. */
+  backLabel?: string;
   conflicto?: string | null;
   /** Ramo del taller para «Cómo sale el precio»: costo en centavos y su nombre. */
   ramo?: Rules117Ramo | null;
@@ -478,7 +482,7 @@ export function Rules117(props: Rules117Props) {
   const [pendingPatch, setPendingPatch] = useState<Fields | null>(null);
   const [pendingForm, setPendingForm] = useState<Rules117Form | null>(null);
   const [saving, setSaving] = useState(false);
-  const [exampleOpen, setExampleOpen] = useState(false);
+  const [exampleOpen, setExampleOpen] = useState(() => props.priceGuide === true);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [fieldConflicts, setFieldConflicts] = useState<Rules117FieldConflict117[]>([]);
@@ -493,6 +497,7 @@ export function Rules117(props: Rules117Props) {
   const fieldRefs = useRef(new Map<string, HTMLInputElement>());
   const questionRefs = useRef(new Map<number, HTMLDivElement>());
   const pageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const exampleButtonRef = useRef<HTMLButtonElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const questionsRef = useRef<Rules117Question117[]>([]);
   const buyHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -511,6 +516,11 @@ export function Rules117(props: Rules117Props) {
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    // P-39 abierto desde Ayuda: el foco entra al control del recorrido, ya desplegado.
+    if (props.priceGuide === true) exampleButtonRef.current?.focus?.();
+  }, [props.priceGuide]);
 
   const baseRevision = props.valores.baseRevision;
   const valuesKey = `${baseRevision}:${JSON.stringify(props.valores.base.fields)}`;
@@ -1166,7 +1176,7 @@ export function Rules117(props: Rules117Props) {
             onClick={requestBack}
           >
             <BackIcon />
-            <span>Volver a Más</span>
+            <span>{props.backLabel ?? 'Volver a Más'}</span>
           </button>
           <h1 tabIndex={-1} ref={pageHeadingRef} data-testid="rules-title">Reglas y precios</h1>
         </header>
@@ -1184,6 +1194,7 @@ export function Rules117(props: Rules117Props) {
         ) : null}
 
         <button
+          ref={exampleButtonRef}
           type="button"
           className="priceItem"
           data-testid="rules-example"

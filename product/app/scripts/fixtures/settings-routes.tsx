@@ -331,7 +331,7 @@ const PEOPLE: AccountEntry[] = [
   { uid: 'ficticia-3', name: 'Berta Ficticia', email: 'berta@ejemplo.test', emailVerified: true, role: 'colaboradora', status: 'activa', permissions: ['pedidos'], requestedAt: null },
   { uid: 'ficticia-4', name: 'Dora Ficticia', email: 'dora@ejemplo.test', emailVerified: false, role: 'colaboradora', status: 'pendiente', permissions: [], requestedAt: '2026-12-13T18:00:00.000Z' },
 ];
-const session = { store, images: transport, linkedCode: SELF ? 'TALLER-FICTICIO' : null };
+const session = { store, images: transport, linkedCode: SELF ? 'TALLER-FICTICIO' : null, author: SELF ? SELF.uid : 'local' };
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold });
@@ -465,6 +465,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const api = {
     busy: false, report: FIXTURE_REPORT, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
+    accountPending: pending + (notices?.failed.length ?? 0) + (notices?.conflicts.length ?? 0),
     deliveryQuestions,
     account, people, accountNote, clearAccountNote: () => setAccountNote(''),
     refreshAccount: async () => undefined,

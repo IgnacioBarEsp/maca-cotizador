@@ -10,6 +10,8 @@ import { paymentOutcomeText117, paymentReasonLabel117, REVIEW_REASONS_117, type 
 import { Receipt117 } from './Receipt117.web';
 import { PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
+import { TrackOrder117 } from './TrackOrder117.web';
+import { orderExtensions117Enabled } from '../order/track117';
 import type { useOrders117 } from './useOrders117';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
@@ -33,8 +35,6 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
-const orderExtensions117Enabled = (): boolean =>
-  process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED === 'true';
 export function OrderDetail117({
   props,
   h,
@@ -84,8 +84,7 @@ export function OrderDetail117({
     dialog.showModal();
     return () => {
       if (dialog.open) dialog.close();
-      const trigger = triggerRef.current;
-      if (trigger && typeof trigger.focus === 'function' && trigger.isConnected !== false) trigger.focus();
+      triggerRef.current?.focus();
     };
   }, [confirmId]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -99,6 +98,7 @@ export function OrderDetail117({
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
+  const trackEditing117 = orderExtensions117Enabled();
   const collect = !cancel && step >= 2 && balance > 0;
   const disabled = blocked || h.busy || Boolean(item.reloading) || directUndo.pending;
   useEffect(() => {
@@ -216,7 +216,7 @@ export function OrderDetail117({
   }) : <p>Sin cambios recientes.</p>;
   return (
     <div className="stack" data-testid="order-detail">
-      <div className="spread" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
+      <div className="spread" data-testid="order-summary" tabIndex={-1}>
         <div className="row">
           <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label={backLabel ? `Volver a ${backLabel}` : 'Volver a la agenda'}>{backLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
@@ -236,6 +236,7 @@ export function OrderDetail117({
         {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
         {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
       </div>
+      {!order.practice && trackEditing117 ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
       <div className="split">
         <div className="stack">
           <div className="panel stack">

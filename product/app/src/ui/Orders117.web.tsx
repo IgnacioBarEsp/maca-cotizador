@@ -6,6 +6,7 @@ import { PendingPayment117 } from './PendingPayment117.web';
 import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
+import { trackStyle117 } from './trackStyle117';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { Payment } from '../order/payments';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
@@ -572,7 +573,7 @@ function OrdersBody117(props: Orders117Props) {
 
   return (
     <div className="answer117 book117 orders117" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117}</style>
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117}</style>
       <div className="wrap">
         {h.error !== '' ? (
           <div className="panel">

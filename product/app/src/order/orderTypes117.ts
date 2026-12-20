@@ -36,6 +36,8 @@ export type OrdersProps117 = {
   mutate: <T>(work: (deps: CatalogDeps, live?: () => boolean) => Promise<T>) => Promise<T | null>;
   home: () => void;
   initialId?: string;
+  /** «Ver pedido y elegir foto» (#560): abre el pedido de `initialId` con su bloque de seguimiento abierto. */
+  followOpen?: boolean;
   snapshot?: unknown;
   recorder?: string;
   receivers?: readonly string[];

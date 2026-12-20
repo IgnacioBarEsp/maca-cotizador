@@ -56,7 +56,8 @@ import {
   referenceImages,
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
-import { anonymizeFields, validateRecord } from '../domain/dictionary';
+import { anonymizeFields, changesTrackNew117, validateRecord } from '../domain/dictionary';
+import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 
 export class NetworkError extends Error {
   constructor(message = 'Sin internet por ahora.') {
@@ -569,7 +570,7 @@ export class SyncEngine {
           ? { baseRevision: existing.revision, prevOpId: null }
           : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
             || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-            || changesBin555(entity, patch) || presentations
+            || changesBin555(entity, patch) || presentations || changesTrackNew117(entity, patch)
           ? {
               baseRevision: presentations
                 ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
@@ -588,8 +589,15 @@ export class SyncEngine {
         };
       }
       let meta: Record<string, string | null> = {};
+      const nextFields: Fields = { ...existing.fields, ...patch };
+      // #560: turning tracking back on locally invalidates the previous activation's code; only a new Worker ACK brings the next one.
+      if (project && entity === 'order' && patch.track117 !== undefined
+        && trackSwitch117(readTrack117(existing.fields.track117), readTrack117(patch.track117)) === 'enciende') {
+        delete nextFields.trackCode117;
+        delete nextFields.trackSince117;
+      }
       const next = project
-        ? { ...existing, fields: { ...existing.fields, ...patch } }
+        ? { ...existing, fields: nextFields }
         : { ...existing, fields: { ...existing.fields } };
       if (entity === 'quote' && existing.fields.draft117 != null && patch.imageKeys !== undefined) {
         const oldImages = new Set([...referenceImages(existing.fields)]);

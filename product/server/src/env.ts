@@ -21,8 +21,16 @@ export interface Env {
   HOLD_ACCOUNT_REMOVAL117?: string;
   /** "true" holds the #615 reader phase: material presentation lists and presentation stock rows off. */
   HOLD_MATERIAL_PRESENTATIONS117?: string;
-  /** "true" enables the v1.17 order-extension writes (#622) in the Worker before the #628 cut; readers stay compatible. */
+  /**
+   * "true" enables the v1.17 order-extension writers (#622 «Editar entrega» and #560 tracking fields and
+   * trackNew117) in the Worker before the #628 cut; readers stay compatible. Only the exact literal "true"
+   * enables them; absent or any other value keeps them blocked.
+   */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
+  PUBLIC_TRACK?: string;
+  /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
+  TRACK_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
   /** Cloudflare version metadata binding, present only in workshop deployments. */
@@ -43,7 +51,7 @@ export function presentationWriterHeld(env: Env): boolean {
   return env.HOLD_MATERIAL_PRESENTATIONS117 === 'true';
 }
 
-/** #622/#628: only the exact marker enables «Editar entrega» writes; absent or any other value keeps them off. */
-export function orderExtensionsEnabled117(env: Env): boolean {
+/** #560/#622/#628: only the exact literal "true" enables order-extension writes (tracking and «Editar entrega»); absent, false or aliases keep them blocked. */
+export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_ENABLED'>): boolean {
   return env.ORDER_EXTENSIONS117_ENABLED === 'true';
 }
