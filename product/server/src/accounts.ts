@@ -64,13 +64,13 @@ export async function requestAccess(env: Env, raw: unknown, now = Date.now()): P
   const known = await env.DB.prepare(
     `SELECT l.uid AS allowed, ${effectiveAccountStatus('a')} AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid`,
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
-  if (known?.allowed && (!strict || known.status === 'activa')) return { status: 'activa' };
   if (known?.status === 'sin_acceso') {
     throw new HttpError('not_allowed', {
       account: 'sin_acceso',
       message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
     });
   }
+  if (known?.allowed && (!strict || known.status === 'activa')) return { status: 'activa' };
   await forgetOldRequests(env, now);
   const nowIso = new Date(now).toISOString();
   // One statement: the cap holds even when requests arrive together (D1 runs one statement at a time).
@@ -283,6 +283,7 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       return { uid, status: 'activa' };
     }
     case 'quitar': {
+      if (env.HOLD_ACCOUNT_REMOVAL117 === 'true') throw new HttpError('bad_request', { message: 'La opción de quitar acceso estará disponible al terminar la actualización.' });
       // Her phones erase only her data at their next sync (D-054); other accounts' work stays.
       const strict = env.isolatedWorkshop !== undefined;
       const notAdmin = strict ? STRICT_NOT_ADMIN_BUT : NOT_ADMIN_BUT;

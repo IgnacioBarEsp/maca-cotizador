@@ -39,7 +39,7 @@ de lote lo genera `createBinBatch117` de #555; `settings117.ts` lo recibe ya for
  export const PENDING_LIMIT = 20;
 +/** A removed account stays in «Sin acceso» for 90 days to be given access back; then it is forgotten. */
 +export const SIN_ACCESO_TTL_MS = 90 * 24 * 60 * 60 * 1000;
- 
+
  /** One account as an administrator sees it in «Personas». */
  export interface AccountEntry {
 @@

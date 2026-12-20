@@ -1029,6 +1029,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onAccount={() => openTools('workshopSettings')}
               loadPeople={api.loadPeople}
               changePerson={api.changePerson}
+              holdRemoval={process.env.EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117 === 'true'}
             />
           ) : tools.page === 'season' ? (
             <Sales117

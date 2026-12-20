@@ -24,7 +24,7 @@ F-25 web. Ajustes del taller se conecta a la entrada sin cuenta de `entryPolicy1
 - La última administradora sigue protegida: no se cambia a sí misma por Personas y su baja propia responde `last_admin`; en legado una fundadora en la lista de acceso sin fila cuenta como administradora.
 - `requestAccess` y el vínculo de una cuenta `sin_acceso` responden `not_allowed` con `account: 'sin_acceso'`; la app lo traduce a `SinAccesoError` y nunca a «Revisa tu internet».
 - `forgetRemovedAccounts` olvida a los 91 días, conserva a los 89 y corre en la retención diaria aunque no haya plazos de registros.
-- El servidor ya acepta el lote de la Papelera aunque la interfaz siga apagada hasta #555: la administradora aparta y recupera con `update` el mismo instante y lote; una colaboradora recibe `forbidden` al poner `binBatch117` o al quitar `binnedAt117` de un registro que no apartó ella.
+- El servidor ya acepta el lote de la Papelera aunque la interfaz siga apagada hasta #555: la administradora aparta y recupera con `update` el mismo instante y lote; una colaboradora recibe `forbidden` al enviar cualquiera de los dos campos, incluido un valor vacío, en un alta o una edición.
 - La migración 0006 es aditiva: añade `removed_at` y `removed_by` a `accounts` sin recrear la tabla ni perder filas o columnas existentes; `status` sigue en `pendiente`/`activa` y `sin_acceso` es el estado efectivo derivado de `removed_at IS NOT NULL`. Una prueba aplica 0001..0006 sobre cuentas existentes y comprueba que 0006 no contiene `DROP`, `RENAME` ni `DELETE`; el guardián de migraciones destructivas la aprueba sin excepción.
 
 Datos sintéticos: cuentas `@ejemplo.test`, ramos, insumos y clientes ficticios; ninguna captura ni dato privado entra al repositorio.
@@ -39,8 +39,17 @@ Vuelta v2, corridas completas: `npx tsc --noEmit` sin errores en `shared`, `app`
 |---|---|---|---|---|
 | v2 (otra silla, contexto limpio) | 0 | 0 | 6 | Los seis corregidos: cuenta borrada distinta de quitada (m4), E-557 y F-25 al día con el lote apagado hasta #555 (m6), fundadora de legado con fila al quitarla (m7), vincular no reactiva una cuenta quitada (Minor 4), reversión del Worker tras 0006 (Minor 5) y prueba del lote con `update` (Minor 6). |
 
-## Recuperación
+## Verificación del cierre
 
-Desactivar las dos filas de Más y volver al aviso de pendiente. Los registros con `binnedAt117` siguen guardados y una administradora los recupera; las cuentas en `sin_acceso` se devuelven con otra administradora o se olvidan a los 90 días. La migración 0006 solo añade columnas e índice (`removed_at`, `removed_by`) y conserva las filas; no borra ni renombra nada.
+Se contrastaron Ajustes y Personas con P-117 del HTML v1.17. En Ajustes se conservan Apariencia, Acceso y Compras. Sin invitadas en este despliegue, el interruptor queda visible y deshabilitado para administración. El panel de borrado por lote queda fuera del recorrido hasta #555. Personas agrupa solicitudes, personas con acceso y retiradas. En una hoja se confirma la baja. Volver regresa a la lista y Cancelar conserva el foco inicial en la confirmación. La confirmación y el aviso en Noche usan los fondos del tema. Al aumentar el texto al 200 %, la hoja requiere desplazamiento vertical.
 
-Si se revierte el Worker después de aplicar 0006, el código viejo no conoce `removed_at`: una cuenta quitada podría verse pendiente y, al republicar el Worker nuevo, vuelve a quedar sin acceso. La reversión segura es republicar el Worker nuevo; la columna aditiva no estorba al código viejo. Ver [límites](../descartadas.md).
+Paquete web sintético. Pasaron Edge a 1366 × 850, WebKit a 390 × 844 y WebKit a 360 × 800 con texto al 200 %. Se guardó y retomó el modo de compras. Se cambió a Noche, se aprobó una solicitud, se guardó un permiso, se quitó acceso y se devolvió sin duplicados. El ensayo de primera fase dejó la acción deshabilitada y mostró su motivo. Las comprobaciones de contraste de título, párrafo y Cancelar superaron 4,5 a 1. Capturas privadas locales 557-shots-edge-05, 557-shots-webkit-05, 557-shots-zoom-05 y 557-shots-hold-06. WebKit registró el aviso conocido de interactive-widget. El primer intento de arrancar Edge con el paquete local de WebKit cerró antes del ensayo. Edge pasó al usar su instalación de Playwright habitual.
+
+Aplicación 2839 y 63 de scripts. Dominio 637. D1 59 en cuentas, identidad aislada y sincronización. Flujo de publicación 26 pruebas, incluidos un UUID que no coincide y cabeceras duplicadas. La migración aditiva conserva la cuenta y la lista de acceso mientras la baja está en pausa. El servidor rechaza cambios de Papelera de una colaboradora y conserva la recuperación de administración. Revisión independiente final de código sin Blockers ni Majors. El ensayo de migración, la devolución de acceso y las sondas de reversión usan datos sintéticos. Faltan las dos publicaciones efectivas del taller.
+
+
+## Reversión en dos publicaciones
+
+La migración 0006 añade dos columnas y un índice. Una versión anterior a 0006 ignora las marcas de retiro de acceso. Desde el primer despliegue con esta migración, el flujo del taller mantiene Quitar acceso desactivado en la aplicación y el Worker con `preparar_reversion_personas=true`. Tras confirmar esa publicación, una segunda quita la pausa. La segunda exige que la API devuelva la revisión de Personas y que identifique el mismo Worker que el flujo guardó para revertir. Cada despliegue conserva el control de respaldo y el punto de regreso de D1 cuando hay migraciones.
+
+Tras habilitar Quitar acceso, conservar como límite inferior de reversión la primera versión compatible. Si hay que retirar una cuenta durante la preparación, esperar a la activación y operar desde Personas. Una cuenta ya retirada se puede devolver desde otra cuenta administradora. El borrado y la recuperación de listas siguen reservados a #555. Ver [límites](../descartadas.md).

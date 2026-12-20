@@ -33,6 +33,7 @@ export type People117Props = {
   account?: { uid: string; name?: string | null } | null;
   people: readonly Persona117[] | null;
   busy?: boolean;
+  holdRemoval?: boolean;
   message?: string;
   back: () => void;
   onAccount: () => void;
@@ -393,19 +394,24 @@ export function People117(props: People117Props) {
                   {primaryLabel}
                 </button>
                 {secondaryAction !== null ? (
-                  <button
-                    type="button"
-                    className="link red"
-                    data-testid="people-remove"
-                    disabled={busy}
-                    onClick={() => {
-                      setLocalError('');
-                      setNotice(null);
-                      setConfirm(secondaryAction);
-                    }}
-                  >
-                    {secondaryAction === 'rechazar' ? 'Rechazar solicitud' : 'Quitar acceso'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="link red"
+                      data-testid="people-remove"
+                      disabled={busy || (secondaryAction === 'quitar' && props.holdRemoval === true)}
+                      onClick={() => {
+                        setLocalError('');
+                        setNotice(null);
+                        setConfirm(secondaryAction);
+                      }}
+                    >
+                      {secondaryAction === 'rechazar' ? 'Rechazar solicitud' : 'Quitar acceso'}
+                    </button>
+                    {secondaryAction === 'quitar' && props.holdRemoval === true ? (
+                      <p className="notice">La opción de quitar acceso estará disponible al terminar la actualización.</p>
+                    ) : null}
+                  </>
                 ) : null}
               </div>
             ) : isSelf ? (

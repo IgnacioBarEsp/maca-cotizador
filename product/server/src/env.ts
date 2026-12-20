@@ -17,8 +17,12 @@ export interface Env {
   RATE_LIMITER?: RateLimit;
   /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
   DIAGNOSTICS?: string;
+  /** "true" holds account removal during the current update (#557). */
+  HOLD_ACCOUNT_REMOVAL117?: string;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
+  /** Cloudflare version metadata binding, present only in workshop deployments. */
+  MACA_VERSION_METADATA?: { id: string };
 }
 
 export interface DeviceContext {

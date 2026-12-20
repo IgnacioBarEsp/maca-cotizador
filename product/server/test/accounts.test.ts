@@ -337,7 +337,27 @@ describe('cuentas con roles (P-21)', () => {
       const allowRows = await env.DB.prepare('SELECT COUNT(*) AS n FROM allowlist WHERE uid = ?').bind(helper.link.uid).first<{ n: number }>();
       expect(allowRows?.n).toBe(1);
     });
-
+    it('quitar una cuenta con HOLD_ACCOUNT_REMOVAL117 rechaza y conserva allowlist', async () => {
+      const admin = await newClient();
+      const helper = await collaborator(admin, ['catalogo']);
+      const remove = changeAccount(
+        { ...env, HOLD_ACCOUNT_REMOVAL117: 'true' },
+        {
+          id: admin.link.deviceId,
+          code: admin.link.deviceCode,
+          uid: admin.link.uid,
+          role: 'admin',
+          permissions: [],
+        },
+        helper.link.uid,
+        { action: 'quitar' },
+      );
+      await expect(remove).rejects.toMatchObject({ code: 'bad_request' });
+      const row = await env.DB.prepare('SELECT removed_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first<{ removed_at: string | null }>();
+      expect(row?.removed_at).toBeNull();
+      const allowRows = await env.DB.prepare('SELECT COUNT(*) AS n FROM allowlist WHERE uid = ?').bind(helper.link.uid).first<{ n: number }>();
+      expect(allowRows?.n).toBe(1);
+    });
     it('requestAccess de una cuenta sin_acceso responde not_allowed/sin_acceso y no la vuelve solicitud', async () => {
       const admin = await newClient();
       const helper = await collaborator(admin, []);

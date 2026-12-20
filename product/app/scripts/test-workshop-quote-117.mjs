@@ -231,7 +231,7 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-'));
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-'));
   if (name.includes('-season-sales')) {
     const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
       .filter((element) => {
@@ -494,6 +494,15 @@ function selectTargets(playwright) {
 
 async function runTarget({ playwright, target, origin, offOrigin, chunks, entryFiles, captureDir }) {
   let browser;
+  const settingsTest = process.env.MACA_SETTINGS_TEST === '1';
+  const settingsOriginAllowed = (url) => url.origin === origin && !/prod/i.test(url.hostname);
+  const settingsState = {
+    me: { uid: 'synthetic-author', name: 'Taller de ensayo', role: 'admin', permissions: ['catalogo', 'pedidos'] },
+    accounts: [
+      { uid: 'synthetic-author', name: 'Taller de ensayo', email: 'synthetic-author@example.test', emailVerified: true, role: 'admin', status: 'activa', permissions: ['catalogo', 'pedidos'], requestedAt: null },
+      { uid: 'synthetic-person', name: 'Persona sintética', email: 'synthetic-person@example.test', emailVerified: false, role: 'colaboradora', status: 'pendiente', permissions: [], requestedAt: '2026-01-01T00:00:00.000Z' },
+    ],
+  };
   let context;
   let page;
   const pageErrors = [];
@@ -560,6 +569,81 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       } catch {
         await route.abort('blockedbyclient');
         return;
+      }
+
+      if (
+        settingsTest &&
+        settingsOriginAllowed(url) &&
+        (url.pathname === '/api/v1/account' ||
+          url.pathname === '/api/v1/accounts' ||
+          url.pathname === '/api/v1/accounts/synthetic-person')
+      ) {
+        const headers = {
+          'access-control-allow-origin': origin,
+          'access-control-allow-methods': 'GET, POST, OPTIONS',
+          'access-control-allow-headers': 'authorization, content-type',
+          'cache-control': 'no-store',
+        };
+        if (request.method() === 'OPTIONS') {
+          await route.fulfill({ status: 204, headers });
+          return;
+        }
+        if (request.method() === 'GET' && url.pathname === '/api/v1/account') {
+          await route.fulfill({
+            status: 200,
+            headers,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ...settingsState.me,
+              pending: settingsState.accounts.filter((account) => account.status === 'pendiente').length,
+            }),
+          });
+          return;
+        }
+        if (request.method() === 'GET' && url.pathname === '/api/v1/accounts') {
+          await route.fulfill({
+            status: 200,
+            headers,
+            contentType: 'application/json',
+            body: JSON.stringify({ accounts: settingsState.accounts }),
+          });
+          return;
+        }
+        if (request.method() === 'POST' && url.pathname === '/api/v1/accounts/synthetic-person') {
+          let action;
+          try {
+            action = JSON.parse(request.postData() || '{}');
+          } catch {
+            action = null;
+          }
+          const account = settingsState.accounts.find((entry) => entry.uid === 'synthetic-person');
+          const validRole = action && (action.role === 'admin' || action.role === 'colaboradora');
+          const validPermissions = action && Array.isArray(action.permissions)
+            && action.permissions.every((permission) => typeof permission === 'string');
+          if (!account || !action || !['aprobar', 'cambiar', 'quitar', 'devolver', 'rechazar'].includes(action.action)) {
+            await route.fulfill({ status: 400, headers, contentType: 'application/json', body: JSON.stringify({ error: 'invalid action' }) });
+            return;
+          }
+          if (action.action === 'aprobar' || action.action === 'cambiar') {
+            if (!validRole || !validPermissions) {
+              await route.fulfill({ status: 400, headers, contentType: 'application/json', body: JSON.stringify({ error: 'invalid rights' }) });
+              return;
+            }
+            account.role = action.role;
+            account.permissions = [...new Set(action.permissions)];
+            if (action.action === 'aprobar') account.status = 'activa';
+          } else if (action.action === 'quitar') {
+            account.status = 'sin_acceso';
+            account.removedAt = '2026-01-02T00:00:00.000Z';
+          } else if (action.action === 'devolver') {
+            account.status = 'activa';
+            account.removedAt = null;
+          } else if (action.action === 'rechazar') {
+            settingsState.accounts.splice(settingsState.accounts.indexOf(account), 1);
+          }
+          await route.fulfill({ status: 200, headers, contentType: 'application/json', body: '{}' });
+          return;
+        }
       }
 
       if (
@@ -638,6 +722,167 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'home-start').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
+    if (settingsTest) {
+      assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button visible under production policy');
+      await testId(page, 'tab-more').click();
+      await testId(page, 'more-workshopSettings').waitFor({ state: 'visible' });
+      await testId(page, 'more-workshopSettings').click();
+      await testId(page, 'settings-page').waitFor({ state: 'visible' });
+      const guestSwitch = testId(page, 'settings-guest');
+      await guestSwitch.waitFor({ state: 'visible' });
+      assert.ok(await guestSwitch.isDisabled(), 'guest access toggle enabled under production policy');
+      assert.equal(await page.locator('[data-testid^="settings-list-"]').count(), 0, 'deferred settings list controls rendered');
+      await capture(page, captureDir, `${target.key}-settings-main`);
+      await assertNoHorizontalOverflow(page, 'settings main');
+      const shelf = testId(page, 'settings-shelf-mode');
+      await shelf.waitFor({ state: 'visible' });
+      assert.ok(await shelf.isEnabled(), 'shelf mode disabled for admin');
+      const shelfOptions = await shelf.locator('option').evaluateAll((options) => options.map((option) => option.value));
+      assert.ok(shelfOptions.length > 1, 'shelf mode options missing');
+      const currentShelf = await shelf.inputValue();
+      const nextShelf = shelfOptions.find((value) => value !== currentShelf);
+      assert.ok(nextShelf, 'no alternate shelf mode');
+      await shelf.selectOption(nextShelf);
+      await page.waitForFunction(([selector, value]) => {
+        const select = document.querySelector(selector);
+        return select instanceof HTMLSelectElement && select.value === value && !select.disabled;
+      }, ['[data-testid="settings-shelf-mode"]', nextShelf]);
+      assert.equal(await shelf.inputValue(), nextShelf, 'shelf mode not selected');
+      const appearance = testId(page, 'settings-appearance');
+      await appearance.selectOption('Noche');
+      await page.waitForFunction(() => document.documentElement.classList.contains('night'));
+
+      await capture(page, captureDir, `${target.key}-settings-appearance`);
+      await assertNoHorizontalOverflow(page, 'settings appearance');
+      await page.getByRole('button', { name: /Volver/i }).first().click();
+      await testId(page, 'more-workshopSettings').waitFor({ state: 'visible' });
+      await testId(page, 'more-workshopSettings').click();
+      await testId(page, 'settings-page').waitFor({ state: 'visible' });
+      assert.equal(await testId(page, 'settings-shelf-mode').inputValue(), nextShelf, 'shelf mode not read back after navigation');
+      await capture(page, captureDir, `${target.key}-settings-back`);
+      await assertNoHorizontalOverflow(page, 'settings back');
+      await page.getByRole('button', { name: /Volver/i }).first().click();
+      await testId(page, 'more-people').waitFor({ state: 'visible' });
+      const peopleGroup = (name) => page.getByRole('heading', { name }).locator('xpath=..');
+      const peopleRow = (name) => peopleGroup(name).locator('[data-testid="people-row-synthetic-person"]');
+      await testId(page, 'more-people').click();
+      const pendingGroup = peopleGroup('Por aprobar');
+      await pendingGroup.waitFor({ state: 'visible' });
+      const pendingRow = peopleRow('Por aprobar');
+      await pendingRow.waitFor({ state: 'visible' });
+      assert.equal(await pendingRow.count(), 1, 'pending person missing or duplicated');
+      assert.equal(await pendingGroup.getByRole('button', { name: /lote|batch|aprobar todas|rechazar todas/i }).count(), 0, 'batch UI visible under production policy');
+      await capture(page, captureDir, `${target.key}-people-pending`);
+      await assertNoHorizontalOverflow(page, 'people pending');
+      await pendingRow.click();
+      await testId(page, 'people-save').waitFor({ state: 'visible' });
+      assert.ok(/Aprobar/i.test(await testId(page, 'people-save').innerText()), 'pending approve action missing');
+      await capture(page, captureDir, `${target.key}-people-detail`);
+      await assertNoHorizontalOverflow(page, 'people detail');
+      await testId(page, 'people-save').click();
+      await testId(page, 'people-save').waitFor({ state: 'hidden' });
+      const activeRow = peopleRow('Con acceso');
+      await activeRow.waitFor({ state: 'visible' });
+      assert.equal(await activeRow.count(), 1, 'approved person missing or duplicated in Con acceso');
+      await activeRow.click();
+      await testId(page, 'people-save').waitFor({ state: 'visible' });
+      for (const permission of ['catalogo', 'pedidos']) {
+        const grant = testId(page, `people-grant-${permission}`);
+        await grant.waitFor({ state: 'visible' });
+        assert.ok(await grant.isEnabled(), `${permission} permission disabled`);
+      }
+      await page.waitForFunction(() => {
+        const save = document.querySelector('[data-testid="people-save"]');
+        return save instanceof HTMLButtonElement && !save.disabled;
+      });
+      const grant = testId(page, 'people-grant-pedidos');
+      const beforePermission = await grant.isChecked();
+      await grant.click();
+      assert.equal(await grant.isChecked(), !beforePermission, 'permission switch did not change');
+      const saveButton = testId(page, 'people-save');
+      await page.waitForFunction(() => {
+        const save = document.querySelector('[data-testid="people-save"]');
+        return save instanceof HTMLButtonElement && !save.disabled;
+      });
+      await saveButton.click();
+      await testId(page, 'people-save').waitFor({ state: 'hidden' });
+      await activeRow.waitFor({ state: 'visible' });
+      await activeRow.click();
+      await testId(page, 'people-save').waitFor({ state: 'visible' });
+      const persistedGrant = testId(page, 'people-grant-pedidos');
+      await persistedGrant.waitFor({ state: 'visible' });
+      assert.equal(await persistedGrant.isChecked(), !beforePermission, 'permission not persisted after reopening person');
+      await capture(page, captureDir, `${target.key}-people-permission`);
+      await assertNoHorizontalOverflow(page, 'people permission');
+      if (process.env.MACA_TEST_HOLD_ACCOUNT_REMOVAL117 === '1') {
+        assert.equal(await testId(page, 'people-remove').isDisabled(), true, 'people-remove should be disabled while account removal is held');
+        assert.equal(await page.getByText('La opción de quitar acceso estará disponible al terminar la actualización.', { exact: true }).textContent(), 'La opción de quitar acceso estará disponible al terminar la actualización.');
+        await capture(page, captureDir, `${target.key}-people-held`);
+        assert.equal(pageErrors.length, 0, 'unexpected page errors');
+        assert.equal(consoleErrors.length, 0, 'unexpected console errors');
+        return;
+      }
+      await testId(page, 'people-remove').click();
+      await testId(page, 'people-confirm').waitFor({ state: 'visible' });
+      const dialog = page.getByRole('dialog');
+      const channelLuminance = (value) => {
+        const normalized = value / 255;
+        return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+      };
+      const luminance = (color) => 0.2126 * channelLuminance(color[0]) + 0.7152 * channelLuminance(color[1]) + 0.0722 * channelLuminance(color[2]);
+      const contrast = async (locator) => {
+        const colors = await locator.evaluate((element) => {
+          const parse = (value) => value.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number) ?? null;
+          let node = element;
+          let background = 'rgba(0, 0, 0, 0)';
+          while (node) {
+            const value = getComputedStyle(node).backgroundColor;
+            if (value && value !== 'transparent' && value !== 'rgba(0, 0, 0, 0)') {
+              background = value;
+              break;
+            }
+            node = node.parentElement;
+          }
+          return { foreground: parse(getComputedStyle(element).color), background: parse(background) };
+        });
+        assert.ok(colors.foreground && colors.background, 'missing computed colors');
+        const foreground = luminance(colors.foreground);
+        const background = luminance(colors.background);
+        return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+      };
+      const contrastTargets = [
+        ['heading', dialog.locator('h1,h2,h3,h4,h5,h6').first()],
+        ['paragraph', dialog.locator('p').first()],
+        ['cancel', dialog.getByRole('button', { name: 'Cancelar' })],
+      ];
+      for (const [name, locator] of contrastTargets) {
+        assert.ok((await contrast(locator)) >= 4.5, `${name} contrast below 4.5`);
+      }
+      await capture(page, captureDir, `${target.key}-people-confirm`);
+      await assertNoHorizontalOverflow(page, 'people confirm');
+      await testId(page, 'people-confirm').click();
+      await testId(page, 'people-save').waitFor({ state: 'hidden' });
+      const inactiveRow = peopleRow('Sin acceso');
+      await inactiveRow.waitFor({ state: 'visible' });
+      assert.equal(await inactiveRow.count(), 1, 'removed person missing from Sin acceso');
+      await capture(page, captureDir, `${target.key}-people-removed`);
+      await assertNoHorizontalOverflow(page, 'people removed');
+      await inactiveRow.click();
+      await testId(page, 'people-save').waitFor({ state: 'visible' });
+      assert.ok(/Devolver/i.test(await testId(page, 'people-save').innerText()), 'restore action missing');
+      await testId(page, 'people-save').click();
+      await testId(page, 'people-save').waitFor({ state: 'hidden' });
+      const restoredRow = peopleRow('Con acceso');
+      await restoredRow.waitFor({ state: 'visible' });
+      assert.equal(await restoredRow.count(), 1, 'person missing or duplicated in Con acceso after restore');
+      assert.equal(await page.locator('[data-testid="people-row-synthetic-person"]').count(), 1, 'person duplicated after restore');
+      assert.equal(await peopleRow('Sin acceso').count(), 0, 'person still listed in Sin acceso after restore');
+      await capture(page, captureDir, `${target.key}-people-restored`);
+      await assertNoHorizontalOverflow(page, 'people restored');
+      assert.equal(pageErrors.length, 0, 'unexpected page errors');
+      assert.equal(consoleErrors.length, 0, 'unexpected console errors');
+      return;
+    }
     const datesTest = process.env.MACA_DATES_TEST === '1';
     const prefsTest = process.env.MACA_PREFS_TEST === '1';
     const dt = (id) => testId(page, id);

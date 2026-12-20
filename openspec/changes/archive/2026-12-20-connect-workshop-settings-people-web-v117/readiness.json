@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 557,
+  "change": "connect-workshop-settings-people-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · 46 cambios y specs válidos. Cambio activo comprobado con OpenSpec local fijado.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Adaptaciones y referencias locales verificadas por project-os:check.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Revisión del delta y captura privada. Solo identificadores sintéticos y nombres de variables.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · D1 rechaza acciones sobre cuentas sin permiso y escrituras de campos de Papelera. Última administradora protegida.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Cuentas retiradas, sesiones revocadas y datos recibidos en el taller correcto.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/design.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · 59 pruebas de D1 en cuentas, identidad aislada y sincronización.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Cambios de otra sesión, falta de permiso y rechazo de la versión de respaldo incorrecta.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Roles y permisos conservados con la migración aditiva. La API expone baja efectiva y conserva datos de negocio.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Ensayo de la web exportada y del endpoint que informa la versión compatible. Publicación real pendiente.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · D1 local aplica 0006 y conserva las filas previas. Las cuentas retiradas se distinguen por removed_at.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Ensayo de las dos fases. La primera detiene bajas y la segunda valida el UUID de reversión antes de migrar. No se restauró producción.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · La pausa conserva la lista de acceso, los campos de cuenta y los registros del taller.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Dos bajas simultáneas respetan última administradora. Devolver repetido no duplica y una edición entre sesiones se relee.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comprobado en el expediente, el índice, la galería y project-os:check.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comprobado en el expediente, el índice, la galería y project-os:check.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comprobado en el expediente, el índice, la galería y project-os:check.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comprobado en el expediente, el índice, la galería y project-os:check.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Se reprodujeron checks del workflow del constructor para la versión instalada y fijada. OpenSpec válido, verificación de espejos y doctor.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comprobado en el expediente, el índice, la galería y project-os:check.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comprobado en el expediente, el índice, la galería y project-os:check.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · 14 PASS, 0 FAIL, 2 WARN, 13 SKIP. Sin degradación nueva.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Dos recorridos de project-os:check con salida idéntica.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · 2839 pruebas de app, 63 de scripts y recorridos de permisos con transporte de ensayo.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Confirmación con Cancelar, contraste 4,5 a 1 y ampliación 200 % en WebKit.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Comparación con Ajustes y Personas de v1.17. P-117.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-20-connect-workshop-settings-people-web-v117/tasks.md · Edge PC, WebKit móvil y 200 %. Capturas sintéticas.",
+      "justification": null,
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/557",
+      "justification": "#557 con historia original, sección enriquecida y bloque pre-propose.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Se revisaron interfaz, Worker, esquema y despliegue.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "P-117, F-25 y alcance de Papelera están documentados.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Se aplazó la interfaz de lotes a #555. Ver descartadas.md.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "WebKit ignora interactive-widget y la primera fase pausa Quitar acceso.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Devolver acceso restaura permisos y no duplica la lista.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Comparación con el HTML v1.17 y la decisión P-117.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Foco inicial en Cancelar y objetivos y reflujo comprobados.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Pruebas de estado, conflicto y rechazo del transporte. Navegadores con datos ficticios.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Se revisaron derechos administración, baja de sesiones y reversión a versión incompatible.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Papelera, altas de cuentas y permisos D1 comprobados por rol.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Reversión en dos fases ensayada con respuestas compatibles, obsoletas y duplicadas.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "0006 aditiva y aplicación de las reglas de cuentas en D1.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "WebKit y Edge por el flujo de la web exportada. Sondas con UUID válido e inválido en Bash.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "El primer punto de regreso válido es el Worker que reconoce removed_at.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Ignacio autorizó continuar #557. Pruebas con datos ficticios, sin cambios directos en producción.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Sondas sintéticas de respaldo y reversión en ambas fases y ensayo de devolución de acceso. No se hizo una restauración de producción.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Correo solo para administración y olvido de cuentas retiradas según el plazo probado.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+      "justification": "Revisión independiente de código y diseño. Se cerraron los mayores de reversión, permisos de Papelera y contraste en Noche.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Primero publicar en pausa. Activar Quitar acceso solo cuando la versión exacta guardada para revertir reconoce cuentas retiradas.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+    "justification": "Compatibilidad, falsos positivos y estado de pausa ensayados con datos sintéticos. Primera y segunda publicación reales pendientes."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-557-ajustes-personas-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -44,7 +44,6 @@ export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
 const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.
 const DAY_MS = 24 * 60 * 60 * 1000;
-const BIN_UNDO_MS117 = 8_000;
 const isBinEntity117 = (entity: EntityName): boolean => entity === 'client' || entity === 'model' || entity === 'material';
 const MAX_ATTEMPTS = 5;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -266,23 +265,6 @@ async function applyOperation(
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
 }
 
-/** Deshacer de quien puso binnedAt117: misma cuenta, `baseRevision` exacta y dentro de 8 s. */
-function undoBin117(
-  op: Operation,
-  current: RecordRow,
-  before: Fields,
-  device: DeviceContext,
-  nowIso: string,
-): boolean {
-  if (current.updated_by !== device.code || before.binnedAt117 == null || op.baseRevision !== current.revision) {
-    return false;
-  }
-  if (current.last_write == null) return false;
-  const written = Date.parse(current.last_write);
-  const now = Date.parse(nowIso);
-  return Number.isFinite(written) && Number.isFinite(now) && now - written >= 0 && now - written <= BIN_UNDO_MS117;
-}
-
 async function planOperation(
   env: Env,
   device: DeviceContext,
@@ -328,8 +310,12 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      // #557: la UI de lotes está apagada hasta #555, pero el servidor sigue vetando binBatch117 a quien no es admin.
-      if (isBinEntity117(op.entity) && op.fields.binBatch117 != null && device.role !== 'admin') {
+      // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
+      if (
+        isBinEntity117(op.entity) &&
+        (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117')) &&
+        device.role !== 'admin'
+      ) {
         return invalid(op, 'forbidden', null);
       }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
@@ -428,17 +414,11 @@ async function planOperation(
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
       }
-      // #557: sigue el veto de binBatch117 a una cuenta que no es administradora.
-      if (isBinEntity117(op.entity) && op.fields.binBatch117 != null && device.role !== 'admin') {
-        return invalid(op, 'forbidden', current);
-      }
-      // Pendiente de #555: regla de la Papelera copiada aquí; se sustituye cuando exista #555.
+      // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
       if (
         isBinEntity117(op.entity) &&
-        Object.hasOwn(op.fields, 'binnedAt117') &&
-        op.fields.binnedAt117 === null &&
-        device.role !== 'admin' &&
-        !undoBin117(op, current, before, device, nowIso)
+        (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117')) &&
+        device.role !== 'admin'
       ) {
         return invalid(op, 'forbidden', current);
       }

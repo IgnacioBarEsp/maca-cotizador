@@ -48,44 +48,25 @@ Ajustes del taller SHALL let a florist with catalog rights choose Descontar flor
 - **WHEN** a collaborator without catalog rights opens the section
 - **THEN** she sees the current mode and cannot save it
 
-### Requirement: Clear and restore workshop lists in batches
+### Requirement: Defer workshop list batches until the bin is available
 
-While the Papelera of #555 does not exist, the batch deletion section of Datos del taller SHALL stay hidden and SHALL NOT offer Borrar todos; the server SHALL still refuse a non-administrator setting `binBatch117` to a non-null value. Once #555 exists and the flag is enabled, Datos del taller SHALL let an administrator move every active bouquet, supply or client to the Papelera as one batch after typing BORRAR, and restore the last batch of that list after typing RECUPERAR, keeping orders, payments and quotes.
+Until #555 is available, Ajustes del taller SHALL hide Datos del taller and all batch actions. The server SHALL restrict the bin fields for clients, models and materials to administrators. End-to-end batch actions and undo for collaborators belong to #555.
 
 #### Scenario: The batch section is hidden while #555 is pending
 
-- **WHEN** an administrator opens Ajustes del taller while `BATCH_BIN_ENABLED117` is false
-- **THEN** the Datos del taller section and Borrar todos do not appear, and the rest of the screen works
+- **WHEN** an administrator opens Ajustes del taller while the bin is unavailable
+- **THEN** Datos del taller and Borrar todos do not appear and other settings remain available
 
-#### Scenario: A collaborator tries to set a batch id
+#### Scenario: A collaborator tries to change bin fields
 
-- **WHEN** an account without the administrator role sends a write that sets `binBatch117` to a non-null value
-- **THEN** the server refuses it with `forbidden`
+- **WHEN** a collaborator tries to set or clear binnedAt117 or binBatch117
+- **THEN** the server refuses the write with forbidden and preserves the record
 
-#### Scenario: Clear a list
+#### Scenario: An administrator restores records from a batch
 
-- **WHEN** an administrator confirms Borrar todos los ramos after typing BORRAR
-- **THEN** every active bouquet gets the same bin time and batch id, the confirmation showed the count now and after and the effect on Mi página, and orders, payments and quotes keep their references
+- **WHEN** an administrator clears the bin fields of a record placed in a batch
+- **THEN** the server restores access to the record and preserves its references
 
-#### Scenario: Restore the previous list
-
-- **WHEN** the administrator on the phone that cleared the batch confirms Recuperar lista anterior after typing RECUPERAR
-- **THEN** the records of the last batch that are still in the Papelera return to the list and records restored or binned separately are left as they are
-
-#### Scenario: Another phone does not offer to restore that batch
-
-- **WHEN** another phone opens the list after the batch was cleared on a different phone
-- **THEN** it does not offer Recuperar lista anterior for that batch, because the last batch lives only in the local metadata of the phone that did the action
-
-#### Scenario: A collaborator tries a batch
-
-- **WHEN** an account without the administrator role sends a batch restore
-- **THEN** the server refuses every write and nothing returns to the list
-
-#### Scenario: Part of the batch fails
-
-- **WHEN** the server refuses some writes of a batch
-- **THEN** the sheet states how many remain and repeating the action does not duplicate any record
 
 ### Requirement: Manage workshop people on the web
 
@@ -140,3 +121,7 @@ The workshop SHALL show Personas del taller only to an administrator, in the gro
 
 - **WHEN** an account without the administrator role requests the people list or any account action
 - **THEN** the server refuses it and no personal data of other accounts is returned
+#### Scenario: Hold account removal while preparing a compatible rollback
+
+- **WHEN** the first publication prepares a rollback version that recognizes removed accounts
+- **THEN** the app and the Worker withhold account removal. A later publication enables removal after confirming that the exact version saved for rollback recognizes removed accounts

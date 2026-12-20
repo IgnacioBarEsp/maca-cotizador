@@ -411,7 +411,7 @@ describe('protocolo v1 contra el Worker', () => {
     expect(acceptedUpdate.results[0]).toMatchObject({ status: 'applied' });
   });
 
-  it('Deshacer de una colaboradora exige baseRevision exacta y 8 s (m8)', async () => {
+  it('El veto de papelera impide a una colaboradora limpiar su propio bin reciente (m8)', async () => {
     const uid = `uid-${crypto.randomUUID()}`;
     await allow(uid);
     await env.DB.prepare(
@@ -422,6 +422,7 @@ describe('protocolo v1 contra el Worker', () => {
       id: helper.link.deviceId, code: helper.link.deviceCode, uid,
       role: 'colaboradora' as const, permissions: ['catalogo' as const],
     };
+    const seedDevice = { ...helperDevice, role: 'admin' as const };
     const at = '2026-12-18T10:00:00.000Z';
     const t0 = Date.parse(at);
     const fields = (): Fields => ({
@@ -436,10 +437,10 @@ describe('protocolo v1 contra el Worker', () => {
     const createBinned = async (entityId: string) => {
       const outcome = await push(
         env,
-        helperDevice,
+        seedDevice,
         [{
           opId: crypto.randomUUID(),
-          deviceId: helperDevice.id,
+          deviceId: seedDevice.id,
           entity: 'model',
           entityId,
           kind: 'create',
@@ -467,11 +468,35 @@ describe('protocolo v1 contra el Worker', () => {
       new QueryBudget(),
       t0 + 1_000,
     );
+    const readFields = async (entityId: string) => JSON.parse((await serverRecord('model', entityId))?.fields ?? '{}');
 
     const fresh = id('mod');
     await createBinned(fresh);
-    expect((await undo(fresh, 1)).results[0]).toMatchObject({ status: 'applied' });
-    expect(JSON.parse((await serverRecord('model', fresh))?.fields ?? '{}')).toMatchObject({ binnedAt117: null, binBatch117: null });
+    const freshBefore = await readFields(fresh);
+    expect((await undo(fresh, 1)).results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    expect(await readFields(fresh)).toEqual(freshBefore);
+
+    const batchOnly = id('mod');
+    await createBinned(batchOnly);
+    const batchBefore = await readFields(batchOnly);
+    const batchOutcome = await push(
+      env,
+      helperDevice,
+      [{
+        opId: crypto.randomUUID(),
+        deviceId: helperDevice.id,
+        entity: 'model',
+        entityId: batchOnly,
+        kind: 'update',
+        fields: { binBatch117: null },
+        baseRevision: 1,
+        protocolVersion: PROTOCOL_VERSION,
+      }],
+      new QueryBudget(),
+      t0 + 1_000,
+    );
+    expect(batchOutcome.results[0]).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    expect(await readFields(batchOnly)).toEqual(batchBefore);
 
     const stale = id('mod');
     await createBinned(stale);

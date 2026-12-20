@@ -65,6 +65,21 @@ async function allow(uid: string): Promise<void> {
   await env.DB.prepare('INSERT OR REPLACE INTO allowlist(uid) VALUES(?)').bind(uid).run();
 }
 
+it('health sin autenticar devuelve 401 y las versiones de personas; otro GET no las expone', async () => {
+  await reset();
+  await seedBase();
+  const versionId = '11111111-1111-4111-8111-111111111111';
+  const runtimeEnv = { ...RUNTIME_ENV, WORKSHOP_ID, MACA_VERSION_METADATA: { id: versionId } };
+  const health = await isolated.fetch(new Request(`${BASE_URL}/api/v1/health`), runtimeEnv);
+  expect(health.status).toBe(401);
+  expect(health.headers.get('x-maca-personas-revision')).toBe('1');
+  expect(health.headers.get('x-maca-personas-version')).toBe(versionId);
+  const other = await isolated.fetch(new Request(`${BASE_URL}/api/v1/account`), runtimeEnv);
+  expect(other.status).toBe(401);
+  expect(other.headers.get('x-maca-personas-revision')).toBeNull();
+  expect(other.headers.get('x-maca-personas-version')).toBeNull();
+});
+
 async function addAdmin(): Promise<{ uid: string; token: string }> {
   const uid = crypto.randomUUID();
   await env.DB.batch([
