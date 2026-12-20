@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**542 de 1146 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**547 de 1151 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -396,6 +396,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Planificar una unión de insumos sin mutar el catálogo | Detectar una referencia que no puede preservarse | Vitest `product/shared/test/merge-presentations117.test.ts` “diagnostica temporada base:true fuera de entero seguro sin lanzar ni devolver plan” |
 | Igualdad de identidades entre las vistas de catálogo | Elegir presentación o tamaño | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Desde Más se elige Por separado, se recarga, se selecciona la misma presentación desde la receta y se abre el tamaño Grande real desde Inicio.” |
 | Igualdad de identidades entre las vistas de catálogo | Búsqueda compuesta | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Las opciones sin precio se indican como pendientes y las búsquedas compuestas conservan sus coincidencias.” |
+| Unión reversible de insumos | Confirmar unión | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “Se confirmó el destino” |
+| Unión reversible de insumos | Deshacer sin pisar cambios | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “un conflicto posterior conservó el recibo” |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -467,6 +469,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Revisar actualizaciones de presentaciones de un insumo existente | Rechazar una actualización sin revisión | Vitest `product/server/test/sync.test.ts` “rechaza una actualización de presentaciones sin revisión base, incluso null” |
 
 | Identidad de existencia por presentación | Leer un saldo guardado con formato anterior | Vitest `product/app/src/order/shelfStore117.test.ts` “lee y codifica saldos separados por presentación sin mover el saldo legado” |
+| Conciliar existencias por identidad de presentación | Compra legada comprobable | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “migra una clave legada null a la presentación actual y conserva modes, bought, cantidad e instante” |
+| Conciliar existencias por identidad de presentación | Cambio simultáneo o interrupción | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “undo exacto, idempotente tras restaurar completo y diagnostica cambios posteriores o estados parciales” |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -877,6 +881,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reactivate a cancelled order while it keeps its delivery data | A refund without its reversals | Vitest `product/server/test/bin555.test.ts` “el caso real: cancelar con reembolso no escribe reversa; reactivar exige la reversa de cada pago y deja «Recibido» en 0 (M2, vuelta 3)” |
 | Reactivate a cancelled order while it keeps its delivery data | Delivery data already retired | Vitest `product/app/src/ui/Bin555.test.ts` “un pedido con datos retirados no ofrece reactivar” |
 | Reactivate a cancelled order while it keeps its delivery data | The cancellation recorded a refund or credit | Vitest `product/server/test/bin555.test.ts` “con crédito vuelve a confirmado y conserva su pago”<br>Vitest `product/app/src/ui/Bin555.test.ts` “reactivar con reembolso dice que se cobrará el anticipo otra vez antes de escribir y confirma Agenda solo con el acuse canónico” |
+| Retirar y recuperar una presentación | Recuperar una presentación retirada | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “La presentación restaurada recuperó su identificador” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
