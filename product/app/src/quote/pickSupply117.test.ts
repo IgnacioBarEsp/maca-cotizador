@@ -1335,4 +1335,164 @@ describe('pickSupply117', () => {
     expect(insertSupply117(next, ctx, choice, 'r-stale-revision')).toBeNull();
     expect(firstPart(next).recipe.rows).toHaveLength(1);
   });
+
+  it('matches composite name + presentation label/size with the same candidates, identity, and price in both views', () => {
+    const fresa = makePresentation({
+      id: 'fresa',
+      label: 'Fresa',
+      size: 'Chica',
+      unitsPerPackage: 5,
+      packagePriceCents: 500,
+      colorId: 'rojo',
+    });
+    const mango = makePresentation({
+      id: 'mango',
+      label: 'Mango',
+      size: 'Grande',
+      unitsPerPackage: 10,
+      packagePriceCents: 1500,
+    });
+    const limon = makePresentation({
+      id: 'limon',
+      label: 'Limón',
+      size: 'Mediano',
+      unitsPerPackage: 4,
+      packagePriceCents: null,
+    });
+    const ctx = makeCtx([
+      [
+        'flor1',
+        makeSupply({
+          presentations: [fresa, mango, limon],
+          colors: [{ id: 'rojo', label: 'Rojo', hex: '#c33', active: true }],
+        }),
+      ],
+    ]);
+    const opened = openFor(ctx);
+
+    const grouped = findSupplies117(opened, ctx, opened.pair.scope, 'rosa');
+    const groupedRow = onlyChoice(grouped);
+    expect(groupedRow.presentations?.map(option => option.presentationId)).toEqual([
+      'fresa',
+      'mango',
+      'limon',
+    ]);
+    const separate = (groupedRow.presentations ?? []).map(option => option);
+    expect(separate).toEqual(groupedRow.presentations);
+    for (const [index, option] of separate.entries()) {
+      expect(option).toBe(groupedRow.presentations?.[index]);
+    }
+    expect(
+      separate.map(option => ({
+        id: option.id,
+        presentationId: option.presentationId,
+        colorId: option.colorId ?? null,
+        packagePriceCents: option.packagePriceCents,
+        unitsPerPackage: option.unitsPerPackage,
+      })),
+    ).toEqual([
+      {
+        id: 'flor1',
+        presentationId: 'fresa',
+        colorId: 'rojo',
+        packagePriceCents: 500,
+        unitsPerPackage: 5,
+      },
+      {
+        id: 'flor1',
+        presentationId: 'mango',
+        colorId: null,
+        packagePriceCents: 1500,
+        unitsPerPackage: 10,
+      },
+      {
+        id: 'flor1',
+        presentationId: 'limon',
+        colorId: null,
+        packagePriceCents: null,
+        unitsPerPackage: 4,
+      },
+    ]);
+
+    const fresaMatches = findSupplies117(opened, ctx, opened.pair.scope, 'rosa fresa');
+    const fresaBySize = findSupplies117(opened, ctx, opened.pair.scope, 'fresa chica');
+    expect(fresaMatches).toHaveLength(1);
+    expect(fresaBySize).toHaveLength(1);
+    const fresaChoice = onlyChoice(fresaMatches);
+    expect(onlyChoice(fresaBySize)).toEqual(fresaChoice);
+    expect(fresaChoice).toMatchObject({
+      id: 'flor1',
+      presentationId: 'fresa',
+      presentationLabel: 'Fresa',
+      presentationSize: 'Chica',
+      colorId: 'rojo',
+      packagePriceCents: 500,
+      unitsPerPackage: 5,
+      pending: false,
+      selectable: true,
+    });
+    const fresaNext = insertSupply117(opened, ctx, fresaChoice, 'r-fresa');
+    expect(fresaNext).not.toBeNull();
+    if (!fresaNext) throw new Error('expected Fresa insert');
+    expect(onlyRow(fresaNext).line).toMatchObject({
+      materialId: 'flor1',
+      presentationId: 'fresa',
+      presentationLabel: 'Fresa',
+      presentationSize: 'Chica',
+      colorId: 'rojo',
+      packagePriceCents: 500,
+      unitsPerPackage: 5,
+      qty: '1',
+    });
+    expect(priceOf(fresaNext)).toBe(260);
+
+    const mangoChoice = onlyChoice(
+      findSupplies117(opened, ctx, opened.pair.scope, 'mango grande'),
+    );
+    expect(mangoChoice).toMatchObject({
+      id: 'flor1',
+      presentationId: 'mango',
+      presentationLabel: 'Mango',
+      presentationSize: 'Grande',
+      packagePriceCents: 1500,
+      unitsPerPackage: 10,
+    });
+    const mangoNext = insertSupply117(opened, ctx, mangoChoice, 'r-mango');
+    expect(mangoNext).not.toBeNull();
+    if (!mangoNext) throw new Error('expected Mango insert');
+    expect(onlyRow(mangoNext).line).toMatchObject({
+      materialId: 'flor1',
+      presentationId: 'mango',
+      presentationLabel: 'Mango',
+      presentationSize: 'Grande',
+      packagePriceCents: 1500,
+      unitsPerPackage: 10,
+      qty: '1',
+    });
+    expect(priceOf(mangoNext)).toBe(390);
+
+    expect(
+      findSupplies117(opened, ctx, opened.pair.scope, 'rosa fresa grande'),
+    ).toEqual([]);
+    expect(
+      findSupplies117(opened, ctx, opened.pair.scope, 'rosa limón'),
+    ).toHaveLength(1);
+    const pendingChoice = onlyChoice(
+      findSupplies117(opened, ctx, opened.pair.scope, 'rosa limón'),
+    );
+    expect(pendingChoice).toMatchObject({
+      id: 'flor1',
+      presentationId: 'limon',
+      presentationLabel: 'Limón',
+      presentationSize: 'Mediano',
+      packagePriceCents: null,
+      pending: true,
+      presentationPending: true,
+      selectable: false,
+      disabled: true,
+    });
+    expect(insertSupply117(opened, ctx, pendingChoice, 'r-pending')).toBeNull();
+    expect(insertSupply117(opened, ctx, separate[2] as Choice117, 'r-separate-pending')).toBeNull();
+    expect(firstPart(opened).recipe.rows).toHaveLength(0);
+  });
 });

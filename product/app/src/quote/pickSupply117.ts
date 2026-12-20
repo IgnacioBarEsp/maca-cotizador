@@ -46,6 +46,13 @@ function normalize117(value: string): string {
     .trim();
 }
 
+function matchesComposite117(parts: readonly (string | null | undefined)[], query: string): boolean {
+  const tokens = normalize117(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = normalize117(parts.filter((part): part is string => typeof part === 'string').join(' '));
+  return tokens.every((token) => haystack.includes(token));
+}
+
 function sameScope117(a: Scope117, b: Scope117): boolean {
   return (
     a.workshop === b.workshop &&
@@ -424,13 +431,11 @@ export function findSupplies117(
   if (expected.workshop !== ctx.data.workshop) return null;
   if (expected.session !== ctx.data.sessionKey) return null;
 
-  const needle = normalize117(query);
   const choices: Choice117[] = [];
 
   for (const [key, supply] of ctx.data.supplies.entries()) {
     if (key !== supply.id) continue;
     if (!supply.active || supply.pending === true) continue;
-    if (!normalize117(supply.name).includes(needle)) continue;
 
     const configured = configuredPresentations117(supply);
     if (configured.length > 0) {
@@ -448,6 +453,14 @@ export function findSupplies117(
         }
         if (!visiblePresentation117(supply, presentation)) continue;
         seen.add(presentation.id);
+        if (
+          !matchesComposite117(
+            [supply.name, presentation.label, presentation.size],
+            query,
+          )
+        ) {
+          continue;
+        }
 
         if (isPendingPresentation(presentation)) {
           options.push(pendingChoice117(supply, presentation, expected, ctx.key));
@@ -476,6 +489,7 @@ export function findSupplies117(
       continue;
     }
 
+    if (!matchesComposite117([supply.name], query)) continue;
     const line = freshLine117(supply, ctx.data.season);
     if (line === null) continue;
 

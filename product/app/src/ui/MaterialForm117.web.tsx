@@ -47,9 +47,22 @@ const PRESENTATION_UNITS = [
 
 type UnitOffer117 = { index: number; unit: string };
 
-export function MaterialForm117(props: MaterialFormProps117) {
+type MaterialForm117Props = MaterialFormProps117 & {
+  /** Listing row that opened the form: only focus/scroll, never changes the form data. */
+  focusPresentationId?: string | null;
+  presentationId?: string | null;
+  initialPresentationId?: string | null;
+};
+
+export function MaterialForm117(props: MaterialForm117Props) {
   const originalRef = useRef<MaterialRecord | null>(props.original);
   const original = originalRef.current;
+  const presentationRefs = useRef(new Map<string, HTMLElement>());
+  const focusPresentationId =
+    props.focusPresentationId ??
+    props.presentationId ??
+    props.initialPresentationId ??
+    null;
   const [v, setV] = useState<Form117>(() =>
     beginForm117(original, props.today),
   );
@@ -77,6 +90,16 @@ export function MaterialForm117(props: MaterialFormProps117) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!focusPresentationId) return;
+    const target = presentationRefs.current.get(focusPresentationId);
+    if (!target) return;
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center' });
+    }
+    target.focus({ preventScroll: true });
+  }, [focusPresentationId]);
 
   const patch = (changes: Partial<Form117>): void => {
     setV((prev) => ({ ...prev, ...changes }));
@@ -446,6 +469,15 @@ export function MaterialForm117(props: MaterialFormProps117) {
                 className="panel stack"
                 key={presentation.id}
                 data-testid={`presentation-${index}`}
+                data-presentation-id={presentation.id}
+                tabIndex={-1}
+                ref={(node) => {
+                  if (node) {
+                    presentationRefs.current.set(presentation.id, node);
+                  } else {
+                    presentationRefs.current.delete(presentation.id);
+                  }
+                }}
               >
                 <div className="spread">
                   <b>

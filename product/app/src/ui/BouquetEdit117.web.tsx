@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLayoutEffect } from 'react';
 import { beginBouquet117, bouquetInput117 } from '../catalog/bouquetForm117';
 import type { BouquetForm117, EditSize117 } from '../catalog/bouquetForm117';
@@ -8,6 +8,7 @@ import type { RecipeLine } from '../../../shared/src/domain/catalog';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
 import { materialStyle117 } from './materialStyle117';
+import { usePresentationView117 } from './usePresentationView117';
 import {
   isPendingPresentation,
   isValidPresentation,
@@ -131,6 +132,26 @@ function visiblePresentation117(
   );
 }
 
+function normalize117(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function matchesComposite117(
+  parts: readonly (string | null | undefined)[],
+  query: string,
+): boolean {
+  const tokens = normalize117(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = normalize117(
+    parts.filter((part): part is string => typeof part === 'string').join(' '),
+  );
+  return tokens.every(token => haystack.includes(token));
+}
+
 function groupThousands117(integerText: string): string {
   return integerText.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
@@ -238,6 +259,7 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
   saved: (id: string, sizeId: string | null) => void;
   initialForm: BouquetForm117;
 }) {
+  const view = usePresentationView117();
   const [form, setForm] = useState<BouquetForm117>(initialForm);
   const [activeIdx, setActiveIdx] = useState<number>(() => sizeId === null ? 0 : Math.max(0, form.sizes.findIndex(s => s.id === sizeId)));
   const [undo, setUndo] = useState<Undo117 | null>(null);
@@ -437,11 +459,8 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
     }
   }
 
-  const q = search.trim().toLowerCase();
   const choices: MaterialChoice117[] = port.items
-    .filter(m =>
-      m.active && (q === '' || m.name.toLowerCase().includes(q) || m.kind.toLowerCase().includes(q) || m.synonyms.some(s => s.toLowerCase().includes(q))),
-    )
+    .filter(m => m.active)
     .flatMap((m): MaterialChoice117[] => {
       const configured = presentationsOf117(m);
       if (configured.length > 0) {
@@ -458,10 +477,21 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
           }
           if (!visiblePresentation117(m, presentation)) continue;
           seen.add(presentation.id);
+          const label = presentationLabel117(m, presentation, true);
+          const size =
+            typeof presentation.size === 'string' ? presentation.size : '';
+          if (
+            !matchesComposite117(
+              [m.name, m.kind, ...(m.synonyms ?? []), label, size],
+              search,
+            )
+          ) {
+            continue;
+          }
           const pending = isPendingPresentation(presentation);
           options.push({
             id: presentation.id,
-            label: presentationLabel117(m, presentation, true),
+            label,
             pending,
             selectable: !pending && isValidPresentation(presentation),
             cost: costOfPresentation117(m, presentation),
@@ -476,6 +506,14 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
           return [{ material: m, mode: 'single', options }];
         }
         return [{ material: m, mode: 'multiple', options }];
+      }
+      if (
+        !matchesComposite117(
+          [m.name, m.kind, ...(m.synonyms ?? [])],
+          search,
+        )
+      ) {
+        return [];
       }
       return [{ material: m, mode: 'base', options: [] }];
     });
@@ -661,6 +699,27 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
                   <button key={m.id} type="button" className="btn light" onClick={() => addMaterial(m.id, null)}>
                     {m.name} · {m.kind}
                   </button>
+                );
+              }
+              if (view === 'separate') {
+                return (
+                  <Fragment key={m.id}>
+                    {row.options.map(option => {
+                      const disabled = option.pending || !option.selectable;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className="btn light"
+                          disabled={disabled}
+                          aria-disabled={disabled}
+                          onClick={() => { if (!disabled) addMaterial(m.id, option.id); }}
+                        >
+                          {m.name} · {option.label} · {option.cost}
+                        </button>
+                      );
+                    })}
+                  </Fragment>
                 );
               }
               if (row.mode === 'single' || row.mode === 'pending') {
