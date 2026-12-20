@@ -16,9 +16,10 @@ export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
+import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
+import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 
-export const SHORT_TEXT_MAX = 120;
-export const NOTE_MAX = 500;
+export { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 export const JSON_FIELD_MAX_BYTES = 16 * 1024;
 export const RECORD_MAX_BYTES = 32 * 1024;
 export const LIST_MAX_ITEMS = 60;
@@ -45,17 +46,21 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
   material: ['mergedInto117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
-  order: ['folioReview', 'anonymizedAt', 'counterReversal117'],
+  order: ['folioReview', 'anonymizedAt', 'counterReversal117', 'trackCode117', 'trackSince117'],
 };
 
 /**
  * Personal fields that the retention clears (10-data-model §6, D-019, D-029). A required one stops being required once
- * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them (anonymizeFields).
+ * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them, and the free text of
+ * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields).
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
   quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117', 'counterSale117'],
-  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes', 'booking117'],
+  order: [
+    'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
+    'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117', 'buyer',
+  ],
 };
 
 /**
@@ -69,6 +74,29 @@ export function writesPersonalField(entity: EntityName, patch: Fields): boolean 
   return (PERSONAL_FIELDS[entity] ?? []).some((key) => patch[key] !== undefined && patch[key] !== null);
 }
 
+/** Fixed trace left in place of a free-text exception or correction reason when a record is anonymized. */
+export const ANONYMIZED_REASON = 'Excepción';
+
+function anonymizeTraceReasons(value: string): string {
+  try {
+    const entries = JSON.parse(value) as unknown;
+    if (!Array.isArray(entries)) return value;
+    return JSON.stringify(entries.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+      const record = entry as Record<string, unknown>;
+      return typeof record.reason === 'string' ? { ...record, reason: ANONYMIZED_REASON } : entry;
+    }));
+  } catch {
+    // An unreadable trace stays as it was: the dictionary already refuses it.
+    return value;
+  }
+}
+
+/** #560: a setting write that touches «Activar en pedidos nuevos»; the Worker requires the current revision. */
+export function changesTrackNew117(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && Object.hasOwn(fields, 'trackNew117');
+}
+
 /**
  * The record without its personal fields and with `anonymizedAt`, the only way the product anonymizes: the daily
  * retention and the monthly backup both use it. An already anonymized record keeps its first instant.
@@ -80,16 +108,20 @@ export function anonymizeFields(entity: EntityName, fields: Fields, at: string):
   for (const [key, value] of Object.entries(fields)) {
     if (!personal.includes(key)) result[key] = value;
   }
-  if (entity === 'order' && typeof fields.deliveryHistory === 'string') {
-    try {
-      const events = JSON.parse(fields.deliveryHistory) as unknown[];
-      if (Array.isArray(events)) {
-        result.deliveryHistory = JSON.stringify(events.map((event) =>
-          event && typeof event === 'object' ? { ...event, receiverName: null, receiverRelation: null } : event));
+  if (entity === 'order') {
+    if (typeof fields.deliveryHistory === 'string') {
+      try {
+        const events = JSON.parse(fields.deliveryHistory) as unknown[];
+        if (Array.isArray(events)) {
+          result.deliveryHistory = JSON.stringify(events.map((event) =>
+            event && typeof event === 'object' ? { ...event, receiverName: null, receiverRelation: null } : event));
+        }
+      } catch {
+        // An unreadable history stays as it was: the dictionary already refuses it.
       }
-    } catch {
-      // An unreadable history stays as it was: the dictionary already refuses it.
     }
+    if (typeof result.stateHistory === 'string') result.stateHistory = anonymizeTraceReasons(result.stateHistory);
+    if (typeof result.ruleOverrides === 'string') result.ruleOverrides = anonymizeTraceReasons(result.ruleOverrides);
   }
   result.anonymizedAt = typeof fields.anonymizedAt === 'string' ? fields.anonymizedAt : at;
   return result;
@@ -104,6 +136,8 @@ interface FieldRule {
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** The tracking code (#560): only the Worker writes it, so a device op that sets it is refused before this rule. */
+const TRACK_CODE117 = new RegExp(`^[${TRACK_CODE_ALPHABET117}]{${TRACK_CODE_LENGTH117}}$`);
 const LOCAL_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SEED_DIGEST = /^[0-9a-f]{64}$/;
@@ -132,6 +166,9 @@ const bool: Check = (value) => (typeof value === 'boolean' ? null : 'booleano');
 const instant: Check = (value) => (typeof value === 'string' && ISO_INSTANT.test(value) ? null : 'instante');
 
 const localTime: Check = (value) => (typeof value === 'string' && LOCAL_TIME.test(value) ? null : 'hora');
+const deliveryReason: Check = (value) =>
+  typeof value === 'string' && value.length > 0 && value.length <= 200 && value === value.trim()
+  && !/[\u0000-\u001F\u007F]/.test(value) ? null : 'texto';
 
 const localDate: Check = (value) => (typeof value === 'string' && LOCAL_DATE.test(value) ? null : 'fecha');
 
@@ -483,6 +520,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     retentionRecipientDays: req(integer(1, 3650)),
     retentionOpenQuoteDays: req(integer(1, 3650)),
     quoteValidDays: opt(integer(1, 60)),
+    // Seguimiento (#560): «Activar en pedidos nuevos»; ausente es apagado.
+    trackNew117: opt(bool),
   },
   material: {
     ...common,
@@ -505,7 +544,6 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     photoKey: opt(text(200)),
     seedDigest: opt(seedDigestCheck),
-    // #555: en la papelera desde este instante. Ausente o null: activo.
     binnedAt117: opt(instant),
     binBatch117: opt(id),
     // #609: material origen unido; apunta al material destino. Sólo Worker. Mientras existe,
@@ -592,6 +630,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     originRef: opt(text(SHORT_TEXT_MAX)),
     booking117: opt((value) => readBooking117(value) ? null : 'booking117'),
     clientId: opt(id),
+    buyer: opt(text(SHORT_TEXT_MAX)),
     modelId: opt(id),
     variantId: opt(id),
     description: req(text(SHORT_TEXT_MAX)),
@@ -610,6 +649,13 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     recipientPhone: opt(text(SHORT_TEXT_MAX)),
     cardMessage: opt(text(NOTE_MAX)),
     deliveryMedium: opt(oneOf(['taxi', 'repartidor', 'propio', 'otro'])),
+    // Additive delivery edit data for legacy orders that have no booking117.
+    deliveryJob117: opt(text(60)),
+    deliveryDriver117: opt(text(SHORT_TEXT_MAX)),
+    deliverySurprise117: opt(bool),
+    deliveryShift117: opt(text(SHORT_TEXT_MAX)),
+    deliveryZone117: opt(text(SHORT_TEXT_MAX)),
+    deliveryReason117: opt(deliveryReason),
     state: req(oneOf(ORDER_STATES)),
     stateHistory: req(jsonList(isStateChange)),
     pickupByOther: opt(bool),
@@ -628,6 +674,10 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     paymentChecks117: opt(paymentChecks117Check),
     counterReversal117: opt(counterReversal117Check),
+    // Seguimiento (#560): el switch del pedido y, solo del servidor, su código y el instante del último encendido.
+    track117: opt((value) => (readTrack117(value) ? null : 'json')),
+    trackCode117: opt((value) => (typeof value === 'string' && TRACK_CODE117.test(value) ? null : 'codigo')),
+    trackSince117: opt(auditInstant),
     anonymizedAt: opt(auditInstant),
   },
   payment: {
@@ -646,8 +696,13 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
   },
 };
 
+/** Creation context: some fields new records require do not invalidate older rows that are read or edited. */
+export interface ValidateRecordOptions {
+  create?: boolean;
+}
+
 /** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
-const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
+const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecordOptions) => string | null>> = {
   material: (fields) => {
     const colors = readJsonArray(fields.colors);
     const presentations = readJsonArray(fields.presentations);
@@ -708,13 +763,20 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
     return null;
   },
-  order: (fields) => {
+  order: (fields, options) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
     if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    // #94: external folio and buyer are required to create a platform order. Older platform rows may lack
+    // them and stay readable and editable, so the obligation only applies when creating.
+    if (fields.origin === 'plataforma' && options.create && !fields.anonymizedAt) {
+      if (!fields.originRef) return 'bad_fields:originRef:obligatorio';
+      if (!fields.buyer) return 'bad_fields:buyer:obligatorio';
+    }
     if (fields.booking117 != null && fields.origin !== 'propio') return 'bad_fields:booking117:origen';
     if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
     const modality = fields.modality as DeliveryMode;
     const history = JSON.parse(String(fields.stateHistory)) as StateChange[];
+    const otherModality: DeliveryMode = modality === 'envio' ? 'recoleccion' : 'envio';
     if (history.some((change, index) => {
       // #555: a cancelled order returns to the state it left when it was cancelled.
       const previous = index > 0 ? history[index - 1] : undefined;
@@ -722,9 +784,15 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
       const reactivation = change.from === 'cancelado' && previous?.to === 'cancelado'
         && (previous.from === change.to || change.to === 'pendiente_anticipo')
         && change.to !== 'cancelado' && change.to !== 'entregado';
-      const transition = reactivation ? 'forward' : orderTransition(change.from, change.to, modality);
-      return !transition || (transition === 'correction' && !change.reason?.trim())
-        || (index > 0 && history[index - 1]?.to !== change.from);
+      // Earlier legs stay valid under the modality they had when a delivery edit later switches
+      // modality; only the latest leg is required to follow the current modality.
+      const reason = change.reason?.trim();
+      const modes: DeliveryMode[] = index === history.length - 1 ? [modality] : [modality, otherModality];
+      const valid = reactivation || modes.some((mode) => {
+        const transition = orderTransition(change.from, change.to, mode);
+        return transition !== null && (transition === 'forward' || Boolean(reason));
+      });
+      return !valid || (index > 0 && history[index - 1]?.to !== change.from);
     }) || (history.length && history.at(-1)?.to !== fields.state)) return 'bad_fields:stateHistory:transicion';
     if (fields.state === 'en_camino' && modality !== 'envio') return 'bad_fields:state:modalidad';
     if (modality === 'envio' && !fields.anonymizedAt) {
@@ -737,7 +805,8 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
       if (modality === 'recoleccion') {
         const missing = require('deliveryTime');
         if (missing) return missing;
-        if (fields.shippingCents !== 0) return 'bad_fields:shippingCents:recoleccion';
+        // The shipping fee agreed on the quote is kept even when an active delivery
+        // is corrected to store pickup; new bookings still start with no shipping fee.
         const forbidden = ['address', 'addressRefs', 'shiftId', 'zoneId', 'recipientName', 'recipientPhone', 'deliveryMedium'];
         const present = forbidden.find((key) => fields[key] != null);
         if (present) return `bad_fields:${present}:recoleccion`;
@@ -796,7 +865,7 @@ export function kindAllowed(entity: EntityName, kind: OperationKind): boolean {
  * Validates a whole record (the result after merging an update). Returns null when valid, or a reason such as
  * `bad_fields:name:texto`. A deleted record (tombstone) is not validated.
  */
-export function validateRecord(entity: EntityName, fields: Fields): string | null {
+export function validateRecord(entity: EntityName, fields: Fields, options: ValidateRecordOptions = {}): string | null {
   const rules = RULES[entity];
   if (!rules) return null;
   if (new TextEncoder().encode(JSON.stringify(fields)).length > RECORD_MAX_BYTES) return 'bad_fields:registro:tamaño';
@@ -813,7 +882,7 @@ export function validateRecord(entity: EntityName, fields: Fields): string | nul
     const problem = rule.check(value, fields);
     if (problem) return `bad_fields:${key}:${problem}`;
   }
-  return WHOLE[entity]?.(fields) ?? null;
+  return WHOLE[entity]?.(fields, options) ?? null;
 }
 
 /** The first field only the server writes that a device operation sets, or null. */

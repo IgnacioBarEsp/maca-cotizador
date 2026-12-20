@@ -14,8 +14,8 @@ import { reactivationState555 } from '../../shared/src/domain/bin555';
 import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { countingDb, D1_QUERY_LIMIT, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
-import { push, RESERVED_PER_ATTEMPT } from '../src/sync';
-import { acceptedQuote, deviceOf, newClient, orderFields, quoteFields, serverRecord, type TestClient } from './helpers';
+import { COUNTER_RESERVED_PER_ATTEMPT_624, push, RESERVED_PER_ATTEMPT } from '../src/sync';
+import { acceptedQuote, allow, deviceOf, newClient, orderFields, quoteFields, serverRecord, type TestClient } from './helpers';
 
 const asOf = Date.parse('2026-11-29T06:00:00Z');
 const at = new Date(asOf).toISOString();
@@ -112,7 +112,8 @@ describe('counter sale v1.17 on the Worker (#624)', () => {
     expect(failed.results).toEqual([]);
     expect(failed.retries).toBeGreaterThanOrEqual(1);
     expect(budget.limit).toBe(D1_QUERY_LIMIT);
-    expect(budget.canSpend(RESERVED_PER_ATTEMPT)).toBe(false);
+    expect(budget.used).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    expect(budget.canSpend(COUNTER_RESERVED_PER_ATTEMPT_624)).toBe(false);
     expect(await serverRecord('order', sale.orderId)).toBeNull();
     expect(await serverRecord('payment', sale.paymentId)).toBeNull();
     expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toBeNull();
@@ -194,6 +195,26 @@ describe('counter sale v1.17 on the Worker (#624)', () => {
     expect(relatedQuote).toMatchObject({ id: quoteId, fields: { status: 'borrador' } });
     expect(readCounterSaleMarker117(relatedQuote!.fields)).toMatchObject({ orderId: sale.orderId, paymentId: sale.paymentId });
 
+    const nearBudget = new QueryBudget();
+    const filler = countingDb(env.DB, nearBudget);
+    for (let guard = 0; nearBudget.used < nearBudget.limit - COUNTER_RESERVED_PER_ATTEMPT_624 && guard < D1_QUERY_LIMIT; guard += 1) {
+      await filler.prepare('SELECT 1 AS ok').first();
+    }
+    expect(nearBudget.limit - nearBudget.used).toBe(COUNTER_RESERVED_PER_ATTEMPT_624);
+    const prefix = op(user, 'order', id(), 'update', { state: 'confirmado' }, { baseRevision: 1 });
+    const near = await push(
+      { ...env, ORDER_EXTENSIONS117_ENABLED: 'true', DB: countingDb(env.DB, nearBudget) } as Env,
+      deviceOf(user),
+      [prefix, reversal],
+      nearBudget,
+      asOf,
+    );
+    expect(near.results).toHaveLength(1);
+    expect(near.results[0]).toMatchObject({ opId: prefix.opId, status: 'invalid' });
+    expect(nearBudget.used).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    expect(nearBudget.canSpend(COUNTER_RESERVED_PER_ATTEMPT_624)).toBe(false);
+    expect(nearBudget.canSpend(RESERVED_PER_ATTEMPT)).toBe(true);
+
     const failing = intercept(async (_, statements) => env.DB.batch([
       ...statements.slice(0, -1),
       env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) VALUES (NULL)'),
@@ -203,7 +224,8 @@ describe('counter sale v1.17 on the Worker (#624)', () => {
     expect(failed.results).toEqual([]);
     expect(failed.retries).toBeGreaterThanOrEqual(1);
     expect(budget.limit).toBe(D1_QUERY_LIMIT);
-    expect(budget.canSpend(RESERVED_PER_ATTEMPT)).toBe(false);
+    expect(budget.used).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    expect(budget.canSpend(COUNTER_RESERVED_PER_ATTEMPT_624)).toBe(false);
     expect(JSON.parse((await serverRecord('order', sale.orderId))!.fields).state).toBe('confirmado');
     expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).not.toBeNull();
     expect(await serverRecord('payment', reversalId)).toBeNull();
@@ -428,6 +450,195 @@ describe('counter sale v1.17 on the Worker (#624)', () => {
       expect((JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields).state).toBe('confirmado');
     } finally {
       await env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").bind(epochBefore).run();
+    }
+  });
+
+  it('rechaza encadenar la reversión v1.17 por pedido o quote', async () => {
+    const user = await newClient();
+    const quoteId = id();
+    const quote = await seedQuote(user, quoteId);
+    const sale = counterSaleOperation(user, quoteId, quote);
+    expect((await send(user, sale.create)).results[0]?.status).toBe('applied');
+    const orderRow = (await serverRecord('order', sale.orderId))!;
+    const quoteRow = (await serverRecord('quote', quoteId))!;
+    const orderBefore = JSON.parse(orderRow.fields) as Fields;
+    const quoteBefore = JSON.parse(quoteRow.fields) as Fields;
+    const reversalId = id();
+    const reversalFields = counterSalePaymentReversalFields117(
+      { ...sale.paymentFields, id: sale.paymentId },
+      { orderId: sale.orderId, actor: user.link.uid, at, reason: 'Error de captura' },
+    );
+    const orderPatch = counterSaleOrderPatch117(orderBefore, { actor: user.link.uid, at, reason: 'Error de captura' });
+    const reversal = (
+      orderPrevOpId: string | null,
+      quotePrevOpId: string | null,
+      orderBaseRevision = orderRow.revision,
+    ) => op(user, 'order', sale.orderId, 'update', orderPatch, {
+      baseRevision: orderBaseRevision, prevOpId: orderPrevOpId,
+      counterReversal117: {
+        payment: { id: reversalId, fields: reversalFields },
+        quote: {
+          id: quoteId, fields: counterSaleRestoredQuoteFields117(quoteBefore),
+          baseRevision: quoteRow.revision, prevOpId: quotePrevOpId,
+        },
+        reason: 'Error de captura',
+      },
+    });
+
+    const chainedOrder = reversal(sale.create.opId, null);
+    expect((await send(user, chainedOrder)).results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    const staleOrder = reversal(null, null, orderRow.revision - 1);
+    expect((await send(user, staleOrder)).results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    const chainedQuote = reversal(null, sale.create.opId);
+    expect((await send(user, chainedQuote)).results[0]).toMatchObject({ status: 'invalid', reason: 'stale_quote_revision' });
+    for (const rejected of [chainedOrder, staleOrder, chainedQuote]) {
+      expect(await count('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?', rejected.opId)).toBe(0);
+    }
+    expect(await serverRecord('payment', reversalId)).toBeNull();
+    expect((await serverRecord('order', sale.orderId))!.revision).toBe(orderRow.revision);
+    expect((await serverRecord('quote', quoteId))!.revision).toBe(quoteRow.revision);
+    expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).not.toBeNull();
+  });
+
+  it('detiene el push tras device_revoked y no aplica ni registra el sufijo', async () => {
+    const user = await newClient();
+    const quoteId = id();
+    const quote = await seedQuote(user, quoteId);
+    const sale = counterSaleOperation(user, quoteId, quote);
+    const suffixQuoteId = id();
+    const suffixFields: Fields = { ...quote };
+    delete suffixFields.draft117;
+    const suffix = op(user, 'quote', suffixQuoteId, 'create', suffixFields);
+    try {
+      const revokedHook = intercept(async (next) => {
+        await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?').bind(at, user.link.deviceId).run();
+        return next();
+      });
+      const outcome = await push(
+        { ...env, ORDER_EXTENSIONS117_ENABLED: 'true', DB: revokedHook } as Env,
+        deviceOf(user),
+        [sale.create, suffix],
+        new QueryBudget(),
+        asOf,
+      );
+      expect(outcome.results).toEqual([
+        { opId: sale.create.opId, status: 'invalid', record: null, reason: 'device_revoked' },
+      ]);
+      expect(outcome.retries).toBe(0);
+      expect(await serverRecord('order', sale.orderId)).toBeNull();
+      expect(await serverRecord('quote', suffixQuoteId)).toBeNull();
+      expect(await count('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?', suffix.opId)).toBe(0);
+    } finally {
+      await env.DB.prepare('UPDATE devices SET revoked_at = NULL WHERE id = ?').bind(user.link.deviceId).run();
+    }
+  });
+
+  it('#624: si retiran el permiso entre el plan y el lote, venta y reversa se rechazan sin escribir ni ACK', async () => {
+    const uid = `uid-${crypto.randomUUID()}`;
+    await allow(uid);
+    await env.DB.prepare(
+      "INSERT INTO accounts (uid, role, status, permissions) VALUES (?, 'colaboradora', 'activa', ?)",
+    ).bind(uid, JSON.stringify(['pedidos'])).run();
+    const user = await newClient(uid);
+    const device = {
+      id: user.link.deviceId,
+      code: user.link.deviceCode,
+      uid,
+      role: 'colaboradora' as const,
+      permissions: ['pedidos' as const],
+    };
+    const pushAs = (operation: Operation, DB: D1Database = env.DB) => push(
+      { ...env, ORDER_EXTENSIONS117_ENABLED: 'true', DB } as Env,
+      device,
+      [operation],
+      new QueryBudget(),
+      asOf,
+    );
+    const setPermission = (permission: string) => env.DB.prepare('UPDATE accounts SET permissions = ? WHERE uid = ?')
+      .bind(JSON.stringify([permission]), uid).run();
+    const quoteId = id();
+    const quote = await seedQuote(user, quoteId);
+    const sale = counterSaleOperation(user, quoteId, quote);
+    const snapshot = () => env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM records) AS rows,
+              (SELECT COUNT(*) FROM change_log) AS log,
+              (SELECT COUNT(*) FROM applied_ops) AS receipts,
+              (SELECT COUNT(*) FROM payment_reversal) AS reversals,
+              (SELECT COUNT(*) FROM order_quote WHERE quote_id = ?1) AS links,
+              (SELECT revision FROM records WHERE entity = 'quote' AND id = ?1) AS quoteRevision`,
+    ).bind(quoteId).first<{ rows: number; log: number; receipts: number; reversals: number; links: number; quoteRevision: number }>();
+    try {
+      const beforeSale = await snapshot();
+      const saleHook = intercept(async (next) => {
+        await setPermission('catalogo');
+        return next();
+      });
+      const blockedSale = await pushAs(sale.create, saleHook);
+      expect(blockedSale.results[0]).toEqual({ opId: sale.create.opId, status: 'invalid', record: null, reason: 'sin_permiso' });
+      expect(blockedSale.retries).toBe(0);
+      expect(await snapshot()).toEqual(beforeSale);
+      expect(await serverRecord('order', sale.orderId)).toBeNull();
+      expect(await serverRecord('payment', sale.paymentId)).toBeNull();
+      expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toBeNull();
+      expect(await count('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?', sale.create.opId)).toBe(0);
+
+      await setPermission('pedidos');
+      const revokedSaleHook = intercept(async (next) => {
+        await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?').bind(at, user.link.deviceId).run();
+        return next();
+      });
+      const revokedSale = await pushAs(sale.create, revokedSaleHook);
+      expect(revokedSale.results[0]).toEqual({ opId: sale.create.opId, status: 'invalid', record: null, reason: 'device_revoked' });
+      expect(revokedSale.retries).toBe(0);
+      expect(await snapshot()).toEqual(beforeSale);
+      await env.DB.prepare('UPDATE devices SET revoked_at = NULL WHERE id = ?').bind(user.link.deviceId).run();
+      expect((await pushAs(sale.create)).results[0]).toMatchObject({ status: 'applied' });
+
+      const orderBefore = JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields;
+      const quoteRow = (await serverRecord('quote', quoteId))!;
+      const quoteBefore = JSON.parse(quoteRow.fields) as Fields;
+      const reversalId = id();
+      const reversalFields = counterSalePaymentReversalFields117(
+        { ...sale.paymentFields, id: sale.paymentId },
+        { orderId: sale.orderId, actor: user.link.uid, at, reason: 'Error de captura' },
+      );
+      const reversal = op(user, 'order', sale.orderId, 'update', counterSaleOrderPatch117(orderBefore, { actor: user.link.uid, at, reason: 'Error de captura' }), {
+        baseRevision: 1, prevOpId: null,
+        counterReversal117: {
+          payment: { id: reversalId, fields: reversalFields },
+          quote: { id: quoteId, fields: counterSaleRestoredQuoteFields117(quoteBefore), baseRevision: quoteRow.revision, prevOpId: null },
+          reason: 'Error de captura',
+        },
+      });
+      const beforeReversal = await snapshot();
+      const reversalHook = intercept(async (next) => {
+        await setPermission('catalogo');
+        return next();
+      });
+      const blockedReversal = await pushAs(reversal, reversalHook);
+      expect(blockedReversal.results[0]).toEqual({ opId: reversal.opId, status: 'invalid', record: null, reason: 'sin_permiso' });
+      expect(blockedReversal.retries).toBe(0);
+      expect(await snapshot()).toEqual(beforeReversal);
+      expect(await serverRecord('payment', reversalId)).toBeNull();
+      expect(JSON.parse((await serverRecord('order', sale.orderId))!.fields).state).toBe('confirmado');
+      expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toMatchObject({
+        orderId: sale.orderId, paymentId: sale.paymentId,
+      });
+      expect(await count('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?', sale.paymentId)).toBe(0);
+      expect(await count('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?', reversal.opId)).toBe(0);
+
+      await setPermission('pedidos');
+      const revokedReversalHook = intercept(async (next) => {
+        await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?').bind(at, user.link.deviceId).run();
+        return next();
+      });
+      const revokedReversal = await pushAs(reversal, revokedReversalHook);
+      expect(revokedReversal.results[0]).toEqual({ opId: reversal.opId, status: 'invalid', record: null, reason: 'device_revoked' });
+      expect(revokedReversal.retries).toBe(0);
+      expect(await snapshot()).toEqual(beforeReversal);
+    } finally {
+      await setPermission('pedidos');
+      await env.DB.prepare('UPDATE devices SET revoked_at = NULL WHERE id = ?').bind(user.link.deviceId).run();
     }
   });
 });

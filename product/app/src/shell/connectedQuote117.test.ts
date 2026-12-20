@@ -41,8 +41,12 @@ const ui = vi.hoisted(() => ({
   workshopSettings: null as Props | null,
   rules: null as Props | null,
   prefs: null as Props | null,
+  account: null as Props | null,
+  help: null as Props | null,
+  helpReplay: null as Props | null,
   peoplePage: null as Props | null,
   notice: null as unknown,
+  notices: null as Props | null,
   orderMounts: 0,
   clientMounts: 0,
   reset() {
@@ -59,21 +63,64 @@ const ui = vi.hoisted(() => ({
     this.workshopSettings = null;
     this.rules = null;
     this.prefs = null;
+    this.account = null;
+    this.help = null;
+    this.helpReplay = null;
     this.peoplePage = null;
+    this.notices = null;
     this.orderMounts = 0;
     this.clientMounts = 0;
   },
 }));
 
-vi.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-  Pressable: ({ children }: Props) => children ?? null,
-  Text: ({ accessibilityRole, children }: Props) => {
-    if (accessibilityRole === 'alert') ui.notice = children;
-    return null;
-  },
-  View: ({ children }: Props) => children ?? null,
-}));
+vi.mock('react-native', async () => {
+  const { reactNativeDouble } = await import('../ui/system/testDoubles');
+  return {
+    ...reactNativeDouble,
+    AppState: {
+      currentState: 'active',
+      addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+    },
+    Platform: { OS: 'web' },
+    Pressable: ({ children }: Props) => children ?? null,
+    Text: ({ accessibilityRole, children }: Props) => {
+      if (accessibilityRole === 'alert') ui.notice = children;
+      return null;
+    },
+    View: ({ children }: Props) => children ?? null,
+  };
+});
+vi.mock('react-native-reanimated', async () => {
+  const { reanimatedDouble } = await import('../ui/system/testDoubles');
+  return reanimatedDouble;
+});
+vi.mock('react-native-svg', async () => {
+  const { svgDouble } = await import('../ui/system/testDoubles');
+  return svgDouble;
+});
+vi.mock('lucide-react-native', async () => {
+  const { LUCIDE_NAMES, lucideDouble } = await import('../ui/system/testDoubles');
+  return lucideDouble(LUCIDE_NAMES);
+});
+vi.mock('react-native-safe-area-context', async () => {
+  const React = await import('react');
+  const zeroInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const frame = { x: 0, y: 0, width: 360, height: 800 };
+  const Insets = React.createContext(zeroInsets);
+  const Frame = React.createContext(frame);
+  const passthrough = ({ children }: Props) => children ?? null;
+  return {
+    SafeAreaProvider: passthrough,
+    SafeAreaView: passthrough,
+    SafeAreaInsetsContext: Insets,
+    SafeAreaFrameContext: Frame,
+    SafeAreaConsumer: ({ children }: Props) => React.createElement(Insets.Consumer, null, children as any),
+    useSafeAreaInsets: () => React.useContext(Insets),
+    useSafeAreaFrame: () => React.useContext(Frame),
+    withSafeAreaInsets: (Component: any) => (props: Props) => React.createElement(Component, { ...props, insets: zeroInsets }),
+    initialWindowMetrics: { insets: zeroInsets, frame },
+  };
+});
 vi.mock('expo-crypto', () => {
   let next = 0;
   return { randomUUID: () => `uuid-${++next}` };
@@ -95,6 +142,17 @@ vi.mock('../ui/Sales117', () => ({ Sales117: () => null }));
 vi.mock('../ui/WorkshopSettings117', () => ({ WorkshopSettings117: (props: Props) => { ui.workshopSettings = props; return null; } }));
 vi.mock('../ui/Rules117', () => ({ Rules117: (props: Props) => { ui.rules = props; return null; } }));
 vi.mock('../ui/Preferences117.web', () => ({ Preferences117: (props: Props) => { ui.prefs = props; return null; } }));
+vi.mock('../ui/Account117.web', () => ({
+  Account117: (props: Props) => { ui.account = props; return null; },
+}));
+vi.mock('../ui/Help117.web', () => ({
+  Help117: (props: Props) => { ui.help = props; return null; },
+  HelpReplay117: (props: Props) => { ui.helpReplay = props; return null; },
+  findHelpSeasons117: () => [],
+  findHelpShifts117: () => [],
+  formatHelpShifts117: () => [],
+  formatHelpSeasons117: () => [],
+}));
 vi.mock('../ui/People117', () => ({ People117: (props: Props) => { ui.peoplePage = props; return null; } }));
 vi.mock('../ui/Clients117', async () => {
   const React = await import('react');
@@ -105,11 +163,37 @@ vi.mock('../ui/Bouquets117', () => ({
   Bouquets117: (props: Props) => { ui.bouquets = props; return null; },
   SaveBouquet117: (props: Props) => { ui.saveBouquet = props; return null; },
 }));
+vi.mock('../ui/Notices117', async () => {
+  const actual = await vi.importActual<typeof import('../ui/Notices117')>('../ui/Notices117');
+  const Notices117 = (props: Props) => { ui.notices = props; return null; };
+  return { ...actual, Notices117, default: Notices117 };
+});
 
 import { ConnectedQuote117 } from './ConnectedQuote117';
 
 const screen = fakeScreen(() => {});
 const redraw = () => screen.redraw();
+
+function addEventTarget(target: object): void {
+  const host = target as {
+    addEventListener?: (...args: any[]) => any;
+    removeEventListener?: (...args: any[]) => any;
+    dispatchEvent?: (...args: any[]) => any;
+  };
+  if (typeof host.addEventListener === 'function' && typeof host.removeEventListener === 'function') return;
+  const events = new EventTarget();
+  host.addEventListener = events.addEventListener.bind(events);
+  host.removeEventListener = events.removeEventListener.bind(events);
+  if (typeof host.dispatchEvent !== 'function') host.dispatchEvent = events.dispatchEvent.bind(events);
+}
+
+function ensureFakeEventTargets(): void {
+  const globals = globalThis as unknown as Record<string, unknown>;
+  for (const name of ['window', 'document']) {
+    const target = globals[name];
+    if (target !== null && typeof target === 'object') addEventTarget(target);
+  }
+}
 
 const MORE_REVIEW_SELECTOR = '[data-testid="more-host"] [data-testid="more-review"]';
 
@@ -206,7 +290,11 @@ async function makeWorld(permissions: Permission[]) {
   } as unknown as SessionApi;
   ui.ctx = ctx;
   ui.reset();
-  await screen.mount(() => createElement(ConnectedQuote117, { api, workshop: 'taller-ficticio' }));
+  ensureFakeEventTargets();
+  await screen.mount(() => {
+    ensureFakeEventTargets();
+    return createElement(ConnectedQuote117, { api, workshop: 'taller-ficticio' });
+  });
   return {
     api,
     ctx,
@@ -273,6 +361,7 @@ async function frameOpen(target: string) {
 
 beforeEach(() => {
   ui.reset();
+  ensureFakeEventTargets();
 });
 
 afterEach(() => {
@@ -372,8 +461,8 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await expect(ui.dates!.answer('pregunta-1', 'mine')).rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
   });
 
-  it('una colaboradora en solo lectura ve agenda, Fechas, Alertas y Compras', async () => {
-    await makeWorld([]);
+  it('una colaboradora en solo lectura ve agenda, Fechas, Avisos y Compras', async () => {
+    const world = await makeWorld([]);
     const quoteDesk = ui.quoteDesk!;
 
     const orders = await openAgenda();
@@ -390,12 +479,46 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await act(async () => { calendar = await ui.dates!.load(); });
     expect(calendar).not.toBeNull();
 
+    // #96: en web la campana abre Avisos. Con permisos de colaboradora sin pedidos,
+    // datos que sí generarían avisos de administración o pedidos no deben exponerse.
+    const api = world.api as unknown as {
+      quoteData: { clients: unknown[]; quotes: Record<string, unknown>[] };
+      people: Record<string, unknown>[];
+    };
+    api.quoteData = {
+      clients: [],
+      quotes: [{
+        id: 'cotizacion-ajena',
+        status: 'aceptada',
+        title: 'Ramo ajeno',
+        finalPriceCents: 120000,
+        acceptedAt: '2026-12-19T18:00:00.000Z',
+        createdAt: '2026-12-18T18:00:00.000Z',
+        closedAt: null,
+        lines: '[]',
+        references: '[]',
+      }],
+    };
+    api.people = [{
+      uid: 'solicitud-ajena',
+      name: 'Persona ajena',
+      email: 'ajena@example.com',
+      status: 'pendiente',
+      role: 'colaboradora',
+      permissions: [],
+      requestedAt: '2026-12-20T10:00:00.000Z',
+    }];
+    await redraw();
+
+    ui.dates = null;
     await frameOpen('more');
     await frameOpen('alerts');
-    expect(ui.dates!.alertsOnly).toBe(true);
-    calendar = null;
-    await act(async () => { calendar = await ui.dates!.load(); });
-    expect(calendar).not.toBeNull();
+    expect(ui.dates).toBeNull();
+    expect(ui.notices).not.toBeNull();
+    expect(ui.notices!.notices).toEqual([]);
+    expect(ui.notices!.hiddenCount).toBe(0);
+    expect(ui.frame!.alerts).toBe(0);
+    expect(ui.frame!.late).toBe(0);
 
     await frameOpen('more');
     await act(async () => { ui.more!.onOpen('supply'); });
@@ -637,7 +760,7 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     expect(ui.workshopSettings!.focusStockSignal).toBe(0);
   });
 
-  it('una colaboradora que abre Personas va a Ajustes del taller (Mi cuenta aún no existe, #562)', async () => {
+  it('una colaboradora que abre Personas ve Mi cuenta con sus callbacks (#562)', async () => {
     await makeWorld([]);
     await openMore();
     await act(async () => { ui.more!.onOpen('people'); });
@@ -649,7 +772,11 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await act(async () => { ui.peoplePage!.onAccount(); });
     await redraw();
     await redraw();
-    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.account).not.toBeNull();
+    expect(ui.account!.linked).toBe(true);
+    expect(ui.account!.account).toMatchObject({ name: 'Prueba', role: 'colaboradora' });
+    expect(ui.account!.onHelp).toBeTypeOf('function');
+    expect(ui.workshopSettings).toBeNull();
     expect(ui.more).toBeNull();
   });
 

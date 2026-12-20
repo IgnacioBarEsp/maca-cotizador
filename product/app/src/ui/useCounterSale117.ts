@@ -25,6 +25,10 @@ export type CounterSale117Tone = 'verde' | 'terracota' | 'ocre';
 export type CounterSale117Feedback = { tone: CounterSale117Tone; message: string };
 export type CounterSaleUndoAction117 = NonNullable<CounterSale117ConfirmResult['action']>;
 
+type CounterSale117ExecuteOutcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: unknown };
+
 export type CounterSale117Props = {
   port: CounterSale117Port;
   quoteId: string;
@@ -111,6 +115,7 @@ export function useCounterSale117(props: CounterSale117Props) {
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const methodTouchedRef = useRef(false);
   const previousScopeRef = useRef<{ deps: CatalogDeps; quoteId: string } | null>(null);
+  const revisionsRef = useRef<{ orderRevision: number; quoteRevision: number } | null>(null);
 
   const [reloadNonce, setReloadNonce] = useState(0);
   const [info, setInfo] = useState<CounterSale117Info | null>(() => initialInfo ?? null);
@@ -126,6 +131,7 @@ export function useCounterSale117(props: CounterSale117Props) {
   const [undoAction, setUndoAction] = useState<CounterSaleUndoAction117 | null>(null);
   const [undoExpired, setUndoExpired] = useState(false);
   const [undoFocusToken, setUndoFocusToken] = useState(0);
+  const [detailOpen, setDetailOpen] = useState(false);
 
   const infoRef = useRef<CounterSale117Info | null>(info);
   infoRef.current = info;
@@ -161,9 +167,11 @@ export function useCounterSale117(props: CounterSale117Props) {
     attemptIdRef.current = null;
     undoAttemptedRef.current = false;
     methodTouchedRef.current = false;
+    revisionsRef.current = null;
     clearUndoTimer();
     setUndoAction(null);
     setUndoExpired(false);
+    setDetailOpen(false);
     setStatus('idle');
     statusRef.current = 'idle';
     setFeedback(null);
@@ -200,9 +208,16 @@ export function useCounterSale117(props: CounterSale117Props) {
   const execute = useCallback(async <T,>(work: (deps: CatalogDeps) => Promise<T>): Promise<T> => {
     const runner = propsRef.current.run;
     if (runner) {
-      const result = await runner(work);
-      if (result === null) throw new Error('No tienes permiso para vender en mostrador.');
-      return result;
+      const outcome = await runner(async (deps): Promise<CounterSale117ExecuteOutcome<T>> => {
+        try {
+          return { ok: true, value: await work(deps) };
+        } catch (error) {
+          return { ok: false, error };
+        }
+      });
+      if (outcome === null) throw new Error('No tienes permiso para vender en mostrador.');
+      if (!outcome.ok) throw outcome.error;
+      return outcome.value;
     }
     return await work(portDepsRef.current);
   }, []);
@@ -215,6 +230,14 @@ export function useCounterSale117(props: CounterSale117Props) {
   const scopeNow = useCallback((): string => {
     const raw = propsRef.current.scope ?? 'default';
     return raw.length > 0 ? raw.slice(0, 120) : 'default';
+  }, []);
+
+  const captureRevisions = useCallback((
+    revisions: { orderRevision: number; quoteRevision: number } | null | undefined,
+  ): void => {
+    revisionsRef.current = revisions == null
+      ? null
+      : { orderRevision: revisions.orderRevision, quoteRevision: revisions.quoteRevision };
   }, []);
 
   const ensureAttemptId = useCallback((): string => {
@@ -299,11 +322,15 @@ export function useCounterSale117(props: CounterSale117Props) {
     }
     if (result.status === 'confirmed' && result.acknowledged) {
       undoAttemptedRef.current = false;
+      captureRevisions(result.ack?.revisions);
       statusRef.current = 'confirmed';
       setStatus('confirmed');
       setFeedback({ tone: 'verde', message: result.message });
       startUndoWindow(result.action);
-      if (result.order) propsRef.current.onConfirmed?.(result.order);
+      if (result.order) {
+        if (typeof propsRef.current.onConfirmed === 'function') setDetailOpen(true);
+        propsRef.current.onConfirmed?.(result.order);
+      }
       return;
     }
     clearUndoTimer();
@@ -319,7 +346,7 @@ export function useCounterSale117(props: CounterSale117Props) {
     statusRef.current = failed ? 'conflict' : 'idle';
     setStatus(failed ? 'conflict' : 'idle');
     setFeedback({ tone: result.tone, message: result.message });
-  }, [applyRetained, clearUndoTimer, startUndoWindow]);
+  }, [applyRetained, captureRevisions, clearUndoTimer, startUndoWindow]);
 
   const submit = useCallback(async (deliverNow: boolean): Promise<void> => {
     if (submittingRef.current || undoBusyRef.current) return;
@@ -383,6 +410,7 @@ export function useCounterSale117(props: CounterSale117Props) {
           setKnownOrderId(null);
           attemptIdRef.current = null;
           undoAttemptedRef.current = false;
+          revisionsRef.current = null;
           statusRef.current = 'idle';
           setStatus('idle');
           setFeedback({ tone: 'verde', message: ack.message });
@@ -401,7 +429,7 @@ export function useCounterSale117(props: CounterSale117Props) {
         }
         return;
       }
-      const ack = await execute((deps) => acknowledgeCounterQuoteSale117(deps, orderId, quoteId));
+      const ack = await execute((deps) => acknowledgeCounterQuoteSale117(deps, orderId, quoteId, { resume: true }));
       if (!mountedRef.current) return;
       if (ack.order) {
         knownOrderIdRef.current = ack.order.id;
@@ -409,11 +437,15 @@ export function useCounterSale117(props: CounterSale117Props) {
       }
       if (ack.acknowledged) {
         undoAttemptedRef.current = false;
+        captureRevisions(ack.revisions);
         statusRef.current = 'confirmed';
         setStatus('confirmed');
         setFeedback({ tone: 'verde', message: ack.message });
         startUndoWindow(defaultUndoAction());
-        if (ack.order) propsRef.current.onConfirmed?.(ack.order);
+        if (ack.order) {
+          if (typeof propsRef.current.onConfirmed === 'function') setDetailOpen(true);
+          propsRef.current.onConfirmed?.(ack.order);
+        }
         try {
           const refreshed = await execute((deps) => counterQuoteSaleInfo117(deps, quoteId, { permission: allowedRef.current }));
           if (mountedRef.current && refreshed) setInfo(refreshed);
@@ -439,7 +471,7 @@ export function useCounterSale117(props: CounterSale117Props) {
         setCheckingAck(false);
       }
     }
-  }, [clearUndoTimer, execute, quoteId, returnToMenu, startUndoWindow]);
+  }, [captureRevisions, clearUndoTimer, execute, quoteId, returnToMenu, startUndoWindow]);
 
   const undo = useCallback(async (): Promise<void> => {
     if (submittingRef.current || undoBusyRef.current) return;
@@ -447,6 +479,11 @@ export function useCounterSale117(props: CounterSale117Props) {
     const orderId = knownOrderIdRef.current;
     if (!orderId) {
       setFeedback({ tone: 'terracota', message: 'No pude encontrar el pedido de la venta.' });
+      return;
+    }
+    const revisions = revisionsRef.current;
+    if (!revisions) {
+      setFeedback({ tone: 'terracota', message: 'No pude verificar las revisiones de la venta.' });
       return;
     }
     undoBusyRef.current = true;
@@ -459,6 +496,8 @@ export function useCounterSale117(props: CounterSale117Props) {
         permission: permissionNow,
         scope: scopeNow(),
         attemptId: ensureAttemptId(),
+        expectedOrderRevision: revisions.orderRevision,
+        expectedQuoteRevision: revisions.quoteRevision,
       }));
       if (!mountedRef.current) return;
       clearUndoTimer();
@@ -469,6 +508,7 @@ export function useCounterSale117(props: CounterSale117Props) {
         setKnownOrderId(null);
         attemptIdRef.current = null;
         undoAttemptedRef.current = false;
+        revisionsRef.current = null;
         statusRef.current = 'idle';
         setStatus('idle');
         setFeedback({ tone: 'verde', message: result.notice });
@@ -505,6 +545,7 @@ export function useCounterSale117(props: CounterSale117Props) {
 
   const close = useCallback((): void => {
     if (submittingRef.current || undoBusyRef.current || statusRef.current === 'pending_ack') return;
+    revisionsRef.current = null;
     returnToMenu(null);
   }, [returnToMenu]);
 
@@ -554,6 +595,7 @@ export function useCounterSale117(props: CounterSale117Props) {
     undoExpired,
     undoFocusToken,
     totalCents,
+    detailOpen,
     bouquet: info?.bouquet || info?.title || '',
     size: info?.size || info?.sizeLabel || '',
     ineligibleMessage: info

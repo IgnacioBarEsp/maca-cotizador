@@ -1,8 +1,9 @@
-import { validateRecord } from './dictionary';
+import { JSON_FIELD_MAX_BYTES, validateRecord } from './dictionary';
 import {
   CANCEL_OUTCOMES, ORDER_STATES, PAYMENT_METHODS, orderQuoteSnapshot, orderTransition,
   type DeliveryMode, type OrderState, type PaymentMethod, type StateChange,
 } from './order';
+import { restoreDetailed117 } from './quote-details117';
 import { localDate } from './quote';
 import type { Fields, FieldValue } from '../protocol/types';
 
@@ -172,8 +173,57 @@ export function counterReversalMarker117(input: CounterReversalMarkerInput117): 
   return marker;
 }
 
-function counterSaleSnapshotMatches117(quoteFields: Fields, orderFields: Fields): boolean {
+function pairedDraftOwner117(
+  fields: Fields,
+  quoteId?: string,
+): { draft: string; owner: { workshop: string; proposal: string; session: string } } | null {
+  const draft = fields.draft117;
+  if (typeof draft !== 'string' || draft.length === 0 || draft.length > JSON_FIELD_MAX_BYTES) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(draft) as unknown;
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  const entry = parsed as Record<string, unknown>;
+  const workshop = entry.workshop;
+  const proposal = entry.proposal;
+  if (typeof workshop !== 'string' || typeof proposal !== 'string') return null;
+  if (quoteId !== undefined && proposal !== quoteId) return null;
+  // Canonical draft117 does not persist the session: decodePairFromEncoded injects it. A stable synthetic
+  // session only lets restoreDetailed117 decode the label; it is never used for authorization.
+  return { draft, owner: { workshop, proposal, session: 'counter-sale-label117' } };
+}
+
+/**
+ * #624: canonical label of the active option in a paired v1.17 draft. It decodes the strict paired draft and
+ * its workshop/proposal/session binding directly, follows scope.option and only falls back to a valid legacy title.
+ */
+export function counterSaleActiveOptionLabel117(
+  fields: Fields | null | undefined,
+  quoteId?: string,
+): string {
+  if (!fields) return '';
+  const legacyTitle = typeof fields.title === 'string' && fields.title.trim().length > 0 ? fields.title : '';
+  const binding = pairedDraftOwner117(fields, quoteId);
+  if (!binding) return legacyTitle;
+  const pair = restoreDetailed117(binding.draft, binding.owner);
+  if (!pair || (quoteId !== undefined && pair.scope.proposal !== quoteId)) return legacyTitle;
+  const active = pair.details?.names.find((entry) => entry.option === pair.scope.option);
+  return active && active.name.trim().length > 0 ? active.name : legacyTitle;
+}
+
+/** Counter-sale order snapshot: same general snapshot, with only the description resolved to the active label. */
+function counterSaleQuoteSnapshot117(quoteId: string, quoteFields: Fields): Fields {
   const snapshot = orderQuoteSnapshot(quoteFields);
+  const label = counterSaleActiveOptionLabel117(quoteFields, quoteId);
+  if (label.length > 0) snapshot.description = label;
+  return snapshot;
+}
+
+function counterSaleSnapshotMatches117(quoteId: string, quoteFields: Fields, orderFields: Fields): boolean {
+  const snapshot = counterSaleQuoteSnapshot117(quoteId, quoteFields);
   if (Object.entries(snapshot).some(([key, value]) => (orderFields[key] ?? null) !== (value ?? null))) return false;
   return (orderFields.imageNotes ?? null) === (snapshot.imageNotes ?? null);
 }
@@ -205,7 +255,7 @@ export function readCounterSaleLink117(input: {
   if (orderFields.quoteId !== quoteId || orderFields.origin !== 'propio' || orderFields.modality !== 'recoleccion') return null;
   if (orderFields.booking117 != null) return null;
   if (orderFields.createdBy !== quoteFields.createdBy) return null;
-  if (!counterSaleSnapshotMatches117(quoteFields, orderFields)) return null;
+  if (!counterSaleSnapshotMatches117(quoteId, quoteFields, orderFields)) return null;
 
   const marker = readCounterSaleMarker117(quoteFields);
   if (marker) {
@@ -317,7 +367,7 @@ export function counterSaleOrderFields117(
   if (typeof total !== 'number' || !Number.isSafeInteger(total) || total <= 0) {
     throw new Error('Revisa el precio de la venta antes de guardarla.');
   }
-  const snapshot = orderQuoteSnapshot(quoteFields);
+  const snapshot = counterSaleQuoteSnapshot117(quoteId, quoteFields);
   return {
     ...snapshot,
     createdAt: input.at,
@@ -390,7 +440,7 @@ export function counterSaleOrderProblem117(input: {
   if (orderFields.state !== 'confirmado' || String(orderFields.stateHistory) !== '[]') return 'bad_state_transition';
   if (orderFields.createdBy !== actor || orderFields.createdAt !== at) return 'bad_fields:createdBy:autor';
   if (orderFields.deliveryDate !== localDate(new Date(at))) return 'bad_fields:deliveryDate:fecha';
-  const snapshot = orderQuoteSnapshot(quoteFields);
+  const snapshot = counterSaleQuoteSnapshot117(quoteId, quoteFields);
   const mismatch = Object.keys(snapshot).find((key) => (orderFields[key] ?? null) !== snapshot[key]);
   if (mismatch) return `quote_snapshot:${mismatch}`;
   const folio = orderFields.folio;

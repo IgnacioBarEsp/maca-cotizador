@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   counterReversalMarkerFields117,
+  counterSaleActiveOptionLabel117,
   counterSaleEligibilityProblem117,
   counterSaleMarkerFields117,
   counterSaleOrderFields117,
   counterSaleOrderPatch117,
+  counterSaleOrderProblem117,
   counterSalePaymentFields117,
   counterSalePaymentReversalFields117,
   counterSaleQuoteAfter117,
@@ -13,6 +15,8 @@ import {
   readCounterSaleLink117,
   readCounterSaleMarker117,
 } from '../src/domain/counter-quote117';
+import { pairedFields117 } from '../src/domain/paired-quote117';
+import type { Pair117, Part117 } from '../src/domain/quote-options117';
 import { reactivationState555 } from '../src/domain/bin555';
 import { changedImmutableField, serverOnlyField } from '../src/domain/dictionary';
 import { storedNumbers } from '../src/domain/quote';
@@ -37,6 +41,40 @@ function orderFields(deliverNow = true): Fields {
   });
 }
 
+const pairedScope = (option: string) => ({ workshop: 'taller-ficticio', proposal: 'cotizacion-1', session: 'sesion-ficticia', option, revision: 0 });
+const pairedPart = (id: string): Part117 => ({
+  id, model: null, size: null,
+  recipe: {
+    scope: pairedScope(id),
+    rows: [{
+      id: `fila-${id}`,
+      line: {
+        type: 'material', measure: 'unidad', qty: '2', materialId: 'material-ficticio', name: 'Rosa ficticia',
+        kind: 'flor', recipeUnit: 'pieza', packagePriceCents: 200, unitsPerPackage: 1, applyFactor: true, seasonApplied: false,
+      },
+    }],
+  },
+  intent: { kind: 'fixed', cents: 900, source: 'typed', reason: 'precio ficticio' },
+  status: 'ready', description: `descripcion-${id}`, photoKey: null,
+});
+const pairedPair = (option: string): Pair117 => ({
+  scope: pairedScope(option), parts: [pairedPart('a'), pairedPart('b')], budget: 70000,
+  factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+});
+const pairedHeader = { createdBy: 'uid-ficticio', createdAt: at, entry: 'presupuesto' as const, useSeasonPrices: false };
+const pairedDetails = {
+  job: 'trabajo ficticio', channel: 'WhatsApp' as const,
+  names: [{ option: 'a', name: 'Ramo Activo A' }, { option: 'b', name: 'Ramo Activo B' }],
+};
+function pairedQuoteFields(option: 'a' | 'b', details: typeof pairedDetails | null = pairedDetails): Fields {
+  const pair = pairedPair(option);
+  const fields = details === null
+    ? pairedFields117(pair, pair.scope, pairedHeader)
+    : pairedFields117(pair, pair.scope, pairedHeader, details);
+  if (!fields) throw new Error('expected paired fields');
+  return fields;
+}
+
 describe('counter sale from paired v1.17 draft (#624)', () => {
   it('only admits its own paired draft with permission, no booking/platform and fresh revision', () => {
     const base = { quoteId: 'cotizacion-1', fields: quoteFields(), actor: 'uid-ficticio', revision: 4, expectedRevision: 4 };
@@ -55,6 +93,70 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
       ...base,
       orders: [{ id: 'apartado-1', quoteId: 'cotizacion-1', state: 'cancelado', fields: { booking117: '{}' } }],
     })).toBe('con_apartado');
+  });
+
+  it('uses the active paired option name instead of generic title, preserves legacy and keeps the rest frozen', () => {
+    const fieldsA = pairedQuoteFields('a');
+    const fieldsB = pairedQuoteFields('b');
+    expect(fieldsA.title).toBe('Cotización');
+    expect(fieldsB.title).toBe('Cotización');
+    expect(counterSaleActiveOptionLabel117(fieldsA, 'cotizacion-1')).toBe('Ramo Activo A');
+    expect(counterSaleActiveOptionLabel117(fieldsB, 'cotizacion-1')).toBe('Ramo Activo B');
+    const omittedProjection: Fields = { ...fieldsA };
+    delete omittedProjection.modelId;
+    delete omittedProjection.variantId;
+    delete omittedProjection.budgetCents;
+    expect(counterSaleActiveOptionLabel117(omittedProjection, 'cotizacion-1')).toBe('Ramo Activo A');
+    // Wrong quote binding and a legacy no-details draft fall back to their valid legacy title.
+    expect(counterSaleActiveOptionLabel117(fieldsA, 'otra-cotizacion')).toBe('Cotización');
+    const legacyPaired = pairedQuoteFields('b', null);
+    expect(legacyPaired.title).toBe('Cotización');
+    expect(counterSaleActiveOptionLabel117(legacyPaired, 'cotizacion-1')).toBe('Cotización');
+    expect(counterSaleActiveOptionLabel117(quoteFields(), 'cotizacion-1')).toBe('Ramo ficticio');
+
+    for (const [fields, expected] of [[fieldsA, 'Ramo Activo A'], [fieldsB, 'Ramo Activo B']] as const) {
+      const order = counterSaleOrderFields117('cotizacion-1', fields, {
+        orderId: 'venta-1', actor: 'uid-ficticio', at, deliverNow: true, name: 'Lía ficticia',
+      });
+      expect(order.description).toBe(expected);
+      expect(order.totalCents).toBe(fields.finalPriceCents);
+      expect(order.itemsCents).toBe(fields.finalPriceCents);
+      expect(order.lines).toBe(fields.lines);
+      expect(counterSaleOrderProblem117({
+        orderId: 'venta-1', quoteId: 'cotizacion-1', quoteFields: fields, orderFields: order,
+        payment: {
+          id: 'pago-1',
+          fields: counterSalePaymentFields117({
+            orderId: 'venta-1', actor: 'uid-ficticio', at, amountCents: fields.finalPriceCents as number, method: 'efectivo',
+          }),
+        },
+        actor: 'uid-ficticio', at, deliverNow: true,
+      })).toBeNull();
+      expect(counterSaleOrderProblem117({
+        orderId: 'venta-1', quoteId: 'cotizacion-1', quoteFields: fields,
+        orderFields: { ...order, description: 'Cotización' },
+        payment: {
+          id: 'pago-1',
+          fields: counterSalePaymentFields117({
+            orderId: 'venta-1', actor: 'uid-ficticio', at, amountCents: fields.finalPriceCents as number, method: 'efectivo',
+          }),
+        },
+        actor: 'uid-ficticio', at, deliverNow: true,
+      })).toBe('quote_snapshot:description');
+      const total = fields.finalPriceCents as number;
+      const marker = {
+        version: 1 as const, orderId: 'venta-1', paymentId: 'pago-1', folio: 'D3-0001', deliverNow: true,
+        method: 'efectivo' as const, amountCents: total, createdAt: at,
+      };
+      const payment = counterSalePaymentFields117({ orderId: 'venta-1', actor: 'uid-ficticio', at, amountCents: total, method: 'efectivo' });
+      expect(readCounterSaleLink117({
+        quoteId: 'cotizacion-1', quoteFields: counterSaleQuoteAfter117(fields, marker), orderId: 'venta-1',
+        orderFields: { ...order, folio: 'D3-0001' }, payments: [{ id: 'pago-1', fields: payment }],
+      })).toMatchObject({ kind: 'sale', orderId: 'venta-1', amountCents: total });
+    }
+    const legacyOrder = orderFields(true);
+    expect(legacyOrder.description).toBe('Ramo ficticio');
+    expect(legacyOrder.totalCents).toBe(500);
   });
 
   it('freezes total, uses pickup modality and one full payment', () => {
@@ -90,7 +192,7 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
   });
 
   it('plans an atomic reversal that restores draft/folio marker and preserves order/payment history', () => {
-    const quote = { ...quoteFields(), counterSale117: JSON.stringify({
+    const quote: Fields = { ...quoteFields(), counterSale117: JSON.stringify({
       version: 1, orderId: 'venta-1', paymentId: 'pago-1', folio: 'D3-0001', deliverNow: false,
       method: 'efectivo', amountCents: 500, createdAt: at,
     }) };

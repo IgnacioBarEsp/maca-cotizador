@@ -56,7 +56,8 @@ import {
   referenceImages,
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
-import { anonymizeFields, validateRecord } from '../domain/dictionary';
+import { anonymizeFields, changesTrackNew117, validateRecord } from '../domain/dictionary';
+import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 import {
   counterSaleQuoteAfter117,
   readCounterSaleMarker117,
@@ -142,6 +143,9 @@ export interface ReverseCounterSale117 {
   reason?: string;
   /** Stable operation id for a retried undo attempt (#624). */
   opId?: string;
+  /** Revisions captured from the sale ACK; they must still match before queueing the reversal. */
+  expectedOrderRevision?: number;
+  expectedQuoteRevision?: number;
 }
 
 export interface RecoveredRecord {
@@ -589,6 +593,22 @@ export class SyncEngine {
       if (input.quote.id !== String(order.fields.quoteId)) throw new Error('Esta cotización ya no está disponible.');
       const quote = await this.store.getRecord('quote', input.quote.id);
       if (!quote || quote.deleted) throw new Error('Esta cotización ya no está disponible.');
+      const ackFlow = input.expectedOrderRevision !== undefined || input.expectedQuoteRevision !== undefined;
+      if ((input.expectedOrderRevision !== undefined && input.expectedOrderRevision !== order.revision)
+        || (input.expectedQuoteRevision !== undefined && input.expectedQuoteRevision !== quote.revision)) {
+        throw new Error('La venta o la cotización cambiaron. Revisa el estado antes de deshacer.');
+      }
+      if (ackFlow) {
+        const orderKey = recordKey('order', input.orderId);
+        const quoteKey = recordKey('quote', input.quote.id);
+        const pending = await this.store.listPending();
+        if (pending.some(({ op }) => {
+          const keys = mutationKeys(op);
+          return keys.includes(orderKey) || keys.includes(quoteKey);
+        })) {
+          throw new Error('La venta o la cotización cambiaron. Revisa el estado antes de deshacer.');
+        }
+      }
       if (Object.hasOwn(input.quote.fields, 'counterSale117') || readCounterSaleMarker117(input.quote.fields)) {
         throw new Error('Revisa la cotización antes de deshacer la venta.');
       }
@@ -604,10 +624,10 @@ export class SyncEngine {
       if (validateRecord('payment', input.payment.fields)) throw new Error('Revisa el pago antes de deshacer la venta.');
       const built = this.op('order', input.orderId, 'update', input.orderPatch, {
         baseRevision: order.revision,
-        prevOpId: await this.lastPendingOpId('order', input.orderId),
+        prevOpId: ackFlow ? null : await this.lastPendingOpId('order', input.orderId),
       });
       const op = input.opId !== undefined ? { ...built, opId: input.opId } : built;
-      const quotePrevOpId = await this.lastPendingMutationOpId(recordKey('quote', input.quote.id));
+      const quotePrevOpId = ackFlow ? null : await this.lastPendingMutationOpId(recordKey('quote', input.quote.id));
       op.counterReversal117 = {
         payment: input.payment,
         quote: {
@@ -773,7 +793,7 @@ export class SyncEngine {
           ? { baseRevision: existing.revision, prevOpId: null }
           : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
             || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-            || changesBin555(entity, patch) || presentations
+            || changesBin555(entity, patch) || presentations || changesTrackNew117(entity, patch)
           ? {
               baseRevision: presentations
                 ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
@@ -792,8 +812,15 @@ export class SyncEngine {
         };
       }
       let meta: Record<string, string | null> = {};
+      const nextFields: Fields = { ...existing.fields, ...patch };
+      // #560: turning tracking back on locally invalidates the previous activation's code; only a new Worker ACK brings the next one.
+      if (project && entity === 'order' && patch.track117 !== undefined
+        && trackSwitch117(readTrack117(existing.fields.track117), readTrack117(patch.track117)) === 'enciende') {
+        delete nextFields.trackCode117;
+        delete nextFields.trackSince117;
+      }
       const next = project
-        ? { ...existing, fields: { ...existing.fields, ...patch } }
+        ? { ...existing, fields: nextFields }
         : { ...existing, fields: { ...existing.fields } };
       if (entity === 'quote' && existing.fields.draft117 != null && patch.imageKeys !== undefined) {
         const oldImages = new Set([...referenceImages(existing.fields)]);

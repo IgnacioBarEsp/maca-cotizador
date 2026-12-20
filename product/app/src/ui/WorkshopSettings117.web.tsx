@@ -30,6 +30,7 @@ import {
   type ModoLista117,
 } from '../order/settings117';
 import { settingsStyle117 } from './settingsStyle117';
+import { TrackSettings117, type TrackSettingsSection117Props } from './TrackSettings117.web';
 
 /** La sección de borrado en lote de «Datos del taller» espera a la Papelera de #555: se enciende en #555. */
 export const BATCH_BIN_ENABLED117 = false; // se enciende en #555
@@ -60,8 +61,12 @@ export type WorkshopSettings117Props = {
   onStock: () => void;
   /** Señal de un solo uso: al cambiar, devuelve el foco al botón que abre Compras. */
   focusStockSignal?: number;
+  /** Sección «Seguimiento de pedidos» con las funciones, scope y permisos reales del taller. */
+  track?: TrackSettingsSection117Props;
   onRules: () => void;
   onPreferences: () => void;
+  onAccount?: () => void;
+  onHelp?: () => void;
 };
 
 type Sheet117 = { list: ListaTaller117; mode: ModoLista117 | null };
@@ -380,6 +385,8 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
             </button>
           </section>
 
+          {props.track ? <TrackSettings117 {...props.track} embedded /> : null}
+
           <section className="stack">
             <button type="button" className="rowButton" onClick={props.onRules}>
               <span className="rowCopy">
@@ -399,6 +406,38 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
                 ›
               </span>
             </button>
+            {props.onAccount || props.onHelp ? (
+              <>
+                {props.onAccount ? (
+                  <button type="button" className="rowButton" data-testid="settings-account" onClick={(event) => {
+                    event.currentTarget.focus();
+                    props.onAccount?.();
+                  }}>
+                    <span className="rowCopy">
+                      <strong>Mi cuenta</strong>
+                      <small>Perfil, contraseña y sesión</small>
+                    </span>
+                    <span className="next" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ) : null}
+                {props.onHelp ? (
+                  <button type="button" className="rowButton" data-testid="settings-help" onClick={(event) => {
+                    event.currentTarget.focus();
+                    props.onHelp?.();
+                  }}>
+                    <span className="rowCopy">
+                      <strong>Ayuda y recorrido</strong>
+                      <small>Guía y supuestos de operación</small>
+                    </span>
+                    <span className="next" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ) : null}
+              </>
+            ) : null}
           </section>
         </div>
       </div>

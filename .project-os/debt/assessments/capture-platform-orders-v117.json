@@ -1,0 +1,11 @@
+{
+  "exceptions": [],
+  "kind": "remediation",
+  "date": "2026-12-20",
+  "result": "clean",
+  "resolves": [],
+  "notes": "E-094 verifica la integración pausada, la unicidad del folio, el acuse y la recuperación de pedidos. Revisión independiente sin hallazgos mayores.",
+  "candidates": [],
+  "flow": "capture-platform-orders-v117",
+  "schemaVersion": 1
+}

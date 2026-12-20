@@ -1,5 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
+import { pairedFields117 } from '../../../shared/src/domain/paired-quote117';
+import type { Pair117, Part117 } from '../../../shared/src/domain/quote-options117';
 import { storedNumbers } from '../../../shared/src/domain/quote';
 import { META, NetworkError, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { ORDERS_CAPABILITY, type Fields, type Operation, type OpResult, type PushRequest, type RemoteRecord } from '../../../shared/src/protocol/types';
@@ -10,6 +12,7 @@ import { readPayments, paymentSummary, savePayment, CANCELLED_TAKES_NO_PAYMENT }
 import {
   COUNTER_SALE_117_CONFIRMATIONS,
   acknowledgeCounterQuoteReversal117,
+  acknowledgeCounterQuoteSale117,
   confirmCounterQuoteSale117,
   counterQuoteSaleInfo117,
   counterSale117ConflictFeedback,
@@ -17,7 +20,7 @@ import {
   undoCounterQuote117,
   undoCounterQuoteSale117,
 } from './counterQuote117';
-import { readCounterSaleMarker117 } from '../../../shared/src/domain/counter-quote117';
+import { counterSaleOrderPatch117, readCounterSaleMarker117 } from '../../../shared/src/domain/counter-quote117';
 
 const now = '2026-11-29T05:59:00.000Z';
 const lines = [{ type: 'ajuste' as const, label: 'Envoltura ficticia', amountCents: 500, applyFactor: false }];
@@ -34,6 +37,35 @@ function quoteFields(): Fields {
   };
 }
 
+const pairedScope = (option: string) => ({ workshop: 'taller-ficticio', proposal: quoteId, session: 'sesion-ficticia', option, revision: 0 });
+const pairedPart = (id: string): Part117 => ({
+  id, model: null, size: null,
+  recipe: {
+    scope: pairedScope(id),
+    rows: [{
+      id: `fila-${id}`,
+      line: {
+        type: 'material', measure: 'unidad', qty: '2', materialId: 'material-ficticio', name: 'Rosa ficticia',
+        kind: 'flor', recipeUnit: 'pieza', packagePriceCents: 200, unitsPerPackage: 1, applyFactor: true, seasonApplied: false,
+      },
+    }],
+  },
+  intent: { kind: 'fixed', cents: 900, source: 'typed', reason: 'precio ficticio' },
+  status: 'ready', description: `descripcion-${id}`, photoKey: null,
+});
+function pairedQuoteFields(option: 'a' | 'b'): Fields {
+  const pair: Pair117 = {
+    scope: pairedScope(option), parts: [pairedPart('a'), pairedPart('b')], budget: 70000,
+    factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+  };
+  const fields = pairedFields117(pair, pair.scope, { createdBy: actor, createdAt: now, entry: 'presupuesto', useSeasonPrices: false }, {
+    job: 'trabajo ficticio', channel: 'WhatsApp',
+    names: [{ option: 'a', name: 'Ramo Activo A' }, { option: 'b', name: 'Ramo Activo B' }],
+  });
+  if (!fields) throw new Error('expected paired fields');
+  return fields;
+}
+
 function fakeTransport(): Transport {
   return {
     async push(request) { return { status: 200, body: { epoch: '', results: request.ops.map((op) => ({ opId: op.opId, status: 'applied', record: null })) } }; },
@@ -42,7 +74,7 @@ function fakeTransport(): Transport {
 }
 
 /** Minimal canonical account for http-less tests: records the sale atomically and acknowledges with related rows. */
-function accountTransport(options: { omitSaleQuote?: boolean; conflictSale?: boolean; failReversal?: boolean } = {}): Transport & { reversalOps: Operation[] } {
+function accountTransport(options: { omitSaleQuote?: boolean; conflictSale?: boolean; failReversal?: boolean; rejectTransition?: boolean } = {}): Transport & { reversalOps: Operation[] } {
   const rows = new Map<string, RemoteRecord>();
   const appliedReversals = new Map<string, OpResult>();
   const reversalOps: Operation[] = [];
@@ -133,6 +165,10 @@ function accountTransport(options: { omitSaleQuote?: boolean; conflictSale?: boo
             results.push(respond(op, 'invalid', null, { reason: 'unknown_record' }));
             continue;
           }
+          if (options.rejectTransition) {
+            results.push(respond(op, 'invalid', current, { reason: 'transition_rejected' }));
+            continue;
+          }
           const next: RemoteRecord = {
             ...current,
             revision: current.revision + 1,
@@ -164,7 +200,7 @@ function liveDeps(base: CatalogDeps, transport: Transport): CatalogDeps {
   };
 }
 
-async function fixture() {
+async function fixture(seed: Fields = quoteFields()) {
   const factory = new IDBFactory();
   const name = 'venta-counter-117';
   const make = (store: IndexedDbRecordStore): CatalogDeps => {
@@ -176,7 +212,7 @@ async function fixture() {
   };
   const first = await IndexedDbRecordStore.open(name, factory);
   await first.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
-  const fields = quoteFields();
+  const fields = seed;
   await first.applyPullPage([{
     entity: 'quote', id: quoteId, fields, revision: 1, lastOpId: 'quote-op', updatedBy: 'D3', seq: 1, deleted: false,
   }], {});
@@ -250,12 +286,19 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
   });
 
   it('makes undo atomic, requires current revisions and keeps order/payment history', async () => {
-    const { deps } = await fixture();
-    const order = await registerCounterQuote117(deps, quoteId, {
-      deliverNow: true, method: 'transferencia', expectedRevision: 1, attemptId: 'intento-3', scope: 'caja-3',
+    const { deps: base } = await fixture();
+    const deps = liveDeps(base, accountTransport());
+    const confirmed = await confirmCounterQuoteSale117(deps, quoteId, {
+      deliverNow: true, method: 'transferencia', expectedRevision: 1, attemptId: 'intento-3', scope: 'caja-3', permission: true,
     });
+    expect(confirmed).toMatchObject({ status: 'confirmed', acknowledged: true });
+    const order = confirmed.order!;
     const beforeRecords = await deps.store.listRecords();
     const orderRecord = beforeRecords.find((entry) => entry.entity === 'order' && entry.id === order.id)!;
+    const quoteRecord = beforeRecords.find((entry) => entry.entity === 'quote' && entry.id === quoteId)!;
+    expect(confirmed.ack?.revisions).toEqual({
+      orderRevision: orderRecord.revision, quoteRevision: quoteRecord.revision,
+    });
     await expect(undoCounterQuote117(deps, order.id, { expectedOrderRevision: orderRecord.revision + 1, permission: true }))
       .rejects.toThrow(/cambiaron/);
     expect((await deps.store.getRecord('order', order.id))!.fields.state).toBe('entregado');
@@ -320,6 +363,48 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
     expect(COUNTER_SALE_117_CONFIRMATIONS.map((entry) => entry.resultLabel)).toEqual(['Recogido', 'Listo']);
   });
 
+  it.each([
+    { option: 'a' as const, expected: 'Ramo Activo A' },
+    { option: 'b' as const, expected: 'Ramo Activo B' },
+  ])('shows the active option name on the sheet and freezes it on the issued order for option $option', async ({ option, expected }) => {
+    const { deps } = await fixture(pairedQuoteFields(option));
+    const quote = (await deps.store.getRecord('quote', quoteId))!.fields;
+    expect(quote.title).toBe('Cotización');
+    const info = await counterQuoteSaleInfo117(deps, quoteId);
+    expect(info).toMatchObject({
+      eligible: true, title: expected, bouquet: expected, totalCents: quote.finalPriceCents,
+      sheet: { bouquet: expected, totalCents: quote.finalPriceCents },
+    });
+    const input = {
+      deliverNow: true, method: 'efectivo', name: 'Lía ficticia', expectedRevision: 1,
+      attemptId: `nombre-${option}`, scope: 'caja-nombre', permission: true,
+    } as const;
+    const order = await registerCounterQuote117(deps, quoteId, input);
+    expect(order).toMatchObject({
+      description: expected, totalCents: quote.finalPriceCents, itemsCents: quote.finalPriceCents,
+      shippingCents: 0, modality: 'recoleccion', origin: 'propio',
+    });
+    expect(order.lines).toEqual(JSON.parse(String(quote.lines)));
+    const repeated = await registerCounterQuote117(deps, quoteId, input);
+    expect(repeated).toEqual(order);
+    expect((await deps.store.getRecord('order', order.id))!.fields).toMatchObject({ description: expected });
+    expect(readOrders(await deps.store.listRecords()).orders).toHaveLength(1);
+    expect(readPayments(await deps.store.listRecords())).toHaveLength(1);
+    expect(await counterQuoteSaleInfo117(deps, quoteId)).toMatchObject({
+      eligible: false, reason: 'borrador_ya_vendido', title: expected, bouquet: expected, sheet: { bouquet: expected },
+    });
+  });
+
+  it('keeps the valid legacy title on the sheet and issued order', async () => {
+    const { deps } = await fixture();
+    const info = await counterQuoteSaleInfo117(deps, quoteId);
+    expect(info).toMatchObject({ title: 'Ramo ficticio', bouquet: 'Ramo ficticio', sheet: { bouquet: 'Ramo ficticio' } });
+    const order = await registerCounterQuote117(deps, quoteId, {
+      deliverNow: false, method: 'efectivo', expectedRevision: 1, attemptId: 'legado-1', scope: 'caja-legado', permission: true,
+    });
+    expect(order).toMatchObject({ description: 'Ramo ficticio', totalCents: 500 });
+  });
+
   it('only marks the charge after the real account ACK and focuses Deshacer over the kept sheet', async () => {
     const { deps } = await fixture();
     const transport = accountTransport();
@@ -335,6 +420,79 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
     });
     expect(result.order).toMatchObject({ state: 'entregado', folio: 'D3-0001', totalCents: 500 });
     expect(result.info).toMatchObject({ eligible: false, reason: 'borrador_ya_vendido', saleOrderId: result.order!.id });
+    const orderRecord = (await live.store.getRecord('order', result.order!.id))!;
+    const quoteRecord = (await live.store.getRecord('quote', quoteId))!;
+    expect(result.ack?.revisions).toEqual({
+      orderRevision: orderRecord.revision, quoteRevision: quoteRecord.revision,
+    });
+    expect(await live.store.listPending()).toEqual([]);
+  });
+
+  it.each([true, false])('never announces an interrupted nucleus and resumes it once only when asked (deliverNow=%s)', async (deliverNow) => {
+    const { deps } = await fixture();
+    const live = liveDeps(deps, accountTransport());
+    const original = live.store.saveLocalMutation.bind(live.store);
+    const interruptedSave = vi.spyOn(live.store, 'saveLocalMutation').mockImplementation(async (...args) => {
+      if (args[1].kind === 'update' && args[1].fields.state === 'en_produccion') throw new Error('Interrupción de prueba');
+      return original(...args);
+    });
+    const input = {
+      deliverNow, method: 'tarjeta', expectedRevision: 1, attemptId: `ack-resume-${deliverNow}`, scope: 'caja-resume',
+      name: 'Receptora ficticia', permission: true,
+    } as const;
+    await expect(registerCounterQuote117(live, quoteId, input)).rejects.toThrow('Interrupción de prueba');
+    interruptedSave.mockRestore();
+    const partial = readOrders(await live.store.listRecords()).orders;
+    expect(partial).toMatchObject([{ state: 'confirmado', modality: 'recoleccion' }]);
+    const orderId = partial[0]!.id;
+
+    const interrupted = await acknowledgeCounterQuoteSale117(live, orderId, quoteId);
+    expect(interrupted).toMatchObject({
+      acknowledged: false, order: { state: 'confirmado' }, revisions: null,
+    });
+    expect(interrupted.message).not.toMatch(/entregada|lista para recoger|Venta registrada/);
+    expect(readOrders(await live.store.listRecords()).orders).toMatchObject([{ state: 'confirmado' }]);
+
+    const resumed = await acknowledgeCounterQuoteSale117(live, orderId, quoteId, { resume: true });
+    expect(resumed).toMatchObject({
+      acknowledged: true, order: { state: deliverNow ? 'entregado' : 'listo', folio: partial[0]!.folio },
+    });
+    expect(resumed.message).toMatch(deliverNow ? /Pagada y entregada/ : /Pagada y lista para recoger/);
+    const orderRecord = (await live.store.getRecord('order', orderId))!;
+    const quoteRecord = (await live.store.getRecord('quote', quoteId))!;
+    expect(resumed.revisions).toEqual({
+      orderRevision: orderRecord.revision, quoteRevision: quoteRecord.revision,
+    });
+    const records = await live.store.listRecords();
+    expect(readOrders(records).orders).toHaveLength(1);
+    expect(readPayments(records)).toHaveLength(1);
+    expect(await live.store.listPending()).toEqual([]);
+  });
+
+  it('never announces or resumes a cancelled sale even with rows present and resume requested', async () => {
+    const { deps } = await fixture();
+    const live = liveDeps(deps, accountTransport());
+    const confirmed = await confirmCounterQuoteSale117(live, quoteId, {
+      deliverNow: false, method: 'efectivo', expectedRevision: 1, attemptId: 'ack-cancel-1', scope: 'caja-cancel',
+      permission: true,
+    });
+    expect(confirmed.status).toBe('confirmed');
+    expect(confirmed.ack?.revisions).not.toBeNull();
+    const orderId = confirmed.order!.id;
+    const orderRecord = (await live.store.getRecord('order', orderId))!;
+    const cancelPatch = counterSaleOrderPatch117(orderRecord.fields, { actor, at: now });
+    await live.store.applyPullPage([{
+      entity: 'order', id: orderId, revision: orderRecord.revision + 1, seq: orderRecord.seq + 1,
+      lastOpId: orderRecord.lastOpId, updatedBy: orderRecord.updatedBy, deleted: false,
+      fields: { ...orderRecord.fields, ...cancelPatch },
+    }], {});
+    const cancelled = await acknowledgeCounterQuoteSale117(live, orderId, quoteId, { resume: true });
+    expect(cancelled).toMatchObject({
+      acknowledged: false, order: { state: 'cancelado' }, revisions: null,
+    });
+    expect(cancelled.message).not.toMatch(/entregada|lista para recoger|Venta registrada/);
+    expect(readOrders(await live.store.listRecords()).orders).toMatchObject([{ state: 'cancelado' }]);
+    expect(readPayments(await live.store.listRecords())).toHaveLength(1);
     expect(await live.store.listPending()).toEqual([]);
   });
 
@@ -350,7 +508,7 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
         deliverNow: false, method: 'transferencia', name: 'Receptora ficticia', note: 'Dato conservado',
       },
     });
-    expect(missing.ack).toMatchObject({ conflict: true, failed: true });
+    expect(missing.ack).toMatchObject({ conflict: true, failed: true, revisions: null });
     expect(missing.info).toMatchObject({ eligible: true, totalCents: 500 });
     const quote = await deps.store.getRecord('quote', quoteId);
     expect(readCounterSaleMarker117(quote!.fields)).toBeNull();
@@ -491,5 +649,73 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
     expect(failedAgain[0]!.op.opId).toBe(failedOpId);
     expect((await live.store.getRecord('order', confirmed.order!.id))!.fields.state).toBe('entregado');
     expect(readPayments(await live.store.listRecords()).filter((payment) => payment.reverses)).toHaveLength(0);
+  });
+
+  it.each(['reverso', 'reemplazo', 'segundo'] as const)(
+    'never confirms a sale when a %s payment row exists', async (kind) => {
+      const { deps } = await fixture();
+      const live = liveDeps(deps, accountTransport());
+      const confirmed = await confirmCounterQuoteSale117(live, quoteId, {
+        deliverNow: true, method: 'tarjeta', expectedRevision: 1,
+        attemptId: `pago-${kind}`, scope: 'caja-pago', permission: true,
+      });
+      expect(confirmed.status).toBe('confirmed');
+      const orderId = confirmed.order!.id;
+      const records = await live.store.listRecords();
+      const original = records.find((entry) => entry.entity === 'payment' && !entry.deleted
+        && entry.fields.orderId === orderId)!;
+      expect(original).toBeDefined();
+      const fields = kind === 'reverso'
+        ? { ...original.fields, amountCents: -Number(original.fields.amountCents), reverses: original.id, note: 'Reversión ficticia' }
+        : kind === 'reemplazo'
+          ? { ...original.fields, replaces: original.id }
+          : { ...original.fields };
+      await live.store.applyPullPage([{
+        entity: 'payment', id: `pago-${kind}`, revision: 1, lastOpId: `op-${kind}`, updatedBy: 'D3',
+        seq: Math.max(...records.map((entry) => entry.seq)) + 1, deleted: false, fields,
+      }], {});
+      const ack = await acknowledgeCounterQuoteSale117(live, orderId, quoteId);
+      expect(ack).toMatchObject({ acknowledged: false, acked: false, conflict: false, revisions: null });
+      expect(ack.message).not.toMatch(/Venta registrada|Pagada/);
+      expect((await live.store.getRecord('order', orderId))!.fields.state).toBe('entregado');
+    },
+  );
+
+  it('negative/retry: rejected attempt with resume=true and reversed payment neither confirms nor requests a new state', async () => {
+    const { deps } = await fixture();
+    const live = liveDeps(deps, accountTransport({ rejectTransition: true }));
+    const order = await registerCounterQuote117(live, quoteId, {
+      deliverNow: false, method: 'efectivo', expectedRevision: 1, attemptId: 'rechazo-resume', scope: 'caja-rechazo', permission: true,
+    });
+    const rejected = await acknowledgeCounterQuoteSale117(live, order.id, quoteId);
+    expect(rejected).toMatchObject({
+      acknowledged: false, conflict: true, failed: true, pending: false, revisions: null, order: { state: 'confirmado' },
+    });
+    expect(await live.store.listFailed()).not.toHaveLength(0);
+
+    const records = await live.store.listRecords();
+    const original = records.find((entry) => entry.entity === 'payment' && !entry.deleted
+      && entry.fields.orderId === order.id)!;
+    await live.store.applyPullPage([{
+      entity: 'payment', id: 'pago-reverso-rechazo', revision: 1, lastOpId: 'op-reverso-rechazo', updatedBy: 'D3',
+      seq: Math.max(...records.map((entry) => entry.seq)) + 1, deleted: false,
+      fields: {
+        ...original.fields, amountCents: -Number(original.fields.amountCents), reverses: original.id, note: 'Reversión ficticia',
+      },
+    }], {});
+    const pendingBefore = await live.store.listPending();
+    const orderBefore = (await live.store.getRecord('order', order.id))!;
+    const save = vi.spyOn(live.store, 'saveLocalMutation');
+    const ack = await acknowledgeCounterQuoteSale117(live, order.id, quoteId, { resume: true });
+    expect(ack).toMatchObject({
+      acknowledged: false, acked: false, pending: false, conflict: true, failed: true, revisions: null,
+    });
+    expect(ack.message).not.toMatch(/Venta registrada|Pagada/);
+    expect(save).not.toHaveBeenCalled();
+    const orderAfter = (await live.store.getRecord('order', order.id))!;
+    expect(orderAfter.fields.state).toBe('confirmado');
+    expect(orderAfter.revision).toBe(orderBefore.revision);
+    expect(await live.store.listPending()).toEqual(pendingBefore);
+    expect(readPayments(await live.store.listRecords()).filter((payment) => payment.reverses)).toHaveLength(1);
   });
 });

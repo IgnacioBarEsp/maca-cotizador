@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import { formatMoney } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
@@ -16,7 +17,7 @@ export { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_SCREEN, COUNTER_SALE_117_SCRE
 const CSS_117 = `
 .cs117-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(19,46,82,.5);overflow:hidden}
 .cs117-overlay.night{background:rgba(0,0,0,.72)}
-.cs117-overlay.cs117-confirmed-toast{align-items:flex-end;justify-content:center;background:transparent;padding:20px;pointer-events:none}
+.cs117-overlay.cs117-confirmed-toast{align-items:flex-end;justify-content:center;background:transparent;padding:20px 20px calc(96px + env(safe-area-inset-bottom,0px));pointer-events:none;z-index:80}
 .cs117-overlay *{box-sizing:border-box}
 .cs117-sheet{width:100%;max-width:480px;max-height:calc(100dvh - 40px);overflow-y:auto;overflow-x:hidden;padding:20px;border-radius:24px;border:1px solid #5B6B7E;background:#FFF9EF;color:#153253;overflow-wrap:anywhere;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .cs117-overlay.night .cs117-sheet{border-color:#94A3B8;background:#101C2C;color:#FFF9EF}
@@ -40,6 +41,8 @@ textarea.cs117-input{min-height:84px;resize:vertical}
 .cs117-overlay.night .cs117-input{border-color:#94A3B8;background:#16263A;color:#FFF9EF}
 .cs117-notice{display:flex;flex-direction:column;gap:10px;border-width:1px;border-style:solid;border-radius:16px;padding:14px}
 .cs117-notice .cs117-btn{align-self:flex-start;width:auto;max-width:100%}
+.cs117-notice:focus,.cs117-notice:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+.cs117-overlay.cs117-confirmed-toast .cs117-notice{pointer-events:auto;max-height:calc(100dvh - 116px - env(safe-area-inset-bottom,0px));overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
 .cs117-actions{display:flex;flex-direction:column;gap:10px}
 button.cs117-btn:focus-visible,.cs117-select:focus-visible,.cs117-input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
 @media (max-width:560px){
@@ -93,6 +96,7 @@ export function CounterSale117(props: CounterSale117Props) {
     undoExpired,
     undoFocusToken,
     totalCents,
+    detailOpen,
     bouquet,
     size,
     ineligibleMessage,
@@ -105,9 +109,10 @@ export function CounterSale117(props: CounterSale117Props) {
   } = useCounterSale117(props);
 
   const undoRef = useRef<HTMLButtonElement | null>(null);
+  const noticeRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const compactConfirmed = status === 'confirmed' && feedback !== null;
-  const hiddenIneligible = !loading && info !== null && !eligible && status === 'idle' && !busy && !undoBusy;
+  const compactConfirmed = feedback !== null && (detailOpen || status === 'confirmed');
+  const hiddenIneligible = !loading && info !== null && !eligible && status === 'idle' && !busy && !undoBusy && !detailOpen;
   useEffect(() => {
     if (undoFocusToken === 0 || !undoVisible || busy || undoBusy) return;
     let cancelled = false;
@@ -171,6 +176,12 @@ export function CounterSale117(props: CounterSale117Props) {
     return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [compactConfirmed, hiddenIneligible, loading, info]);
 
+  // Tras un conflicto de Deshacer en el detalle abierto, el foco permanece en el aviso visible del portal.
+  useEffect(() => {
+    if (!compactConfirmed || status !== 'conflict' || feedback === null) return;
+    noticeRef.current?.focus();
+  }, [compactConfirmed, status, feedback]);
+
   // La hoja no aparece en borradores externos, enviados o con apartado vigente.
   if (hiddenIneligible) return null;
 
@@ -193,31 +204,52 @@ export function CounterSale117(props: CounterSale117Props) {
     return order.indexOf(a) - order.indexOf(b);
   });
 
-  // After the canonical ACK the real order detail opens underneath; only the compact notice with Deshacer stays on top.
-  if (status === 'confirmed' && feedback !== null && tone !== null) {
-    return (
+  // After the canonical ACK the real order detail opens underneath; all later undo notices stay in this portal.
+  if ((status === 'confirmed' || detailOpen) && feedback !== null && tone !== null) {
+    const confirmedNotice = (
       <div
         className={`cs117-overlay cs117-confirmed-toast${night ? ' night' : ''}`}
         data-workshop-screen={COUNTER_SALE_117_SCREEN}
         data-testid="counter-sale-117-sheet"
         role="status"
         aria-live="polite"
+        style={{ pointerEvents: 'none' }}
       >
         <style>{CSS_117}</style>
         <div
+          ref={noticeRef}
           className="cs117-notice"
           data-testid="counter-sale-117-notice"
+          role={status === 'conflict' ? 'alert' : undefined}
+          tabIndex={-1}
           style={{
             backgroundColor: night ? tone.nightBg : tone.bg,
             borderColor: night ? tone.nightBorder : tone.border,
             color: night ? tone.nightText : tone.text,
             width: '100%',
             maxWidth: layout.sheetMaxWidth,
+            maxHeight: 'calc(100dvh - 116px - env(safe-area-inset-bottom, 0px))',
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            overflowWrap: 'anywhere',
             pointerEvents: 'auto',
             boxShadow: '0 8px 24px rgba(0,0,0,.22)',
           }}
         >
           <strong style={{ fontSize: px(15) }}>{feedback.message}</strong>
+          {showAck && status === 'pending_ack' ? (
+            <button
+              type="button"
+              className="cs117-btn"
+              data-testid="counter-sale-117-check-ack"
+              aria-label={COUNTER_SALE_117_LABELS.reviewAck}
+              disabled={busy || undoBusy}
+              onClick={() => { void checkAck(); }}
+              style={{ minHeight: layout.minTarget, fontSize: px(15) }}
+            >
+              {checkingAck ? COUNTER_SALE_117_LABELS.reviewingAck : COUNTER_SALE_117_LABELS.reviewAck}
+            </button>
+          ) : null}
           {undoVisible && undoAction !== null ? (
             <button
               ref={undoRef}
@@ -237,7 +269,7 @@ export function CounterSale117(props: CounterSale117Props) {
               {COUNTER_SALE_117_LABELS.undoing}
             </span>
           ) : null}
-          {undoExpired ? (
+          {canClose && !undoVisible ? (
             <button
               type="button"
               className="cs117-btn secondary"
@@ -253,6 +285,11 @@ export function CounterSale117(props: CounterSale117Props) {
         </div>
       </div>
     );
+    // Root-level portal escapes ancestor stacking contexts and unmounts with this component and its session.
+    if (typeof document === 'undefined') return confirmedNotice;
+    const portalTarget = document.body as HTMLElement | null;
+    if (portalTarget === null) return confirmedNotice;
+    return createPortal(confirmedNotice, portalTarget);
   }
 
   return (

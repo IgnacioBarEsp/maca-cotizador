@@ -1,6 +1,7 @@
 import { PAYMENT_METHODS, nextOrderState, type PaymentMethod } from '../../../shared/src/domain/order';
 import {
   COUNTER_SALE_117_VERSION,
+  counterSaleActiveOptionLabel117,
   counterSaleEligibilityProblem117,
   counterSaleOrderFields117,
   counterSaleOrderProblem117,
@@ -122,6 +123,7 @@ export interface CounterSale117Ack {
   conflict: boolean;
   failed: boolean;
   state: string;
+  revisions: { orderRevision: number; quoteRevision: number } | null;
   message: string;
 }
 
@@ -300,7 +302,7 @@ export async function counterQuoteSaleInfo117(
   });
   const reason = marker ? 'borrador_ya_vendido' : baseProblem;
   const variantId = typeof record.fields.variantId === 'string' ? record.fields.variantId : null;
-  const title = typeof record.fields.title === 'string' ? record.fields.title : '';
+  const title = counterSaleActiveOptionLabel117(record.fields, quoteId);
   const sizeLabel = await counterSaleSizeLabel117(deps, record.fields, variantId);
   const totalCents = quoteTotal(record.fields);
   const methods: readonly PaymentMethod[] = PAYMENT_METHODS;
@@ -649,6 +651,8 @@ export async function undoCounterQuote117(
     orderPatch: plan.orderPatch,
     payment: plan.payment,
     quote: { id: quoteId, fields: plan.quoteFields },
+    expectedOrderRevision: orderRecord.revision,
+    expectedQuoteRevision: quoteRecord.revision,
     ...(input.reason !== undefined ? { reason: input.reason } : {}),
     ...(reversalOpId !== undefined ? { opId: reversalOpId } : {}),
   });
@@ -716,6 +720,7 @@ export async function acknowledgeCounterQuoteSale117(
   deps: CatalogDeps,
   orderId: string,
   quoteId: string,
+  options: { resume?: boolean } = {},
 ): Promise<CounterSale117Ack> {
   const { report, syncError, orderRecord, quoteRecord, records, pending, failed, conflicts, order } =
     await observeCounterSaleAccount117(deps, orderId, quoteId);
@@ -725,21 +730,54 @@ export async function acknowledgeCounterQuoteSale117(
   const pendingSale = pending.some(({ op }) => touches(op));
   const failedSale = failed.filter(({ op }) => touches(op));
   const conflictSale = conflicts.filter(({ op }) => touches(op));
-  const paymentRecord = paymentId
-    ? records.find((entry) => entry.entity === 'payment' && entry.id === paymentId && !entry.deleted) ?? null
+  const liveQuoteFields = quoteRecord && !quoteRecord.deleted ? quoteRecord.fields : null;
+  const liveOrderFields = orderRecord && !orderRecord.deleted ? orderRecord.fields : null;
+  const orderPayments = records.filter((entry) =>
+    entry.entity === 'payment' && !entry.deleted && String(entry.fields.orderId ?? '') === orderId);
+  const saleLink = liveQuoteFields && liveOrderFields
+    ? readCounterSaleLink117({
+        quoteId, quoteFields: liveQuoteFields, orderId, orderFields: liveOrderFields,
+        payments: orderPayments.map((entry) => ({ id: entry.id, fields: entry.fields })),
+      })
     : null;
-  const payment = marker
-    ? readPayments(records).find((entry) => entry.id === marker.paymentId && entry.orderId === orderId && !entry.reverses) ?? null
+  const paymentRecord = marker
+    ? orderPayments.find((entry) => entry.id === marker.paymentId) ?? null
     : null;
-  const confirmedRecords = Boolean(
+  const saleRowsConfirmed = Boolean(
     order && orderRecord && !orderRecord.deleted && orderRecord.seq > 0 && orderRecord.revision > 0
-    && quoteRecord && !quoteRecord.deleted && marker && marker.orderId === orderId && marker.folio === order.folio
-    && marker.amountCents === order.totalCents
-    && paymentRecord && paymentRecord.seq > 0
-    && payment && payment.amountCents === order.totalCents && payment.method === marker.method,
+    && quoteRecord && !quoteRecord.deleted && quoteRecord.seq > 0 && quoteRecord.revision > 0
+    && marker && saleLink && saleLink.kind === 'sale'
+    && saleLink.quoteId === quoteId && saleLink.orderId === orderId
+    && saleLink.paymentId === marker.paymentId
+    && saleLink.folio === marker.folio && saleLink.folio === order.folio
+    && saleLink.deliverNow === marker.deliverNow && saleLink.method === marker.method
+    && saleLink.amountCents === marker.amountCents && saleLink.amountCents === order.totalCents
+    && paymentRecord && paymentRecord.seq > 0,
   );
+  const finalState = marker ? (marker.deliverNow ? 'entregado' : 'listo') : null;
+  const confirmedRecords = Boolean(saleRowsConfirmed && order && finalState && order.state === finalState);
   const conflict = failedSale.length > 0 || conflictSale.length > 0;
   const acknowledged = !syncError && report?.state === 'synced' && !pendingSale && !conflict && confirmedRecords;
+  const resumableState = Boolean(order && marker
+    && (order.state === 'confirmado' || order.state === 'en_produccion'
+      || (marker.deliverNow && order.state === 'listo')));
+  if (
+    options.resume === true
+    && !acknowledged
+    && saleRowsConfirmed
+    && !conflict
+    && !pendingSale
+    && !syncError
+    && report?.state === 'synced'
+    && marker
+    && order
+    && resumableState
+    && order.state !== 'cancelado'
+    && !wasCorrected117(order)
+  ) {
+    await continueCounterQuoteSale117(deps, orderId, quoteId, marker.deliverNow);
+    return acknowledgeCounterQuoteSale117(deps, orderId, quoteId);
+  }
   let message: string;
   if (acknowledged) {
     message = marker?.deliverNow
@@ -761,6 +799,9 @@ export async function acknowledgeCounterQuoteSale117(
     conflict,
     failed: failedSale.length > 0,
     state: report?.state ?? 'offline',
+    revisions: acknowledged && orderRecord && quoteRecord
+      ? { orderRevision: orderRecord.revision, quoteRevision: quoteRecord.revision }
+      : null,
     message,
   };
 }

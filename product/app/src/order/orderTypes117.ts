@@ -4,6 +4,7 @@ import type { PaymentReviewReason117 } from './paymentReview117';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import type { Permission } from '../../../shared/src/domain/accounts';
 import type { Booking117 } from '../../../shared/src/domain/booking-fields117';
+import type { DeliveryEditInput117 } from '../../../shared/src/domain/delivery-edit117';
 import type { Port117 } from '../quote/saveEditor117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { PrivatePhotos117 } from '../quote/privatePhotos117';
@@ -35,6 +36,8 @@ export type OrdersProps117 = {
   mutate: <T>(work: (deps: CatalogDeps, live?: () => boolean) => Promise<T>) => Promise<T | null>;
   home: () => void;
   initialId?: string;
+  /** «Ver pedido y elegir foto» (#560): abre el pedido de `initialId` con su bloque de seguimiento abierto. */
+  followOpen?: boolean;
   snapshot?: unknown;
   recorder?: string;
   receivers?: readonly string[];
@@ -44,6 +47,27 @@ export type OrdersProps117 = {
   reviewInbox?: boolean;
   /** Vuelve a Más al cerrar la bandeja global; el origen recupera el foco. */
   onReviewBack?: () => void;
+  /** Pedido abierto desde Avisos (F-24): al cerrar su detalle vuelve a la bandeja con el foco en el aviso. */
+  onNoticeBack?: () => void;
+  /** Fila concreta de Pagos por revisar abierta desde Avisos: enfoca por pedido y pago al montar la bandeja. */
+  reviewTarget?: { orderId?: string; paymentId?: string };
+  /** Omitir solo el foco inicial del resumen del detalle; el overlay confirmado de mostrador conserva el foco en Deshacer. */
+  skipInitialDetailFocus?: boolean;
+};
+
+export type EditDeliveryAction117 = DeliveryEditInput117 & {
+  kind: 'editDelivery';
+  /** Revision the editor opened; preferred names accepted for the exact write base. */
+  baseRevision?: number;
+  revision?: number;
+  expectedRevision?: number;
+  orderRevision?: number;
+  /** Typed payload may also travel nested as `delivery`, `payload`, `fields`, `edit` or `deliveryEdit`. */
+  delivery?: DeliveryEditInput117;
+  payload?: DeliveryEditInput117;
+  fields?: DeliveryEditInput117;
+  edit?: DeliveryEditInput117;
+  deliveryEdit?: DeliveryEditInput117;
 };
 
 export type OrderAction117 =
@@ -55,4 +79,5 @@ export type OrderAction117 =
   | { kind: 'prepare' | 'ready' | 'route' }
   | { kind: 'deliver'; day: string; time: string; name: string; relation: string }
   | { kind: 'cancel'; note: string; outcome: 'credito' | 'reembolso' | 'ninguno' }
-  | { kind: 'correct'; reason: string };
+  | { kind: 'correct'; reason: string }
+  | EditDeliveryAction117;

@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**550 de 1154 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**608 de 1213 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -835,7 +835,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Defer workshop list batches until the bin is available | A collaborator tries to change bin fields | Vitest `product/server/test/sync.test.ts` “El veto de papelera impide a una colaboradora limpiar su propio bin reciente (m8)” |
 | Defer workshop list batches until the bin is available | An administrator restores records from a batch | Vitest `product/server/test/sync.test.ts` “administradora borra en lote y recupera con update” |
 | Manage workshop people on the web | Open as an administrator | Vitest `product/app/src/order/people117.test.ts` “separa Por aprobar, Con acceso y Sin acceso conservando el orden” |
-| Manage workshop people on the web | Open as a collaborator | Vitest `product/app/src/shell/connectedQuote117.test.ts` “una colaboradora que abre Personas va a Ajustes del taller (Mi cuenta aún no existe, #562)” |
+| Manage workshop people on the web | Open as a collaborator | Vitest `product/app/src/shell/connectedQuote117.test.ts` “una colaboradora que abre Personas ve Mi cuenta con sus callbacks (#562)” |
 | Manage workshop people on the web | An active administrator is not managed from the web | Vitest `product/app/src/order/people117.test.ts` “nunca ofrece acciones sobre la propia cuenta ni sobre una administradora activa” |
 | Manage workshop people on the web | Approve a request | Vitest `product/app/src/order/people117.test.ts` “construye aprobar con permisos elegidos, cambiar, devolver y las acciones de confirmación” |
 | Manage workshop people on the web | Remove and give back access | Vitest `product/server/test/accounts.test.ts` “quitar conserva la fila sin_acceso, saca allowlist y devolver la restaura con sus permisos” |
@@ -884,6 +884,56 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Reactivate a cancelled order while it keeps its delivery data | Delivery data already retired | Vitest `product/app/src/ui/Bin555.test.ts` “un pedido con datos retirados no ofrece reactivar” |
 | Reactivate a cancelled order while it keeps its delivery data | The cancellation recorded a refund or credit | Vitest `product/server/test/bin555.test.ts` “con crédito vuelve a confirmado y conserva su pago”<br>Vitest `product/app/src/ui/Bin555.test.ts` “reactivar con reembolso dice que se cobrará el anticipo otra vez antes de escribir y confirma Agenda solo con el acuse canónico” |
 | Retirar y recuperar una presentación | Recuperar una presentación retirada | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “La presentación restaurada recuperó su identificador” |
+| Open my account on the web | Open without an account | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “La entrada del taller sigue exigiendo cuenta según #594.” |
+| Open my account on the web | Open with an account | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “verificaron acceso desde Más y cabecera, retorno del foco” |
+| Open my account on the web | A collaborator reads her permissions | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “permisos de colaboradora, edición de perfil y cancelación de las confirmaciones” |
+| Open my account on the web | A collaborator reaches Personas | Vitest `product/app/src/shell/connectedQuote117.test.ts` “una colaboradora que abre Personas ve Mi cuenta con sus callbacks (#562)” |
+| Edit my profile | Save the profile | Vitest `product/server/test/account-profile117.test.ts` “guarda el perfil de la sesión, conserva lo ausente y limpia con null” |
+| Edit my profile | Photo that cannot be read | Vitest `product/server/test/account-profile117.test.ts` “rechaza cuerpo no estricto, nombre, bio y foto inválidos sin tocar la fila” |
+| Edit my profile | Name already used | Vitest `product/server/test/account-profile117.test.ts` “el nombre normalizado es único entre cuentas activas, también en carrera” |
+| Edit my profile | Another account tries to change the profile | Vitest `product/server/test/account-profile117.test.ts` “solo la sesión activa edita su cuenta: rechaza uid/keys y no expone datos ajenos” |
+| Erase profile data with the account or when access is removed | Delete the account erases profile data | Vitest `product/server/test/accounts.test.ts` “baja propia de una cuenta sin_acceso borra su fila; la última administradora sigue sin poder irse” |
+| Erase profile data with the account or when access is removed | Remove a person erases profile data at once | Vitest `product/server/test/account-profile117.test.ts` “quitar borra bio y foto en el acto, respeta retención y última administradora” |
+| Erase profile data with the account or when access is removed | Forget a removed account after 90 days | Vitest `product/server/test/retention.test.ts` “runRetention olvida cuentas sin_acceso de más de 90 días aunque no haya plazos de registros” |
+| Sign in or create an account without losing local work | Request an account | Vitest `product/server/test/accounts.test.ts` “quien se registra queda pendiente y no entra hasta que una administradora la aprueba” |
+| Sign in or create an account without losing local work | Sign in with local work | Vitest `product/app/src/shell/carryLocal.test.ts` “asks first, carries on «Llevarlo a mi cuenta», and erasing wins if both were asked” |
+| Sign in or create an account without losing local work | An account without access signs in | Vitest `product/app/src/shell/useSession.test.ts` “la misma cuenta vinculada antes de recargar conserva su flujo de borrar” |
+| Sign out and delete my account safely | Sign out with unsent changes | Parcial: Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “cancelación de las confirmaciones” |
+| Sign out and delete my account safely | Delete the account | Vitest `product/app/src/shell/useSession.test.ts` “la fila pide el correo, y con el correo y la contraseña de su dueña se borra aunque otra cuenta esté dentro” |
+| Sign out and delete my account safely | The last administrator tries to delete her account | Vitest `product/server/test/accounts.test.ts` “baja propia de una cuenta sin_acceso borra su fila; la última administradora sigue sin poder irse” |
+| Sign out and delete my account safely | Leave or switch the account | Vitest `product/app/src/shell/useSession.test.ts` “cambio de cuenta: con pendientes de la cuenta original no manda al taller, oculta identidades y no descarta nada” |
+| Open help and the walkthrough | Replay a walkthrough | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “«Recorrer el taller» y «Cómo sale el precio» abren los recorridos reales.” |
+| Open help and the walkthrough | Read the operating assumptions | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “Los supuestos de anticipo, anticipación y retención se leen de Reglas y Ajustes.” |
+| Open help and the walkthrough | Keep the workshop sign-in boundary | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “La entrada del taller sigue exigiendo cuenta según #594.” |
+| Open help and the walkthrough | Read the version | Vitest `product/app/src/ui/appVersion.test.ts` “Ayuda web y nativa derivan la versión de app.json, igual a package.json” |
+| Turn on order tracking from workshop settings | Turn on for new orders | Vitest `product/server/test/tracking-sync.test.ts` “un pedido nuevo con el ajuste canónico encendido sale con código y su instante” |
+| Turn on order tracking from workshop settings | Turn on an earlier order by folio | Manual `docs/residencia/evidence/E-560-seguimiento-web-v117.md` “Ajustes y detalle se verificaron con un montaje de las pantallas integradas.” |
+| Turn on order tracking from workshop settings | Copy the link | Manual `docs/residencia/evidence/E-560-seguimiento-web-v117.md` “Copiar confirma el resultado y ofrece un campo seleccionable cuando el navegador lo impide.” |
+| Turn on order tracking from workshop settings | Unknown folio | sin cobertura |
+| Turn on order tracking from workshop settings | Account without permission | Vitest `product/server/test/tracking-sync.test.ts` “revalida dispositivo, cuenta y permiso en D1 dentro de tracking” |
+| Generate the tracking code on the server | First activation | Vitest `product/server/test/tracking.test.ts` “adds a new code and its instant when tracking turns on” |
+| Generate the tracking code on the server | Turn off and on again | Vitest `product/server/test/tracking-sync.test.ts` “encender guarda un código; apagar lo conserva; volver a encender lo cambia” |
+| Generate the tracking code on the server | A device sets the code | Vitest `product/server/test/tracking-sync.test.ts` “un dispositivo no escribe el código ni su instante” |
+| Open public tracking only with folio and code | Open a shared link | Vitest `product/server/test/tracking.test.ts` “opens with folio and code, field by field” |
+| Open public tracking only with folio and code | Folio alone or wrong code | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
+| Open public tracking only with folio and code | Network failure | Manual `docs/residencia/evidence/E-560-seguimiento-web-v117.md` “Si una lectura falla, conserva la etapa y dice «Sin conexión».” |
+| Open public tracking only with folio and code | Too many attempts | Vitest `product/server/test/tracking.test.ts` “answers 429 when the address limiter says no or fails” |
+| Show only minimal public data | Read the tracking | Vitest `product/server/test/tracking.test.ts` “opens with folio and code, field by field” |
+| Show only minimal public data | Stage by modality | Vitest `product/server/test/tracking.test.ts` “reads the pickup labels” |
+| Show only minimal public data | Order without deposit | Vitest `product/shared/test/tracking117.test.ts` “Aceptada · Falta apartar” |
+| Show only minimal public data | Keep private data out | Vitest `product/server/test/tracking.test.ts` “never sends money, time, people, notes, codes or photo keys” |
+| Show only minimal public data | Choose a reference photo | Vitest `product/server/test/tracking.test.ts` “refuses a reference photo of this order or of any other record” |
+| Expire public tracking | After the retention period | Vitest `product/server/test/tracking.test.ts` “expires with the workshop retention days, counting from the later receipt” |
+| Expire public tracking | Delivery data removed | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
+| Expire public tracking | Turned off | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
+| Edit delivery in the v1.17 order detail | Reopen an unfinished edit | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “El borrador permanece al volver.” |
+| Edit delivery in the v1.17 order detail | Explain a delivery rule override | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “La excepción de anticipación anuncia la regla y pide motivo antes de guardar.” |
+
+| Platform order flow in web v1.17 | Complete the platform capture | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “el acuse inicial y el reintento devolvieron el foco visible al resumen del pedido” |
+| Platform order flow in web v1.17 | Focus a missing required field | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “El motivo de excepción recibió el foco cuando faltaba.” |
+| Avisos del taller web | Resumen y destinos reales | Manual `docs/residencia/evidence/E-096-avisos-web-v117.md` “«Hoy» abre el resumen del pedido y lo enfoca.” |
+| Avisos del taller web | Cambio de permiso o sesión | Vitest `product/app/src/order/notices117.test.ts` “la lista vacía no inventa avisos y una sesión inactiva no publica los del alcance anterior” |
+| Avisos del taller web | Descartar y volver a mostrar | Manual `docs/residencia/evidence/E-096-avisos-web-v117.md` “El descarte actualiza el contador y se conserva tras recargar.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -963,7 +1013,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Unique offline folio and suffix review | Offline folio generation | sin cobertura |
 | Unique offline folio and suffix review | Repeated folio after device restore | Vitest `product/server/test/sync.test.ts` “acepta un folio repetido con sufijo y lo marca para revisión” |
 | Unique offline folio and suffix review | Practice-only folio | sin cobertura |
-| External platform orders | Capturing an approved platform order | sin cobertura |
+| External platform orders | Capturing an approved platform order | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “Compras mostró 4 tallos por pedido, 8 en total, una sola vez por folio.” |
+| External platform orders | Active platform reference has priority | Vitest `product/server/test/platform-order117.test.ts` “prioriza y bloquea un folio externo activo normalizado, incluso entre operaciones del mismo push” |
+| External platform orders | Review a possible duplicate | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “«Ver pedido existente» abrió el pedido original sin crear otro.” |
+| External platform orders | Retry after a missing acknowledgement | Vitest `product/server/test/platform-order117.test.ts` “guarda el pedido confirmado con receta/presentación congeladas, sin cotización ni pago, y el replay es idempotente” |
 | External platform orders | Optional platform reference and possible duplicate | sin cobertura |
 | Order states, transitions, delivery and cancellation | Delivery evidence without photos or signatures | sin cobertura |
 | Order states, transitions, delivery and cancellation | States in the florists' words | sin cobertura |
@@ -1036,6 +1089,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Rejected payments wait for review with their details | A rejected reversal | sin cobertura |
 | Order wizard offers only shifts in force | Date without delivery | Vitest `product/app/src/order/offeredShifts.test.ts` “una fecha sin envío no ofrece turnos, igual que un día sin turnos” |
 | Order wizard offers only shifts in force | Shift turned off | Vitest `product/app/src/order/offeredShifts.test.ts` “no ofrece el turno apagado y ordena por hora de inicio” |
+| Saved order delivery changes | Save a new delivery date | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “el reintento guarda 17:50” |
+| Saved order delivery changes | Conflict or missing permission | Vitest `product/server/test/delivery-edit117.test.ts` “#622: si retiran el permiso de la sesión entre la lectura y el lote, rechaza sin escribir el pedido” |
+| Saved order delivery changes | Pickup replacing an active trip | Vitest `product/server/test/delivery-edit117.test.ts` “aplica una corrección En ruta → Recoge con revisión exacta, trazas y sin tocar importes, receta ni pagos” |
+
+| Venta en mostrador desde cotización web v1.17 | Cobra y entrega en mostrador | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La entrega inmediata quedó Entregada.” |
+| Venta en mostrador desde cotización web v1.17 | Cobra y prepara para recoger | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La otra quedó Lista y Pagada en Agenda.” |
+| Venta en mostrador desde cotización web v1.17 | Repite una confirmación interrumpida | Vitest `product/app/src/order/counterQuote117.test.ts` “resumes an interrupted sale with deterministic attempt/scope and keeps one payment” |
+| Venta en mostrador desde cotización web v1.17 | Deshace una venta recién registrada | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “compensó $260, dejó el pedido cancelado y devolvió el foco a «Venta en mostrador».” |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
