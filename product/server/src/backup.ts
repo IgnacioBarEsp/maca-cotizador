@@ -201,6 +201,18 @@ export function withoutPersonalData(row: Row, at: string): Row {
   return { ...row, fields: JSON.stringify(anonymizeFields(entity, JSON.parse(row.fields) as Fields, at)) };
 }
 
+/**
+ * A monthly backup of `accounts` drops the new profile columns (bio/photo), also when reading a pre-0007 schema
+ * where they are absent. The daily encrypted copy keeps them as recoverable account data.
+ */
+export function withoutAccountProfile(row: Row): Row {
+  if (!Object.prototype.hasOwnProperty.call(row, 'bio') && !Object.prototype.hasOwnProperty.call(row, 'photo')) return row;
+  const clean: Record<string, unknown> = { ...row };
+  delete clean.bio;
+  delete clean.photo;
+  return clean as Row;
+}
+
 /** Reads one page of a table by rowid, encrypts it and writes it; returns metadata only. */
 export async function backupPage(env: Env, id: string, table: BackupTable, index: number, afterRowid: number, anonymizeAt?: string): Promise<Page> {
   const publicJwk = await usablePublicKey(env);
@@ -211,11 +223,17 @@ export async function backupPage(env: Env, id: string, table: BackupTable, index
   if (results.length === 0) return { chunk: null, lastRowid: afterRowid };
   const lastRowid = results[results.length - 1]?.rowid__ ?? afterRowid;
   const rows = results.map(({ rowid__: _rowid, ...row }) => {
+    // Daily encrypted backup keeps bio/photo (and any pre-0007 row simply has no such columns), so the existing
+    // restore recovers the full account. Only the monthly anonymized export (anonymizeAt) changes personal data.
     if (!anonymizeAt) return row;
     if (table === 'records') return withoutPersonalData(row, anonymizeAt);
     // A monthly backup keeps who has which role, not names nor e-mails (P-21); requests are not kept at all.
-    // A removed account is not a waiting request: its row stays, anonymized, like before #557.
-    if (table === 'accounts') return row.status === 'pendiente' && row.removed_at == null ? null : { ...row, name: null, email: null };
+    // The new profile columns are omitted only from this monthly export; a removed account is not a waiting
+    // request: its row stays, anonymized, like before #557.
+    if (table === 'accounts') {
+      if (row.status === 'pendiente' && row.removed_at == null) return null;
+      return { ...withoutAccountProfile(row), name: null, email: null };
+    }
     if (table === 'meta') return row.key === PENDING_IMAGES_KEY ? null : row;
     return row;
   }).filter((row): row is Row => row !== null);

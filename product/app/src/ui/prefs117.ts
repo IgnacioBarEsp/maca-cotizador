@@ -25,7 +25,7 @@ export const DEFAULT_PREFS117: Prefs117 = {
   presentationView: 'grouped',
 };
 
-/** Alias en minúsculas para consumidores que prefieren el nombre corto. */
+/** Alias conservado para consumidores existentes (prefs117.test). */
 export const defaultPrefs117 = DEFAULT_PREFS117;
 
 const subscribers = new Set<() => void>();

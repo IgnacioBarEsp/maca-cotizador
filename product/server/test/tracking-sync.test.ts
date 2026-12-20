@@ -8,6 +8,7 @@ import { TRACK_CODE_ALPHABET117 } from '../../shared/src/domain/tracking117';
 import { PRESENTATIONS_HOLD_REASON, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env, DeviceContext } from '../src/env';
+import { HttpError } from '../src/http';
 import { push } from '../src/sync';
 import { acceptedQuote, deviceOf, newClient, orderFields, paymentFields, serverRecord, type TestClient } from './helpers';
 
@@ -64,6 +65,107 @@ async function ownOrder(user: TestClient, patch: Fields = {}) {
   const oid = id();
   const fields = orderFields(user, quote, accepted, { folio: user.link.deviceCode + '-0001', ...patch });
   return { quote, oid, create: op(user, 'order', oid, 'create', fields) };
+}
+
+const EPOCH_BASE = 'epoca-base-560';
+const EPOCH_FAKE = 'epoca-ficticia-560';
+const RESTORED_BASE = 41;
+const RESTORED_FAKE = 97;
+type SavedEpochMeta = { epoch?: string; restoredAtSeq?: string };
+
+async function saveEpochMeta(): Promise<SavedEpochMeta> {
+  const { results } = await env.DB.prepare(
+    "SELECT key, value FROM meta WHERE key IN ('epoch', 'restored_at_seq')",
+  ).all<{ key: string; value: string }>();
+  const values = Object.fromEntries(results.map((row) => [row.key, row.value]));
+  return { epoch: values.epoch, restoredAtSeq: values.restored_at_seq };
+}
+
+async function writeEpochMeta(epoch: string, restoredAtSeq: number): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ?)").bind(epoch),
+    env.DB.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('restored_at_seq', ?)").bind(String(restoredAtSeq)),
+  ]);
+}
+
+async function restoreEpochMeta(saved: SavedEpochMeta): Promise<void> {
+  const statements = [env.DB.prepare("DELETE FROM meta WHERE key IN ('epoch', 'restored_at_seq')")];
+  if (saved.epoch !== undefined) statements.push(env.DB.prepare("INSERT INTO meta (key, value) VALUES ('epoch', ?)").bind(saved.epoch));
+  if (saved.restoredAtSeq !== undefined) {
+    statements.push(env.DB.prepare("INSERT INTO meta (key, value) VALUES ('restored_at_seq', ?)").bind(saved.restoredAtSeq));
+  }
+  await env.DB.batch(statements);
+}
+
+async function pushStateSnapshot(): Promise<Record<string, unknown[]>> {
+  const tables: readonly (readonly [string, string])[] = [
+    ['records', 'entity, id'],
+    ['applied_ops', 'op_id'],
+    ['change_log', 'seq'],
+    ['order_quote', 'quote_id, order_id'],
+    ['folios', 'folio'],
+    ['payment_reversal', 'reverses'],
+  ];
+  const snapshot: Record<string, unknown[]> = {};
+  for (const [table, order] of tables) {
+    const { results } = await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).all();
+    snapshot[table] = results;
+  }
+  return snapshot;
+}
+
+async function withEpochFixture(run: () => Promise<void>): Promise<void> {
+  const saved = await saveEpochMeta();
+  await writeEpochMeta(EPOCH_BASE, RESTORED_BASE);
+  try {
+    await run();
+  } finally {
+    await restoreEpochMeta(saved);
+  }
+}
+
+/** Defensive race: flips the epoch just before the selected D1 batch, after validation. */
+async function expectEpochChangedOnBatch(
+  user: TestClient,
+  operations: Operation[],
+  flipAtBatch = 1,
+): Promise<void> {
+  const budget = new QueryBudget();
+  const counted = countingDb(env.DB, budget);
+  let batches = 0;
+  let flips = 0;
+  const db = new Proxy(counted, {
+    get(target, prop) {
+      if (prop === 'batch') {
+        return async (statements: D1PreparedStatement[]) => {
+          batches += 1;
+          if (batches === flipAtBatch) {
+            flips += 1;
+            await writeEpochMeta(EPOCH_FAKE, RESTORED_FAKE);
+          }
+          return target.batch(statements);
+        };
+      }
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as D1Database;
+  let caught: unknown;
+  try {
+    await push({ ...env, ...ENABLED, DB: db } as Env, deviceOf(user), operations, budget, asOf, undefined, EPOCH_BASE);
+  } catch (error) {
+    caught = error;
+  } finally {
+    await writeEpochMeta(EPOCH_BASE, RESTORED_BASE);
+  }
+  expect(flips).toBe(1);
+  expect(caught).toBeInstanceOf(HttpError);
+  expect((caught as HttpError).code).toBe('epoch_changed');
+  expect((caught as HttpError).extra).toEqual({ epoch: EPOCH_FAKE, restoredAtSeq: RESTORED_FAKE });
+}
+
+async function expectEpochChanged117(user: TestClient, operations: Operation[], flipAtBatch = 1): Promise<void> {
+  await expectEpochChangedOnBatch(user, operations, flipAtBatch);
 }
 
 describe('seguimiento en el Worker (#560)', () => {
@@ -415,5 +517,84 @@ describe('seguimiento en el Worker (#560)', () => {
     await env.DB.prepare('UPDATE devices SET revoked_at = NULL WHERE id = ?').bind(device.id).run();
     await env.DB.prepare('UPDATE accounts SET role = ?, permissions = ? WHERE uid = ?')
       .bind(device.role, JSON.stringify(device.permissions), device.uid).run();
+  });
+});
+
+describe('seguimiento en el Worker: época exacta dentro del lote nuevo (#560)', () => {
+  it('una época ficticia entre validación y lote no cambia el ajuste de seguimiento ni deja recibo o log', async () => {
+    await withEpochFixture(async () => {
+      const user = await newClient();
+      const change = await settingOp(user, { trackNew117: true });
+      const before = await pushStateSnapshot();
+      await expectEpochChanged117(user, [change]);
+      expect(await pushStateSnapshot()).toEqual(before);
+      expect(JSON.parse((await serverRecord('setting', SETTING_ID))!.fields).trackNew117).not.toBe(true);
+    });
+  });
+
+  it('la época ficticia rechaza el alta automática con y sin anticipo sin tocar pedido, pago, recibo ni log', async () => {
+    await withEpochFixture(async () => {
+      const user = await newClient();
+      await send(user, await settingOp(user, { trackNew117: true }));
+      try {
+        const plain = await ownOrder(user);
+        let before = await pushStateSnapshot();
+        await expectEpochChanged117(user, [plain.create]);
+        expect(await pushStateSnapshot()).toEqual(before);
+        expect(await serverRecord('order', plain.oid)).toBeNull();
+
+        const paid = await ownOrder(user, { state: 'confirmado' });
+        const paymentId = id();
+        const checkout: Operation = {
+          ...paid.create,
+          initialPayment: { id: paymentId, fields: paymentFields(user, paid.oid, 250) },
+        };
+        before = await pushStateSnapshot();
+        await expectEpochChanged117(user, [checkout]);
+        expect(await pushStateSnapshot()).toEqual(before);
+        expect(await serverRecord('order', paid.oid)).toBeNull();
+        expect(await serverRecord('payment', paymentId)).toBeNull();
+      } finally {
+        await send(user, await settingOp(user, { trackNew117: false }));
+      }
+    });
+  });
+
+  it('la época ficticia no enciende ni apaga el seguimiento individual', async () => {
+    await withEpochFixture(async () => {
+      const user = await newClient();
+      const { oid, create } = await ownOrder(user);
+      await send(user, create);
+
+      const on = op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 1 });
+      let before = await pushStateSnapshot();
+      await expectEpochChanged117(user, [on]);
+      expect(await pushStateSnapshot()).toEqual(before);
+      expect((await stored(oid)).track117).toBeUndefined();
+
+      expect((await send(user, on)).results[0]?.status).toBe('applied');
+      const off = op(user, 'order', oid, 'update', { track117: '{"on":false}' }, { baseRevision: 2 });
+      before = await pushStateSnapshot();
+      await expectEpochChanged117(user, [off]);
+      expect(await pushStateSnapshot()).toEqual(before);
+      expect((await stored(oid)).track117).toBe('{"on":true}');
+    });
+  });
+
+  it('la época ficticia conserva la operación previa ya aplicada y rechaza el lote de seguimiento siguiente', async () => {
+    await withEpochFixture(async () => {
+      const user = await newClient();
+      const { oid, create } = await ownOrder(user);
+      await send(user, create);
+      const previous = op(user, 'order', oid, 'update', { notes: 'Operación previa' }, { baseRevision: 1 });
+      const tracking = op(user, 'order', oid, 'update', { track117: '{"on":true}' }, { baseRevision: 2 });
+      await expectEpochChanged117(user, [previous, tracking], 2);
+      const row = await serverRecord('order', oid);
+      const fields = JSON.parse(row!.fields) as Fields;
+      expect(row?.revision).toBe(2);
+      expect(fields.notes).toBe('Operación previa');
+      expect(fields.track117).toBeUndefined();
+      expect(fields.trackCode117).toBeUndefined();
+    });
   });
 });

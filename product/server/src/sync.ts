@@ -39,6 +39,7 @@ import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../..
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
+import { currentEpoch } from './auth';
 import type { QueryBudget } from './db-budget';
 import { orderExtensions117Enabled, presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
@@ -97,6 +98,8 @@ interface Plan {
   returnedRecord?: number;
   /** #555: the batch rechecks current device/account permission; a guard abort answers forbidden if it no longer holds. */
   permissionGuard555?: PapeleraPermission555;
+  /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
+  epochGuarded117?: boolean;
 }
 
 interface PapeleraPermission555 {
@@ -121,6 +124,23 @@ const activeSameValue555 = (field: 'phone' | 'name') => `EXISTS (SELECT 1 FROM r
 const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
+
+/**
+ * #560: reusable opt-in D1 guard for new tracking batches. It aborts the batch unless `meta.epoch` is still the exact
+ * epoch the request started on, in the same transaction as the tracking write.
+ */
+export function epochGuard117(env: Pick<Env, 'DB'>, epoch: string): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null)
+     SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM meta WHERE key = 'epoch' AND value = ?)`,
+  ).bind(epoch);
+}
+
+/** Fresh metadata for an epoch_changed answer; also serves as the preflight and post-abort check. */
+async function requireEpoch117(env: Env, expected: string): Promise<void> {
+  const { epoch, restoredAtSeq } = await currentEpoch(env);
+  if (epoch !== expected) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+}
 
 /** #615: the material presentation list is held; legacy material edits without it stay allowed. */
 export function writesPresentationList(fields: Fields, before?: Fields | null): boolean {
@@ -215,11 +235,19 @@ export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | nul
     Object.hasOwn(op.fields, key) && (op.fields[key] ?? null) !== (before?.[key] ?? null));
 }
 
-export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
+export async function push(
+  env: Env,
+  device: DeviceContext,
+  ops: Operation[],
+  budget: QueryBudget,
+  now = Date.now(),
+  seed?: SeedGuard,
+  epoch?: string,
+): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
   for (const op of ops) {
-    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed);
+    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, epoch);
     if (!result) break;
     outcome.results.push(result);
   }
@@ -283,7 +311,9 @@ async function applyOperation(
   op: Operation,
   nowIso: string,
   budget: QueryBudget,
-  outcome: PushOutcome, seed?: SeedGuard,
+  outcome: PushOutcome,
+  seed?: SeedGuard,
+  epoch?: string,
 ): Promise<OpResult | null> {
   if (!budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
   const problem = validate(op, device);
@@ -353,52 +383,56 @@ async function applyOperation(
     if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     const plan = await planOperation(env, device, op, current, nowIso);
     if (!('statements' in plan)) return plan;
+    const guardedEpoch = plan.epochGuarded117 ? epoch : undefined;
+    if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
-      const guard = seed
-        ? [
-            env.DB.prepare(`
-              INSERT INTO abort_guard (must_not_be_null)
-              SELECT NULL
-              WHERE NOT EXISTS (
-                SELECT 1
-                FROM devices d
-                JOIN accounts a ON a.uid=d.uid
-                JOIN allowlist l ON l.uid=d.uid
-                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.removed_at IS NULL AND a.role='admin'
-              )
-              OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
-              OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
-              OR EXISTS (
-                SELECT 1
-                FROM json_each(?) dep
-                WHERE NOT EXISTS (
-                  SELECT 1
-                  FROM records r
-                  WHERE r.entity='material'
-                    AND r.id=json_extract(dep.value,'$.id')
-                    AND r.revision=json_extract(dep.value,'$.revision')
-                    AND r.deleted_at IS NULL
-                )
-              )
-            `).bind(
-              device.id,
-              device.uid,
-              seed.epoch,
-              seed.workshop,
-              JSON.stringify(seed.dependencies),
-            ),
-          ]
-        : [];
-      if (seed && plan.returnedRecord !== undefined) plan.returnedRecord += 1;
-      const results = await env.DB.batch<RecordRow>([...guard, ...plan.statements]);
-      if (plan.returnedRecord !== undefined) {
-        const rows = results[plan.returnedRecord]?.results ?? [];
+      const guards: D1PreparedStatement[] = [];
+      if (seed) guards.push(
+        env.DB.prepare(`
+          INSERT INTO abort_guard (must_not_be_null)
+          SELECT NULL
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM devices d
+            JOIN accounts a ON a.uid=d.uid
+            JOIN allowlist l ON l.uid=d.uid
+            WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.removed_at IS NULL AND a.role='admin'
+          )
+          OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
+          OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
+          OR EXISTS (
+            SELECT 1
+            FROM json_each(?) dep
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM records r
+              WHERE r.entity='material'
+                AND r.id=json_extract(dep.value,'$.id')
+                AND r.revision=json_extract(dep.value,'$.revision')
+                AND r.deleted_at IS NULL
+            )
+          )
+        `).bind(
+          device.id,
+          device.uid,
+          seed.epoch,
+          seed.workshop,
+          JSON.stringify(seed.dependencies),
+        ),
+      );
+      if (guardedEpoch !== undefined) guards.push(epochGuard117(env, guardedEpoch));
+      const returnedRecord = plan.returnedRecord === undefined ? undefined : plan.returnedRecord + guards.length;
+      const results = await env.DB.batch<RecordRow>([...guards, ...plan.statements]);
+      if (returnedRecord !== undefined) {
+        const rows = results[returnedRecord]?.results ?? [];
         const row = rows.find(({ entity }) => entity === op.entity);
         const related = rows.filter(({ entity }) => entity !== op.entity).map(toRemote);
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
+      // #560: the epoch guard aborted a stale tracking batch; answer with fresh epoch metadata instead of retrying.
+      if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
       // #555: if the batch's permission guard aborted because the account lost its right meanwhile, answer forbidden.
       if (plan.permissionGuard555 && !(await papeleraPermissionGranted555(env, device, plan.permissionGuard555))) {
         return invalid(op, 'forbidden', current);
@@ -505,7 +539,10 @@ async function planOperation(
         if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
       }
       if (op.entity !== 'order') {
-        return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
+        return {
+          statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)],
+          ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
+        };
       }
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
@@ -513,6 +550,7 @@ async function planOperation(
       // teléfono (aunque venga de un ajuste local viejo) y solo decide el ajuste canónico de D1.
       let trackingPermission555: PapeleraPermission555 | null = null;
       let trackingSettingGuard: D1PreparedStatement | null = null;
+      let epochGuarded117 = false;
       delete order.fields.track117;
       delete order.fields.trackCode117;
       delete order.fields.trackSince117;
@@ -536,6 +574,7 @@ async function planOperation(
           if (track?.ok) {
             Object.assign(order.fields, track.extra);
             trackingPermission555 = { allowOwnUndo: false, permission: TRACK_PERMISSION117.order, allowCollaborator: true };
+            epochGuarded117 = true;
           } else {
             // El seguimiento nunca tumba el alta normal del pedido.
             delete order.fields.track117;
@@ -571,6 +610,7 @@ async function planOperation(
           statements: checkoutStatements,
           returnedRecord: prefix.length,
           ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
+          ...(epochGuarded117 && { epochGuarded117: true }),
         };
       }
       const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
@@ -585,6 +625,7 @@ async function planOperation(
         statements: createStatements,
         returnedRecord: prefix.length,
         ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
+        ...(epochGuarded117 && { epochGuarded117: true }),
       };
     }
 
@@ -812,7 +853,8 @@ async function planOperation(
           Object.assign(merged, track.extra);
         }
       }
-      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged) ?? trackingPermission117(op);
+      const trackPermission117 = trackingPermission117(op);
+      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged) ?? trackPermission117;
       const refundPermission555 = permission555 ?? { allowOwnUndo: false, permission: permissionFor(op.entity) };
       const refundPlan = op.entity === 'order' && op.reactivateRefund117
         ? await prepareRefundReactivation117(env, device, op, op.reactivateRefund117, current, nowIso, refundPermission555)
@@ -903,6 +945,7 @@ async function planOperation(
         statements,
         ...(permissionGuard555 && { permissionGuard555 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
+        ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
       };
     }
 
