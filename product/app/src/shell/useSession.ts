@@ -32,7 +32,7 @@ import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type Welc
 import {
   AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, MaterialMergeError, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, SinAccesoError, signUpWithPassword,
 } from '../sync/identity';
-import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
+import type { AccountAction, AccountEntry, AccountProfileInput, MyAccount } from '../../../shared/src/domain/accounts';
 import type {
   MaterialMergeConfirmRequest117, MaterialMergeListResponse117, MaterialMergePreviewRequest117,
   MaterialMergePreviewResponse117, MaterialMergeResultResponse117, MaterialMergeUndoRequest117,
@@ -74,6 +74,98 @@ const connected117 = policy117 !== null;
 const API_BASE = Platform.OS === 'web' ? '' : nativeApiBase(process.env.EXPO_PUBLIC_API_URL);
 const ACCOUNT_UNAVAILABLE = 'No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.';
 
+/** Marcas locales (sin credenciales) de las cuentas vinculadas por taller en este navegador. */
+export const LINKED_ACCOUNT_MARK_KEY117 = 'maca-cuenta-vinculada-117';
+const WORKSHOP117 = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+function linkedWorkshop117(): string | null {
+  const workshop = process.env.EXPO_PUBLIC_WORKSHOP_ID;
+  return typeof workshop === 'string' && WORKSHOP117.test(workshop) ? workshop : null;
+}
+
+function cleanLinkedUid117(uid: unknown): string | null {
+  const clean = typeof uid === 'string' ? uid.trim() : '';
+  return clean !== '' && clean !== 'local' ? clean : null;
+}
+
+function readLinkedMarks117(): Record<string, string[]> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(LINKED_ACCOUNT_MARK_KEY117);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const marks: Record<string, string[]> = {};
+    for (const [workshop, saved] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!WORKSHOP117.test(workshop)) continue;
+      // La entrada local previa guardaba un único UID por taller; el formato nuevo admite varios.
+      const values = typeof saved === 'string' ? [saved] : Array.isArray(saved) ? saved : [];
+      const uids: string[] = [];
+      for (const value of values) {
+        const uid = cleanLinkedUid117(value);
+        if (uid && !uids.includes(uid)) uids.push(uid);
+      }
+      if (uids.length > 0) marks[workshop] = uids;
+    }
+    return marks;
+  } catch {
+    return {};
+  }
+}
+
+function writeLinkedMarks117(marks: Record<string, string[]>): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const clean: Record<string, string[]> = {};
+    for (const [workshop, uids] of Object.entries(marks)) {
+      if (!WORKSHOP117.test(workshop)) continue;
+      const unique = [...new Set(uids.map(cleanLinkedUid117).filter((uid): uid is string => uid !== null))];
+      if (unique.length > 0) clean[workshop] = unique;
+    }
+    if (Object.keys(clean).length === 0) localStorage.removeItem(LINKED_ACCOUNT_MARK_KEY117);
+    else localStorage.setItem(LINKED_ACCOUNT_MARK_KEY117, JSON.stringify(clean));
+  } catch {
+    // Sin almacenamiento local no se puede recordar el vínculo; nunca se guardan credenciales aquí.
+  }
+}
+
+/** Solo tras un vínculo real (o la metadata de un dispositivo ya vinculado), por UID y taller. */
+export function rememberLinkedAccount117(uid: string | null | undefined, workshop = linkedWorkshop117()): void {
+  const clean = cleanLinkedUid117(uid);
+  if (!clean || !workshop) return;
+  const marks = readLinkedMarks117();
+  const saved = marks[workshop] ?? [];
+  if (saved.includes(clean)) return;
+  writeLinkedMarks117({ ...marks, [workshop]: [...saved, clean] });
+}
+
+export function linkedAccountAllowed117(uid: string | null | undefined, workshop = linkedWorkshop117()): boolean {
+  const clean = cleanLinkedUid117(uid);
+  if (!clean || !workshop) return false;
+  return readLinkedMarks117()[workshop]?.includes(clean) === true;
+}
+
+/** Al borrar la cuenta se limpia su marca local; nunca toca la de otra cuenta. */
+export function forgetLinkedAccount117(uid?: string | null, workshop = linkedWorkshop117()): void {
+  if (!workshop) return;
+  const marks = readLinkedMarks117();
+  const clean = typeof uid === 'string' ? uid.trim() : '';
+  let changed = false;
+  if (clean !== '') {
+    for (const [savedWorkshop, savedUids] of Object.entries(marks)) {
+      const remaining = savedUids.filter((savedUid) => savedUid !== clean);
+      if (remaining.length === savedUids.length) continue;
+      changed = true;
+      if (remaining.length === 0) delete marks[savedWorkshop];
+      else marks[savedWorkshop] = remaining;
+    }
+  } else if (workshop in marks) {
+    delete marks[workshop];
+    changed = true;
+  }
+  if (changed) writeLinkedMarks117(marks);
+}
+
 function requireApiBase(): string {
   if (API_BASE === null) throw new Error(ACCOUNT_UNAVAILABLE);
   return API_BASE;
@@ -97,6 +189,21 @@ export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sig
 export const ACCOUNT_DELETED_ELSEWHERE = 'Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.';
 // #557 n1 (re-revisión v3): sin modo sin cuenta (la web publicada, #592) no se ofrece «seguir sin cuenta».
 export const ACCOUNT_DELETED_ELSEWHERE_NO_GUEST = 'Tu cuenta se borró. Puedes crear una nueva.';
+const ACCOUNT_SCOPE_CHANGED = 'Tu cuenta o el taller cambió. Vuelve a intentarlo.';
+
+export type SessionActionScope = {
+  /** Identidad local de la sesión que inició la acción. */
+  dataScope?: string;
+  /** Comprueba que la sesión y el taller visibles siguen siendo los que pidieron la acción. */
+  current?: () => boolean;
+};
+
+function actionScopeCurrent(current: Session, active: Session | null, scope?: SessionActionScope): boolean {
+  return active === current
+    && (scope?.dataScope === undefined || current.dataScope === scope.dataScope)
+    && (scope?.current === undefined || scope.current());
+}
+
 /** Entrar from the entry with another account's parked work waiting: no workshop to go back to, nothing is discarded. */
 export const OTHER_ACCOUNT_ENTRY = 'Para entrar con otra cuenta, vuelve a iniciar con la cuenta original. Lo pendiente se conserva.';
 export function accountDeletedMessage117(policy: { allowGuest: boolean } | null): string {
@@ -237,6 +344,7 @@ async function startSession(
     let deviceCredential: string | null = local.kind === 'linked' ? local.credential : null;
     if (local.kind === 'needs-password') await store.setMeta({ [META.syncState]: 'needs_password' });
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
+    if (author !== LOCAL_AUTHOR) rememberLinkedAccount117(author);
     if (API_BASE === null) {
       const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId, deviceCode }, newId);
       return { dataScope, store, engine, linkedCode: deviceCode, author, images: null, accounts: null };
@@ -271,9 +379,12 @@ async function readSessionSnapshot(session: Session) {
     // Only what a restore took waits: the row says «verlo», not «enviarlo» (rerevisión 2 de 262b, m4).
     onlyLost: onlyLost(summary),
   }));
+  const pending = outbox.length + photos;
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered, deliveryQuestions,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending, failed, conflicts, parked, recovered, deliveryQuestions,
+    // Conteo conservador para avisos de cuenta: todo lo que aún puede perderse o quedar apartado.
+    accountPending: pending + failed.length + conflicts.length,
     erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
   };
 }
@@ -316,9 +427,23 @@ export function useSession() {
   const [accountNote, setAccountNote] = useState('');
   /** This device's account (P-21): role, permissions and, for an administrator, how many requests wait. */
   const [account, setAccount] = useState<MyAccount | null>(null);
+  const [accountScope, setAccountScope] = useState<string | null>(null);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [profileState, setProfileState] = useState<{ scope: string; status: 'loading' | 'ready' | 'offline' | 'unavailable' } | null>(null);
+  const accountEpoch = useRef(0);
+  const accountActionFailure = useRef('');
   const [people, setPeople] = useState<AccountEntry[] | null>(null);
-  /** La cuenta quedó en «Sin acceso»: la pantalla explicativa reemplaza la app hasta «Cerrar sesión». */
+  /** La cuenta quedó en «Sin acceso»: la pantalla explicativa reemplaza la app hasta «Cerrar sesión» o borrarla. */
   const [sinAcceso, setSinAcceso] = useState(false);
+  /** Cuenta que estaba vinculada cuando perdió el acceso: prueba de identidad para borrarla con su contraseña. */
+  const [sinAccesoAccount, setSinAccesoAccount] = useState<{ email: string; uid: string } | null>(null);
+  /** Identidad Firebase del intento de entrada en curso, para reconocer su propio SinAccesoError. */
+  const sinAccesoAttempt = useRef<{ email: string; uid: string } | null>(null);
+  // #137 (P-32): el welcome se guarda aquí para poder volver a mostrarlo tras borrar la cuenta.
+  const [welcome, setWelcome] = useState<WelcomeState | null>(null);
+  const [welcomeReplay, setWelcomeReplay] = useState(false);
+  /** #562: al repetir la bienvenida desde Ayuda, al terminar se vuelve a Ayuda y no a las pestañas. */
+  const [welcomeReturn, setWelcomeReturn] = useState<'help' | null>(null);
   /**
    * Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. Only
    * how much waits and a masked e-mail: the account signing in has not proved it is the previous one (#262, Codex).
@@ -484,6 +609,7 @@ export function useSession() {
       const held = await next.engine.heldUpdateRequiredReport117();
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
+      setWelcomeReturn(null);
       // The first sync of a new identity always redraws, and no older read may replace this one.
       shownReport.current = null;
       refreshTicket.current += 1;
@@ -737,7 +863,12 @@ export function useSession() {
       // account switch must not turn that success into a false failure.
       if (!completed && dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
-        if (result.error instanceof SinAccesoError) setSinAcceso(true);
+        if (result.error instanceof SinAccesoError) {
+          const attempt = sinAccesoAttempt.current;
+          sinAccesoAttempt.current = null;
+          setSinAccesoAccount(attempt && linkedAccountAllowed117(attempt.uid) ? attempt : null);
+          setSinAcceso(true);
+        }
         if (result.error instanceof LocalWriteScopeError) {
           if (dataScope !== undefined) throw result.error;
           return false;
@@ -776,7 +907,7 @@ export function useSession() {
     let quiet = false;
     try {
       await run(async (current) => {
-        const handleRevoked = async (report: SyncReport) => {
+        const handleRevoked = async (report: SyncReport, revokedEmail: string | null, revokedUid: string | null) => {
           shownReport.current = report;
           setSnapshot(null);
           try {
@@ -801,18 +932,28 @@ export function useSession() {
               : accountOnly
                 ? `${ACCOUNT_REMOVED}${aside}`
                 : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
-            if (accountOnly && !deleted) setSinAcceso(true);
+            if (accountOnly && !deleted) {
+              if (revokedUid) rememberLinkedAccount117(revokedUid);
+              setSinAccesoAccount(revokedEmail && revokedUid ? { email: revokedEmail, uid: revokedUid } : null);
+              setSinAcceso(true);
+            } else {
+              if (deleted && revokedUid) forgetLinkedAccount117(revokedUid);
+              setSinAccesoAccount(null);
+            }
           } catch {
             invalidateSession(current);
             throw new Error('No pude abrir la cuenta. Vuelve a abrir MACA.');
           }
         };
 
+        // La revocación puede borrar el almacén durante el sync: se guarda la identidad antes para poder borrar la cuenta.
+        const priorEmail = await current.store.getMeta(EMAIL_META);
+        const priorUid = (await current.store.getMeta(UID_META)) ?? (current.author !== LOCAL_AUTHOR ? current.author : null);
         const ordersBefore = await current.engine.ordersEnabled();
         let result = await current.engine.sync();
         if (sessionRef.current !== current) return;
         if (result.state === 'revoked') {
-          await handleRevoked(result);
+          await handleRevoked(result, priorEmail, priorUid);
           return;
         }
         // P-11 (#95): a delivery write the other phone overtook is applied again on the list that won and sent once
@@ -827,7 +968,7 @@ export function useSession() {
           if (rebase.rebased > 0) result = await current.engine.sync();
           if (sessionRef.current !== current) return;
           if (result.state === 'revoked') {
-            await handleRevoked(result);
+            await handleRevoked(result, priorEmail, priorUid);
             return;
           }
         }
@@ -947,6 +1088,7 @@ export function useSession() {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
       linking.current = true;
+      sinAccesoAttempt.current = null;
       setBusy(true);
       try {
         return await run(async (current) => {
@@ -968,6 +1110,7 @@ export function useSession() {
             throw new Error(`${emailSaved ? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta.'} No se cambió nada.`);
           }
           const accountEmail = tokenEmail(idToken) ?? email.trim();
+          sinAccesoAttempt.current = signedInUid && accountEmail ? { email: accountEmail, uid: signedInUid } : null;
           const parkGuest = connected117 && !deviceId;
           if (parkGuest && typeof current.store.restoreGuest !== 'function') throw new Error(ACCOUNT_UNAVAILABLE);
           const planNow = async () => planLink({
@@ -1003,6 +1146,8 @@ export function useSession() {
               await current.store.setMeta({ [EMAIL_META]: accountEmail });
               return linked.credential;
             });
+            rememberLinkedAccount117(signedInUid);
+            sinAccesoAttempt.current = null;
             syncSoon();
             return;
           }
@@ -1013,6 +1158,7 @@ export function useSession() {
           let dataScope = current.dataScope;
           let revokedAside: string | undefined;
           let carriedNote = '';
+          let linkedUid: string | null = null;
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
             // A copy «Llevarlo a mi cuenta» left aside before a cut never travels unless she chooses it again (revisión #384, m1).
@@ -1056,6 +1202,7 @@ export function useSession() {
             }
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
             if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
+            linkedUid = linked.uid;
             // Local-mode data are fictitious and never synchronized: a first link starts from a clean store. Another
             // account's unsent work is never erased here: it is kept aside first, and the switch survives a cut (#262).
             // P-43: «Llevarlo a mi cuenta» copies her work without an account aside as this new device before the wipe;
@@ -1108,7 +1255,10 @@ export function useSession() {
             throw error;
           }
           if (!(await replaceSession(current, dataScope))) throw new LocalWriteScopeError();
+          if (linkedUid) rememberLinkedAccount117(linkedUid);
+          sinAccesoAttempt.current = null;
           setSinAcceso(false);
+          setSinAccesoAccount(null);
           syncSoon();
           if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
           // Gemini M-4: a folio she may have shared changed; she reads the new one once.
@@ -1116,6 +1266,7 @@ export function useSession() {
         }, { onEntryFailure });
       } finally {
         linking.current = false;
+        sinAccesoAttempt.current = null;
         setBusy(false);
       }
     },
@@ -1202,28 +1353,72 @@ export function useSession() {
   const refreshAccount = useCallback(async () => {
     const current = sessionRef.current;
     if (!current?.accounts) return;
+    const epoch = accountEpoch.current;
+    const scope = current.dataScope;
+    setProfileState((previous) =>
+      previous && previous.scope === scope && previous.status === 'ready' ? previous : { scope, status: 'loading' },
+    );
     try {
-      const me = await current.accounts.me();
-      if (sessionRef.current === current) {
+      const [me, email] = await Promise.all([current.accounts.me(), current.store.getMeta(EMAIL_META)]);
+      if (sessionRef.current === current && accountEpoch.current === epoch) {
         accountRef.current = me;
         accountOwnerRef.current = current;
         setAccount(me);
+        setAccountScope(scope);
+        setAccountEmail(email);
+        setProfileState({ scope, status: 'ready' });
       }
-    } catch {
+    } catch (error) {
       // Without internet the last known account stays; the server checks every change anyway.
+      if (sessionRef.current === current && accountEpoch.current === epoch) {
+        const offline = (error instanceof Error && /no hay conexi[oó]n|failed to fetch|network|offline|sin red/i.test(error.message)) || networkStatus.getSnapshot() === false;
+        setProfileState((previous) =>
+          previous && previous.scope === scope && previous.status === 'ready'
+            ? previous
+            : { scope, status: offline ? 'offline' : 'unavailable' },
+        );
+      }
     }
   }, []);
 
   useEffect(() => {
+    accountEpoch.current += 1;
     accountRef.current = null;
     accountOwnerRef.current = null;
     setAccount(null);
+    setAccountScope(null);
+    setAccountEmail(null);
+    setProfileState(null);
     setPeople(null);
     if (!session?.accounts || phase !== 'lista') return;
     void refreshAccount();
     const timer = setInterval(() => void refreshAccount(), ACCOUNT_POLL_MS);
     return () => clearInterval(timer);
   }, [session, phase, refreshAccount]);
+
+  /**
+   * Saves her own profile through AccountClient. A stale session, changed workshop or a newer save
+   * never publishes its late response; server errors (including an occupied name) reach the sheet intact.
+   */
+  const updateMyProfile = useCallback(async (profile: AccountProfileInput, scope?: SessionActionScope): Promise<MyAccount> => {
+    const current = sessionRef.current;
+    if (!current?.accounts) throw new Error('Entra con tu cuenta para guardar tu perfil.');
+    if (!actionScopeCurrent(current, sessionRef.current, scope)) throw new LocalWriteScopeError();
+    const write = accountEpoch.current + 1;
+    accountEpoch.current = write;
+    const updated = await current.accounts.updateProfile(profile);
+    if (!actionScopeCurrent(current, sessionRef.current, scope) || accountEpoch.current !== write) {
+      throw new LocalWriteScopeError();
+    }
+    // Invalidate any refresh started while the save was in flight, then publish the server's MyAccount.
+    accountEpoch.current += 1;
+    accountRef.current = updated;
+    accountOwnerRef.current = current;
+    setAccount(updated);
+    setAccountScope(current.dataScope);
+    setProfileState({ scope: current.dataScope, status: 'ready' });
+    return updated;
+  }, []);
 
   const loadPeople = useCallback(async () => {
     const current = sessionRef.current;
@@ -1278,13 +1473,22 @@ export function useSession() {
         if (!(error instanceof SignUpError && error.code === 'EMAIL_EXISTS')) throw error;
         idToken = await signIn(email, password);
       }
+      const signedInEmail = tokenEmail(idToken) ?? email.trim();
+      const signedInUid = tokenUid(idToken);
+      sinAccesoAttempt.current = signedInUid && signedInEmail ? { email: signedInEmail, uid: signedInUid } : null;
       status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
-      if (error instanceof SinAccesoError) setSinAcceso(true);
+      if (error instanceof SinAccesoError) {
+        const attempt = sinAccesoAttempt.current;
+        sinAccesoAttempt.current = null;
+        setSinAccesoAccount(attempt && linkedAccountAllowed117(attempt.uid) ? attempt : null);
+        setSinAcceso(true);
+      }
       if (!onEntryFailure) setMessage(floristError(error, 'No pude crear tu cuenta.'));
       onEntryFailure?.(floristError(error, 'No pude crear tu cuenta.'));
       return false;
     } finally {
+      sinAccesoAttempt.current = null;
       setBusy(false);
     }
     if (status === 'activa') return link(email, password, { onEntryFailure });
@@ -1297,16 +1501,25 @@ export function useSession() {
    * Leaves the account on this phone without erasing her unsent work: it goes aside like in a switch (P-13) and comes
    * back when she signs in again. The device stays valid on the server, so that work can still be sent as it.
    */
-  const leaveAccount = useCallback(async (mode: 'sign-out' | 'deleted', before?: (current: Session) => Promise<void>): Promise<boolean> => {
+  const leaveAccount = useCallback(async (
+    mode: 'sign-out' | 'deleted',
+    before?: (current: Session) => Promise<void>,
+    scope?: SessionActionScope,
+  ): Promise<boolean> => {
     if (linking.current) return false;
     linking.current = true;
     setBusy(true);
     setAccountNote('');
+    accountActionFailure.current = '';
+    let failure = '';
     let parked = false;
     try {
       const ok = await run(async (current) => {
+        if (!actionScopeCurrent(current, sessionRef.current, scope)) throw new LocalWriteScopeError();
         if (!current.linkedCode) return;
         await before?.(current);
+        // A deletion that already reached the Worker must finish its local cleanup; a sign-out can still stop before retiring.
+        if (mode === 'sign-out' && !actionScopeCurrent(current, sessionRef.current, scope)) throw new LocalWriteScopeError();
         await current.engine.retire();
         await syncRun.current;
         try {
@@ -1324,42 +1537,106 @@ export function useSession() {
           throw error;
         }
         if (!(await replaceSession(current, Crypto.randomUUID()))) throw new LocalWriteScopeError();
+      }, {
+        ...(scope?.dataScope !== undefined ? { dataScope: scope.dataScope } : {}),
+        onEntryFailure: (message) => {
+          failure = message;
+          setMessage(message);
+        },
       });
-      if (ok) {
-        clearDeferredPaymentIntents117();
-        setAccountNote(mode === 'deleted' ? ACCOUNT_DELETED : parked ? SIGNED_OUT_PARKED : SIGNED_OUT);
+      if (!ok) {
+        accountActionFailure.current = failure;
+        return false;
       }
-      return ok;
+      clearDeferredPaymentIntents117();
+      setAccountNote(mode === 'deleted' ? ACCOUNT_DELETED : parked ? SIGNED_OUT_PARKED : SIGNED_OUT);
+      return true;
     } finally {
       linking.current = false;
       setBusy(false);
     }
   }, [run, replaceSession]);
 
-  const signOut = useCallback(async () => {
-    const ok = await leaveAccount('sign-out');
+  const signOut = useCallback(async (scope?: SessionActionScope) => {
+    const wasSinAcceso = sinAcceso;
+    const ok = await leaveAccount('sign-out', undefined, scope);
     if (ok) {
       setSinAcceso(false);
+      setSinAccesoAccount(null);
+      if (wasSinAcceso) { setWelcomeReturn(null); setWelcomeReplay(true); }
       setMessage('');
     }
     return ok;
-  }, [leaveAccount]);
+  }, [leaveAccount, sinAcceso]);
 
   /**
    * «Borrar mi cuenta» (P-21): her password again, then the Worker forgets her and disconnects her phones, this phone
    * erases her data, and Firebase forgets her sign-in. The last administrator cannot: the Worker says so first.
+   * Si venía de «Sin acceso», la cuenta ya no está vinculada en el teléfono: se usa la identidad que la sesión guardó
+   * antes de la revocación y la misma contraseña demuestra autoridad; al terminar se sale al inicio, nunca al taller.
    */
-  const deleteMyAccount = useCallback(async (password: string) => {
+  const deleteMyAccount = useCallback(async (password: string, scope?: SessionActionScope) => {
+    if (sinAcceso) {
+      if (!sinAccesoAccount) {
+        const message = 'Esta cuenta no tenía sesión iniciada en este teléfono. No se borró nada.';
+        accountActionFailure.current = message;
+        setMessage(message);
+        return false;
+      }
+      const current = sessionRef.current;
+      if (!current || !actionScopeCurrent(current, sessionRef.current, scope)) throw new LocalWriteScopeError();
+      if (linking.current) return false;
+      linking.current = true;
+      setBusy(true);
+      setAccountNote('');
+      accountActionFailure.current = '';
+      try {
+        const apiBase = requireApiBase();
+        const token = await signIn(sinAccesoAccount.email, password);
+        if (tokenUid(token) !== sinAccesoAccount.uid) throw new Error(`${SAVED_ACCOUNT_CHANGED} No se borró nada.`);
+        if (!actionScopeCurrent(current, sessionRef.current, scope)) throw new LocalWriteScopeError();
+        await deleteServerAccount(apiBase, token);
+        forgetLinkedAccount117(sinAccesoAccount.uid);
+        let firebaseFailure = '';
+        await deleteFirebaseAccount(FIREBASE_API_KEY, token).catch((error: unknown) => {
+          firebaseFailure = error instanceof Error ? error.message : '';
+        });
+        clearDeferredPaymentIntents117();
+        setSinAccesoAccount(null);
+        setSinAcceso(false);
+        setWelcomeReturn(null);
+        setWelcomeReplay(true);
+        setAccountNote(ACCOUNT_DELETED);
+        setMessage(firebaseFailure);
+        return true;
+      } catch (error) {
+        if (error instanceof LocalWriteScopeError) throw error;
+        const message = error instanceof Error && error.message.trim() !== ''
+          ? error.message
+          : 'No pude borrar tu cuenta. Revisa tu contraseña e inténtalo de nuevo.';
+        accountActionFailure.current = message;
+        setMessage(message);
+        return false;
+      } finally {
+        linking.current = false;
+        setBusy(false);
+      }
+    }
     let idToken: string | null = null;
+    let deletedUid: string | null = null;
     const ok = await leaveAccount('deleted', async (current) => {
       const apiBase = requireApiBase();
       const email = await current.store.getMeta(EMAIL_META);
       if (!email) throw new Error('No sé el correo de esta cuenta. Cierra sesión y vuelve a entrar antes de borrarla. No se borró nada.');
+      const uid = await current.store.getMeta(UID_META);
       const token = await signIn(email, password);
-      if (tokenUid(token) !== (await current.store.getMeta(UID_META))) throw new Error(`${SAVED_ACCOUNT_CHANGED} No se borró nada.`);
+      if (!uid || tokenUid(token) !== uid) throw new Error(`${SAVED_ACCOUNT_CHANGED} No se borró nada.`);
+      if (!actionScopeCurrent(current, sessionRef.current, scope)) throw new LocalWriteScopeError();
       await deleteServerAccount(apiBase, token);
+      deletedUid = uid;
       idToken = token;
-    });
+    }, scope);
+    if (deletedUid) forgetLinkedAccount117(deletedUid);
     // In the designed order: the Worker, this phone, then Firebase. MACA already forgot her, so a failed Firebase delete
     // leaves only a sign-in that opens nothing, and says so.
     if (ok && idToken) {
@@ -1367,8 +1644,15 @@ export function useSession() {
         setMessage(error instanceof Error ? error.message : '');
       });
     }
+    if (ok) {
+      clearDeferredPaymentIntents117();
+      setSinAcceso(false);
+      setSinAccesoAccount(null);
+      setWelcomeReturn(null);
+      setWelcomeReplay(true);
+    }
     return ok;
-  }, [leaveAccount]);
+  }, [leaveAccount, sinAcceso, sinAccesoAccount]);
 
   /**
    * «Cambiar contraseña» (#174, B-R2): her current password proves who she is, then Firebase takes the new one. The proof
@@ -1376,16 +1660,24 @@ export function useSession() {
    * password change does not touch, so its saving and its unsent changes go on as they were. The new ID token is only
    * checked: the session keeps no Firebase token at rest (D-054 keeps the device credential as the phone's key).
    */
-  const changeMyPassword = useCallback(async (currentPassword: string, newPassword: string): Promise<PasswordChange> => {
+  const changeMyPassword = useCallback(async (
+    currentPassword: string,
+    newPassword: string,
+    scope?: SessionActionScope,
+  ): Promise<PasswordChange> => {
     const current = sessionRef.current;
     if (!current?.linkedCode) return { ok: false, message: 'Entra con tu cuenta para cambiar tu contraseña.' };
+    if (!actionScopeCurrent(current, sessionRef.current, scope)) return { ok: false, message: ACCOUNT_SCOPE_CHANGED };
     if (!FIREBASE_API_KEY) return { ok: false, message: ACCOUNT_UNAVAILABLE };
     const [email, uid] = await Promise.all([current.store.getMeta(EMAIL_META), current.store.getMeta(UID_META)]);
+    if (!actionScopeCurrent(current, sessionRef.current, scope)) return { ok: false, message: ACCOUNT_SCOPE_CHANGED };
     if (!email || !uid) return { ok: false, message: 'No sé el correo de esta cuenta. Cierra sesión y vuelve a entrar antes de cambiar tu contraseña. No se cambió nada.' };
     try {
       const token = await changePassword(FIREBASE_API_KEY, email, currentPassword, newPassword, (proof) => {
         if (tokenUid(proof) !== uid) throw new Error(PASSWORD_OTHER_ACCOUNT);
+        if (!actionScopeCurrent(current, sessionRef.current, scope)) throw new Error(ACCOUNT_SCOPE_CHANGED);
       });
+      if (!actionScopeCurrent(current, sessionRef.current, scope)) return { ok: false, message: ACCOUNT_SCOPE_CHANGED };
       if (tokenUid(token) !== uid) return { ok: false, message: 'Tu contraseña cambió, pero no pude confirmar la cuenta. Cierra sesión y vuelve a entrar con la nueva.' };
       return { ok: true };
     } catch (error) {
@@ -1396,8 +1688,6 @@ export function useSession() {
 
   // #137 (P-32): the welcome the first time on this phone without an account, and the one tip on Cotizar after it.
   // Kept in this phone's meta; the tip survives the store change of a sign-in in memory.
-  const [welcome, setWelcome] = useState<WelcomeState | null>(null);
-  const [welcomeReplay, setWelcomeReplay] = useState(false);
   useEffect(() => {
     if (!session) {
       setWelcome(null);
@@ -1420,6 +1710,12 @@ export function useSession() {
     setWelcome((now) => (now ? { ...now, tip: false } : now));
     void sessionRef.current?.store.setMeta({ [FIRST_TIP_META]: 'no' }).catch(() => undefined);
   }, []);
+  /** #562: `returnTo: 'help'` conserva el regreso a Ayuda al terminar la bienvenida repetida. */
+  const replayWelcome = useCallback((returnTo?: 'help') => {
+    setWelcomeReturn(returnTo === 'help' ? 'help' : null);
+    setWelcomeReplay(true);
+  }, []);
+  const clearWelcomeReturn = useCallback(() => setWelcomeReturn(null), []);
   const sendPasswordReset = useCallback(async (email: string): Promise<{ ok: boolean; message: string }> => {
     try {
       await sendResetLink(FIREBASE_API_KEY, email.trim());
@@ -1429,6 +1725,12 @@ export function useSession() {
     }
   }, []);
 
+  const visibleAccount = session && accountScope === session.dataScope ? account : null;
+  const visibleAccountEmail = session && accountScope === session.dataScope ? accountEmail : null;
+  const profileStatus = !session?.accounts || phase !== 'lista'
+    ? null
+    : profileState && profileState.scope === session.dataScope ? profileState.status : 'loading';
+  const profilePending = Boolean(session?.linkedCode && !visibleAccount);
   return {
     phase,
     passphraseIsNew,
@@ -1436,10 +1738,12 @@ export function useSession() {
     welcomeReady: welcome !== null,
     welcomeOpen: welcomeIsOpen(welcome, session?.linkedCode, welcomeReplay),
     welcomeReplay,
+    welcomeReturn,
     firstTip: welcome?.tip ?? false,
     finishWelcome,
     dismissFirstTip,
-    replayWelcome: () => setWelcomeReplay(true),
+    replayWelcome,
+    clearWelcomeReturn,
     sendPasswordReset,
     /** P-30: «Máxima seguridad», off by default. */
     maxSecurity,
@@ -1483,6 +1787,8 @@ export function useSession() {
     removeSpecialDate,
     bringBackSpecialDate,
     pending: snapshot?.pending ?? 0,
+    /** outbox + fotos + fallidos + conflictos: conteo conservador para los avisos de cuenta. */
+    accountPending: snapshot?.accountPending ?? 0,
     rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
     failed: snapshot?.failed ?? [],
     conflicts: snapshot?.conflicts ?? [],
@@ -1495,10 +1801,19 @@ export function useSession() {
     busy,
     accountNote,
     clearAccountNote: () => setAccountNote(''),
-    account,
+    account: visibleAccount,
+    accountEmail: visibleAccountEmail,
+    /** Lectura real del perfil: carga, sin conexión o reintento desde la pantalla de cuenta. */
+    profileLoading: profilePending && profileStatus === 'loading',
+    profileOffline: profilePending && profileStatus === 'offline',
+    /** Error real de la última acción de la cuenta, para la pantalla que la pidió. */
+    accountActionError: () => accountActionFailure.current,
     people,
     sinAcceso,
+    /** Solo una cuenta que ya estaba vinculada al perder el acceso puede borrarse desde esa pantalla. */
+    sinAccesoCanDelete: sinAcceso && sinAccesoAccount !== null,
     refreshAccount,
+    updateMyProfile,
     loadPeople,
     changePerson,
     register,

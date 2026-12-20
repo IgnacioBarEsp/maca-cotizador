@@ -32,6 +32,9 @@ function ErrorRegion117({ message }: { message: string }) {
   );
 }
 
+const PLATFORM_REASON_REQUIRED_MESSAGE_117 =
+  'Cambiaron las reglas de compra: el taller ahora pide el motivo de la excepción. Escribe el motivo para continuar.';
+
 function focusElement117(root: HTMLElement | null, target: string): void {
   if (root === null) return;
   let element: HTMLElement | null = null;
@@ -50,11 +53,127 @@ function focusElement117(root: HTMLElement | null, target: string): void {
   }
   try {
     if (typeof element.scrollIntoView === 'function') {
-      element.scrollIntoView({ block: 'center' });
+      element.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
   } catch {
     /* scrollIntoView no existe en todos los entornos */
   }
+  /* Refuerzo explícito sobre el panel desplazable: algunos motores no desplazan bien dentro del top layer. */
+  try {
+    let scroller: HTMLElement | null = element.parentElement;
+    while (scroller !== null && scroller !== root) {
+      const style = typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? window.getComputedStyle(scroller)
+        : null;
+      const overflowY = style?.overflowY ?? '';
+      if ((overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay')
+        && scroller.scrollHeight > scroller.clientHeight + 1) break;
+      scroller = scroller.parentElement;
+    }
+    if (scroller === null) scroller = root;
+    const panelRect = scroller.getBoundingClientRect();
+    const elementRect = element.getBoundingClientRect();
+    const viewportHeight = typeof window !== 'undefined' && window.innerHeight > 0
+      ? window.innerHeight
+      : panelRect.height;
+    const visibleTop = Math.max(panelRect.top, 0);
+    let visibleBottom = Math.min(panelRect.bottom, viewportHeight);
+    const footer = scroller.querySelector<HTMLElement>('.platformDrawerFooter117');
+    if (footer !== null) {
+      const footerRect = footer.getBoundingClientRect();
+      if (footerRect.height > 0 && footerRect.top > visibleTop && footerRect.top < visibleBottom) {
+        visibleBottom = Math.min(visibleBottom, footerRect.top - 8);
+      }
+    }
+    const margin = 16;
+    if (elementRect.height > 0 || elementRect.top > 0) {
+      if (elementRect.top < visibleTop + margin) {
+        scroller.scrollTop += elementRect.top - (visibleTop + margin);
+      } else if (elementRect.bottom > visibleBottom - margin) {
+        scroller.scrollTop += elementRect.bottom - (visibleBottom - margin);
+      }
+    }
+  } catch {
+    /* Sin medidas disponibles, el foco ya quedó en el elemento. */
+  }
+}
+
+function trapFocus117(
+  container: HTMLElement | null,
+  event: ReactKeyboardEvent<HTMLElement>,
+): void {
+  if (container === null) return;
+  const focusable = Array.from(container.querySelectorAll<HTMLElement>(
+    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+  )).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+  if (focusable.length === 0) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (first === undefined || last === undefined) return;
+  const active = document.activeElement as HTMLElement | null;
+  if (active === null || !focusable.includes(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+const PLATFORM_PENDING_FOOTER_STYLE_117 = `
+.platformOrder117 fieldset.platformFields117 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-inline-size: 0;
+}
+.platformOrder117 .platformDrawerFooter117 .platformPendingStatus117 {
+  flex: 1 1 100%;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FFF9EF;
+  color: #132e52;
+  opacity: 1;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (prefers-color-scheme: dark) {
+  .platformOrder117 .platformDrawerFooter117 .platformPendingStatus117 {
+    background: #132e52;
+    color: #FFF9EF;
+  }
+}
+:root[data-theme="dark"] .platformOrder117 .platformDrawerFooter117 .platformPendingStatus117,
+[data-theme="dark"] .platformOrder117 .platformDrawerFooter117 .platformPendingStatus117,
+.dark .platformOrder117 .platformDrawerFooter117 .platformPendingStatus117,
+.theme-dark .platformOrder117 .platformDrawerFooter117 .platformPendingStatus117 {
+  background: #132e52;
+  color: #FFF9EF;
+}
+`;
+
+function PendingStatus117() {
+  return (
+    <p
+      className="platformPendingStatus117"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="platform-saving-status"
+    >
+      {PLATFORM_ORDER_PENDING_NOTICE_117}
+    </p>
+  );
 }
 
 function SavedOrder117({
@@ -101,10 +220,17 @@ function SavedOrder117({
 export function PlatformOrder117(props: PlatformOrder117Props) {
   const h = usePlatformOrder117(props);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const duplicateDialogRef = useRef<HTMLDialogElement | null>(null);
+  const duplicateReturnRef = useRef<HTMLElement | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
   const previousStageRef = useRef(h.stage);
-  const hadDuplicateRef = useRef(false);
   const hadSavedRef = useRef(false);
+  const duplicate = h.duplicate;
+  const duplicateOpen = duplicate !== null;
+  const pending = h.pending ?? null;
+  const fieldsDisabled = h.busy || pending !== null;
+  const reasonRequired = h.rejectionReason === 'delivery_reason_required';
+  const showReasonException = h.warnings.length > 0 || reasonRequired;
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const close = (): void => {
     if (h.busy) return;
@@ -163,24 +289,73 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
   }, [h.stage]);
 
   useEffect(() => {
-    if (h.focusTarget === null) return;
-    focusElement117(rootRef.current, h.focusTarget.id);
-  }, [h.focusTarget]);
+    const root = rootRef.current;
+    if (root === null) return;
+    if (h.focusTarget === null) {
+      if (reasonRequired) focusElement117(root, 'b.reason');
+      return;
+    }
+    let target = h.focusTarget.id;
+    if (reasonRequired && (target === '' || target === 'err' || target === 'b.reason')) {
+      target = 'b.reason';
+    }
+    focusElement117(root, target);
+  }, [h.focusTarget, reasonRequired]);
 
+  /* Aviso de coincidencia en modal nativo top layer: el fondo queda inerte y el foco no sale. */
   useEffect(() => {
-    const active = h.duplicate !== null;
-    if (active && !hadDuplicateRef.current) {
-      const root = rootRef.current;
-      const title = root?.querySelector<HTMLElement>('#platform-duplicate-title') ?? null;
+    if (!duplicateOpen) return;
+    const dialog = duplicateDialogRef.current;
+    if (dialog === null) return;
+    const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const root = rootRef.current;
+    duplicateReturnRef.current = active !== null && root !== null && root.contains(active)
+      ? active
+      : root?.querySelector<HTMLElement>('#platform-submit') ?? null;
+    try {
+      if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal();
+      } else if (!dialog.open) {
+        dialog.setAttribute('open', '');
+      }
+    } catch {
+      dialog.setAttribute('open', '');
+    }
+    const title = dialog.querySelector<HTMLElement>('#platform-duplicate-title');
+    try {
+      title?.focus();
+    } catch {
+      /* sin foco */
+    }
+    if (title !== null) {
       try {
-        title?.focus();
-        if (title !== null && typeof title.scrollIntoView === 'function') title.scrollIntoView({ block: 'center' });
+        if (typeof title.scrollIntoView === 'function') title.scrollIntoView({ block: 'center', inline: 'nearest' });
       } catch {
-        /* sin foco */
+        /* scrollIntoView no existe en todos los entornos */
       }
     }
-    hadDuplicateRef.current = active;
-  }, [h.duplicate]);
+    return () => {
+      try {
+        if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+        else dialog.removeAttribute('open');
+      } catch {
+        dialog.removeAttribute('open');
+      }
+      const previous = duplicateReturnRef.current;
+      duplicateReturnRef.current = null;
+      try {
+        const target = previous !== null
+          && typeof document !== 'undefined'
+          && document.body.contains(previous)
+          && !(previous as HTMLButtonElement).disabled
+          ? previous
+          : rootRef.current?.querySelector<HTMLElement>('#platform-title') ?? null;
+        target?.focus();
+      } catch {
+        /* El siguiente destino de foco del hook puede reemplazar esta restauración. */
+      }
+    };
+  }, [duplicateOpen]);
 
   useEffect(() => {
     const active = h.saved !== null;
@@ -197,29 +372,15 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
   }, [h.saved]);
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>): void => {
+    /* El aviso de duplicado es un dialog modal propio y gestiona su foco/escape. */
+    if (duplicate !== null) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (h.duplicate !== null) h.goBack();
-      else h.goBack();
+      h.goBack();
       return;
     }
     if (event.key !== 'Tab') return;
-    const root = rootRef.current;
-    if (root === null) return;
-    const focusable = Array.from(root.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
-    )).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (first === undefined || last === undefined) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    trapFocus117(rootRef.current, event);
   };
 
   const delivery = h.delivery;
@@ -229,8 +390,6 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
   const zones = (h.rules?.delivery.zones ?? [])
     .map((zone) => zone.name)
     .filter((name) => name !== '');
-  const duplicate = h.duplicate;
-  const pending = h.pending ?? null;
   const recipeLabel = h.recipe !== null
     ? [h.recipe.name, h.recipe.size].filter((part) => part !== '').join(' · ')
     : '';
@@ -249,6 +408,10 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
       aria-label={titleText}
       onCancel={(event) => {
         event.preventDefault();
+        if (duplicate !== null) {
+          if (!h.busy) h.goBack();
+          return;
+        }
         h.goBack();
       }}
     >
@@ -268,7 +431,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
         data-testid="platform-order"
         onKeyDown={onKeyDown}
       >
-        <style>{answerStyle117 + bookingStyle117 + platformOrderStyle117}</style>
+        <style>{answerStyle117 + bookingStyle117 + platformOrderStyle117 + PLATFORM_PENDING_FOOTER_STYLE_117}</style>
         <div className="wrap" data-workshop-screen="PlatformOrder117">
           <div className="row platformDrawerTop117">
             <button
@@ -312,13 +475,36 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
               ) : null}
 
               {duplicate !== null ? (
-                <div
+                <dialog
+                  ref={duplicateDialogRef}
                   className="platformDuplicate117 stack"
                   role="alertdialog"
                   aria-modal="true"
                   aria-labelledby="platform-duplicate-title"
                   aria-describedby="platform-duplicate-desc"
                   data-testid="platform-duplicate"
+                  style={{
+                    width: 'min(32rem, calc(100vw - 2rem))',
+                    maxWidth: 'calc(100vw - 2rem)',
+                    maxHeight: 'calc(100vh - 2rem)',
+                    overflowY: 'auto',
+                    margin: 'auto',
+                    boxSizing: 'border-box',
+                  }}
+                  onCancel={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!h.busy) h.goBack();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (!h.busy) h.goBack();
+                      return;
+                    }
+                    if (event.key === 'Tab') trapFocus117(event.currentTarget, event);
+                  }}
                 >
                   <h2 id="platform-duplicate-title" tabIndex={-1}>¿Es el mismo pedido?</h2>
                   <p id="platform-duplicate-desc">
@@ -372,11 +558,17 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                       Volver
                     </button>
                   </div>
-                </div>
+                </dialog>
               ) : null}
 
               {h.stage === 'capture' ? (
                 <div className="stack" aria-busy={h.busy}>
+                  <fieldset
+                    className="platformFields117"
+                    data-testid="platform-fields"
+                    disabled={h.busy || pending !== null}
+                  >
+                    <div className="stack">
                   <div className="panel stack">
                     <h2>Receta</h2>
                     <div className="stack">
@@ -386,7 +578,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                         data-k="p.recipe"
                         value={h.recipeId}
                         onChange={(event) => h.chooseRecipe(event.target.value)}
-                        disabled={h.busy}
+                        disabled={fieldsDisabled}
                         required
                         aria-required={true}
                         aria-invalid={h.errorField === 'p.recipe' ? true : undefined}
@@ -438,13 +630,15 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                       inputMode="decimal"
                       value={h.amount}
                       onChange={h.changeAmount}
-                      disabled={h.busy}
+                      disabled={fieldsDisabled}
                       required
                       ariaInvalid={h.errorField === 'p.amount'}
                       ariaDescribedBy={h.errorField === 'p.amount' ? 'err' : 'platform-amount-hint'}
                     />
                     <small id="platform-amount-hint">Importe fijo que pagó la plataforma. La receta viaja al pedido para Compras.</small>
                   </div>
+                    </div>
+                  </fieldset>
 
                   {h.rulesFailed ? (
                     <div className="panel stack">
@@ -458,13 +652,14 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                   <ErrorRegion117 message={h.error} />
 
                   <div className="sticky actions platformDrawerFooter117">
+                    {pending !== null ? <PendingStatus117 /> : null}
                     <button
                       type="button"
                       className="btn"
                       data-testid="platform-continue"
                       onClick={() => { void h.continueToDelivery(); }}
-                      disabled={h.busy}
-                      aria-busy={h.busy}
+                      disabled={h.busy || pending !== null}
+                      aria-busy={h.busy || pending !== null}
                     >
                       Continuar con la entrega
                     </button>
@@ -515,6 +710,11 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                     </div>
                   ) : null}
 
+                  <fieldset
+                    className="platformFields117"
+                    data-testid="platform-fields"
+                    disabled={h.busy || pending !== null}
+                  >
                   <div className="split">
                     <div className="panel stack">
                       <details className="adjust job">
@@ -524,7 +724,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           label="Solo para el taller (opcional)"
                           value={delivery.job}
                           onChange={(value) => h.editDelivery({ job: value })}
-                          disabled={h.busy}
+                          disabled={fieldsDisabled}
                           maxLength={60}
                           placeholder="Ej. Aniversario de Sofía"
                         />
@@ -537,7 +737,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                         type="date"
                         value={delivery.day}
                         onChange={(value) => h.editDelivery({ day: value })}
-                        disabled={h.busy}
+                        disabled={fieldsDisabled}
                         required
                         ariaInvalid={h.errorField === 'b.day'}
                         ariaDescribedBy={h.errorField === 'b.day' ? 'err' : undefined}
@@ -548,7 +748,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           className={delivery.ship ? 'chip' : 'chip on'}
                           aria-pressed={!delivery.ship}
                           onClick={() => h.editDelivery({ ship: false })}
-                          disabled={h.busy}
+                          disabled={fieldsDisabled}
                         >
                           Recoge en tienda
                         </button>
@@ -557,7 +757,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           className={delivery.ship ? 'chip on' : 'chip'}
                           aria-pressed={delivery.ship}
                           onClick={() => h.editDelivery({ ship: true })}
-                          disabled={h.busy}
+                          disabled={fieldsDisabled}
                         >
                           A domicilio
                         </button>
@@ -571,7 +771,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                             value={delivery.shift}
                             onChange={(value) => h.editDelivery({ shift: value })}
                             list="turnList"
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                             required
                             ariaInvalid={h.errorField === 'b.shift'}
                             ariaDescribedBy={h.errorField === 'b.shift' ? 'err' : undefined}
@@ -590,7 +790,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                                   className={delivery.shift === shift ? 'chip on' : 'chip'}
                                   aria-pressed={delivery.shift === shift}
                                   onClick={() => h.editDelivery({ shift })}
-                                  disabled={h.busy}
+                                  disabled={fieldsDisabled}
                                 >
                                   {shift}
                                 </button>
@@ -603,7 +803,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                             label="Nombre del destinatario"
                             value={delivery.dest}
                             onChange={(value) => h.editDelivery({ dest: value })}
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                             required
                             ariaInvalid={h.errorField === 'b.dest'}
                             ariaDescribedBy={h.errorField === 'b.dest' ? 'err' : undefined}
@@ -613,7 +813,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                             label="Calle y número"
                             value={delivery.addr}
                             onChange={(value) => h.editDelivery({ addr: value })}
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                             required
                             ariaInvalid={h.errorField === 'b.addr'}
                             ariaDescribedBy={h.errorField === 'b.addr' ? 'err' : undefined}
@@ -624,7 +824,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                             value={delivery.zone}
                             onChange={(value) => h.editDelivery({ zone: value })}
                             list="zoneList"
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                             required
                             ariaInvalid={h.errorField === 'b.zone'}
                             ariaDescribedBy={h.errorField === 'b.zone' ? 'err' : undefined}
@@ -639,21 +839,21 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                             label="Referencias del domicilio"
                             value={delivery.details}
                             onChange={(value) => h.editDelivery({ details: value })}
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                           />
                           <Field
                             id="b.driver"
                             label="Quién reparte (opcional)"
                             value={delivery.driver}
                             onChange={(value) => h.editDelivery({ driver: value })}
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                           />
                           <CheckField
                             id="b.surprise"
                             label="Es sorpresa"
                             checked={delivery.surprise}
                             onChange={(checked) => h.editDelivery({ surprise: checked })}
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                           />
                           <Field
                             id="b.fee"
@@ -664,7 +864,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                             inputMode="decimal"
                             value={delivery.fee}
                             onChange={(value) => h.editDelivery({ fee: value })}
-                            disabled={h.busy}
+                            disabled={fieldsDisabled}
                             ariaInvalid={h.errorField === 'b.fee'}
                             ariaDescribedBy={h.errorField === 'b.fee' ? 'err' : undefined}
                           />
@@ -676,7 +876,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           type="time"
                           value={delivery.pickup}
                           onChange={(value) => h.editDelivery({ pickup: value })}
-                          disabled={h.busy}
+                          disabled={fieldsDisabled}
                           ariaInvalid={h.errorField === 'b.pickup'}
                           ariaDescribedBy={h.errorField === 'b.pickup' ? 'err' : undefined}
                         />
@@ -688,7 +888,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                         multiline
                         value={delivery.card}
                         onChange={(value) => h.editDelivery({ card: value })}
-                        disabled={h.busy}
+                        disabled={fieldsDisabled}
                       />
                     </div>
 
@@ -700,7 +900,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           label="Nombre"
                           value={delivery.buyer}
                           onChange={(value) => h.editDelivery({ buyer: value })}
-                          disabled={h.busy}
+                          disabled={fieldsDisabled}
                           required
                           autoComplete="name"
                           ariaInvalid={h.errorField === 'b.buyer'}
@@ -711,7 +911,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           label="Folio de la plataforma"
                           value={delivery.externalId ?? ''}
                           onChange={(value) => h.editDelivery({ externalId: value })}
-                          disabled={h.busy}
+                          disabled={fieldsDisabled}
                           required
                           autoComplete="off"
                           placeholder="Ej. PLT-12345"
@@ -735,7 +935,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           aria-live="polite"
                           aria-atomic="true"
                         >
-                          {h.warnings.length === 0 && !(h.calc?.error ?? '') ? (
+                          {h.warnings.length === 0 && !(h.calc?.error ?? '') && !reasonRequired ? (
                             <p>El pedido cumple las reglas de compra.</p>
                           ) : (
                             <>
@@ -748,19 +948,32 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                           )}
                         </div>
 
-                        {h.warnings.length > 0 ? (
-                          <div id="exception">
+                        {showReasonException ? (
+                          <div id="exception" className="stack">
+                            {reasonRequired ? (
+                              <p
+                                id="platform-reason-required"
+                                className="msg warn"
+                                role="alert"
+                                data-testid="platform-reason-required"
+                              >
+                                {PLATFORM_REASON_REQUIRED_MESSAGE_117}
+                              </p>
+                            ) : null}
                             <Field
                               id="b.reason"
                               label="Motivo de la excepción"
                               multiline
                               value={delivery.reason}
                               onChange={(value) => h.editDelivery({ reason: value })}
-                              disabled={h.busy}
+                              disabled={fieldsDisabled}
                               required
                               maxLength={200}
-                              ariaInvalid={h.errorField === 'b.reason'}
-                              ariaDescribedBy={h.errorField === 'b.reason' ? 'err' : undefined}
+                              ariaInvalid={h.errorField === 'b.reason' || reasonRequired}
+                              ariaDescribedBy={[
+                                h.errorField === 'b.reason' ? 'err' : '',
+                                reasonRequired ? 'platform-reason-required' : '',
+                              ].filter(Boolean).join(' ') || undefined}
                             />
                           </div>
                         ) : null}
@@ -769,14 +982,20 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                       </div>
                     </div>
                   </div>
+                  </fieldset>
 
                   <div className="sticky actions platformDrawerFooter117">
+                    {pending !== null ? <PendingStatus117 /> : null}
                     <button
                       type="button"
                       className="btn"
                       data-testid="platform-submit"
-                      onClick={() => { void h.save(); }}
+                      onClick={() => {
+                        if (duplicate !== null) return;
+                        void h.save();
+                      }}
                       disabled={h.busy || pending !== null}
+                      {...(duplicate !== null ? { disabled: true } : {})}
                       aria-busy={h.busy || pending !== null}
                     >
                       {pending === null ? (
@@ -785,7 +1004,7 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                         </svg>
                       ) : null}
                       <span style={{ marginInlineStart: pending === null ? 6 : 0 }}>
-                        {pending === null ? 'Agregar a la agenda' : PLATFORM_ORDER_PENDING_NOTICE_117}
+                        Agregar a la agenda
                       </span>
                     </button>
                   </div>

@@ -79,4 +79,14 @@ describe('PlatformOrder117 · capa de contrato en Node', () => {
     expect(source).toContain('{h.rulesFailed ? (');
     expect(source.match(/No se pudieron cargar las reglas de compra\./g)?.length ?? 0).toBeGreaterThanOrEqual(3);
   });
+
+  it('hidrata el borrador desde el registro pendiente/fallido/conflicto existente sin crear otro almacenamiento', () => {
+    const hook = readFileSync(join(process.cwd(), 'src/ui/usePlatformOrder117.ts'), 'utf8');
+    expect(hook).toContain('platformOrderDraftFromStore117');
+    expect(hook).toContain('platformOrderDraftFromFields117');
+    expect(hook).toContain('readDraftOrder');
+    expect(hook).toContain('dirtyCaptureRef');
+    expect(hook).not.toContain('localStorage');
+    expect(hook.match(/maca\.platformOrder117:pending:/g)?.length ?? 0).toBe(1);
+  });
 });

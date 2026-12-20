@@ -95,7 +95,7 @@ const luna: ModelRecord = {
 const catalog: Catalog = { materials: [rose], models: [luna], factors, pricing, settingsEditable: true };
 const deps = { deps: 'ficticios' };
 const apiOf = (extra: object = {}) => ({
-  phase: 'lista', message: '', busy: false, session: { linkedCode: 'TALLER-FICTICIO', dataScope: 'ficticio' }, report: { state: 'synced', pushed: 0, pending: 0 }, pending: 0,
+  phase: 'lista', message: '', busy: false, session: { linkedCode: 'TALLER-FICTICIO', dataScope: 'ficticio', author: 'u1' }, report: { state: 'synced', pushed: 0, pending: 0 }, pending: 0,
   catalog, quoteData: { quotes: [], clients: [], validDays: 3, depositPercent: 50 }, orderData: null, failed: [], conflicts: [], recovered: [], erasingFailed: new Map(), parked: [], people: [],
   account: { uid: 'u1', name: 'Ana Ficticia', role: 'admin', permissions: [] }, accountNote: '', localPrompt: null, switchPrompt: null,
   lastPull: { subscribe: () => () => undefined, get: () => null, getSnapshot: () => null }, preferences: { ...DEFAULT_PREFERENCES, vibration: true, sounds: true, reminders: true, motion: 'sistema' },
@@ -460,8 +460,22 @@ describe('Cuenta', () => {
     await show(apiOf());
     expect(ui.texts).toEqual(expect.arrayContaining(['Ana Ficticia', 'Administradora: cambia todo y aprueba personas.']));
     expect([...ui.rows.keys()]).toEqual([PEOPLE_COPY.heading, 'Guardado', 'Cambiar contraseña', 'Cambiar de cuenta', 'Cerrar sesión']);
-    await show(apiOf({ account: { uid: 'u3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } }));
+    await show(apiOf({ session: { linkedCode: 'TALLER-FICTICIO', dataScope: 'ficticio', author: 'u3' }, account: { uid: 'u3', name: 'Berta Ficticia', role: 'colaboradora', permissions: ['pedidos'] } }));
     expect(ui.texts).toEqual(expect.arrayContaining(['Berta Ficticia', 'Colaboradora: cotiza, registra clientas y cambia pedidos y pagos.', 'Catálogo, precios y reglas los cambia una administradora.']));
+    expect(ui.rows.has(PEOPLE_COPY.heading)).toBe(false);
+  });
+
+  it('no muestra la cuenta de otra sesión cuando session.author cambió', async () => {
+    await show(apiOf({ session: { linkedCode: 'TALLER-FICTICIO', dataScope: 'ficticio', author: 'otra-cuenta' } }));
+    expect(ui.texts).toContain('Tu cuenta');
+    expect(ui.texts).not.toContain('Ana Ficticia');
+    expect(ui.rows.has(PEOPLE_COPY.heading)).toBe(false);
+  });
+
+  it('no muestra la cuenta de la sesión cuando falta session.author', async () => {
+    await show(apiOf({ session: { linkedCode: 'TALLER-FICTICIO', dataScope: 'ficticio' } }));
+    expect(ui.texts).toContain('Tu cuenta');
+    expect(ui.texts).not.toContain('Ana Ficticia');
     expect(ui.rows.has(PEOPLE_COPY.heading)).toBe(false);
   });
 

@@ -20,6 +20,7 @@ import {
   normalizePlatformReference117,
   parsePlatformAmount117,
   platformDeliveryWarnings117,
+  platformExceptionReason117,
   platformOrderBuyer117 as platformOrderBuyerFields117,
   platformOrderFields117,
   platformOrderReference117,
@@ -340,6 +341,20 @@ export type PlatformOrderFollowQuery117 = {
   reference: string;
 };
 
+/** Safe draft recoverable from the existing outbox/failed/conflict operation, never from a second copy. */
+export type PlatformOrderStoredDraft117 = {
+  status: 'pending' | 'failed' | 'conflict';
+  opId: string;
+  orderId: string;
+  reference: string;
+  fields: Fields;
+  reason?: string;
+};
+
+export type PlatformOrderDraftQuery117 = PlatformOrderFollowQuery117 & {
+  scope?: PlatformOrderScope117;
+};
+
 /** Real ACK of a queued platform order, read by its exact opId from the session store. */
 export type PlatformOrderFollowResult117 =
   | { kind: 'pending'; opId: string; order?: PlatformOrderSaved117 }
@@ -358,6 +373,7 @@ export type PlatformOrderPort117 = {
   createOrder: (input: PlatformOrderCreateInput117) => Promise<PlatformOrderCreateResult117>;
   followOrder?: (query: PlatformOrderFollowQuery117) => Promise<PlatformOrderFollowResult117>;
   discardRejected?: (query: PlatformOrderFollowQuery117) => Promise<boolean>;
+  readDraftOrder?: (query: PlatformOrderDraftQuery117) => Promise<PlatformOrderStoredDraft117 | null>;
 };
 
 export type PlatformOrderService117 = PlatformOrderPort117;
@@ -462,6 +478,151 @@ function platformCapture117(
     card: form.card,
     reason: form.reason,
   };
+}
+
+export type PlatformOrderRecoveredDraft117 = {
+  reference: string;
+  recipeId: string;
+  recipe: PlatformRecipe117 | null;
+  recipeFromCatalog: boolean;
+  amount: string;
+  delivery: PlatformDeliveryForm117;
+};
+
+export type PlatformOrderDraftOptions117 = {
+  rules?: PlatformDeliveryRules117 | null;
+  recipes?: readonly PlatformRecipe117[];
+  scope?: PlatformOrderScope117;
+};
+
+function samePlatformSnapshot117(a: readonly QuoteSnapshotLine[], b: readonly QuoteSnapshotLine[]): boolean {
+  if (a.length === 0 || a.length !== b.length) return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+function platformSnapshotLines117(rawLines: readonly QuoteSnapshotLine[]): PlatformRecipeLine117[] {
+  return rawLines.map((rawLine, index) => {
+    const line = asRecord117(rawLine);
+    const name = [text117(line.name), text117(line.colorLabel).trim()]
+      .filter((part, position, all) => part !== '' && all.indexOf(part) === position)
+      .join(' · ');
+    const detail = [
+      text117(line.presentationLabel).trim(),
+      text117(line.presentationSize).trim(),
+      text117(line.recipeUnit).trim(),
+    ].filter(Boolean).join(' · ');
+    return {
+      id: `row-${index + 1}`,
+      name: name || 'Concepto',
+      qty: line.qty !== undefined && line.qty !== null ? String(line.qty) : '',
+      detail,
+    };
+  });
+}
+
+function snapshotHash117(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * Rebuilds the checkout/delivery draft from the platform fields already persisted in the outbox/failed/conflict op.
+ * No personal data is copied to another storage: the snapshot stays in memory and a missing catalog recipe keeps
+ * its frozen lines so the user can review or pick another option before retrying.
+ */
+export function platformOrderDraftFromFields117(
+  fields: Fields,
+  options: PlatformOrderDraftOptions117 = {},
+): PlatformOrderRecoveredDraft117 | null {
+  if (!isPlatformOrderFields117(fields)) return null;
+  if (options.scope !== undefined && text117(fields.createdBy) !== options.scope.account) return null;
+  const reference = platformOrderReference117(fields);
+  const modelId = text117(fields.modelId);
+  const description = text117(fields.description);
+  const snapshotLines = parseSnapshotLines117(fields.lines);
+  const rawItemsCents = numberField117(fields.itemsCents);
+  const itemsCents = Number.isSafeInteger(rawItemsCents) && rawItemsCents > 0 ? rawItemsCents : 0;
+  const catalog = options.recipes ?? [];
+
+  let matched: PlatformRecipe117 | null = null;
+  const preferredId = optionalText117(fields.recipeId);
+  if (preferredId !== null) {
+    matched = catalog.find((entry) => entry.id === preferredId) ?? null;
+  }
+  if (matched === null) {
+    const pool = catalog.filter((entry) =>
+      (modelId === '' || entry.modelId === modelId)
+      && (description === '' || normalizePlatformBuyer117(entry.name) === normalizePlatformBuyer117(description)));
+    matched = pool.find((entry) => samePlatformSnapshot117(entry.snapshotLines, snapshotLines)) ?? null;
+    if (matched === null) {
+      const byAmount = pool.filter((entry) => entry.amountCents === itemsCents);
+      if (byAmount.length === 1) matched = byAmount[0] ?? null;
+      else if (pool.length === 1) matched = pool[0] ?? null;
+    }
+  }
+
+  let recipeId = matched?.id ?? '';
+  let recipe: PlatformRecipe117 | null = matched;
+  const recipeFromCatalog = matched !== null;
+  if (recipe === null && (description.trim() !== '' || snapshotLines.length > 0)) {
+    const name = description.trim() || 'Receta guardada';
+    const fallbackId = `platform-snapshot117:${modelId || 'sin-modelo'}:${itemsCents}:${snapshotLines.length}:${snapshotHash117(`${description}\u0002${JSON.stringify(snapshotLines)}`)}`;
+    recipeId = fallbackId;
+    recipe = {
+      id: fallbackId,
+      modelId,
+      sizeId: null,
+      name,
+      size: '',
+      amountCents: itemsCents,
+      lines: platformSnapshotLines117(snapshotLines),
+      snapshotLines,
+    };
+  }
+
+  const amount = itemsCents > 0 ? formatPlatformAmount117(itemsCents) : '';
+  const ship = fields.modality === 'envio';
+  const shiftId = optionalText117(fields.shiftId) ?? '';
+  const zoneId = optionalText117(fields.zoneId) ?? '';
+  const rules = options.rules ?? null;
+  const shiftLabel = ship && rules !== null
+    ? rules.delivery.shifts.find((shift) => shift.id === shiftId)?.label ?? ''
+    : '';
+  const zoneName = ship && rules !== null
+    ? rules.delivery.zones.find((zone) => zone.id === zoneId)?.name ?? ''
+    : '';
+  const rawShippingCents = numberField117(fields.shippingCents);
+  const shippingCents = Number.isSafeInteger(rawShippingCents) && rawShippingCents > 0 ? rawShippingCents : 0;
+  const fee = ship && shippingCents > 0 ? formatPlatformAmount117(shippingCents) : '0';
+  const delivery: PlatformDeliveryForm117 = {
+    externalId: text117(fields.originRef) || reference,
+    buyer: platformOrderBuyerFields117(fields),
+    job: text117(fields.job),
+    driver: text117(fields.driver),
+    surprise: fields.surprise === true,
+    day: text117(fields.deliveryDate),
+    ship,
+    pickup: ship ? '' : (text117(fields.deliveryTime) || text117(fields.pickup) || '12:00'),
+    shift: ship ? (shiftLabel || shiftId) : '',
+    zone: ship ? (zoneName || zoneId) : '',
+    fee,
+    addr: text117(fields.address),
+    details: text117(fields.addressRefs),
+    dest: text117(fields.recipientName),
+    phone: text117(fields.recipientPhone),
+    card: text117(fields.cardMessage),
+    reason: platformExceptionReason117(fields) || text117(fields.reason),
+  };
+
+  return { reference, recipeId, recipe, recipeFromCatalog, amount, delivery };
 }
 
 function validCalendarDay117(value: string): boolean {
@@ -923,6 +1084,98 @@ export async function readPlatformOrderAck117(
   }
 }
 
+function draftFieldsFromOperation117(
+  op: PendingOp['op'] | undefined,
+  scope: PlatformOrderScope117,
+  query: PlatformOrderFollowQuery117,
+): Fields | null {
+  if (op === undefined) return null;
+  if (
+    op.opId !== query.opId
+    || op.entity !== 'order'
+    || op.kind !== 'create'
+    || op.entityId !== query.orderId
+    || !isPlatformOrderFields117(op.fields)
+  ) return null;
+  const reference = normalizePlatformReference117(query.reference);
+  if (reference === '' || platformOrderReference117(op.fields) !== reference) return null;
+  if (text117(op.fields.createdBy) !== scope.account) return null;
+  return { ...op.fields };
+}
+
+/**
+ * Reads the recoverable capture only from the exact queued/failed/conflicting operation of this scope.
+ * Other account, order, opId, reference or origin never match, and no personal copy is persisted here.
+ */
+export function platformOrderDraftFromStore117(
+  pending: readonly PendingOp[],
+  failed: readonly FailedOp[],
+  conflicts: readonly Conflict[],
+  scope: PlatformOrderScope117,
+  query: PlatformOrderFollowQuery117,
+): PlatformOrderStoredDraft117 | null {
+  const reference = normalizePlatformReference117(query.reference);
+  if (query.opId === '' || query.orderId === '' || reference === '') return null;
+
+  const failure = failed.find((entry) => platformEntryOpId117(entry) === query.opId);
+  if (failure !== undefined) {
+    const fields = draftFieldsFromOperation117(failure.op, scope, query);
+    if (fields === null) return null;
+    return {
+      status: 'failed',
+      opId: query.opId,
+      orderId: query.orderId,
+      reference,
+      fields,
+      reason: failure.reason || 'invalid',
+    };
+  }
+
+  const conflict = conflicts.find((entry) => platformEntryOpId117(entry) === query.opId);
+  if (conflict !== undefined) {
+    const fields = draftFieldsFromOperation117(conflict.op, scope, query);
+    if (fields === null) return null;
+    return {
+      status: 'conflict',
+      opId: query.opId,
+      orderId: query.orderId,
+      reference,
+      fields,
+    };
+  }
+
+  const queued = pending.find((entry) => platformEntryOpId117(entry) === query.opId);
+  if (queued !== undefined) {
+    const fields = draftFieldsFromOperation117(queued.op, scope, query);
+    if (fields === null) return null;
+    return {
+      status: 'pending',
+      opId: query.opId,
+      orderId: query.orderId,
+      reference,
+      fields,
+    };
+  }
+  return null;
+}
+
+export async function readPlatformOrderDraft117(
+  store: Pick<PlatformOrderAckStore117, 'listPending' | 'listFailed' | 'listConflicts'>,
+  scope: PlatformOrderScope117,
+  query: PlatformOrderFollowQuery117,
+): Promise<PlatformOrderStoredDraft117 | null> {
+  try {
+    const [pending, failed, conflicts] = await Promise.all([
+      store.listPending(),
+      store.listFailed(),
+      store.listConflicts(),
+    ]);
+    return platformOrderDraftFromStore117(pending ?? [], failed ?? [], conflicts ?? [], scope, query);
+  } catch {
+    return null;
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Adaptador único (UI + port tipado, sobre dominio compartido)                */
 /* -------------------------------------------------------------------------- */
@@ -1274,6 +1527,23 @@ export function createPlatformOrderPort117(
     }
   };
 
+  const readDraftOrder = async (query: PlatformOrderDraftQuery117): Promise<PlatformOrderStoredDraft117 | null> => {
+    if (!allowed() || !alive()) return null;
+    if (query.scope !== undefined && !samePlatformOrderScope117(query.scope, scope)) return null;
+    try {
+      const [pending, failed, conflicts] = await Promise.all([
+        deps.store.listPending(),
+        deps.store.listFailed(),
+        deps.store.listConflicts(),
+      ]);
+      if (!allowed() || !alive()) return null;
+      if (query.scope !== undefined && !samePlatformOrderScope117(query.scope, scope)) return null;
+      return platformOrderDraftFromStore117(pending ?? [], failed ?? [], conflicts ?? [], scope, query);
+    } catch {
+      return null;
+    }
+  };
+
   const createOrder = async (input: PlatformOrderCreateInput117): Promise<PlatformOrderCreateResult117> => {
     ensureAllowed();
     const rules = input.rules ?? await readRules();
@@ -1430,6 +1700,7 @@ export function createPlatformOrderPort117(
     },
     createOrder,
     followOrder,
+    readDraftOrder,
     async discardRejected(query: PlatformOrderFollowQuery117): Promise<boolean> {
       if (!allowed() || !alive()) return false;
       const reference = normalizePlatformReference117(query.reference);
@@ -1590,6 +1861,39 @@ async function followPlatformOrder117(
   }
 }
 
+async function readPlatformOrderDraftFromPort117(
+  target: PlatformOrderPort117,
+  fallbackPort: unknown,
+  scope: PlatformOrderScope117,
+  query: PlatformOrderFollowQuery117,
+): Promise<PlatformOrderStoredDraft117 | null> {
+  if (typeof target.readDraftOrder === 'function') {
+    try {
+      const draft = await target.readDraftOrder({ ...query, scope });
+      if (draft !== null) return draft;
+    } catch {
+      /* Fall through to the same store of the supplied port. */
+    }
+  }
+  for (const candidate of [target as unknown, fallbackPort]) {
+    const deps = asRecord117(asRecord117(candidate).deps);
+    const store = asRecord117(deps.store);
+    if (
+      typeof store.listPending === 'function'
+      && typeof store.listFailed === 'function'
+      && typeof store.listConflicts === 'function'
+    ) {
+      const draft = await readPlatformOrderDraft117(
+        store as unknown as Pick<PlatformOrderAckStore117, 'listPending' | 'listFailed' | 'listConflicts'>,
+        scope,
+        query,
+      );
+      if (draft !== null) return draft;
+    }
+  }
+  return null;
+}
+
 export function usePlatformOrder117(props: PlatformOrderProps117) {
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -1637,12 +1941,18 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
   const [saved, setSaved] = useState<PlatformOrderSaved117 | null>(null);
   const [pendingOrder, setPendingOrder] = useState<PlatformOrderPending117 | null>(null);
   const [busy, setBusyState] = useState(false);
+  const [restoredRecipe, setRestoredRecipe] = useState<PlatformRecipe117 | null>(null);
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
 
   const rulesRef = useRef<PlatformDeliveryRules117 | null>(null);
   const deliveryRef = useRef<PlatformDeliveryForm117 | null>(null);
   const savedRef = useRef<PlatformOrderSaved117 | null>(null);
   const pendingRef = useRef<PlatformOrderPending117 | null>(null);
   const rejectedRef = useRef<PlatformOrderRejected117 | null>(null);
+  const dirtyCaptureRef = useRef(false);
+  const userBackRef = useRef(false);
+  const restoredFieldsRef = useRef<Fields | null>(null);
+  const restoreSeqRef = useRef(0);
 
   const portCurrent = (target: PlatformOrderPort117): boolean => {
     try {
@@ -1667,6 +1977,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
     if (mountedRef.current) {
       setError('');
       setErrorField('');
+      setRejectionReason(null);
     }
   };
 
@@ -1686,33 +1997,113 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
     }
   };
 
-  const restorePendingForScope = (): void => {
-    if (pendingRef.current !== null || savedRef.current !== null) return;
-    if (!mountedRef.current || !canCaptureOrders()) return;
-    const scope = orderScopeRef.current;
-    const stored = readPlatformOrderPendingForScope117(scope);
-    if (stored === null) return;
-    const record = platformOrderRecord117({
-      origin: 'plataforma',
-      originRef: stored.reference,
-      state: 'confirmado',
-      description: '',
-      buyer: '',
-      createdBy: scope.account,
-    }, stored.orderId, true);
+  const catalogRecipes = useMemo(() => platformRecipes117(props.ctx), [props.ctx]);
+  const catalogRecipesRef = useRef(catalogRecipes);
+  catalogRecipesRef.current = catalogRecipes;
+  const recipes = useMemo(() => {
+    if (restoredRecipe === null) return catalogRecipes;
+    return catalogRecipes.some((entry) => entry.id === restoredRecipe.id)
+      ? catalogRecipes
+      : [...catalogRecipes, restoredRecipe];
+  }, [catalogRecipes, restoredRecipe]);
+  const recipe = recipes.find((entry) => entry.id === recipeId) ?? null;
+
+  const pendingEntryForStored = (
+    stored: { orderId: string; opId: string; reference: string },
+    fields: Fields | null,
+  ): PlatformOrderPending117 => {
+    const storedFields: Fields = fields !== null && isPlatformOrderFields117(fields)
+      ? { ...fields }
+      : {
+        origin: 'plataforma',
+        originRef: stored.reference,
+        state: 'confirmado',
+        description: '',
+        buyer: '',
+        createdBy: orderScopeRef.current.account,
+      };
+    const record = platformOrderRecord117(storedFields, stored.orderId, true);
     const base = platformSaved117(record, undefined, stored.opId);
-    const entry: PlatformOrderPending117 = {
+    return {
       order: { ...base, pending: true, opId: stored.opId },
       opId: stored.opId,
       orderId: stored.orderId,
       reference: stored.reference,
     };
-    pendingRef.current = entry;
-    setPendingOrder(entry);
   };
 
-  const recipes = useMemo(() => platformRecipes117(props.ctx), [props.ctx]);
-  const recipe = recipes.find((entry) => entry.id === recipeId) ?? null;
+  const hydrateDraftFromFields = (fields: Fields, options: { forceStage?: boolean } = {}): boolean => {
+    if (dirtyCaptureRef.current || savedRef.current !== null) return false;
+    if (!isPlatformOrderFields117(fields)) return false;
+    if (text117(fields.createdBy) !== orderScopeRef.current.account) return false;
+    const draft = platformOrderDraftFromFields117(fields, {
+      rules: rulesRef.current,
+      recipes: catalogRecipesRef.current,
+    });
+    if (draft === null) return false;
+    restoredFieldsRef.current = { ...fields };
+    if (draft.recipe !== null) {
+      setRestoredRecipe(draft.recipeFromCatalog ? null : draft.recipe);
+      setRecipeId(draft.recipeId);
+    } else {
+      setRestoredRecipe(null);
+      setRecipeId('');
+    }
+    setAmount(draft.amount);
+    autoAmountRef.current = draft.amount !== '' ? draft.amount : null;
+    deliveryRef.current = draft.delivery;
+    setDeliveryState(draft.delivery);
+    if (options.forceStage === true) setStage('delivery');
+    return true;
+  };
+
+  const restorePendingForScope = async (): Promise<void> => {
+    if (pendingRef.current !== null || savedRef.current !== null) return;
+    if (!mountedRef.current || !canCaptureOrders()) return;
+    const scope = orderScopeRef.current;
+    const scopeKey = scopeKeyOf117(scope);
+    const stored = readPlatformOrderPendingForScope117(scope);
+    if (stored === null) return;
+    const token = restoreSeqRef.current + 1;
+    restoreSeqRef.current = token;
+    const baseline = pendingEntryForStored(stored, null);
+    pendingRef.current = baseline;
+    setPendingOrder(baseline);
+    try {
+      const draft = await readPlatformOrderDraftFromPort117(
+        portRef.current,
+        propsRef.current.port,
+        scope,
+        { opId: stored.opId, orderId: stored.orderId, reference: stored.reference },
+      );
+      if (draft === null) return;
+      if (!mountedRef.current || restoreSeqRef.current !== token) return;
+      if (sessionScopeRef.current !== scopeKey) return;
+      if (!samePlatformOrderScope117(orderScopeRef.current, scope)) return;
+      if (savedRef.current !== null) return;
+      const still = readPlatformOrderPending117(scope, stored.reference);
+      if (still === null || still.opId !== stored.opId || still.orderId !== stored.orderId) return;
+      if (!isPlatformOrderFields117(draft.fields)) return;
+      if (text117(draft.fields.createdBy) !== scope.account) return;
+      if (platformOrderReference117(draft.fields) !== normalizePlatformReference117(stored.reference)) return;
+      const restoredReason = draft.status === 'failed'
+        ? (draft.reason ?? 'invalid')
+        : draft.status === 'conflict'
+          ? 'conflict'
+          : null;
+      if (mountedRef.current) setRejectionReason(restoredReason);
+      const fields: Fields = { ...draft.fields };
+      hydrateDraftFromFields(fields, { forceStage: !userBackRef.current });
+      const latestPending = pendingRef.current;
+      if (latestPending !== null && latestPending.opId === stored.opId && latestPending.orderId === stored.orderId) {
+        const hydrated = pendingEntryForStored(stored, fields);
+        pendingRef.current = hydrated;
+        setPendingOrder(hydrated);
+      }
+    } catch {
+      /* El marcador y el mismo opId siguen disponibles para el seguimiento. */
+    }
+  };
 
   const reloadRules = async (): Promise<PlatformDeliveryRules117 | null> => {
     const request = rulesRequestRef.current + 1;
@@ -1763,6 +2154,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      restoreSeqRef.current += 1;
       rulesRequestRef.current += 1;
       saveAttemptRef.current += 1;
       followSeqRef.current += 1;
@@ -1775,11 +2167,12 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
     const previousIdentity = identityRef.current;
     identityRef.current = sessionScope;
     if (previousIdentity === null) {
-      restorePendingForScope();
+      void restorePendingForScope();
       return;
     }
     if (previousIdentity === sessionScope) return;
     // Cambiar de cuenta/taller/sesión invalida resultados en vuelo y no deja expuesta la proyección anterior.
+    restoreSeqRef.current += 1;
     saveAttemptRef.current += 1;
     rulesRequestRef.current += 1;
     followSeqRef.current += 1;
@@ -1791,6 +2184,9 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
     pendingRef.current = null;
     rejectedRef.current = null;
     autoAmountRef.current = null;
+    dirtyCaptureRef.current = false;
+    userBackRef.current = false;
+    restoredFieldsRef.current = null;
     if (mountedRef.current) {
       setBusyState(false);
       setStage('capture');
@@ -1802,12 +2198,14 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
       setRulesFailed(false);
       setError('');
       setErrorField('');
+      setRejectionReason(null);
       setFocusTarget(null);
       setDuplicate(null);
       setSaved(null);
       setPendingOrder(null);
+      setRestoredRecipe(null);
     }
-    restorePendingForScope();
+    void restorePendingForScope();
     if (previousPortRef.current === port) void reloadRules();
     // El borrador y el ACK no se limpian al refrescar el puerto con la misma identidad.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1829,7 +2227,19 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
   }, [port]);
 
   useEffect(() => {
-    if (deliveryRef.current !== null || rulesRef.current === null) return;
+    if (rulesRef.current === null) return;
+    if (!dirtyCaptureRef.current && restoredFieldsRef.current !== null && savedRef.current === null) {
+      const draft = platformOrderDraftFromFields117(restoredFieldsRef.current, {
+        rules: rulesRef.current,
+        recipes: catalogRecipesRef.current,
+      });
+      if (draft !== null) {
+        deliveryRef.current = draft.delivery;
+        setDeliveryState(draft.delivery);
+        return;
+      }
+    }
+    if (deliveryRef.current !== null) return;
     const next = startPlatformForm117(rulesRef.current, portRef.current.now());
     deliveryRef.current = next;
     setDeliveryState(next);
@@ -1862,6 +2272,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
   const totalCents = calc !== null ? calc.totalCents : amountCents;
 
   const chooseRecipe = (id: string): void => {
+    dirtyCaptureRef.current = true;
     setRecipeId(id);
     const found = recipes.find((entry) => entry.id === id);
     if (found && (autoAmountRef.current === amount || amount.trim() === '')) {
@@ -1873,6 +2284,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
   };
 
   const changeAmount = (value: string): void => {
+    dirtyCaptureRef.current = true;
     autoAmountRef.current = null;
     setAmount(value);
     clearFailure();
@@ -1881,6 +2293,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
   const editDelivery = (patch: Partial<PlatformDeliveryForm117>): void => {
     const current = deliveryRef.current;
     if (current === null) return;
+    dirtyCaptureRef.current = true;
     const next: PlatformDeliveryForm117 = { ...current, ...patch };
     deliveryRef.current = next;
     setDeliveryState(next);
@@ -1964,6 +2377,13 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
       if (!canCaptureOrders()) return;
       if (result.kind === 'pending') {
         if (result.order !== undefined) {
+          const fields = result.order.order.fields;
+          if (
+            isPlatformOrderFields117(fields)
+            && platformOrderReference117(fields) === normalizePlatformReference117(entry.reference)
+          ) {
+            hydrateDraftFromFields(fields, { forceStage: false });
+          }
           const next = { ...latest, order: result.order };
           pendingRef.current = next;
           if (mountedRef.current) setPendingOrder(next);
@@ -2003,8 +2423,36 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
         };
         pendingRef.current = null;
         rejectedRef.current = rejected;
-        if (mountedRef.current) setPendingOrder(null);
+        if (mountedRef.current) {
+          setPendingOrder(null);
+          setRejectionReason(result.reason);
+        }
         fail(PLATFORM_ORDER_REJECTED_NOTICE_117, 'err');
+        if (!dirtyCaptureRef.current && savedRef.current === null) {
+          try {
+            const draft = await readPlatformOrderDraftFromPort117(
+              requestPort,
+              propsRef.current.port,
+              orderScopeRef.current,
+              { opId: entry.opId, orderId: entry.orderId, reference: entry.reference },
+            );
+            if (
+              requestAlive()
+              && followSeqRef.current === followToken
+              && rejectedRef.current?.opId === entry.opId
+              && pendingRef.current === null
+              && savedRef.current === null
+              && draft !== null
+              && isPlatformOrderFields117(draft.fields)
+              && text117(draft.fields.createdBy) === orderScopeRef.current.account
+              && platformOrderReference117(draft.fields) === normalizePlatformReference117(entry.reference)
+            ) {
+              hydrateDraftFromFields(draft.fields, { forceStage: false });
+            }
+          } catch {
+            /* El aviso de rechazo sigue visible aunque no se pueda releer el borrador. */
+          }
+        }
       }
     } catch {
       /* Sin lectura confirmada el pedido sigue pendiente; se reintenta con el mismo opId. */
@@ -2230,6 +2678,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
       return;
     }
     if (stage === 'delivery') {
+      userBackRef.current = true;
       clearFailure();
       setStage('capture');
       return;
@@ -2254,6 +2703,7 @@ export function usePlatformOrder117(props: PlatformOrderProps117) {
     calc,
     totalCents,
     error,
+    rejectionReason,
     errorField,
     focusTarget,
     duplicate,

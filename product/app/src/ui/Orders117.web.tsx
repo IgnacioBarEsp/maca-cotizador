@@ -12,8 +12,10 @@ import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
 import { PlatformOrder117 } from './PlatformOrder117.web';
+import { trackStyle117 } from './trackStyle117';
 
 const REVIEW_INBOX_PERMISSION117 = 'No tienes permiso de pedidos para abrir «Pagos por revisar». Pide acceso a una administradora.';
+type PlatformDetailFocus117 = { orderId: string; token: number };
 
 function OrdersPermission117({ back }: { back: () => void }) {
   return (
@@ -51,8 +53,11 @@ export function Orders117(props: OrdersProps117) {
 
 function OrdersBody117(props: OrdersProps117) {
   const h = useOrders117(props);
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const [review, setReview] = useState(false);
   const [platformOpen, setPlatformOpen] = useState(false);
+  const [platformDetailFocus, setPlatformDetailFocus] = useState<PlatformDetailFocus117 | null>(null);
+  const platformDetailFocusToken = useRef(0);
   const [reviewFocus, setReviewFocus] = useState<ReviewFocusReturn117 | null>(null);
   const inboxReturnRef = useRef<{ orderId: string; paymentId?: string } | null>(null);
   const reviewFocusToken = useRef(0);
@@ -63,6 +68,8 @@ function OrdersBody117(props: OrdersProps117) {
   const openPlatformOrder = (id: string): void => {
     setPlatformOpen(false);
     if (h.selected?.order.id !== id) h.open(id);
+    platformDetailFocusToken.current += 1;
+    setPlatformDetailFocus({ orderId: id, token: platformDetailFocusToken.current });
   };
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const inbox = props.reviewInbox === true;
@@ -81,6 +88,7 @@ function OrdersBody117(props: OrdersProps117) {
   // Bandeja global desde Más (#605): sin pedido seleccionado también se muestra. Desde el detalle, Volver sigue yendo al pedido.
   // El vacío solo aparece tras una lectura correcta; un error de carga conserva su aviso y Reintentar.
   const showReview = canOrders && !initialLoading && !loadFailed && (inbox ? (h.selected === null || review) : review && h.selected !== null);
+  const selectedOrderId = h.selected?.order.id ?? null;
   const leaveReview = (): void => {
     if (inbox && h.selected === null && props.onReviewBack) props.onReviewBack();
     else setReview(false);
@@ -101,10 +109,56 @@ function OrdersBody117(props: OrdersProps117) {
       token: reviewFocusToken.current,
     });
   }, [inbox, showReview, h.selected]);
+  useEffect(() => {
+    if (platformDetailFocus === null || platformOpen) return;
+    if (selectedOrderId !== null && selectedOrderId !== platformDetailFocus.orderId) {
+      setPlatformDetailFocus((current) => (current !== null && current.token === platformDetailFocus.token ? null : current));
+      return;
+    }
+    if (selectedOrderId !== platformDetailFocus.orderId) return;
+    const request = platformDetailFocus;
+    let cancelled = false;
+    let attempts = 0;
+    let frame: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (): void => {
+      setPlatformDetailFocus((current) => (current !== null && current.token === request.token ? null : current));
+    };
+    function schedule(): void {
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(tick);
+      else timer = setTimeout(tick, 0);
+    }
+    function tick(): void {
+      if (cancelled) return;
+      // Tras cerrar el dialog de plataforma, el detalle canónico ya está montado; el rAF corre al final del cierre.
+      const summary = shellRef.current?.querySelector<HTMLElement>('#order-summary') ?? null;
+      if (summary !== null) {
+        try {
+          summary.focus();
+        } catch {
+          /* jsdom u otros entornos sin focus */
+        }
+      }
+      if (summary !== null && typeof document !== 'undefined' && document.activeElement === summary) {
+        cancelled = true;
+        finish();
+        return;
+      }
+      attempts += 1;
+      if (attempts < 60) schedule();
+      else finish();
+    }
+    schedule();
+    return () => {
+      cancelled = true;
+      if (frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [platformDetailFocus, platformOpen, selectedOrderId]);
 
   return (
-    <div className="answer117 book117 orders117" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117}</style>
+    <div ref={shellRef} className="answer117 book117 orders117" data-testid="orders-shell">
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117}</style>
       <div className="wrap">
         {h.error !== '' ? (
           <div className="panel">
@@ -192,7 +246,10 @@ function OrdersBody117(props: OrdersProps117) {
               type="button"
               className="btn light"
               data-testid="platform-order-open"
-              onClick={() => setPlatformOpen(true)}
+              onClick={() => {
+                setPlatformDetailFocus(null);
+                setPlatformOpen(true);
+              }}
               disabled={h.busy}
             >
               Pedido de plataforma
