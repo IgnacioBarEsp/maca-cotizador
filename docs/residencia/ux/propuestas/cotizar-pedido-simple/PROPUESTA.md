@@ -1,4 +1,4 @@
-# Cotizar y pedido más simples · rondas 1 a 9
+# Cotizar y pedido más simples · rondas 1 a 10
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
@@ -11,7 +11,91 @@ estructura de la B, con las notas de Ignacio sobre la ronda 3. Ignacio eligió l
 aplica dos notas más y compara el prototipo con producción ([AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md)); el
 camino completo está en [BITACORA.md](BITACORA.md). En la [ronda 8](#ronda-8-19-de-diciembre) Ignacio eligió filtros, calendario y
 hora, y se corrigió lo que encontró la crítica de esas piezas. La [ronda 9](#ronda-9-19-de-diciembre) carga en la D lo
-que producción ya cubre y rehace Apartar sin ruido, con variantes y la elegida por delegación.
+que producción ya cubre y rehace Apartar sin ruido, con variantes y la elegida por delegación. En la [ronda 10](#ronda-10-19-de-diciembre) Ignacio eligió
+Apartar en renglones, y el prototipo se entrega sin variantes.
+
+## Ronda 10 (19 de diciembre)
+
+**TLDR.**
+- **Ignacio eligió** en la barra de la ronda 9:
+  - Apartar **en renglones** con el **calendario que se abre**: «Me gusta este diseño, solo que quepa todo en la pantalla
+    sin scroll».
+  - Pidió entregar el prototipo **ya sin variantes**, tal cual.
+- **Sus notas, aplicadas:**
+  - **Apartar:** cuatro renglones (Cuándo, Entrega, Mensaje de la tarjeta y Pago inicial), cada uno con su hoja. Cabe
+    sin desplazar a 360 × 800 en todos los casos: vacío, con error, a domicilio con avisos y con dos opciones.
+  - **El pie:** solo lleva el total y el botón. Ya no repite el aviso (sale en su renglón) ni dice «Faltará»: apenas se
+    está apartando.
+  - **Pedido:** «Ver movimientos» y «Comprobante» son un solo botón, **Comprobante**. Tiene dos vistas: «Para ti» (con
+    anulados, correcciones y reglas) y «Lo que ve la clienta» (solo sus pagos válidos). «Compartir» manda la de la
+    clienta.
+  - **Agenda:** vuelve el **marco con la foto del ramo**, acomodado como en producción (foto, hora y estado, clienta y
+    ramo), con el fondo de color por estado de la D.
+- **Reglas de compra:** como no se notaba la diferencia entre las variantes, y según su propia nota («los avisos salen
+  donde falta el dato»), el aviso va en dorado **dentro de su renglón**. La hoja que abre ese renglón lo explica. No
+  detiene.
+- **La barra del prototipo** deja solo Pantalla, Modo, Dispositivo, Texto y Sonido.
+- Prototipo: [`prototipo-r10.html`](prototipo-r10.html). Capturas: [`capturas-r10/`](capturas-r10/). Contraste:
+  [`contraste-r10.md`](contraste-r10.md).
+
+**Lo que quedó fijo** (antes eran variantes):
+
+| Pieza | Queda | Por qué |
+|---|---|---|
+| Filtros del catálogo | B · Ícono y hoja | Ignacio, ronda 8 |
+| Calendario | B · Calendario que se abre, con la hora dentro (cuadro con flechas) | Ignacio, ronda 10 (antes C, ronda 8) |
+| Hora | D · Cuadro con flechas | Ignacio, ronda 8 |
+| Apartar: entrega | C · Todo en renglones | Ignacio, ronda 10 |
+| Apartar: reglas | Aviso en su renglón | Su nota y la crítica de la ronda 9b |
+| Dos opciones | Pestañas «Opción 1 · $» | Por delegación, ronda 9 |
+| Relieve | Con relieve | Ignacio, ronda 6 |
+
+**Crítica de dos mitades** (contexto limpio, ratón y teclado reales, 360 y 1280, Día, Noche y 200 %): 0 Blocker,
+5 Major, 12 Minor y 4 preguntas. Los cinco Major quedaron corregidos y medidos:
+
+1. **Con dos opciones no cabía** (848 de 800 px a domicilio y con mensaje). Ahora los renglones son más bajos, el pie no
+   deja aire suelto y los avisos de un renglón se juntan en una línea («Domingo y después de 6 p. m.: no hay envíos.»).
+   Ahora cabe en todos los casos medidos.
+2. **Abrir «Cuándo» enfocaba el cuadro de la hora**, con lo que en el teléfono salía el teclado sobre el mes. Ahora el
+   foco va al día elegido o al título de la hoja.
+3. **Una hora inválida se perdía en silencio.** Ahora «Listo» no cierra con la hora en rojo y «Apartar» la cuenta como
+   error.
+4. **El comprobante de un pedido cancelado no decía el saldo.** Ahora muestra «Pagado», «Devuelto» y «Saldo a favor» en
+   las dos vistas.
+5. **La Agenda no seguía el orden de producción.** Ahora va foto, luego hora y estado en la primera línea, luego la
+   clienta y el ramo.
+
+Minors corregidos:
+- Anular desde el comprobante vuelve al comprobante.
+- Al 200 %, la lista de movimientos ya no queda encerrada.
+- Con dos opciones y ninguna elegida, el total dice «Elige la opción».
+- Las pestañas dicen el tamaño («Opción 1 · Mediano»).
+
+Pregunta 1 de la crítica: Ignacio no vio los avisos porque Apartar abre sin nada fuera de reglas. La barra suma la
+pantalla de demostración **«Apartar fuera de reglas»** (domingo, fuera de la ciudad y anticipo bajo); no es una
+variante. El resto de los Minors queda anotado en la crítica privada de la ronda.
+
+**Capturas** ([`capturas-r10/`](capturas-r10/), 360 × 800 salvo la última):
+- Apartar: vacío, con el error en su renglón, fuera de reglas, el calendario que se abre y con dos opciones.
+- Agenda con fotos y el pedido con «Comprobante».
+- El comprobante «Para ti» y «Lo que ve la clienta».
+- Apartar en Noche y al 200 %, la Agenda en Noche y Apartar a 1280.
+
+**Medido.**
+- Verificador de la ronda 9: 87 comprobaciones sin fallos, con 23 nuevas del prototipo tal como se entrega y de lo que corrigió la crítica.
+- Verificador de la ronda 5: 54 sin fallos.
+- Flujo a 360 y a 1280: todo pasa.
+- Sonda en Día, Noche y 200 % de Apartar (vacío, caso largo, calendario, dos opciones), la Agenda y el comprobante:
+  sin desbordes, sin objetivos chicos y sin ids repetidos. Apartar mide 800 px justos a 360 × 800, y también a 1280.
+- Contraste: el mínimo de Noche es 4.88:1.
+- Toques: con el calendario que se abre, el día cuesta dos toques más (abrir y «Listo») que con el mes en la pantalla. El
+  caso usual queda en 14 toques a 360, a cambio de que todo quepa.
+
+**Preguntas que siguen abiertas** (de la ronda 9):
+1. ¿Cotizar con un costo faltante, avisando cuál falta? Producción lo bloquea.
+2. ¿El porqué de salirse de las reglas se puede omitir? Producción lo exige; aquí ya no se pide y queda anotada la regla.
+3. ¿La anticipación de un día aplica también a recoger en tienda?
+4. ¿Quién recibe empieza con la clienta o vacío?
 
 ## Ronda 9 (19 de diciembre)
 

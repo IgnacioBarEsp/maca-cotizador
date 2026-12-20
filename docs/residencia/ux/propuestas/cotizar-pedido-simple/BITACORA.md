@@ -1,9 +1,9 @@
 # Bitácora del rediseño de Cotizar y Pedido (#596)
 
-Cómo se llegó, del 18 al 19 de diciembre de 2026, de la app en producción a la D «Libreta en rejilla» de la ronda 8. Reúne
+Cómo se llegó, del 18 al 19 de diciembre de 2026, de la app en producción a la D «Libreta en rejilla» de la ronda 10. Reúne
 el camino, las decisiones con quién las tomó, lo que se tuvo que hacer y cómo, y lo que se aprendió. La comparación con
 producción, con calificación y veredicto, está en [AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md). El detalle de
-cada ronda está en [PROPUESTA.md](PROPUESTA.md) y cada elección, en la [galería 11](../../11-galeria.md) (P-116 a P-121).
+cada ronda está en [PROPUESTA.md](PROPUESTA.md) y cada elección, en la [galería 11](../../11-galeria.md) (P-116 a P-124).
 
 ## De dónde se partió
 
@@ -55,6 +55,10 @@ las floristas, según el dictado:
   de la fecha y de «Pagado».
 - **Ronda 8.** Lo elegido (filtros B, calendario C y hora D), criticado con ratón y teclado reales y corregido: la hora ya
   no se roba el toque al salir del cuadro ni deja apartar con una hora en rojo. Junto al sello, solo la hora y la entrega.
+- **Ronda 9.** La D cubre lo que hace producción (opciones, insumos, envío, reglas, ediciones y cancelación). Apartar pasó
+  de 2,750 a 1,455 px: el envío en una hoja y las reglas en el pie.
+- **Ronda 10.** El prototipo elegido, sin variantes. Apartar son cuatro renglones que caben en 800 px, sin repetir avisos
+  en el pie. «Comprobante» junta los movimientos con dos vistas, y la Agenda recupera la foto del ramo.
 
 ## Decisiones
 
@@ -157,6 +161,12 @@ Hasta la ronda 7, ninguna tuvo un Blocker; la 8 tuvo uno, que los toques simulad
     ya no se veía. El mismo aviso en el pie, junto al botón, se ve siempre y no detiene. Nunca se exige el porqué.
 20. **No añadir botones a lo que ya se eligió.** La hora era el cuadro con flechas; sumarle turnos fue ruido. Lo elegido
     se respeta, y si falta algo se propone aparte, como variante.
+21. **El aviso va donde falta el dato, y una sola vez.** Ignacio lo dijo así: el pie que repetía «Elige el día» y
+    «Faltará» sobraba. Cada renglón lleva su error en rojo y su regla en dorado, y su hoja la explica.
+22. **Lo que no se ve en la demo no existe.** Ignacio no notó la diferencia entre las variantes de los avisos, porque
+    Apartar abre sin nada fuera de reglas. Para cada aviso o estado raro, una pantalla de demostración que lo muestre.
+23. **Caber se mide en el caso común, no en el vacío.** Apartar cabía vacío y con una opción, y la crítica lo pasó de
+    800 px con dos opciones y mensaje. La medida se toma con el caso que más llena.
 
 ## La diferencia entre los dos diseños
 
@@ -182,5 +192,6 @@ En detalle, con la calificación, en [AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-P
    (envío en hoja y aviso en el pie). Quedan sus cinco preguntas y lo anotado (la hoja del envío bajo el pliegue,
    «Cambiar la entrega» en dos pantallas, «se lo devuelvo»).
 4. La tira en 10-flujos, el change SDD de #596 y la implementación pantalla por pantalla, con prueba en el S21.
-5. Con el visto bueno de Ignacio: el resto de las pantallas (Clientes, Catálogo y precios, Dinero, Compras, Ajustes,
+5. ~~Entregar el prototipo sin variantes.~~ Hecho en la ronda 10, con [`prototipo-r10.html`](prototipo-r10.html).
+6. Con el visto bueno de Ignacio: el resto de las pantallas (Clientes, Catálogo y precios, Dinero, Compras, Ajustes,
    Entrada y Más) por lotes, con las lecciones de arriba.
