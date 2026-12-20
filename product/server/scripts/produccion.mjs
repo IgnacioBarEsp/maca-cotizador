@@ -161,7 +161,7 @@ const ALLOWED_OPTIONS = {
   'revisar-firebase': [],
   'revisar-subdominio': [],
   'confirmar-version': ['config', 'registro'],
-  'estado-respaldo': ['config', 'max-horas'],
+  'estado-respaldo': ['config', 'max-horas', 'via-api-kv'],
   'sembrar-marcas': ['config', 'local'],
   'respaldo-antes-de-migrar': ['config', 'max-horas', 'primer-despliegue'],
   'punto-de-regreso': ['config'],
@@ -252,6 +252,29 @@ export function readOnlyConfig(env) {
     account_id: value('PROD_CLOUDFLARE_ACCOUNT_ID'),
     kv_namespaces: [{ binding: 'KV', id: value('PROD_KV_NAMESPACE_ID') }],
   };
+}
+
+async function kvApiRead(fetchImpl, kvConfig, token) {
+  if (!token) return { kind: 'sin_permiso' };
+  const accountId = kvConfig.account_id;
+  const namespaceId = kvConfig.kv_namespaces[0].id;
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/storage/kv/namespaces/${namespaceId}/values/respaldo%2Festado`;
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response || typeof response.status !== 'number') return { kind: 'no_legible' };
+    if (response.status === 404) return { kind: 'no_encontrado' };
+    if (response.status === 401 || response.status === 403) return { kind: 'sin_permiso' };
+    if (response.status !== 200 || typeof response.text !== 'function') return { kind: 'no_legible' };
+    const text = await response.text();
+    return typeof text === 'string' ? { kind: 'valor', text: text.trim() } : { kind: 'no_legible' };
+  } catch {
+    return { kind: 'no_legible' };
+  }
 }
 
 /** Path of the JavaScript bundle of an Expo web export, after checking it exists. Throws exportacion_invalida. */
@@ -1085,11 +1108,18 @@ export async function main(argv, { env = process.env, print = console.log, run =
   if (command === 'estado-respaldo') {
     const maxHours = parsed['max-horas'] === undefined ? 48 : Number(parsed['max-horas']);
     if (!Number.isInteger(maxHours) || maxHours < 1) throw new Error('max_horas_invalido');
-    const read = kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));
-    const { alerta, mensaje } = backupAlert(read, now, maxHours);
+    const via = parsed['via-api-kv'];
+    if (via !== undefined && via !== 'si') throw new Error('via_api_kv_invalido');
+    const read = via === 'si'
+      ? await kvApiRead(fetchImpl, readOnlyConfig(env), String(env.CLOUDFLARE_API_TOKEN ?? '').trim())
+      : kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));
+    const { alerta, mensaje } = read.kind === 'sin_permiso'
+      ? { alerta: true, mensaje: 'QA_CLOUDFLARE_API_TOKEN_LECTURA_KV no tiene permiso para leer respaldo/estado' }
+      : backupAlert(read, now, maxHours);
     print(`${alerta ? 'ALERTA' : 'PASS'} respaldo: ${mensaje}`);
     return alerta ? 1 : 0;
   }
+
 
   // Cuentas del allowlist.
   if (parsed.local !== undefined && parsed.local !== 'si') throw new Error('opcion_invalida:--local solo acepta si');

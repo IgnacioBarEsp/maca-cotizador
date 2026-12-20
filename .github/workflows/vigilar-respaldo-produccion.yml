@@ -110,7 +110,7 @@ jobs:
           if ! node scripts/produccion.mjs configurar-lectura --salida "$config" >/dev/null 2>&1; then
             alert 'ALERTA respaldo: no se pudo armar la configuración de lectura de KV'
           fi
-          if line=$(node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48 2>/dev/null); then
+          if line=$(node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48 --via-api-kv si 2>/dev/null); then
             if [[ "$line" == "PASS respaldo: "* && "$line" != *$'\n'* && "$line" != *$'\r'* ]]; then
               echo "$line" >> "$GITHUB_STEP_SUMMARY"
               echo "alerta=false" >> "$GITHUB_OUTPUT"
