@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "count-stock-by-presentation-v117",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Identidad mixta y recuento probados. La activación depende del lector de reversión de #615, con los movimientos anteriores conservados."
+}

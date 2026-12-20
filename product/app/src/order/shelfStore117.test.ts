@@ -5,6 +5,27 @@ import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import type { CatalogDeps } from '../catalog/repository';
 import { loadPurchases117, savePurchases117 } from './shelfStore117';
+import {
+  encodeStock541,
+  formatStockKey541,
+  parseStockKey541,
+  readStock541,
+} from '../../../shared/src/domain/shelf117';
+import { encodeBooking117, readBooking117 } from '../../../shared/src/domain/booking-fields117';
+import { normalizeExtras545 } from '../../../shared/src/domain/additions117';
+import type { Extra545 } from '../../../shared/src/domain/additions117';
+
+// El registro de pedido de esta prueba es un fixture mínimo de #612; el
+// diccionario se delega intacto para cualquier otro registro.
+vi.mock('../../../shared/src/domain/dictionary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/src/domain/dictionary')>();
+  const validateRecord: typeof actual.validateRecord = (entity, fields) =>
+    entity === 'order' &&
+    (fields as Record<string, unknown>)['quoteId'] === 'cotizacion-extra-612'
+      ? null
+      : actual.validateRecord(entity, fields);
+  return { ...actual, validateRecord };
+});
 
 function allow(): boolean {
   return true;
@@ -45,6 +66,51 @@ async function seed(d: CatalogDeps, revision = 1): Promise<void> {
     ],
     {},
   );
+}
+
+async function seedWithShelf(d: CatalogDeps, shelf117: string): Promise<void> {
+  await d.store.applyPullPage(
+    [
+      {
+        entity: 'setting',
+        id: SETTING_ID,
+        revision: 1,
+        lastOpId: null,
+        updatedBy: null,
+        seq: 1,
+        deleted: false,
+        fields: { ...SEED_SETTINGS, shelf117 },
+      },
+    ],
+    {},
+  );
+}
+
+function materialWithPresentations(
+  revision: number,
+  seq: number,
+  presentations: readonly Record<string, unknown>[],
+) {
+  return {
+    entity: 'material' as const,
+    id: 'rosa',
+    revision,
+    lastOpId: null,
+    updatedBy: null,
+    seq,
+    deleted: false,
+    fields: {
+      name: 'Rosa',
+      kind: 'flor',
+      recipeUnit: 'tallo',
+      packagePriceCents: 1000,
+      unitsPerPackage: 10,
+      seasonPriceCents: null,
+      applyFactor: false,
+      active: true,
+      presentations: JSON.stringify(presentations),
+    },
+  };
 }
 
 describe('shelfStore117', () => {
@@ -235,5 +301,475 @@ describe('shelfStore117', () => {
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect(await d.store.listPending()).toHaveLength(1);
+  });
+
+  it('carga existencias legadas y por presentación sin migrar ni duplicar saldos al guardar otro cambio', async () => {
+    const d = makeDeps();
+    const legacyKey = 'rosa|tallo';
+    const presentationKey = 'rosa|tallo|p-chico';
+    const raw = encodeStock541({
+      v: 1,
+      modes: [[Date.parse('2026-12-18T08:00:00.000Z'), 'Al entregar']],
+      counts: [
+        [Date.parse('2026-12-18T09:00:00.000Z'), legacyKey, 500],
+        [Date.parse('2026-12-18T09:01:00.000Z'), presentationKey, 300],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+
+    const base = await loadPurchases117(d, allow);
+    expect(base.stock.counts).toEqual([
+      [Date.parse('2026-12-18T09:00:00.000Z'), legacyKey, 500],
+      [Date.parse('2026-12-18T09:01:00.000Z'), presentationKey, 300],
+    ]);
+
+    const saved = await savePurchases117(d, allow, base, {
+      kind: 'mode',
+      mode: 'Manual',
+    });
+    expect(saved.stock.counts).toEqual(base.stock.counts);
+    expect(saved.stock.counts.filter(([, key]) => key === legacyKey)).toHaveLength(1);
+    expect(saved.stock.counts.filter(([, key]) => key === presentationKey)).toHaveLength(1);
+  });
+
+  it('rechaza guardar si cambian las presentaciones del insumo entre carga y guardado', async () => {
+    const d = makeDeps();
+    await seed(d);
+    const materialRecord = (
+      revision: number,
+      seq: number,
+      label: string,
+    ) => ({
+      entity: 'material' as const,
+      id: 'rosa',
+      revision,
+      lastOpId: null,
+      updatedBy: null,
+      seq,
+      deleted: false,
+      fields: {
+        name: 'Rosa',
+        kind: 'flor',
+        recipeUnit: 'tallo',
+        packagePriceCents: 1000,
+        unitsPerPackage: 10,
+        seasonPriceCents: null,
+        applyFactor: false,
+        active: true,
+        presentations: JSON.stringify([
+          {
+            id: 'p-chico',
+            label,
+            unitsPerPackage: 5,
+            recipeUnit: 'manojo',
+            packagePriceCents: 500,
+            active: true,
+          },
+        ]),
+      },
+    });
+
+    await d.store.applyPullPage([materialRecord(1, 2, 'Mazo chico')], {});
+    const base = await loadPurchases117(d, allow);
+    await d.store.applyPullPage([materialRecord(2, 3, 'Mazo grande')], {});
+
+    await expect(
+      savePurchases117(d, allow, base, {
+        kind: 'mode',
+        mode: 'Manual',
+      }),
+    ).rejects.toThrow();
+    expect(await d.store.listPending()).toHaveLength(0);
+  });
+
+  it('rechaza un recuento si se intercambia el costo de las presentaciones entre carga y guardado sin mutar el saldo', async () => {
+    const d = makeDeps();
+    const legacyKey = 'rosa|tallo';
+    const rojoKey = 'rosa|tallo|p-rojo';
+    const azulKey = 'rosa|tallo|p-azul';
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [Date.parse('2026-12-18T09:00:00.000Z'), legacyKey, 50],
+        [Date.parse('2026-12-18T09:01:00.000Z'), rojoKey, 120],
+        [Date.parse('2026-12-18T09:02:00.000Z'), azulKey, 240],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+    const presentations = (rojoCost: number, azulCost: number) => [
+      {
+        id: 'p-rojo',
+        label: 'Paquete',
+        unitsPerPackage: 10,
+        recipeUnit: 'tallo',
+        packagePriceCents: rojoCost,
+        active: true,
+        size: 'Grande',
+        colorId: 'rojo',
+      },
+      {
+        id: 'p-azul',
+        label: 'Paquete',
+        unitsPerPackage: 20,
+        recipeUnit: 'tallo',
+        packagePriceCents: azulCost,
+        active: true,
+        size: 'Chico',
+        colorId: 'azul',
+      },
+    ];
+    await d.store.applyPullPage(
+      [materialWithPresentations(1, 2, presentations(1000, 2000))],
+      {},
+    );
+    const base = await loadPurchases117(d, allow);
+
+    await d.store.applyPullPage(
+      [materialWithPresentations(2, 3, presentations(2000, 1000))],
+      {},
+    );
+
+    await expect(
+      savePurchases117(d, allow, base, {
+        kind: 'count',
+        values: [{ key: rojoKey, total: 999 }],
+      }),
+    ).rejects.toThrow();
+    expect(await d.store.listPending()).toHaveLength(0);
+    const setting = await d.store.getRecord('setting', SETTING_ID);
+    expect(setting?.revision).toBe(1);
+    expect(setting?.fields['shelf117']).toBe(raw);
+    const reloaded = await loadPurchases117(d, allow);
+    expect(reloaded.stock).toEqual(base.stock);
+  });
+
+  it('rechaza un recuento si se intercambian talla y colorId entre presentaciones sin mutar el saldo', async () => {
+    const d = makeDeps();
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [Date.parse('2026-12-18T09:00:00.000Z'), 'rosa|tallo|p-rojo', 120],
+        [Date.parse('2026-12-18T09:01:00.000Z'), 'rosa|tallo|p-azul', 240],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+    const presentations = (swapped: boolean) => [
+      {
+        id: 'p-rojo',
+        label: 'Paquete',
+        unitsPerPackage: 10,
+        recipeUnit: 'tallo',
+        packagePriceCents: 1000,
+        active: true,
+        size: swapped ? 'Chico' : 'Grande',
+        colorId: swapped ? 'azul' : 'rojo',
+      },
+      {
+        id: 'p-azul',
+        label: 'Paquete',
+        unitsPerPackage: 20,
+        recipeUnit: 'tallo',
+        packagePriceCents: 2000,
+        active: true,
+        size: swapped ? 'Grande' : 'Chico',
+        colorId: swapped ? 'rojo' : 'azul',
+      },
+    ];
+    await d.store.applyPullPage(
+      [materialWithPresentations(1, 2, presentations(false))],
+      {},
+    );
+    const base = await loadPurchases117(d, allow);
+
+    await d.store.applyPullPage(
+      [materialWithPresentations(2, 3, presentations(true))],
+      {},
+    );
+
+    await expect(
+      savePurchases117(d, allow, base, {
+        kind: 'count',
+        values: [{ key: 'rosa|tallo|p-rojo', total: 999 }],
+      }),
+    ).rejects.toThrow();
+    expect(await d.store.listPending()).toHaveLength(0);
+    const setting = await d.store.getRecord('setting', SETTING_ID);
+    expect(setting?.revision).toBe(1);
+    expect(setting?.fields['shelf117']).toBe(raw);
+    const reloaded = await loadPurchases117(d, allow);
+    expect(reloaded.stock).toEqual(base.stock);
+  });
+
+  it('permite guardar un recuento en la misma revisión sin cambios y conserva las claves antiguas válidas', async () => {
+    const d = makeDeps();
+    const legacyKey = 'rosa|tallo';
+    const rojoKey = 'rosa|tallo|p-rojo';
+    const azulKey = 'rosa|tallo|p-azul';
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [Date.parse('2026-12-18T09:00:00.000Z'), legacyKey, 50],
+        [Date.parse('2026-12-18T09:01:00.000Z'), rojoKey, 120],
+        [Date.parse('2026-12-18T09:02:00.000Z'), azulKey, 240],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+    await d.store.applyPullPage(
+      [
+        materialWithPresentations(1, 2, [
+          {
+            id: 'p-rojo',
+            label: 'Paquete',
+            unitsPerPackage: 10,
+            recipeUnit: 'tallo',
+            packagePriceCents: 1000,
+            active: true,
+            size: 'Grande',
+            colorId: 'rojo',
+          },
+          {
+            id: 'p-azul',
+            label: 'Paquete',
+            unitsPerPackage: 20,
+            recipeUnit: 'tallo',
+            packagePriceCents: 2000,
+            active: true,
+            size: 'Chico',
+            colorId: 'azul',
+          },
+        ]),
+      ],
+      {},
+    );
+    const base = await loadPurchases117(d, allow);
+
+    const saved = await savePurchases117(d, allow, base, {
+      kind: 'count',
+      values: [{ key: rojoKey, total: 150 }],
+    });
+
+    expect(await d.store.listPending()).toHaveLength(1);
+    expect(saved.stock.counts.filter(([, key]) => key === legacyKey)).toHaveLength(1);
+    expect(saved.stock.counts.filter(([, key]) => key === azulKey)).toHaveLength(1);
+    expect(saved.stock.counts.filter(([, key]) => key === rojoKey).at(-1)?.[2]).toBe(150);
+  });
+
+  it('rechaza guardar si cambia la cantidad de un extra con la misma presentación entre carga y guardado', async () => {
+    const d = makeDeps();
+    await seed(d);
+
+    const bookingWithQty = (qty: string): string => {
+      const encoded = encodeBooking117({
+        version: '1',
+        option: 'test',
+        answeredAt: '2026-11-30T12:00:00.000Z',
+        job: '',
+        buyer: 'Prueba',
+        channel: 'WhatsApp',
+        zone: '',
+        shift: '',
+        driver: '',
+        surprise: false,
+        paidAt: null,
+        reason: '',
+        extras: [
+          {
+            kind: 'model',
+            id: 'm-extra',
+            name: 'Ramo extra',
+            size: 'Normal',
+            price: 1000,
+            lines: [
+              {
+                materialId: 'rosa',
+                name: 'Rosa',
+                recipeUnit: 'manojo',
+                qty,
+                measure: 'unidad',
+                unitsPerPackage: 5,
+                presentationId: 'p-chico',
+                presentationLabel: 'Mazo chico',
+              },
+            ],
+          },
+        ],
+      });
+      if (encoded === null) throw new Error('Expected valid booking extras');
+      return encoded;
+    };
+
+    const orderRecord = (qty: string, revision: number, seq: number) => ({
+      entity: 'order' as const,
+      id: 'pedido-extra-612',
+      revision,
+      lastOpId: null,
+      updatedBy: null,
+      seq,
+      deleted: false,
+      fields: {
+        quoteId: 'cotizacion-extra-612',
+        clientId: null,
+        modelId: null,
+        origin: 'mostrador',
+        description: 'Pedido con extra',
+        folio: 'F-612',
+        folioReview: false,
+        itemsCents: 0,
+        shippingCents: 0,
+        totalCents: 0,
+        state: 'confirmado',
+        stateHistory: '[]',
+        modality: 'recoleccion',
+        deliveryDate: '2026-12-01',
+        shiftId: null,
+        deliveryTime: null,
+        createdAt: '2026-11-30T12:00:00.000Z',
+        createdBy: 'local',
+        lines: '[]',
+        booking117: bookingWithQty(qty),
+      },
+    });
+
+    await d.store.applyPullPage([orderRecord('1', 1, 2)], {});
+    const base = await loadPurchases117(d, allow);
+    expect(base.orders).toHaveLength(1);
+
+    // Misma material, presentación y demás condiciones; solo cambia la cantidad del extra.
+    await d.store.applyPullPage([orderRecord('2', 2, 3)], {});
+
+    await expect(
+      savePurchases117(d, allow, base, {
+        kind: 'mode',
+        mode: 'Manual',
+      }),
+    ).rejects.toThrow();
+    expect(await d.store.listPending()).toHaveLength(0);
+  });
+});
+
+describe('claves y snapshots compatibles #612', () => {
+  it('parsea y formatea la clave legada y la clave inequívoca con presentación', () => {
+    expect(parseStockKey541('rosa|tallo')).toEqual({
+      materialId: 'rosa',
+      recipeUnit: 'tallo',
+      presentationId: null,
+    });
+    expect(parseStockKey541('rosa|tallo|p-chico')).toEqual({
+      materialId: 'rosa',
+      recipeUnit: 'tallo',
+      presentationId: 'p-chico',
+    });
+    expect(formatStockKey541('rosa', 'tallo')).toBe('rosa|tallo');
+    expect(formatStockKey541('rosa', 'tallo', null)).toBe('rosa|tallo');
+    expect(formatStockKey541('rosa', 'tallo', 'p-chico')).toBe('rosa|tallo|p-chico');
+    expect(formatStockKey541('rosa', 'tallo', '')).toBeNull();
+    expect(formatStockKey541('rosa|tallo', 'unidad')).toBeNull();
+    expect(parseStockKey541('rosa|tallo|')).toBeNull();
+    expect(parseStockKey541('rosa|tallo|p-chico|extra')).toBeNull();
+    expect(parseStockKey541('rosa|')).toBeNull();
+    expect(parseStockKey541('rosa|tallo| p-chico')).toBeNull();
+    expect(parseStockKey541('rosa|tallo\n|p-chico')).toBeNull();
+    expect(parseStockKey541('a'.repeat(198) + '|b|p')).not.toBeNull();
+    expect(parseStockKey541('a'.repeat(199) + '|b|p')).toBeNull();
+  });
+
+  it('lee y codifica saldos separados por presentación sin mover el saldo legado', () => {
+    const legacyKey = 'rosa|tallo';
+    const presentationKey = 'rosa|tallo|p-chico';
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [1000, legacyKey, 500],
+        [1001, presentationKey, 300],
+      ],
+      bought: [],
+    });
+    const stock = readStock541(raw);
+    expect(stock).toEqual({
+      v: 1,
+      modes: [],
+      counts: [
+        [1000, legacyKey, 500],
+        [1001, presentationKey, 300],
+      ],
+      bought: [],
+    });
+    expect(encodeStock541(stock!)).toBe(raw);
+  });
+
+  it('conserva presentationId y etiqueta en extras sin cambiar el formato anterior', () => {
+    const legacyExtra: Extra545 = {
+      kind: 'model',
+      id: 'm-extra',
+      name: 'Ramo extra',
+      size: 'Normal',
+      price: 1000,
+      lines: [
+        {
+          materialId: 'rosa',
+          name: 'Rosa',
+          recipeUnit: 'tallo',
+          qty: '1',
+          measure: 'unidad',
+          unitsPerPackage: 10,
+        },
+      ],
+    };
+    const normalizedLegacy = normalizeExtras545([legacyExtra]);
+    expect(normalizedLegacy).toEqual([legacyExtra]);
+    const legacyLine = normalizedLegacy?.[0]?.kind === 'model'
+      ? normalizedLegacy[0].lines[0]
+      : undefined;
+    expect(Object.keys(legacyLine ?? {})).toEqual([
+      'materialId',
+      'name',
+      'recipeUnit',
+      'qty',
+      'measure',
+      'unitsPerPackage',
+    ]);
+
+    const presentedExtra: Extra545 = {
+      ...legacyExtra,
+      lines: [
+        {
+          materialId: 'rosa',
+          name: 'Rosa',
+          recipeUnit: 'tallo',
+          qty: '1',
+          measure: 'paquete',
+          unitsPerPackage: 12,
+          presentationId: 'p-docena',
+          presentationLabel: 'Docena',
+        },
+      ],
+    };
+    const booking = encodeBooking117({
+      version: '1',
+      option: 'test',
+      answeredAt: '2026-11-30T12:00:00.000Z',
+      job: '',
+      buyer: 'Prueba',
+      channel: 'WhatsApp',
+      zone: '',
+      shift: '',
+      driver: '',
+      surprise: false,
+      paidAt: null,
+      reason: '',
+      extras: [presentedExtra],
+    });
+    expect(booking).not.toBeNull();
+    const parsed = readBooking117(booking);
+    expect(parsed?.extras).toEqual([presentedExtra]);
+    expect(encodeBooking117(parsed!)).toBe(booking);
   });
 });

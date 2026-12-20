@@ -15,6 +15,12 @@ const SAVE_ERROR_541 =
   'No se pudo guardar el recuento. Revisa las cantidades y el espacio disponible.';
 const TOKEN_RE_541 = /^[0-9a-f]{16}$/;
 
+export type StockKey541 = {
+  materialId: string;
+  recipeUnit: string;
+  presentationId: string | null;
+};
+
 function hasOwn541(target: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(target, key);
 }
@@ -59,32 +65,82 @@ function hasControlChars541(value: string): boolean {
   return false;
 }
 
+function isKeyPart541(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0) {
+    return false;
+  }
+  if (value !== value.trim()) {
+    return false;
+  }
+  return !hasControlChars541(value);
+}
+
+/**
+ * Parses a stock key. The legacy format has one separator (`material|unit`),
+ * while a presentation key adds its stable id as a third segment
+ * (`material|unit|presentationId`), so both forms are unambiguous.
+ */
+export function parseStockKey541(value: unknown): StockKey541 | null {
+  if (typeof value !== 'string' || value.length === 0) {
+    return null;
+  }
+
+  const parts = value.split('|');
+  if (parts.length !== 2 && parts.length !== 3) {
+    return null;
+  }
+
+  const materialId = parts[0];
+  const recipeUnit = parts[1];
+  if (!isKeyPart541(materialId) || !isKeyPart541(recipeUnit)) {
+    return null;
+  }
+
+  let presentationId: string | null = null;
+  if (parts.length === 3) {
+    const rawPresentationId = parts[2];
+    if (!isKeyPart541(rawPresentationId)) {
+      return null;
+    }
+    presentationId = rawPresentationId;
+  }
+
+  const combined =
+    materialId.length +
+    recipeUnit.length +
+    (presentationId === null ? 0 : presentationId.length);
+  if (combined > MAX_KEY_COMBINED_541) {
+    return null;
+  }
+
+  return { materialId, recipeUnit, presentationId };
+}
+
+export function formatStockKey541(
+  materialId: string,
+  recipeUnit: string,
+  presentationId: string | null | undefined = null,
+): string | null {
+  const key =
+    presentationId === null || presentationId === undefined
+      ? materialId + '|' + recipeUnit
+      : materialId + '|' + recipeUnit + '|' + presentationId;
+  const parsed = parseStockKey541(key);
+  if (parsed === null) {
+    return null;
+  }
+  if (
+    parsed.materialId !== materialId ||
+    parsed.recipeUnit !== recipeUnit ||
+    parsed.presentationId !== (presentationId ?? null)
+  ) {
+    return null;
+  }
+  return key;
+}
+
 function isKey541(value: unknown): value is string {
-  if (typeof value !== 'string') {
-    return false;
-  }
-
-  const separator = value.indexOf('|');
-  if (separator <= 0 || separator !== value.lastIndexOf('|')) {
-    return false;
-  }
-
-  const materialId = value.slice(0, separator);
-  const recipeUnit = value.slice(separator + 1);
-  if (materialId.length === 0 || recipeUnit.length === 0) {
-    return false;
-  }
-  if (materialId !== materialId.trim() || recipeUnit !== recipeUnit.trim()) {
-    return false;
-  }
-  if (materialId.length + recipeUnit.length > MAX_KEY_COMBINED_541) {
-    return false;
-  }
-  if (hasControlChars541(materialId) || hasControlChars541(recipeUnit)) {
-    return false;
-  }
-
-  return true;
+  return parseStockKey541(value) !== null;
 }
 
 function denseArray541(value: unknown): readonly unknown[] | null {

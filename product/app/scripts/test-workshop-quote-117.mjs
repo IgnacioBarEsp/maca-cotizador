@@ -245,6 +245,131 @@ function syntheticPresentationRecords() {
   return [setting, rosaA, rosaB, cinta, model];
 }
 
+function syntheticPresentationStockRecords() {
+  const fixtureDay = '2026-12-18';
+  const countedAt = Date.parse(`${fixtureDay}T09:00:00.000Z`);
+  const makeCaseRecord = (entity, id, fields, seq) => ({
+    ...makeRecord(entity, id, fields),
+    seq,
+  });
+  const setting = makeCaseRecord('setting', 'global', {
+    factors: JSON.stringify([
+      { id: 'base', label: 'Base', multiplier: '2.6', isBase: true },
+      { id: 'low', label: 'Low', multiplier: '1.75', isBase: false },
+    ]),
+    depositPercent: 20,
+    leadTimeHours: 24,
+    shifts: JSON.stringify([
+      { id: 'day', label: 'Day', start: '08:00', end: '18:00', weekdays: [1] },
+    ]),
+    cancelWindowHours: 24,
+    settleBeforeShipping: true,
+    retentionClientMonths: 12,
+    retentionRecipientDays: 30,
+    retentionOpenQuoteDays: 90,
+    shelf117: JSON.stringify({
+      v: 1,
+      modes: [],
+      counts: [
+        [countedAt, 's1|tallo|p-rojo', 300],
+        [countedAt, 's1|tallo|p-azul', 200],
+      ],
+      bought: [],
+    }),
+  }, 1);
+
+  const material = makeCaseRecord('material', MATERIAL_ID, {
+    name: 'Rosa',
+    kind: 'flor',
+    recipeUnit: 'tallo',
+    packagePriceCents: 1000,
+    unitsPerPackage: 10,
+    applyFactor: false,
+    active: true,
+    synonyms: JSON.stringify([]),
+    notes: 'synthetic-presentation-stock',
+    colors: JSON.stringify([
+      { id: 'rojo', label: 'Rojo', hex: '#dc2626', active: true },
+      { id: 'azul', label: 'Azul', hex: '#2563eb', active: true },
+    ]),
+    presentations: JSON.stringify([
+      {
+        id: 'p-rojo',
+        label: 'Paquete',
+        size: 'Grande',
+        colorId: 'rojo',
+        recipeUnit: 'tallo',
+        unitsPerPackage: 10,
+        packagePriceCents: 1000,
+        active: true,
+      },
+      {
+        id: 'p-azul',
+        label: 'Paquete',
+        size: 'Chico',
+        colorId: 'azul',
+        recipeUnit: 'tallo',
+        unitsPerPackage: 20,
+        packagePriceCents: 1800,
+        active: true,
+      },
+    ]),
+  }, 2);
+
+  const order = makeCaseRecord('order', 'pedido-presentaciones-612', {
+    quoteId: 'cotizacion-presentaciones-612',
+    clientId: null,
+    modelId: null,
+    origin: 'mostrador',
+    description: 'Pedido sintetico de presentaciones',
+    folio: 'D42-0612',
+    folioReview: false,
+    itemsCents: 2800,
+    shippingCents: 0,
+    totalCents: 2800,
+    state: 'confirmado',
+    stateHistory: JSON.stringify([]),
+    modality: 'recoleccion',
+    deliveryDate: fixtureDay,
+    shiftId: null,
+    deliveryTime: null,
+    lines: JSON.stringify([
+      {
+        type: 'material',
+        materialId: MATERIAL_ID,
+        name: 'Rosa',
+        kind: 'flor',
+        recipeUnit: 'tallo',
+        qty: '5',
+        measure: 'unidad',
+        unitsPerPackage: 10,
+        packagePriceCents: 1000,
+        applyFactor: false,
+        seasonApplied: false,
+        presentationId: 'p-rojo',
+        presentationLabel: 'Paquete',
+      },
+      {
+        type: 'material',
+        materialId: MATERIAL_ID,
+        name: 'Rosa',
+        kind: 'flor',
+        recipeUnit: 'tallo',
+        qty: '6',
+        measure: 'unidad',
+        unitsPerPackage: 20,
+        packagePriceCents: 1800,
+        applyFactor: false,
+        seasonApplied: false,
+        presentationId: 'p-azul',
+        presentationLabel: 'Paquete',
+      },
+    ]),
+  }, 3);
+
+  return [setting, material, order];
+}
+
 async function buildStorageChunks() {
   const { build } = await import('vite');
   const appRoot = resolve(import.meta.dirname, '..');
@@ -476,7 +601,12 @@ async function assertPresentationTextLayout(page) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-') || name.includes('-presentations-'));
+  const presentationStockCapture = process.env.MACA_PRESENTATION_STOCK_TEST === '1'
+    && name.includes('-presentation-stock-');
+  const zoom = presentationStockCapture || (
+    process.env.MACA_CLIENT_ZOOM === '1'
+    && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-') || name.includes('-presentations-'))
+  );
   if (name.includes('-season-sales')) {
     const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
       .filter((element) => {
@@ -649,9 +779,11 @@ async function capture(page, captureDir, name) {
 }
 
 async function seedStorage(page, entryFiles) {
-  const records = process.env.MACA_PRESENTATIONS_TEST === '1'
-    ? syntheticPresentationRecords()
-    : syntheticRecords();
+  const records = process.env.MACA_PRESENTATION_STOCK_TEST === '1'
+    ? syntheticPresentationStockRecords()
+    : process.env.MACA_PRESENTATIONS_TEST === '1'
+      ? syntheticPresentationRecords()
+      : syntheticRecords();
   const storeUrl = `/${String(entryFiles.store).replace(/^\/+/, '')}`;
   const cryptoUrl = `/${String(entryFiles.crypto).replace(/^\/+/, '')}`;
 
@@ -1226,13 +1358,139 @@ async function runPresentationsCase(page, target, captureDir) {
   await capture(page, captureDir, `${target.key}-presentations-recipe`);
 }
 
+async function runPresentationStockCase(page, target, captureDir) {
+  const cleanText = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const grandeName = 'Rosa · Paquete · Grande · Rojo';
+  const chicoName = 'Rosa · Paquete · Chico · Azul';
+  const grandeLabel = `${grandeName} · tallo`;
+  const chicoLabel = `${chicoName} · tallo`;
+  assert.notEqual(grandeLabel, chicoLabel, 'presentation stock labels must be unambiguous');
+
+  const waitBuyReady = async () => {
+    await testId(page, 'buy-page').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => (
+      document.querySelector('[data-testid="buy-page"]')?.getAttribute('aria-busy') === 'false'
+    ));
+    await testId(page, 'buy-period-3').click();
+    await waitForPressed(page, 'buy-period-3', 'true');
+    await testId(page, 'buy-row').first().waitFor({ state: 'attached' });
+  };
+
+  const openPurchases = async () => {
+    await testId(page, 'tab-more').click();
+    await testId(page, 'more-supply').waitFor({ state: 'visible' });
+    await testId(page, 'more-supply').click();
+    await waitBuyReady();
+  };
+
+  const openCount = async (values) => {
+    await testId(page, 'buy-full').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ state: 'visible' });
+    const grande = page.getByRole('textbox', { name: grandeLabel, exact: true });
+    const chico = page.getByRole('textbox', { name: chicoLabel, exact: true });
+    await grande.waitFor({ state: 'visible' });
+    await chico.waitFor({ state: 'visible' });
+    assert.equal(
+      await page.getByRole('textbox', { name: grandeLabel, exact: true }).count(),
+      1,
+      'Grande Rojo presentation must have one accessible count input',
+    );
+    assert.equal(
+      await page.getByRole('textbox', { name: chicoLabel, exact: true }).count(),
+      1,
+      'Chico Azul presentation must have one accessible count input',
+    );
+    assert.equal(await grande.inputValue(), values.grande, 'Grande Rojo balance mismatch');
+    assert.equal(await chico.inputValue(), values.chico, 'Chico Azul balance mismatch');
+    return { dialog, grande, chico };
+  };
+
+  const readPurchaseRows = () => page.locator('[data-testid="buy-row"]').evaluateAll((rows) => rows.map((row) => {
+    const summary = row.querySelector('summary');
+    const name = summary?.querySelector('span')?.textContent ?? '';
+    const need = row.querySelector('[data-testid="buy-need"]');
+    return {
+      name: String(name).replace(/\s+/g, ' ').trim(),
+      summary: String(summary?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      need: need ? String(need.textContent ?? '').replace(/\s+/g, ' ').trim() : null,
+      covered: row.classList.contains('covered'),
+    };
+  }));
+
+  const assertPurchasesByIdentity = async () => {
+    const rows = await readPurchaseRows();
+    const grandeRows = rows.filter((row) => row.name === grandeName);
+    const chicoRows = rows.filter((row) => row.name === chicoName);
+    assert.equal(grandeRows.length, 1, 'Compras must list one Grande Rojo identity');
+    assert.equal(chicoRows.length, 1, 'Compras must list one Chico Azul identity');
+    assert.equal(grandeRows[0].need, null, 'Grande Rojo should have no missing stock after counting 10');
+    assert.equal(grandeRows[0].covered, true, 'Grande Rojo should be in covered purchases');
+    assert.ok(grandeRows[0].summary.includes('Completo'), 'Grande Rojo should read Completo');
+    assert.ok(
+      grandeRows[0].summary.includes('Necesitas 5 tallos · Disponibles 10 tallos'),
+      `Grande Rojo availability mismatch: ${JSON.stringify(grandeRows[0].summary)}`,
+    );
+    assert.equal(chicoRows[0].need, '4 tallos', 'Chico Azul must keep its own missing amount');
+    assert.equal(chicoRows[0].covered, false, 'Chico Azul should remain pending');
+    assert.ok(chicoRows[0].summary.includes(chicoName), 'Chico Azul missing row must show its identity');
+    assert.equal(await testId(page, 'buy-need').count(), 1, 'only Chico Azul should remain missing');
+    assert.equal(
+      cleanText(await testId(page, 'buy-need').innerText()),
+      '4 tallos',
+      'the sole missing amount belongs to Chico Azul',
+    );
+  };
+
+  await openPurchases();
+  let count = await openCount({ grande: '3', chico: '2' });
+  await assertNoHorizontalOverflow(page, 'presentation stock count');
+  await capture(page, captureDir, `${target.key}-presentation-stock-count`);
+  await count.grande.fill('10');
+  assert.equal(await count.chico.inputValue(), '2', 'editing Grande Rojo must not change Chico Azul input');
+  await testId(page, 'buy-submit').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => (
+    document.querySelector('[data-testid="buy-page"]')?.getAttribute('aria-busy') === 'false'
+  ));
+  await testId(page, 'buy-undo').waitFor({ state: 'visible' });
+  await assertPurchasesByIdentity();
+
+  count = await openCount({ grande: '10', chico: '2' });
+  await count.dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await count.dialog.waitFor({ state: 'hidden' });
+
+  const stockDetails = page.locator('details').filter({
+    has: page.locator('summary', { hasText: 'Ver existencias' }),
+  });
+  await stockDetails.locator('summary').click();
+  await stockDetails.locator('.spread').filter({ hasText: grandeName }).waitFor({ state: 'visible' });
+  const stockText = cleanText(await stockDetails.innerText());
+  assert.ok(stockText.includes(grandeName), 'stock detail must show Grande Rojo identity');
+  assert.ok(stockText.includes('10 tallos'), 'stock detail must show updated Grande Rojo balance');
+  assert.ok(stockText.includes(chicoName), 'stock detail must show Chico Azul identity');
+  assert.ok(stockText.includes('2 tallos'), 'stock detail must keep Chico Azul balance');
+  await capture(page, captureDir, `${target.key}-presentation-stock-purchases`);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await testId(page, 'home-start').waitFor({ state: 'visible' });
+  await openPurchases();
+  await assertPurchasesByIdentity();
+  count = await openCount({ grande: '10', chico: '2' });
+  await capture(page, captureDir, `${target.key}-presentation-stock-reloaded`);
+  await count.dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await count.dialog.waitFor({ state: 'hidden' });
+}
+
 function selectTargets(playwright) {
+  const presentationStockTest = process.env.MACA_PRESENTATION_STOCK_TEST === '1';
+  const mobileViewport = process.env.MACA_CLIENT_ZOOM === '1' || presentationStockTest;
   const targets = {
     webkit: {
       key: 'webkit',
       launch: () => playwright.webkit.launch({ headless: true }),
       context: {
-        viewport: process.env.MACA_CLIENT_ZOOM === '1'
+        viewport: mobileViewport
           ? { width: 360, height: 800 }
           : { width: 390, height: 844 },
         isMobile: true,
@@ -1243,7 +1501,9 @@ function selectTargets(playwright) {
       key: 'edge',
       launch: () => playwright.chromium.launch({ headless: true, channel: 'msedge' }),
       context: {
-        viewport: { width: 1366, height: 850 },
+        viewport: presentationStockTest
+          ? { width: 360, height: 800 }
+          : { width: 1366, height: 850 },
         isMobile: false,
         hasTouch: false,
       },
@@ -1414,7 +1674,8 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       if (
         (process.env.MACA_STOCK_TEST === '1' ||
           process.env.MACA_BUY_TEST === '1' ||
-          process.env.MACA_PRESENTATIONS_TEST === '1') &&
+          process.env.MACA_PRESENTATIONS_TEST === '1' ||
+          process.env.MACA_PRESENTATION_STOCK_TEST === '1') &&
         url.pathname === '/api/v1/account'
       ) {
         const headers = {
@@ -1436,9 +1697,11 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
               uid: 'synthetic-author',
               name: 'Taller de ensayo',
               role: 'colaboradora',
-              permissions: process.env.MACA_PRESENTATIONS_TEST === '1'
-                ? ['catalogo']
-                : (process.env.MACA_STOCK_READONLY === '1' ? [] : (process.env.MACA_BUY_TEST === '1' ? ['catalogo', 'pedidos'] : ['catalogo'])),
+              permissions: process.env.MACA_PRESENTATION_STOCK_TEST === '1'
+                ? ['catalogo', 'pedidos']
+                : process.env.MACA_PRESENTATIONS_TEST === '1'
+                  ? ['catalogo']
+                  : (process.env.MACA_STOCK_READONLY === '1' ? [] : (process.env.MACA_BUY_TEST === '1' ? ['catalogo', 'pedidos'] : ['catalogo'])),
               pending: 0,
             }),
           });
@@ -1491,6 +1754,12 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'home-start').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
+    if (process.env.MACA_PRESENTATION_STOCK_TEST === '1') {
+      await runPresentationStockCase(page, target, captureDir);
+      assert.equal(pageErrors.length, 0, 'unexpected page errors');
+      assert.equal(consoleErrors.length, 0, 'unexpected console errors');
+      return;
+    }
     if (process.env.MACA_PRESENTATIONS_TEST === '1') {
       await runPresentationsCase(page, target, captureDir);
       assert.equal(pageErrors.length, 0, 'unexpected page errors');
