@@ -2642,3 +2642,31 @@ Public tracking SHALL stop answering when the order's tracking is turned off, on
 
 - **WHEN** a florist turns off the order's tracking
 - **THEN** the next request with the earlier folio and code gets the not-found response
+
+### Requirement: Edit delivery in the v1.17 order detail
+
+The web workshop SHALL show the delivery action and editor from the approved v1.17 design, with accessible delivery warnings and no changes committed merely by opening or leaving the editor.
+
+#### Scenario: Reopen an unfinished edit
+
+- **WHEN** a permitted editor changes an editable delivery field, returns to the same order, and reopens the editor
+- **THEN** the current session restores the draft, the order still shows its saved delivery, and focus returns to the delivery action on leaving
+
+#### Scenario: Explain a delivery rule override
+
+- **WHEN** a permitted editor selects a constrained delivery and tries to save without the required reason
+- **THEN** the rule is announced, the reason receives focus, and saving waits for an explicit reason
+
+### Requirement: Platform order flow in web v1.17
+
+The web workshop SHALL follow the approved sequence of manual capture and delivery for a platform order, with accessible validation and a stable return to the saved order.
+
+#### Scenario: Complete the platform capture
+
+- **WHEN** a permitted florist chooses «Pedido de plataforma», confirms a priced recipe and advances to delivery
+- **THEN** the delivery step keeps the selected items and amount, requires the buyer and external folio, and «Agregar a la agenda» opens the same confirmed order
+
+#### Scenario: Focus a missing required field
+
+- **WHEN** the florist tries to save without the external folio or required reason
+- **THEN** the step remains open, announces the error and focuses the relevant input

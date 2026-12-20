@@ -122,6 +122,79 @@ describe('retención y anonimización (#97)', () => {
     expect(await retentionChanges()).toBe(before);
   });
 
+  it('anonimiza el booking legacy sin dejar PII libre, conserva lo operativo y el diccionario lo acepta al persistir', async () => {
+    const history: Fields[] = [
+      { from: 'confirmado', to: 'en_produccion', at: ago(35), by: 'staff-test' },
+      { from: 'en_produccion', to: 'listo', at: ago(34), by: 'staff-test' },
+      { from: 'listo', to: 'en_camino', at: ago(33), by: 'staff-test' },
+      { from: 'en_camino', to: 'listo', at: ago(32), by: 'staff-test', reason: 'Corrección por Sofía Ficticia' },
+      { from: 'listo', to: 'en_camino', at: ago(31), by: 'staff-test' },
+      { from: 'en_camino', to: 'entregado', at: ago(31), by: 'staff-test' },
+    ];
+    const overrides: Fields[] = [
+      { rule: 'anticipo', reason: 'Acuerdo privado con Sofía Ficticia', at: ago(36), by: 'staff-test' },
+      { rule: 'entrega', reason: 'Excepción · Acuerdo privado con Sofía Ficticia', at: ago(32), by: 'staff-test' },
+      { rule: 'entrega', reason: 'Cambió la entrega a 2026-11-19 · Turno 1', at: ago(32), by: 'staff-test' },
+    ];
+    const legacy = deliveredOrder(31, {
+      stateHistory: JSON.stringify(history),
+      ruleOverrides: JSON.stringify(overrides),
+      deliveryJob117: 'Aniversario de Sofía Ficticia',
+      deliveryDriver117: 'Ana Ficticia',
+      deliveryReason117: 'Acuerdo privado con Sofía Ficticia',
+    });
+    const booking = JSON.stringify({
+      version: 'v1',
+      option: 'opcion-ficticia',
+      answeredAt: ago(36),
+      job: 'Aniversario de Sofía Ficticia',
+      buyer: 'Sofía Ficticia',
+      channel: 'WhatsApp',
+      zone: 'Centro',
+      shift: 'Turno 1',
+      driver: 'Ana Ficticia',
+      surprise: false,
+      paidAt: ago(36),
+      reason: 'Acuerdo privado con Sofía Ficticia',
+      receivedBy: 'Sofía Ficticia',
+    });
+    const legacyWithBooking = { ...legacy, booking117: booking };
+    expect(validateRecord('order', legacy)).toBeNull();
+    expect(validateRecord('order', legacyWithBooking)).toBeNull();
+    await put('order', 'p-legacy-sin-booking', legacy);
+    await put('order', 'p-legacy-con-booking', legacyWithBooking);
+
+    await runRetention(env, step);
+
+    for (const id of ['p-legacy-sin-booking', 'p-legacy-con-booking']) {
+      const stored = JSON.parse(String((await serverRecord('order', id))?.fields)) as Fields;
+      expect(validateRecord('order', stored)).toBeNull();
+      for (const key of ['deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117']) {
+        expect(stored).not.toHaveProperty(key);
+      }
+      expect(stored).toMatchObject({
+        folio: 'D3-0120',
+        deliveryDate: legacy.deliveryDate,
+        state: 'entregado',
+        itemsCents: 100,
+        shippingCents: 25,
+        totalCents: 125,
+        deliveredAt: expect.any(String),
+        anonymizedAt: expect.any(String),
+      });
+      expect(JSON.parse(String(stored.stateHistory))).toEqual(history.map((entry) => (
+        entry.reason ? { ...entry, reason: 'Excepción' } : entry
+      )));
+      expect(JSON.parse(String(stored.ruleOverrides))).toEqual(overrides.map((entry) => ({ ...entry, reason: 'Excepción' })));
+      expect((JSON.parse(String(stored.deliveryHistory)) as Fields[])[0]).toMatchObject({ receiverName: null, receiverRelation: null });
+      expect(JSON.stringify(stored)).not.toMatch(/Sofía|Ana Ficticia|Acuerdo privado|Receptora Ficticia|Hermana|Turno 1|Centro/);
+    }
+
+    const before = await retentionChanges();
+    await runRetention(env, step);
+    expect(await retentionChanges()).toBe(before);
+  });
+
   it('el teléfono se queda sin el dato: ni en el registro, ni en la edición rechazada, ni en la imagen descargada (#222)', async () => {
     const fields = deliveredOrder(31);
     const [image] = JSON.parse(String(fields.imageKeys)) as [string];

@@ -1,4 +1,6 @@
 import { shiftsForDate, type DeliveryShift } from '../../../shared/src/domain/delivery';
+import { readDeliveryRules } from '../../../shared/src/domain/delivery';
+import { prepareDeliveryEdit117, type DeliveryEditInput117, type DeliveryEditPlan117 } from '../../../shared/src/domain/delivery-edit117';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { orderQuoteSnapshot, type DeliveryMode, type OrderState, type StateChange } from '../../../shared/src/domain/order';
 import { localDate, type QuoteSnapshotLine } from '../../../shared/src/domain/quote';
@@ -30,6 +32,8 @@ export interface OrderRecord {
   deliveryTime: string | null;
   createdAt: string;
   createdBy: string;
+  /** Server/local revision the screen opened; optional for older callers. */
+  revision?: number;
   pending: boolean;
   practice: boolean;
   lines: QuoteSnapshotLine[];
@@ -124,7 +128,8 @@ export function readOrder(record: LocalRecord | null): OrderRecord | null {
     origin: f.origin as OrderRecord['origin'], state: f.state as OrderState, folio, folioReview: f.folioReview === true,
     description: String(f.description), totalCents: Number(f.totalCents), itemsCents: Number(f.itemsCents), shippingCents: Number(f.shippingCents),
     modality: f.modality as DeliveryMode, deliveryDate: String(f.deliveryDate), shiftId: optional('shiftId'), deliveryTime: optional('deliveryTime'),
-    createdAt: String(f.createdAt), createdBy: String(f.createdBy), pending: record.seq === 0, practice: folio.startsWith('L0-'),
+    createdAt: String(f.createdAt), createdBy: String(f.createdBy), revision: record.revision,
+    pending: record.seq === 0, practice: folio.startsWith('L0-'),
     lines: JSON.parse(String(f.lines)), stateHistory: JSON.parse(String(f.stateHistory)), fields: f,
   };
 }
@@ -195,3 +200,53 @@ export async function convertOrder(deps: CatalogDeps, id: string, source: OrderS
 export function defaultDelivery(now: Date): DeliveryInput {
   return { modality: 'recoleccion', deliveryDate: localDate(now), shippingCents: 0 };
 }
+
+export interface DeliveryEditOptions117 {
+  /** Revision the form opened with; the write is rejected if the order moved meanwhile. */
+  expectedRevision?: number;
+  beforeCommit?: () => Promise<void>;
+}
+
+/**
+ * «Editar entrega» of an active order. The patch changes only delivery data, state trace
+ * and exception trace; agreed amounts, shipping fee, recipe, quote and payments stay intact.
+ */
+export async function editDeliveryOrder117(
+  deps: CatalogDeps,
+  order: OrderRecord,
+  input: DeliveryEditInput117,
+  options: DeliveryEditOptions117 = {},
+): Promise<DeliveryEditPlan117 & { opId: string }> {
+  const readSetting = deps.store && typeof deps.store.getRecord === 'function'
+    ? await deps.store.getRecord('setting', SETTING_ID)
+    : null;
+  const setting = readSetting;
+  const ruleFields = setting && !setting.deleted ? setting.fields : SEED_SETTINGS;
+  const rules = readDeliveryRules(ruleFields);
+  const leadHours = typeof ruleFields.leadTimeHours === 'number' && Number.isFinite(ruleFields.leadTimeHours)
+    ? ruleFields.leadTimeHours
+    : Number(SEED_SETTINGS.leadTimeHours);
+  const plan = prepareDeliveryEdit117(order.fields, input, {
+    at: deps.now(), by: deps.author, rules, leadHours,
+  });
+  const problem = validateRecord('order', plan.next);
+  if (problem) throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+  const expectedRevision = options.expectedRevision ?? order.revision;
+  const original = order.fields;
+  const op = await deps.engine.update('order', order.id, plan.patch, (current) => {
+    if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+      throw new Error('El pedido cambió. Revisa la entrega vigente y vuelve a intentar.');
+    }
+    for (const [key, value] of Object.entries(original)) {
+      if (JSON.stringify(current.fields[key] ?? null) !== JSON.stringify(value ?? null)) {
+        throw new Error('El pedido cambió. Revisa la entrega vigente y vuelve a intentar.');
+      }
+    }
+    const mergedProblem = validateRecord('order', { ...current.fields, ...plan.patch });
+    if (mergedProblem) throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+  }, undefined, options.beforeCommit);
+  const opId = op && typeof op.opId === 'string' ? op.opId : '';
+  return { ...plan, opId };
+}
+
+export const editDelivery117 = editDeliveryOrder117;

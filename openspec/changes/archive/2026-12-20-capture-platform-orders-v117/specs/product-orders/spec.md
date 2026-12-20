@@ -23,3 +23,8 @@ The v1.17 workshop SHALL let a person with order permission capture a platform o
 
 - **WHEN** the same request is retried after its order was already committed
 - **THEN** the service acknowledges the original order without producing another recipe, folio or payment
+
+#### Scenario: Optional platform reference and possible duplicate
+
+- **WHEN** the workshop opens platform orders registered under the prior rules for platform references
+- **THEN** they remain readable and their recorded references are preserved, while new captures require a reference and enforce the active workshop rules above

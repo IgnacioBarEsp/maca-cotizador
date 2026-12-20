@@ -16,4 +16,20 @@
 
 **Correcciones de integración.** Al abrir un aviso por folio, la única salida de avance es revisar el pedido existente. El servidor preserva la misma regla ante guardados simultáneos. El folio se anuncia como obligatorio y recibe foco si falta. Las advertencias de turno anuncian cambios. El borde del folio alcanza el mínimo de contraste y el pie conserva 20 px de margen en teléfono.
 
-**Medidas de referencia.** A 360 × 800, Edge y WebKit refluyeron sin desborde con texto al 200 %. Campos de al menos 48 px. «Continuar» llega a 107 px al 200 %, «Agregar» a 65 px. Ocho acciones en recogida para una compradora sin ficha. Cinco más al elegir domicilio y los datos básicos, más fecha, cargo o motivo si corresponde. Evidencia de la aplicación conectada pendiente.
+**Medidas de referencia.** A 360 × 800, Edge y WebKit refluyeron sin desborde con texto al 200 %. Campos de al menos 48 px. «Continuar» llega a 107 px al 200 %, «Agregar» a 65 px. Ocho acciones en recogida para una compradora sin ficha. Cinco más al elegir domicilio y los datos básicos, más fecha, cargo o motivo si corresponde. La aplicación conectada se verificó con un taller ficticio.
+
+## Verificación en la aplicación
+
+El paquete web v4 de laboratorio conservó el formulario ante un rechazo. Contra un folio repetido, el diálogo quedó por encima del formulario y ofreció revisar el pedido existente. Los controles quedaron bloqueados mientras se esperaba el acuse. El motivo de excepción recibió el foco cuando faltaba.
+
+Edge y WebKit a 360 × 800 con texto al 200 % comprobaron que el acuse inicial y el reintento devolvieron el foco visible al resumen del pedido. La cola quedó en cero. [Edge inicial](../ux/propuestas/plataforma-94/edge-foco-ack-inicial-200.png) · [Edge reintento](../ux/propuestas/plataforma-94/edge-foco-ack-reintento-200.png) · [WebKit inicial](../ux/propuestas/plataforma-94/webkit-foco-ack-inicial-200.png) · [WebKit reintento](../ux/propuestas/plataforma-94/webkit-foco-ack-reintento-200.png).
+
+Tras integrar Editar entrega, pasaron el tipado de app y Worker, 104 pruebas focales de app y 68 de Worker. Estas cubren el folio vigente, la reserva tras cancelación y reactivación, el ámbito, los guardas de época y el respaldo. Las 22 pruebas aisladas de Plataforma y Editar entrega pasaron sin el aviso. El conjunto de 25 pruebas de retención y respaldo lo reproduce con y sin el cambio de Plataforma, y conserva todos sus resultados satisfactorios.
+
+El iPhone físico permanece diferido por indicación de Ignacio. La publicación de plataforma depende del corte p6 de [#628](https://github.com/IgnacioBarEsp/maca-cotizador/issues/628).
+
+En el paquete v5, Edge y WebKit conservaron el mismo folio. Editar entrega abrió el formulario con el día y hora guardados y devolvió el foco a «Editar entrega» al volver. [Edge con ACK](../ux/propuestas/plataforma-94/edge-plataforma-foco-post-ack-200.png) · [WebKit con ACK](../ux/propuestas/plataforma-94/webkit-plataforma-foco-post-ack-200.png).
+
+Con un folio distinto y la misma compradora, fecha e importe, «Ver pedido existente» abrió el pedido original sin crear otro. «Crear otro pedido» guardó una sola operación y abrió el segundo folio confirmado tras el acuse. Compras mostró 4 tallos por pedido, 8 en total, una sola vez por folio. [Revisión](../ux/propuestas/plataforma-94/edge-coincidencia-blanda-200.png) · [Confirmación](../ux/propuestas/plataforma-94/edge-confirmar-distinto-200.png) · [Compras](../ux/propuestas/plataforma-94/edge-compras-despues-200.png).
+
+La revisión estática independiente de la integración tuvo cero Blockers y Majors. Registró como Minor que parte del formulario de captura conserva componentes en paralelo con Editar entrega. Se preservan ambos recorridos. El circuito D-063 siguiente conserva el lector con escrituras de plataforma pausadas y permite volver a él tras activar.
