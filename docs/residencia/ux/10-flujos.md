@@ -398,3 +398,8 @@ Cotización propia en borrador → ⋮ → Venta en mostrador → elegir método
 **F-13b · Mi cuenta y Ayuda (#562).** Más o cabecera → Mi cuenta → Editar perfil o Mis permisos. Cerrar sesión confirma pendientes. Borrar mi cuenta confirma contraseña. Más o Preferencias → Ayuda y recorrido → tema o recorrido. Volver regresa al origen. Los cambios del perfil se guardan al confirmar y se descartan al cerrar la hoja.
 
 **F-31 · Avisos del taller (#96).** Campana → Avisos → elegir una fila para abrir el pedido, la cotización, Pagos por revisar, Fechas o Personas. Un toque abre la bandeja y otro abre el dato. Descartar actúa en la fila. «Recuperar avisos descartados» repone avisos vigentes. Volver mantiene el destino desde el que se abrió la campana.
+
+
+### F-10 · Retrato privado y Contactar en ficha (#636)
+
+Clientes → Ficha → Editar ficha muestra iniciales o retrato. Añadir, Cambiar, Quitar y Deshacer actúan en el retrato. Guardar confirma la edición. Contactar abre la hoja de canales y elegir un canal válido abre su destino explícito. Cuatro toques para editar y guardar sin teclear, seis para elegir, previsualizar y guardar una foto, cuatro para contactar. Con el selector cerrado, el foco vuelve a la acción de foto. Salir con cambios abre el control existente de edición pendiente. Quitar guarda una recuperación que vuelve a la ficha y enfoca Deshacer.

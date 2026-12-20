@@ -277,3 +277,8 @@ La web del taller exige cuenta. «Probar avisos y errores», «Alcance de la dem
 ### #96 · Avisos simulados del teléfono
 
 El HTML simula un resumen de las 8:00 y un recordatorio en la pantalla bloqueada. La web del taller conserva la campana, los avisos reales dentro de la aplicación y la recuperación de los avisos descartados.
+
+
+## Retrato privado y Contactar en ficha · #636
+
+El HTML pierde foco al cerrar el selector de foto y abandona una ficha editada sin aviso. Se conserva el recorrido y se recupera el foco en la foto, además de usar el aviso de cambios pendiente ya acordado en F-10. Los destinos de muestra pasan a los canales reales cuando están confirmados.
