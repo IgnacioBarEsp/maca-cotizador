@@ -87,9 +87,14 @@ const FOCUS117: Record<Focus117, string> = {
   book: '[data-testid="book-page"] h1',
   editor: '[data-testid="editor-book"], [data-testid="editor-preview"]',
   heading: 'h1, [role="heading"]',
-  menu: '[data-testid="counter-sale-117-menu-entry"], [aria-label="Más opciones de cotización"], [data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [role="heading"], h1',
-  editorMenu: '[data-testid="editor-menu"], [aria-label="Más opciones de cotización"]',
+  menu: '[data-testid="counter-sale-117-menu-entry"], [data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [role="heading"], h1',
+  editorMenu: '[data-testid="editor-menu"]',
 };
+/** Un `document` falso de pruebas puede existir sin los constructores del DOM. */
+const isHTMLElement117 = (value: unknown): value is HTMLElement =>
+  typeof HTMLElement !== 'undefined' && value instanceof HTMLElement;
+const isNode117 = (value: unknown): value is Node =>
+  typeof Node !== 'undefined' && value instanceof Node;
 /** #597 · Destinos que la entrada sabe abrir; salir del borrador hacia ellos lo guarda primero. */
 const LEAVE_TARGETS117: ReadonlySet<WorkshopTarget117> = new Set<WorkshopTarget117>(['home', 'agenda', 'clients', 'more', 'alerts']);
 const TOAST_INK117 = '#132e52';
@@ -205,7 +210,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (info !== undefined && !canSellCounterQuote117(info)) return;
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const active = document.activeElement;
-      counterSaleOriginRef.current = active instanceof HTMLElement && active !== document.body
+      counterSaleOriginRef.current = isHTMLElement117(active) && active !== document.body
         ? active
         : null;
     }
@@ -232,7 +237,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (quoteMenuRef.current !== null) return;
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const active = document.activeElement;
-      menuOriginRef.current = active instanceof HTMLElement && active !== document.body
+      menuOriginRef.current = isHTMLElement117(active) && active !== document.body
         ? active
         : null;
     }
@@ -1186,7 +1191,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         }
         return;
       }
-      if (placed && active instanceof HTMLElement && panel.contains(active)) {
+      if (placed && isHTMLElement117(active) && panel.contains(active)) {
         if (tries < 10 && hasRaf) {
           tries += 1;
           frame = requestAnimationFrame(place);
@@ -1218,7 +1223,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     const keepFocusInside = (): void => {
       if (counterSaleRef.current !== null) return;
       const active = document.activeElement;
-      if (active instanceof HTMLElement && panel.contains(active)) return;
+      if (isHTMLElement117(active) && panel.contains(active)) return;
       const row = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
       const close = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
       const target = row ?? close ?? panel;
@@ -1232,7 +1237,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     const onFocusOut = (event: FocusEvent): void => {
       if (counterSaleRef.current !== null || menuSavingRef.current) return;
       const next = event.relatedTarget;
-      if (next instanceof Node && panel.contains(next)) return;
+      if (isNode117(next) && panel.contains(next)) return;
       schedule();
     };
     panel.addEventListener('focusout', onFocusOut);
@@ -1272,7 +1277,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         return;
       }
       const active = document.activeElement;
-      const index = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+      const index = isHTMLElement117(active) ? focusables.indexOf(active) : -1;
       if (event.shiftKey) {
         if (index <= 0) {
           event.preventDefault();

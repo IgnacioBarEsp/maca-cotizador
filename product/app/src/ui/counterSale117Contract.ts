@@ -30,8 +30,6 @@ export const COUNTER_SALE_117_MENU = 'quote-menu-117' as const;
 
 export const COUNTER_SALE_117_LABELS = {
   title: 'Venta en mostrador',
-  menuButton: 'Más opciones de cotización',
-  menuLabel: 'Más opciones de cotización',
   menuEntry: 'Venta en mostrador',
   close: 'Volver al menú',
   confirmDeliver: 'Sí, cobrar y entregar',
