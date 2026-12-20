@@ -34,13 +34,15 @@ export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
   order: ['quoteId', 'folio', 'origin'],
-  material: ['seedDigest'],
+  // #609: mergedInto117 sólo lo escribe el Worker de unión; sync normal no lo crea ni lo cambia.
+  material: ['seedDigest', 'mergedInto117'],
   model: ['seedDigest'],
 };
 
 /** Fields only the server or the retention process writes; a device operation that sets them is refused. */
 export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   setting: ['stockAliases117'],
+  material: ['mergedInto117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
   order: ['folioReview', 'anonymizedAt'],
@@ -451,8 +453,12 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     photoKey: opt(text(200)),
     seedDigest: opt(seedDigestCheck),
+    // #555: en la papelera desde este instante. Ausente o null: activo.
     binnedAt117: opt(instant),
     binBatch117: opt(id),
+    // #609: material origen unido; apunta al material destino. Sólo Worker. Mientras existe,
+    // sync/UI no deben recuperarlo en genérico ni editar el origen: se deshace desde el recibo.
+    mergedInto117: opt(id),
   },
   model: {
     ...common,
@@ -653,7 +659,13 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     const modality = fields.modality as DeliveryMode;
     const history = JSON.parse(String(fields.stateHistory)) as StateChange[];
     if (history.some((change, index) => {
-      const transition = orderTransition(change.from, change.to, modality);
+      // #555: a cancelled order returns to the state it left when it was cancelled.
+      const previous = index > 0 ? history[index - 1] : undefined;
+      // With a refund it returns to «Falta anticipo» (reactivationState555 decides which, on the server).
+      const reactivation = change.from === 'cancelado' && previous?.to === 'cancelado'
+        && (previous.from === change.to || change.to === 'pendiente_anticipo')
+        && change.to !== 'cancelado' && change.to !== 'entregado';
+      const transition = reactivation ? 'forward' : orderTransition(change.from, change.to, modality);
       return !transition || (transition === 'correction' && !change.reason?.trim())
         || (index > 0 && history[index - 1]?.to !== change.from);
     }) || (history.length && history.at(-1)?.to !== fields.state)) return 'bad_fields:stateHistory:transicion';

@@ -26,7 +26,7 @@ Crítica independiente y cinco rondas. La hoja separa la plantilla activa que ca
 
 La unión en la aplicación web compilada pasó en Edge PC y WebKit móvil con un taller ficticio. Se confirmó el destino, se reabrió el recibo tras recargar, Deshacer recuperó las fichas y un conflicto posterior conservó el recibo. La operadora sin permiso no vio el menú y no emitió una escritura. [Edge previsualización](../ux/propuestas/unir-presentaciones-609/merge-609-edge-03-previsualizacion.png) · [WebKit conflicto](../ux/propuestas/unir-presentaciones-609/merge-609-webkit-08-conflicto-conservado.png) · [WebKit recibo después de recargar](../ux/propuestas/unir-presentaciones-609/merge-609-webkit-11-recibo-tras-recarga.png) · [Edge consulta de operadora](../ux/propuestas/unir-presentaciones-609/merge-609-edge-13-colaboradora-sin-menu.png).
 
-El Worker pasó 40 pruebas de planificación, unión, reintentos y restauración D1 → KV → D1. La revisión independiente cerró la escritura exclusiva del alias en servidor, el listado de recibos del mismo taller tras restaurar y el reintento exacto durante la pausa. La prueba de retiro desde la Papelera y el candidato de publicación siguen pendientes. El iPhone físico fue diferido por Ignacio.
+El Worker pasó 40 pruebas de planificación, unión, reintentos y restauración D1 → KV → D1. La revisión independiente cerró la escritura exclusiva del alias en servidor, el listado de recibos del mismo taller tras restaurar y el reintento exacto durante la pausa. La última instancia de laboratorio recorrió el retiro y la recuperación desde Papelera. El candidato de publicación se integra en #615. El iPhone físico fue diferido por Ignacio.
 
 ## Retirar una presentación guardada
 
@@ -42,3 +42,16 @@ El Worker pasó 40 pruebas de planificación, unión, reintentos y restauración
 Edge y WebKit a 360 × 800 y texto efectivo al 200 %. Márgenes 20 px, controles desde 48 px, foco en Deshacer o en el aviso de conflicto. Restaurar devuelve el foco a Retirar, con una sola opción activa después de recargar. Revisión de diseño de A-R2 con cero Blockers y Majors. Se incorporó el ajuste de texto para hablar de compra, saldo e historial.
 
 [Edge A](../ux/propuestas/unir-presentaciones-609/edge-retirar-a.png) · [Edge B](../ux/propuestas/unir-presentaciones-609/edge-retirar-b.png) · [WebKit A](../ux/propuestas/unir-presentaciones-609/webkit-retirar-a.png) · [WebKit B](../ux/propuestas/unir-presentaciones-609/webkit-retirar-b.png) · [Conflicto al 200 %](../ux/propuestas/unir-presentaciones-609/webkit-retirar-conflicto-200.png) · [Consulta de operadora](../ux/propuestas/unir-presentaciones-609/webkit-retirar-operadora.png).
+
+
+## Protección del origen de una unión
+
+La ficha origen se archiva con la referencia a la ficha que quedó. Papelera identifica su estado «Unido» y dirige a «Ver recibo de unión». El único Deshacer de esa acción usa el recibo y repone fichas, alias, inventario y recetas sobre la revisión comprobada. El Worker rechaza la recuperación genérica y conserva la revisión del recibo.
+
+El retiro de una sola presentación sigue disponible desde su ficha y se recupera por identidad estable en Papelera. La revalidación de rol, cuenta, dispositivo y taller forma parte de la misma transacción. La revocación o el cambio de rol del caso de prueba conservan la presentación en su estado anterior. Los pedidos y las cotizaciones enviadas mantienen importes y receta.
+
+El recorrido real desde ficha y Papelera pasó con ambos motores. La presentación restaurada recuperó su identificador, compra, precio y estado activo. La otra presentación mantuvo sus datos y ambas persistieron tras recargar. Worker 102/102, compartido 31/31 y App 197/197 en validación dirigida. La vuelta de datos ficticios D1 → KV → D1 conserva alias y recibos. El ensayo de stock cubre apartados históricos y precios congelados.
+
+[Retiro confirmado en Edge](../ux/propuestas/unir-presentaciones-609/merge-609-edge-ar2-01-retiro.png) · [Recuperación confirmada en Edge](../ux/propuestas/unir-presentaciones-609/merge-609-edge-ar2-02-recuperada.png) · [Retiro confirmado en WebKit](../ux/propuestas/unir-presentaciones-609/merge-609-webkit-ar2-01-retiro.png) · [Recuperación confirmada en WebKit](../ux/propuestas/unir-presentaciones-609/merge-609-webkit-ar2-02-recuperada.png).
+
+La prueba de intercalado cambia solo la revisión de la ficha durante la escritura. La confirmación anterior se conserva como conflicto y la lista de presentaciones se mantiene intacta.

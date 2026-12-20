@@ -280,6 +280,7 @@ export async function changePresentationBin117(
     (existing) => {
       ensureLive();
       if (existing.deleted) return fail('El insumo ya no existe.');
+      if (existing.revision !== revision) stale();
       const existingList = parseStoredPresentations117(existing.fields.presentations);
       if (existingList === null) return fail('La lista de presentaciones guardada no es válida.');
       const existingCanonical = JSON.stringify(existingList);

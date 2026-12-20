@@ -17,6 +17,8 @@ export type ClientPort117 = {
   quotes: readonly QuoteRecord[];
   models: readonly { id: string; sizeId: string | null; name: string; price: number }[];
   current: () => boolean;
+  /** Papelera (#555): move a client to the bin and undo it. Absent where the bin is not connected. */
+  bin?: import('../catalog/bin555').BinPort555;
   paired: () => Promise<import('./listDrafts117').DraftRow117[] | null>;
   save: (
     id: string | null,

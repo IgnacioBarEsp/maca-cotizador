@@ -5,12 +5,16 @@ export const PRESENTATION_BIN_TEXT117 =
   'Deja de aparecer al elegir insumos para nuevas recetas. Se conservan la compra, el saldo y el historial.';
 export const PRESENTATION_RETIRE_TEXT117 = PRESENTATION_BIN_TEXT117;
 
-export type PresentationBinNoticeKind117 = 'retired' | 'conflict' | 'error';
+export type PresentationBinNoticeKind117 = 'pending' | 'retired' | 'conflict' | 'error';
 export type PresentationBinNoticeProps117 = {
   kind: PresentationBinNoticeKind117;
   presentationName: string;
   message?: string;
   busy?: boolean;
+  /** Action described by a pending/conflict notice; defaults to retire for pending. */
+  action?: 'retire' | 'restore';
+  /** Canonical presentation state after a conflict; false means it is no longer retired. */
+  presentationRetired?: boolean;
   onUndo?: () => void;
 };
 
@@ -25,18 +29,45 @@ const NOTICE = {
 } as const;
 
 /** Compact notice for retiring one saved presentation. Focuses Deshacer, or the alert on conflict. */
-export function PresentationBinNotice117({ kind, presentationName, message = '', busy = false, onUndo }: PresentationBinNoticeProps117) {
+export function PresentationBinNotice117({
+  kind,
+  presentationName,
+  message = '',
+  busy = false,
+  action,
+  presentationRetired = true,
+  onUndo,
+}: PresentationBinNoticeProps117) {
   const alert = useRef<HTMLDivElement | null>(null);
   const undo = useRef<HTMLButtonElement | null>(null);
   const name = presentationName.trim() || 'Presentación';
+  const resolutionAction = action ?? (kind === 'conflict' ? 'restore' : 'retire');
   const holdPresentations =
     process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   useEffect(() => {
     if (kind === 'retired') {
-      if (!holdPresentations) undo.current?.focus();
-    } else alert.current?.focus();
-  }, [kind, presentationName, message, holdPresentations]);
+      if (!holdPresentations && !busy) undo.current?.focus();
+      return;
+    }
+    alert.current?.focus();
+  }, [kind, presentationName, message, busy, action, presentationRetired, holdPresentations]);
 
+  if (kind === 'pending') {
+    const text = resolutionAction === 'restore'
+      ? `Restauración pendiente: «${name}». Te avisaremos cuando quede guardada.`
+      : `Retiro pendiente: «${name}». Te avisaremos cuando quede guardado.`;
+    return (
+      <div ref={alert} className="msg" role="status" tabIndex={-1} aria-busy="true"
+        data-testid="presentation-bin-pending" style={NOTICE}>
+        <span data-testid="presentation-bin-notice">{text}</span>
+        {!holdPresentations && resolutionAction === 'retire' && (
+          <button ref={undo} type="button" className="link" data-testid="presentation-bin-undo"
+            aria-label={`Deshacer retiro de ${name}`} disabled aria-busy="true"
+            style={ACTION}>Deshacer</button>
+        )}
+      </div>
+    );
+  }
   if (kind === 'retired') {
     return (
       <div ref={alert} className="msg" role="status" data-testid="presentation-bin-notice" style={NOTICE}>
@@ -54,11 +85,20 @@ export function PresentationBinNotice117({ kind, presentationName, message = '',
   }
   if (kind === 'conflict') {
     const detail = message.trim() || 'La lista de presentaciones cambió.';
-    const review = /revis/i.test(detail) ? '' : ' Revisa la ficha en la Papelera antes de volver a intentarlo.';
+    const review = /revis/i.test(detail)
+      ? ''
+      : resolutionAction === 'retire'
+        ? ' Revisa la ficha antes de volver a intentarlo.'
+        : ' Revisa la ficha en la Papelera antes de volver a intentarlo.';
+    const sentence = resolutionAction === 'retire' && !presentationRetired
+      ? `La presentación «${name}» no se retiró.`
+      : presentationRetired
+        ? `La presentación «${name}» sigue retirada.`
+        : `La presentación «${name}» ya no está retirada.`;
     return (
       <div ref={alert} className="msg warn" role="alert" tabIndex={-1}
         data-testid="presentation-bin-conflict" style={{ ...NOTICE, display: 'block' }}>
-        {`La presentación «${name}» sigue retirada. ${detail}${review}`}
+        {`${sentence} ${detail}${review}`}
       </div>
     );
   }

@@ -93,6 +93,11 @@ function splitKey541(key: string): {
   return parsed;
 }
 
+function isPresentationKey541(key: string): boolean {
+  const parsed = parseStockKey541(key);
+  return parsed !== null && parsed.presentationId !== null;
+}
+
 function rowName541(baseName: string, presentationLabel: string | null): string {
   if (presentationLabel === null || presentationLabel.length === 0) {
     return baseName;
@@ -1322,6 +1327,7 @@ function hasTransitionBetween541(
 function compactCounts541(
   counts: [number, string, number][],
   orders: readonly OrderRecord[],
+  holdPresentations = false,
 ): [number, string, number][] {
   if (counts.length <= 1) return counts;
 
@@ -1330,11 +1336,16 @@ function compactCounts541(
     string,
     { entry: [number, string, number]; index: number }[]
   >();
+  const keep = new Set<number>();
 
   for (let index = 0; index < counts.length; index += 1) {
     const entry = counts[index];
     if (!entry) continue;
     const key = entry[1];
+    if (holdPresentations && isPresentationKey541(key)) {
+      keep.add(index);
+      continue;
+    }
     const item = { entry, index };
     const existing = groups.get(key);
     if (existing === undefined) {
@@ -1343,8 +1354,6 @@ function compactCounts541(
       existing.push(item);
     }
   }
-
-  const keep = new Set<number>();
 
   for (const list of groups.values()) {
     list.sort((a, b) => a.entry[0] - b.entry[0] || a.index - b.index);
@@ -1396,11 +1405,12 @@ function normalizeModes541(
 
 function lastTimestamp541(
   entries: readonly (readonly [number, ...unknown[]])[],
+  limit = Number.POSITIVE_INFINITY,
 ): number | null {
   let last: number | null = null;
   for (const entry of entries) {
     const timestamp = entry[0];
-    if (typeof timestamp === 'number') {
+    if (typeof timestamp === 'number' && timestamp <= limit) {
       if (last === null || timestamp > last) last = timestamp;
     }
   }
@@ -1417,20 +1427,32 @@ export const FUTURE_TRIM_MS_541 = 6 * 60 * 60 * 1000;
 
 /**
  * Pulls entries stamped too far ahead of `now` back to `now`, keeping the list
- * non-decreasing as the codec requires. Input must already be sorted by time.
+ * non-decreasing as the codec requires. Explicit future entries kept by
+ * `preserve` stay exact but do not move the in-window `previous` floor.
  */
 function trimFuture541<T extends [number, ...unknown[]]>(
   entries: readonly T[],
   now: number,
+  preserve?: (entry: T) => boolean,
 ): T[] {
   const limit = now + FUTURE_TRIM_MS_541;
   let previous = -1;
-  return entries.map((entry) => {
-    let timestamp = entry[0];
-    if (timestamp > limit) timestamp = Math.max(now, previous);
-    previous = timestamp;
-    return (timestamp === entry[0] ? [...entry] : [timestamp, ...entry.slice(1)]) as T;
+  const trimmed = entries.map((entry, index) => {
+    const original = entry[0];
+    const preserved = preserve?.(entry) ?? false;
+    const keptFuture = original > limit && preserved;
+    let timestamp = original;
+    if (original > limit && !preserved) {
+      timestamp = Math.max(now, previous);
+    }
+    if (!keptFuture) previous = timestamp;
+    const next = (
+      timestamp === original ? [...entry] : [timestamp, ...entry.slice(1)]
+    ) as T;
+    return { entry: next, index };
   });
+  trimmed.sort((a, b) => a.entry[0] - b.entry[0] || a.index - b.index);
+  return trimmed.map((item) => item.entry);
 }
 
 /**
@@ -1438,21 +1460,23 @@ function trimFuture541<T extends [number, ...unknown[]]>(
  * never refused for being "before" the last movement: it is placed right after
  * it instead (M3 of the Web v1.17 review).
  *
- * Cap: callers run `trimFuture541` first, so no stored movement sits past
- * `at + FUTURE_TRIM_MS_541`. The stamp is therefore at most
- * `at + FUTURE_TRIM_MS_541 + 1`. Chaining on a future floor cannot climb past
- * that: the next change trims the movement that sits 1 ms over the limit back
- * to "now" before stamping again. The shelf keeps the server's 6 h margin on
- * purpose, so one phone ahead by up to 6 h still orders the shelf like the
- * server does.
+ * Cap: callers run `trimFuture541` first, so non-preserved movements sit within
+ * `at + FUTURE_TRIM_MS_541`. Explicit future presentation tuples may stay exact
+ * beyond that window, but are excluded from the stamp floor. The stamp is
+ * therefore at most `at + FUTURE_TRIM_MS_541 + 1`. Chaining on a future floor
+ * cannot climb past that: the next change trims the movement that sits 1 ms
+ * over the limit back to "now" before stamping again. The shelf keeps the
+ * server's 6 h margin on purpose, so one phone ahead by up to 6 h still orders
+ * the shelf like the server does.
  */
 function stampAfter541(
   modes: readonly [number, Mode541][],
   counts: readonly [number, string, number][],
   at: number,
 ): number {
-  const lastCount = lastTimestamp541(counts);
-  const lastMode = lastTimestamp541(modes);
+  const limit = at + FUTURE_TRIM_MS_541;
+  const lastCount = lastTimestamp541(counts, limit);
+  const lastMode = lastTimestamp541(modes, limit);
   const floor = Math.max(lastCount ?? -1, lastMode ?? -1);
   return at > floor ? at : floor + 1;
 }
@@ -1461,6 +1485,7 @@ export function changeStock541(
   base: Source541,
   change: Change541,
   at: number,
+  holdPresentations = false,
 ): Stock541 {
   if (!Number.isSafeInteger(at) || at < 0) {
     throw new Error('La hora del cambio no es válida.');
@@ -1481,7 +1506,9 @@ export function changeStock541(
   let stamp = at;
   if (change.kind === 'mode' || change.kind === 'count') {
     modes = trimFuture541(modes, at);
-    counts = trimFuture541(counts, at);
+    counts = trimFuture541(counts, at, (entry) =>
+      holdPresentations ? isPresentationKey541(entry[1]) : false,
+    );
     stamp = stampAfter541(modes, counts, at);
     if (!Number.isSafeInteger(stamp)) {
       throw new Error('La hora del cambio no es válida.');
@@ -1522,6 +1549,12 @@ export function changeStock541(
       }
       seen.add(key);
 
+      if (holdPresentations && isPresentationKey541(key)) {
+        throw new Error(
+          'Las existencias con presentación están en pausa. No se guardaron cambios.',
+        );
+      }
+
       if (!knownKeys.has(key)) {
         throw new Error('El insumo del recuento no existe en el estante.');
       }
@@ -1541,7 +1574,7 @@ export function changeStock541(
 
     counts.push(...incoming);
     counts = normalizeCounts541(counts);
-    counts = compactCounts541(counts, base.orders);
+    counts = compactCounts541(counts, base.orders, holdPresentations);
     counts = normalizeCounts541(counts);
   } else if (change.kind === 'mark') {
     const token = change.token;

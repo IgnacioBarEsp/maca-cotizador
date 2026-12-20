@@ -184,6 +184,7 @@ export interface MaterialMergePreview117 {
     resulting: {
       active: false;
       binnedAt117: string;
+      mergedInto117: string;
     };
   };
   target: MaterialPreview117;
@@ -1708,9 +1709,16 @@ export function planMaterialMerge117(input: PlanMaterialMergeInput117): PlanMate
       );
     }
 
+    // #609/#613: el origen se archiva con active=false y binnedAt117, y queda vinculado al
+    // destino con mergedInto117 en el mismo plan atómico que stock, alias y recetas. Sync/UI:
+    // mientras mergedInto117 exista no se recupera en genérico ni se edita el origen; se deshace
+    // desde el recibo, cuyo rollback restaura el snapshot original sin marcador.
     const sourcePatch: Fields = {};
     if (sourceRecord.fields['active'] !== false) sourcePatch.active = false;
     if (sourceRecord.fields['binnedAt117'] !== binnedAt) sourcePatch.binnedAt117 = binnedAt;
+    if (sourceRecord.fields['mergedInto117'] !== targetRecord.id) {
+      sourcePatch.mergedInto117 = targetRecord.id;
+    }
     appendChange(
       changes,
       'material',
@@ -1763,7 +1771,7 @@ export function planMaterialMerge117(input: PlanMaterialMergeInput117): PlanMate
     const preview: MaterialMergePreview117 = {
       source: {
         ...previewMaterial(sourceDecoded.material, sourceRecord.revision, sourceDecoded.presentations),
-        resulting: { active: false, binnedAt117: binnedAt },
+        resulting: { active: false, binnedAt117: binnedAt, mergedInto117: targetRecord.id },
       },
       target: previewMaterial(mergePlan.target, targetRecord.revision, resultingTargetPresentations),
       originMap: mergePlan.originMap.map(cloneOriginMap117),

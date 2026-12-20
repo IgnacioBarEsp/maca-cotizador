@@ -49,7 +49,10 @@ function materialRecord(presentations: unknown, patch: Fields = {}) {
   };
 }
 
-function fakeDeps(record: ReturnType<typeof materialRecord>, options: { applyUpdates?: boolean } = {}) {
+function fakeDeps(
+  record: ReturnType<typeof materialRecord>,
+  options: { applyUpdates?: boolean; beforeUpdate?: (record: ReturnType<typeof materialRecord>) => void } = {},
+) {
   const updates: Array<{ entity: string; id: string; patch: Fields }> = [];
   let currentRecord = record;
   const store = {
@@ -61,6 +64,7 @@ function fakeDeps(record: ReturnType<typeof materialRecord>, options: { applyUpd
     assertWritable: () => undefined,
     create: async () => ({ opId: 'op-create' }),
     update: async (entity: string, id: string, patch: Fields, checkCurrent?: (existing: typeof record) => void, _photos?: unknown, beforeCommit?: () => Promise<void> | void) => {
+      options.beforeUpdate?.(currentRecord);
       checkCurrent?.(currentRecord);
       await beforeCommit?.();
       updates.push({ entity, id, patch });
@@ -174,6 +178,27 @@ describe('changePresentationBin117', () => {
       expectedFingerprint: JSON.stringify([p1]),
     })).rejects.toThrow();
     expect(updates).toHaveLength(0);
+  });
+
+  it('rechaza revisión avanzada en el lock aunque solo cambie el nombre y no encola', async () => {
+    const { deps, updates, record } = fakeDeps(materialRecord([p1, p2]), {
+      beforeUpdate: (current) => {
+        // Pull concurrente tras la lectura previa: misma lista, revisión R+1 y otro nombre.
+        current.revision += 1;
+        current.fields = { ...current.fields, name: 'Rosa renombrada' };
+      },
+    });
+
+    await expect(changePresentationBin117(deps, () => true, {
+      materialId: 'mat-1',
+      presentationId: 'pres-1',
+      action: 'retire',
+      expectedRevision: 3,
+    })).rejects.toThrow('La lista de presentaciones cambió; vuelve a abrir la ficha antes de reintentar.');
+    expect(updates).toHaveLength(0);
+    expect(record().revision).toBe(4);
+    expect(record().fields.name).toBe('Rosa renombrada');
+    expect(JSON.parse(String(record().fields.presentations))).toEqual([p1, p2]);
   });
 
   it('protege alcance, identidad y permiso de escritura revocado', async () => {

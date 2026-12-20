@@ -375,7 +375,7 @@ describe('material-merge-routes117 sobre D1', () => {
     );
     expect((await env.DB.prepare('SELECT * FROM records ORDER BY entity, id').all()).results)
       .toEqual(rowsAfterApply.results);
-    const heldEnv = { ...env, HOLD_PRESENTATIONS117: 'true' } as Env;
+    const heldEnv = { ...env, HOLD_MATERIAL_PRESENTATIONS117: 'true' } as Env;
     await expect(confirmMaterialMerge117(heldEnv, device, { previewToken: token, opId })).resolves.toEqual({
       status: 'duplicate',
       receipt: summarize(receipt),

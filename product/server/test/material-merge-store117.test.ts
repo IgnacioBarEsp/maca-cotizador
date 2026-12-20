@@ -266,6 +266,7 @@ async function seedMergeWorld(settingPatch: Fields = {}) {
       fields: {
         ...fieldsB,
         active: false,
+        mergedInto117: matA,
         presentations: JSON.stringify([]),
       },
     },
@@ -393,6 +394,11 @@ describe('material-merge-store117 sobre D1', () => {
       expect(log).toBeDefined();
       expect(after.seq).toBe(log?.seq);
     }
+    const appliedSource = JSON.parse((await rowOf('material', world.matB)).fields) as Fields;
+    expect(appliedSource['active']).toBe(false);
+    expect(appliedSource['mergedInto117']).toBe(world.matA);
+    const appliedTarget = JSON.parse((await rowOf('material', world.matA)).fields) as Fields;
+    expect(Object.hasOwn(appliedTarget, 'mergedInto117')).toBe(false);
 
     expect(await listMergeReceipts117(env, world.device)).toEqual([receipt]);
   });
@@ -745,6 +751,10 @@ describe('material-merge-store117 sobre D1', () => {
       });
       expect(JSON.parse(row.fields)).toEqual(JSON.parse(before.fields));
     }
+    const restoredSource = JSON.parse((await rowOf('material', world.matB)).fields) as Fields;
+    expect(restoredSource).toEqual(JSON.parse(world.rowB.fields));
+    expect(Object.hasOwn(restoredSource, 'mergedInto117')).toBe(false);
+    expect(restoredSource['active']).toBe(true);
 
     const headerRow = await rowOf('reserved', `merge117:header:${world.plan.opId}`);
     const header = JSON.parse(headerRow.fields) as { reversal: unknown };
@@ -862,10 +872,12 @@ describe('material-merge-store117 sobre D1', () => {
     expect(await recordRows()).toEqual(before);
     expect(await changeLogCount()).toBe(logsBefore);
     expect(await listMergeReceipts117(env, world.device)).toEqual([]);
+    expect(Object.hasOwn(JSON.parse((await rowOf('material', world.matB)).fields) as Fields, 'mergedInto117')).toBe(false);
     await env.DB.prepare(`DROP TRIGGER ${applyTrigger}`).run();
 
     const receipt = appliedReceipt(await applyMerge117(env, world.device, world.plan));
     const merged = await recordRows();
+    expect((JSON.parse((await rowOf('material', world.matB)).fields) as Fields)['mergedInto117']).toBe(world.matA);
     const logsAfterMerge = await changeLogCount();
     const undoTrigger = `fail_undo_${crypto.randomUUID().replaceAll('-', '')}`;
     await env.DB.prepare(
@@ -887,6 +899,7 @@ describe('material-merge-store117 sobre D1', () => {
     expect(await recordRows()).toEqual(merged);
     expect(await changeLogCount()).toBe(logsAfterMerge);
     expect(await listMergeReceipts117(env, world.device)).toEqual([receipt]);
+    expect((JSON.parse((await rowOf('material', world.matB)).fields) as Fields)['mergedInto117']).toBe(world.matA);
     await env.DB.prepare(`DROP TRIGGER ${undoTrigger}`).run();
 
     const undone = appliedReceipt(await undoMerge117(env, world.device, undoArgs));
@@ -894,6 +907,9 @@ describe('material-merge-store117 sobre D1', () => {
       opId: `undo117:${world.plan.opId}`,
       actor: world.device.code,
     });
+    const rolledBackSource = JSON.parse((await rowOf('material', world.matB)).fields) as Fields;
+    expect(rolledBackSource).toEqual(JSON.parse(world.rowB.fields));
+    expect(Object.hasOwn(rolledBackSource, 'mergedInto117')).toBe(false);
   });
 
   it('aplica y revierte más de diez ramos en un solo plan set-based', async () => {

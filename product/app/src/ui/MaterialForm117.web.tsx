@@ -10,12 +10,18 @@ import {
 } from "../catalog/materialForm117";
 import type { Form117, PresentationForm117 } from "../catalog/materialForm117";
 import { formatMoney, moneyInput } from "../catalog/format";
-import type { MaterialFormProps117, MaterialPresentationBinRequest117 } from "../catalog/materialTypes117";
+import type {
+  MaterialFormProps117,
+  MaterialPresentationBinAction117,
+  MaterialPresentationBinCanonical117,
+  MaterialPresentationBinRead117,
+  MaterialPresentationBinReadResult117,
+  MaterialPresentationBinRequest117,
+} from "../catalog/materialTypes117";
 import { materialInputOf } from "../catalog/repository";
 import type { MaterialRecord } from "../catalog/repository";
-import type { PresentationBinChangeResult117 } from "../catalog/materials117";
 import type { MaterialPresentation } from "../../../shared/src/domain/material-presentations";
-import { binPresentation, isBinnedPresentation, restorePresentation } from "../../../shared/src/domain/presentation-bin117";
+import { isBinnedPresentation, isValidPresentationBin } from "../../../shared/src/domain/presentation-bin117";
 import { PresentationBinNotice117, PRESENTATION_BIN_TEXT117 } from "./PresentationBinNotice117.web";
 import { MergeMaterials117 } from "./MergeMaterials117.web";
 import {
@@ -40,6 +46,8 @@ const MENU_ITEM117 = {
   whiteSpace: "normal",
   overflowWrap: "anywhere",
 } as const;
+
+declare const process: { env: Record<string, string | undefined> };
 
 const KIND_LABELS: Record<string, string> = {
   flor: "Flor",
@@ -79,15 +87,26 @@ type MaterialForm117Props = MaterialFormProps117 & {
   focusPresentationId?: string | null;
   presentationId?: string | null;
   initialPresentationId?: string | null;
+  /** Optional shell snapshot; changing it re-observes a pending presentation operation. */
+  snapshot?: string;
 };
 
+type BinAction117 = MaterialPresentationBinAction117;
+
+type BinSnapshot117 = { fingerprint: string; revision?: number };
 type BinNotice117 = {
-  kind: "retired" | "conflict" | "error";
+  kind: "pending" | "retired" | "conflict" | "error";
   id: string;
   name: string;
+  action: BinAction117;
+  materialId: string;
   message?: string;
-  expectedRevision?: number;
-  expectedFingerprint?: string;
+  presentationRetired?: boolean;
+  opId?: string;
+  /** Fingerprint intended by the queued operation. */
+  target?: string;
+  /** Confirmed canonical snapshot used by Deshacer. */
+  canonical?: BinSnapshot117;
 };
 
 const RETIRE_ACTION_STYLE = {
@@ -106,6 +125,8 @@ const RETIRE_ACTION_STYLE = {
 } as const;
 
 export function MaterialForm117(props: MaterialForm117Props) {
+  const presentationsHold =
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === "true";
   const originalRef = useRef<MaterialRecord | null>(props.original);
   const original = originalRef.current;
   const presentationRefs = useRef(new Map<string, HTMLElement>());
@@ -141,10 +162,16 @@ export function MaterialForm117(props: MaterialForm117Props) {
   const holdPresentations =
     process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === "true";
   const canPresentationBin = !holdPresentations && Boolean(presentationBin?.can && original);
-  const [binNotice, setBinNotice] = useState<BinNotice117 | null>(null);
+  const [binNotice, setBinNoticeState] = useState<BinNotice117 | null>(null);
+  const binNoticeRef = useRef<BinNotice117 | null>(null);
+  const presentationBinRef = useRef(presentationBin);
+  presentationBinRef.current = presentationBin;
+  const holdPresentationsRef = useRef(holdPresentations);
+  holdPresentationsRef.current = holdPresentations;
   const [binBusy, setBinBusy] = useState(false);
   const [, setBinVersion] = useState(0);
   const binBusyRef = useRef(false);
+  const binTokenRef = useRef(0);
   const retireRefs = useRef(new Map<string, HTMLButtonElement>());
   const focusRetireRef = useRef<string | null>(null);
 
@@ -285,48 +312,350 @@ export function MaterialForm117(props: MaterialForm117Props) {
     retireRefs.current.get(id)?.focus();
   });
 
-  const changeBin = async (materialId: string, presentationId: string, action: "retire" | "restore", expectedRevision?: number, expectedFingerprint?: string): Promise<PresentationBinChangeResult117> => {
-    if (holdPresentations || !presentationBin?.can) throw new Error("No autorizado.");
-    const change = presentationBin.port?.change;
-    if (typeof change !== "function") throw new Error("No se pudo actualizar la presentación.");
-    const request: MaterialPresentationBinRequest117 = {
-      materialId, presentationId, action,
-      ...(typeof expectedRevision === "number" ? { expectedRevision } : {}),
-      ...(expectedFingerprint !== undefined ? { expectedFingerprint } : {}),
-    };
-    return change(request);
+  const binAccessCurrent = (scope: string | undefined, materialId: string): boolean =>
+    mountedRef.current && presentationBinRef.current?.can === true
+    && presentationBinRef.current?.scope === scope && originalRef.current?.id === materialId;
+
+  const writeBinNotice = (next: BinNotice117 | null): void => {
+    binNoticeRef.current = next;
+    if (mountedRef.current) setBinNoticeState(next);
   };
 
-  const applyBin = (result: PresentationBinChangeResult117, id: string, retire: boolean): void => {
-    const current = originalRef.current;
-    if (!current) return;
-    let parsedList: MaterialPresentation[] | null = null;
+  const parseBinFingerprint = (fingerprint: string): MaterialPresentation[] | null => {
     try {
-      const parsed: unknown = JSON.parse(result.fingerprint);
-      if (Array.isArray(parsed)) parsedList = parsed as MaterialPresentation[];
+      const parsed: unknown = JSON.parse(fingerprint);
+      return Array.isArray(parsed) ? (parsed as MaterialPresentation[]) : null;
     } catch {
-      parsedList = null;
+      return null;
     }
-    let next: MaterialPresentation[] = current.presentations ?? [];
-    if (parsedList !== null) {
-      next = parsedList;
+  };
+
+  const applyBinSnapshot = (fingerprint: string, revision?: number, bump = false): void => {
+    const current = originalRef.current;
+    const presentations = parseBinFingerprint(fingerprint);
+    if (!current || !presentations) return;
+    const next: MaterialRecord = { ...current, presentations };
+    const oldRev = (current as unknown as { revision?: unknown }).revision;
+    if (typeof revision === "number") (next as unknown as { revision?: number }).revision = revision;
+    else if (bump && typeof oldRev === "number") (next as unknown as { revision?: number }).revision = oldRev + 1;
+    originalRef.current = next;
+    if (mountedRef.current) setBinVersion((value) => value + 1);
+  };
+
+  const validBinCanonical = (canonical: MaterialPresentationBinCanonical117 | undefined, materialId: string) =>
+    canonical && canonical.materialId === materialId && parseBinFingerprint(canonical.fingerprint) !== null
+      ? canonical
+      : undefined;
+
+  const exactBinConfirmation = (notice: BinNotice117, canonical: MaterialPresentationBinCanonical117): boolean => {
+    if (notice.target !== undefined && canonical.fingerprint !== notice.target) return false;
+    const target = parseBinFingerprint(canonical.fingerprint)?.find((entry) => entry && typeof entry === "object" && entry.id === notice.id);
+    return Boolean(target && isValidPresentationBin(target)
+      && (notice.action === "retire" ? isBinnedPresentation(target) : !isBinnedPresentation(target)));
+  };
+
+  const binReasonText = (reason: string, action: BinAction117): string => {
+    const clean = reason.trim();
+    if (clean === "conflict" || clean === "stale") return "Otra persona cambió la ficha.";
+    if (clean === "forbidden") {
+      return action === "restore"
+        ? "Pide a una administradora que recupere la ficha."
+        : "No tienes permiso para retirar presentaciones.";
+    }
+    if (clean === "gone") return "Ya no está disponible.";
+    if (clean === "scope") return "La sesión cambió. Vuelve a abrir la ficha.";
+    if (clean === "discarded") return "No se pudo guardar el cambio.";
+    return clean || "No se pudo guardar el cambio.";
+  };
+
+  const rejectBin = (notice: BinNotice117, reason: string, canonicalInput?: MaterialPresentationBinCanonical117): void => {
+    const canonical = validBinCanonical(canonicalInput, notice.materialId);
+    if (canonical) applyBinSnapshot(canonical.fingerprint, canonical.revision);
+    const target = canonical
+      ? parseBinFingerprint(canonical.fingerprint)?.find((entry) => entry && typeof entry === "object" && entry.id === notice.id)
+      : originalRef.current?.presentations?.find((entry) => entry.id === notice.id);
+    writeBinNotice({
+      kind: "conflict",
+      id: notice.id,
+      name: notice.name,
+      action: notice.action,
+      materialId: notice.materialId,
+      message: binReasonText(reason, notice.action),
+      presentationRetired: Boolean(target && isBinnedPresentation(target)),
+    });
+  };
+
+  const applyBinReadResult = (notice: BinNotice117, result: MaterialPresentationBinReadResult117): void => {
+    if (result.status === "pending") {
+      const action = result.action ?? notice.action;
+      if (!notice.opId || action !== notice.action || result.opId !== notice.opId
+          || (result.fingerprint !== undefined && result.fingerprint !== notice.target)) {
+        writeBinNotice({
+          ...notice,
+          action,
+          opId: result.opId,
+          ...(result.fingerprint !== undefined ? { target: result.fingerprint } : {}),
+        });
+      }
+      return;
+    }
+    const canonical = validBinCanonical(result.canonical, notice.materialId);
+    if (result.status === "none" && !canonical) return;
+    if (result.status === "rejected") {
+      rejectBin(notice, result.reason, canonical);
+    } else if (!canonical || !exactBinConfirmation(notice, canonical)) {
+      rejectBin(notice, result.status === "none" ? "conflict" : "La presentación guardada no coincide con la solicitada.", canonical);
     } else {
-      const list = current.presentations ?? [];
-      try {
-        next = retire
-          ? binPresentation(list, id, new Date().toISOString())
-          : restorePresentation(list, id);
-      } catch {
-        next = list;
+      applyBinSnapshot(canonical.fingerprint, canonical.revision);
+      if (notice.action === "restore") {
+        focusRetireRef.current = notice.id;
+        writeBinNotice(null);
+      } else {
+        writeBinNotice({
+          kind: "retired",
+          id: notice.id,
+          name: notice.name,
+          action: "retire",
+          materialId: notice.materialId,
+          canonical: { fingerprint: canonical.fingerprint, revision: canonical.revision },
+        });
       }
     }
-    const oldRev = (current as unknown as { revision?: unknown }).revision;
-    const nextRecord: MaterialRecord = { ...current, presentations: next };
-    if (typeof oldRev === "number" && result.opId !== null) {
-      (nextRecord as unknown as { revision?: number }).revision = oldRev + 1;
+  };
+
+  const readBin = async (query: MaterialPresentationBinRead117): Promise<MaterialPresentationBinReadResult117> => {
+    const read = presentationBinRef.current?.port?.read;
+    return typeof read === "function" ? read(query) : { status: "none" };
+  };
+
+  const readCanonicalNow = async (
+    materialId: string,
+    presentationId: string,
+    action: BinAction117,
+  ): Promise<MaterialPresentationBinCanonical117 | undefined> => {
+    const access = presentationBinRef.current;
+    if (typeof access?.port?.read !== "function" || access.local === true || holdPresentationsRef.current) return undefined;
+    try {
+      const result = await readBin({ materialId, presentationId, action });
+      return result.status === "pending" ? undefined : validBinCanonical(result.canonical, materialId);
+    } catch {
+      return undefined;
     }
-    originalRef.current = nextRecord;
-    if (mountedRef.current) setBinVersion((value) => value + 1);
+  };
+
+  const isBinScopeError = (cause: unknown): boolean =>
+    cause instanceof Error && (cause.name === "LocalWriteScopeError" || cause.message === "La sesión cambió.");
+
+  const followBin = async (notice: BinNotice117): Promise<void> => {
+    if (!notice.opId) return;
+    const token = ++binTokenRef.current;
+    const scope = presentationBinRef.current?.scope;
+    const materialId = notice.materialId;
+    let result: MaterialPresentationBinReadResult117;
+    try {
+      result = await readBin({
+        materialId,
+        presentationId: notice.id,
+        action: notice.action,
+        opId: notice.opId,
+        ...(notice.target !== undefined ? { fingerprint: notice.target } : {}),
+      });
+    } catch (cause) {
+      if (!binAccessCurrent(scope, materialId) || binTokenRef.current !== token) return;
+      const latest = binNoticeRef.current;
+      if (latest && latest.kind === "pending" && latest.opId === notice.opId && isBinScopeError(cause)) {
+        rejectBin(latest, "scope");
+      }
+      return;
+    }
+    if (!binAccessCurrent(scope, materialId) || binTokenRef.current !== token) return;
+    const latest = binNoticeRef.current;
+    if (!latest || latest.kind !== "pending" || latest.opId !== notice.opId || latest.id !== notice.id) return;
+    applyBinReadResult(latest, result);
+  };
+
+  const hasBinReader = typeof presentationBin?.port?.read === "function";
+  const binSnapshot = presentationBin?.snapshot ?? presentationBin?.port?.snapshot ?? props.snapshot ?? JSON.stringify([
+    props.original?.id ?? null,
+    (props.original as unknown as { revision?: unknown } | null)?.revision ?? null,
+    (props.original as unknown as { presentations?: unknown } | null)?.presentations ?? null,
+  ]);
+
+  useEffect(() => {
+    const access = presentationBin;
+    const current = originalRef.current;
+    if (!canPresentationBin || holdPresentations || access?.local === true || typeof access?.port?.read !== "function" || !current) return;
+    const scope = access.scope;
+    const materialId = current.id;
+    const read = access.port.read;
+    const saved = (current.presentations ?? []).filter((entry) => entry && typeof entry === "object" && typeof entry.id === "string");
+    let cancelled = false;
+    const stillHere = (): boolean => !cancelled && mountedRef.current
+      && presentationBinRef.current?.can === true && presentationBinRef.current?.scope === scope
+      && presentationBinRef.current?.local !== true && originalRef.current?.id === materialId;
+    const run = async (): Promise<void> => {
+      const token = ++binTokenRef.current;
+      const pending = binNoticeRef.current;
+      if (!pending && saved.length === 0) return;
+      if (pending?.kind === "pending" && pending.opId) {
+        void followBin(pending);
+        return;
+      }
+      if (binNoticeRef.current || saved.length === 0) return;
+      let result: MaterialPresentationBinReadResult117;
+      try {
+        result = await read({ materialId });
+      } catch {
+        return;
+      }
+      if (!stillHere() || binTokenRef.current !== token || binNoticeRef.current || result.status !== "pending") return;
+      const now = originalRef.current;
+      if (!now) return;
+      const list = (now.presentations ?? []).filter((entry) => entry && typeof entry === "object" && typeof entry.id === "string");
+      let presentation = result.presentationId ? list.find((entry) => entry.id === result.presentationId) : undefined;
+      if (!presentation && result.fingerprint) {
+        const intended = parseBinFingerprint(result.fingerprint);
+        const changed = intended
+          ? list.filter((entry) => {
+              const target = intended.find((candidate) => candidate && typeof candidate === "object" && candidate.id === entry.id);
+              return Boolean(target && isBinnedPresentation(target) !== isBinnedPresentation(entry));
+            })
+          : [];
+        if (changed.length === 1) presentation = changed[0];
+      }
+      if (!presentation) return;
+      writeBinNotice({
+        kind: "pending",
+        id: presentation.id,
+        name: (presentation.label ?? "").trim() || presentation.label || "Presentación",
+        action: result.action ?? (isBinnedPresentation(presentation) ? "restore" : "retire"),
+        materialId,
+        opId: result.opId,
+        ...(result.fingerprint !== undefined ? { target: result.fingerprint } : {}),
+      });
+    };
+    void run();
+    const wake = (): void => { if (stillHere()) void run(); };
+    const win = typeof window !== "undefined" ? window : null;
+    const doc = typeof document !== "undefined" ? document : null;
+    const onVisibility = (): void => {
+      const state = doc?.visibilityState;
+      if (state === undefined || state === "visible") wake();
+    };
+    win?.addEventListener?.("focus", wake);
+    win?.addEventListener?.("pageshow", wake);
+    doc?.addEventListener?.("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      binTokenRef.current += 1;
+      win?.removeEventListener?.("focus", wake);
+      win?.removeEventListener?.("pageshow", wake);
+      doc?.removeEventListener?.("visibilitychange", onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [binSnapshot, canPresentationBin, holdPresentations, presentationBin?.local, presentationBin?.scope, original?.id, hasBinReader]);
+
+  const runBinOperation = async (
+    id: string,
+    name: string,
+    action: BinAction117,
+    expected?: BinSnapshot117,
+  ): Promise<void> => {
+    const current = originalRef.current;
+    if (!current) return;
+    const isRetire = action === "retire";
+    const materialId = current.id;
+    const revision = (current as unknown as { revision?: number }).revision;
+    const fingerprint = JSON.stringify(current.presentations ?? []);
+    const scope = presentationBinRef.current?.scope;
+    const failMessage = isRetire ? "No se pudo retirar la presentación." : "La lista de presentaciones cambió.";
+    binBusyRef.current = true; setBinBusy(true); setError("");
+    try {
+      const access = presentationBinRef.current;
+      if (holdPresentationsRef.current || !access?.can) throw new Error("No autorizado.");
+      if (typeof access.port?.change !== "function") throw new Error("No se pudo actualizar la presentación.");
+      const expectedRevision = isRetire ? revision : expected?.revision;
+      const expectedFingerprint = isRetire ? fingerprint : expected?.fingerprint;
+      const request: MaterialPresentationBinRequest117 = {
+        materialId,
+        presentationId: id,
+        action,
+        ...(typeof expectedRevision === "number" ? { expectedRevision } : {}),
+        ...(expectedFingerprint !== undefined ? { expectedFingerprint } : {}),
+      };
+      const result = await access.port.change(request);
+      if (!binAccessCurrent(scope, materialId)) return;
+      if (result.state !== (isRetire ? "binned" : "restored")) {
+        throw new Error(isRetire ? "No se pudo confirmar el retiro." : "La lista de presentaciones cambió; la presentación sigue retirada.");
+      }
+      const currentAccess = presentationBinRef.current;
+      if (currentAccess?.local === true || typeof currentAccess?.port?.read !== "function") {
+        if (isRetire) {
+          applyBinSnapshot(result.fingerprint, undefined, result.opId !== null);
+          writeBinNotice({
+            kind: "retired", id, name, action, materialId,
+            canonical: { fingerprint: result.fingerprint, ...(typeof revision === "number" ? { revision } : {}) },
+          });
+        } else {
+          focusRetireRef.current = id;
+          applyBinSnapshot(result.fingerprint, undefined, result.opId !== null);
+          writeBinNotice(null);
+        }
+        return;
+      }
+      const pending: BinNotice117 = {
+        kind: "pending", id, name, action, materialId, target: result.fingerprint,
+        ...(result.opId !== null ? { opId: result.opId } : {}),
+      };
+      if (result.opId !== null) {
+        writeBinNotice(pending);
+        void followBin(pending);
+        return;
+      }
+      let reconciled: MaterialPresentationBinReadResult117;
+      try {
+        reconciled = await readBin({ materialId, presentationId: id, action, fingerprint: result.fingerprint });
+      } catch (cause) {
+        if (!binAccessCurrent(scope, materialId)) return;
+        rejectBin(pending, cause instanceof Error && cause.message.trim() ? cause.message
+          : isRetire ? "No se pudo confirmar el retiro." : failMessage);
+        return;
+      }
+      if (!binAccessCurrent(scope, materialId)) return;
+      if (reconciled.status === "pending") {
+        const followed: BinNotice117 = {
+          ...pending,
+          opId: reconciled.opId,
+          action: reconciled.action ?? action,
+          target: reconciled.fingerprint ?? result.fingerprint,
+        };
+        writeBinNotice(followed);
+        void followBin(followed);
+        return;
+      }
+      applyBinReadResult(pending, reconciled);
+    } catch (cause) {
+      if (!binAccessCurrent(scope, materialId)) return;
+      const message = cause instanceof Error && cause.message.trim() ? cause.message : failMessage;
+      const canonical = await readCanonicalNow(materialId, id, action);
+      if (!binAccessCurrent(scope, materialId)) return;
+      if (isRetire) {
+        if (canonical) applyBinSnapshot(canonical.fingerprint, canonical.revision);
+        writeBinNotice({ kind: "error", id, name, action, materialId, message });
+      } else if (canonical) {
+        const target = parseBinFingerprint(canonical.fingerprint)?.find((entry) => entry && typeof entry === "object" && entry.id === id);
+        applyBinSnapshot(canonical.fingerprint, canonical.revision);
+        writeBinNotice({
+          kind: "conflict", id, name, action, materialId, message,
+          presentationRetired: Boolean(target && isBinnedPresentation(target)),
+        });
+      } else {
+        writeBinNotice({ kind: "conflict", id, name, action, materialId, message, presentationRetired: true });
+      }
+    } finally {
+      binBusyRef.current = false;
+      if (mountedRef.current) setBinBusy(false);
+    }
   };
 
   const retirePresentation = async (index: number): Promise<void> => {
@@ -334,50 +663,15 @@ export function MaterialForm117(props: MaterialForm117Props) {
     const current = originalRef.current;
     const saved = current?.presentations?.find((p) => p.id === row?.id);
     if (!row || row.source !== "saved" || !current || !canPresentationBin || holdPresentations || !saved ||
-        isBinnedPresentation(saved) || binBusyRef.current || busyRef.current) return;
-    const name = row.label.trim() || saved.label;
-    const revision = (current as unknown as { revision?: number }).revision;
-    binBusyRef.current = true; setBinBusy(true); setError("");
-    try {
-      const result = await changeBin(current.id, saved.id, "retire", revision, JSON.stringify(current.presentations ?? []));
-      if (result.state !== "binned") {
-        throw new Error("No se pudo confirmar el retiro.");
-      }
-      applyBin(result, saved.id, true);
-      if (mountedRef.current) {
-        const expectedRevision = (originalRef.current as unknown as { revision?: number } | null)?.revision;
-        setBinNotice({ kind: "retired", id: saved.id, name, expectedFingerprint: result.fingerprint,
-          ...(typeof expectedRevision === "number" ? { expectedRevision } : {}) });
-      }
-    } catch (cause) {
-      if (mountedRef.current) setBinNotice({ kind: "error", id: saved.id, name,
-        message: cause instanceof Error && cause.message.trim() ? cause.message : "No se pudo retirar la presentación." });
-    } finally {
-      binBusyRef.current = false;
-      if (mountedRef.current) setBinBusy(false);
-    }
+        isBinnedPresentation(saved) || binBusyRef.current || busyRef.current ||
+        binNoticeRef.current?.kind === "pending") return;
+    await runBinOperation(saved.id, row.label.trim() || saved.label, "retire");
   };
 
   const undoRetirePresentation = async (): Promise<void> => {
-    const notice = binNotice;
-    const current = originalRef.current;
-    if (!notice || notice.kind !== "retired" || !current || !canPresentationBin || holdPresentations || binBusyRef.current) return;
-    binBusyRef.current = true; setBinBusy(true); setError("");
-    try {
-      const result = await changeBin(current.id, notice.id, "restore", notice.expectedRevision, notice.expectedFingerprint);
-      if (result.state !== "restored") throw new Error("La lista de presentaciones cambió; la presentación sigue retirada.");
-      focusRetireRef.current = notice.id;
-      applyBin(result, notice.id, false);
-      if (mountedRef.current) setBinNotice(null);
-    } catch (cause) {
-      if (mountedRef.current) setBinNotice({ kind: "conflict", id: notice.id, name: notice.name,
-        message: cause instanceof Error && cause.message.trim() ? cause.message : "La lista de presentaciones cambió.",
-        ...(notice.expectedRevision !== undefined ? { expectedRevision: notice.expectedRevision } : {}),
-        ...(notice.expectedFingerprint !== undefined ? { expectedFingerprint: notice.expectedFingerprint } : {}) });
-    } finally {
-      binBusyRef.current = false;
-      if (mountedRef.current) setBinBusy(false);
-    }
+    const notice = binNoticeRef.current;
+    if (!notice || notice.kind !== "retired" || !canPresentationBin || holdPresentations || binBusyRef.current || !originalRef.current) return;
+    await runBinOperation(notice.id, notice.name, "restore", notice.canonical);
   };
 
   const patch = (changes: Partial<Form117>): void => {
@@ -392,6 +686,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
     index: number,
     changes: Partial<PresentationForm117>,
   ): void => {
+    if (presentationsHold) return;
     setV((prev) => ({
       ...prev,
       presentations: prev.presentations.map((entry, i) =>
@@ -408,6 +703,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
       Pick<PresentationForm117, "label" | "unit" | "packN" | "packCost">
     > = {},
   ): void => {
+    if (presentationsHold) return;
     const { unit, ...rest } = values;
     setV((prev) => ({
       ...prev,
@@ -423,6 +719,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
   };
 
   const removePresentation = (index: number): void => {
+    if (presentationsHold) return;
     const row = v.presentations[index];
     if (!row || row.source !== "new") return;
     setV((prev) => {
@@ -443,6 +740,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
   };
 
   const undoRemovePresentation = (): void => {
+    if (presentationsHold) return;
     if (!removedPresentation || busyRef.current) return;
     const { row, index } = removedPresentation;
     setV((prev) => {
@@ -460,6 +758,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
   };
 
   const changePresentationUnit = (index: number, nextUnit: string): void => {
+    if (presentationsHold) return;
     const row = v.presentations[index];
     if (!row || row.unit === nextUnit) return;
     if (row.source !== "new") {
@@ -472,6 +771,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
   };
 
   const addAlternativePresentation = (index: number, unit: string): void => {
+    if (presentationsHold) return;
     const row = v.presentations[index];
     if (!row) return;
     const taken = new Set(
@@ -810,6 +1110,16 @@ export function MaterialForm117(props: MaterialForm117Props) {
             el costo del paquete para marcarlo como pendiente; no se podrá usar
             hasta capturarlo.
           </small>
+          {presentationsHold && (
+            <div
+              className="msg"
+              role="status"
+              data-testid="presentation-hold-notice"
+            >
+              La edición de presentaciones está en pausa. Los demás datos del
+              insumo se pueden editar.
+            </div>
+          )}
           {v.presentations.map((presentation, index) => {
             const pending = presentation.packCost.trim() === "";
             const unitCents = presentationUnitCost117(
@@ -822,6 +1132,9 @@ export function MaterialForm117(props: MaterialForm117Props) {
             const retired = Boolean(savedRow && isBinnedPresentation(savedRow));
             const canRetire =
               presentation.source === "saved" && canPresentationBin && Boolean(savedRow);
+            const pendingRow = binNotice?.kind === "pending" && binNotice.id === presentation.id;
+            const pendingRetire = pendingRow && (binNotice?.action ?? "retire") === "retire";
+            const pendingRestore = pendingRow && binNotice?.action === "restore";
             const presentationUnits: string[] = [...PRESENTATION_UNITS];
             if (
               presentation.unit !== "" &&
@@ -855,13 +1168,13 @@ export function MaterialForm117(props: MaterialForm117Props) {
                       type="button"
                       className="link"
                       data-testid={`presentation-remove-${index}`}
-                      disabled={busy}
+                      disabled={busy || presentationsHold}
                       onClick={() => removePresentation(index)}
                     >
                       Quitar
                     </button>
                   )}
-                  {canRetire && !retired && (
+                  {canRetire && !retired && !pendingRow && (
                     <button
                       ref={(node) => {
                         if (node) retireRefs.current.set(presentation.id, node);
@@ -871,7 +1184,8 @@ export function MaterialForm117(props: MaterialForm117Props) {
                       className="link"
                       data-testid={`presentation-retire-${index}`}
                       aria-label={`Retirar ${presentation.label.trim() || "presentación"}`}
-                      disabled={busy || binBusy}
+                      disabled={busy || binBusy || binNotice?.kind === "pending"}
+                      aria-busy={binNotice?.kind === "pending"}
                       onClick={() => {
                         void retirePresentation(index);
                       }}
@@ -880,11 +1194,19 @@ export function MaterialForm117(props: MaterialForm117Props) {
                       Retirar
                     </button>
                   )}
-                  {retired && (
+                  {pendingRow ? (
+                    <small
+                      data-testid={`presentation-bin-pending-${index}`}
+                      aria-busy="true"
+                      title={pendingRetire ? PRESENTATION_BIN_TEXT117 : undefined}
+                    >
+                      {pendingRestore ? "Restaurando…" : "Retirando…"}
+                    </small>
+                  ) : retired ? (
                     <small data-testid={`presentation-retired-${index}`} title={PRESENTATION_BIN_TEXT117}>
                       Retirada
                     </small>
-                  )}
+                  ) : null}
                 </div>
 
                 <label htmlFor={`presentation-label-${index}`}>Nombre</label>
@@ -893,6 +1215,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
                   data-testid={`presentation-label-${index}`}
                   type="text"
                   value={presentation.label}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     patchPresentation(index, { label: event.target.value })
                   }
@@ -903,6 +1226,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
                   id={`presentation-unit-${index}`}
                   data-testid={`presentation-unit-${index}`}
                   value={presentation.unit}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     changePresentationUnit(index, event.target.value)
                   }
@@ -923,6 +1247,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
                   type="text"
                   inputMode="numeric"
                   value={presentation.packN}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     patchPresentation(index, { packN: event.target.value })
                   }
@@ -938,6 +1263,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
                   inputMode="decimal"
                   placeholder="Pendiente"
                   value={presentation.packCost}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     patchPresentation(index, { packCost: event.target.value })
                   }
@@ -964,7 +1290,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
                       type="button"
                       className="btn"
                       data-testid={`presentation-copy-${index}`}
-                      disabled={busy}
+                      disabled={busy || presentationsHold}
                       onClick={() =>
                         addAlternativePresentation(index, unitOffer.unit)
                       }
@@ -982,6 +1308,8 @@ export function MaterialForm117(props: MaterialForm117Props) {
               presentationName={binNotice.name}
               message={binNotice.message}
               busy={busy || binBusy}
+              action={binNotice.action}
+              presentationRetired={binNotice.presentationRetired}
               onUndo={() => {
                 void undoRetirePresentation();
               }}
@@ -998,7 +1326,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
                 type="button"
                 className="link"
                 data-testid="presentation-undo"
-                disabled={busy}
+                disabled={busy || presentationsHold}
                 onClick={undoRemovePresentation}
               >
                 Deshacer
@@ -1009,7 +1337,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
             type="button"
             className="btn light"
             data-testid="presentation-add"
-            disabled={busy}
+            disabled={busy || presentationsHold}
             onClick={() => addPresentation()}
           >
             Añadir presentación
@@ -1056,6 +1384,17 @@ export function MaterialForm117(props: MaterialForm117Props) {
             Confirmar costos de este insumo
           </button>
         </div>
+        {original && props.toBin ? (
+          <button
+            type="button"
+            className="link red"
+            data-testid="stock-bin"
+            disabled={busy}
+            onClick={props.toBin}
+          >
+            Mover a la papelera
+          </button>
+        ) : null}
       </form>
     </dialog>
     {mergeView !== null && merge && original && (

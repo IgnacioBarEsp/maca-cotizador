@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SERVER_ONLY_FIELDS,
+  changedImmutableField,
+  serverOnlyField,
+  validateRecord,
+} from '../../shared/src/domain/dictionary';
+import {
   encodeStock541,
   readStock541,
   type Stock541,
@@ -258,6 +264,7 @@ describe('planMaterialMerge117 (#609)', () => {
     expect(target.fields['customTarget']).toBe('destino-ajeno');
     expect(target.fields['seasonPriceCents']).toBe(900);
     expect(target.fields['seasonUntil117']).toBe('2026-12-31');
+    expect(Object.hasOwn(target.fields, 'mergedInto117')).toBe(false);
     expect(Object.keys(target.patch).sort()).toEqual(['colors', 'presentations']);
     const targetPresentations = parsed<Array<Record<string, unknown>>>(target.fields['presentations']);
     expect(targetPresentations.map((presentation) => presentation['id'])).toEqual([
@@ -273,11 +280,16 @@ describe('planMaterialMerge117 (#609)', () => {
     expect(source.baseRevision).toBe(3);
     expect(source.fields['active']).toBe(false);
     expect(source.fields['binnedAt117']).toBe(BINNED_AT);
+    expect(source.fields['mergedInto117']).toBe('mat-target');
     expect(source.fields['notes']).toBe('nota origen');
     expect(source.fields['customOrigin']).toBe('origen-ajeno');
     expect(source.fields['presentations']).toBe(input.source.fields['presentations']);
     expect(source.fields['colors']).toBe(input.source.fields['colors']);
-    expect(source.patch).toEqual({ active: false, binnedAt117: BINNED_AT });
+    expect(source.patch).toEqual({
+      active: false,
+      binnedAt117: BINNED_AT,
+      mergedInto117: 'mat-target',
+    });
     expect(Object.hasOwn(source.fields, 'deleted')).toBe(false);
     expect(Object.hasOwn(source, 'deleted')).toBe(false);
 
@@ -358,7 +370,7 @@ describe('planMaterialMerge117 (#609)', () => {
       revision: 3,
       name: 'Rosa roja',
       active: true,
-      resulting: { active: false, binnedAt117: BINNED_AT },
+      resulting: { active: false, binnedAt117: BINNED_AT, mergedInto117: 'mat-target' },
     });
     expect(plan.preview.source.presentations[0]).toMatchObject({
       id: 'src-manojo',
@@ -523,6 +535,29 @@ describe('planMaterialMerge117 (#609)', () => {
     expect(parsed<Array<Record<string, unknown>>>(targetChange.fields['presentations']).find(
       (entry) => entry['id'] === 'base-mat-source',
     )).toMatchObject({ seasonPriceCents: 1400 });
+  });
+
+  it('define mergedInto117 como marcador opcional sólo Worker e inmutable para sync normal', () => {
+    expect(SERVER_ONLY_FIELDS.material).toContain('mergedInto117');
+    expect(serverOnlyField('material', { mergedInto117: 'mat-target' })).toBe('mergedInto117');
+    expect(changedImmutableField('material', {}, { mergedInto117: 'mat-target' })).toBe('mergedInto117');
+    expect(changedImmutableField('material', { mergedInto117: 'mat-target' }, { mergedInto117: 'otro' }))
+      .toBe('mergedInto117');
+    const base = {
+      createdBy: 'uid-1',
+      createdAt: '2026-12-20T12:00:00Z',
+      name: 'Rosa roja',
+      kind: 'flor',
+      recipeUnit: 'tallo',
+      packagePriceCents: 1000,
+      unitsPerPackage: 10,
+      applyFactor: true,
+      active: false,
+    };
+    expect(validateRecord('material', base)).toBeNull();
+    expect(validateRecord('material', { ...base, mergedInto117: 'mat-target' })).toBeNull();
+    expect(validateRecord('material', { ...base, mergedInto117: 'no válido' }))
+      .toBe('bad_fields:mergedInto117:id');
   });
 
   it('no escribe almacenamiento ni modifica las entradas, incluso en fallo', () => {

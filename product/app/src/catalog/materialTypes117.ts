@@ -10,27 +10,56 @@ export interface MaterialMergeAccess117 {
   port: MergeMaterialsPort117;
 }
 
-/** One retirement/restore request for a saved presentation of a material. */
-export interface MaterialPresentationBinRequest117 {
+export type MaterialPresentationBinAction117 = 'retire' | 'restore';
+
+export type MaterialPresentationBinRequest117 = {
   materialId: string;
   presentationId: string;
-  action: 'retire' | 'restore';
+  action: MaterialPresentationBinAction117;
   expectedRevision?: number;
   expectedFingerprint?: string;
-}
+};
 
-export interface MaterialPresentationBinPort117 {
-  change: (
-    request: MaterialPresentationBinRequest117,
-  ) => Promise<PresentationBinChangeResult117>;
-}
+export type MaterialPresentationBinCanonical117 = {
+  materialId: string;
+  revision: number;
+  /** Exacto JSON.stringify(material.presentations) de la ficha guardada. */
+  fingerprint: string;
+};
 
-/** Retirement of saved presentations: only present for the current workshop admin session. */
-export interface MaterialPresentationBinAccess117 {
+/** Consulta al puerto existente: con opId sigue una operación; sin opId, un read por material recupera su pendiente. */
+export type MaterialPresentationBinRead117 = {
+  materialId: string;
+  presentationId?: string;
+  action?: MaterialPresentationBinAction117;
+  opId?: string;
+  fingerprint?: string;
+};
+
+export type MaterialPresentationBinReadResult117 =
+  | { status: 'pending'; opId: string; presentationId?: string; action?: MaterialPresentationBinAction117; fingerprint?: string }
+  | { status: 'confirmed'; opId?: string; canonical: MaterialPresentationBinCanonical117 }
+  | { status: 'rejected'; opId?: string; reason: string; canonical?: MaterialPresentationBinCanonical117 }
+  | { status: 'none'; canonical?: MaterialPresentationBinCanonical117 };
+
+export type MaterialPresentationBinPort117 = {
+  /** Encola la escritura; opId null significa que el almacén ya tenía el estado pedido. */
+  change: (request: MaterialPresentationBinRequest117) => Promise<PresentationBinChangeResult117>;
+  /** Reutiliza el lector de store/outbox del shell: con opId informa pending/confirmed/rejected; sin opId busca un pendiente. */
+  read?: (query: MaterialPresentationBinRead117) => Promise<MaterialPresentationBinReadResult117>;
+  snapshot?: string;
+};
+
+/** Jubilación de presentaciones guardadas: sólo existe en la sesión de administración del taller. */
+export type MaterialPresentationBinAccess117 = {
   can: boolean;
   scope?: string;
+  /** Teléfono sin cuenta: la escritura local ya es canónica y no espera ACK. */
+  local?: boolean;
+  /** Snapshot canónico/outbox opaco; al cambiar reobserva el opId pendiente. */
+  snapshot?: string;
   port?: MaterialPresentationBinPort117;
-}
+};
 
 export type MaterialsProps117 = {
   items: readonly MaterialRecord[];
@@ -49,6 +78,8 @@ export type MaterialsProps117 = {
   merge?: MaterialMergeAccess117 | null;
   /** Null/omitted hides Retirar on saved presentations; legacy Actual is never retired. */
   presentationBin?: MaterialPresentationBinAccess117 | null;
+  /** Papelera (#555): move a supply to the bin and undo it. */
+  bin?: import('./bin555').BinPort555;
 };
 
 export type MoreProps117 = {
@@ -61,5 +92,7 @@ export type MoreProps117 = {
 export type MaterialFormProps117 = MaterialsProps117 & {
   original: MaterialRecord | null;
   close: () => void;
+  /** Opens the sheet «Mover a la papelera» for this supply (#555). */
+  toBin?: () => void;
   done: () => void;
 };

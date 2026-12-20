@@ -31,6 +31,8 @@ const INVALID_SETTING = 'El ajuste de existencias no es válido.';
 const STALE = 'La información cambió. Vuelve a cargar antes de guardar.';
 const MISSING_SETTING = 'El ajuste global ya no existe.';
 
+declare const process: { env: Record<string, string | undefined> };
+
 const source541Bindings = new WeakMap<Source541, { store: CatalogDeps['store']; author: string; settingRevision: number | null; aliasesRaw: string | null }>();
 
 function bindSource541(source: Source541, deps: CatalogDeps, author: string, settingRevision: number | null, aliasesRaw: string | null): Source541 {
@@ -488,6 +490,7 @@ export async function savePurchases117(
     ),
     change,
     at,
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true',
   );
   const encoded = encodeStock541(nextStock);
 

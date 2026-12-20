@@ -19,7 +19,7 @@ import type {
 } from '../../shared/src/domain/material-merge-api117';
 import { currentEpoch } from './auth';
 import type { QueryBudget } from './db-budget';
-import type { DeviceContext, Env } from './env';
+import { presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import {
   applyMerge117,
@@ -106,36 +106,6 @@ function requireAdmin117(device: DeviceContext): void {
   }
 }
 
-function envFlagTrue117(value: unknown): boolean {
-  return value === true || value === 'true' || value === '1' || value === 1;
-}
-
-/** Hold de sólo lectura para escrituras de presentaciones; la bandera se toma del entorno. */
-function presentationWriterHeld117(env: Env): boolean {
-  const values = env as unknown as Record<string, unknown>;
-  for (const [key, value] of Object.entries(values)) {
-    const upper = key.toUpperCase();
-    if (
-      !upper.includes('HOLD')
-      && !upper.includes('HELD')
-      && !upper.includes('READONLY')
-      && !upper.includes('READ_ONLY')
-    ) continue;
-    if (upper.includes('ACCOUNT_REMOVAL')) continue;
-    if (
-      upper.includes('PRESENT')
-      || upper.includes('WRITE')
-      || upper.includes('MERGE')
-      || upper.includes('HELD')
-      || upper.includes('READONLY')
-      || upper.includes('READ_ONLY')
-    ) {
-      if (envFlagTrue117(value)) return true;
-    }
-  }
-  return false;
-}
-
 function withBudget117(env: Env, budget: QueryBudget | undefined): Env {
   if (!budget) return env;
   const db = new Proxy(env.DB, {
@@ -156,7 +126,7 @@ function withBudget117(env: Env, budget: QueryBudget | undefined): Env {
 }
 
 function requireWritable117(env: Env): void {
-  if (presentationWriterHeld117(env)) {
+  if (presentationWriterHeld(env)) {
     mergeError('not_allowed', 'Las escrituras de presentaciones están en pausa.', { reason: 'writer_held' });
   }
 }

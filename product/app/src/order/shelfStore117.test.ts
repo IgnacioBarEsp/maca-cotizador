@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import type { CatalogDeps } from '../catalog/repository';
 import { loadPurchases117, savePurchases117 } from './shelfStore117';
+import { FUTURE_TRIM_MS_541 } from './purchases117';
 import {
   encodeStock541,
   formatStockKey541,
@@ -114,6 +115,10 @@ function materialWithPresentations(
 }
 
 describe('shelfStore117', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('persiste el modo y deja una sola operación pendiente con shelf117 y baseRevision 1', async () => {
     const d = makeDeps();
     await seed(d);
@@ -726,6 +731,124 @@ describe('shelfStore117', () => {
       {},
     );
     await expect(loadPurchases117(bad, allow)).rejects.toThrow();
+  });
+
+  it('durante HOLD guarda un recuento legado conservando exactas las filas por presentación con historial y fecha futura', async () => {
+    vi.stubEnv('EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117', 'true');
+    const d = makeDeps();
+    const legacyKey = 'rosa|tallo';
+    const rojoKey = 'rosa|tallo|p-rojo';
+    const azulKey = 'rosa|tallo|p-azul';
+    const now = Date.parse('2026-12-18T12:00:00.000Z');
+    const tLegacy = Date.parse('2026-12-18T08:00:00.000Z');
+    const tRojo1 = Date.parse('2026-12-18T09:00:00.000Z');
+    const tRojo2 = Date.parse('2026-12-18T09:01:00.000Z');
+    const tFuture = Date.parse('2026-12-19T00:00:00.000Z');
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [tLegacy, legacyKey, 50],
+        [tRojo1, rojoKey, 120],
+        [tRojo2, rojoKey, 180],
+        [tFuture, azulKey, 300],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+    const base = await loadPurchases117(d, allow);
+
+    const saved = await savePurchases117(d, allow, base, {
+      kind: 'count',
+      values: [{ key: legacyKey, total: 75 }],
+    });
+
+    expect(saved.stock.counts).toEqual([
+      [tRojo1, rojoKey, 120],
+      [tRojo2, rojoKey, 180],
+      [now, legacyKey, 75],
+      [tFuture, azulKey, 300],
+    ]);
+    expect(saved.stock.counts.filter(([, key]) => key === rojoKey)).toEqual([
+      [tRojo1, rojoKey, 120],
+      [tRojo2, rojoKey, 180],
+    ]);
+    expect(saved.stock.counts.filter(([, key]) => key === azulKey)).toEqual([
+      [tFuture, azulKey, 300],
+    ]);
+    expect(saved.stock.counts.filter(([, key]) => key === legacyKey)).toEqual([
+      [now, legacyKey, 75],
+    ]);
+    const legacyStamp = saved.stock.counts.find(([, key]) => key === legacyKey)?.[0];
+    expect(legacyStamp).toBe(now);
+    expect(legacyStamp).toBeLessThanOrEqual(now + FUTURE_TRIM_MS_541);
+    expect(await d.store.listPending()).toHaveLength(1);
+  });
+
+  it('durante HOLD rechaza un recuento explícito de una presentación sin escribir', async () => {
+    vi.stubEnv('EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117', 'true');
+    const d = makeDeps();
+    const legacyKey = 'rosa|tallo';
+    const rojoKey = 'rosa|tallo|p-rojo';
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [Date.parse('2026-12-18T09:00:00.000Z'), legacyKey, 50],
+        [Date.parse('2026-12-18T09:01:00.000Z'), rojoKey, 120],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+    const base = await loadPurchases117(d, allow);
+
+    await expect(
+      savePurchases117(d, allow, base, {
+        kind: 'count',
+        values: [{ key: rojoKey, total: 999 }],
+      }),
+    ).rejects.toThrow();
+    expect(await d.store.listPending()).toHaveLength(0);
+    const setting = await d.store.getRecord('setting', SETTING_ID);
+    expect(setting?.revision).toBe(1);
+    expect(setting?.fields['shelf117']).toBe(raw);
+  });
+
+  it('con la flag en false conserva el recorte y la compactación originales del recuento legado', async () => {
+    vi.stubEnv('EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117', 'false');
+    const d = makeDeps();
+    const legacyKey = 'rosa|tallo';
+    const rojoKey = 'rosa|tallo|p-rojo';
+    const azulKey = 'rosa|tallo|p-azul';
+    const tLegacy = Date.parse('2026-12-18T08:00:00.000Z');
+    const tRojo1 = Date.parse('2026-12-18T09:00:00.000Z');
+    const tRojo2 = Date.parse('2026-12-18T09:01:00.000Z');
+    const tFuture = Date.parse('2026-12-19T00:00:00.000Z');
+    const now = Date.parse('2026-12-18T12:00:00.000Z');
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [
+        [tLegacy, legacyKey, 50],
+        [tRojo1, rojoKey, 120],
+        [tRojo2, rojoKey, 180],
+        [tFuture, azulKey, 300],
+      ],
+      bought: [],
+    });
+    await seedWithShelf(d, raw);
+    const base = await loadPurchases117(d, allow);
+
+    const saved = await savePurchases117(d, allow, base, {
+      kind: 'count',
+      values: [{ key: legacyKey, total: 75 }],
+    });
+
+    expect(saved.stock.counts).toEqual([
+      [tRojo2, rojoKey, 180],
+      [now, azulKey, 300],
+      [now + 1, legacyKey, 75],
+    ]);
   });
 });
 
