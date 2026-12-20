@@ -541,4 +541,76 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     expect(remaining.has(manifestKey('2025-10-01'))).toBe(false);
     expect(remaining.has(manifestKey('2025-10-31'))).toBe(true);
   });
+
+  it('el respaldo diario restaura retrato e Instagram exactos y el mensual los omite (#636)', async () => {
+    const user = await newClient();
+    const clientId = `cli-${crypto.randomUUID()}`;
+    const handle = 'clienta.ficticia_117';
+    const portrait = (() => {
+      const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
+      return `data:image/jpeg;base64,${btoa(String.fromCharCode(...bytes))}`;
+    })();
+    const fields = clientFields(user, {
+      name: 'Clienta Retrato Respaldo Ficticia',
+      phone: '+525550000636',
+      notes: 'Nota privada ficticia',
+      portrait117: portrait,
+      instagramHandle117: handle,
+    });
+    const operation = {
+      opId: crypto.randomUUID(),
+      deviceId: user.link.deviceId,
+      entity: 'client' as const,
+      entityId: clientId,
+      kind: 'create' as const,
+      fields,
+      protocolVersion: 6,
+    };
+    expect((await push(
+      { ...env, CLIENT_PROFILE_EXTENSIONS117_ENABLED: 'true' },
+      deviceOf(user),
+      [operation],
+      new QueryBudget(),
+    )).results[0]?.status).toBe('applied');
+    const storedFields = JSON.parse((await serverRecord('client', clientId))!.fields) as Record<string, unknown>;
+
+    expect(await runBackup(env, step, '2027-04-18')).toBe('ok');
+    const daily = await readBackup('2027-04-18');
+    const monthly = await readBackup('mensual-2027-04');
+    const rowsOf = (payloads: ChunkPayload[], table: string) => payloads
+      .filter((payload) => (payload as { table?: string }).table === table)
+      .flatMap((payload) => (payload as { rows: Record<string, unknown>[] }).rows);
+
+    expect(JSON.stringify(daily.payloads)).toContain(portrait);
+    expect(JSON.stringify(daily.payloads)).toContain(handle);
+    expect(JSON.parse(String(rowsOf(daily.payloads, 'records').find((row) => row.entity === 'client' && row.id === clientId)?.fields)))
+      .toEqual(storedFields);
+
+    const monthlyText = JSON.stringify(monthly.payloads);
+    expect(monthlyText).not.toContain(portrait);
+    expect(monthlyText).not.toContain(portrait.slice('data:image/jpeg;base64,'.length));
+    expect(monthlyText).not.toContain(handle);
+    expect(monthlyText).not.toContain('Clienta Retrato Respaldo Ficticia');
+    expect(monthlyText).not.toContain('Nota privada ficticia');
+    const monthlyFields = JSON.parse(String(
+      rowsOf(monthly.payloads, 'records').find((row) => row.entity === 'client' && row.id === clientId)?.fields,
+    )) as Record<string, unknown>;
+    expect(monthlyFields).not.toHaveProperty('portrait117');
+    expect(monthlyFields).not.toHaveProperty('instagramHandle117');
+    expect(monthlyFields).not.toHaveProperty('name');
+    expect(monthlyFields).not.toHaveProperty('phone');
+    expect(monthlyFields).not.toHaveProperty('notes');
+    expect(typeof monthlyFields.anonymizedAt).toBe('string');
+
+    const statements = restoreStatements(
+      daily.manifest,
+      daily.payloads,
+      await readErasures(),
+      'e'.repeat(32),
+      '2027-04-19T09:00:00.000Z',
+    );
+    for (const table of BACKUP_TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await runSql(statements);
+    expect(JSON.parse((await serverRecord('client', clientId))!.fields)).toEqual(storedFields);
+  });
 });

@@ -12,4 +12,8 @@ Clientes → Ficha → Editar ficha muestra iniciales o retrato. Añadir, Cambia
 
 ## Guardas y reversión
 
-Una referencia de retrato validada pertenece al taller y se sirve con sesión vigente. Su propósito excluye página, Seguimiento y copias mensuales. La ventana de Papelera y respaldo diario conserva referencias y bytes para restaurar. El teléfono usa el normalizador actual. Instagram exige identificador confirmado y el canal ausente nunca genera destino. Si la publicación falla, pausar escrituras y conservar el lector compatible. Los cambios de accesibilidad que difieren del HTML quedan registrados en descartadas.md.
+El retrato pertenece al taller y se lee con sesión vigente. Queda fuera de página, Seguimiento y copias mensuales. La ventana de Papelera y respaldo diario conserva referencias y bytes para restaurar. El teléfono usa el normalizador actual. Instagram exige identificador confirmado y el canal ausente nunca genera destino. Si la publicación falla, pausar escrituras y conservar el lector compatible. Los cambios de accesibilidad que difieren del HTML quedan registrados en descartadas.md.
+
+## Persistencia y recuperación del retrato
+
+El retrato de ficha es una miniatura JPEG acotada dentro del registro personal de la clienta, con un límite menor que el máximo de registro y sin clave de archivos públicos. Esta representación permite que el respaldo diario incluya y restaure los bytes en la misma transacción que su ficha. La proyección personal de respaldo mensual y retención elimina el retrato y el identificador de Instagram. La app vuelve a iniciales cuando falta la foto. La navegación de búsqueda, ficha y contacto consume solo registros del taller autorizado. Queda retirada la opción de conservar una referencia separada en KV para este retrato.

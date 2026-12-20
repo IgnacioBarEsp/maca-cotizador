@@ -28,6 +28,12 @@ export interface Env {
    * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /**
+   * "true" enables the v1.17 client-profile extension writers (#636 portrait117 and instagramHandle117) in the
+   * Worker before the cut; ordinary client fields stay free and replays remain compatible. Only the exact literal
+   * "true" enables them; absent, false or aliases keep them paused.
+   */
+  CLIENT_PROFILE_EXTENSIONS117_ENABLED?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
@@ -59,3 +65,10 @@ export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_EN
 
 /** #624 alias kept for callers of the branch name. */
 export const orderExtensionsEnabled117 = orderExtensions117Enabled;
+
+/** #636: only the exact literal "true" enables client-profile extension writes; ordinary client fields stay free. */
+export function clientProfileExtensions117Enabled(env: Pick<Env, 'CLIENT_PROFILE_EXTENSIONS117_ENABLED'>): boolean {
+  return env.CLIENT_PROFILE_EXTENSIONS117_ENABLED === 'true';
+}
+
+export const clientProfileExtensionsEnabled117 = clientProfileExtensions117Enabled;
