@@ -397,3 +397,4 @@ Confirmación de paridad de P-117 para [#603](https://github.com/IgnacioBarEsp/m
 **P-106/P-107 · Pausa temporal (#621).** La fase previa conserva la ficha y la carga Excel de v1.17. Los controles para escrituras nuevas se deshabilitan y la edición legada sigue disponible.
 
 **P-126 · Cuenta y Ayuda (#562).** Ignacio eligió «Mi cuenta» y «Ayuda y recorrido» en el HTML v1.17. Se conectan los destinos y las políticas reales. [E-562](../evidence/E-562-cuenta-ayuda-v117.md).
+**P-130 · Avisos del taller (#96).** Bandeja «Avisos» del HTML v1.17 elegido por Ignacio. Conserva lista y recuperación, con Deshacer accesible al descartar y retorno a la campana. [E-096](../evidence/E-096-avisos-web-v117.md).

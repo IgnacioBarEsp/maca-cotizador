@@ -42,6 +42,10 @@ export type People117Props = {
     uid: string,
     action: AccionPersona117,
   ) => Promise<boolean | void> | boolean | void;
+  /** Solicitud de Avisos: abre directamente la persona concreta cuando la lectura ya la incluye. */
+  initialUid?: string;
+  /** «Volver» del detalle abierto desde Avisos regresa a la bandeja con el foco en la solicitud. */
+  onNoticeBack?: () => void;
 };
 
 function useConfirmDialog117(
@@ -100,9 +104,27 @@ export function People117(props: People117Props) {
   const loadRef = useRef(props.loadPeople);
   const onAccountRef = useRef(props.onAccount);
   const redirectedRef = useRef(false);
+  const initialOpenedRef = useRef<string | null>(null);
   const cancelConfirmRef = useRef<HTMLButtonElement | null>(null);
   loadRef.current = props.loadPeople;
   onAccountRef.current = props.onAccount;
+
+  useEffect(() => {
+    const initialUid = props.initialUid;
+    if (!props.admin || initialUid === undefined || props.people === null) return;
+    if (initialOpenedRef.current === initialUid) return;
+    const entry = props.people.find((person) => person.uid === initialUid);
+    if (!entry) return;
+    initialOpenedRef.current = initialUid;
+    setLocalError('');
+    setNotice(null);
+    setConfirm(null);
+    setSelectedUid(entry.uid);
+    setRights({
+      role: entry.role === 'admin' ? 'admin' : 'colaboradora',
+      permissions: entry.status === 'pendiente' ? [] : permisosElegidos117(entry.permissions),
+    });
+  }, [props.admin, props.initialUid, props.people]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -199,6 +221,15 @@ export function People117(props: People117Props) {
   const closeDetail = () => {
     if (busy) return;
     closeConfirmDialog();
+    if (
+      props.onNoticeBack &&
+      props.initialUid !== undefined &&
+      selectedUid === props.initialUid &&
+      initialOpenedRef.current === props.initialUid
+    ) {
+      props.onNoticeBack();
+      return;
+    }
     setSelectedUid(null);
     setConfirm(null);
     setLocalError('');

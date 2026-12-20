@@ -273,3 +273,7 @@ La web del taller exige cuenta. «Probar avisos y errores», «Alcance de la dem
 - Queda descartado aceptar el folio de plataforma vacío. El HTML v1.17 lo pide e identifica el pedido existente por ese valor. En la web el campo recibe foco si está vacío.
 - Queda descartado ofrecer «Crear otro» cuando coincide el folio de un pedido activo. La coincidencia general por fecha, comprador e importe sigue admitiendo la confirmación de otro folio. La escritura conserva esta distinción con dos dispositivos.
 - Queda descartado reunir la captura y la entrega en una sola pantalla. La referencia aprobada usa «Captura manual» y «Agendar plataforma». Se conservan sus dos pasos.
+
+### #96 · Avisos simulados del teléfono
+
+El HTML simula un resumen de las 8:00 y un recordatorio en la pantalla bloqueada. La web del taller conserva la campana, los avisos reales dentro de la aplicación y la recuperación de los avisos descartados.
