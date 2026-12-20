@@ -131,9 +131,10 @@ describe('pedido de plataforma 117 · dominio', () => {
       rules.delivery.zones,
     );
     expect(meta).toMatchObject({
+      version: 'plataforma',
       buyer: 'Compradora Ficticia',
       option: 'ABC-N 12',
-      channel: 'Plataforma',
+      channel: 'Mostrador',
       shift: 'Turno 1',
       zone: 'Centro',
       paidAt: null,
@@ -161,7 +162,7 @@ describe('pedido de plataforma 117 · dominio', () => {
     const input = capture();
     const assessment = assessPlatformCapture117(input, rules, '2026-12-17T18:00:00Z');
     const created = platformOrderFields117(input, assessment, 'uid-ficticio', '2026-12-17T18:00:00Z');
-    const legacy: Fields = { ...created };
+    const legacy: Fields = { ...created, folio: 'D1-0001' };
     delete legacy.buyer;
     delete legacy.originRef;
     expect(validateRecord('order', legacy)).toBeNull();
