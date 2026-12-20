@@ -23,3 +23,19 @@ La sonda pública exige 200 y «ok» en /health. La sonda de /api/v1/health exig
 Pasaron 114 pruebas de publicación con Bash y respuestas de Worker ficticias. Incluyen los dos endpoints de salud, estados invertidos, marcadores solo en la ruta equivocada, versión anterior, SHA distinto o duplicado y rollback. Pasaron tipado de Worker y 20 pruebas focales de salud, negociación p6 y Presentaciones. La revisión identificó y corrigió las guardas de versión y la ubicación de la sonda de compatibilidad.
 
 El candidato combinado de los cuatro lectores pasó tipado, 105 pruebas focales de Worker y 52 de app. Se exportaron ambos paquetes p6, en pausa y activo. Las publicaciones reales y sus sondas se registrarán en el issue. El iPhone físico permanece diferido.
+
+
+## Ensayo y revisión independiente
+
+Edge de escritorio (1280 × 900) y WebKit móvil (360 × 800) comprobaron el mismo taller ficticio en ambos paquetes. En pausa, los controles nuevos de pedidos se mantienen ocultos y se puede crear o editar una presentación. [Agenda en Edge](../ux/propuestas/activacion-pedidos-628/pausado-edge-agenda.png) · [Presentaciones en WebKit](../ux/propuestas/activacion-pedidos-628/pausado-webkit-presentaciones.png).
+
+Con p6 activo, la API de prueba recibió el sobre 6 con el permiso de Pedidos. El pedido D69-0001 conservó $372.75 y el foco llegó al resultado tras el acuse. Los controles de captura y edición aparecieron en el lugar aprobado. [Acuse en Edge](../ux/propuestas/activacion-pedidos-628/activo-edge-ack-activo.png) · [Detalle en WebKit](../ux/propuestas/activacion-pedidos-628/activo-webkit-detalle.png).
+
+- La preparación comprobó Worker y web con p6 en pausa y Presentaciones activa.
+- La activación exigió el lector previo en pausa con Worker y SHA exactos.
+- La fase se detuvo antes de desplegar con marcadores ausentes, repetidos o incompatibles.
+- La publicación habitual conservó el escritor p6 y Presentaciones activa.
+- Una sonda fallida recuperó el lector p6 previo para el primer corte y el escritor p6 previo para una actualización habitual.
+- Las fases retiradas de Presentaciones se rechazaron antes de exportar o migrar.
+
+El ensayo de publicación verificó la respuesta de salud pública y el rechazo sin sesión en API. Los datos, acuses y épocas fueron ficticios. La revisión independiente cerró con cero Blockers y cero Majors tras corregir la sonda para comprobar los dos endpoints y exigir los marcadores en la API. El cambio mantiene los permisos, límites de consulta, recuperación por época y política de retención existentes. No añade servicios ni dependencias de ejecución. La auditoría de npm para dependencias de ejecución devolvió cero señales. Persisten tres señales de herramientas de desarrollo ya instaladas, fuera de este corte.

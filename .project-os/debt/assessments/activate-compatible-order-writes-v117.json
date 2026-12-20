@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "Activación p6 ensayada con rollback compatible, dos sondas de salud y preservación de la cola. Avisos de herramientas de desarrollo existentes revisados sin cambios del paquete de ejecución.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "activate-compatible-order-writes-v117",
+  "schemaVersion": 1
+}

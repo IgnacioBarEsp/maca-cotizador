@@ -19,3 +19,5 @@ Editar una entrega, compartir seguimiento o registrar una venta v1.17 puede guar
 ## Impact
 
 API de sincronización, diccionario y cola de la app, metadatos del Worker aislado y publicación D-063. Los recorridos v1.17 y los precios acordados se conservan.
+
+[Issue #628](https://github.com/IgnacioBarEsp/maca-cotizador/issues/628)
