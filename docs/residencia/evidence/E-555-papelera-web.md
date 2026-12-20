@@ -64,11 +64,11 @@ Servidor, `product/server/test/bin555.test.ts` (17 pruebas): mover sobre la revi
 
 `tsc --noEmit` limpio en app, shared y server; `vitest run` en verde: app 2656, shared 632, server 375 (más las pruebas `node --test` de app y server).
 
-## Pendiente
+## Criterios de cierre
 
 - 3.1: la prueba de convivencia y la pausa del lector se registran en Compatibilidad y recuperación.
-- 3.2: recorrido en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 con datos ficticios; el HTML v1.17 no está en el repositorio y no se comparó píxel a píxel.
-- 4.1: revisión independiente de código y diseño.
+- 3.2: Edge y WebKit con datos ficticios y texto efectivo al 200 %. La revisión incluyó la referencia v1.17 de Ignacio.
+- 4.1: revisión independiente de código y diseño completada. La vuelta final comprobó acuses, pausa, permisos y preenvío de pendientes.
 - Sin migración de esquema; la reversión es desactivar la fila `bin` y la hoja: los registros con `binnedAt117` siguen ocultos y una administradora los recupera con otra escritura.
 
 ## Validación integrada
@@ -88,4 +88,5 @@ El Worker vuelve a comprobar sesión, cuenta, taller y permiso dentro de la escr
 
 Antes de recibir el ID, Recuperar, Reactivar y Deshacer reservan la fila en el estado del taller. Si hay dos acuses mientras se usa el mismo snapshot, se confirman ambos. Un rechazo libera la fila sin mostrar confirmación.
 
-App 147/147, compartido 62/62 y Worker 49/49. Se conservan el historial de cotizaciones y el importe aceptado. La actualización de la pestaña anterior forma parte de #615. iPhone físico diferido por Ignacio.
+App 147/147, compartido 62/62 y Worker 51/51. Se conservan el historial de cotizaciones y el importe aceptado. La actualización de la pestaña anterior forma parte de #615. iPhone físico diferido por Ignacio.
+La última vuelta trata a la colaboradora como miembro del taller al deshacer el movimiento de una clienta propia. La prueba con permisos de módulo vacíos pasa. Al revocar la sesión antes de que termine el guardado, el Worker conserva la clienta retirada y no registra éxito. El control previo de respaldo está publicado desde #589. [Control diario](https://github.com/IgnacioBarEsp/maca-cotizador/actions/runs/50621917853).
