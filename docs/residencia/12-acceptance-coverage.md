@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**520 de 1124 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**550 de 1154 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -396,6 +396,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Planificar una unión de insumos sin mutar el catálogo | Detectar una referencia que no puede preservarse | Vitest `product/shared/test/merge-presentations117.test.ts` “diagnostica temporada base:true fuera de entero seguro sin lanzar ni devolver plan” |
 | Igualdad de identidades entre las vistas de catálogo | Elegir presentación o tamaño | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Desde Más se elige Por separado, se recarga, se selecciona la misma presentación desde la receta y se abre el tamaño Grande real desde Inicio.” |
 | Igualdad de identidades entre las vistas de catálogo | Búsqueda compuesta | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Las opciones sin precio se indican como pendientes y las búsquedas compuestas conservan sus coincidencias.” |
+| Unión reversible de insumos | Confirmar unión | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “Se confirmó el destino” |
+| Unión reversible de insumos | Deshacer sin pisar cambios | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “un conflicto posterior conservó el recibo” |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -467,6 +469,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Revisar actualizaciones de presentaciones de un insumo existente | Rechazar una actualización sin revisión | Vitest `product/server/test/sync.test.ts` “rechaza una actualización de presentaciones sin revisión base, incluso null” |
 
 | Identidad de existencia por presentación | Leer un saldo guardado con formato anterior | Vitest `product/app/src/order/shelfStore117.test.ts` “lee y codifica saldos separados por presentación sin mover el saldo legado” |
+| Conciliar existencias por identidad de presentación | Compra legada comprobable | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “migra una clave legada null a la presentación actual y conserva modes, bought, cantidad e instante” |
+| Conciliar existencias por identidad de presentación | Cambio simultáneo o interrupción | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “undo exacto, idempotente tras restaurar completo y diagnostica cambios posteriores o estados parciales” |
+| Versión de sincronización para catálogo con presentaciones | Pestaña abierta con versión anterior | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “El envío con sobre versión 4 recibe 426 y mantiene la base.” |
+| Versión de sincronización para catálogo con presentaciones | Cola anterior desde lector actualizado | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “Una operación de precios guardada con versión 4 se acepta en el nuevo sobre, conserva la revisión y al repetir devuelve el mismo registro.” |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -856,6 +862,28 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Recuperación dentro de la entrada web v1.17 | Reingresar con pendientes | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Reingresar con la misma cuenta después de un 401 conserva el mismo almacenamiento y restaura el taller.” |
 | Recuperación dentro de la entrada web v1.17 | Necesitar una versión compatible | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Actualizar recarga el mismo origen y ejecuta un bundle distinto.” |
 | Recuperación dentro de la entrada web v1.17 | Revocación | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “En ambas revocaciones el taller queda cerrado y no se envían cambios.” |
+| Operación web legada durante la pausa de presentaciones | Guardar un dato de la ficha existente | Edge `docs/residencia/evidence/E-621-actualizar-antes-del-corte.md` “Edge en PC y WebKit a 360 × 800 editaron y guardaron un precio legado sin alterar las presentaciones existentes.” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Abrir la bandeja global con permiso | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “Se abrió la bandeja desde Más” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Denegar la consulta cuando no hay permiso | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “permiso insuficiente” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Volver al detalle desde la revisión de un pedido | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “devuelve el foco al detalle al volver” |
+| Browse the workshop bin on the web | Open the bin | Edge `docs/residencia/evidence/E-555-papelera-web.md` “Edge en Windows y WebKit móvil completaron Más → Papelera” |
+| Browse the workshop bin on the web | Show the empty states | Edge `docs/residencia/evidence/E-555-papelera-web.md` “los filtros y vacíos” |
+| Browse the workshop bin on the web | Search by name or folio | Vitest `product/app/src/ui/Bin555.test.ts` “filtra por tipo y busca por nombre o folio sin acentos, con su vacío” |
+| Move records to the bin with undo | Read the sheet | Vitest `product/app/src/ui/Bin555.test.ts` “ofrece conservar con el nombre del tipo, el enlace rojo y la nota de v1.17” |
+| Move records to the bin with undo | Move and undo | Vitest `product/server/test/bin555.test.ts` “Deshacer de quien movió pasa sin ser administradora; otra colaboradora no recupera” |
+| Move records to the bin with undo | Deshacer after 15 minutes | Vitest `product/server/test/bin555.test.ts` “Deshacer de una no administradora vale menos de 15 minutos, por el reloj del servidor (m2, vuelta 3)” |
+| Move records to the bin with undo | Keep historical references | Vitest `product/server/test/bin555.test.ts` “rechaza una cotización nueva con una clienta en la papelera y conserva las ya escritas” |
+| Only an administrator recovers | An administrator recovers | Vitest `product/server/test/bin555.test.ts` “una administradora recupera lo que movió otra persona” |
+| Only an administrator recovers | A collaborator tries to recover | Vitest `product/app/src/ui/Bin555.test.ts` “quien no es administradora ve la papelera sin recuperar ni reactivar” |
+| Only an administrator recovers | The session is revoked | Vitest `product/server/test/bin555.test.ts` “una sesión revocada durante la recuperación devuelve forbidden sin cambiar la fila ni dejar ACK” |
+| Prevent duplicates on recovery | An active duplicate exists | Vitest `product/app/src/ui/Bin555.test.ts` “una administradora recupera y, con un duplicado activo, lo avisa sin escribir” |
+| Prevent duplicates on recovery | Two sessions recover at once | Vitest `product/server/test/bin555.test.ts` “dos sesiones que recuperan copias del mismo teléfono: entra una y la otra sigue en la papelera” |
+| Reactivate a cancelled order while it keeps its delivery data | Reactivate in time | Vitest `product/server/test/bin555.test.ts` “una administradora lo reactiva al estado que dejó y conserva su cierre” |
+| Reactivate a cancelled order while it keeps its delivery data | The cancellation refunded the money | Vitest `product/server/test/bin555.test.ts` “reactiva con reembolso en un solo batch: asientos negativos desde el pago real y saldo exacto” |
+| Reactivate a cancelled order while it keeps its delivery data | A refund without its reversals | Vitest `product/server/test/bin555.test.ts` “el caso real: cancelar con reembolso no escribe reversa; reactivar exige la reversa de cada pago y deja «Recibido» en 0 (M2, vuelta 3)” |
+| Reactivate a cancelled order while it keeps its delivery data | Delivery data already retired | Vitest `product/app/src/ui/Bin555.test.ts` “un pedido con datos retirados no ofrece reactivar” |
+| Reactivate a cancelled order while it keeps its delivery data | The cancellation recorded a refund or credit | Vitest `product/server/test/bin555.test.ts` “con crédito vuelve a confirmado y conserva su pago”<br>Vitest `product/app/src/ui/Bin555.test.ts` “reactivar con reembolso dice que se cobrará el anticipo otra vez antes de escribir y confirma Agenda solo con el acuse canónico” |
+| Retirar y recuperar una presentación | Recuperar una presentación retirada | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “La presentación restaurada recuperó su identificador” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1263,6 +1291,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Isolate Metro transformations by installation and public configuration | Change installation or restore an earlier build | Manual `docs/residencia/evidence/E-465-cache-taller.md` “El otro taller recibió su propia identidad y el regreso a la configuración inicial reprodujo la huella original en web y Android.” |
 | Preserve configuration dependencies in isolated browser walkthroughs | Build a route lab | Edge `docs/residencia/evidence/E-469-laboratorio-edge.md` “Bienvenida y formularios ejecutaron sus doce pruebas en Edge sin omisiones. El recorrido de descarte también regresó sin escribir.” |
 | Preserve configuration dependencies in isolated browser walkthroughs | Detect an incomplete copy | Manual `docs/residencia/evidence/E-469-laboratorio-edge.md` “La comprobación de Node detectó el módulo ausente en la lista incompleta y verificó la lista real contra las dos configuraciones.” |
+| Publicar la recuperación antes de elevar el transporte | Aplicar la pausa durante la recuperación | Vitest `product/server/test/presentation-hold621.test.ts` “con hold bloquea listas nuevas, retirar, borrar y claves de presentación; legado y replay siguen” |
+| Activación compatible y reversión de presentaciones | Prueba previa | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “El ensayo del workflow con servicios ficticios pasó 41 pruebas de publicación y reversión.” |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 

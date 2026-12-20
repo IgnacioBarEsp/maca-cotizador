@@ -33,6 +33,8 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
+const orderExtensions117Enabled = (): boolean =>
+  process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED === 'true';
 export function OrderDetail117({
   props,
   h,
@@ -41,6 +43,7 @@ export function OrderDetail117({
   onEditDelivery,
   focusEditTrigger = false,
   onEditTriggerFocused,
+  backLabel,
 }: {
   props: OrdersProps117;
   h: H117;
@@ -49,6 +52,7 @@ export function OrderDetail117({
   onEditDelivery?: () => void;
   focusEditTrigger?: boolean;
   onEditTriggerFocused?: () => void;
+  backLabel?: string;
 }) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
   const [mode, setMode] = useState<Mode117 | null>(null);
@@ -64,13 +68,24 @@ export function OrderDetail117({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const summaryRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const queried = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
+      : null;
+    const summary = queried ?? summaryRef.current;
+    if (summary && typeof summary.focus === 'function' && summary.isConnected !== false) {
+      try { summary.focus(); } catch { /* Sin DOM enfocable. */ }
+    }
+  }, [order.id]);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!confirmId || !dialog) return;
     dialog.showModal();
     return () => {
       if (dialog.open) dialog.close();
-      triggerRef.current?.focus();
+      const trigger = triggerRef.current;
+      if (trigger && typeof trigger.focus === 'function' && trigger.isConnected !== false) trigger.focus();
     };
   }, [confirmId]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -201,9 +216,9 @@ export function OrderDetail117({
   }) : <p>Sin cambios recientes.</p>;
   return (
     <div className="stack" data-testid="order-detail">
-      <div className="spread" data-testid="order-summary" tabIndex={-1}>
+      <div className="spread" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
         <div className="row">
-          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label="Volver a la agenda">Agenda</button>
+          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label={backLabel ? `Volver a ${backLabel}` : 'Volver a la agenda'}>{backLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
         </div>
         <div className="row">
@@ -238,7 +253,7 @@ export function OrderDetail117({
             ) : live ? <p>Comprueba el nombre y el folio <b>{order.folio}</b> antes de entregar.</p> : null}
             {card ? <p>Tarjeta: <b>{card}</b></p> : null}
             {delivered && (deliveredAt || receiverName) ? <p className="msg warn">Entrega real{deliveredAt ? ` · ${fwhen(deliveredAt)}` : ''}{receiverName ? ` · Recibió ${receiverName}` : ''}{receiverRelation ? ` (${receiverRelation})` : ''}</p> : null}
-            {canOrders && live ? (
+            {canOrders && live && orderExtensions117Enabled() ? (
               <button
                 type="button"
                 ref={editTriggerRef}

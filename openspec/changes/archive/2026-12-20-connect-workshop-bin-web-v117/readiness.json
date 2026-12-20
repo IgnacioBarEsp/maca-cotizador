@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 555,
+  "change": "connect-workshop-bin-web-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "product/server/test/bin555.test.ts · Deshacer de quien movió, forbidden de otra colaboradora, solo administradora reactiva.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/connect-workshop-bin-web-v117/design.md · Sin dependencias nuevas.",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/server/test/bin555.test.ts · update con binnedAt117 sobre baseRevision y transición de order desde cancelado.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "product/server/test/bin555.test.ts · forbidden, duplicate_active, en_papelera y anonymized.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "product/server/test/bin555.test.ts · «un registro sin binnedAt117, escrito antes de #555, se mueve y se recupera igual».",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/server/test/bin555.test.ts · cotización anterior intacta, pedido de cotización aceptada, crédito conserva su pago, reembolso con reversa vuelve a Falta anticipo.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "product/server/test/bin555.test.ts · dos sesiones recuperan copias del mismo teléfono; Deshacer sobre revisión obsoleta.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app/src/ui/Bin555.test.ts · filtros, búsqueda, vacíos, hoja, recuperar con duplicado y reactivar con reembolso.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/555",
+      "justification": "#555 con historia original, sección enriquecida y bloque pre-propose.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "status": "verified",
+      "kind": "manual",
+      "justification": "Revisión independiente de código y diseño, con corrección y cobertura para acuses, permiso y pausa."
+    }
+  ],
+  "rollback": {
+    "strategy": "Mantener el lector de protocolo 5 compatible y activar el modo en pausa de la Papelera. Los registros y pagos permanecen legibles.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-555-papelera-web.md",
+    "justification": "La prueba Worker confirma que la pausa impide escrituras nuevas y mantiene registros e historial disponibles."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-555-papelera-web.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

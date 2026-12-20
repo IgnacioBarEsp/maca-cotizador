@@ -6,13 +6,26 @@ import { validateRecord } from '../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../shared/src/domain/seed';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
+import worker from '../src/index';
 import { push } from '../src/sync';
 import {
-  acceptedQuote, allow, confirmOrderFields, deviceOf, newClient, orderFields, paymentFields, serverRecord,
+  BASE_URL, acceptedQuote, allow, confirmOrderFields, deviceOf, newClient, orderFields, paymentFields, serverRecord,
 } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 const rules = readDeliveryRules(SEED_SETTINGS);
+/** Fixture for positive cases: own enumerable release flag as the Worker expects it. */
+const dbProxy = new Proxy(env.DB, {
+  get(target, property) {
+    const value = Reflect.get(target, property, target) as unknown;
+    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+  },
+});
+const enabledEnv = {
+  ...env,
+  ORDER_EXTENSIONS117_ENABLED: 'true',
+  DB: dbProxy,
+} as typeof env;
 
 function futureWeekday(weekday: number, daysAhead = 14): string {
   const date = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
@@ -27,10 +40,10 @@ async function settingFields(): Promise<Fields> {
 }
 
 /** Simulates a concurrent D1 write between the plan read and the write batch (only once, right before batch). */
-function withBatchChange(change: () => Promise<void>): typeof env {
+function withBatchChange(change: () => Promise<void>, baseEnv: typeof env = enabledEnv): typeof env {
   let pending = true;
-  const originalBatch = env.DB.batch.bind(env.DB);
-  const DB = new Proxy(env.DB, {
+  const originalBatch = baseEnv.DB.batch.bind(baseEnv.DB);
+  const DB = new Proxy(baseEnv.DB, {
     get(target, property) {
       if (property === 'batch') {
         return async (statements: D1PreparedStatement[]) => {
@@ -45,13 +58,7 @@ function withBatchChange(change: () => Promise<void>): typeof env {
       return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
     },
   });
-  return new Proxy(env, {
-    get(target, property) {
-      if (property === 'DB') return DB;
-      const value = Reflect.get(target, property, target) as unknown;
-      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-    },
-  }) as typeof env;
+  return { ...baseEnv, DB } as typeof env;
 }
 
 describe('Worker · Editar entrega vigente v1.17', () => {
@@ -103,10 +110,10 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       prevOpId, protocolVersion: PROTOCOL_VERSION,
     });
 
-    const missingRevision = (await push(env, deviceOf(a), [operation(plan.patch)], new QueryBudget(), Date.parse(now))).results[0];
+    const missingRevision = (await push(enabledEnv, deviceOf(a), [operation(plan.patch)], new QueryBudget(), Date.parse(now))).results[0];
     expect(missingRevision).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
 
-    const applied = (await push(env, deviceOf(a), [operation(plan.patch, before?.revision)], new QueryBudget(), Date.parse(now))).results[0];
+    const applied = (await push(enabledEnv, deviceOf(a), [operation(plan.patch, before?.revision)], new QueryBudget(), Date.parse(now))).results[0];
     expect(applied).toMatchObject({ status: 'applied' });
     const after = await serverRecord('order', order);
     const stored = JSON.parse(String(after?.fields)) as Fields;
@@ -122,7 +129,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
     expect(JSON.parse(String(stored.ruleOverrides)).at(-1)).toMatchObject({ rule: 'entrega' });
     expect(await serverRecord('payment', payment)).toEqual(paymentBefore);
 
-    const stale = (await push(env, deviceOf(a), [operation(plan.patch, before?.revision)], new QueryBudget(), Date.parse(now))).results[0];
+    const stale = (await push(enabledEnv, deviceOf(a), [operation(plan.patch, before?.revision)], new QueryBudget(), Date.parse(now))).results[0];
     expect(stale).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
   });
 
@@ -150,7 +157,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       prevOpId: null, protocolVersion: PROTOCOL_VERSION,
     });
 
-    const feeChanged = (await push(env, deviceOf(a), [op({
+    const feeChanged = (await push(enabledEnv, deviceOf(a), [op({
       ...plan.patch, shippingCents: 6000, totalCents: 106000,
     }, before?.revision)], new QueryBudget(), Date.parse(now))).results[0];
     expect(feeChanged).toMatchObject({ status: 'invalid', reason: 'immutable_field:shippingCents' });
@@ -167,7 +174,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       id: helper.link.deviceId, code: helper.link.deviceCode, uid,
       role: 'colaboradora' as const, permissions: ['catalogo' as const],
     };
-    const noPermission = (await push(env, helperDevice, [op(plan.patch, before?.revision, helper.link.deviceId)],
+    const noPermission = (await push(enabledEnv, helperDevice, [op(plan.patch, before?.revision, helper.link.deviceId)],
       new QueryBudget(), Date.parse(now))).results[0];
     expect(noPermission).toMatchObject({ status: 'invalid', reason: 'sin_permiso' });
     expect(await serverRecord('order', order)).toEqual(before);
@@ -183,11 +190,11 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       state: 'cancelado', stateHistory: JSON.stringify(history), cancelledAt: at, cancelOutcome: 'ninguno',
       cancelNote: 'Cancelación ficticia',
     };
-    expect((await push(env, deviceOf(a), [op(cancelledPatch, start?.revision)], new QueryBudget(), Date.parse(at))).results[0])
+    expect((await push(enabledEnv, deviceOf(a), [op(cancelledPatch, start?.revision)], new QueryBudget(), Date.parse(at))).results[0])
       .toMatchObject({ status: 'applied' });
     const cancelled = await serverRecord('order', order);
     await a.engine.sync();
-    const terminal = (await push(env, deviceOf(a), [op(plan.patch, cancelled?.revision)], new QueryBudget(), Date.parse(at))).results[0];
+    const terminal = (await push(enabledEnv, deviceOf(a), [op(plan.patch, cancelled?.revision)], new QueryBudget(), Date.parse(at))).results[0];
     expect(terminal).toMatchObject({ status: 'invalid', reason: 'order_not_active' });
     expect(await serverRecord('order', order)).toEqual(cancelled);
     expect(current).not.toBeNull();
@@ -225,7 +232,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
         opId: crypto.randomUUID(), deviceId: a.link.deviceId, entity: 'order', entityId: order,
         kind: 'update', fields, baseRevision, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
       });
-      const rejected = (await push(env, deviceOf(a), [operation(basePlan.patch, before!.revision)],
+      const rejected = (await push(enabledEnv, deviceOf(a), [operation(basePlan.patch, before!.revision)],
         new QueryBudget(), Date.parse(now))).results[0];
       expect(rejected).toMatchObject({ status: 'invalid', reason: 'delivery_reason_required' });
       expect(await serverRecord('order', order)).toEqual(before);
@@ -239,13 +246,13 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       const entries = JSON.parse(String(freshPlan.next.ruleOverrides)) as Fields[];
       const badTrace = entries.map((entry, index) => index === entries.length - 1
         ? { ...entry, reason: 'Cambió la entrega a día equivocado' } : entry);
-      const tampered = (await push(env, deviceOf(a), [operation({
+      const tampered = (await push(enabledEnv, deviceOf(a), [operation({
         ...freshPlan.patch, ruleOverrides: JSON.stringify(badTrace),
       }, before!.revision)], new QueryBudget(), Date.parse(now))).results[0];
       expect(tampered).toMatchObject({ status: 'invalid', reason: 'bad_fields:ruleOverrides:entrega' });
       expect(await serverRecord('order', order)).toEqual(before);
 
-      const applied = (await push(env, deviceOf(a), [operation(freshPlan.patch, before!.revision)],
+      const applied = (await push(enabledEnv, deviceOf(a), [operation(freshPlan.patch, before!.revision)],
         new QueryBudget(), Date.parse(now))).results[0];
       expect(applied).toMatchObject({ status: 'applied' });
       const stored = JSON.parse(String((await serverRecord('order', order))?.fields)) as Fields;
@@ -290,7 +297,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       opId: crypto.randomUUID(), deviceId: a.link.deviceId, entity: 'order', entityId: order,
       kind: 'update', fields, baseRevision, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
     });
-    expect((await push(env, deviceOf(a), [operation(plan.patch, before!.revision)], new QueryBudget(), Date.parse(now))).results[0])
+    expect((await push(enabledEnv, deviceOf(a), [operation(plan.patch, before!.revision)], new QueryBudget(), Date.parse(now))).results[0])
       .toMatchObject({ status: 'applied' });
     const saved = await serverRecord('order', order);
     const stored = JSON.parse(String(saved?.fields)) as Fields;
@@ -301,7 +308,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
     const second = prepareDeliveryEdit117(stored, {
       day, ship: true, card: 'Otra tarjeta ficticia',
     }, { at: now, by: a.link.uid, rules: currentRules, leadHours: Number(currentSetting.leadTimeHours ?? 48) });
-    expect((await push(env, deviceOf(a), [operation(second.patch, saved!.revision)], new QueryBudget(), Date.parse(now))).results[0])
+    expect((await push(enabledEnv, deviceOf(a), [operation(second.patch, saved!.revision)], new QueryBudget(), Date.parse(now))).results[0])
       .toMatchObject({ status: 'applied' });
     const after = JSON.parse(String((await serverRecord('order', order))?.fields)) as Fields;
     expect(after.booking117).toBeUndefined();
@@ -359,7 +366,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
       opId: crypto.randomUUID(), deviceId: a.link.deviceId, entity: 'order', entityId: order,
       kind: 'update', fields, baseRevision, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
     });
-    expect((await push(env, deviceOf(a), [operation(plan.patch, before!.revision)], new QueryBudget(), Date.parse(now))).results[0])
+    expect((await push(enabledEnv, deviceOf(a), [operation(plan.patch, before!.revision)], new QueryBudget(), Date.parse(now))).results[0])
       .toMatchObject({ status: 'applied' });
     const converted = await serverRecord('order', order);
     const convertedFields = JSON.parse(String(converted?.fields)) as Fields;
@@ -372,7 +379,7 @@ describe('Worker · Editar entrega vigente v1.17', () => {
     const badEvent = {
       ...event, receiverName: 'Lía ficticia', receiverRelation: 'Clienta ficticia',
     };
-    const badLeg = (await push(env, deviceOf(a), [operation({
+    const badLeg = (await push(enabledEnv, deviceOf(a), [operation({
       state: 'entregado', stateHistory: JSON.stringify(history),
       receiverName: badEvent.receiverName, receiverRelation: badEvent.receiverRelation,
       deliveryHistory: JSON.stringify([badEvent]),
@@ -477,5 +484,197 @@ describe('Worker · Editar entrega vigente v1.17', () => {
     } finally {
       await env.DB.prepare("UPDATE accounts SET permissions = '[\"pedidos\"]' WHERE uid = ?").bind(uid).run();
     }
+  });
+
+  it('#622 epoch: si la época cambia entre la validación del push HTTP y el lote, responde epoch_changed sin filas ni recibos', async () => {
+    const a = await newClient();
+    const quote = id('quo');
+    const order = id('ord');
+    const accepted = await acceptedQuote(a, quote, 100000);
+    const day = futureWeekday(2);
+    await a.engine.createOrder(order, orderFields(a, quote, accepted, {
+      shippingCents: 5000, totalCents: 105000, deliveryDate: day, modality: 'envio',
+      address: 'Calle ficticia 1', recipientName: 'Lía ficticia', shiftId: 't1',
+      deliveryTime: null, state: 'pendiente_anticipo', stateHistory: '[]',
+    }));
+    expect((await a.engine.sync()).state).toBe('synced');
+    const before = await serverRecord('order', order);
+    const currentSetting = await settingFields();
+    const currentRules = readDeliveryRules(currentSetting);
+    const now = new Date().toISOString();
+    const plan = prepareDeliveryEdit117(JSON.parse(String(before?.fields)) as Fields, {
+      day, ship: true, shift: 'Turno 1', zone: 'Centro', addr: 'Calle ficticia 2', dest: 'Otra ficticia',
+      driver: 'Ana Ficticia', job: 'Cumpleaños ficticio', surprise: true, card: 'Tarjeta ficticia',
+    }, { at: now, by: a.link.uid, rules: currentRules, leadHours: Number(currentSetting.leadTimeHours ?? 48) });
+    const operation: Operation = {
+      opId: crypto.randomUUID(), deviceId: a.link.deviceId, entity: 'order', entityId: order,
+      kind: 'update', fields: plan.patch, baseRevision: before!.revision, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
+    };
+    const readMeta = () => env.DB.prepare(
+      "SELECT key, value FROM meta WHERE key IN (?, ?)",
+    ).bind('epoch', 'restored_at_seq').all<{ key: string; value: string }>();
+    const metaBefore = await readMeta();
+    const originalEpoch = metaBefore.results.find((row) => row.key === 'epoch')?.value ?? '';
+    const newEpoch = `${originalEpoch || 'epoch'}-restaurada-${crypto.randomUUID()}`;
+    const newRestoredAtSeq = 622;
+    const writeMeta = async (epoch: string, restoredAtSeq: number) => {
+      await env.DB.prepare(
+        "INSERT INTO meta (key, value) VALUES ('epoch', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).bind(epoch).run();
+      await env.DB.prepare(
+        "INSERT INTO meta (key, value) VALUES ('restored_at_seq', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).bind(String(restoredAtSeq)).run();
+    };
+    const restoreMeta = async () => {
+      for (const key of ['epoch', 'restored_at_seq'] as const) {
+        const row = metaBefore.results.find((entry) => entry.key === key);
+        if (row) await env.DB.prepare('UPDATE meta SET value = ? WHERE key = ?').bind(row.value, key).run();
+        else await env.DB.prepare('DELETE FROM meta WHERE key = ?').bind(key).run();
+      }
+    };
+    const snapshot = () => env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM records) AS rows,
+              (SELECT COUNT(*) FROM change_log) AS log,
+              (SELECT COUNT(*) FROM applied_ops) AS receipts,
+              (SELECT revision FROM records WHERE entity = 'order' AND id = ?) AS revision`,
+    ).bind(order).first<{ rows: number; log: number; receipts: number; revision: number | null }>();
+    const initialSnapshot = await snapshot();
+    const requestWith = (epoch: string) => new Request(`${BASE_URL}/api/v1/push`, {
+      method: 'POST',
+      headers: {
+        authorization: `Device ${a.link.credential}`,
+        'content-type': 'application/json',
+        'x-protocol-version': String(PROTOCOL_VERSION),
+      },
+      body: JSON.stringify({ protocolVersion: PROTOCOL_VERSION, epoch, ops: [operation] }),
+    });
+    try {
+      // The preexisting HTTP epoch guard stays first: a change before it answers 409 without entering the batch.
+      const httpEpoch = `${originalEpoch || 'epoch'}-http-${crypto.randomUUID()}`;
+      const httpRestoredAtSeq = 621;
+      await writeMeta(httpEpoch, httpRestoredAtSeq);
+      try {
+        const rejectedHttp = await worker.fetch(requestWith(originalEpoch), enabledEnv);
+        expect(rejectedHttp.status).toBe(409);
+        expect(await rejectedHttp.json()).toEqual({
+          error: 'epoch_changed', epoch: httpEpoch, restoredAtSeq: httpRestoredAtSeq,
+        });
+      } finally {
+        await restoreMeta();
+      }
+      expect(await snapshot()).toEqual(initialSnapshot);
+      expect(await env.DB.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(operation.opId).first()).toBeNull();
+
+      // Deterministic meta change right before the real DB batch: the batch guard aborts and the route reads the new epoch.
+      let metaChanges = 0;
+      let realBatches = 0;
+      let epochAtRealBatch = '';
+      const nativeDb = enabledEnv.DB;
+      const nativeBatch = nativeDb.batch.bind(nativeDb);
+      const racedEnv = {
+        ...enabledEnv,
+        DB: new Proxy(nativeDb, {
+          get(db, dbProperty) {
+            if (dbProperty === 'batch') {
+              return async (statements: D1PreparedStatement[]) => {
+                metaChanges += 1;
+                await writeMeta(newEpoch, newRestoredAtSeq);
+                const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'epoch'").first<{ value: string }>();
+                epochAtRealBatch = row?.value ?? '';
+                realBatches += 1;
+                return nativeBatch(statements);
+              };
+            }
+            const value = Reflect.get(db, dbProperty, db) as unknown;
+            return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(db) : value;
+          },
+        }),
+      } as typeof env;
+      const response = await worker.fetch(requestWith(originalEpoch), racedEnv);
+      const body = await response.json() as { error?: string; epoch?: string; restoredAtSeq?: number };
+      expect(metaChanges).toBe(1);
+      expect(realBatches).toBe(1);
+      expect(epochAtRealBatch).toBe(newEpoch);
+      expect(response.status).toBe(409);
+      expect(body).toEqual({ error: 'epoch_changed', epoch: newEpoch, restoredAtSeq: newRestoredAtSeq });
+      expect(await serverRecord('order', order)).toEqual(before);
+      expect(await snapshot()).toEqual(initialSnapshot);
+      expect(await env.DB.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(operation.opId).first()).toBeNull();
+    } finally {
+      await restoreMeta();
+    }
+  });
+
+  it('#622 release: sin flag rechaza Editar entrega sin escrituras ni ACK; el reintento de una op aplicada sigue siendo idempotente', async () => {
+    const a = await newClient();
+    const quote = id('quo');
+    const order = id('ord');
+    const accepted = await acceptedQuote(a, quote, 100000);
+    const day = futureWeekday(2);
+    await a.engine.createOrder(order, orderFields(a, quote, accepted, {
+      shippingCents: 5000, totalCents: 105000, deliveryDate: day, modality: 'envio',
+      address: 'Calle ficticia 1', recipientName: 'Lía ficticia', shiftId: 't1',
+      deliveryTime: null, state: 'pendiente_anticipo', stateHistory: '[]',
+    }));
+    expect((await a.engine.sync()).state).toBe('synced');
+    const before = await serverRecord('order', order);
+    const currentSetting = await settingFields();
+    const currentRules = readDeliveryRules(currentSetting);
+    const now = new Date().toISOString();
+    const plan = prepareDeliveryEdit117(JSON.parse(String(before?.fields)) as Fields, {
+      day, ship: true, shift: 'Turno 1', zone: 'Centro', addr: 'Calle ficticia 2', dest: 'Otra ficticia',
+      driver: 'Ana Ficticia', job: 'Cumpleaños ficticio', surprise: true, card: 'Tarjeta ficticia',
+    }, { at: now, by: a.link.uid, rules: currentRules, leadHours: Number(currentSetting.leadTimeHours ?? 48) });
+    const operation: Operation = {
+      opId: crypto.randomUUID(), deviceId: a.link.deviceId, entity: 'order', entityId: order,
+      kind: 'update', fields: plan.patch, baseRevision: before!.revision, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
+    };
+    const writes: string[] = [];
+    const inspected = {
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(db, dbProperty) {
+          if (dbProperty === 'batch') {
+            return async (statements: D1PreparedStatement[]) => {
+              writes.push('batch');
+              return db.batch(statements);
+            };
+          }
+          if (dbProperty === 'prepare') {
+            return (query: string) => {
+              if (/^\s*(?:INSERT|UPDATE|DELETE)\b/i.test(query)) writes.push(query);
+              return db.prepare(query);
+            };
+          }
+          const value = Reflect.get(db, dbProperty, db) as unknown;
+          return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(db) : value;
+        },
+      }),
+    } as typeof env;
+    const snapshot = async () => env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM change_log) AS log,
+              (SELECT COUNT(*) FROM applied_ops) AS acks,
+              (SELECT revision FROM records WHERE entity = 'order' AND id = ?) AS revision`,
+    ).bind(order).first<{ log: number; acks: number; revision: number | null }>();
+
+    const initialSnapshot = await snapshot();
+    const returned = (await push(inspected, deviceOf(a), [operation], new QueryBudget(), Date.parse(now))).results[0];
+    expect(returned).toMatchObject({ status: 'invalid', reason: 'order_extensions_disabled' });
+    expect(writes).toEqual([]);
+    expect(await serverRecord('order', order)).toEqual(before);
+    expect(await snapshot()).toEqual(initialSnapshot);
+    expect(await env.DB.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(operation.opId).first()).toBeNull();
+
+    const applied = (await push(enabledEnv, deviceOf(a), [operation], new QueryBudget(), Date.parse(now))).results[0];
+    expect(applied).toMatchObject({ status: 'applied' });
+    const saved = await serverRecord('order', order);
+    const appliedSnapshot = await snapshot();
+
+    writes.length = 0;
+    const replay = (await push(inspected, deviceOf(a), [operation], new QueryBudget(), Date.parse(now))).results[0];
+    expect(replay).toMatchObject({ status: 'duplicate', opId: operation.opId, record: { revision: saved?.revision } });
+    expect(writes).toEqual([]);
+    expect(await serverRecord('order', order)).toEqual(saved);
+    expect(await snapshot()).toEqual(appliedSnapshot);
   });
 });

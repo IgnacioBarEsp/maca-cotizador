@@ -1,5 +1,9 @@
 import { encodeStock541, formatStockKey541, parseStockKey541 } from '../../../shared/src/domain/shelf117';
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
+import {
+  buildStockAliasIndex117,
+  type StockAliasIndex117,
+} from '../../../shared/src/domain/stock-aliases117';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import type { MaterialRecord } from '../catalog/repository';
 import type { OrderRecord } from './repository';
@@ -87,6 +91,11 @@ function splitKey541(key: string): {
     return { materialId: key, recipeUnit: '', presentationId: null };
   }
   return parsed;
+}
+
+function isPresentationKey541(key: string): boolean {
+  const parsed = parseStockKey541(key);
+  return parsed !== null && parsed.presentationId !== null;
 }
 
 function rowName541(baseName: string, presentationLabel: string | null): string {
@@ -555,7 +564,11 @@ function isMaterialLine541(line: OrderRecord['lines'][number]): line is Material
   return line.type === 'material';
 }
 
-function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
+function parseOrder541(
+  order: OrderRecord,
+  index: number,
+  aliases: StockAliasIndex117,
+): ParsedOrder541 {
   const qtyByKey = new Map<string, number>();
   const packByKey = new Map<string, number>();
   const nameByKey = new Map<string, string>();
@@ -602,10 +615,13 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
 
   for (const line of ingredients) {
     const presentationId = optionalPresentationId541(line.presentationId);
-    const key = formatStockKey541(line.materialId, line.recipeUnit, presentationId);
-    if (key === null) {
+    const rawKey = formatStockKey541(line.materialId, line.recipeUnit, presentationId);
+    if (rawKey === null) {
       throw new Error('El insumo del pedido no es válido.');
     }
+    // Las líneas congeladas y los extras conservan su unidad, cantidad y
+    // precio; solo se resuelven al bucket canónico de su clave de stock.
+    const key = aliases.resolve(rawKey);
     const rawPack = line.unitsPerPackage;
     const pack = Number.isFinite(rawPack) && rawPack > 0 ? rawPack : 1;
     const multiplier = line.measure === 'paquete' ? pack : 1;
@@ -753,17 +769,48 @@ function token541(
   return fnv1a64_541(key + '|' + pairs + '|' + need);
 }
 
+function sourceAliasIndex541(source: Source541): StockAliasIndex117 {
+  return buildStockAliasIndex117(source.stockAliases117);
+}
+
+function equivalentTokens541(
+  rowKey: string,
+  orders: readonly { id: string; qty: number }[],
+  need: number,
+  aliases: StockAliasIndex117,
+): string[] {
+  const tokens = [token541(rowKey, orders, need)];
+  for (const origin of aliases.origins(rowKey)) {
+    if (origin === rowKey) continue;
+    const token = token541(origin, orders, need);
+    if (!tokens.includes(token)) tokens.push(token);
+  }
+  return tokens;
+}
+
 function buildView541(source: Source541, range: Range541): View541 {
   const stock = source.stock;
+  const aliases = sourceAliasIndex541(source);
   const colorLabelsByMaterial = buildColorLabelsByMaterial541(source.items);
 
   const itemByKey = new Map<string, ItemInfo541>();
+  const directCatalogKey = new Map<string, boolean>();
   for (const material of source.items) {
     if (!material) continue;
-    for (const info of parseItem541(material)) {
-      const previous = itemByKey.get(info.key);
-      if (previous === undefined || info.catalogRank > previous.catalogRank) {
-        itemByKey.set(info.key, info);
+    for (const parsedInfo of parseItem541(material)) {
+      const key = aliases.resolve(parsedInfo.key);
+      const info = key === parsedInfo.key ? parsedInfo : { ...parsedInfo, key };
+      const direct = key === parsedInfo.key;
+      const previous = itemByKey.get(key);
+      const previousDirect = directCatalogKey.get(key) === true;
+      if (
+        previous === undefined ||
+        (direct !== previousDirect
+          ? direct
+          : info.catalogRank > previous.catalogRank)
+      ) {
+        itemByKey.set(key, info);
+        directCatalogKey.set(key, direct);
       }
     }
   }
@@ -773,7 +820,7 @@ function buildView541(source: Source541, range: Range541): View541 {
     const order = source.orders[index];
     if (!order) continue;
     if (order.practice) continue;
-    parsedOrders.push(parseOrder541(order, index));
+    parsedOrders.push(parseOrder541(order, index, aliases));
   }
 
   const mode = modeAt541(stock.modes, Number.POSITIVE_INFINITY);
@@ -802,6 +849,7 @@ function buildView541(source: Source541, range: Range541): View541 {
     index: number;
     key: string;
     value: number;
+    direct: boolean;
   };
   type TransitionEvent541 = {
     kind: 1;
@@ -818,12 +866,18 @@ function buildView541(source: Source541, range: Range541): View541 {
   for (let i = 0; i < stock.counts.length; i += 1) {
     const entry = stock.counts[i];
     if (!entry) continue;
+    const rawKey = entry[1];
+    const key = aliases.resolve(rawKey);
     events.push({
       kind: 0,
       time: entry[0],
       index: i,
-      key: entry[1],
+      key,
       value: entry[2],
+      // El stock físico ya migrado vive en la clave canónica; un evento
+      // heredado en la clave antigua nunca se suma al canónico. Si ambos
+      // coinciden en el instante, el recuento canónico directo es el vigente.
+      direct: rawKey === key,
     });
   }
 
@@ -852,7 +906,12 @@ function buildView541(source: Source541, range: Range541): View541 {
   events.sort((a, b) => {
     if (a.time !== b.time) return a.time - b.time;
     if (a.kind !== b.kind) return a.kind - b.kind;
-    if (a.kind === 0 && b.kind === 0) return a.index - b.index;
+    if (a.kind === 0 && b.kind === 0) {
+      if (a.key === b.key && a.direct !== b.direct) {
+        return a.direct ? 1 : -1;
+      }
+      return a.index - b.index;
+    }
     if (a.kind === 1 && b.kind === 1) {
       return (
         comparePlain(a.parsed.order.id, b.parsed.order.id) ||
@@ -964,10 +1023,10 @@ function buildView541(source: Source541, range: Range541): View541 {
 
   const rowKeys = new Set<string>();
   for (const info of itemByKey.values()) {
-    if (info.active) rowKeys.add(info.key);
+    if (info.active) rowKeys.add(aliases.resolve(info.key));
   }
   for (const entry of stock.counts) {
-    const key = entry[1];
+    const key = aliases.resolve(entry[1]);
     if (key.length > 0) rowKeys.add(key);
   }
   for (const parsed of parsedOrders) {
@@ -1137,7 +1196,7 @@ function buildView541(source: Source541, range: Range541): View541 {
   });
 
   const rows: ShelfRow541[] = [];
-  const rowTokenSet = new Set<string>();
+  const acceptedTokenToRow = new Map<string, string>();
 
   for (const key of rowKeys) {
     const display = displayByKey.get(key);
@@ -1169,7 +1228,17 @@ function buildView541(source: Source541, range: Range541): View541 {
       requiredOrders.reduce((sum, order) => sum + order.qty, 0);
     const need = Math.max(0, required - available);
     const token = token541(key, requiredOrders, need);
-    rowTokenSet.add(token);
+    const equivalentTokens = equivalentTokens541(
+      key,
+      requiredOrders,
+      need,
+      aliases,
+    );
+    for (const equivalent of equivalentTokens) {
+      if (!acceptedTokenToRow.has(equivalent)) {
+        acceptedTokenToRow.set(equivalent, token);
+      }
+    }
 
     rows.push({
       key,
@@ -1195,11 +1264,13 @@ function buildView541(source: Source541, range: Range541): View541 {
   const bought: string[] = [];
   const seenBought = new Set<string>();
   for (const token of stock.bought) {
-    if (seenBought.has(token)) continue;
-    if (rowTokenSet.has(token)) {
-      seenBought.add(token);
-      bought.push(token);
-    }
+    // Una marca guardada con la clave antigua sigue cubriendo la misma
+    // lista/need de su fila canónica; se expone una sola vez con su token vivo.
+    const canonicalToken = acceptedTokenToRow.get(token);
+    if (canonicalToken === undefined) continue;
+    if (seenBought.has(canonicalToken)) continue;
+    seenBought.add(canonicalToken);
+    bought.push(canonicalToken);
   }
 
   return {
@@ -1256,6 +1327,7 @@ function hasTransitionBetween541(
 function compactCounts541(
   counts: [number, string, number][],
   orders: readonly OrderRecord[],
+  holdPresentations = false,
 ): [number, string, number][] {
   if (counts.length <= 1) return counts;
 
@@ -1264,11 +1336,16 @@ function compactCounts541(
     string,
     { entry: [number, string, number]; index: number }[]
   >();
+  const keep = new Set<number>();
 
   for (let index = 0; index < counts.length; index += 1) {
     const entry = counts[index];
     if (!entry) continue;
     const key = entry[1];
+    if (holdPresentations && isPresentationKey541(key)) {
+      keep.add(index);
+      continue;
+    }
     const item = { entry, index };
     const existing = groups.get(key);
     if (existing === undefined) {
@@ -1277,8 +1354,6 @@ function compactCounts541(
       existing.push(item);
     }
   }
-
-  const keep = new Set<number>();
 
   for (const list of groups.values()) {
     list.sort((a, b) => a.entry[0] - b.entry[0] || a.index - b.index);
@@ -1330,11 +1405,12 @@ function normalizeModes541(
 
 function lastTimestamp541(
   entries: readonly (readonly [number, ...unknown[]])[],
+  limit = Number.POSITIVE_INFINITY,
 ): number | null {
   let last: number | null = null;
   for (const entry of entries) {
     const timestamp = entry[0];
-    if (typeof timestamp === 'number') {
+    if (typeof timestamp === 'number' && timestamp <= limit) {
       if (last === null || timestamp > last) last = timestamp;
     }
   }
@@ -1351,20 +1427,32 @@ export const FUTURE_TRIM_MS_541 = 6 * 60 * 60 * 1000;
 
 /**
  * Pulls entries stamped too far ahead of `now` back to `now`, keeping the list
- * non-decreasing as the codec requires. Input must already be sorted by time.
+ * non-decreasing as the codec requires. Explicit future entries kept by
+ * `preserve` stay exact but do not move the in-window `previous` floor.
  */
 function trimFuture541<T extends [number, ...unknown[]]>(
   entries: readonly T[],
   now: number,
+  preserve?: (entry: T) => boolean,
 ): T[] {
   const limit = now + FUTURE_TRIM_MS_541;
   let previous = -1;
-  return entries.map((entry) => {
-    let timestamp = entry[0];
-    if (timestamp > limit) timestamp = Math.max(now, previous);
-    previous = timestamp;
-    return (timestamp === entry[0] ? [...entry] : [timestamp, ...entry.slice(1)]) as T;
+  const trimmed = entries.map((entry, index) => {
+    const original = entry[0];
+    const preserved = preserve?.(entry) ?? false;
+    const keptFuture = original > limit && preserved;
+    let timestamp = original;
+    if (original > limit && !preserved) {
+      timestamp = Math.max(now, previous);
+    }
+    if (!keptFuture) previous = timestamp;
+    const next = (
+      timestamp === original ? [...entry] : [timestamp, ...entry.slice(1)]
+    ) as T;
+    return { entry: next, index };
   });
+  trimmed.sort((a, b) => a.entry[0] - b.entry[0] || a.index - b.index);
+  return trimmed.map((item) => item.entry);
 }
 
 /**
@@ -1372,21 +1460,23 @@ function trimFuture541<T extends [number, ...unknown[]]>(
  * never refused for being "before" the last movement: it is placed right after
  * it instead (M3 of the Web v1.17 review).
  *
- * Cap: callers run `trimFuture541` first, so no stored movement sits past
- * `at + FUTURE_TRIM_MS_541`. The stamp is therefore at most
- * `at + FUTURE_TRIM_MS_541 + 1`. Chaining on a future floor cannot climb past
- * that: the next change trims the movement that sits 1 ms over the limit back
- * to "now" before stamping again. The shelf keeps the server's 6 h margin on
- * purpose, so one phone ahead by up to 6 h still orders the shelf like the
- * server does.
+ * Cap: callers run `trimFuture541` first, so non-preserved movements sit within
+ * `at + FUTURE_TRIM_MS_541`. Explicit future presentation tuples may stay exact
+ * beyond that window, but are excluded from the stamp floor. The stamp is
+ * therefore at most `at + FUTURE_TRIM_MS_541 + 1`. Chaining on a future floor
+ * cannot climb past that: the next change trims the movement that sits 1 ms
+ * over the limit back to "now" before stamping again. The shelf keeps the
+ * server's 6 h margin on purpose, so one phone ahead by up to 6 h still orders
+ * the shelf like the server does.
  */
 function stampAfter541(
   modes: readonly [number, Mode541][],
   counts: readonly [number, string, number][],
   at: number,
 ): number {
-  const lastCount = lastTimestamp541(counts);
-  const lastMode = lastTimestamp541(modes);
+  const limit = at + FUTURE_TRIM_MS_541;
+  const lastCount = lastTimestamp541(counts, limit);
+  const lastMode = lastTimestamp541(modes, limit);
   const floor = Math.max(lastCount ?? -1, lastMode ?? -1);
   return at > floor ? at : floor + 1;
 }
@@ -1395,6 +1485,7 @@ export function changeStock541(
   base: Source541,
   change: Change541,
   at: number,
+  holdPresentations = false,
 ): Stock541 {
   if (!Number.isSafeInteger(at) || at < 0) {
     throw new Error('La hora del cambio no es válida.');
@@ -1415,7 +1506,9 @@ export function changeStock541(
   let stamp = at;
   if (change.kind === 'mode' || change.kind === 'count') {
     modes = trimFuture541(modes, at);
-    counts = trimFuture541(counts, at);
+    counts = trimFuture541(counts, at, (entry) =>
+      holdPresentations ? isPresentationKey541(entry[1]) : false,
+    );
     stamp = stampAfter541(modes, counts, at);
     if (!Number.isSafeInteger(stamp)) {
       throw new Error('La hora del cambio no es válida.');
@@ -1456,6 +1549,12 @@ export function changeStock541(
       }
       seen.add(key);
 
+      if (holdPresentations && isPresentationKey541(key)) {
+        throw new Error(
+          'Las existencias con presentación están en pausa. No se guardaron cambios.',
+        );
+      }
+
       if (!knownKeys.has(key)) {
         throw new Error('El insumo del recuento no existe en el estante.');
       }
@@ -1475,7 +1574,7 @@ export function changeStock541(
 
     counts.push(...incoming);
     counts = normalizeCounts541(counts);
-    counts = compactCounts541(counts, base.orders);
+    counts = compactCounts541(counts, base.orders, holdPresentations);
     counts = normalizeCounts541(counts);
   } else if (change.kind === 'mark') {
     const token = change.token;
@@ -1486,12 +1585,43 @@ export function changeStock541(
       throw new Error('La marca del insumo no es válida.');
     }
 
+    const aliases = sourceAliasIndex541(base);
+    const viewRows = buildView541(base, { from: '', to: '' }).rows;
+    let matchedRow = viewRows.find((row) => row.token === token);
+    if (matchedRow === undefined) {
+      matchedRow = viewRows.find((row) =>
+        equivalentTokens541(row.key, row.orders, row.need, aliases).includes(token),
+      );
+    }
+    const canonicalToken = matchedRow?.token ?? token;
+    const equivalentSet = new Set<string>(
+      matchedRow === undefined
+        ? [token]
+        : equivalentTokens541(
+            matchedRow.key,
+            matchedRow.orders,
+            matchedRow.need,
+            aliases,
+          ),
+    );
+    equivalentSet.add(canonicalToken);
+
     if (change.on) {
-      if (!bought.includes(token)) {
-        bought.push(token);
+      // Marcar con la clave antigua o canónica deja una sola marca viva; las
+      // equivalencias previas que cubren la misma lista/need no se duplican.
+      const hadCanonical = bought.includes(canonicalToken);
+      bought = bought.filter(
+        (item) =>
+          !equivalentSet.has(item) ||
+          (hadCanonical && item === canonicalToken),
+      );
+      if (!bought.includes(canonicalToken)) {
+        bought.push(canonicalToken);
       }
     } else {
-      bought = bought.filter((item) => item !== token);
+      // Desmarcar retira también las marcas equivalentes aplicables para que
+      // un token heredado no haga reaparecer la compra.
+      bought = bought.filter((item) => !equivalentSet.has(item));
     }
 
     if (bought.length > 180) {

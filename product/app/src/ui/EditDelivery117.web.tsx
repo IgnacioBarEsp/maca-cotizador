@@ -52,11 +52,73 @@ export type EditDelivery117Props = {
 const STICKY_CUSHION_117 = 16;
 const FIELD_FOCUS_SELECTOR_117 =
   'input, select, textarea, button, summary, a[href], [tabindex]:not([tabindex="-1"])';
+function editDeliveryFooterRule117(tail: string, body: string): string {
+  return (
+    `.answer117[data-testid="edit-delivery-page"] .sticky.actions${tail},` +
+    `.orders117 [data-testid="edit-delivery-page"] .sticky.actions${tail}{${body}}`
+  );
+}
 const EDIT_DELIVERY_FOOTER_STYLE_117 =
-  '.answer117[data-testid="edit-delivery-page"] .sticky.actions,' +
-  '.orders117 [data-testid="edit-delivery-page"] .sticky.actions{' +
-  'padding-inline:16px;' +
-  '}';
+  editDeliveryFooterRule117(
+    '',
+    'padding-inline:16px;' +
+    'display:flex;' +
+    'flex-wrap:wrap;' +
+    'align-items:center;' +
+    'justify-content:flex-end;' +
+    'gap:8px 12px;' +
+    'min-width:0;' +
+    'max-width:100%;' +
+    'box-sizing:border-box;',
+  ) +
+  editDeliveryFooterRule117(' > *', 'min-width:0;') +
+  editDeliveryFooterRule117(
+    ' .editDeliveryPending117',
+    'flex:1 1 150px;' +
+    'display:flex;' +
+    'flex-wrap:wrap;' +
+    'align-items:center;' +
+    'gap:4px 10px;' +
+    'min-width:0;' +
+    'max-width:100%;',
+  ) +
+  editDeliveryFooterRule117(
+    ' .editDeliveryPending117 p',
+    'flex:1 1 120px;' +
+    'margin:0;' +
+    'min-width:0;' +
+    'overflow-wrap:anywhere;',
+  ) +
+  editDeliveryFooterRule117(
+    ' .editDeliveryPending117 progress',
+    'flex:0 1 96px;' +
+    'width:96px;' +
+    'min-width:48px;' +
+    'max-width:100%;' +
+    'height:.5rem;',
+  ) +
+  editDeliveryFooterRule117(
+    ' .editDeliveryPending117 small',
+    'flex:1 1 100%;' +
+    'min-width:0;' +
+    'overflow-wrap:anywhere;',
+  ) +
+  editDeliveryFooterRule117(
+    ' > .btn',
+    'flex:0 1 auto;' +
+    'min-width:0;' +
+    'max-width:100%;' +
+    'min-height:48px;' +
+    'white-space:normal;' +
+    'overflow-wrap:anywhere;' +
+    'text-align:center;' +
+    'line-height:1.2;',
+  ) +
+  editDeliveryFooterRule117(' > .btn svg', 'flex:0 0 auto;') +
+  editDeliveryFooterRule117(
+    ' > .btn span',
+    'min-width:0;overflow-wrap:anywhere;',
+  );
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -588,6 +650,10 @@ export function EditDelivery117({
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const pending = pendingOpId !== null;
   const busyFields = saving || pending;
+  const showProgress = saving || pending;
+  const progressNotice = pending && !online
+    ? EDIT_DELIVERY_OFFLINE_NOTICE_117
+    : EDIT_DELIVERY_PENDING_NOTICE_117;
   const meta = openedItem.meta as unknown as Record<string, unknown>;
   const name = openedItem.order.description.trim() || 'Ramo a medida';
   const buyer = str(meta.buyer);
@@ -618,22 +684,23 @@ export function EditDelivery117({
               busy={busyFields}
               errorVersion={errorVersion}
             />
-            {pending ? (
-              <div
-                className="panel stack"
-                role="status"
-                aria-live="polite"
-                data-testid="edit-delivery-pending"
-              >
-                <p>{online ? EDIT_DELIVERY_PENDING_NOTICE_117 : EDIT_DELIVERY_OFFLINE_NOTICE_117}</p>
-                <progress aria-label="Guardando entrega" aria-valuetext={online ? EDIT_DELIVERY_PENDING_NOTICE_117 : EDIT_DELIVERY_OFFLINE_NOTICE_117} />
-                <small>Puedes volver: el borrador se conserva hasta confirmar el guardado.</small>
-              </div>
-            ) : null}
           </div>
         </div>
 
         <BookingFooter117>
+          {showProgress ? (
+            <div
+              className="editDeliveryPending117"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              data-testid="edit-delivery-pending"
+            >
+              <p>{progressNotice}</p>
+              <progress aria-label="Guardando entrega" aria-valuetext={progressNotice} />
+              <small>Puedes volver: el borrador se conserva hasta confirmar el guardado.</small>
+            </div>
+          ) : null}
           {canOrders ? (
             <button
               type="button"

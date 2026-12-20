@@ -4,12 +4,16 @@ import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared
 import {
   EDIT_DELIVERY_PENDING_NOTICE_117,
   EDIT_DELIVERY_REJECTED_NOTICE_117,
+  EDIT_DELIVERY_RECOVERY_CONFIRM_NOTICE_117,
   clearEditDeliveryDraft117,
   clearEditDeliveryPending117,
+  discardEditDeliveryFailure117,
   editDeliveryAckState117,
+  editDeliveryRecoveryPlan117,
   readEditDeliveryAck117,
   readEditDeliveryDraft117,
   readEditDeliveryPending117,
+  readEditDeliveryRecovery117,
   writeEditDeliveryDraft117,
   writeEditDeliveryPending117,
   type EditDeliveryDraftScope117,
@@ -60,6 +64,15 @@ function conflictEntry(opId = 'op-1', current: unknown = order('2026-12-26', 2))
 
 function failedEntry(reason = 'invalid', record: unknown = order('2026-12-25', 2)): FailedOp {
   return { localSeq: 1, op: pendingEntry().op, reason, record } as unknown as FailedOp;
+}
+
+function failedFor(opId: string, entityId = 'o1', fields: Record<string, unknown> = { deliveryDate: '2026-12-24' }): FailedOp {
+  return {
+    localSeq: 1,
+    op: { opId, deviceId: 'dev-1', entity: 'order', entityId, kind: 'update', fields, protocolVersion: 117 },
+    reason: 'invalid',
+    record: order('2026-12-25', 3),
+  } as unknown as FailedOp;
 }
 
 type StoreState = {
@@ -203,5 +216,66 @@ describe('Editar entrega #622: pending, ACK y rechazo con sesión', () => {
     clearEditDeliveryPending117(scope);
     expect(readEditDeliveryDraft117(scope)).toBeNull();
     expect(readEditDeliveryDraft117({ ...scope, session: 'otra-sesion' })).toBeNull();
+  });
+
+  it('no descarta otros intentos, conflictos ni con permiso revocado; el borrador sigue intacto', async () => {
+    writeEditDeliveryDraft117(scope, draft);
+    const live = { live: true };
+    const discardFailed = vi.fn(async () => {});
+    const make = (state: StoreState, allowed = true): OrdersProps117 => {
+      const props = propsFor(state, live);
+      (props.port.deps as unknown as { engine: unknown }).engine = { discardFailed };
+      (props as unknown as { canWrite: () => boolean }).canWrite = () => allowed;
+      return props;
+    };
+    const base = { records: [order('2026-12-24', 2)], pending: [], conflicts: [] };
+    const otherFailed: StoreState = { ...base, failed: [failedEntry(), failedFor('op-2')] };
+    expect(editDeliveryRecoveryPlan117({ ...otherFailed, orderId: 'o1', opId: 'op-1' }))
+      .toMatchObject({ status: 'blocked', reason: 'other' });
+    expect(await discardEditDeliveryFailure117(make(otherFailed), scope, 'o1', 'op-1'))
+      .toMatchObject({ status: 'blocked', reason: 'other' });
+    expect(await discardEditDeliveryFailure117(make({ ...base, failed: [] }), scope, 'o1', 'op-1'))
+      .toMatchObject({ status: 'blocked', reason: 'missing' });
+    const nonEdit: StoreState = { ...base, failed: [failedFor('op-1', 'o1', { state: 'listo' })] };
+    expect(await discardEditDeliveryFailure117(make(nonEdit), scope, 'o1', 'op-1'))
+      .toMatchObject({ status: 'blocked', reason: 'not-edit' });
+    const conflicted: StoreState = { ...base, failed: [failedEntry()], conflicts: [conflictEntry('op-2')] };
+    expect(await discardEditDeliveryFailure117(make(conflicted), scope, 'o1', 'op-1'))
+      .toMatchObject({ status: 'blocked', reason: 'other' });
+    const recoverable: StoreState = { ...base, failed: [failedEntry()] };
+    const revoked = make(recoverable, false);
+    expect(await readEditDeliveryRecovery117(revoked, scope, 'o1', 'op-1', true))
+      .toMatchObject({ status: 'blocked', reason: 'permission' });
+    expect(await discardEditDeliveryFailure117(revoked, scope, 'o1', 'op-1', true))
+      .toMatchObject({ status: 'blocked', reason: 'permission' });
+    expect(discardFailed).not.toHaveBeenCalled();
+    expect(readEditDeliveryDraft117(scope)).toMatchObject(draft);
+  });
+
+  it('confirma que es irreversible y conserva el borrador; solo abandona el rechazo exacto', async () => {
+    writeEditDeliveryDraft117(scope, draft);
+    const live = { live: true };
+    const state: StoreState = {
+      records: [order('2026-12-24', 2)],
+      pending: [],
+      failed: [failedEntry(), failedFor('op-other', 'o2')],
+      conflicts: [],
+    };
+    const discardFailed = vi.fn(async (opId: string) => {
+      state.failed = state.failed.filter((entry) => entry.op.opId !== opId);
+    });
+    const props = propsFor(state, live);
+    (props.port.deps as unknown as { engine: unknown }).engine = { discardFailed };
+
+    const result = await discardEditDeliveryFailure117(props, scope, 'o1', 'op-1');
+    expect(result).toMatchObject({ status: 'recovered', opId: 'op-1', stillBlocked: false });
+    expect(discardFailed).toHaveBeenCalledTimes(1);
+    expect(discardFailed).toHaveBeenCalledWith('op-1', false);
+    expect(state.failed.map((entry) => entry.op.opId)).toEqual(['op-other']);
+    expect(readEditDeliveryDraft117(scope)).toMatchObject(draft);
+    expect(EDIT_DELIVERY_RECOVERY_CONFIRM_NOTICE_117).toMatch(/irreversible/i);
+    expect(EDIT_DELIVERY_RECOVERY_CONFIRM_NOTICE_117).toMatch(/borrador/i);
+    expect(EDIT_DELIVERY_RECOVERY_CONFIRM_NOTICE_117).toMatch(/corregir/i);
+    expect(EDIT_DELIVERY_RECOVERY_CONFIRM_NOTICE_117).toMatch(/guardar/i);
   });
 });

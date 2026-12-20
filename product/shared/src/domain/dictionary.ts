@@ -3,6 +3,7 @@
 
 import {readAnswer117} from './answer117';
 import {readStock541} from './shelf117';
+import {readStockAliases117} from './stock-aliases117';
 import {readDates547} from './dates117';
 import {readBooking117} from './booking-fields117';
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
@@ -10,6 +11,7 @@ import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, ty
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE, RECIPE_UNITS } from './material-presentations';
+import { isValidPresentationBin } from './presentation-bin117';
 export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
@@ -32,12 +34,15 @@ export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
   order: ['quoteId', 'folio', 'origin'],
-  material: ['seedDigest'],
+  // #609: mergedInto117 sólo lo escribe el Worker de unión; sync normal no lo crea ni lo cambia.
+  material: ['seedDigest', 'mergedInto117'],
   model: ['seedDigest'],
 };
 
 /** Fields only the server or the retention process writes; a device operation that sets them is refused. */
 export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
+  setting: ['stockAliases117'],
+  material: ['mergedInto117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
   order: ['folioReview', 'anonymizedAt'],
@@ -333,8 +338,15 @@ const readJsonArray = (value: unknown): unknown[] | null => {
   }
 };
 
+const PRESENTATION_KEYS = new Set([
+  'id', 'label', 'unitsPerPackage', 'recipeUnit', 'size', 'colorId',
+  'packagePriceCents', 'seasonPriceCents', 'active', 'base', 'binnedAt117', 'previousActive117',
+]);
+
 const isPresentation = (entry: unknown): boolean => {
   if (!isObject(entry) || !isPresentationId(entry.id) || !isShortText(entry.label) || typeof entry.active !== 'boolean') return false;
+  if (Object.keys(entry).some((key) => !PRESENTATION_KEYS.has(key))) return false;
+  if (!isValidPresentationBin(entry)) return false;
   if (entry.base !== undefined && entry.base !== true) return false;
   if (entry.size !== undefined && !isShortText(entry.size)) return false;
   if (entry.colorId !== undefined && !isPresentationId(entry.colorId)) return false;
@@ -350,6 +362,10 @@ const isPresentation = (entry: unknown): boolean => {
     packagePriceCents: entry.packagePriceCents,
     seasonPriceCents: entry.seasonPriceCents,
     recipeUnit: entry.recipeUnit,
+    base: entry.base,
+    active: entry.active,
+    binnedAt117: entry.binnedAt117,
+    previousActive117: entry.previousActive117,
   });
 };
 
@@ -426,6 +442,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     factors: req(jsonList(isFactor, 1, MAX_PRICES, (items) => exactlyOneBase(items) && uniqueIds(items))),
     pricingMode: opt(oneOf(PRICING_MODES)),
     shelf117: opt((value) => typeof value === 'string' && readStock541(value) !== null ? null : 'json'),
+    stockAliases117: opt((value) => typeof value === 'string' && readStockAliases117(value) !== null ? null : 'json'),
     dates117: opt((value) => typeof value === 'string' && readDates547(value) !== null ? null : 'json'),
     depositPercent: req(integer(0, 100)),
     leadTimeHours: req(integer(0, 24 * 60)),
@@ -465,8 +482,12 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     photoKey: opt(text(200)),
     seedDigest: opt(seedDigestCheck),
+    // #555: en la papelera desde este instante. Ausente o null: activo.
     binnedAt117: opt(instant),
     binBatch117: opt(id),
+    // #609: material origen unido; apunta al material destino. Sólo Worker. Mientras existe,
+    // sync/UI no deben recuperarlo en genérico ni editar el origen: se deshace desde el recibo.
+    mergedInto117: opt(id),
   },
   model: {
     ...common,
@@ -675,11 +696,17 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     const history = JSON.parse(String(fields.stateHistory)) as StateChange[];
     const otherModality: DeliveryMode = modality === 'envio' ? 'recoleccion' : 'envio';
     if (history.some((change, index) => {
+      // #555: a cancelled order returns to the state it left when it was cancelled.
+      const previous = index > 0 ? history[index - 1] : undefined;
+      // With a refund it returns to «Falta anticipo» (reactivationState555 decides which, on the server).
+      const reactivation = change.from === 'cancelado' && previous?.to === 'cancelado'
+        && (previous.from === change.to || change.to === 'pendiente_anticipo')
+        && change.to !== 'cancelado' && change.to !== 'entregado';
       // Earlier legs stay valid under the modality they had when a delivery edit later switches
       // modality; only the latest leg is required to follow the current modality.
       const reason = change.reason?.trim();
       const modes: DeliveryMode[] = index === history.length - 1 ? [modality] : [modality, otherModality];
-      const valid = modes.some((mode) => {
+      const valid = reactivation || modes.some((mode) => {
         const transition = orderTransition(change.from, change.to, mode);
         return transition !== null && (transition === 'forward' || Boolean(reason));
       });

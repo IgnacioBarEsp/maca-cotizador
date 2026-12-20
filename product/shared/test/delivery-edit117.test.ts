@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readDeliveryRules } from '../src/domain/delivery';
-import { deliveryEditProblem117, prepareDeliveryEdit117 } from '../src/domain/delivery-edit117';
+import { deliveryEditProblem117, isDeliveryEditFields117, prepareDeliveryEdit117 } from '../src/domain/delivery-edit117';
 import { validateRecord } from '../src/domain/dictionary';
 import { SEED_SETTINGS } from '../src/domain/seed';
 import type { Fields } from '../src/protocol/types';
@@ -38,6 +38,24 @@ function order(patch: Fields = {}): Fields {
 }
 
 describe('dominio de Editar entrega v1.17', () => {
+  it('clasifica el contrato nuevo sin confundir un patch legado simple', () => {
+    expect(isDeliveryEditFields117({ recipientName: 'Otra ficticia' })).toBe(false);
+    expect(isDeliveryEditFields117({ cardMessage: 'Otra tarjeta', deliveryDate: '2026-12-24' })).toBe(false);
+    expect(isDeliveryEditFields117({ booking117: 'reserva' })).toBe(true);
+    expect(isDeliveryEditFields117({ deliveryJob117: null })).toBe(true);
+    expect(isDeliveryEditFields117({
+      deliveryDate: '2026-12-24', modality: 'envio', deliveryTime: null, shiftId: 't1', zoneId: 'zona-ficticia',
+      address: 'Calle ficticia 1', addressRefs: null, recipientName: 'Lía ficticia', recipientPhone: null,
+      cardMessage: null, deliveryMedium: null, ruleOverrides: '[]', state: 'listo',
+      stateHistory: JSON.stringify([{ from: 'en_camino', to: 'listo', at, by }]),
+    })).toBe(true);
+    expect(isDeliveryEditFields117({
+      deliveryDate: '2026-12-24', modality: 'envio', deliveryTime: null, shiftId: 't1', zoneId: 'zona-ficticia',
+      address: 'Calle ficticia 1', addressRefs: null, recipientName: 'Lía ficticia', recipientPhone: null,
+      cardMessage: null, deliveryMedium: null, ruleOverrides: '[]', state: 'listo',
+    })).toBe(false);
+  });
+
   it('conserva importe, cargo, receta y pagos al cambiar fecha y pasar a recolección con limpieza', () => {
     const original = order({
       state: 'en_camino',

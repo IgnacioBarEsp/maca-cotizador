@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset=utf-8>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presentaciones · Retirar</title>
+<style>
+:root{--bg:#f3ecdf;--ink:#1a2b42;--paper:#fffdf8;--mut:#4c5a69;--acc:#1e4b73;--line:#d9cebd}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+main{max-width:420px;margin:auto;padding:20px}
+h1,h2,h3,p{margin:0}
+h1{font:700 30px/1.1 Georgia,serif;margin:2px 0 4px}
+h2{font:700 22px/1.2 Georgia,serif}
+h3{font:700 23px/1.15 Georgia,serif}
+.sub,.mini{color:var(--mut);font-size:14px}
+.sec{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:20px 0 8px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 10px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.k{margin-bottom:2px;color:var(--mut);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ic{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:1px solid var(--acc);border-radius:4px;background:var(--paper);color:var(--ink);font:26px/1 system-ui;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--acc);border-radius:4px;background:var(--paper);color:var(--acc);font:inherit;font-weight:600;line-height:1.25;text-align:center;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.wide{width:100%}
+.textbtn{display:inline-flex;align-items:center;min-height:48px;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:var(--acc);font:inherit;font-weight:700;line-height:1.3;text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.menu{margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.menu .btn{justify-content:flex-start;border:0;padding-left:8px}
+.nota{margin-top:10px;color:var(--mut);font-size:14px;line-height:1.4}
+#acc{margin-top:2px}
+#acc:empty{display:none}
+dl{display:grid;gap:8px;margin:12px 0 0}
+dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:15px}
+dt{color:var(--mut)}
+dd{margin:0;font-weight:600;text-align:right;min-width:0}
+.foot{margin-top:14px}
+.aviso{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px;border:2px solid var(--acc);border-radius:16px;background:var(--paper)}
+.aviso p{flex:1 1 150px}
+.aviso .btn{background:var(--acc);color:#fff}
+.alerta{margin-top:12px}
+.alerta:focus{outline:3px solid var(--acc);outline-offset:2px}
+.permiso{margin-top:10px}
+.vacio{padding:10px 0}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Presentaciones</h1>
+<p class=sub id=rol><b id=rolTitulo>Rol: administradora.</b> <span id=rolTexto>Solo administradora puede retirar y restaurar.</span></p>
+</header>
+<section aria-labelledby=ta>
+<h2 class=sec id=ta>Activas</h2>
+<article class=card id=grande aria-labelledby=gn>
+<div class=top>
+<div><p class=k>Presentación</p><h3 id=gn>Grande</h3></div>
+<div class=ctl><span id=slot></span></div>
+</div>
+<p class=nota id=notaRetiro>Deja de aparecer al elegir insumos para nuevas recetas. Se conservan la compra, el saldo y el historial.</p>
+<div class=menu id=menu role=menu aria-labelledby=mas hidden><button type=button class="btn wide" id=rb role=menuitem>Retirar presentación</button></div>
+<div id=acc></div>
+<dl>
+<div><dt>Identidad</dt><dd>Maca andina · Grande</dd></div>
+<div><dt>Costo</dt><dd>$ 48.000</dd></div>
+<div><dt>Paquete</dt><dd>Bolsa 500 g + etiqueta</dd></div>
+</dl>
+</article>
+<div class=aviso id=aviso hidden>
+<p><b>Grande</b> se retiró de Activas. El recibo queda guardado en Papelera.</p>
+<button type=button class=btn id=deshacer aria-label="Deshacer retiro de la presentación Grande">Deshacer</button>
+</div>
+</section>
+<section aria-labelledby=tp>
+<div class=sec><h2 id=tp>Papelera</h2><span class=mini>historial</span></div>
+<p class="vacio mini" id=vacio>Sin presentaciones retiradas.</p>
+<article class=card id=registro hidden aria-labelledby=rn>
+<div class=top>
+<div><p class=k>Recibo de retiro</p><h3 id=rn>Grande</h3></div>
+</div>
+<dl>
+<div><dt>Identidad</dt><dd>Maca andina · Grande</dd></div>
+<div><dt>Costo</dt><dd>$ 48.000</dd></div>
+<div><dt>Paquete</dt><dd>Bolsa 500 g + etiqueta</dd></div>
+<div><dt>Estado</dt><dd>Retirada</dd></div>
+</dl>
+<div class="aviso alerta" id=conflicto role=alert tabindex=-1 hidden>
+<p><b>No se puede restaurar Grande.</b> La presentación cambió después del retiro; el recibo se conserva sin cambios.</p>
+</div>
+<p class="mini permiso" id=permisoPapelera hidden>Solo administradora puede restaurar desde Papelera. Tu rol puede consultar el recibo, sin controles.</p>
+<button type=button class="btn wide foot" id=restaurar>Restaurar</button>
+</article>
+</section>
+<p class=sr id=live role=status aria-live=polite aria-atomic=true></p>
+</main>
+<script>
+const q=new URLSearchParams(location.search);
+const B=q.has('b')||/^b$/i.test(q.get('v')||q.get('variante')||'');
+const admin=(q.get('rol')||'')!=='operadora';
+const conflicto=q.has('conflicto');
+const $=id=>document.getElementById(id);
+const CLAVE='maca.609.retiro';
+const DATOS={id:'maca-andina-grande',nombre:'Grande',identidad:'Maca andina · Grande',costo:'$ 48.000',paquete:'Bolsa 500 g + etiqueta'};
+const rolT=$('rolTitulo'),rolX=$('rolTexto'),acc=$('acc'),slot=$('slot'),nota=$('notaRetiro');
+const G=$('grande'),R=$('registro'),VAC=$('vacio'),AV=$('aviso'),D=$('deshacer'),L=$('live'),C=$('conflicto'),M=$('menu'),rb=$('rb'),rest=$('restaurar'),permisoP=$('permisoPapelera');
+let mas=$('mas'),ra=$('ra'),retirada=false;
+if(!admin){
+  rolT.textContent='Rol: operadora.';
+  rolX.textContent='Solo administradora puede retirar o restaurar. Tu rol puede consultar, sin controles.';
+  nota.hidden=true;
+  slot.remove();
+  M.remove();
+  AV.remove();
+  acc.innerHTML='<p class="mini permiso">Solo administradora puede retirar esta presentación. Tu rol no tiene controles.</p>';
+  rest.remove();
+  permisoP.hidden=false;
+}else if(B){
+  slot.outerHTML='<button type=button class=ic id=mas aria-label="Opciones de la presentación Grande" aria-haspopup=menu aria-expanded=false aria-controls=menu>⋮</button>';
+  mas=$('mas');
+}else{
+  slot.remove();
+  M.remove();
+  acc.innerHTML='<button type=button class=textbtn id=ra>Retirar presentación</button>';
+  ra=$('ra');
+}
+function leer(){try{const d=JSON.parse(localStorage.getItem(CLAVE));return d&&typeof d==='object'?d:null}catch(e){return null}}
+function guardarRecibo(){
+  const valor={retirada:true,recibo:{id:DATOS.id,nombre:DATOS.nombre,identidad:DATOS.identidad,costo:DATOS.costo,paquete:DATOS.paquete,estado:'Retirada'}};
+  try{localStorage.setItem(CLAVE,JSON.stringify(valor))}catch(e){}
+}
+function borrar(){try{localStorage.removeItem(CLAVE)}catch(e){}}
+function pintar(estaRetirada,conAviso){
+  retirada=estaRetirada;
+  G.hidden=retirada;R.hidden=!retirada;VAC.hidden=retirada;AV.hidden=!(retirada&&conAviso);
+  if(!retirada)C.hidden=true;
+}
+function foco(){const t=admin?(B?mas:ra):null;if(t&&t.isConnected&&!t.hidden)t.focus()}
+function menu(abierto){
+  if(!M.isConnected||!mas)return;
+  M.hidden=!abierto;mas.setAttribute('aria-expanded',String(abierto));
+  if(abierto)rb.focus();
+}
+function retirar(){
+  if(retirada)return;
+  if(mas)menu(false);
+  guardarRecibo();pintar(true,true);
+  L.textContent='Grande se retiró de Activas. Deshacer disponible. Recibo guardado en Papelera con identidad, costo, paquete y estado Retirada.';
+  D.focus();
+}
+function bloquear(){
+  guardarRecibo();
+  R.hidden=false;VAC.hidden=true;G.hidden=true;retirada=true;C.hidden=false;
+  L.textContent='No se puede restaurar Grande: la presentación cambió después del retiro. El recibo se conserva sin cambios.';
+  C.focus();
+}
+function restaurar(){
+  if(!retirada)return;
+  if(conflicto){bloquear();return}
+  borrar();pintar(false,false);
+  L.textContent='Grande restaurada en Activas.';
+  foco();
+}
+const previo=leer();
+pintar(!!(previo&&previo.retirada===true),false);
+if(ra)ra.onclick=retirar;
+D.onclick=restaurar;
+if(rest)rest.onclick=restaurar;
+if(mas&&M.isConnected){
+  mas.onclick=()=>menu(M.hidden);
+  rb.onclick=retirar;
+  M.addEventListener('focusout',e=>{
+    if(M.hidden)return;
+    const t=e.relatedTarget;
+    if(t===mas)return;
+    if(!t||!M.contains(t))menu(false);
+  });
+  document.addEventListener('click',e=>{
+    if(!M.hidden&&e.target!==mas&&!M.contains(e.target))menu(false);
+  });
+  document.addEventListener('keydown',e=>{
+    if(M.hidden)return;
+    if(e.key==='Escape'){e.preventDefault();menu(false);mas.focus();return}
+    if(e.key==='Tab'){
+      e.preventDefault();
+      menu(false);
+      const visibles=[...document.querySelectorAll('button')].filter(b=>b.isConnected&&!b.hidden&&b.offsetParent!==null&&b!==rb);
+      const i=visibles.indexOf(mas);
+      const destino=e.shiftKey?mas:(visibles[i+1]||mas);
+      destino.focus();
+    }
+  });
+}
+</script>
+</body>
+</html>
