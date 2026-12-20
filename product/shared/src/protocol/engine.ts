@@ -15,6 +15,7 @@ import { agreedOrder117, matchesAgreed117 } from '../domain/booking117';
 import { REFUND_NOTE555, refundablePayments555 } from '../domain/bin555';
 import { validExtrasCatalog545 } from '../domain/addition-catalog117';
 import { localDate } from '../domain/quote';
+import { readModelPage117, readSettingPage117 } from '../domain/page117';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
   ORDERS_CAPABILITY,
@@ -26,6 +27,7 @@ import {
   changesPresentations,
   changesShelf541,
   changesDates547,
+  changesPage117,
   changesBin555,
   changesDeliveryRules,
   formatFolio,
@@ -223,6 +225,30 @@ function counterReversalAckProblem117(op: Operation, result: OpResult): string |
     || !sameFields117(quote.fields, reversal.quote.fields)) {
     return 'missing_counter_reversal_ack';
   }
+  return null;
+}
+
+/**
+ * #565 p7: a first-visibility companion is only acknowledged when the account confirms both canonical records in the
+ * same answer: the visible model as `record` and the global setting carrying the durable marker as `related`.
+ */
+function pageVisibilityAckProblem117(op: Operation, result: OpResult): string | null {
+  const companion = op.pageVisibility117;
+  if (!companion) return null;
+  const model = result.record;
+  if (!model || model.entity !== 'model' || model.id !== op.entityId || model.deleted || model.seq <= 0) {
+    return 'missing_page_visibility_ack';
+  }
+  const modelPage = readModelPage117(model.fields.page117) ?? { visible: false };
+  if (modelPage.visible !== companion.visible) return 'missing_page_visibility_ack';
+  const setting = (result.related ?? []).find((record) =>
+    record.entity === 'setting' && record.id === companion.settingId);
+  if (!setting || setting.deleted || setting.seq <= 0
+    || setting.fields.page117 !== companion.fields.page117) {
+    return 'missing_page_visibility_ack';
+  }
+  const settingPage = readSettingPage117(setting.fields.page117);
+  if (settingPage.published?.bouquets !== true) return 'missing_page_visibility_ack';
   return null;
 }
 
@@ -793,7 +819,7 @@ export class SyncEngine {
           ? { baseRevision: existing.revision, prevOpId: null }
           : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
             || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-            || changesBin555(entity, patch) || presentations || changesTrackNew117(entity, patch)
+            || changesBin555(entity, patch) || changesPage117(entity, patch) || presentations || changesTrackNew117(entity, patch)
           ? {
               baseRevision: presentations
                 ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
@@ -1360,6 +1386,9 @@ export class SyncEngine {
     const rejectedCounterSales = new Set<string>();
     const authoritativeQuotes = new Set<string>();
     const failedReversals: Operation[] = [];
+    const failedPageVisibility: Operation[] = [];
+    const restorePageSetting: Operation[] = [];
+    const restorePageModel: Operation[] = [];
     const heldOpIds = new Set<string>();
     const held = new Map<string, Set<string> | null>();
 
@@ -1404,6 +1433,15 @@ export class SyncEngine {
         }
         return;
       }
+      const pageVisibility = entry.op.pageVisibility117;
+      const pageVisibilityAckProblem = pageVisibility && (result.status === 'applied' || result.status === 'duplicate')
+        ? pageVisibilityAckProblem117(entry.op, result) : null;
+      if (pageVisibilityAckProblem) {
+        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: pageVisibilityAckProblem, record: result.record });
+        report.failed += 1;
+        failedPageVisibility.push(entry.op);
+        return;
+      }
       const initialPayment = entry.op.initialPayment;
       const missingInitialPayment = initialPayment && (result.status === 'applied' || result.status === 'duplicate')
         && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
@@ -1435,6 +1473,12 @@ export class SyncEngine {
         latest.set(recordKey(related.entity, related.id), fromRemote(related));
         if (related.entity === 'quote' && !related.deleted) authoritativeQuotes.add(related.id);
       }
+      if (pageVisibility && result.status !== 'applied' && result.status !== 'duplicate'
+        && !result.related?.some((record) => record.entity === 'setting' && record.id === pageVisibility.settingId)) {
+        // Refusal without the canonical setting: never keep the optimistic durable marker on this phone.
+        restorePageSetting.push(entry.op);
+      }
+      if (pageVisibility && result.status === 'invalid' && !result.record) restorePageModel.push(entry.op);
       // A create the server never stored (the quote already has an order, the parent was deleted)
       // leaves a local tombstone instead of an orphan record that would never synchronize.
       const neverStored = (result.status === 'conflict' || result.status === 'gone') && result.record?.id !== entry.op.entityId;
@@ -1486,6 +1530,38 @@ export class SyncEngine {
       if (!latest.has(orderKey) && reversal.previousOrderFields) {
         const local = await this.store.getRecord('order', op.entityId);
         if (local && !local.deleted) latest.set(orderKey, { ...local, fields: { ...reversal.previousOrderFields } });
+      }
+    }
+    for (const op of failedPageVisibility) {
+      const companion = op.pageVisibility117;
+      if (!companion) continue;
+      const modelKey = recordKey('model', op.entityId);
+      if (!latest.has(modelKey) && companion.previousModelFields) {
+        const local = await this.store.getRecord('model', op.entityId);
+        if (local && !local.deleted) latest.set(modelKey, { ...local, fields: { ...companion.previousModelFields } });
+      }
+      const settingKey = recordKey('setting', companion.settingId);
+      if (!latest.has(settingKey) && companion.previousSettingFields) {
+        const local = await this.store.getRecord('setting', companion.settingId);
+        if (local && !local.deleted) latest.set(settingKey, { ...local, fields: { ...companion.previousSettingFields } });
+      }
+    }
+    for (const op of restorePageSetting) {
+      const companion = op.pageVisibility117;
+      if (!companion) continue;
+      const settingKey = recordKey('setting', companion.settingId);
+      if (!latest.has(settingKey) && companion.previousSettingFields) {
+        const local = await this.store.getRecord('setting', companion.settingId);
+        if (local && !local.deleted) latest.set(settingKey, { ...local, fields: { ...companion.previousSettingFields } });
+      }
+    }
+    for (const op of restorePageModel) {
+      const companion = op.pageVisibility117;
+      if (!companion) continue;
+      const modelKey = recordKey('model', op.entityId);
+      if (!latest.has(modelKey) && companion.previousModelFields) {
+        const local = await this.store.getRecord('model', op.entityId);
+        if (local && !local.deleted) latest.set(modelKey, { ...local, fields: { ...companion.previousModelFields } });
       }
     }
 
@@ -2014,6 +2090,7 @@ function mutationKeys(op: Operation): string[] {
       recordKey('payment', counterReversal.payment.id),
       recordKey('quote', counterReversal.quote.id),
     ] : []),
+    ...(op.pageVisibility117 ? [recordKey('setting', op.pageVisibility117.settingId)] : []),
   ];
 }
 

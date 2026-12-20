@@ -15,6 +15,7 @@ import { isValidPresentationBin } from './presentation-bin117';
 export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
+import { checkModelPage117, checkPagePosts117, checkSettingPage117 } from './page117';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
 import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
 import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
@@ -520,6 +521,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     retentionRecipientDays: req(integer(1, 3650)),
     retentionOpenQuoteDays: req(integer(1, 3650)),
     quoteValidDays: opt(integer(1, 60)),
+    // Mi página (#565): opcionales; ausentes significan «como hoy» y precios apagados.
+    page117: opt(checkSettingPage117),
+    pagePosts117: opt(checkPagePosts117),
     // Seguimiento (#560): «Activar en pedidos nuevos»; ausente es apagado.
     trackNew117: opt(bool),
   },
@@ -565,6 +569,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     sizeName: opt(text(SHORT_TEXT_MAX)),
     active: req(bool),
     favorite117: opt(bool),
+    page117: opt(checkModelPage117),
     binnedAt117: opt(instant),
     binBatch117: opt(id),
   },

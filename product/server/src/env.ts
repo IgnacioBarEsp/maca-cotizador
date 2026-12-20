@@ -17,6 +17,21 @@ export interface Env {
   RATE_LIMITER?: RateLimit;
   /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
   DIAGNOSTICS?: string;
+  /**
+   * Workshop whose Mi página the public read-only routes publish (#565). Unset: both public routes answer 404. With the
+   * isolated entry it must equal WORKSHOP_ID.
+   */
+  PUBLIC_PAGE_WORKSHOP?: string;
+  /** Workers Rate Limiting binding of the public page JSON, 60 requests a minute per address (hot-patch.md of #565). */
+  PUBLIC_RATE_LIMITER?: RateLimit;
+  /** Workers Rate Limiting binding of the public page images, 240 requests a minute per address (hot-patch.md of #565). */
+  PUBLIC_IMAGE_RATE_LIMITER?: RateLimit;
+  /**
+   * Secret shared with the landing's Pages function (its PAGINA_API_SECRETO, same value; set with `wrangler secret put`,
+   * never in the repository). With it, and only on the two public paths, the visitor address the function forwards
+   * counts for the rate limits instead of Cloudflare's own address. Unset or shorter than 32: cf-connecting-ip counts.
+   */
+  PUBLIC_PAGE_PROXY_SECRET?: string;
   /** "true" holds account removal during the current update (#557). */
   HOLD_ACCOUNT_REMOVAL117?: string;
   /** "true" holds the #615 reader phase: material presentation lists and presentation stock rows off. */
@@ -28,6 +43,8 @@ export interface Env {
    * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
+  PAGE_EDITOR117_ENABLED?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** #640: exact flags for the four p7 writers; only the literal "true" enables each one. */
@@ -65,6 +82,14 @@ export function presentationWriterHeld(env: Env): boolean {
 export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_ENABLED'>): boolean {
   return env.ORDER_EXTENSIONS117_ENABLED === 'true';
 }
+
+/** #565 p7: only the exact literal "true" enables the page editor writes; absent, false or aliases keep it off. */
+export function pageEditor117Enabled(env: Pick<Env, 'PAGE_EDITOR117_ENABLED'>): boolean {
+  return env.PAGE_EDITOR117_ENABLED === 'true';
+}
+
+/** Alias kept for callers of the branch name. */
+export const pageEditorEnabled117 = pageEditor117Enabled;
 
 /** #624 alias kept for callers of the branch name. */
 export const orderExtensionsEnabled117 = orderExtensions117Enabled;

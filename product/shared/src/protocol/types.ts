@@ -43,6 +43,23 @@ export interface CounterReversal117Operation {
   previousOrderFields?: Fields;
 }
 
+/**
+ * Mi página (#565, p7): first explicit visibility decision of Ramos travels as a typed companion on the model update.
+ * One D1 batch writes the model and the durable `published.bouquets: true` marker of the global setting, checking the
+ * exact model revision and the setting id/revision read by the device. The canonical ACK carries the setting in
+ * `related`; local snapshots let the engine restore both records if the ACK is missing or refused.
+ */
+export interface PageVisibility117Operation {
+  settingId: string;
+  settingBaseRevision: number;
+  visible: boolean;
+  /** Setting patch: only `page117`, with the durable marker `published.bouquets: true`. */
+  fields: Fields;
+  /** Local snapshots for rollback when an ACK lacks the canonical setting/model. Never read by the server. */
+  previousModelFields?: Fields;
+  previousSettingFields?: Fields;
+}
+
 export interface Operation {
   opId: string;
   deviceId: string;
@@ -72,6 +89,8 @@ export interface Operation {
     reversals: readonly { paymentId: string; reversalId: string }[];
     effectiveDate: string;
   };
+  /** #565 p7: model update plus the setting/global `published.bouquets: true` marker in one D1 batch. */
+  pageVisibility117?: PageVisibility117Operation;
   protocolVersion: number;
 }
 
@@ -195,6 +214,12 @@ export function changesPaymentChecks117(entity: EntityName, fields: Fields): boo
 
 export function changesDates547(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'dates117');
+}
+
+/** Mi página (#565): page117 and pagePosts117 are written over the read revision so a stale phone never overwrites. */
+export function changesPage117(entity: EntityName, fields: Fields): boolean {
+  if (entity === 'setting') return Object.hasOwn(fields, 'page117') || Object.hasOwn(fields, 'pagePosts117');
+  return entity === 'model' && Object.hasOwn(fields, 'page117');
 }
 
 /** Entities that go to the workshop bin (#555) through `binnedAt117`. */

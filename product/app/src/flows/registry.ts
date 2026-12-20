@@ -54,6 +54,7 @@ export const FLOWS: FlowRegistry = {
     Help117: { file: 'src/ui/Help117.web.tsx', name: 'Ayuda y recorrido' },
     PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
     Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
+    MyPage117: { file: 'src/ui/MyPage117.web.tsx', name: 'Mi página' },
     WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
     People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
     SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
@@ -501,6 +502,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'Quien tiene el enlace y el folio ve cómo va su ramo sin preguntar por mensaje, hasta que se apaga o vence el plazo de Reglas y precios',
     },
     {
+      id: 'F-26', name: 'Mi página del taller', tab: 'ajustes',
+      trigger: 'Más › «Mi página»; también «Ver en Mi página» en la ficha del ramo',
+      steps: [
+        { screen: 'MyPage117', action: '«Vista previa» en Mi página', result: 'La página pública en otra pestaña; controles de «Precios «Desde»» y las cinco filas con su miniatura', place: 'pantalla' },
+        { screen: 'MyPage117', action: '«Ocultar ramo» o «Mostrar ramo» y editar «Nombre público», «Descripción pública» o el campo de una sección con «Guardar cambios»', result: 'Lo oculto se conserva y los campos se guardan; el precio muestra su estado de page-prices117', place: 'dato' },
+        { screen: 'MyPage117', action: '«Elegir protagonista», «Subir modelo 3D», «Elegir imagen», «Agregar reseña», «Escribir en el blog» o «Agregar de redes»', result: 'La vitrina, las fotos, las reseñas y las publicaciones guardadas en Mi página', place: 'dato' },
+        { screen: 'MyPage117', action: 'Ver la vista previa local en el iframe sandbox mientras se edita', result: 'Los cambios en la vista previa local antes de guardar', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 7, source: 'codigo' },
+      remember: 'Lo guardado en Mi página y la revisión leída; las listas se reaplican sobre la revisión que ganó',
+      exit: '«Volver» regresa del editor a la sección y de la sección al inicio; ante un choque del mismo dato se muestran ambos y se elige «Conservar la otra» o «Usar la mía»',
+      endState: 'Ramos, vitrina, fotos de Nosotras, reseñas y publicaciones guardados para la página pública',
+    },
+    {
       id: 'F-31', name: 'Avisos del taller', tab: 'pedidos',
       trigger: 'Campana de la cabecera; «Avisos» en Más. Fechas y recordatorios y solicitudes solo para administración',
       steps: [
@@ -610,6 +625,9 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Anular pago', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación con motivo obligatorio, «Confirmar anulación» y «Volver»; después, «Deshacer» durante 8 s la cancela antes de encolarla', issue: 550 },
     { label: 'Anular ahora', file: 'src/ui/PendingPayment117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el reintento explícito de una anulación que no alcanzó a guardarse; abre la confirmación con el motivo ya elegido y el saldo resultante («Confirmar anulación»), y al confirmar ofrece «Deshacer» durante 8 s antes de encolarla', issue: 550 },
     { label: 'Descartar', file: 'src/ui/PendingPayment117.web.tsx', kind: 'borra', guard: 'confirmar', how: 'Borra solo la intención guardada de una anulación o corrección que no se alcanzó a guardar; no toca el pedido y se descarta al pulsar «Descartar» en el aviso', issue: 550 },
+    { label: 'Quitar foto', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la foto del borrador de Mi página; no se guarda hasta «Guardar cambios»' },
+    { label: 'Quitar reseña', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la reseña quitada en Mi página' },
+    { label: 'Quitar publicación', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la publicación quitada en Mi página' },
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
     { label: 'Anular pago', file: 'src/ui/PaymentIssue117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre «¿Anular pago?» con el saldo resultante, «Confirmar anulación» y «Volver»; «Deshacer» durante 8 s cancela la reversa antes de encolarla y el original se conserva', issue: 550 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },
