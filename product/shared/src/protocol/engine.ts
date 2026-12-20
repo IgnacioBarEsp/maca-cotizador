@@ -15,6 +15,7 @@ import { localDate } from '../domain/quote';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
   ORDERS_CAPABILITY,
+  PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
   changesPaymentChecks117,
@@ -35,6 +36,7 @@ import {
   type PullResponse,
   type PushRequest,
   type PushResponse,
+  type RemoteRecord,
 } from './types';
 import {
   IMAGE_META_PREFIX,
@@ -315,7 +317,7 @@ export class SyncEngine {
             || presentations
             ? {
                 baseRevision: presentations
-                  ? await this.presentationBaseRevision('material', row.id, existing.revision)
+                  ? await this.pendingChainBaseRevision('material', row.id, existing.revision, changesPresentations)
                   : existing.revision,
                 prevOpId: await this.lastPendingOpId('material', row.id),
               }
@@ -594,13 +596,17 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       const presentations = changesPresentations(entity, patch);
+      const pureSettingShelf = entity === 'setting' && id === SETTING_ID
+        && Object.keys(patch).length === 1 && Object.hasOwn(patch, 'shelf117');
       const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
         || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
         || presentations
         ? {
             baseRevision: presentations
-              ? await this.presentationBaseRevision(entity, id, existing.revision)
-              : existing.revision,
+              ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
+              : pureSettingShelf
+                ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
+                : existing.revision,
             prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
           }
         : {};
@@ -854,14 +860,32 @@ export class SyncEngine {
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
+    // #621: solo setting:global cuyo primer hold es un update con shelf117 ajusta por campo: los updates de campos
+    // disjuntos siguen con su CAS/prev originales. Las demás fichas retenidas bloquean enteras, también sus updates.
+    // Un create material con presentaciones puede quedar en hold: su update/delete dependiente no viaja en el mismo
+    // lote, donde el Worker podría responderlo como gone mientras retiene el create.
+    const heldInPass = new Map<string, Set<string> | null>();
     for (;;) {
       const pending = await this.store.listPending();
+      const holdableMaterialCreates = new Set<string>();
       // Once the server anonymized the record there is nothing to correct first, and the answer to what waits is what
       // finishes the cleanup of this device (#222).
       const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
         .map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
       const ordersEnabled = await this.ordersEnabled();
-      const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity)) && !held.has(recordKey(op.entity, op.entityId))).slice(0, PUSH_BATCH_LIMIT);
+      const batch = pending.filter(({ op }) => {
+        if (!ordersEnabled && isOrderWrite(op.entity)) return false;
+        const key = recordKey(op.entity, op.entityId);
+        if (held.has(key)) return false;
+        const hold = heldInPass.get(key);
+        if (hold === undefined) {
+          if (holdableMaterialCreates.has(key) && (op.kind === 'update' || op.kind === 'delete')) return false;
+          if (op.kind === 'create' && changesPresentations(op.entity, op.fields)) holdableMaterialCreates.add(key);
+          return true;
+        }
+        if (hold === null || op.kind !== 'update') return false;
+        return !adjustmentFingerprints(op).some((fingerprint) => hold.has(fingerprint));
+      }).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
       let response: TransportResponse<PushResponse>;
       try {
@@ -875,7 +899,18 @@ export class SyncEngine {
       // The server answers a prefix when its per-request D1 budget runs out; the rest stays pending
       // and goes in the next push of this same loop.
       if (body.results.length === 0 || body.results.length > batch.length) return this.finish(report, 'backoff');
-      await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+      const heldByServer = await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+      for (const [key, hold] of heldByServer.held) {
+        const previous = heldInPass.get(key);
+        if (previous === null) continue;
+        if (hold === null) {
+          heldInPass.set(key, null);
+        } else if (previous === undefined) {
+          heldInPass.set(key, new Set(hold));
+        } else {
+          for (const fingerprint of hold) previous.add(fingerprint);
+        }
+      }
     }
 
     let cursor = Number((await this.store.getMeta(META.cursor)) ?? '0');
@@ -890,8 +925,26 @@ export class SyncEngine {
       if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange, response.status);
       const body = response.body as PullResponse;
       // A record with pending local ops is not overwritten; its ack will carry the server state.
-      const pendingKeys = new Set((await this.store.listPending()).flatMap(({ op }) => mutationKeys(op)));
-      const records = body.records.filter((record) => !pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
+      const pending = await this.store.listPending();
+      const pendingKeys = new Set(pending.flatMap(({ op }) => mutationKeys(op)));
+      const pendingOnRecord = new Map<string, Operation[]>();
+      for (const { op } of pending) {
+        const key = recordKey(op.entity, op.entityId);
+        const list = pendingOnRecord.get(key);
+        if (list) list.push(op);
+        else pendingOnRecord.set(key, [op]);
+      }
+      const records: LocalRecord[] = [];
+      for (const raw of body.records) {
+        const key = recordKey(raw.entity, raw.id);
+        if (!pendingKeys.has(key)) {
+          records.push(fromRemote(raw));
+          continue;
+        }
+        // #621: un hold de shelf117 no debe congelar el resto de setting:global mientras el cursor avanza.
+        const reconciled = await this.reconcilePulledSetting621(raw, pendingOnRecord.get(key) ?? []);
+        if (reconciled) records.push(reconciled);
+      }
       // Anonymized meanwhile: the unsent ops stay, but a rejection must not keep them, nor its own data, waiting (#222).
       const withheld = body.records.filter((record) => isAnonymized(record) && pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
       const serverHigh = Math.max(Number((await this.store.getMeta(META.folioServerHigh)) ?? '0'), body.folioHighWater);
@@ -941,20 +994,57 @@ export class SyncEngine {
     return this.finish(report, 'synced');
   }
 
-  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<void> {
-    const resolved = new Set(results.map((result) => result.opId));
-    const stillPending = new Set(
-      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).flatMap(({ op }) => mutationKeys(op)),
-    );
+  /**
+   * #621: solo en la reconciliación de pull, si todo lo pendiente de setting:global son updates que tocan únicamente
+   * shelf117 y el remoto sigue vigente, refresca los demás campos (por ejemplo precios) sin perder el shelf117
+   * optimista. No toca la cola, sus bases/prev, ni resucita tombstones; sigue siendo una lectura normal de servidor.
+   */
+  private async reconcilePulledSetting621(remote: RemoteRecord, pendingOnRecord: readonly Operation[]): Promise<LocalRecord | null> {
+    if (remote.entity !== 'setting' || remote.id !== SETTING_ID || remote.deleted || isAnonymized(remote)) return null;
+    if (pendingOnRecord.length === 0) return null;
+    const shelfOnlyUpdates = pendingOnRecord.every((op) => {
+      if (op.kind !== 'update') return false;
+      const keys = Object.keys(op.fields);
+      return keys.length === 1 && keys[0] === 'shelf117';
+    });
+    if (!shelfOnlyUpdates) return null;
+    const local = await this.store.getRecord(remote.entity, remote.id);
+    if (!local || local.deleted) return null;
+    const server = fromRemote(remote);
+    const shelf = local.fields.shelf117;
+    if (shelf !== undefined) server.fields.shelf117 = shelf;
+    return server;
+  }
+
+  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<{ held: Map<string, Set<string> | null> }> {
     const removeOpIds: string[] = [];
     const conflicts: Conflict[] = [];
     const failed: FailedOp[] = [];
     const latest = new Map<string, LocalRecord>();
     const rejectedPresentations = new Set<string>();
+    const heldOpIds = new Set<string>();
+    const held = new Map<string, Set<string> | null>();
 
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
+      if (result.status === 'invalid' && result.reason === PRESENTATIONS_HOLD_REASON) {
+        // #615/#621: la fase lectora o el rollback retienen las presentaciones o shelf117. La op y su proyección
+        // siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta si el servidor ya lo admite.
+        heldOpIds.add(entry.op.opId);
+        const key = opRecordKey(entry.op);
+        const previous = held.get(key);
+        if (previous !== null) {
+          if (isSettingGlobalShelfUpdateHold(entry.op)) {
+            const fingerprints = adjustmentFingerprints(entry.op);
+            if (previous === undefined) held.set(key, new Set(fingerprints));
+            else for (const fingerprint of fingerprints) previous.add(fingerprint);
+          } else {
+            held.set(key, null);
+          }
+        }
+        return;
+      }
       const initialPayment = entry.op.initialPayment;
       const missingInitialPayment = initialPayment && (result.status === 'applied' || result.status === 'duplicate')
         && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
@@ -1056,6 +1146,10 @@ export class SyncEngine {
       }
     });
 
+    const resolved = new Set(results.filter((result) => !heldOpIds.has(result.opId)).map((result) => result.opId));
+    const stillPending = new Set(
+      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).flatMap(({ op }) => mutationKeys(op)),
+    );
     const records: LocalRecord[] = [];
     for (const [key, server] of latest) {
       if (!stillPending.has(key) || server.deleted) {
@@ -1117,14 +1211,16 @@ export class SyncEngine {
       ...redactedFailed.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
       ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
     ];
+    const answered = batch.filter(({ op }) => !heldOpIds.has(op.opId)).map(({ op }) => op);
     await this.store.applyPushResults({
       removeOpIds,
       records,
       conflicts: redactedConflicts,
       failed: redactedFailed,
       withheld,
-      meta: await this.personalTraces(records, withheld, batch.map(({ op }) => op), protectedFields),
+      meta: await this.personalTraces(records, withheld, answered, protectedFields),
     });
+    return { held };
   }
 
   /**
@@ -1458,13 +1554,18 @@ export class SyncEngine {
     return latest.op.opId;
   }
 
-  /** Original base of the pending presentation chain, not a revision elevated by a partial ACK or conflict prefix. */
-  private async presentationBaseRevision(entity: EntityName, id: string, fallback: number): Promise<number> {
+  /** Original base of the pending chain (#611), not a revision elevated by a partial ACK, pull refresh or conflict prefix. */
+  private async pendingChainBaseRevision(
+    entity: EntityName,
+    id: string,
+    fallback: number,
+    matches: (entity: EntityName, fields: Fields) => boolean,
+  ): Promise<number> {
     const key = recordKey(entity, id);
     const pending = (await this.store.listPending())
       .map((entry) => entry.op)
       .filter((op) => recordKey(op.entity, op.entityId) === key
-        && changesPresentations(op.entity, op.fields)
+        && matches(op.entity, op.fields)
         && typeof op.baseRevision === 'number');
     return pending[0]?.baseRevision ?? fallback;
   }
@@ -1518,4 +1619,19 @@ function mutationKeys(op: Operation): string[] {
     ...(op.redemption ? [recordKey('redemption', op.redemption.id)] : []),
     ...(op.giftCancel ? [recordKey('order', op.giftCancel.orderId)] : []),
   ];
+}
+
+/**
+ * #621: huella del ajuste de una op: su ficha junto con cada campo que toca. Solo setting:global con primer hold
+ * update y shelf117 habilita el ajuste por campo; se incluyen todos los campos del hold para no partir
+ * preferencia/stock, y cualquier op posterior que pise uno de ellos espera en cola.
+ */
+function adjustmentFingerprints(op: Operation): string[] {
+  const key = opRecordKey(op);
+  const fields = Object.keys(op.fields);
+  return fields.length > 0 ? fields.map((field) => `${key}#${field}`) : [`${key}#${op.kind}`];
+}
+
+function isSettingGlobalShelfUpdateHold(op: Operation): boolean {
+  return op.entity === 'setting' && op.entityId === SETTING_ID && op.kind === 'update' && changesShelf541(op.entity, op.fields);
 }

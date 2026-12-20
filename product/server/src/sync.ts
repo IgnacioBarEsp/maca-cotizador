@@ -4,11 +4,11 @@ import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/bookin
 import { extrasCents545 } from '../../shared/src/domain/additions117';
 import {
   ORDERS_CAPABILITY,
+  PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
   PULL_PAGE_LIMIT,
   changesPaymentChecks117,
   changesPricing,
-  changesPresentations,
   changesShelf541,
   changesDates547,
   changesDeliveryRules,
@@ -24,6 +24,7 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
+import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
@@ -35,13 +36,15 @@ import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import type { QueryBudget } from './db-budget';
-import type { DeviceContext, Env } from './env';
+import { presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
 import { readClubGroup, readGiftCalendar } from './club';
 import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
 import { giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
 import type { ClubRedemption } from '../../shared/src/domain/club-florece';
+
+export { presentationWriterHeld };
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -101,6 +104,55 @@ const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'cl
 const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
+
+/** #615: the material presentation list is held; legacy material edits without it stay allowed. */
+export function writesPresentationList(fields: Fields, before?: Fields | null): boolean {
+  if (!Object.hasOwn(fields, 'presentations')) return false;
+  return (fields.presentations ?? null) !== (before?.presentations ?? null);
+}
+
+function presentationStockRows117(raw: unknown): [number, string, number][] | null {
+  const stock = readStock541(raw);
+  if (stock === null) return null;
+  return stock.counts.filter(([, key]) => parseStockKey541(key)?.presentationId !== null);
+}
+
+/** Exact comparison of the new 3-part stock rows; legacy 2-part rows are out of this comparison. */
+export function samePresentationStockRows117(beforeRaw: unknown, afterRaw: unknown): boolean {
+  const before = presentationStockRows117(beforeRaw);
+  const after = presentationStockRows117(afterRaw);
+  return before !== null && after !== null && JSON.stringify(before) === JSON.stringify(after);
+}
+
+function changesPresentationStock117(beforeRaw: unknown, afterRaw: unknown): boolean {
+  const before = presentationStockRows117(beforeRaw);
+  const after = presentationStockRows117(afterRaw);
+  // Invalid stock is left to the dictionary so it keeps reporting its own bad_fields reason.
+  if (before === null || after === null) return false;
+  // An absent shelf is the empty stock list: the first write may add legacy rows, never presentation rows.
+  return JSON.stringify(before) !== JSON.stringify(after);
+}
+
+function heldSettingShelf117(env: Env, op: Operation, before: Fields | null): boolean {
+  if (!presentationWriterHeld(env) || op.entity !== 'setting' || !Object.hasOwn(op.fields, 'shelf117')) return false;
+  return changesPresentationStock117(before?.shelf117, op.fields.shelf117);
+}
+
+/**
+ * #615: while the reader phase holds the presentation writers, reject material list writes/deletes and
+ * presentation stock rows. Legacy material and stock edits stay allowed, as does an ordinary patch that
+ * carries the saved list unchanged.
+ */
+export function heldPresentationWrite(env: Env, op: Operation, before?: Fields | null): boolean {
+  if (!presentationWriterHeld(env)) return false;
+  if (op.entity === 'material') {
+    if (op.kind === 'create' && writesPresentationList(op.fields)) return true;
+    if (op.kind === 'update' && writesPresentationList(op.fields, before)) return true;
+    if (op.kind === 'delete' && before != null && before.presentations != null) return true;
+  }
+  return heldSettingShelf117(env, op, before ?? null);
+}
+
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
@@ -227,6 +279,8 @@ async function applyOperation(
     } else {
       current = await readRow(env, op.entity, op.entityId);
     }
+    // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
+    if (heldPresentationWrite(env, op, current ? parseFields(current) : null)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     const plan = await planOperation(env, device, op, current, nowIso, preloadedGroup);
     if (!('statements' in plan)) return plan;
     let extraRelated: RemoteRecord[] = [];
@@ -530,7 +584,7 @@ async function planOperation(
       const shelf = changesShelf541(op.entity, op.fields);
       const checks = changesPaymentChecks117(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
-      const presentations = changesPresentations(op.entity, op.fields);
+      const presentations = op.entity === 'material' && writesPresentationList(op.fields, before);
       if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || presentations) {
         if ((pricing || delivery || shelf || checks || dates || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
