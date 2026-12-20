@@ -426,13 +426,14 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       trigger: 'Más › «Preferencias» (P-113); al abrir con PIN o tras 15 minutos sin actividad',
       steps: [
         { screen: 'Preferences117', action: 'Cambiar apariencia, sonido, vibración, movimiento reducido o texto grande', result: 'La opción se guarda en este dispositivo y se aplica al momento en toda la app; Probar entrega reproduce el sonido y la vibración de entrega si están activados', place: 'dato' },
+        { screen: 'Preferences117', action: 'En «En este dispositivo», cambiar «Cómo ver insumos y ramos» entre Agrupadas y Por separado', result: 'La vista se guarda en este dispositivo y se aplica al momento; volver al mismo selector revierte la elección', place: 'dato' },
         { screen: 'Preferences117', action: 'Activar «Bloqueo con PIN» y crear el PIN en la hoja «Crear PIN local»', result: 'El PIN se guarda en este dispositivo y avisa que los datos locales no están cifrados', place: 'hoja' },
         { screen: 'Preferences117', action: '«Bloquear ahora»', result: 'La pantalla de PIN cubre el taller sin desmontarlo ni perder borradores', place: 'pantalla' },
         { screen: 'PinLock117', action: 'Ingresar el PIN o «Olvidé mi PIN» y confirmar', result: 'Desbloquea el taller; olvidarlo cierra la sesión y quita el PIN sin borrar datos del taller; tras 5 intentos espera y la espera se duplica por tandas', place: 'pantalla' },
       ],
       taps: { usual: 4, long: 8, source: 'codigo' },
-      remember: 'La apariencia, sonido, vibración, movimiento reducido, texto grande y PIN viven solo en este dispositivo; los borradores no se pierden al bloquear',
-      exit: '«Volver» regresa a Más; quitar el PIN pide confirmación; «Olvidé mi PIN» pide confirmar y cierra la sesión sin borrar datos del taller',
+      remember: 'La apariencia, sonido, vibración, movimiento reducido, texto grande, cómo ver insumos y ramos y PIN viven solo en este dispositivo; los borradores no se pierden al bloquear',
+      exit: '«Volver» regresa a Más; «Cómo ver insumos y ramos» vuelve a Agrupadas o Por separado con el mismo selector; quitar el PIN pide confirmación; «Olvidé mi PIN» pide confirmar y cierra la sesión sin borrar datos del taller',
       endState: 'Preferencias guardadas en este dispositivo y taller desbloqueado o sesión cerrada sin perder datos',
     },
     {

@@ -2,6 +2,8 @@
 // El almacenamiento vive aquí y reutiliza la misma clave local que PreferencesScreen.
 import { PREFERENCES_KEY, WEB_DEFAULT_PREFERENCES } from '../platform/preferences-store';
 
+export type PresentationView117 = 'grouped' | 'separate';
+
 export type Prefs117 = {
   appearance: 'day' | 'night' | 'device';
   audio: boolean;
@@ -9,6 +11,7 @@ export type Prefs117 = {
   reduceMotion: boolean;
   large: boolean;
   pin: boolean;
+  presentationView: PresentationView117;
 };
 
 // Una sola fuente para los valores por plataforma (web apagada, nativo como hoy).
@@ -19,6 +22,7 @@ export const DEFAULT_PREFS117: Prefs117 = {
   reduceMotion: WEB_DEFAULT_PREFERENCES.motion === 'reducido',
   large: false,
   pin: false,
+  presentationView: 'grouped',
 };
 
 /** Alias en minúsculas para consumidores que prefieren el nombre corto. */
@@ -62,8 +66,10 @@ export function readPrefs117(raw: unknown): Prefs117 {
   );
   const large = booleanOr(value.large, DEFAULT_PREFS117.large);
   const pin = booleanOr(value.pin, DEFAULT_PREFS117.pin);
+  const presentationView: PresentationView117 =
+    value.presentationView === 'separate' ? 'separate' : 'grouped';
 
-  return { appearance, audio, vibration, reduceMotion, large, pin };
+  return { appearance, audio, vibration, reduceMotion, large, pin, presentationView };
 }
 
 export function resolveTheme117(
@@ -120,6 +126,7 @@ export function savePrefs117(prefs: Prefs117): void {
         reduceMotion: prefs.reduceMotion,
         large: prefs.large,
         pin: prefs.pin,
+        presentationView: prefs.presentationView === 'separate' ? 'separate' : 'grouped',
         // Misma forma que DevicePreferences para que PreferencesScreen lea lo compartido.
         sounds: prefs.audio,
         motion: prefs.reduceMotion ? 'reducido' : 'sistema',

@@ -14,6 +14,7 @@ import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { fromModel117, pricedSize117 } from '../../../shared/src/domain/bouquet-size117';
 import { formatMoney } from '../catalog/format';
 import { fromPart117 } from '../catalog/bouquetForm117';
+import { usePresentationView117 } from './usePresentationView117';
 
 const pageClass = 'answer117 people117 stock117';
 const styles117 = answerStyle117 + clientStyle117 + materialStyle117 + `
@@ -51,9 +52,37 @@ const inputStyle = { minHeight: 48, width: '100%', boxSizing: 'border-box' } as 
 type Detail117 = { id: string; sizeId: string | null };
 type Notice117 = { id: string; text: string; expected: boolean };
 type Edit117 = { base: ModelRecord; sizeId: string | null };
+type PricedRecipeLine117 = { materialId?: unknown; presentationId?: unknown; recipeUnit?: unknown };
+
+function nonEmptyText117(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+function pricedLineUnit117(
+  pricedLine: PricedRecipeLine117 | undefined,
+  line: { materialId: string; presentationId?: string | null },
+): string | null {
+  const matches =
+    pricedLine !== undefined &&
+    (pricedLine.materialId === undefined || pricedLine.materialId === line.materialId) &&
+    (pricedLine.presentationId === undefined ||
+      (pricedLine.presentationId ?? null) === (line.presentationId ?? null));
+  return matches ? nonEmptyText117(pricedLine.recipeUnit) : null;
+}
+
+function recipeLineUnit117(
+  measure: string,
+  pricedUnit: string | null,
+  presentationUnit: string | null,
+  materialUnit: string | null | undefined,
+): string {
+  if (measure !== 'unidad') return 'paquete';
+  return pricedUnit ?? presentationUnit ?? materialUnit ?? 'paquete';
+}
 
 export function Bouquets117({ port, back, quote, pending, stock, initialId, pageEdit }: BouquetsProps117) {
   const { width } = useWindowDimensions();
+  const presentationView = usePresentationView117();
   const [detail, setDetail] = useState<Detail117 | null>(() => (initialId ? { id: initialId, sizeId: null } : null));
   const [edit, setEdit] = useState<Edit117 | null>(null);
   const [undo, setUndo] = useState<{ previous: ModelRecord; expected: ModelInput; sizeId: string | null } | null>(null);
@@ -65,6 +94,7 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
   modelsRef.current = port.models;
   const busyRef = useRef(false);
   const favSeq = useRef(0);
+  const selectedSizeRef = useRef<HTMLButtonElement | null>(null);
 
   const toggleFavorite = async (id: string) => {
     if (busyRef.current) return;
@@ -144,6 +174,16 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
   useEffect(() => {
     if (edit) { setUndo(null); setUndoAlert(null); }
   }, [edit]);
+
+  useEffect(() => {
+    if (!detail || presentationView !== 'separate') return;
+    const chip = selectedSizeRef.current;
+    if (!chip) return;
+    if (typeof chip.scrollIntoView === 'function') {
+      chip.scrollIntoView({ block: 'nearest' });
+    }
+    chip.focus({ preventScroll: true });
+  }, [detail, presentationView]);
 
   const undoEdit = async () => {
     if (!undo || undoBusy || !port.canEdit) return;
@@ -284,9 +324,15 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
                   {sizes.map((s, index) => (
                     <button
                       key={s.id ?? `normal-${index}`}
+                      ref={index === sizeIndex ? selectedSizeRef : undefined}
                       type='button'
                       className={`chip${index === sizeIndex ? ' on active' : ''}`}
                       data-testid={`bouquet-size-${index}`}
+                      data-size-id={
+                        presentationView === 'separate'
+                          ? (s.id ?? '')
+                          : undefined
+                      }
                       aria-pressed={index === sizeIndex}
                       onClick={() => setDetail({ id: model.id, sizeId: s.id })}
                     >
@@ -312,11 +358,25 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
                     {recipe.map((line, index) => {
                       const material = port.items.find((item) => item.id === line.materialId);
                       const name = material?.name ?? 'Insumo no disponible';
-                      const qty = priced?.lines[index]?.qty ?? line.qty;
-                      const unit = line.measure === 'unidad' ? (material?.recipeUnit ?? 'paquete') : 'paquete';
+                      const pricedLine = priced?.lines[index];
+                      const pricedRecord = pricedLine as unknown as PricedRecipeLine117 | undefined;
+                      const pricedUnit = pricedLineUnit117(pricedRecord, line);
+                      const presentation =
+                        line.presentationId != null
+                          ? material?.presentations?.find((entry) => entry.id === line.presentationId)
+                          : undefined;
+                      const presentationUnit = nonEmptyText117(presentation?.recipeUnit);
+                      const presentationLabel = nonEmptyText117(presentation?.label);
+                      const qty = pricedLine?.qty ?? line.qty;
+                      const unit = recipeLineUnit117(
+                        line.measure,
+                        pricedUnit,
+                        presentationUnit,
+                        material?.recipeUnit,
+                      );
                       return (
                         <li key={`${line.materialId}-${index}`}>
-                          {name}: {qty} {unit}
+                          {name}: {qty} {unit}{presentationLabel ? ` · ${presentationLabel}` : ''}
                         </li>
                       );
                     })}

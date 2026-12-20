@@ -34,6 +34,8 @@ export interface Env {
   PUBLIC_PAGE_PROXY_SECRET?: string;
   /** "true" holds account removal during the current update (#557). */
   HOLD_ACCOUNT_REMOVAL117?: string;
+  /** "true" holds the #615 reader phase: material presentation lists and presentation stock rows off. */
+  HOLD_MATERIAL_PRESENTATIONS117?: string;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
   /** Cloudflare version metadata binding, present only in workshop deployments. */
@@ -47,4 +49,9 @@ export interface DeviceContext {
   /** Role and permissions of the device's account (P-21); an administrator may write everything. */
   role: Role;
   permissions: Permission[];
+}
+
+/** #615: only the exact marker, typed on Env, holds writes; aliases and other values do not. */
+export function presentationWriterHeld(env: Env): boolean {
+  return env.HOLD_MATERIAL_PRESENTATIONS117 === 'true';
 }

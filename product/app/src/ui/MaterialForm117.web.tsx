@@ -14,6 +14,8 @@ import type { MaterialFormProps117 } from "../catalog/materialTypes117";
 import { materialInputOf } from "../catalog/repository";
 import type { MaterialRecord } from "../catalog/repository";
 
+declare const process: { env: Record<string, string | undefined> };
+
 const KIND_LABELS: Record<string, string> = {
   flor: "Flor",
   follaje: "Follaje",
@@ -47,9 +49,24 @@ const PRESENTATION_UNITS = [
 
 type UnitOffer117 = { index: number; unit: string };
 
-export function MaterialForm117(props: MaterialFormProps117) {
+type MaterialForm117Props = MaterialFormProps117 & {
+  /** Listing row that opened the form: only focus/scroll, never changes the form data. */
+  focusPresentationId?: string | null;
+  presentationId?: string | null;
+  initialPresentationId?: string | null;
+};
+
+export function MaterialForm117(props: MaterialForm117Props) {
+  const presentationsHold =
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === "true";
   const originalRef = useRef<MaterialRecord | null>(props.original);
   const original = originalRef.current;
+  const presentationRefs = useRef(new Map<string, HTMLElement>());
+  const focusPresentationId =
+    props.focusPresentationId ??
+    props.presentationId ??
+    props.initialPresentationId ??
+    null;
   const [v, setV] = useState<Form117>(() =>
     beginForm117(original, props.today),
   );
@@ -78,6 +95,16 @@ export function MaterialForm117(props: MaterialFormProps117) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!focusPresentationId) return;
+    const target = presentationRefs.current.get(focusPresentationId);
+    if (!target) return;
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center' });
+    }
+    target.focus({ preventScroll: true });
+  }, [focusPresentationId]);
+
   const patch = (changes: Partial<Form117>): void => {
     setV((prev) => ({ ...prev, ...changes }));
     setUnitOffer(null);
@@ -90,6 +117,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
     index: number,
     changes: Partial<PresentationForm117>,
   ): void => {
+    if (presentationsHold) return;
     setV((prev) => ({
       ...prev,
       presentations: prev.presentations.map((entry, i) =>
@@ -106,6 +134,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
       Pick<PresentationForm117, "label" | "unit" | "packN" | "packCost">
     > = {},
   ): void => {
+    if (presentationsHold) return;
     const { unit, ...rest } = values;
     setV((prev) => ({
       ...prev,
@@ -121,6 +150,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
   };
 
   const removePresentation = (index: number): void => {
+    if (presentationsHold) return;
     const row = v.presentations[index];
     if (!row || row.source !== "new") return;
     setV((prev) => {
@@ -141,6 +171,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
   };
 
   const undoRemovePresentation = (): void => {
+    if (presentationsHold) return;
     if (!removedPresentation || busyRef.current) return;
     const { row, index } = removedPresentation;
     setV((prev) => {
@@ -158,6 +189,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
   };
 
   const changePresentationUnit = (index: number, nextUnit: string): void => {
+    if (presentationsHold) return;
     const row = v.presentations[index];
     if (!row || row.unit === nextUnit) return;
     if (row.source !== "new") {
@@ -170,6 +202,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
   };
 
   const addAlternativePresentation = (index: number, unit: string): void => {
+    if (presentationsHold) return;
     const row = v.presentations[index];
     if (!row) return;
     const taken = new Set(
@@ -428,6 +461,16 @@ export function MaterialForm117(props: MaterialFormProps117) {
             el costo del paquete para marcarlo como pendiente; no se podrá usar
             hasta capturarlo.
           </small>
+          {presentationsHold && (
+            <div
+              className="msg"
+              role="status"
+              data-testid="presentation-hold-notice"
+            >
+              La edición de presentaciones está en pausa. Los demás datos del
+              insumo se pueden editar.
+            </div>
+          )}
           {v.presentations.map((presentation, index) => {
             const pending = presentation.packCost.trim() === "";
             const unitCents = presentationUnitCost117(
@@ -446,6 +489,15 @@ export function MaterialForm117(props: MaterialFormProps117) {
                 className="panel stack"
                 key={presentation.id}
                 data-testid={`presentation-${index}`}
+                data-presentation-id={presentation.id}
+                tabIndex={-1}
+                ref={(node) => {
+                  if (node) {
+                    presentationRefs.current.set(presentation.id, node);
+                  } else {
+                    presentationRefs.current.delete(presentation.id);
+                  }
+                }}
               >
                 <div className="spread">
                   <b>
@@ -458,7 +510,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                       type="button"
                       className="link"
                       data-testid={`presentation-remove-${index}`}
-                      disabled={busy}
+                      disabled={busy || presentationsHold}
                       onClick={() => removePresentation(index)}
                     >
                       Quitar
@@ -472,6 +524,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                   data-testid={`presentation-label-${index}`}
                   type="text"
                   value={presentation.label}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     patchPresentation(index, { label: event.target.value })
                   }
@@ -482,6 +535,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                   id={`presentation-unit-${index}`}
                   data-testid={`presentation-unit-${index}`}
                   value={presentation.unit}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     changePresentationUnit(index, event.target.value)
                   }
@@ -502,6 +556,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                   type="text"
                   inputMode="numeric"
                   value={presentation.packN}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     patchPresentation(index, { packN: event.target.value })
                   }
@@ -517,6 +572,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                   inputMode="decimal"
                   placeholder="Pendiente"
                   value={presentation.packCost}
+                  disabled={presentationsHold}
                   onChange={(event) =>
                     patchPresentation(index, { packCost: event.target.value })
                   }
@@ -543,7 +599,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                       type="button"
                       className="btn"
                       data-testid={`presentation-copy-${index}`}
-                      disabled={busy}
+                      disabled={busy || presentationsHold}
                       onClick={() =>
                         addAlternativePresentation(index, unitOffer.unit)
                       }
@@ -566,7 +622,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
                 type="button"
                 className="link"
                 data-testid="presentation-undo"
-                disabled={busy}
+                disabled={busy || presentationsHold}
                 onClick={undoRemovePresentation}
               >
                 Deshacer
@@ -577,7 +633,7 @@ export function MaterialForm117(props: MaterialFormProps117) {
             type="button"
             className="btn light"
             data-testid="presentation-add"
-            disabled={busy}
+            disabled={busy || presentationsHold}
             onClick={() => addPresentation()}
           >
             Añadir presentación

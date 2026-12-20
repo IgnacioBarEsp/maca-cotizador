@@ -1174,6 +1174,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : (
             <Materials117
               today={localDate(new Date())}
+              season={ctx.data.season}
               items={api.catalog?.materials ?? []}
               sheet={canEdit ? {
                 load: () => {

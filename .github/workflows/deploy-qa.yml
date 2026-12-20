@@ -119,6 +119,8 @@ jobs:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
+          # #621 fase previa: EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 va fijo en 'true' para esta única fase.
+          EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117: 'true'
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
         # La web de QA enciende los flujos v1.17 del taller QA_WORKSHOP_ID (#552), como el build del laboratorio.
         # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. Sin EXPO_PUBLIC_WELCOME_WORKSHOP:
@@ -195,6 +197,8 @@ jobs:
           config.version_metadata = { binding: 'MACA_VERSION_METADATA' };
           if (env.HOLD_ACCOUNT_REMOVAL117 === 'true') config.vars.HOLD_ACCOUNT_REMOVAL117 = 'true';
           else delete config.vars.HOLD_ACCOUNT_REMOVAL117;
+          // #621 fase previa: flag fijo true en el Worker para esta única fase, con reversión del mismo p4.
+          config.vars.HOLD_MATERIAL_PRESENTATIONS117 = 'true';
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
           # Llave pública del respaldo (BACKUP_PUBLIC_JWK) en la copia, antes de empaquetar y de tocar D1. Si falta o no

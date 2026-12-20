@@ -5,6 +5,8 @@ export const PROTOCOL_VERSION = 4;
 export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
+/** Worker per-operation reason for material presentations held in reader or rollback phase (#615). */
+export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
 
 export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'order' | 'payment';
 
