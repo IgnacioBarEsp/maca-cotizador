@@ -8,6 +8,7 @@ import { clientStyle117 } from './clientStyle117';
 import { clubStyle117 } from './clubStyle117';
 import { Reward117 } from './Reward117.web';
 import type { Club117, GiftPickup117 } from '../club/club117';
+import { binStyle555, useBinMove555 } from './MoveToBin555.web';
 
 const initials = (name: string): string => {
   const p = name.trim().split(/\s+/).filter(Boolean);
@@ -37,6 +38,7 @@ export function Clients117(props: ClientsProps117) {
   const [clubBusy, setClubBusy] = useState(false);
   const [clubStatus, setClubStatus] = useState('');
   const hasClub = clubPort !== undefined;
+  const bin = useBinMove555(props.people.bin);
 
   useEffect(() => { setLive(props.people.current()); }, [props.people, props.people.clients]);
 
@@ -91,8 +93,15 @@ export function Clients117(props: ClientsProps117) {
     props.cancel();
   };
 
+  useEffect(() => {
+    if (bin.moved && sel === bin.moved.id) { setEd(null); setSel(null); setMode('list'); }
+  }, [bin.moved, sel]);
+
   const rows = live ? searchClients([...props.people.clients], q) : [];
   const selected = live && sel ? props.people.clients.find((c) => c.id === sel) : undefined;
+  const toBin = !picker && !history && bin.available && selected
+    ? () => { bin.open('client', selected.id, selected.name); }
+    : undefined;
   const startEdit = () => { if (!selected) { toList(); return; } setEd(selected); setSeed(selected.name); setMode('form'); };
   const openReward = () => { setClubStatus(''); setMode('reward'); };
   const toProfile = () => { setMode('profile'); };
@@ -131,6 +140,7 @@ export function Clients117(props: ClientsProps117) {
         </div>
       </div>
       <div className="panel stack">
+        {bin.notice}
         <input type="search" className="clientSearch" data-testid="client-search" aria-label="Buscar cliente" placeholder="Buscar nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />
         <div data-testid="client-list">
           {rows.length ? rows.map((c) => (
@@ -147,7 +157,7 @@ export function Clients117(props: ClientsProps117) {
   const body = mode === 'form'
     ? <ClientForm117 people={props.people} original={ed} seed={seed} close={closeForm} saved={saved} />
     : mode === 'profile' && selected
-      ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} club={clubProps} />
+      ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} club={clubProps} {...(toBin ? { toBin } : {})} />
       : mode === 'reward' && selected && hasClub
         ? (clubState === 'loading' && club === null
           ? <p role="status">Cargando el jardín…</p>
@@ -163,7 +173,7 @@ export function Clients117(props: ClientsProps117) {
 
   return (
     <div className="answer117 people117">
-      <style>{answerStyle117 + clientStyle117 + clubStyle117}</style>
+      <style>{answerStyle117 + clientStyle117 + clubStyle117 + binStyle555}</style>
       <div className="wrap">
         {dialog ? (
           <dialog ref={dlg} className='clientDialog' aria-label={mode === 'form' ? 'Formulario de cliente' : history ? 'Historial del cliente' : picker ? 'Selector de clientes' : 'Clientes'} style={{ maxHeight: '90vh', overflowY: 'auto' }} onCancel={(e) => { e.preventDefault(); dialogCancel(); }}>
@@ -171,6 +181,7 @@ export function Clients117(props: ClientsProps117) {
             {body}
           </dialog>
         ) : body}
+        {bin.sheet}
       </div>
     </div>
   );

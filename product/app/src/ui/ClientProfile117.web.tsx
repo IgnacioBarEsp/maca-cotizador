@@ -18,7 +18,7 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, club }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void }) {
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -70,6 +70,7 @@ export function ClientProfile117({ client, props, back, edit, club }: { client: 
           {start === undefined ? null : <button type="button" className="btn" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para este cliente</button>}
           <button type="button" className="btn light" data-testid="client-contact" onClick={() => dialogRef.current?.showModal()}>Contactar</button>
         </div>
+        {toBin ? <button type="button" className="link red" data-testid="client-bin" onClick={toBin}>Mover a la papelera</button> : null}
         {start === undefined ? null : (
           <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }}>
             <h2>Cotizar para {current.name}</h2>

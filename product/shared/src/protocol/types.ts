@@ -43,6 +43,15 @@ export interface Operation {
   redemption?: { id: string; kind: 'create' | 'update'; baseRevision?: number; fields: Fields };
   /** #566: the cancellation of the gift written with an undo (`redemption` update), with the gift's `baseRevision`. */
   giftCancel?: { orderId: string; baseRevision: number; fields: Fields };
+  /**
+   * #555: atomic reactivation of an order cancelled with a refund. The Worker reverses the listed effective payments
+   * in the same D1 batch, using their real amount and method and this effective date. Never stored in the order.
+   */
+  reactivateRefund117?: {
+    confirmedCents: number;
+    reversals: readonly { paymentId: string; reversalId: string }[];
+    effectiveDate: string;
+  };
   protocolVersion: number;
 }
 
@@ -166,6 +175,14 @@ export function changesPaymentChecks117(entity: EntityName, fields: Fields): boo
 
 export function changesDates547(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'dates117');
+}
+
+/** Entities that go to the workshop bin (#555) through `binnedAt117`. */
+export const BIN_ENTITIES555: readonly EntityName[] = ['client', 'model', 'material'];
+
+/** Moving to the bin or out of it (#555) is written with `baseRevision`, so it never lands on a record changed meanwhile. */
+export function changesBin555(entity: EntityName, fields: Fields): boolean {
+  return BIN_ENTITIES555.includes(entity) && Object.hasOwn(fields, 'binnedAt117');
 }
 
 /** Delivery rules (P-11, #95): written with `baseRevision` like prices, so a second phone never erases them silently. */

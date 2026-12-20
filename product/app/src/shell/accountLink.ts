@@ -1,13 +1,13 @@
 // Which account the local data belong to, and what signing in does with them (#262).
 // Kept apart from useSession so the decisions can be tested without React or the phone.
-import { META, hiddenKeys } from '../../../shared/src/protocol/engine';
+import { META, hiddenKeys, sendCarriedWork117, type CarriedRefusal, type EngineIdentity, type Transport } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { recordKey } from '../../../shared/src/protocol/store';
-import type { EntityName, Operation } from '../../../shared/src/protocol/types';
+import type { EntityName, Operation, OpResult, PushRequest } from '../../../shared/src/protocol/types';
 import { carryOp, LOCAL_AUTHOR_ID, reauthor, splitCarried } from '../../../shared/src/protocol/carry';
 
 // The pure part of «Llevarlo a mi cuenta» lives in shared, so the Worker's tests check it without the app (P-43, #384).
-export { CARRIED, LOCAL_AUTHOR_ID, reauthor, sendCarried } from '../../../shared/src/protocol/carry';
+export { CARRIED, LOCAL_AUTHOR_ID, reauthor } from '../../../shared/src/protocol/carry';
 import { pendingImages } from '../catalog/images';
 import { recoveredMeta } from '../sync/recovered';
 
@@ -467,7 +467,9 @@ export async function restoreParked(store: RecordStore, parked: ParkedWork): Pro
   }
   const known = new Set((await store.listConflicts()).map((conflict) => conflict.opId));
   const conflicts = parked.conflicts.filter((conflict) => !known.has(conflict.opId));
-  if (conflicts.length > 0) await store.applyPullPage([], {}, conflicts);
+  const queuedKeys = new Set(parked.ops.map((op) => recordKey(op.entity, op.entityId)));
+  const rest = parked.records.filter((record) => !queuedKeys.has(recordKey(record.entity, record.id)));
+  if (conflicts.length > 0 || rest.length > 0) await store.applyPullPage(rest, {}, conflicts);
   const current = await store.getMeta(META.recovered);
   const recovered = parked.recovered ? mergeRecovered(current, parked.recovered) : null;
   // P-19 B: what she had marked «Ya lo capturé» stays hidden, for the records that are in the list again.
@@ -697,6 +699,126 @@ export async function carryLocalWork(store: RecordStore, target: CarryTarget): P
   return entry;
 }
 
+/** The changes «Llevarlo a mi cuenta» added to the parked copy, including the reversals of their atomic refunds. */
+function carriedOpsOf(entry: ParkedWork): Operation[] {
+  const ids = new Set(entry.carried?.opIds ?? []);
+  const paired = new Set<string>();
+  for (const op of entry.ops) {
+    if (!ids.has(op.opId)) continue;
+    const payload = op.entity === 'order' && op.kind === 'update' ? op.reactivateRefund117 : undefined;
+    if (!payload || payload.reversals.length === 0) continue;
+    for (const other of entry.ops) {
+      if (other.opId === op.opId || other.entity !== 'payment' || other.kind !== 'append') continue;
+      if (payload.reversals.some(({ paymentId, reversalId }) =>
+        other.entityId === reversalId && other.fields.reverses === paymentId)) paired.add(other.opId);
+    }
+  }
+  return entry.ops.filter((op) => ids.has(op.opId) || paired.has(op.opId));
+}
+
+/**
+ * Copies the canonical ACK of a carried send back onto the parked copy before the switch restores it. Only the
+ * changes carried by «Llevarlo a mi cuenta» leave the outbox; older pending work of the same account, its records
+ * and its notices stay untouched for the normal restore and sync.
+ */
+function applyCarriedAck(carried: ParkedWork, result: Awaited<ReturnType<typeof sendCarriedWork117>>): void {
+  const consumed = carriedOpsOf(carried);
+  const consumedIds = new Set(consumed.map((op) => op.opId));
+  const ops = carried.ops.filter((op) => !consumedIds.has(op.opId));
+  const keys = new Set<string>();
+  for (const op of consumed) {
+    keys.add(recordKey(op.entity, op.entityId));
+    if (op.initialPayment) keys.add(recordKey('payment', op.initialPayment.id));
+    if (op.counterQuote) keys.add(recordKey('quote', String(op.fields.quoteId)));
+  }
+  const canonical = result.records.filter((record) =>
+    keys.has(recordKey(record.entity, record.id)) || (record.lastOpId !== null && consumedIds.has(record.lastOpId)));
+  const records = new Map(carried.records.map((record) => [recordKey(record.entity, record.id), record] as const));
+  const waiting = new Map<string, Operation[]>();
+  for (const op of ops) {
+    const key = recordKey(op.entity, op.entityId);
+    const list = waiting.get(key);
+    if (list) list.push(op);
+    else waiting.set(key, [op]);
+  }
+  for (const record of canonical) {
+    const key = recordKey(record.entity, record.id);
+    const pending = waiting.get(key);
+    if (!pending || pending.length === 0) {
+      records.set(key, record);
+      continue;
+    }
+    // The account still has an older pending change on this same record: project it over the confirmed server state.
+    let fields = { ...record.fields };
+    let deleted = record.deleted;
+    for (const op of pending) {
+      if (op.kind === 'delete') {
+        fields = {};
+        deleted = true;
+      } else fields = { ...fields, ...op.fields };
+    }
+    records.set(key, { ...record, fields, deleted, lastOpId: pending[pending.length - 1]!.opId });
+  }
+  carried.ops = ops;
+  carried.records = [...records.values()];
+  const recordMap = new Map(carried.records.map((record) => [recordKey(record.entity, record.id), record] as const));
+  carried.summary = summarize(
+    [...ops, ...(carried.failed ?? []).map((entry) => entry.op)],
+    recordMap, carried.photos.length, carried.conflicts ?? [], recoveredCount(carried.recovered),
+  );
+}
+
+/**
+ * Sends the guest work through the protocol engine (same ordering, idempotency, atomic refund payload and exact CAS
+ * revisions as a linked device). The promise returns the refused operations, or none after updating the carried copy
+ * with the Worker's canonical ACK. Throwing or returning refusals leaves the original guest work untouched.
+ */
+export async function sendCarried(
+  carried: ParkedWork,
+  epoch: string,
+  push: (request: PushRequest) => Promise<OpResult[]>,
+): Promise<CarriedRefusal[]> {
+  let count = 0;
+  const transport: Transport = {
+    push: async (request) => ({ status: 200, body: { epoch, results: await push(request) } }),
+    pull: async () => ({
+      status: 200,
+      body: { epoch, records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, capabilities: ['orders-v1'] },
+    }),
+  };
+  const result = await sendCarriedWork117(
+    carried, epoch, { deviceId: carried.deviceId, deviceCode: carried.deviceCode }, transport, () => `carried-${++count}`,
+  );
+  if (result.refused.length > 0) return result.refused;
+  applyCarriedAck(carried, result);
+  return [];
+}
+
+/**
+ * Real «Llevarlo a mi cuenta» send: runs the engine against the linked credential, persists the canonical ACK in the
+ * parked copy (the phone is wiped after it), and keeps the copy and the guest work untouched on refusal or failure.
+ */
+export async function sendCarriedWork(
+  store: RecordStore,
+  carried: ParkedWork,
+  epoch: string,
+  identity: EngineIdentity,
+  transport: Transport,
+  newId: () => string,
+): Promise<CarriedRefusal[]> {
+  const result = await sendCarriedWork117(carried, epoch, identity, transport, newId);
+  if (result.refused.length > 0) return result.refused;
+  applyCarriedAck(carried, result);
+  const aside = await readAside(store);
+  if (aside.parked.some((entry) => entry.uid === carried.uid && entry.deviceId === carried.deviceId)) {
+    await writeAside(store, {
+      ...aside,
+      parked: aside.parked.map((entry) => entry.uid === carried.uid && entry.deviceId === carried.deviceId ? carried : entry),
+    });
+  }
+  return [];
+}
+
 /** Takes back what «Llevarlo a mi cuenta» put aside, when she erases or stays instead (revisión #384, m1). */
 export async function dropCarried(store: RecordStore): Promise<void> {
   const aside = await readAside(store);
@@ -707,7 +829,10 @@ export async function dropCarried(store: RecordStore): Promise<void> {
     const keys = new Set(entry.carried.photos);
     const ops = entry.ops.filter((op) => !ids.has(op.opId));
     const photos = entry.photos.filter((photo) => !keys.has(photo.key));
-    const kept = new Set(ops.map((op) => recordKey(op.entity, op.entityId)));
+    const kept = new Set(
+      [...ops, ...entry.failed.map((failed) => failed.op), ...entry.conflicts.map((conflict) => conflict.op)]
+        .map((op) => recordKey(op.entity, op.entityId)),
+    );
     const { carried: _gone, ...rest } = entry;
     const left: ParkedWork = { ...rest, ops, photos, records: entry.records.filter((record) => kept.has(recordKey(record.entity, record.id))) };
     return ops.length + left.failed.length + left.conflicts.length + photos.length > 0 || left.recovered !== null ? [left] : [];
