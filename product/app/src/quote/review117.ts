@@ -52,7 +52,8 @@ export async function readReview117(props: ReviewProps117): Promise<Review117 | 
     if (!live()) return null;
     const owner = { workshop: ctx.data.workshop, proposal: props.proposal, session: ctx.data.sessionKey };
 const sizeLabel = (model: string | null, size: string | null): string => {
-  if (model !== null && size !== null) {
+  // #597 · La talla base de un modelo tiene id null («Normal» o su nombre); solo el ramo a medida es «Único».
+  if (model !== null) {
     for (const b of ctx.data.bouquets) if (b.id === model) for (const s of b.sizes) if (s.id === size) return s.label;
   }
   return 'Único';

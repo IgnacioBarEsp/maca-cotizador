@@ -6,6 +6,7 @@ import type { Binding117, Catalog117 } from './openEditor117';
 import { read117 } from './readEditor117';
 import { workshopCatalog117, type Workshop117 } from './workshopCatalog117';
 import { begin117, step117, type Input117, type Workspace117 } from './workspace117';
+import { untouched117 } from './untouched117';
 import { findSupplies117 } from './pickSupply117';
 import type { Event117 } from '../ui/editor117';
 
@@ -345,11 +346,8 @@ describe('workspace117', () => {
       expect(res).not.toBeNull();
       expect(res?.handoff?.input).toEqual(input);
       expect(res?.handoff?.state).toEqual(res!.state);
-      if (kind === 'save' || kind === 'preview') {
-        expect(res!.state).toBe(res!.handoff!.state);
-      } else {
-        expect(res!.state).not.toBe(res!.handoff!.state);
-      }
+      // #597 · «Volver» guarda como «Guardar y salir»: entrega el mismo estado ya filtrado.
+      expect(res!.state).toBe(res!.handoff!.state);
       expect(res!.state.names).toEqual(ed.names);
       expect(res!.state).not.toBe(ed);
       expect(res!.state.page).toBe('editor');
@@ -390,5 +388,20 @@ describe('workspace117', () => {
     expect(expired).not.toBeNull();
     expect(expired!.state.undo).toBeNull();
     expect(expired!.state.binding).toEqual(removed.binding);
+  });
+});
+
+describe('untouched117 (#597)', () => {
+  it('un borrador recién abierto desde cero no está tocado, aunque tenga canal; un encargo, una clienta o un presupuesto sí', () => {
+    const home = begin117(ctx);
+    const ed = step117(home, home, ctx, { kind: 'home', action: { kind: 'start' } }, seq())!.state;
+    expect(untouched117(ed)).toBe(true);
+    expect(untouched117({ ...ed, channel: 'Instagram' })).toBe(true);
+    expect(untouched117({ ...ed, job: 'Aniversario' })).toBe(false);
+    expect(untouched117({ ...ed, clientId: 'clienta-1' })).toBe(false);
+    const b = ed.binding!;
+    expect(untouched117({ ...ed, binding: { ...b, pair: { ...b.pair, budget: 50000 } } })).toBe(false);
+    expect(untouched117({ ...ed, binding: { ...b, typed: new Map([['precio', '500']]) } })).toBe(false);
+    expect(untouched117(begin117(ctx))).toBe(true);
   });
 });

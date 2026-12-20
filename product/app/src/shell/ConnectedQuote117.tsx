@@ -331,6 +331,9 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
   );
 }
 
+/** Aviso de lo que la entrada v1.17 aún no abre. */
+const UNAVAILABLE117 = 'Esta función aún no está disponible.';
+
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
   const applied = usePrefs117Effect();
   const night = applied.night;
@@ -338,7 +341,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const textScale = applied.amplio ? 1.4 : 1;
   const { session } = api;
   const [retry, setRetry] = useState<number>(0);
-  const [notice, setNotice] = useState<boolean>(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
@@ -406,8 +409,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   useEffect(() => {
     if (!notice) return;
-    if (api.phase !== 'lista') { setNotice(false); return; }
-    const timer = setTimeout(() => setNotice(false), 3000);
+    if (api.phase !== 'lista') { setNotice(null); return; }
+    const timer = setTimeout(() => setNotice(null), 3000);
     return () => clearTimeout(timer);
   }, [api.phase, notice]);
 
@@ -782,9 +785,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
-              if (editing) { setNotice(true); return; }
+              if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
-            } else setNotice(true);
+            } else setNotice(UNAVAILABLE117);
           }}
           night={night}
           reducedMotion={reducedMotion}
@@ -814,7 +817,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
-                } else setNotice(true);
+                } else setNotice(UNAVAILABLE117);
               }}
             />
           ) : tools.page === 'season' ? (
@@ -886,7 +889,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : tools.page === 'preferences' ? (
             <Preferences117
               onBack={() => openTools('more')}
-              onGuide={() => setNotice(true)}
+              onGuide={() => setNotice(UNAVAILABLE117)}
               onLockNow={lockNow}
             />
           ) : tools.page === 'rules' ? (
@@ -948,9 +951,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'clients') setClients({ session, workshop });
             else if (target === 'more') openTools('more');
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
-              if (editing) { setNotice(true); return; }
+              if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
-            } else setNotice(true);
+            } else setNotice(UNAVAILABLE117);
           }}
           night={night}
           reducedMotion={reducedMotion}
@@ -965,7 +968,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             cancel={home}
             start={(id, model) => {
               if (!isCurrent() || !directoryClients.some(c => c.id === id)) {
-                setNotice(true);
+                setNotice(UNAVAILABLE117);
                 return;
               }
               setPreset({ session, workshop, id, ...(model !== undefined ? { model } : {}) });
@@ -983,9 +986,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
-              if (editing) { setNotice(true); return; }
+              if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
-            } else setNotice(true);
+            } else setNotice(UNAVAILABLE117);
           }}
           night={night}
           reducedMotion={reducedMotion}
@@ -1007,6 +1010,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               blocked: blockedByLock,
               session: () => sessionNowRef.current,
             }, openAgenda),
+            canBook117: canWritePermission('pedidos'),
             ...(people !== null ? { people } : {}),
             ...(presetClient !== undefined ? { presetClient } : {}),
             ...(presetClient !== undefined && preset?.model !== undefined ? { presetModel: preset.model } : {}),
@@ -1021,42 +1025,44 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           onHandoff={h => {
             if (h.input.kind === 'navigation') {
               if (h.input.target === 'agenda') {
-                if (h.state.page === 'editor') { setNotice(true); return; }
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openAgenda();
               } else if (h.input.target === 'more') {
-                if (h.state.page === 'editor') { setNotice(true); return; }
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openTools('more');
               } else if (h.input.target === 'clients') {
-                if (h.state.page === 'editor') { setNotice(true); return; }
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openClients();
               } else if (h.input.target === 'alerts') {
-                if (h.state.page === 'editor') { setNotice(true); return; }
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openTools('alerts');
-              } else setNotice(true);
+              } else { setNotice(UNAVAILABLE117); return; }
+              // #597 · Al salir del borrador por la barra llega guardado: se avisa en la pantalla de destino.
+              if (h.notice117 !== undefined) setNotice(h.notice117);
           } else if (h.input.kind === 'editor' && h.input.event.kind === 'newModel') {
-            if (!canEdit || !allowedRef.current || !writeLive117(writeGuard(), 'catalogo')) { setNotice(true); return; }
+            if (!canEdit || !allowedRef.current || !writeLive117(writeGuard(), 'catalogo')) { setNotice(UNAVAILABLE117); return; }
             const pair = h.state.binding?.pair;
             const scope = pair?.scope.option;
             const part = pair?.parts.find(p => p.id === scope);
             if (part) setSavePart({ ctx, part, savedName117: h.savedName117, initialName: h.state.names?.get(part.id) ?? api.catalog?.models.find(m => m.id === part.model)?.name });
-            else setNotice(true);
+            else setNotice(UNAVAILABLE117);
           } else if (h.input.kind === 'home') {
               if (h.input.action.kind === 'agenda') {
-                if (h.state.page === 'editor') { setNotice(true); return; }
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openAgenda();
               } else if (h.input.action.kind === 'supply') {
-                if (h.state.page === 'editor') { setNotice(true); return; }
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openTools('stock');
               } else if (h.input.action.kind === 'favorite') {
                 if (canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo')) {
                   const id = h.input.action.id;
                   const live = api.catalog?.models.find(m => m.id === id);
-                  if (live) void bouquetPort.favorite(live).catch(() => setNotice(true));
-                } else setNotice(true);
+                  if (live) void bouquetPort.favorite(live).catch(() => setNotice(UNAVAILABLE117));
+                } else setNotice(UNAVAILABLE117);
               } else if (h.input.action.kind === 'sync' && session.linkedCode) {
                 void (async () => { try { await api.sync(); } catch {} })();
-              } else setNotice(true);
-            } else setNotice(true);
+              } else setNotice(UNAVAILABLE117);
+            } else setNotice(UNAVAILABLE117);
           }}
         />
       )}
@@ -1087,10 +1093,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           <Text style={{ color: '#FFFFFF', fontWeight: 'bold', textAlign: 'center' }}>No se pudo actualizar. Reintentar</Text>
         </Pressable>
       ) : null}
-      {notice && api.phase === 'lista' ? (
+      {notice !== null && api.phase === 'lista' ? (
         <View pointerEvents="none" style={{ position: 'absolute', bottom: 96, left: 0, right: 0, alignItems: 'center' }}>
           <Text accessibilityRole="alert" style={{ backgroundColor: '#153253', color: '#FFFFFF', padding: 14, borderRadius: 15, maxWidth: '92%' }}>
-            Esta función aún no está disponible.
+            {notice}
           </Text>
         </View>
       ) : null}

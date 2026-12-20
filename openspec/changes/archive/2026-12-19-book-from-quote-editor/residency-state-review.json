@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "book-from-quote-editor",
+  "issue": 597,
+  "reviewedOn": "2026-12-19",
+  "evidenceRef": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Corrección de la entrada web v1.17: «Apartar pedido», «Volver» y la barra del borrador usan pantallas y escrituras que ya existen; sin cambio de alcance.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Corrección de la entrada web v1.17: «Apartar pedido», «Volver» y la barra del borrador usan pantallas y escrituras que ya existen; sin cambio de alcance.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Corrección de la entrada web v1.17: «Apartar pedido», «Volver» y la barra del borrador usan pantallas y escrituras que ya existen; sin cambio de alcance.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Corrección de la entrada web v1.17: «Apartar pedido», «Volver» y la barra del borrador usan pantallas y escrituras que ya existen; sin cambio de alcance.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "Corrección de la entrada web v1.17: «Apartar pedido», «Volver» y la barra del borrador usan pantallas y escrituras que ya existen; sin cambio de alcance.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Corrección de la entrada web v1.17: «Apartar pedido», «Volver» y la barra del borrador usan pantallas y escrituras que ya existen; sin cambio de alcance.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}
