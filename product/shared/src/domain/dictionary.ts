@@ -51,12 +51,16 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
 
 /**
  * Personal fields that the retention clears (10-data-model §6, D-019, D-029). A required one stops being required once
- * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them (anonymizeFields).
+ * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them, and the free text of
+ * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields).
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
   quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
-  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes', 'booking117'],
+  order: [
+    'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
+    'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117',
+  ],
 };
 
 /**
@@ -68,6 +72,24 @@ export const IMAGE_KEY_FIELDS = { single: ['photoKey', 'sharePhotoKey'], list: [
 /** True when a patch writes a personal field with a value: refused on an anonymized record. */
 export function writesPersonalField(entity: EntityName, patch: Fields): boolean {
   return (PERSONAL_FIELDS[entity] ?? []).some((key) => patch[key] !== undefined && patch[key] !== null);
+}
+
+/** Fixed trace left in place of a free-text exception or correction reason when a record is anonymized. */
+export const ANONYMIZED_REASON = 'Excepción';
+
+function anonymizeTraceReasons(value: string): string {
+  try {
+    const entries = JSON.parse(value) as unknown;
+    if (!Array.isArray(entries)) return value;
+    return JSON.stringify(entries.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+      const record = entry as Record<string, unknown>;
+      return typeof record.reason === 'string' ? { ...record, reason: ANONYMIZED_REASON } : entry;
+    }));
+  } catch {
+    // An unreadable trace stays as it was: the dictionary already refuses it.
+    return value;
+  }
 }
 
 /** #560: a setting write that touches «Activar en pedidos nuevos»; the Worker requires the current revision. */
@@ -86,16 +108,20 @@ export function anonymizeFields(entity: EntityName, fields: Fields, at: string):
   for (const [key, value] of Object.entries(fields)) {
     if (!personal.includes(key)) result[key] = value;
   }
-  if (entity === 'order' && typeof fields.deliveryHistory === 'string') {
-    try {
-      const events = JSON.parse(fields.deliveryHistory) as unknown[];
-      if (Array.isArray(events)) {
-        result.deliveryHistory = JSON.stringify(events.map((event) =>
-          event && typeof event === 'object' ? { ...event, receiverName: null, receiverRelation: null } : event));
+  if (entity === 'order') {
+    if (typeof fields.deliveryHistory === 'string') {
+      try {
+        const events = JSON.parse(fields.deliveryHistory) as unknown[];
+        if (Array.isArray(events)) {
+          result.deliveryHistory = JSON.stringify(events.map((event) =>
+            event && typeof event === 'object' ? { ...event, receiverName: null, receiverRelation: null } : event));
+        }
+      } catch {
+        // An unreadable history stays as it was: the dictionary already refuses it.
       }
-    } catch {
-      // An unreadable history stays as it was: the dictionary already refuses it.
     }
+    if (typeof result.stateHistory === 'string') result.stateHistory = anonymizeTraceReasons(result.stateHistory);
+    if (typeof result.ruleOverrides === 'string') result.ruleOverrides = anonymizeTraceReasons(result.ruleOverrides);
   }
   result.anonymizedAt = typeof fields.anonymizedAt === 'string' ? fields.anonymizedAt : at;
   return result;
@@ -140,6 +166,9 @@ const bool: Check = (value) => (typeof value === 'boolean' ? null : 'booleano');
 const instant: Check = (value) => (typeof value === 'string' && ISO_INSTANT.test(value) ? null : 'instante');
 
 const localTime: Check = (value) => (typeof value === 'string' && LOCAL_TIME.test(value) ? null : 'hora');
+const deliveryReason: Check = (value) =>
+  typeof value === 'string' && value.length > 0 && value.length <= 200 && value === value.trim()
+  && !/[\u0000-\u001F\u007F]/.test(value) ? null : 'texto';
 
 const localDate: Check = (value) => (typeof value === 'string' && LOCAL_DATE.test(value) ? null : 'fecha');
 
@@ -566,6 +595,13 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     recipientPhone: opt(text(SHORT_TEXT_MAX)),
     cardMessage: opt(text(NOTE_MAX)),
     deliveryMedium: opt(oneOf(['taxi', 'repartidor', 'propio', 'otro'])),
+    // Additive delivery edit data for legacy orders that have no booking117.
+    deliveryJob117: opt(text(60)),
+    deliveryDriver117: opt(text(SHORT_TEXT_MAX)),
+    deliverySurprise117: opt(bool),
+    deliveryShift117: opt(text(SHORT_TEXT_MAX)),
+    deliveryZone117: opt(text(SHORT_TEXT_MAX)),
+    deliveryReason117: opt(deliveryReason),
     state: req(oneOf(ORDER_STATES)),
     stateHistory: req(jsonList(isStateChange)),
     pickupByOther: opt(bool),
@@ -671,6 +707,7 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
     const modality = fields.modality as DeliveryMode;
     const history = JSON.parse(String(fields.stateHistory)) as StateChange[];
+    const otherModality: DeliveryMode = modality === 'envio' ? 'recoleccion' : 'envio';
     if (history.some((change, index) => {
       // #555: a cancelled order returns to the state it left when it was cancelled.
       const previous = index > 0 ? history[index - 1] : undefined;
@@ -678,9 +715,15 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
       const reactivation = change.from === 'cancelado' && previous?.to === 'cancelado'
         && (previous.from === change.to || change.to === 'pendiente_anticipo')
         && change.to !== 'cancelado' && change.to !== 'entregado';
-      const transition = reactivation ? 'forward' : orderTransition(change.from, change.to, modality);
-      return !transition || (transition === 'correction' && !change.reason?.trim())
-        || (index > 0 && history[index - 1]?.to !== change.from);
+      // Earlier legs stay valid under the modality they had when a delivery edit later switches
+      // modality; only the latest leg is required to follow the current modality.
+      const reason = change.reason?.trim();
+      const modes: DeliveryMode[] = index === history.length - 1 ? [modality] : [modality, otherModality];
+      const valid = reactivation || modes.some((mode) => {
+        const transition = orderTransition(change.from, change.to, mode);
+        return transition !== null && (transition === 'forward' || Boolean(reason));
+      });
+      return !valid || (index > 0 && history[index - 1]?.to !== change.from);
     }) || (history.length && history.at(-1)?.to !== fields.state)) return 'bad_fields:stateHistory:transicion';
     if (fields.state === 'en_camino' && modality !== 'envio') return 'bad_fields:state:modalidad';
     if (modality === 'envio' && !fields.anonymizedAt) {
@@ -693,7 +736,8 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
       if (modality === 'recoleccion') {
         const missing = require('deliveryTime');
         if (missing) return missing;
-        if (fields.shippingCents !== 0) return 'bad_fields:shippingCents:recoleccion';
+        // The shipping fee agreed on the quote is kept even when an active delivery
+        // is corrected to store pickup; new bookings still start with no shipping fee.
         const forbidden = ['address', 'addressRefs', 'shiftId', 'zoneId', 'recipientName', 'recipientPhone', 'deliveryMedium'];
         const present = forbidden.find((key) => fields[key] != null);
         if (present) return `bad_fields:${present}:recoleccion`;
