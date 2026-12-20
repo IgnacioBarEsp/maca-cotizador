@@ -19,6 +19,8 @@ const BOOKMARK = '00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683';
 const OTHER = '00000080-ffffffff-00004c60-390376cb1c4dd679b74a19d19f5ca5be';
 const RELEASE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const OTHER_RELEASE_SHA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const CLUB_CORTE = '2026-12-20T12:00:00.000Z';
+const OTHER_CLUB_CORTE = '2026-12-21T12:00:00.000Z';
 
 /** A minimal Expo web export with the given extra files. */
 const dist = (name, files = {}) => {
@@ -177,28 +179,38 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.match(text, /EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED:/);
   });
 
-  it('#628 bloquea las entradas históricas #615 antes de exportar, configurar o migrar', () => {
+  it('#640 preparar y activar taller p7 son booleanos apagados por omisión y llegan por env separado', () => {
+    assert.match(text, /^ {6}preparar_taller_p7:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(text, /^ {6}activar_taller_p7:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(text, /^ {10}PREPARAR_TALLER_P7: \$\{\{ inputs\.preparar_taller_p7 \}\}$/m);
+    assert.match(text, /^ {10}ACTIVAR_TALLER_P7: \$\{\{ inputs\.activar_taller_p7 \}\}$/m);
+    assert.match(text, /EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED:/);
+  });
+
+  it('#640 bloquea las entradas históricas de pedidos y presentaciones antes de exportar, configurar o migrar', () => {
     const exportStart = text.indexOf('- name: Exportar web para QA');
     assert.ok(exportStart > 0, 'falta el paso de exportación');
     const exportStep = text.slice(exportStart, text.indexOf('\n      - name:', exportStart + 1));
-    const exportGuard = exportStep.indexOf('if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then');
+    const exportGuard = exportStep.indexOf('if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" || "${PREPARAR_PEDIDOS:-false}" == "true" || "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then');
     assert.ok(exportGuard > 0, 'falta el rechazo histórico en la exportación');
-    assert.match(exportStep.slice(exportGuard, exportGuard + 400), /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/);
+    assert.match(exportStep.slice(exportGuard, exportGuard + 500), /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/);
     assert.ok(exportGuard < exportStep.indexOf('npm run export:web'), 'el rechazo va antes de exportar');
 
     const deployStep = text.slice(text.indexOf('- name: Configurar, migrar y publicar'));
-    const deployGuard = deployStep.indexOf('if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then');
+    const deployGuard = deployStep.indexOf('if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" || "${PREPARAR_PEDIDOS:-false}" == "true" || "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then');
     assert.ok(deployGuard > 0, 'falta el rechazo histórico en configuración y migración');
-    assert.match(deployStep.slice(deployGuard, deployGuard + 400), /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/);
+    assert.match(deployStep.slice(deployGuard, deployGuard + 500), /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/);
     for (const later of ["node --input-type=module <<'NODE'", 'wrangler d1 migrations apply DB --remote', 'wrangler deploy >']) {
       assert.ok(deployGuard < deployStep.indexOf(later), `el rechazo va antes de ${later}`);
     }
   });
 
-  it('#628 rechaza las entradas históricas #615 en la compatibilidad sin migrar ni publicar', () => {
+  it('#640 rechaza las entradas históricas en la compatibilidad sin migrar ni publicar', () => {
     const cases = [
       { label: 'preparar presentaciones', env: { presentacionesHold: 'true' } },
       { label: 'activar presentaciones', env: { activarPresentaciones: 'true' } },
+      { label: 'preparar pedidos', env: { prepararPedidos: 'true' } },
+      { label: 'activar pedidos', env: { activarPedidos: 'true' } },
       { label: 'ambas presentaciones', env: { presentacionesHold: 'true', activarPresentaciones: 'true' } },
       { label: 'activar presentaciones con pedidos', env: { activarPresentaciones: 'true', activarPedidos: 'true' } },
       { label: 'preparar presentaciones con pedidos', env: { presentacionesHold: 'true', prepararPedidos: 'true' } },
@@ -216,7 +228,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
           pedidosHeaders: PEDIDOS_ACTIVO,
         });
         assert.equal(result.status, 1, `${hold} ${label}`);
-        assert.match(result.stdout, /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/, `${hold} ${label}`);
+        assert.match(result.stdout, /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/, `${hold} ${label}`);
         assert.match(result.stdout, /No se aplicaron migraciones/, `${hold} ${label}`);
         assert.ok(!result.stdout.includes('COMPAT_OK'), `${hold} ${label}`);
         assert.ok(!result.stdout.includes('PREV_ES_LECTOR'), `${hold} ${label}`);
@@ -240,6 +252,8 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     activarPresentaciones = 'false',
     prepararPedidos = 'false',
     activarPedidos = 'false',
+    prepararTallerP7 = 'false',
+    activarTallerP7 = 'false',
     pedidosStatus = status,
     pedidosHeaders = headers,
   } = {}) => {
@@ -271,14 +285,20 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
       '}',
       'previous="11111111-1111-4111-8111-111111111111"',
       'previous_es_lector_pedidos=false',
+      'previous_es_taller_p7=ausente',
+      'previous_es_lector_p7=false',
+      'previous_es_lector_p7_pausa=false',
+      'previous_es_lector_p7_activo=false',
       compatBlock(),
       'echo "PREV_ES_LECTOR=${previous_es_lector_presentaciones:-unset}"',
       'echo "PREV_ES_LECTOR_PEDIDOS=${previous_es_lector_pedidos:-unset}"',
+      'echo "PREV_TALLER_P7=${previous_es_taller_p7:-unset}"',
+      'echo "PREV_ES_LECTOR_P7=${previous_es_lector_p7:-unset}"',
       'echo COMPAT_OK',
     ].join('\n');
     const scriptFile = join(dir, 'run.sh');
     writeFileSync(scriptFile, script);
-    return spawnSync('bash', [scriptFile.replaceAll('\\', '/')], {
+    const result = spawnSync('bash', [scriptFile.replaceAll('\\', '/')], {
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -287,6 +307,8 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
         ACTIVAR_PRESENTACIONES: activarPresentaciones,
         PREPARAR_PEDIDOS: prepararPedidos,
         ACTIVAR_PEDIDOS: activarPedidos,
+        PREPARAR_TALLER_P7: prepararTallerP7,
+        ACTIVAR_TALLER_P7: activarTallerP7,
         EXPO_PUBLIC_API_URL: apiUrl,
         GITHUB_RUN_ID: '123',
         GITHUB_SHA: githubSha,
@@ -298,6 +320,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
         FAKE_PEDIDOS_STATUS: pedidosStatus,
       },
     });
+    return { ...result, dir };
   };
 
   const PERSONAS_OK = 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n';
@@ -307,18 +330,26 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
   const PEDIDOS_BASE = 'x-maca-pedidos-revision: 1\r\nx-maca-pedidos-version: 11111111-1111-4111-8111-111111111111\r\n';
   const PEDIDOS_ACTIVO = `${PEDIDOS_BASE}x-maca-pedidos-estado: activo\r\n`;
   const PEDIDOS_PAUSA = `${PEDIDOS_BASE}x-maca-pedidos-estado: pausa\r\n`;
+  const TALLER_BASE = 'x-maca-taller-revision: 7\r\n';
+  const TALLER_ACTIVO = `${TALLER_BASE}x-maca-taller-estado: activo\r\n`;
+  const TALLER_PAUSA = `${TALLER_BASE}x-maca-taller-estado: pausa\r\n`;
+  const CLUB_CORTE_HEADER = `x-maca-club-corte: ${CLUB_CORTE}\r\n`;
+  const P7_ACTIVO = `${PEDIDOS_ACTIVO}${TALLER_ACTIVO}${CLUB_CORTE_HEADER}`;
+  const P7_PAUSA = `${PEDIDOS_ACTIVO}${TALLER_PAUSA}${CLUB_CORTE_HEADER}`;
+  const P6_ACTIVO = PEDIDOS_ACTIVO;
   const RELEASE_HEADER = `x-maca-release-sha: ${RELEASE_SHA}\r\n`;
   const RELEASE_OLD_HEADER = `x-maca-release-sha: ${OTHER_RELEASE_SHA}\r\n`;
+  const P7_PAUSA_SHA = `${P7_PAUSA}${RELEASE_HEADER}`;
   const P6_ESTABLE = {
     presentacionesStatus: '401',
     presentacionesHeaders: PRESENTACIONES_ACTIVO,
     pedidosStatus: '401',
-    pedidosHeaders: PEDIDOS_ACTIVO,
+    pedidosHeaders: P7_ACTIVO,
   };
   const p6Modes = [
-    { label: 'normal', prepararPedidos: 'false', activarPedidos: 'false', pedidosHeaders: PEDIDOS_ACTIVO },
-    { label: 'preparación', prepararPedidos: 'true', activarPedidos: 'false', pedidosHeaders: 'content-type: application/json\r\n' },
-    { label: 'activación', prepararPedidos: 'false', activarPedidos: 'true', pedidosHeaders: `${PEDIDOS_PAUSA}${RELEASE_HEADER}` },
+    { label: 'normal', prepararTallerP7: 'false', activarTallerP7: 'false', pedidosHeaders: P7_ACTIVO },
+    { label: 'preparación', prepararTallerP7: 'true', activarTallerP7: 'false', pedidosHeaders: P6_ACTIVO },
+    { label: 'activación', prepararTallerP7: 'false', activarTallerP7: 'true', pedidosHeaders: P7_PAUSA_SHA },
   ];
 
   it('hold=true omite solo la compatibilidad de personas y mantiene las guardas p6', () => {
@@ -401,19 +432,21 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.match(result.stdout, /No se aplicaron migraciones/);
   });
 
-  it('#628 activación de pedidos: rechaza un escritor p6 activo aunque traiga SHA, porque exige el lector p6 en pausa exacto', () => {
+  it('#640 activación de taller p7: rechaza un lector p7 activo aunque traiga SHA, porque exige p7 en pausa', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
       activarPresentaciones: 'false',
       prepararPedidos: 'false',
-      activarPedidos: 'true',
+      activarPedidos: 'false',
+      prepararTallerP7: 'false',
+      activarTallerP7: 'true',
       status: '401',
       headers: PERSONAS_OK,
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: `${PEDIDOS_ACTIVO}${RELEASE_HEADER}`,
+      pedidosHeaders: `${P7_ACTIVO}${RELEASE_HEADER}`,
     });
     assert.equal(result.status, 1);
     assert.match(result.stdout, /No se aplicaron migraciones/);
@@ -421,7 +454,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.ok(!result.stdout.includes('COMPAT_OK'));
   });
 
-  it('#628 publicación habitual de mismo contrato: exige el escritor p6 activo previo y rechaza el lector pausado', () => {
+  it('#640 publicación habitual: exige el taller p7 activo previo y rechaza el lector p7 en pausa', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
@@ -433,7 +466,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: PEDIDOS_PAUSA,
+      pedidosHeaders: P7_PAUSA,
     });
     assert.equal(result.status, 1);
     assert.match(result.stdout, /No se aplicaron migraciones/);
@@ -441,7 +474,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.ok(!result.stdout.includes('COMPAT_OK'));
   });
 
-  it('#628 regular posterior: acepta 401 con escritor p6 previo activo y conserva el rollback a ese lector', () => {
+  it('#640 regular posterior: acepta 401 con taller p7 activo previo y conserva el rollback a ese lector', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
@@ -451,31 +484,37 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: PEDIDOS_ACTIVO,
+      pedidosHeaders: P7_ACTIVO,
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /PREV_ES_LECTOR=true/);
     assert.match(result.stdout, /PREV_ES_LECTOR_PEDIDOS=true/);
+    assert.match(result.stdout, /PREV_TALLER_P7=activo/);
     assert.match(result.stdout, /COMPAT_OK/);
   });
 
-  it('#628 regular posterior: rechaza lector p5 sin marcadores p6 activos, sin migraciones', () => {
-    const result = runCompat({
-      hold: 'false',
-      presentacionesHold: 'false',
-      activarPresentaciones: 'false',
-      status: '401',
-      headers: PERSONAS_OK,
-      presentacionesStatus: '401',
-      presentacionesHeaders: PRESENTACIONES_ACTIVO,
-      pedidosStatus: '401',
-      pedidosHeaders: 'content-type: application/json\r\n',
-    });
-    assert.equal(result.status, 1);
-    assert.match(result.stdout, /No se aplicaron migraciones/);
-    assert.match(result.stdout, /x-maca-pedidos-version: 11111111-1111-4111-8111-111111111111/);
-    assert.ok(!result.stdout.includes('PREV_ES_LECTOR_PEDIDOS=true'));
-    assert.ok(!result.stdout.includes('COMPAT_OK'));
+  it('#640 regular posterior: rechaza lector p5 o p6 sin marcador p7 activo, sin migraciones', () => {
+    for (const headers of [
+      'content-type: application/json\r\n',
+      PEDIDOS_ACTIVO,
+    ]) {
+      const result = runCompat({
+        hold: 'false',
+        presentacionesHold: 'false',
+        activarPresentaciones: 'false',
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: '401',
+        presentacionesHeaders: PRESENTACIONES_ACTIVO,
+        pedidosStatus: '401',
+        pedidosHeaders: headers,
+      });
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /No se aplicaron migraciones/);
+      assert.match(result.stdout, /x-maca-pedidos-version: 11111111-1111-4111-8111-111111111111/);
+      assert.ok(!result.stdout.includes('PREV_ES_LECTOR_PEDIDOS=true'));
+      assert.ok(!result.stdout.includes('COMPAT_OK'));
+    }
   });
 
   it('#615 regular E2: rechaza 401 con escritor previo pausado aunque la versión sea correcta, sin migraciones', () => {
@@ -506,7 +545,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
         presentacionesHeaders: PRESENTACIONES_PAUSA,
       });
       assert.equal(result.status, 1, hold);
-      assert.match(result.stdout, /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/i);
+      assert.match(result.stdout, /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/i);
       assert.match(result.stdout, /No se aplicaron migraciones/);
       assert.ok(!result.stdout.includes('COMPAT_OK'));
     }
@@ -605,7 +644,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     }
   });
 
-  it('#615 histórico: preparar_reversion_presentaciones se rechaza con cualquier base previa y no publica pausa', () => {
+  it('#640 histórico: preparar_reversion_presentaciones se rechaza con cualquier base previa y no publica pausa', () => {
     for (const previous of [
       { presentacionesStatus: '503', presentacionesHeaders: 'content-type: application/json\r\n' },
       { presentacionesStatus: '401', presentacionesHeaders: PRESENTACIONES_PAUSA },
@@ -621,23 +660,26 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
         ...previous,
       });
       assert.equal(result.status, 1, previous.presentacionesHeaders);
-      assert.match(result.stdout, /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/i);
+      assert.match(result.stdout, /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/i);
       assert.match(result.stdout, /No se aplicaron migraciones/);
       assert.ok(!result.stdout.includes('COMPAT_OK'));
     }
   });
 
-  it('#628 preparación de pedidos: acepta la base p5 con Presentaciones activa y publica p6 en pausa', () => {
-    for (const [label, pedidosHeaders] of [
-      ['base p5 sin marcadores de pedidos', 'content-type: application/json\r\n'],
-      ['reintento sobre p6 ya en pausa', PEDIDOS_PAUSA],
+  it('#640 preparación p7: acepta la base p6 activa verificada o el lector p7 previo en pausa y conserva Pedidos activo', () => {
+    for (const [label, pedidosHeaders, expected] of [
+      ['base p6 activa sin SHA', P6_ACTIVO, 'p6'],
+      ['base p6 activa con SHA', `${P6_ACTIVO}${RELEASE_HEADER}`, 'p6'],
+      ['reintento sobre p7 ya en pausa', P7_PAUSA, 'pausa'],
     ]) {
       const result = runCompat({
         hold: 'false',
         presentacionesHold: 'false',
         activarPresentaciones: 'false',
-        prepararPedidos: 'true',
+        prepararPedidos: 'false',
         activarPedidos: 'false',
+        prepararTallerP7: 'true',
+        activarTallerP7: 'false',
         status: '401',
         headers: PERSONAS_OK,
         presentacionesStatus: '401',
@@ -648,21 +690,120 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
       assert.equal(result.status, 0, `${label}: ${result.stderr}`);
       assert.match(result.stdout, /PREV_ES_LECTOR=true/);
       assert.match(result.stdout, /PREV_ES_LECTOR_PEDIDOS=true/);
+      assert.match(result.stdout, new RegExp(`PREV_TALLER_P7=${expected}`));
       assert.match(result.stdout, /COMPAT_OK/);
     }
   });
 
-  it('#628 preparación de pedidos: exige Presentaciones activa y no acepta un p6 activo como base', () => {
-    for (const [presentacionesHeaders, pedidosHeaders] of [
-      [PRESENTACIONES_PAUSA, 'content-type: application/json\r\n'],
-      [PRESENTACIONES_ACTIVO, PEDIDOS_ACTIVO],
+  it('#640 p7 previo extrae un único x-maca-club-corte canónico sin imprimirlo; ausente, duplicado o alterado falla seguro', () => {
+    const modes = [
+      { label: 'normal', prepararTallerP7: 'false', activarTallerP7: 'false', base: P7_ACTIVO },
+      { label: 'activación', prepararTallerP7: 'false', activarTallerP7: 'true', base: P7_PAUSA_SHA },
+      { label: 'preparación sobre p7 en pausa', prepararTallerP7: 'true', activarTallerP7: 'false', base: P7_PAUSA },
+    ];
+    for (const mode of modes) {
+      const ok = runCompat({
+        hold: 'false',
+        presentacionesHold: 'false',
+        activarPresentaciones: 'false',
+        prepararPedidos: 'false',
+        activarPedidos: 'false',
+        ...mode,
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: '401',
+        presentacionesHeaders: PRESENTACIONES_ACTIVO,
+        pedidosStatus: '401',
+        pedidosHeaders: mode.base,
+      });
+      assert.equal(ok.status, 0, `${mode.label}: ${ok.stderr}`);
+      assert.match(ok.stdout, /COMPAT_OK/, mode.label);
+      assert.equal(readFileSync(join(ok.dir, 'club-corte-previo'), 'utf8').trim(), CLUB_CORTE, mode.label);
+      for (const output of [ok.stdout, ok.stderr]) {
+        assert.ok(!output.includes(CLUB_CORTE), `${mode.label}: no imprime el corte`);
+      }
+      for (const [label, pedidosHeaders] of [
+        ['ausente', mode.base.replace(CLUB_CORTE_HEADER, '')],
+        ['duplicado', `${mode.base}${CLUB_CORTE_HEADER}`],
+        ['zona no UTC', mode.base.replace(CLUB_CORTE, '2026-12-20T12:00:00+00:00')],
+        ['fecha imposible', mode.base.replace(CLUB_CORTE, '2026-02-30T12:00:00.000Z')],
+        ['formato no canónico', mode.base.replace(CLUB_CORTE, '2026-12-20 12:00:00')],
+      ]) {
+        const r = runCompat({
+          hold: 'false',
+          presentacionesHold: 'false',
+          activarPresentaciones: 'false',
+          prepararPedidos: 'false',
+          activarPedidos: 'false',
+          ...mode,
+          status: '401',
+          headers: PERSONAS_OK,
+          presentacionesStatus: '401',
+          presentacionesHeaders: PRESENTACIONES_ACTIVO,
+          pedidosStatus: '401',
+          pedidosHeaders,
+        });
+        assert.equal(r.status, 1, `${mode.label} ${label}`);
+        assert.match(r.stdout, /No se aplicaron migraciones/, `${mode.label} ${label}`);
+        assert.ok(!r.stdout.includes('COMPAT_OK'), `${mode.label} ${label}`);
+        assert.ok(!r.stdout.includes(CLUB_CORTE), `${mode.label} ${label}: no imprime el corte`);
+      }
+    }
+    const p6 = runCompat({
+      hold: 'false',
+      presentacionesHold: 'false',
+      activarPresentaciones: 'false',
+      prepararPedidos: 'false',
+      activarPedidos: 'false',
+      prepararTallerP7: 'true',
+      activarTallerP7: 'false',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '401',
+      presentacionesHeaders: PRESENTACIONES_ACTIVO,
+      pedidosStatus: '401',
+      pedidosHeaders: P6_ACTIVO,
+    });
+    assert.equal(p6.status, 0, p6.stderr);
+    assert.match(p6.stdout, /PREV_TALLER_P7=p6/);
+    assert.ok(!existsSync(join(p6.dir, 'club-corte-previo')), 'la base p6 no publica corte que heredar');
+    const p6WithCutoff = runCompat({
+      hold: 'false',
+      presentacionesHold: 'false',
+      activarPresentaciones: 'false',
+      prepararPedidos: 'false',
+      activarPedidos: 'false',
+      prepararTallerP7: 'true',
+      activarTallerP7: 'false',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '401',
+      presentacionesHeaders: PRESENTACIONES_ACTIVO,
+      pedidosStatus: '401',
+      pedidosHeaders: `${P6_ACTIVO}${CLUB_CORTE_HEADER}`,
+    });
+    assert.equal(p6WithCutoff.status, 1);
+    assert.match(p6WithCutoff.stdout, /No se aplicaron migraciones/);
+    assert.ok(!p6WithCutoff.stdout.includes('COMPAT_OK'));
+  });
+
+  it('#640 preparación p7: exige Presentaciones activa y rechaza p5, p7 activo o marcadores p7 ambiguos', () => {
+    for (const [label, presentacionesHeaders, pedidosHeaders] of [
+      ['presentaciones en pausa', PRESENTACIONES_PAUSA, P6_ACTIVO],
+      ['p7 activo como base', PRESENTACIONES_ACTIVO, P7_ACTIVO],
+      ['p5 sin marcadores p6', PRESENTACIONES_ACTIVO, 'content-type: application/json\r\n'],
+      ['p7 pausado sin revisión', PRESENTACIONES_ACTIVO, `${PEDIDOS_ACTIVO}x-maca-taller-estado: pausa\r\n`],
+      ['p7 revisión distinta', PRESENTACIONES_ACTIVO, `${PEDIDOS_ACTIVO}x-maca-taller-revision: 6\r\nx-maca-taller-estado: pausa\r\n`],
+      ['p7 estado duplicado', PRESENTACIONES_ACTIVO, `${P7_PAUSA}x-maca-taller-estado: pausa\r\n`],
     ]) {
       const result = runCompat({
         hold: 'false',
         presentacionesHold: 'false',
         activarPresentaciones: 'false',
-        prepararPedidos: 'true',
+        prepararPedidos: 'false',
         activarPedidos: 'false',
+        prepararTallerP7: 'true',
+        activarTallerP7: 'false',
         status: '401',
         headers: PERSONAS_OK,
         presentacionesStatus: '401',
@@ -670,44 +811,49 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
         pedidosStatus: '401',
         pedidosHeaders,
       });
-      assert.equal(result.status, 1);
-      assert.match(result.stdout, /No se aplicaron migraciones/);
-      assert.ok(!result.stdout.includes('COMPAT_OK'));
+      assert.equal(result.status, 1, label);
+      assert.match(result.stdout, /No se aplicaron migraciones/, label);
+      assert.ok(!result.stdout.includes('COMPAT_OK'), label);
     }
   });
 
-  it('#628 activación explícita de pedidos: acepta solo el lector p6 previo exacto en pausa', () => {
+  it('#640 activación explícita p7: acepta solo el lector p7 previo exacto en pausa con revisión 7, UUID y mismo SHA', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
       activarPresentaciones: 'false',
       prepararPedidos: 'false',
-      activarPedidos: 'true',
+      activarPedidos: 'false',
+      prepararTallerP7: 'false',
+      activarTallerP7: 'true',
       status: '401',
       headers: PERSONAS_OK,
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: `${PEDIDOS_PAUSA}${RELEASE_HEADER}`,
+      pedidosHeaders: P7_PAUSA_SHA,
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /PREV_ES_LECTOR_PEDIDOS=true/);
+    assert.match(result.stdout, /PREV_TALLER_P7=pausa/);
     assert.match(result.stdout, /COMPAT_OK/);
   });
 
-  it('#628 activación explícita: exige x-maca-release-sha única igual al GITHUB_SHA exacto', () => {
+  it('#640 activación explícita p7: exige x-maca-release-sha única igual al GITHUB_SHA exacto', () => {
     for (const [label, pedidosHeaders, githubSha] of [
-      ['sin cabecera SHA', PEDIDOS_PAUSA, RELEASE_SHA],
-      ['SHA de otro commit', `${PEDIDOS_PAUSA}${RELEASE_OLD_HEADER}`, RELEASE_SHA],
-      ['SHA duplicada', `${PEDIDOS_PAUSA}${RELEASE_HEADER}${RELEASE_HEADER}`, RELEASE_SHA],
-      ['GITHUB_SHA incompleto', `${PEDIDOS_PAUSA}${RELEASE_HEADER}`, RELEASE_SHA.slice(0, 39)],
+      ['sin cabecera SHA', P7_PAUSA, RELEASE_SHA],
+      ['SHA de otro commit', `${P7_PAUSA}${RELEASE_OLD_HEADER}`, RELEASE_SHA],
+      ['SHA duplicada', `${P7_PAUSA}${RELEASE_HEADER}${RELEASE_HEADER}`, RELEASE_SHA],
+      ['GITHUB_SHA incompleto', P7_PAUSA_SHA, RELEASE_SHA.slice(0, 39)],
     ]) {
       const result = runCompat({
         hold: 'false',
         presentacionesHold: 'false',
         activarPresentaciones: 'false',
         prepararPedidos: 'false',
-        activarPedidos: 'true',
+        activarPedidos: 'false',
+        prepararTallerP7: 'false',
+        activarTallerP7: 'true',
         githubSha,
         status: '401',
         headers: PERSONAS_OK,
@@ -724,7 +870,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     }
   });
 
-  it('#628 publicación normal: permite main más nuevo si el previo es un p6 activo de otro SHA', () => {
+  it('#640 publicación normal: permite main más nuevo si el previo es un taller p7 activo de otro SHA', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
@@ -737,40 +883,44 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: `${PEDIDOS_ACTIVO}${RELEASE_OLD_HEADER}`,
+      pedidosHeaders: `${P7_ACTIVO}${RELEASE_OLD_HEADER}`,
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /PREV_ES_LECTOR_PEDIDOS=true/);
+    assert.match(result.stdout, /PREV_TALLER_P7=activo/);
     assert.match(result.stdout, /COMPAT_OK/);
   });
 
-  it('#628 preparación de pedidos: acepta el p5 real sin x-maca-release-sha antes de migrar', () => {
+  it('#640 preparación p7: acepta la base p6 real sin x-maca-release-sha antes de migrar', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
       activarPresentaciones: 'false',
-      prepararPedidos: 'true',
+      prepararPedidos: 'false',
       activarPedidos: 'false',
+      prepararTallerP7: 'true',
+      activarTallerP7: 'false',
       githubSha: RELEASE_SHA,
       status: '401',
       headers: PERSONAS_OK,
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: 'content-type: application/json\r\n',
+      pedidosHeaders: P6_ACTIVO,
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /PREV_ES_LECTOR_PEDIDOS=true/);
+    assert.match(result.stdout, /PREV_TALLER_P7=p6/);
     assert.match(result.stdout, /COMPAT_OK/);
   });
 
-  it('#628 activación, normal y preparación rechazan marcadores de pedidos ausentes, distintos o duplicados', () => {
+  it('#640 activación, normal y preparación rechazan marcadores de pedidos o taller ausentes, distintos o duplicados', () => {
     const modes = [
-      { label: 'activación', prepararPedidos: 'false', activarPedidos: 'true', good: `${PEDIDOS_PAUSA}${RELEASE_HEADER}` },
-      { label: 'normal', prepararPedidos: 'false', activarPedidos: 'false', good: PEDIDOS_ACTIVO },
-      { label: 'preparación', prepararPedidos: 'true', activarPedidos: 'false', good: PEDIDOS_PAUSA },
+      { label: 'activación', prepararTallerP7: 'false', activarTallerP7: 'true', good: P7_PAUSA_SHA },
+      { label: 'normal', prepararTallerP7: 'false', activarTallerP7: 'false', good: P7_ACTIVO },
+      { label: 'preparación', prepararTallerP7: 'true', activarTallerP7: 'false', good: P6_ACTIVO },
     ];
-    for (const { label, prepararPedidos, activarPedidos, good } of modes) {
+    for (const { label, prepararTallerP7, activarTallerP7, good } of modes) {
       const badHeaders = [
         ['sin marcador', 'content-type: application/json\r\n'],
         ['revisión distinta', `${good.replace('x-maca-pedidos-revision: 1', 'x-maca-pedidos-revision: 2')}`],
@@ -788,8 +938,10 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
           hold: 'false',
           presentacionesHold: 'false',
           activarPresentaciones: 'false',
-          prepararPedidos,
-          activarPedidos,
+          prepararPedidos: 'false',
+          activarPedidos: 'false',
+          prepararTallerP7,
+          activarTallerP7,
           status: '401',
           headers: PERSONAS_OK,
           presentacionesStatus: '401',
@@ -806,28 +958,28 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     }
   });
 
-  it('#628 entradas exclusivas: rechaza preparar y activar pedidos en el mismo despacho', () => {
+  it('#640 entradas exclusivas: rechaza preparar y activar taller p7 en el mismo despacho', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
-      prepararPedidos: 'true',
-      activarPedidos: 'true',
+      prepararTallerP7: 'true',
+      activarTallerP7: 'true',
       status: '401',
       headers: PERSONAS_OK,
       presentacionesStatus: '401',
       presentacionesHeaders: PRESENTACIONES_ACTIVO,
       pedidosStatus: '401',
-      pedidosHeaders: PEDIDOS_PAUSA,
+      pedidosHeaders: P7_ACTIVO,
     });
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /No se pueden preparar y activar pedidos/i);
+    assert.match(result.stdout, /No se pueden preparar y activar el taller p7/i);
     assert.match(result.stdout, /No se aplicaron migraciones/);
     assert.ok(!result.stdout.includes('COMPAT_OK'));
   });
 
-  it('#628 rechaza cualquier combinación de entradas históricas de Presentaciones con pedidos antes de migrar', () => {
+  it('#640 rechaza cualquier combinación de entradas históricas de Presentaciones o pedidos antes de migrar', () => {
     for (const [presentacionesHold, activarPresentaciones] of [['true', 'false'], ['false', 'true']]) {
-      for (const [prepararPedidos, activarPedidos] of [['true', 'false'], ['false', 'true']]) {
+      for (const [prepararPedidos, activarPedidos] of [['true', 'false'], ['false', 'true'], ['true', 'true']]) {
         for (const hold of ['false', 'true']) {
           const result = runCompat({
             hold,
@@ -840,10 +992,10 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
             presentacionesStatus: '401',
             presentacionesHeaders: PRESENTACIONES_ACTIVO,
             pedidosStatus: '401',
-            pedidosHeaders: PEDIDOS_PAUSA,
+            pedidosHeaders: P7_ACTIVO,
           });
           assert.equal(result.status, 1, `${hold}/${presentacionesHold}/${activarPresentaciones}/${prepararPedidos}/${activarPedidos}`);
-          assert.match(result.stdout, /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/i);
+          assert.match(result.stdout, /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/i);
           assert.match(result.stdout, /No se aplicaron migraciones/);
           assert.ok(!result.stdout.includes('COMPAT_OK'));
         }
@@ -906,7 +1058,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
 
 describe('#615 rollback preservado en la publicación', () => {
   const text = flow('deploy-qa.yml');
-  const startAnchor = '          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" && "${previous_es_lector_presentaciones:-false}" != "true" ]]; then';
+  const startAnchor = '          if [[ "${previous_es_lector_presentaciones:-false}" != "true" ]]; then';
   const endMarker = 'echo "FAIL QA. Rollback no confirmado." >> "$GITHUB_STEP_SUMMARY"';
   const rollbackBlock = () => {
     const start = text.indexOf(startAnchor);
@@ -920,13 +1072,14 @@ describe('#615 rollback preservado en la publicación', () => {
   };
 
   const runRollback = ({
-    presentacionesHold = 'false',
-    previousEsLector = 'false',
+    previousEsLector = 'true',
+    previousEsLectorPedidos = 'true',
+    previousEsTallerP7 = 'activo',
+    previousEsLectorP7Pausa,
+    previousEsLectorP7Activo,
+    prepararTallerP7 = 'false',
+    activarTallerP7 = 'false',
     rollback = '0',
-    prepararPedidos,
-    activarPedidos,
-    activarPresentaciones,
-    previousEsLectorPedidos,
   } = {}) => {
     const dir = mkdtempSync(join(work, 'rollback-'));
     const summary = join(dir, 'resumen.md');
@@ -935,12 +1088,13 @@ describe('#615 rollback preservado en la publicación', () => {
       'set -eo pipefail',
       `temporary=${JSON.stringify(dir)}`,
       'previous="11111111-1111-4111-8111-111111111111"',
-      `HOLD_MATERIAL_PRESENTATIONS117=${JSON.stringify(presentacionesHold)}`,
       `previous_es_lector_presentaciones=${JSON.stringify(previousEsLector)}`,
-      ...(prepararPedidos !== undefined ? [`PREPARAR_PEDIDOS=${JSON.stringify(prepararPedidos)}`] : []),
-      ...(activarPedidos !== undefined ? [`ACTIVAR_PEDIDOS=${JSON.stringify(activarPedidos)}`] : []),
-      ...(activarPresentaciones !== undefined ? [`ACTIVAR_PRESENTACIONES=${JSON.stringify(activarPresentaciones)}`] : []),
-      ...(previousEsLectorPedidos !== undefined ? [`previous_es_lector_pedidos=${JSON.stringify(previousEsLectorPedidos)}`] : []),
+      `previous_es_lector_pedidos=${JSON.stringify(previousEsLectorPedidos)}`,
+      `previous_es_taller_p7=${JSON.stringify(previousEsTallerP7)}`,
+      `previous_es_lector_p7_pausa=${JSON.stringify(previousEsLectorP7Pausa ?? (previousEsTallerP7 === 'pausa' ? 'true' : 'false'))}`,
+      `previous_es_lector_p7_activo=${JSON.stringify(previousEsLectorP7Activo ?? (previousEsTallerP7 === 'activo' ? 'true' : 'false'))}`,
+      `PREPARAR_TALLER_P7=${JSON.stringify(prepararTallerP7)}`,
+      `ACTIVAR_TALLER_P7=${JSON.stringify(activarTallerP7)}`,
       `wrangler() { printf '%s\\n' "$*" >> "$FAKE_LOG"; return "$FAKE_ROLLBACK"; }`,
       rollbackBlock(),
       'echo DESPUES_DEL_ROLLBACK',
@@ -963,8 +1117,8 @@ describe('#615 rollback preservado en la publicación', () => {
     };
   };
 
-  it('fase 2 bloquea el rollback si la versión anterior no quedó verificada como lector v5', () => {
-    const r = runRollback({ presentacionesHold: 'false', previousEsLector: 'false' });
+  it('#615 bloquea el rollback si la versión anterior no quedó verificada como lector v5', () => {
+    const r = runRollback({ previousEsLector: 'false' });
     assert.equal(r.status, 1);
     assert.match(r.stdout, /Rollback bloqueado/);
     assert.match(r.summary, /Rollback bloqueado: fase 2 no puede volver a una versión sin lector v5/);
@@ -972,97 +1126,57 @@ describe('#615 rollback preservado en la publicación', () => {
     assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'));
   });
 
-  it('fase 2 con lector v5 verificado conserva el rollback al Worker previo', () => {
-    const r = runRollback({ presentacionesHold: 'false', previousEsLector: 'true' });
+  it('#615 con lector v5 verificado conserva el rollback al Worker previo', () => {
+    const r = runRollback();
     assert.equal(r.status, 1);
     assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
     assert.match(r.summary, /Wrangler restauró la versión anterior\. Las migraciones D1 no se revierten\./);
     assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'));
   });
 
-  it('fase 1 conserva el rollback aunque no haya lector v5 verificado', () => {
-    const r = runRollback({ presentacionesHold: 'true', previousEsLector: 'false' });
-    assert.equal(r.status, 1);
-    assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
-    assert.match(r.summary, /Wrangler restauró la versión anterior/);
-  });
-
   it('si Wrangler falla al revertir, avisa y no confirma el rollback', () => {
-    const r = runRollback({ presentacionesHold: 'true', previousEsLector: 'false', rollback: '1' });
+    const r = runRollback({ rollback: '1' });
     assert.equal(r.status, 1);
     assert.match(r.stdout, /Falló el rollback de QA/);
     assert.match(r.summary, /Rollback no confirmado/);
     assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
   });
 
-  it('#628 tras activar pedidos: bloquea el rollback si el Worker previo no quedó verificado como lector p6 compatible', () => {
-    const r = runRollback({
-      presentacionesHold: 'false',
-      previousEsLector: 'true',
-      prepararPedidos: 'false',
-      activarPedidos: 'true',
-      activarPresentaciones: 'false',
-      previousEsLectorPedidos: 'false',
-    });
+  it('#628 bloquea el rollback si el Worker previo no quedó verificado como lector p6 compatible de pedidos', () => {
+    const r = runRollback({ previousEsLectorPedidos: 'false' });
     assert.equal(r.status, 1);
     assert.match(r.stdout, /Rollback bloqueado/);
     assert.match(r.stdout, /lector p6 compatible de pedidos/);
-    assert.match(r.summary, /no se puede volver a p5 tras la fase activa/);
+    assert.match(r.summary, /no se puede volver sin lector de pedidos verificado/);
     assert.deepEqual(r.calls, []);
     assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'));
   });
 
-  it('#628 tras activar pedidos: con lector p6 en pausa verificado revierte al Worker previo exacto', () => {
-    const r = runRollback({
-      presentacionesHold: 'false',
-      previousEsLector: 'true',
-      prepararPedidos: 'false',
-      activarPedidos: 'true',
-      activarPresentaciones: 'false',
-      previousEsLectorPedidos: 'true',
-    });
-    assert.equal(r.status, 1);
-    assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
-    assert.match(r.summary, /Wrangler restauró la versión anterior/);
-    assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'));
-  });
-
-  it('#628 publicación normal posterior: exige el escritor p6 activo previo y permite volver a él', () => {
-    const blocked = runRollback({
-      presentacionesHold: 'false',
-      previousEsLector: 'true',
-      prepararPedidos: 'false',
-      activarPedidos: 'false',
-      activarPresentaciones: 'false',
-      previousEsLectorPedidos: 'false',
-    });
-    assert.equal(blocked.status, 1);
-    assert.match(blocked.stdout, /Rollback bloqueado/);
-    assert.deepEqual(blocked.calls, []);
-
-    const allowed = runRollback({
-      presentacionesHold: 'false',
-      previousEsLector: 'true',
-      prepararPedidos: 'false',
-      activarPedidos: 'false',
-      activarPresentaciones: 'false',
-      previousEsLectorPedidos: 'true',
-    });
-    assert.equal(allowed.status, 1);
-    assert.deepEqual(allowed.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
-  });
-
-  it('#628 preparación p6 en pausa: antes de activar conserva el rollback a la base p5 verificada', () => {
-    const r = runRollback({
-      presentacionesHold: 'false',
-      previousEsLector: 'true',
-      prepararPedidos: 'true',
-      activarPedidos: 'false',
-      activarPresentaciones: 'false',
-      previousEsLectorPedidos: 'false',
-    });
-    assert.equal(r.status, 1);
-    assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
+  it('#640 rollback p7 real: normal vuelve al activo, preparación a p6 o pausa y activación solo a pausa', () => {
+    for (const [label, options] of [
+      ['normal desde p7 activo', { previousEsTallerP7: 'activo' }],
+      ['preparación desde p6', { prepararTallerP7: 'true', previousEsTallerP7: 'p6' }],
+      ['preparación sobre p7 en pausa', { prepararTallerP7: 'true', previousEsTallerP7: 'pausa' }],
+      ['activación desde p7 en pausa', { activarTallerP7: 'true', previousEsTallerP7: 'pausa' }],
+    ]) {
+      const r = runRollback(options);
+      assert.equal(r.status, 1, label);
+      assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA'], label);
+      assert.match(r.summary, /Wrangler restauró la versión anterior/, label);
+      assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'), label);
+    }
+    for (const [label, options, reason] of [
+      ['normal no vuelve a p7 en pausa', { previousEsTallerP7: 'pausa' }, /normal p7 solo puede volver al taller p7 activo/],
+      ['preparación no vuelve a p7 activo', { prepararTallerP7: 'true', previousEsTallerP7: 'activo' }, /preparación p7 solo puede volver a la base p6 verificada o al lector p7 en pausa/],
+      ['activación no vuelve a p6', { activarTallerP7: 'true', previousEsTallerP7: 'p6' }, /primera activación p7 solo puede volver al lector p7 en pausa/],
+    ]) {
+      const r = runRollback(options);
+      assert.equal(r.status, 1, label);
+      assert.deepEqual(r.calls, [], label);
+      assert.match(r.summary, /Rollback bloqueado/, label);
+      assert.match(r.summary, reason, label);
+      assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'), label);
+    }
   });
 });
 
@@ -1087,6 +1201,8 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
       RELEASE_SHA: 'anterior',
       ORDER_EXTENSIONS117_ENABLED: 'true',
       PUBLIC_TRACK: 'true',
+      QUOTE_DRAFT_DISCARD117_ENABLED: 'false',
+      PUBLIC_PAGE_WORKSHOP: 'otro-taller',
       AJUSTE_EXISTENTE: 'conservar',
     },
     d1_databases: [{ database_name: 'anterior', database_id: 'anterior' }],
@@ -1116,6 +1232,8 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
         ACTIVAR_PRESENTACIONES: 'false',
         PREPARAR_PEDIDOS: 'false',
         ACTIVAR_PEDIDOS: 'false',
+        PREPARAR_TALLER_P7: 'false',
+        ACTIVAR_TALLER_P7: 'false',
         ...env,
       },
     });
@@ -1126,11 +1244,20 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     };
   };
 
-  it('preparación p6: apaga el literal de pedidos, conserva Presentaciones activa y publica seguimiento con el binding existente', () => {
-    const result = runConfig({ PREPARAR_PEDIDOS: 'true' });
+  it('#640 preparación p7: apaga las cuatro escrituras nuevas y PUBLIC_PAGE_WORKSHOP, conserva Pedidos y Presentaciones activos y el seguimiento', () => {
+    const result = runConfig({ PREPARAR_TALLER_P7: 'true' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.output.vars.RELEASE_SHA, RELEASE_SHA);
-    assert.equal(result.output.vars.ORDER_EXTENSIONS117_ENABLED, undefined);
+    assert.equal(result.output.vars.ORDER_EXTENSIONS117_ENABLED, 'true');
+    for (const flag of [
+      'QUOTE_DRAFT_DISCARD117_ENABLED',
+      'CLIENT_PROFILE_EXTENSIONS117_ENABLED',
+      'CLUB_REDEMPTION117_ENABLED',
+      'PAGE_EDITOR117_ENABLED',
+    ]) {
+      assert.equal(result.output.vars[flag], undefined, flag);
+    }
+    assert.equal(result.output.vars.PUBLIC_PAGE_WORKSHOP, undefined);
     assert.equal(result.output.vars.HOLD_MATERIAL_PRESENTATIONS117, undefined);
     assert.equal(result.output.vars.PUBLIC_TRACK, '1');
     assert.equal(typeof result.output.vars.PUBLIC_TRACK, 'string');
@@ -1140,7 +1267,7 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     assert.equal(result.output.vars.AJUSTE_EXISTENTE, 'conservar');
   });
 
-  it('#628 inyecta RELEASE_SHA como metadata de release y rechaza GITHUB_SHA ausente o no completo antes de escribir la copia', () => {
+  it('#640 inyecta RELEASE_SHA como metadata de release y rechaza GITHUB_SHA ausente o no completo antes de escribir la copia', () => {
     for (const bad of ['', 'a'.repeat(39), 'a'.repeat(41), 'A'.repeat(40), 'g'.repeat(40), RELEASE_SHA.slice(0, 39)]) {
       const result = runConfig({ GITHUB_SHA: bad });
       assert.equal(result.status, 1, JSON.stringify(bad));
@@ -1149,22 +1276,75 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     }
   });
 
-  it('activación y publicación normal: fijan ORDER_EXTENSIONS117_ENABLED al literal exacto "true" y conservan el seguimiento', () => {
-    for (const env of [{ ACTIVAR_PEDIDOS: 'true' }, {}]) {
+  it('#640 activación y publicación normal: fijan las cuatro escrituras y PUBLIC_PAGE_WORKSHOP del taller real, con Pedidos y Presentaciones activos', () => {
+    for (const env of [{ ACTIVAR_TALLER_P7: 'true' }, {}]) {
       const result = runConfig(env);
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.output.vars.RELEASE_SHA, RELEASE_SHA);
       assert.equal(result.output.vars.ORDER_EXTENSIONS117_ENABLED, 'true');
       assert.equal(result.output.vars.HOLD_MATERIAL_PRESENTATIONS117, undefined);
+      for (const flag of [
+        'QUOTE_DRAFT_DISCARD117_ENABLED',
+        'CLIENT_PROFILE_EXTENSIONS117_ENABLED',
+        'CLUB_REDEMPTION117_ENABLED',
+        'PAGE_EDITOR117_ENABLED',
+      ]) {
+        assert.equal(result.output.vars[flag], 'true', flag);
+      }
+      assert.equal(result.output.vars.PUBLIC_PAGE_WORKSHOP, 'taller-ficticio');
       assert.equal(result.output.vars.PUBLIC_TRACK, '1');
       assert.deepEqual(result.output.ratelimits, baseConfig().ratelimits);
     }
   });
 
-  it('#628 rechaza las entradas históricas #615 antes de escribir la copia p6, sin apagar pedidos ni Presentaciones', () => {
+  it('#640 la copia inicial borra CLUB_HISTORICAL_CUTOFF117 heredado; solo la escribe el corte previo verificado', () => {
+    const base = baseConfig();
+    base.vars.CLUB_HISTORICAL_CUTOFF117 = OTHER_CLUB_CORTE;
+    for (const env of [{}, { ACTIVAR_TALLER_P7: 'true' }, { PREPARAR_TALLER_P7: 'true' }]) {
+      const result = runConfig(env, base);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.output.vars.CLUB_HISTORICAL_CUTOFF117, undefined, JSON.stringify(env));
+    }
+  });
+
+  it('#640 escribe el corte Club heredado en config.vars antes de deploy y sin imprimir su valor', () => {
+    const deployStep = text.slice(text.indexOf('- name: Configurar, migrar y publicar'));
+    const writeAt = deployStep.indexOf('CLUB_HISTORICAL_CUTOFF117="$club_corte_previo" node');
+    assert.ok(writeAt > 0, 'falta escribir CLUB_HISTORICAL_CUTOFF117');
+    assert.ok(deployStep.indexOf('if [[ -n "${club_corte_previo:-}" ]]; then') < writeAt);
+    assert.ok(writeAt < deployStep.indexOf('wrangler d1 migrations apply DB --remote'), 'se escribe antes de migrar');
+    assert.ok(writeAt < deployStep.indexOf('if wrangler deploy >'), 'se escribe antes de deploy');
+    assert.ok(!/echo[^\n]*(?:CLUB_HISTORICAL_CUTOFF117|club_corte_previo)/.test(deployStep), 'no imprime el corte');
+    const writer = (() => {
+      const marker = 'CLUB_HISTORICAL_CUTOFF117="$club_corte_previo" node --input-type=module <<\'NODE\'\n';
+      const start = text.indexOf(marker);
+      assert.notEqual(start, -1, 'falta el bloque que escribe CLUB_HISTORICAL_CUTOFF117');
+      const codeStart = start + marker.length;
+      const end = text.indexOf('\n          NODE', codeStart);
+      assert.notEqual(end, -1, 'falta el cierre NODE del corte Club');
+      return text.slice(codeStart, end).replace(/^ {10}/gm, '');
+    })();
+    const dir = mkdtempSync(join(work, 'cutoff-config-'));
+    writeFileSync(join(dir, 'wrangler.deploy.jsonc'), JSON.stringify({ vars: { AJUSTE_EXISTENTE: 'conservar' } }));
+    const result = spawnSync(process.execPath, ['--input-type=module'], {
+      cwd: dir,
+      encoding: 'utf8',
+      input: writer,
+      env: { ...process.env, CLUB_HISTORICAL_CUTOFF117: CLUB_CORTE },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const written = JSON.parse(readFileSync(join(dir, 'wrangler.deploy.jsonc'), 'utf8'));
+    assert.equal(written.vars.CLUB_HISTORICAL_CUTOFF117, CLUB_CORTE);
+    assert.equal(written.vars.AJUSTE_EXISTENTE, 'conservar');
+    for (const output of [result.stdout, result.stderr]) assert.ok(!output.includes(CLUB_CORTE), 'no imprime el corte');
+  });
+
+  it('#640 rechaza las entradas históricas de pedidos y presentaciones antes de escribir la copia, sin apagar Pedidos ni Presentaciones', () => {
     for (const env of [
       { HOLD_MATERIAL_PRESENTATIONS117: 'true' },
       { ACTIVAR_PRESENTACIONES: 'true' },
+      { PREPARAR_PEDIDOS: 'true' },
+      { ACTIVAR_PEDIDOS: 'true' },
       { HOLD_MATERIAL_PRESENTATIONS117: 'true', ACTIVAR_PRESENTACIONES: 'true' },
       { HOLD_MATERIAL_PRESENTATIONS117: 'true', PREPARAR_PEDIDOS: 'true' },
       { ACTIVAR_PRESENTACIONES: 'true', ACTIVAR_PEDIDOS: 'true' },
@@ -1172,13 +1352,13 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     ]) {
       const result = runConfig(env);
       assert.equal(result.status, 1, JSON.stringify(env));
-      assert.match(result.stderr, /entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6/);
+      assert.match(result.stderr, /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/);
       assert.equal(result.output, null, 'no queda copia con pedidos, enlaces o Presentaciones apagados por la vía histórica');
     }
   });
 
-  it('sin TRACK_RATE_LIMITER no publica seguimiento público ni escribe la copia, y no inventa protección', () => {
-    for (const env of [{}, { ACTIVAR_PEDIDOS: 'true' }, { PREPARAR_PEDIDOS: 'true' }]) {
+  it('#640 sin TRACK_RATE_LIMITER no publica seguimiento público ni escribe la copia, y no inventa protección', () => {
+    for (const env of [{}, { ACTIVAR_TALLER_P7: 'true' }, { PREPARAR_TALLER_P7: 'true' }]) {
       const result = runConfig(env, baseConfig([]));
       assert.equal(result.status, 1);
       assert.match(result.stderr, /TRACK_RATE_LIMITER/);
@@ -1186,19 +1366,27 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     }
     const historical = runConfig({ ACTIVAR_PRESENTACIONES: 'true' }, baseConfig([]));
     assert.equal(historical.status, 1);
-    assert.match(historical.stderr, /entradas históricas.*p6/);
+    assert.match(historical.stderr, /entradas históricas.*p7/);
     assert.equal(historical.output, null);
   });
 
-  it('rechaza combinaciones de entradas exclusivas antes de escribir la copia', () => {
+  it('#640 rechaza combinaciones de entradas exclusivas antes de escribir la copia', () => {
     for (const env of [
-      { PREPARAR_PEDIDOS: 'true', ACTIVAR_PEDIDOS: 'true' },
+      { PREPARAR_TALLER_P7: 'true', ACTIVAR_TALLER_P7: 'true' },
     ]) {
       const result = runConfig(env);
       assert.equal(result.status, 1, JSON.stringify(env));
       assert.match(result.stderr, /mismo despacho/);
       assert.equal(result.output, null);
     }
+  });
+
+  it('#640 exporta EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED apagado solo en preparación', () => {
+    const exportStep = text.slice(text.indexOf('- name: Exportar web para QA'), text.indexOf('\n      - name:', text.indexOf('- name: Exportar web para QA') + 1));
+    assert.match(exportStep, /EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED: \$\{\{ inputs\.preparar_taller_p7 == false \}\}/);
+    const script = exportStep.slice(exportStep.indexOf('run: |'));
+    assert.match(script, /export EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED=false/);
+    assert.match(script, /export EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED=true/);
   });
 });
 
@@ -1226,6 +1414,9 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
     sha = RELEASE_SHA,
     presentaciones = 'activo',
     pedidos = 'activo',
+    taller = 'activo',
+    revisionTaller = '7',
+    clubCorte = CLUB_CORTE,
   } = {}) => [
     'x-maca-personas-revision: 1',
     `x-maca-personas-version: ${version}`,
@@ -1235,7 +1426,10 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
     'x-maca-pedidos-revision: 1',
     `x-maca-pedidos-version: ${version}`,
     `x-maca-pedidos-estado: ${pedidos}`,
+    `x-maca-taller-revision: ${revisionTaller}`,
+    `x-maca-taller-estado: ${taller}`,
     `x-maca-release-sha: ${sha}`,
+    ...(clubCorte === null ? [] : [`x-maca-club-corte: ${clubCorte}`]),
   ].join('\r\n') + '\r\n';
 
   const runVerification = ({
@@ -1248,10 +1442,20 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
     versions = versionsAfter(),
     previousEsLectorPresentaciones = 'true',
     previousEsLectorPedidos = 'true',
+    previousEsTallerP7,
+    clubCortePrevio,
   } = {}) => {
     const dir = mkdtempSync(join(work, 'sonda-worker-'));
     const summary = join(dir, 'summary.md');
     const log = join(dir, 'wrangler.log');
+    const previousTaller = previousEsTallerP7 ?? (
+      env.PREPARAR_TALLER_P7 === 'true' ? 'p6'
+        : env.ACTIVAR_TALLER_P7 === 'true' ? 'pausa'
+          : 'activo'
+    );
+    const expectedClubCorte = clubCortePrevio !== undefined
+      ? clubCortePrevio
+      : previousTaller === 'p6' ? '' : CLUB_CORTE;
     const script = [
       'set -eo pipefail',
       `temporary=${JSON.stringify(dir)}`,
@@ -1261,6 +1465,11 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
       'sleep() { :; }',
       ...(previousEsLectorPresentaciones !== undefined ? [`previous_es_lector_presentaciones=${JSON.stringify(previousEsLectorPresentaciones)}`] : []),
       ...(previousEsLectorPedidos !== undefined ? [`previous_es_lector_pedidos=${JSON.stringify(previousEsLectorPedidos)}`] : []),
+      `previous_es_taller_p7=${JSON.stringify(previousTaller)}`,
+      `previous_es_lector_p7_pausa=${JSON.stringify(previousTaller === 'pausa' ? 'true' : 'false')}`,
+      `previous_es_lector_p7_activo=${JSON.stringify(previousTaller === 'activo' ? 'true' : 'false')}`,
+      `club_corte_previo=${JSON.stringify(expectedClubCorte)}`,
+      `club_corte_desde_metadata=${JSON.stringify(previousTaller === 'p6' && expectedClubCorte === '' ? 'true' : 'false')}`,
       'curl() {',
       '  local header_file="" output_file="" url=""',
       '  while (($#)); do',
@@ -1308,10 +1517,8 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
         GITHUB_STEP_SUMMARY: summary,
         GITHUB_SHA: RELEASE_SHA,
         EXPO_PUBLIC_API_URL: 'https://api.example.test',
-        HOLD_MATERIAL_PRESENTATIONS117: 'false',
-        ACTIVAR_PRESENTACIONES: 'false',
-        PREPARAR_PEDIDOS: 'false',
-        ACTIVAR_PEDIDOS: 'false',
+        PREPARAR_TALLER_P7: 'false',
+        ACTIVAR_TALLER_P7: 'false',
         ...env,
         FAKE_HEALTH_HEADERS: healthResponseHeaders,
         FAKE_HEALTH_STATUS: healthStatus,
@@ -1337,20 +1544,98 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
     };
   };
 
-  it('solo da PASS con el UUID nuevo exacto, el SHA esperado y los estados literales de cada fase', () => {
+  it('#640 solo da PASS con el UUID nuevo exacto, el SHA esperado y los estados literales de cada fase p7', () => {
     const phases = [
-      { label: 'normal', env: {}, presentaciones: 'activo', pedidos: 'activo' },
-      { label: 'activación de pedidos', env: { ACTIVAR_PEDIDOS: 'true' }, presentaciones: 'activo', pedidos: 'activo' },
-      { label: 'preparación p6', env: { PREPARAR_PEDIDOS: 'true' }, presentaciones: 'activo', pedidos: 'pausa' },
+      { label: 'normal', env: {}, presentaciones: 'activo', pedidos: 'activo', taller: 'activo' },
+      { label: 'activación p7', env: { ACTIVAR_TALLER_P7: 'true' }, presentaciones: 'activo', pedidos: 'activo', taller: 'activo' },
+      { label: 'preparación p7', env: { PREPARAR_TALLER_P7: 'true' }, presentaciones: 'activo', pedidos: 'activo', taller: 'pausa' },
     ];
     for (const phase of phases) {
       const r = runVerification({
         env: phase.env,
-        apiHealthHeaders: healthHeaders({ presentaciones: phase.presentaciones, pedidos: phase.pedidos }),
+        apiHealthHeaders: healthHeaders({ presentaciones: phase.presentaciones, pedidos: phase.pedidos, taller: phase.taller }),
       });
       assert.equal(r.status, 0, `${phase.label}: ${r.stdout}${r.stderr}`);
       assert.match(r.summary, /PASS QA\. Worker, página con el paquete nuevo y API del taller verificados\./, phase.label);
       assert.deepEqual(r.calls, [], phase.label);
+    }
+  });
+
+  it('#640 exige X-Maca-Taller-Revision: 7 y X-Maca-Taller-Estado pausa|activo exactos y sin duplicar', () => {
+    const cases = [
+      ['revisión p7 ausente', { apiHealthHeaders: healthHeaders().replace(/x-maca-taller-revision: 7\r\n/, '') }],
+      ['revisión p7 distinta', { apiHealthHeaders: healthHeaders({ revisionTaller: '6' }) }],
+      ['estado p7 ausente', { apiHealthHeaders: healthHeaders().replace(/x-maca-taller-estado: activo\r\n/, '') }],
+      ['estado p7 en pausa en normal', { apiHealthHeaders: healthHeaders({ taller: 'pausa' }) }],
+      ['estado p7 activo en preparación', { env: { PREPARAR_TALLER_P7: 'true' }, apiHealthHeaders: healthHeaders({ taller: 'activo' }) }],
+      ['estado p7 en pausa en activación', { env: { ACTIVAR_TALLER_P7: 'true' }, apiHealthHeaders: healthHeaders({ taller: 'pausa' }) }],
+      ['revisión p7 duplicada', { apiHealthHeaders: `${healthHeaders()}x-maca-taller-revision: 7\r\n` }],
+      ['estado p7 duplicado', { apiHealthHeaders: `${healthHeaders()}x-maca-taller-estado: activo\r\n` }],
+      ['estado p7 inválido', { apiHealthHeaders: healthHeaders({ taller: 'invalido' }) }],
+    ];
+    for (const [label, options] of cases) {
+      const r = runVerification(options);
+      assert.equal(r.status, 1, label);
+      assert.ok(!r.summary.includes('PASS QA.'), label);
+      assert.deepEqual(r.calls, [`rollback ${PREVIOUS} --yes --message Restauración automática de QA`], label);
+      assert.match(r.summary, /Wrangler restauró la versión anterior/, label);
+    }
+  });
+
+  it('#640 sonda Club: normal, activación y repetir preparación sobre p7 exigen igualdad exacta con el corte previo', () => {
+    const phases = [
+      { label: 'normal', env: {}, previousEsTallerP7: 'activo', taller: 'activo' },
+      { label: 'activación p7', env: { ACTIVAR_TALLER_P7: 'true' }, previousEsTallerP7: 'pausa', taller: 'activo' },
+      { label: 'repetir preparación p7', env: { PREPARAR_TALLER_P7: 'true' }, previousEsTallerP7: 'pausa', taller: 'pausa' },
+    ];
+    for (const phase of phases) {
+      const base = { env: phase.env, previousEsTallerP7: phase.previousEsTallerP7 };
+      const valid = runVerification({
+        ...base,
+        apiHealthHeaders: healthHeaders({ taller: phase.taller }),
+      });
+      assert.equal(valid.status, 0, `${phase.label}: ${valid.stdout}${valid.stderr}`);
+      assert.match(valid.summary, /PASS QA\./, phase.label);
+      for (const [label, apiHealthHeaders] of [
+        ['ausente', healthHeaders({ taller: phase.taller, clubCorte: null })],
+        ['duplicado', `${healthHeaders({ taller: phase.taller })}x-maca-club-corte: ${CLUB_CORTE}\r\n`],
+        ['alterado', healthHeaders({ taller: phase.taller, clubCorte: OTHER_CLUB_CORTE })],
+        ['no canónico', healthHeaders({ taller: phase.taller, clubCorte: '2026-12-20T12:00:00+00:00' })],
+        ['fecha imposible', healthHeaders({ taller: phase.taller, clubCorte: '2026-02-30T12:00:00.000Z' })],
+      ]) {
+        const r = runVerification({ ...base, apiHealthHeaders });
+        assert.equal(r.status, 1, `${phase.label} ${label}`);
+        assert.ok(!r.summary.includes('PASS QA.'), `${phase.label} ${label}`);
+        assert.deepEqual(r.calls, [`rollback ${PREVIOUS} --yes --message Restauración automática de QA`], `${phase.label} ${label}`);
+        assert.match(r.summary, /Wrangler restauró la versión anterior/, `${phase.label} ${label}`);
+      }
+    }
+  });
+
+  it('#640 sonda Club: primera preparación p7 desde p6 sin corte previo exige un corte canónico derivado de metadata', () => {
+    const base = { env: { PREPARAR_TALLER_P7: 'true' }, previousEsTallerP7: 'p6' };
+    for (const [label, clubCorte] of [
+      ['con milisegundos', CLUB_CORTE],
+      ['sin milisegundos canónico', '2026-12-20T12:00:00Z'],
+    ]) {
+      const valid = runVerification({
+        ...base,
+        apiHealthHeaders: healthHeaders({ taller: 'pausa', clubCorte }),
+      });
+      assert.equal(valid.status, 0, `${label}: ${valid.stdout}${valid.stderr}`);
+      assert.match(valid.summary, /PASS QA\./, label);
+    }
+    for (const [label, apiHealthHeaders] of [
+      ['ausente', healthHeaders({ taller: 'pausa', clubCorte: null })],
+      ['duplicado', `${healthHeaders({ taller: 'pausa' })}x-maca-club-corte: ${CLUB_CORTE}\r\n`],
+      ['no canónico', healthHeaders({ taller: 'pausa', clubCorte: '2026-12-20T12:00:00+00:00' })],
+      ['fecha imposible', healthHeaders({ taller: 'pausa', clubCorte: '2026-02-30T12:00:00.000Z' })],
+    ]) {
+      const r = runVerification({ ...base, apiHealthHeaders });
+      assert.equal(r.status, 1, label);
+      assert.ok(!r.summary.includes('PASS QA.'), label);
+      assert.deepEqual(r.calls, [`rollback ${PREVIOUS} --yes --message Restauración automática de QA`], label);
+      assert.match(r.summary, /Wrangler restauró la versión anterior/, label);
     }
   });
 
@@ -1420,6 +1705,7 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
       ['Presentaciones en estado distinto', { apiHealthHeaders: healthHeaders({ presentaciones: 'pausa' }) }],
       ['versión duplicada', { apiHealthHeaders: `${healthHeaders()}x-maca-pedidos-version: ${NEW_VERSION}\r\n` }],
       ['estado duplicado', { apiHealthHeaders: `${healthHeaders()}x-maca-pedidos-estado: activo\r\n` }],
+      ['estado taller duplicado', { apiHealthHeaders: `${healthHeaders()}x-maca-taller-estado: activo\r\n` }],
       ['SHA duplicado', { apiHealthHeaders: `${healthHeaders()}x-maca-release-sha: ${RELEASE_SHA}\r\n` }],
       ['despliegue anterior', { versions: versionsAfter({ newest: PREVIOUS }), apiHealthHeaders: healthHeaders({ version: PREVIOUS }) }],
       ['versiones activas duplicadas', {
@@ -1440,16 +1726,48 @@ describe('#628 sonda del Worker actualizado y rollback seguro', () => {
     }
   });
 
-  it('en activación y rama normal no revierte si el lector p6 previo no quedó verificado', () => {
-    for (const env of [{ ACTIVAR_PEDIDOS: 'true' }, {}]) {
+  it('#640 en activación y rama normal no revierte si el lector previo no quedó verificado o el estado p7 no corresponde', () => {
+    for (const env of [{ ACTIVAR_TALLER_P7: 'true' }, {}]) {
       const r = runVerification({
         env,
-        apiHealthHeaders: healthHeaders({ pedidos: 'pausa' }),
+        apiHealthHeaders: healthHeaders({ pedidos: 'pausa', taller: env.ACTIVAR_TALLER_P7 ? 'pausa' : 'activo' }),
         previousEsLectorPedidos: 'false',
       });
       assert.equal(r.status, 1, JSON.stringify(env));
       assert.deepEqual(r.calls, [], JSON.stringify(env));
       assert.match(r.summary, /Rollback bloqueado/, JSON.stringify(env));
+    }
+    const wrongTaller = runVerification({
+      env: { PREPARAR_TALLER_P7: 'true' },
+      apiHealthHeaders: healthHeaders({ taller: 'activo' }),
+      previousEsTallerP7: 'activo',
+    });
+    assert.equal(wrongTaller.status, 1);
+    assert.deepEqual(wrongTaller.calls, []);
+    assert.match(wrongTaller.summary, /Rollback bloqueado/);
+  });
+
+  it('#640 rollback: primera preparación vuelve al p6 verificado, primera activación al p7 pausado y normal al p7 activo verificado', () => {
+    const cases = [
+      ['preparación desde p6', { env: { PREPARAR_TALLER_P7: 'true' }, previousEsTallerP7: 'p6', healthBody: 'no' }],
+      ['preparación desde p7 en pausa', { env: { PREPARAR_TALLER_P7: 'true' }, previousEsTallerP7: 'pausa', healthBody: 'no' }],
+      ['activación desde p7 en pausa', { env: { ACTIVAR_TALLER_P7: 'true' }, previousEsTallerP7: 'pausa', healthBody: 'no' }],
+      ['normal desde p7 activo', { env: {}, previousEsTallerP7: 'activo', healthBody: 'no' }],
+    ];
+    for (const [label, options] of cases) {
+      const r = runVerification(options);
+      assert.equal(r.status, 1, label);
+      assert.deepEqual(r.calls, [`rollback ${PREVIOUS} --yes --message Restauración automática de QA`], label);
+      assert.match(r.summary, /Wrangler restauró la versión anterior/, label);
+    }
+    for (const [label, options] of [
+      ['normal no vuelve a p7 en pausa', { env: {}, previousEsTallerP7: 'pausa', healthBody: 'no' }],
+      ['activación no vuelve a p6', { env: { ACTIVAR_TALLER_P7: 'true' }, previousEsTallerP7: 'p6', healthBody: 'no' }],
+    ]) {
+      const r = runVerification(options);
+      assert.equal(r.status, 1, label);
+      assert.deepEqual(r.calls, [], label);
+      assert.match(r.summary, /Rollback bloqueado/, label);
     }
   });
 });

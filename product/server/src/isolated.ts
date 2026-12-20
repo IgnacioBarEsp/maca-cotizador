@@ -3,13 +3,20 @@
 // running as it did with the historic entry (src/index.ts).
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 import { BackupWorkflow as HistoricBackupWorkflow, startDailyBackup, type BackupParams } from './backup';
-import { orderExtensions117Enabled, presentationWriterHeld, type Env } from './env';
+import {
+  isCanonicalIsoUtc,
+  normalizeIsoUtc,
+  orderExtensions117Enabled,
+  presentationWriterHeld,
+  workshopP7State,
+  type Env,
+} from './env';
 import worker from './index';
 
 export type IsolatedEnv = Env & {
   WORKSHOP_ID?: string;
   /** Cloudflare version metadata binding used by the deploy workflow (CF_VERSION_METADATA). */
-  CF_VERSION_METADATA?: { id?: unknown };
+  CF_VERSION_METADATA?: { id?: unknown; timestamp?: unknown };
   /** Public release metadata injected by the deploy workflow; only exposed on /api/v1/health. */
   RELEASE_SHA?: string;
 };
@@ -54,6 +61,16 @@ export default {
       headers.set('X-Maca-Presentaciones-Estado', presentationWriterHeld(env) ? 'pausa' : 'activo');
       headers.set('X-Maca-Pedidos-Revision', '1');
       headers.set('X-Maca-Pedidos-Estado', orderExtensions117Enabled(env) ? 'activo' : 'pausa');
+      headers.set('X-Maca-Taller-Revision', '7');
+      const p7State = workshopP7State(env);
+      headers.set('X-Maca-Taller-Estado', p7State);
+      const configuredCutoff = env.CLUB_HISTORICAL_CUTOFF117;
+      const clubCutoff = isCanonicalIsoUtc(configuredCutoff)
+        ? configuredCutoff
+        : p7State === 'pausa' && (configuredCutoff === undefined || configuredCutoff === '')
+          ? normalizeIsoUtc(env.CF_VERSION_METADATA?.timestamp)
+          : null;
+      if (clubCutoff !== null) headers.set('X-Maca-Club-Corte', clubCutoff);
       if (typeof env.RELEASE_SHA === 'string' && RELEASE_SHA_PATTERN.test(env.RELEASE_SHA)) {
         headers.set('X-Maca-Release-Sha', env.RELEASE_SHA);
       }

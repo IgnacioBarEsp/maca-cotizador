@@ -277,3 +277,8 @@ La web del taller exige cuenta. «Probar avisos y errores», «Alcance de la dem
 ### #96 · Avisos simulados del teléfono
 
 El HTML simula un resumen de las 8:00 y un recordatorio en la pantalla bloqueada. La web del taller conserva la campana, los avisos reales dentro de la aplicación y la recuperación de los avisos descartados.
+
+
+## Editar ramos o detalles después de apartar · #545 y #622
+
+El HTML v1.17 muestra ramos y detalles adicionales al apartar. «Editar entrega» de un pedido confirmado permite cambiar los datos de entrega y conserva el total. Se descarta editar la receta después del apartado en este corte. El recorrido publicado de #622 sigue ese alcance.
