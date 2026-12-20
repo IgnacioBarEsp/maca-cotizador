@@ -1,5 +1,5 @@
 import type { Fields } from '../protocol/types';
-import type { Extra545 } from './additions117';
+import type { Extra545, Ingredient545 } from './additions117';
 import * as pricing from './workshop-pricing';
 import { SETTING_ID, SEED_SETTINGS } from './seed';
 import { pricedSize117, fromModel117, type Supply117 } from './bouquet-size117';
@@ -72,6 +72,35 @@ function modelFrom(id: string, f: Fields): Model {
     active: true,
     ...(sizeName !== undefined ? { sizeName } : {}),
   };
+}
+
+type PresentationFields545 = Pick<Ingredient545, 'presentationId' | 'presentationLabel'>;
+
+/**
+ * Strict effective presentation identity for new extras: the ID is the key, and it may be
+ * null only when the catalog recipe has no presentation. The label is optional, but when
+ * present it must match the catalog label.
+ */
+export function sameEffectivePresentation545(
+  snapshot: PresentationFields545,
+  current: PresentationFields545,
+): boolean {
+  const idOf = (line: PresentationFields545): string | null | undefined => {
+    const value: unknown = line.presentationId;
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'string' || value.length === 0 || value.includes('|')) return undefined;
+    return value;
+  };
+  const snapshotId = idOf(snapshot);
+  const currentId = idOf(current);
+  if (snapshotId === undefined || currentId === undefined || snapshotId !== currentId) return false;
+  if (snapshotId === null) return snapshot.presentationLabel === undefined;
+  if (snapshot.presentationLabel === undefined) return true;
+  return (
+    typeof snapshot.presentationLabel === 'string' &&
+    snapshot.presentationLabel.length > 0 &&
+    snapshot.presentationLabel === current.presentationLabel
+  );
 }
 
 export async function validExtrasCatalog545(
@@ -157,6 +186,7 @@ export async function validExtrasCatalog545(
         if (q.materialId !== e.materialId || q.name !== e.name || q.recipeUnit !== e.recipeUnit ||
           q.qty !== e.qty || q.measure !== e.measure ||
           q.unitsPerPackage !== e.unitsPerPackage) return false;
+        if (!sameEffectivePresentation545(e, q)) return false;
       }
     }
     return true;

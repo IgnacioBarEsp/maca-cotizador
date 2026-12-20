@@ -1,5 +1,6 @@
-import { encodeStock541 } from '../../../shared/src/domain/shelf117';
+import { encodeStock541, formatStockKey541, parseStockKey541 } from '../../../shared/src/domain/shelf117';
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
+import { normalizeName } from '../../../shared/src/domain/catalog';
 import type { MaterialRecord } from '../catalog/repository';
 import type { OrderRecord } from './repository';
 import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
@@ -16,12 +17,25 @@ import type {
 type OrderState541 = OrderRecord['state'];
 type MaterialLine541 = Extract<OrderRecord['lines'][number], { type: 'material' }>;
 
+interface PresentationDescriptor541 {
+  label: string | null;
+  size: string | null;
+  color: string | null;
+  colorId: string | null;
+}
+
 interface ItemInfo541 {
   key: string;
   name: string;
   unit: string;
   pack: number;
   active: boolean;
+  presentationLabel: string | null;
+  presentationSize: string | null;
+  presentationColor: string | null;
+  presentationColorId: string | null;
+  packagePriceCents: number | null;
+  catalogRank: number;
 }
 
 interface ParsedOrder541 {
@@ -30,11 +44,28 @@ interface ParsedOrder541 {
   qtyByKey: Map<string, number>;
   packByKey: Map<string, number>;
   nameByKey: Map<string, string>;
+  presentationByKey: Map<string, PresentationDescriptor541>;
+  priceByKey: Map<string, number | null>;
 }
 
 interface SnapshotInfo541 {
   name: string;
   pack: number;
+  presentationLabel: string | null;
+  presentationSize: string | null;
+  presentationColor: string | null;
+  presentationColorId: string | null;
+  packagePriceCents: number | null;
+}
+
+interface RowDisplay541 {
+  key: string;
+  name: string;
+  unit: string;
+  pack: number;
+  packagePriceCents: number | null;
+  presentationId: string | null;
+  stableId: string;
 }
 
 const NAME_COLLATOR = new Intl.Collator('es', { sensitivity: 'base' });
@@ -46,28 +77,439 @@ function comparePlain(a: string, b: string): number {
   return 0;
 }
 
-function splitKey541(key: string): { materialId: string; recipeUnit: string } {
-  const pos = key.indexOf('|');
-  if (pos < 0) return { materialId: key, recipeUnit: '' };
+function splitKey541(key: string): {
+  materialId: string;
+  recipeUnit: string;
+  presentationId: string | null;
+} {
+  const parsed = parseStockKey541(key);
+  if (parsed === null) {
+    return { materialId: key, recipeUnit: '', presentationId: null };
+  }
+  return parsed;
+}
+
+function rowName541(baseName: string, presentationLabel: string | null): string {
+  if (presentationLabel === null || presentationLabel.length === 0) {
+    return baseName;
+  }
+  return `${baseName} · ${presentationLabel}`;
+}
+
+function record541(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function optionalTrimmedString541(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function optionalNonNegativeCents541(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+function firstTrimmedString541(
+  record: Record<string, unknown> | null,
+  keys: readonly string[],
+): string | null {
+  if (record === null) return null;
+  for (const key of keys) {
+    const value = optionalTrimmedString541(record[key]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+function colorEntryLabel541(value: unknown): string | null {
+  return firstTrimmedString541(record541(value), [
+    'label',
+    'name',
+    'colorLabel',
+    'presentationColorLabel',
+    'nombre',
+  ]);
+}
+
+function colorLabelFromMaterial541(item: unknown, colorId: string | null): string | null {
+  if (colorId === null) return null;
+  const record = record541(item);
+  const colors = record !== null && Array.isArray(record['colors']) ? record['colors'] : [];
+  let archived: string | null = null;
+  for (const color of colors) {
+    const entry = record541(color);
+    if (entry === null || entry['id'] !== colorId) continue;
+    const label = colorEntryLabel541(entry);
+    if (label === null) continue;
+    if (entry['active'] === true) return label;
+    if (archived === null) archived = label;
+  }
+  return archived;
+}
+
+function buildColorLabelsByMaterial541(
+  items: readonly MaterialRecord[],
+): Map<string, Map<string, string>> {
+  const best = new Map<string, Map<string, { rank: number; label: string }>>();
+  for (const item of items) {
+    if (!item || typeof item.id !== 'string' || item.id.length === 0) continue;
+    const record = record541(item);
+    const colors = record !== null && Array.isArray(record['colors']) ? record['colors'] : [];
+    const itemActive = item.active === true;
+    let byColor = best.get(item.id);
+    if (byColor === undefined) {
+      byColor = new Map<string, { rank: number; label: string }>();
+      best.set(item.id, byColor);
+    }
+    for (const color of colors) {
+      const entry = record541(color);
+      if (entry === null || typeof entry['id'] !== 'string') continue;
+      const label = colorEntryLabel541(entry);
+      if (label === null) continue;
+      const rank = (itemActive ? 2 : 0) + (entry['active'] === true ? 1 : 0);
+      const previous = byColor.get(entry['id']);
+      if (previous === undefined || rank > previous.rank) {
+        byColor.set(entry['id'], { rank, label });
+      }
+    }
+  }
+
+  const result = new Map<string, Map<string, string>>();
+  for (const [materialId, byColor] of best) {
+    const labels = new Map<string, string>();
+    for (const [colorId, entry] of byColor) labels.set(colorId, entry.label);
+    result.set(materialId, labels);
+  }
+  return result;
+}
+
+function commercialPresentationText541(
+  label: string,
+  size: string | null,
+  color: string | null,
+): string {
+  const rawLabel = label.trim();
+  if (rawLabel.length === 0) return '';
+  const parts = [rawLabel];
+  const trimmedSize = (size ?? '').trim();
+  if (trimmedSize.length > 0 && !rawLabel.includes(trimmedSize)) {
+    parts.push(trimmedSize);
+  }
+  const trimmedColor = (color ?? '').trim();
+  if (
+    trimmedColor.length > 0 &&
+    !rawLabel.includes(trimmedColor) &&
+    !parts.includes(trimmedColor)
+  ) {
+    parts.push(trimmedColor);
+  }
+  return parts.join(' · ');
+}
+
+function descriptorFromLine541(line: unknown): PresentationDescriptor541 {
+  const record = record541(line);
   return {
-    materialId: key.slice(0, pos),
-    recipeUnit: key.slice(pos + 1),
+    label: firstTrimmedString541(record, ['presentationLabel']),
+    size: firstTrimmedString541(record, ['presentationSize', 'size']),
+    color: firstTrimmedString541(record, [
+      'colorLabel',
+      'presentationColorLabel',
+      'colorName',
+      'presentationColor',
+    ]),
+    colorId: firstTrimmedString541(record, ['colorId', 'presentationColorId']),
   };
 }
 
-function parseItem541(item: MaterialRecord): ItemInfo541 | null {
-  if (item.id.length === 0 || item.recipeUnit.length === 0) return null;
+function descriptorFromItem541(info: ItemInfo541 | undefined): PresentationDescriptor541 | null {
+  if (info === undefined) return null;
+  const descriptor: PresentationDescriptor541 = {
+    label: info.presentationLabel,
+    size: info.presentationSize,
+    color: info.presentationColor,
+    colorId: info.presentationColorId,
+  };
+  return descriptor;
+}
+
+function descriptorFromSnapshot541(
+  snapshot: SnapshotInfo541 | undefined,
+): PresentationDescriptor541 | null {
+  if (snapshot === undefined) return null;
+  return {
+    label: snapshot.presentationLabel,
+    size: snapshot.presentationSize,
+    color: snapshot.presentationColor,
+    colorId: snapshot.presentationColorId,
+  };
+}
+
+function resolveDescriptorColor541(
+  descriptor: PresentationDescriptor541,
+  materialId: string,
+  colorLabelsByMaterial: Map<string, Map<string, string>>,
+): string | null {
+  if (descriptor.color !== null) return descriptor.color;
+  if (descriptor.colorId === null) return null;
+  return colorLabelsByMaterial.get(materialId)?.get(descriptor.colorId) ?? null;
+}
+
+function rowPresentationLabel541(
+  parts: { materialId: string; presentationId: string | null },
+  info: ItemInfo541 | undefined,
+  snapshot: SnapshotInfo541 | undefined,
+  colorLabelsByMaterial: Map<string, Map<string, string>>,
+  parsed?: ParsedOrder541,
+  key?: string,
+): string | null {
+  if (parts.presentationId === null) return null;
+  const fromParsed = parsed !== undefined && key !== undefined
+    ? parsed.presentationByKey.get(key)
+    : undefined;
+  const candidates = [
+    descriptorFromItem541(info),
+    descriptorFromSnapshot541(snapshot),
+    fromParsed ?? null,
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate === null) continue;
+    const label = candidate.label;
+    if (label === null || label.trim().length === 0) continue;
+    return commercialPresentationText541(
+      label,
+      candidate.size,
+      resolveDescriptorColor541(candidate, parts.materialId, colorLabelsByMaterial),
+    );
+  }
+
+  for (const candidate of candidates) {
+    if (candidate === null) continue;
+    const color = resolveDescriptorColor541(
+      candidate,
+      parts.materialId,
+      colorLabelsByMaterial,
+    );
+    if (candidate.size !== null || color !== null) {
+      return commercialPresentationText541(parts.presentationId, candidate.size, color);
+    }
+  }
+
+  return parts.presentationId;
+}
+
+function optionalPresentationId541(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function optionalPresentationLabel541(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+function copyPresentationFields541(
+  target: Record<string, unknown>,
+  source: unknown,
+): void {
+  const record = record541(source);
+  if (record === null) return;
+  const presentationId = optionalPresentationId541(record['presentationId']);
+  const presentationLabel = optionalPresentationLabel541(record['presentationLabel']);
+  if (presentationId !== null) target['presentationId'] = presentationId;
+  if (presentationLabel !== undefined) target['presentationLabel'] = presentationLabel;
+  for (const key of [
+    'presentationSize',
+    'size',
+    'colorId',
+    'colorLabel',
+    'presentationColorLabel',
+    'colorName',
+    'presentationColor',
+    'presentationColorId',
+  ]) {
+    const value = optionalTrimmedString541(record[key]);
+    if (value !== null) target[key] = value;
+  }
+}
+
+function copyIngredient545(line: Ingredient545): Ingredient545 {
+  const copy: Record<string, unknown> = {
+    materialId: line.materialId,
+    name: line.name,
+    recipeUnit: line.recipeUnit,
+    qty: line.qty,
+    measure: line.measure,
+    unitsPerPackage: line.unitsPerPackage,
+  };
+  copyPresentationFields541(copy, line);
+  return copy as unknown as Ingredient545;
+}
+
+function ingredientFromOrderLine541(line: MaterialLine541): Ingredient545 {
+  const copy: Record<string, unknown> = {
+    materialId: line.materialId,
+    name: line.name,
+    recipeUnit: line.recipeUnit,
+    qty: line.qty,
+    measure: line.measure,
+    unitsPerPackage: line.unitsPerPackage,
+  };
+  copyPresentationFields541(copy, line);
+  return copy as unknown as Ingredient545;
+}
+
+function parseItem541(item: MaterialRecord): ItemInfo541[] {
+  if (item.id.length === 0 || item.recipeUnit.length === 0) return [];
 
   const name = item.name.length > 0 ? item.name : item.id;
-  const pack = item.unitsPerPackage > 0 ? item.unitsPerPackage : 1;
+  const baseKey = formatStockKey541(item.id, item.recipeUnit);
+  if (baseKey === null) return [];
+  const basePack = item.unitsPerPackage > 0 ? item.unitsPerPackage : 1;
+  const itemRecord = record541(item);
+  const result: ItemInfo541[] = [
+    {
+      key: baseKey,
+      name,
+      unit: item.recipeUnit,
+      pack: basePack,
+      active: item.active,
+      presentationLabel: null,
+      presentationSize: null,
+      presentationColor: null,
+      presentationColorId: null,
+      packagePriceCents: optionalNonNegativeCents541(itemRecord?.['packagePriceCents']),
+      catalogRank: item.active ? 3 : 1,
+    },
+  ];
 
-  return {
-    key: item.id + '|' + item.recipeUnit,
-    name,
-    unit: item.recipeUnit,
-    pack,
-    active: item.active,
-  };
+  const presentations = Array.isArray(item.presentations) ? item.presentations : [];
+  for (const presentation of presentations) {
+    if (!presentation || typeof presentation !== 'object') continue;
+    const presentationId = typeof presentation.id === 'string' ? presentation.id : '';
+    const unit =
+      typeof presentation.recipeUnit === 'string' && presentation.recipeUnit.length > 0
+        ? presentation.recipeUnit
+        : item.recipeUnit;
+    const key = formatStockKey541(item.id, unit, presentationId);
+    if (key === null) continue;
+    const rawPack = presentation.unitsPerPackage;
+    const pack = typeof rawPack === 'number' && Number.isFinite(rawPack) && rawPack > 0 ? rawPack : 1;
+    const label =
+      typeof presentation.label === 'string' && presentation.label.length > 0
+        ? presentation.label
+        : null;
+    const presentationRecord = record541(presentation);
+    const colorId = firstTrimmedString541(presentationRecord, ['colorId']);
+    const directColor = firstTrimmedString541(presentationRecord, [
+      'colorLabel',
+      'presentationColorLabel',
+      'colorName',
+      'presentationColor',
+    ]);
+    const color = directColor ?? colorLabelFromMaterial541(item, colorId);
+    const activePresentation = presentation.active === true;
+    result.push({
+      key,
+      name,
+      unit,
+      pack,
+      active: item.active && activePresentation,
+      presentationLabel: label,
+      presentationSize: firstTrimmedString541(presentationRecord, ['size', 'presentationSize']),
+      presentationColor: color,
+      presentationColorId: colorId,
+      packagePriceCents: optionalNonNegativeCents541(
+        presentationRecord?.['packagePriceCents'],
+      ),
+      catalogRank: item.active
+        ? activePresentation
+          ? 4
+          : 3
+        : activePresentation
+          ? 2
+          : 1,
+    });
+  }
+
+  return result;
+}
+
+function piecesDescriptor541(pack: number): string {
+  const count = Number.isFinite(pack) && pack > 0 ? pack : 1;
+  return `${count} ${count === 1 ? 'pieza' : 'piezas'}`;
+}
+
+function moneyText541(cents: number): string {
+  const rounded = Math.round(cents);
+  const whole = Math.floor(rounded / 100);
+  const fraction = rounded % 100;
+  const wholeText = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  if (fraction === 0) return `$${wholeText}`;
+  return `$${wholeText}.${String(fraction).padStart(2, '0')}`;
+}
+
+function costDescriptor541(cents: number | null): string {
+  return cents === null ? 'costo pendiente' : `costo ${moneyText541(cents)}`;
+}
+
+function visualRowIdentity541(entry: RowDisplay541): string {
+  return `${normalizeName(entry.name)}\u0000${normalizeName(entry.unit)}`;
+}
+
+function groupRowDisplays541(
+  entries: readonly RowDisplay541[],
+): RowDisplay541[][] {
+  const groups = new Map<string, RowDisplay541[]>();
+  for (const entry of entries) {
+    const identity = visualRowIdentity541(entry);
+    const group = groups.get(identity);
+    if (group === undefined) {
+      groups.set(identity, [entry]);
+    } else {
+      group.push(entry);
+    }
+  }
+  return Array.from(groups.values());
+}
+
+function disambiguateRowDisplays541(entries: readonly RowDisplay541[]): void {
+  if (entries.length <= 1) return;
+
+  for (const group of groupRowDisplays541(entries)) {
+    if (group.length <= 1) continue;
+    const packs = new Set(group.map((entry) => entry.pack));
+    const prices = new Set(
+      group.map((entry) =>
+        entry.packagePriceCents === null ? 'pending' : `cents:${entry.packagePriceCents}`,
+      ),
+    );
+    if (packs.size <= 1 && prices.size <= 1) continue;
+    for (const entry of group) {
+      const parts: string[] = [];
+      if (packs.size > 1) parts.push(piecesDescriptor541(entry.pack));
+      if (prices.size > 1) parts.push(costDescriptor541(entry.packagePriceCents));
+      entry.name = `${entry.name} · ${parts.join(' · ')}`;
+    }
+  }
+
+  for (let pass = 0; pass < entries.length + 1; pass += 1) {
+    let changed = false;
+    for (const group of groupRowDisplays541(entries)) {
+      if (group.length <= 1) continue;
+      const stableIds = new Set(group.map((entry) => entry.stableId));
+      const useStableId = stableIds.size === group.length;
+      for (const entry of group) {
+        const suffix = useStableId ? entry.stableId : entry.key;
+        entry.name = `${entry.name} · ${suffix}`;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
 }
 
 function decimalFraction541(value: string): { num: bigint; den: bigint } | null {
@@ -117,47 +559,23 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
   const qtyByKey = new Map<string, number>();
   const packByKey = new Map<string, number>();
   const nameByKey = new Map<string, string>();
+  const presentationByKey = new Map<string, PresentationDescriptor541>();
+  const priceByKey = new Map<string, number | null>();
 
-  const original: Ingredient545[] = order.lines.filter(isMaterialLine541).map((line) => ({
-    materialId: line.materialId,
-    name: line.name,
-    recipeUnit: line.recipeUnit,
-    qty: line.qty,
-    measure: line.measure,
-    unitsPerPackage: line.unitsPerPackage,
-  }));
+  const original: Ingredient545[] = order.lines
+    .filter(isMaterialLine541)
+    .map(ingredientFromOrderLine541);
 
-  const ingredients: Ingredient545[] = original.map((line) => ({
-    materialId: line.materialId,
-    name: line.name,
-    recipeUnit: line.recipeUnit,
-    qty: line.qty,
-    measure: line.measure,
-    unitsPerPackage: line.unitsPerPackage,
-  }));
+  const ingredients: Ingredient545[] = original.map(copyIngredient545);
   const extras = readBooking117(order.fields?.booking117)?.extras ?? [];
   for (const extra of extras) {
     if (extra.kind === 'same') {
       for (const line of original) {
-        ingredients.push({
-          materialId: line.materialId,
-          name: line.name,
-          recipeUnit: line.recipeUnit,
-          qty: line.qty,
-          measure: line.measure,
-          unitsPerPackage: line.unitsPerPackage,
-        });
+        ingredients.push(copyIngredient545(line));
       }
     } else if (extra.kind === 'model') {
       for (const line of extra.lines) {
-        ingredients.push({
-          materialId: line.materialId,
-          name: line.name,
-          recipeUnit: line.recipeUnit,
-          qty: line.qty,
-          measure: line.measure,
-          unitsPerPackage: line.unitsPerPackage,
-        });
+        ingredients.push(copyIngredient545(line));
       }
     } else {
       let materialId = extra.materialId;
@@ -183,7 +601,11 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
   }
 
   for (const line of ingredients) {
-    const key = line.materialId + '|' + line.recipeUnit;
+    const presentationId = optionalPresentationId541(line.presentationId);
+    const key = formatStockKey541(line.materialId, line.recipeUnit, presentationId);
+    if (key === null) {
+      throw new Error('El insumo del pedido no es válido.');
+    }
     const rawPack = line.unitsPerPackage;
     const pack = Number.isFinite(rawPack) && rawPack > 0 ? rawPack : 1;
     const multiplier = line.measure === 'paquete' ? pack : 1;
@@ -200,8 +622,25 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
     if (!nameByKey.has(key) && line.name.length > 0) {
       nameByKey.set(key, line.name);
     }
+    const descriptor = descriptorFromLine541(line);
+    if (
+      presentationId !== null &&
+      (descriptor.label !== null ||
+        descriptor.size !== null ||
+        descriptor.color !== null ||
+        descriptor.colorId !== null) &&
+      !presentationByKey.has(key)
+    ) {
+      presentationByKey.set(key, descriptor);
+    }
     if (!packByKey.has(key)) {
       packByKey.set(key, pack);
+    }
+    if (!priceByKey.has(key)) {
+      priceByKey.set(
+        key,
+        optionalNonNegativeCents541(record541(line)?.['packagePriceCents']),
+      );
     }
   }
 
@@ -211,6 +650,8 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
     qtyByKey,
     packByKey,
     nameByKey,
+    presentationByKey,
+    priceByKey,
   };
 }
 
@@ -314,15 +755,16 @@ function token541(
 
 function buildView541(source: Source541, range: Range541): View541 {
   const stock = source.stock;
+  const colorLabelsByMaterial = buildColorLabelsByMaterial541(source.items);
 
   const itemByKey = new Map<string, ItemInfo541>();
   for (const material of source.items) {
     if (!material) continue;
-    const info = parseItem541(material);
-    if (info === null) continue;
-    const previous = itemByKey.get(info.key);
-    if (previous === undefined || (!previous.active && info.active)) {
-      itemByKey.set(info.key, info);
+    for (const info of parseItem541(material)) {
+      const previous = itemByKey.get(info.key);
+      if (previous === undefined || info.catalogRank > previous.catalogRank) {
+        itemByKey.set(info.key, info);
+      }
     }
   }
 
@@ -340,9 +782,15 @@ function buildView541(source: Source541, range: Range541): View541 {
   for (const parsed of parsedOrders) {
     for (const [key, name] of parsed.nameByKey) {
       if (!orderSnapshotByKey.has(key)) {
+        const descriptor = parsed.presentationByKey.get(key);
         orderSnapshotByKey.set(key, {
           name,
           pack: parsed.packByKey.get(key) ?? 1,
+          presentationLabel: descriptor?.label ?? null,
+          presentationSize: descriptor?.size ?? null,
+          presentationColor: descriptor?.color ?? null,
+          presentationColorId: descriptor?.colorId ?? null,
+          packagePriceCents: parsed.priceByKey.get(key) ?? null,
         });
       }
     }
@@ -534,6 +982,61 @@ function buildView541(source: Source541, range: Range541): View541 {
     }
   }
 
+  const displayByKey = new Map<string, RowDisplay541>();
+  for (const key of rowKeys) {
+    const info = itemByKey.get(key);
+    const snapshot = orderSnapshotByKey.get(key);
+    const parts = splitKey541(key);
+    const baseName = info?.name ?? snapshot?.name ?? parts.materialId ?? key;
+    const presentationLabel = rowPresentationLabel541(
+      parts,
+      info,
+      snapshot,
+      colorLabelsByMaterial,
+    );
+    const name = rowName541(baseName, presentationLabel);
+    const unit = info?.unit ?? parts.recipeUnit;
+    const pack = info?.pack ?? snapshot?.pack ?? 1;
+    displayByKey.set(key, {
+      key,
+      name,
+      unit,
+      pack,
+      packagePriceCents: info?.packagePriceCents ?? snapshot?.packagePriceCents ?? null,
+      presentationId: parts.presentationId,
+      stableId: parts.presentationId ?? key,
+    });
+  }
+  disambiguateRowDisplays541(Array.from(displayByKey.values()));
+
+  const displayForOrderItem541 = (
+    parsed: ParsedOrder541,
+    key: string,
+  ): { name: string; unit: string } => {
+    const display = displayByKey.get(key);
+    if (display !== undefined) return display;
+    const info = itemByKey.get(key);
+    const snapshot = orderSnapshotByKey.get(key);
+    const parts = splitKey541(key);
+    const baseName =
+      info?.name ??
+      snapshot?.name ??
+      parsed.nameByKey.get(key) ??
+      parts.materialId;
+    const presentationLabel = rowPresentationLabel541(
+      parts,
+      info,
+      snapshot,
+      colorLabelsByMaterial,
+      parsed,
+      key,
+    );
+    return {
+      name: rowName541(baseName, presentationLabel),
+      unit: info?.unit ?? parts.recipeUnit,
+    };
+  };
+
   const makeTaken = (parsed: ParsedOrder541): { key: string; name: string; unit: string; qty: number }[] => {
     const orderTaken = takenByOrder.get(parsed.order.id);
     const list: { key: string; name: string; unit: string; qty: number }[] = [];
@@ -541,15 +1044,7 @@ function buildView541(source: Source541, range: Range541): View541 {
 
     for (const [key, qty] of orderTaken) {
       if (qty <= 0) continue;
-      const info = itemByKey.get(key);
-      const snapshot = orderSnapshotByKey.get(key);
-      const parts = splitKey541(key);
-      const name =
-        info?.name ??
-        snapshot?.name ??
-        parsed.nameByKey.get(key) ??
-        parts.materialId;
-      const unit = info?.unit ?? parts.recipeUnit;
+      const { name, unit } = displayForOrderItem541(parsed, key);
       list.push({ key, name, unit, qty });
     }
 
@@ -566,15 +1061,7 @@ function buildView541(source: Source541, range: Range541): View541 {
 
     for (const [key, qty] of parsed.qtyByKey) {
       if (qty <= 0) continue;
-      const info = itemByKey.get(key);
-      const snapshot = orderSnapshotByKey.get(key);
-      const parts = splitKey541(key);
-      const name =
-        info?.name ??
-        snapshot?.name ??
-        parsed.nameByKey.get(key) ??
-        parts.materialId;
-      const unit = info?.unit ?? parts.recipeUnit;
+      const { name, unit } = displayForOrderItem541(parsed, key);
       list.push({ key, name, unit, qty });
     }
 
@@ -653,13 +1140,18 @@ function buildView541(source: Source541, range: Range541): View541 {
   const rowTokenSet = new Set<string>();
 
   for (const key of rowKeys) {
+    const display = displayByKey.get(key);
     const info = itemByKey.get(key);
     const snapshot = orderSnapshotByKey.get(key);
     const parts = splitKey541(key);
 
-    const name = info?.name ?? snapshot?.name ?? parts.materialId ?? key;
-    const unit = info?.unit ?? parts.recipeUnit;
-    const pack = info?.pack ?? snapshot?.pack ?? 1;
+    const baseName = info?.name ?? snapshot?.name ?? parts.materialId ?? key;
+    const presentationLabel = display
+      ? null
+      : rowPresentationLabel541(parts, info, snapshot, colorLabelsByMaterial);
+    const name = display?.name ?? rowName541(baseName, presentationLabel);
+    const unit = display?.unit ?? info?.unit ?? parts.recipeUnit;
+    const pack = display?.pack ?? info?.pack ?? snapshot?.pack ?? 1;
 
     const total = totalByKey.get(key) ?? 0;
     const held = heldByKey.get(key) ?? 0;
