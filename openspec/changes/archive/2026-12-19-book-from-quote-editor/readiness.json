@@ -1,0 +1,219 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 597,
+  "change": "book-from-quote-editor",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · npm run openspec:validate en PASS con el cambio activo.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Índice de residencia, spec product-experience, 10-flujos, galería P-122 y evidencia E-597.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Enlaces de evidencia, ronda de diseño, galería y recorridos verificados.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · E-597 a un salto del README de residencia.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Textos neutros en evidencia, ronda y especificación.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Sin secretos ni datos reales en el diff; capturas y pruebas con datos sintéticos.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · project-os opsx-check en el gate local.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Gate local de archivo del constructor.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · project-os sync sin deriva tras el archivo.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Matriz de capacidades sin cambios.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Doctor del constructor en el gate local.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Segunda corrida del sync sin cambios.",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · quoteDesk117.book.test.ts (22), bookFromEditor117.test.ts con el dominio real, connectedQuote117.test.ts y el recorrido test-book-from-editor-117.mjs en Edge.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Avisos con role alert, «Apartar opción N» con nombre, foco a Apartar, al borrador y al destino, ventana de la casa con foco en «Seguir editando» y Escape, texto al 200 % sin desborde.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Capturas antes y después a 360 × 800 contra P-96, P-97 y P-103 de v1.17.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/book-from-quote-editor/tasks.md · Edge 360 × 800 y texto al 200 %.",
+      "justification": null,
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "#597 con DoR en PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Taller web: pie del borrador, Apartar y barra.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Cada aviso dice qué pasó y dónde quedó la cotización.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "«⋮» y el botón de cuenta quedan con el aviso como seguimiento.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Si no se puede deshacer, la cotización queda en Por responder o Falta apartar y se dice.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Apartar y deshacer son dos escrituras en orden que el servidor admite (prueba de contrato en paired-quote117.test.ts); si la segunda falla se deshace la primera y, si no se puede, se dice dónde quedó.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "P-103 (Apartar) y el pie de P-96 de v1.17.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Foco a Apartar, al borrador y al destino; la hoja toma el foco, responde a Escape y lo devuelve.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Sin permiso, escritura fallida, deshacer fallido, guardado fallido con hoja, borrador vacío, Deshacer pendiente y Apartar ocupado mientras deshace.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+      "justification": "Revisión independiente de código (2 Major) y diseño (6 Major), corregidos en la ronda 3; la re-revisión halló 1 Blocker y 2 Major nuevos, corregidos y probados en la ronda 4; su verificación halló 1 Major más, corregido.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la PR: el borrador vuelve a mostrar el aviso de función no disponible. Las cotizaciones anotadas así son enviadas y aceptadas normales.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+    "justification": "Solo app; el formato de los registros, el protocolo y el servidor no cambian."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-597-apartar-desde-borrador.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

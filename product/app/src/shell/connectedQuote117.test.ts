@@ -42,6 +42,7 @@ const ui = vi.hoisted(() => ({
   rules: null as Props | null,
   prefs: null as Props | null,
   peoplePage: null as Props | null,
+  notice: null as unknown,
   orderMounts: 0,
   clientMounts: 0,
   reset() {
@@ -67,7 +68,10 @@ const ui = vi.hoisted(() => ({
 vi.mock('react-native', () => ({
   Platform: { OS: 'web' },
   Pressable: ({ children }: Props) => children ?? null,
-  Text: () => null,
+  Text: ({ accessibilityRole, children }: Props) => {
+    if (accessibilityRole === 'alert') ui.notice = children;
+    return null;
+  },
   View: ({ children }: Props) => children ?? null,
 }));
 vi.mock('expo-crypto', () => {
@@ -257,6 +261,28 @@ beforeEach(() => {
 });
 
 describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
+  it('#597: al llegar desde el borrador por la barra avisa que quedó guardado; desde el editor sin guardar no navega', async () => {
+    await makeWorld(['pedidos']);
+    await act(async () => {
+      ui.quoteDesk!.onHandoff({ input: { kind: 'navigation', target: 'agenda' }, state: { page: 'editor' } });
+    });
+    ui.notice = null;
+    await redraw();
+    expect(ui.orders).toBeNull();
+    expect(ui.notice).toBe('Esta función aún no está disponible.');
+    await act(async () => {
+      ui.quoteDesk!.onHandoff({
+        input: { kind: 'navigation', target: 'agenda' },
+        state: { page: 'home' },
+        notice117: 'Borrador guardado en Mis cotizaciones',
+      });
+    });
+    ui.notice = null;
+    await redraw();
+    expect(ui.orders).not.toBeNull();
+    expect(ui.notice).toBe('Borrador guardado en Mis cotizaciones');
+  });
+
   it('una sync a mitad de un guardado de pedidos no rompe el cableado', async () => {
     const world = await makeWorld(['pedidos']);
     const orders = await openAgenda();
