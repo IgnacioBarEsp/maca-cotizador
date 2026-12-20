@@ -1,6 +1,11 @@
 import type { Catalog117 } from '../quote/openEditor117';
 import { pricedSize117 } from '../../../shared/src/domain/bouquet-size117';
-import { normalizeExtras545, type Extra545 } from '../../../shared/src/domain/additions117';
+import { sameEffectivePresentation545 } from '../../../shared/src/domain/addition-catalog117';
+import {
+  normalizeExtras545,
+  type Extra545,
+  type Ingredient545,
+} from '../../../shared/src/domain/additions117';
 
 const normalizeName545 = (value: string): string =>
   value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -20,13 +25,28 @@ export function choices545(ctx: Catalog117): Array<Extract<Extra545, { kind: 'mo
     );
     if (!priced || priced.lines.some((line) => line.presentationMissing)) continue;
     const lines = priced.lines.map(
-      ({ materialId, name, recipeUnit, qty, measure, unitsPerPackage }) => ({
+      ({
         materialId,
         name,
         recipeUnit,
         qty,
         measure,
         unitsPerPackage,
+        presentationId,
+        presentationLabel,
+      }) => ({
+        materialId,
+        name,
+        recipeUnit,
+        qty,
+        measure,
+        unitsPerPackage,
+        ...(typeof presentationId === 'string' && presentationId.length > 0
+          ? { presentationId }
+          : {}),
+        ...(typeof presentationLabel === 'string' && presentationLabel.length > 0
+          ? { presentationLabel }
+          : {}),
       }),
     );
     const choice: Extract<Extra545, { kind: 'model' }> = {
@@ -59,6 +79,28 @@ export function detailSource545(
   return match ?? { materialId: null, unit: 'pieza' };
 }
 
+function sameIngredientBase545(
+  snapshot: Ingredient545,
+  current: Ingredient545,
+): boolean {
+  return (
+    snapshot.materialId === current.materialId &&
+    snapshot.name === current.name &&
+    snapshot.recipeUnit === current.recipeUnit &&
+    snapshot.qty === current.qty &&
+    snapshot.measure === current.measure &&
+    snapshot.unitsPerPackage === current.unitsPerPackage
+  );
+}
+
+function sameIngredient545(
+  snapshot: Ingredient545,
+  current: Ingredient545,
+): boolean {
+  if (!sameIngredientBase545(snapshot, current)) return false;
+  return sameEffectivePresentation545(snapshot, current);
+}
+
 export function checkChoices545(ctx: Catalog117, extras: readonly Extra545[]): boolean {
   if (extras.length === 0) return true;
   const current = choices545(ctx);
@@ -75,7 +117,28 @@ export function checkChoices545(ctx: Catalog117, extras: readonly Extra545[]): b
     const matches = current.filter((choice) => choice.id === model.id);
     if (matches.length !== 1) return false;
     const match = matches[0];
-    if (!match || JSON.stringify(match) !== JSON.stringify(model)) return false;
+    if (
+      !match ||
+      match.kind !== 'model' ||
+      match.id !== model.id ||
+      match.name !== model.name ||
+      match.size !== model.size ||
+      match.price !== model.price ||
+      match.lines.length !== model.lines.length
+    ) {
+      return false;
+    }
+    for (let index = 0; index < match.lines.length; index += 1) {
+      const currentLine = match.lines[index];
+      const snapshotLine = model.lines[index];
+      if (
+        !currentLine ||
+        !snapshotLine ||
+        !sameIngredient545(snapshotLine, currentLine)
+      ) {
+        return false;
+      }
+    }
   }
   return true;
 }

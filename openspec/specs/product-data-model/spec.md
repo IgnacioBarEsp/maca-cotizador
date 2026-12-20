@@ -374,3 +374,12 @@ El cliente y el Worker SHALL proteger cambios a la lista de presentaciones con r
 
 - **WHEN** un cambio a presentaciones existentes llega sin revisión o antecedente válido
 - **THEN** se rechaza el cambio sin modificar la lista almacenada
+
+### Requirement: Identidad de existencia por presentación
+
+El dominio de existencias SHALL distinguir material, unidad y presentación cuando se conoce su ID, conservando las claves antiguas para importes sin identificación.
+
+#### Scenario: Leer un saldo guardado con formato anterior
+
+- **WHEN** se lee una existencia con clave de material y unidad sin ID de presentación
+- **THEN** se conserva la cantidad bajo la identidad anterior sin asignarla simultáneamente a otras presentaciones

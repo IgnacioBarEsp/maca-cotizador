@@ -5,6 +5,8 @@ export type Ingredient545 = {
   qty: string;
   measure: 'unidad' | 'paquete';
   unitsPerPackage: number;
+  presentationId?: string;
+  presentationLabel?: string;
 };
 
 export type Extra545 =
@@ -48,6 +50,10 @@ const INGREDIENT_KEYS = [
   'qty',
   'measure',
   'unitsPerPackage',
+] as const;
+const INGREDIENT_OPTIONAL_KEYS = [
+  'presentationId',
+  'presentationLabel',
 ] as const;
 
 function hasNoControlChars(text: string): boolean {
@@ -104,6 +110,10 @@ function isMaterialId(value: unknown): value is string {
   return true;
 }
 
+function isPresentationId(value: unknown): value is string {
+  return isText(value) && !value.includes('|');
+}
+
 function isPositiveDecimal3(value: unknown): value is string {
   if (!isText(value)) {
     return false;
@@ -153,6 +163,34 @@ function hasExactKeys(obj: object, keys: readonly string[]): boolean {
       !desc.enumerable ||
       !('value' in desc)
     ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasRequiredAndOptionalKeys(
+  obj: object,
+  required: readonly string[],
+  optional: readonly string[],
+): boolean {
+  const ownKeys = Reflect.ownKeys(obj);
+  if (ownKeys.length < required.length || ownKeys.length > required.length + optional.length) {
+    return false;
+  }
+  const allowed = new Set<string>([...required, ...optional]);
+  for (const key of ownKeys) {
+    if (typeof key !== 'string' || !allowed.has(key)) {
+      return false;
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (desc === undefined || !desc.enumerable || !('value' in desc)) {
+      return false;
+    }
+  }
+  for (const key of required) {
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (desc === undefined || !desc.enumerable || !('value' in desc)) {
       return false;
     }
   }
@@ -214,7 +252,7 @@ function normalizeIngredient545(value: unknown): Ingredient545 | null {
   if (!isPlainObject(value)) {
     return null;
   }
-  if (!hasExactKeys(value, INGREDIENT_KEYS)) {
+  if (!hasRequiredAndOptionalKeys(value, INGREDIENT_KEYS, INGREDIENT_OPTIONAL_KEYS)) {
     return null;
   }
   const materialId = ownField(value, 'materialId');
@@ -223,6 +261,10 @@ function normalizeIngredient545(value: unknown): Ingredient545 | null {
   const qty = ownField(value, 'qty');
   const measure = ownField(value, 'measure');
   const unitsPerPackage = ownField(value, 'unitsPerPackage');
+  const hasPresentationId = Object.getOwnPropertyDescriptor(value, 'presentationId') !== undefined;
+  const hasPresentationLabel = Object.getOwnPropertyDescriptor(value, 'presentationLabel') !== undefined;
+  const rawPresentationId = ownField(value, 'presentationId');
+  const rawPresentationLabel = ownField(value, 'presentationLabel');
 
   if (!isMaterialId(materialId)) {
     return null;
@@ -233,8 +275,29 @@ function normalizeIngredient545(value: unknown): Ingredient545 | null {
   if (
     !isText(recipeUnit) ||
     recipeUnit.length > 40 ||
-    recipeUnit.includes('|') ||
-    materialId.length + recipeUnit.length > 200
+    recipeUnit.includes('|')
+  ) {
+    return null;
+  }
+  let presentationId: string | undefined;
+  if (hasPresentationId) {
+    if (!isPresentationId(rawPresentationId)) {
+      return null;
+    }
+    presentationId = rawPresentationId;
+  }
+  let presentationLabel: string | undefined;
+  if (hasPresentationLabel) {
+    if (!isText(rawPresentationLabel)) {
+      return null;
+    }
+    presentationLabel = rawPresentationLabel;
+  }
+  if (
+    materialId.length +
+      recipeUnit.length +
+      (presentationId === undefined ? 0 : presentationId.length) >
+    200
   ) {
     return null;
   }
@@ -260,6 +323,8 @@ function normalizeIngredient545(value: unknown): Ingredient545 | null {
     qty,
     measure,
     unitsPerPackage,
+    ...(presentationId === undefined ? {} : { presentationId }),
+    ...(presentationLabel === undefined ? {} : { presentationLabel }),
   };
 }
 
