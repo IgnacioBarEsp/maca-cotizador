@@ -25,6 +25,8 @@ export interface MaterialPresentation {
   seasonPriceCents?: number | null;
   /** An inactive presentation is not offered for new choices but still prices the recipes that use it. */
   active: boolean;
+  /** Optional additive marker: this presentation mirrors the legacy base purchase, including its season date. */
+  base?: true;
 }
 
 /** The purchase a recipe line is priced with: the base one or a presentation. */
@@ -64,12 +66,14 @@ export function isValidPresentation(presentation: {
   packagePriceCents: unknown;
   seasonPriceCents?: unknown;
   recipeUnit?: unknown;
+  base?: unknown;
 }): boolean {
   const { unitsPerPackage } = presentation;
   return typeof unitsPerPackage === 'number' && Number.isSafeInteger(unitsPerPackage)
     && unitsPerPackage >= 1 && unitsPerPackage <= MAX_UNITS_PER_PACKAGE
     && validCents(presentation.packagePriceCents)
     && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents))
+    && (presentation.base === undefined || presentation.base === true)
     && (presentation.recipeUnit === undefined
       || (typeof presentation.recipeUnit === 'string' && (RECIPE_UNITS as readonly string[]).includes(presentation.recipeUnit)));
 }
@@ -77,6 +81,27 @@ export function isValidPresentation(presentation: {
 /** True when the presentation exists but its package price is still pending (`null`). */
 export function isPendingPresentation(presentation: { packagePriceCents: unknown }): boolean {
   return presentation.packagePriceCents === null;
+}
+
+/**
+ * Package season price for `toUnitsPerPackage` units that keeps the exact unit season price of
+ * `seasonPriceCents` over `fromUnitsPerPackage`, rounded half up once at the end.
+ * `null`/`undefined` means there is no season price to preserve.
+ */
+export function seasonPriceForUnits(
+  seasonPriceCents: number | null | undefined,
+  fromUnitsPerPackage: number,
+  toUnitsPerPackage: number,
+): number | null {
+  if (seasonPriceCents == null) return null;
+  if (!Number.isSafeInteger(toUnitsPerPackage) || toUnitsPerPackage < 1 || toUnitsPerPackage > MAX_UNITS_PER_PACKAGE) {
+    throw new RangeError('toUnitsPerPackage debe ser un entero de 1 a 100 000');
+  }
+  return toSafeWholeCents(
+    unitCost({ packagePriceCents: seasonPriceCents, unitsPerPackage: fromUnitsPerPackage })
+      .mul(Rational.of(toUnitsPerPackage))
+      .roundHalfUp(),
+  );
 }
 
 /** Presentations that can be chosen for a new recipe line. */
@@ -97,6 +122,7 @@ export function selectablePresentations(
  */
 export function purchaseFor(material: PricedMaterial, presentationId?: string | null, useSeasonPrices = false): Purchase {
   let purchase: Pick<PricedMaterial, 'packagePriceCents' | 'unitsPerPackage' | 'seasonPriceCents'> = material;
+  let usesBaseSeason = true;
   let missing = false;
   if (presentationId != null) {
     const presentation = material.presentations?.find((entry) => entry.id === presentationId);
@@ -105,15 +131,19 @@ export function purchaseFor(material: PricedMaterial, presentationId?: string | 
       const packagePriceCents = presentation.packagePriceCents;
       if (packagePriceCents === null) throw new InvalidPresentationError(material.id, presentationId);
       if (!isValidPresentation(presentation)) throw new InvalidPresentationError(material.id, presentationId);
+      usesBaseSeason = presentation.base === true;
+      const seasonPriceCents = usesBaseSeason
+        ? seasonPriceForUnits(material.seasonPriceCents, material.unitsPerPackage, presentation.unitsPerPackage)
+        : presentation.seasonPriceCents;
       purchase = {
         packagePriceCents,
         unitsPerPackage: presentation.unitsPerPackage,
-        ...(presentation.seasonPriceCents === undefined ? {} : { seasonPriceCents: presentation.seasonPriceCents }),
+        ...(seasonPriceCents === undefined ? {} : { seasonPriceCents }),
       };
     }
   }
   const { packagePriceCents, seasonPriceCents, unitsPerPackage } = purchase;
-  const seasonal = (purchase === material && material.seasonActive117 !== undefined ? material.seasonActive117 : useSeasonPrices) && typeof seasonPriceCents === 'number';
+  const seasonal = (usesBaseSeason && material.seasonActive117 !== undefined ? material.seasonActive117 : useSeasonPrices) && typeof seasonPriceCents === 'number';
   return {
     presentationId: missing ? null : presentationId ?? null,
     packagePriceCents: seasonal ? seasonPriceCents : packagePriceCents,

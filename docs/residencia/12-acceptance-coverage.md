@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**499 de 1103 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**505 de 1109 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -387,6 +387,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Unidad de la presentación y decoración del insumo | Leer una receta y una ficha anteriores | Vitest `product/shared/test/quote.test.ts` “usa la unidad propia de la presentación en ramo y cotización; base y presentación antigua heredan la del material (#607)”<br>Vitest `product/app/src/catalog/repository.test.ts` “lee icon y color como null por ausencia y conserva decoración, presentaciones y unidad al editar (#607)” |
 | Unidad de la presentación y decoración del insumo | Conservar decoración al editar otro campo | Vitest `product/app/src/catalog/repository.test.ts` “lee icon y color como null por ausencia y conserva decoración, presentaciones y unidad al editar (#607)” |
 | Unidad de la presentación y decoración del insumo | Rechazar una unidad inválida | Vitest `product/shared/test/dictionary.test.ts` “acepta unidad propia válida en presentaciones y rechaza una fuera del catálogo (#607)” |
+
+
+| Gestionar presentaciones en ficha web y Excel | Revisar una ficha con varias presentaciones | Vitest `product/app/src/catalog/materialForm117.test.ts` “deja pendiente la presentación base sin temporada y bloquea su selección”<br>Vitest `product/app/src/catalog/sheet117.test.ts` “aplica una edición por insumo, conserva IDs, datos decorativos y otras presentaciones” |
+| Gestionar presentaciones en ficha web y Excel | Pegar varias filas para el mismo insumo | Manual `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “Excel conserva la compra Actual” |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -827,6 +831,12 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 
 | Existencias y faltantes desde Ajustes web v1.17 | Consultar existencias desde Ajustes | Edge `docs/residencia/evidence/E-603-ajustes-abre-compras.md` “Edge de PC y WebKit móvil pasan ruta, regreso con Enter y foco en el botón de Ajustes.” |
 | Existencias y faltantes desde Ajustes web v1.17 | Volver a Más al entrar por el menú | Vitest `product/app/src/shell/connectedQuote117.test.ts` “#603: el foco de regreso a Ajustes solo se arma al abrir Compras desde su botón” |
+
+
+| Seleccionar presentaciones debajo del insumo en v1.17 | Añadir la única presentación válida | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “Añade Cinta directamente a la receta.” |
+| Seleccionar presentaciones debajo del insumo en v1.17 | Elegir entre varias presentaciones | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “Debajo de Rosa aparecen Grande y Chica, con unidad y costo.” |
+| Seleccionar presentaciones debajo del insumo en v1.17 | Presentación sin costo | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “La presentación pendiente se anuncia y no se puede añadir.” |
+| Seleccionar presentaciones debajo del insumo en v1.17 | Cerrar la selección | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “El cierre conserva el control de regreso y la receta.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
