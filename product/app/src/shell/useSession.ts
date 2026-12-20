@@ -93,6 +93,8 @@ export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sig
 export const ACCOUNT_DELETED_ELSEWHERE = 'Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.';
 // #557 n1 (re-revisión v3): sin modo sin cuenta (la web publicada, #592) no se ofrece «seguir sin cuenta».
 export const ACCOUNT_DELETED_ELSEWHERE_NO_GUEST = 'Tu cuenta se borró. Puedes crear una nueva.';
+/** Entrar from the entry with another account's parked work waiting: no workshop to go back to, nothing is discarded. */
+export const OTHER_ACCOUNT_ENTRY = 'Para entrar con otra cuenta, vuelve a iniciar con la cuenta original. Lo pendiente se conserva.';
 export function accountDeletedMessage117(policy: { allowGuest: boolean } | null): string {
   return policy !== null && !policy.allowGuest ? ACCOUNT_DELETED_ELSEWHERE_NO_GUEST : ACCOUNT_DELETED_ELSEWHERE;
 }
@@ -232,7 +234,9 @@ export function useSession() {
   const [specialDateReminderStatus, setSpecialDateReminderStatus] = useState<ReminderStatus>('off');
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const specialDates = useSyncExternalStore(phoneSpecialDates.subscribe, phoneSpecialDates.getSnapshot, phoneSpecialDates.getSnapshot);
-  const [report, setReport] = useState<SyncReport | null>(null);
+  const [reportState, setReportState] = useState<{ session: Session; report: SyncReport } | null>(null);
+  // Only a report produced by the session on screen can hold or explain it; an old report must not shadow a new account.
+  const report = reportState?.session === session ? reportState.report : null;
   // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
   const shownReport = useRef<SyncReport | null>(null);
   const [lastPull] = useState(createLastPullStore);
@@ -390,6 +394,9 @@ export function useSession() {
         phoneSpecialDates.load(),
       ]);
       const loaded = await readSessionSnapshot(next);
+      // #594: the durable hold belongs to this exact device/session; read it before publishing so the entry blocks the
+      // workshop on reload (even offline) until a complete compatible sync or another account takes over.
+      const held = await next.engine.heldUpdateRequiredReport117();
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
       // The first sync of a new identity always redraws, and no older read may replace this one.
@@ -397,7 +404,8 @@ export function useSession() {
       refreshTicket.current += 1;
       refreshPending.current = false;
       setViewStale(false);
-      // Publish the new identity and its data together, including when the store object stays the same.
+      // Publish the report and the new identity's data together: no render mounts the workshop before the hold.
+      setReportState(held ? { session: next, report: held } : null);
       setSnapshot(loaded);
       lastPull.set(loaded.lastPullAt);
       void refreshReminders(next);
@@ -412,6 +420,7 @@ export function useSession() {
       sessionRef.current = null;
       ++refreshTicket.current;
       refreshPending.current = false;
+      setReportState(null);
       setSnapshot(null);
       setPhase('cargando');
       setMessage('No pude abrir la cuenta. Vuelve a abrir MACA.');
@@ -651,7 +660,7 @@ export function useSession() {
           setViewStale(true);
         }
         if (result.ok || !onEntryFailure) setMessage((message) => messageAfter(result, message, failure));
-        if (!result.ok) onEntryFailure?.(result.error instanceof Error && result.error.message === REQUEST_WAITS ? REQUEST_WAITS : messageAfter(result, '', failure));
+        if (!result.ok) onEntryFailure?.(result.error instanceof Error && (result.error.message === REQUEST_WAITS || result.error.message === OTHER_ACCOUNT_ENTRY) ? result.error.message : messageAfter(result, '', failure));
       } else if (refreshFailedShown.current && !refreshPending.current) {
         // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
         // still doesn't redraw.
@@ -679,7 +688,6 @@ export function useSession() {
       await run(async (current) => {
         const handleRevoked = async (report: SyncReport) => {
           shownReport.current = report;
-          setReport(report);
           setSnapshot(null);
           try {
             // The engine already wiped the local data; the credential goes too.
@@ -691,6 +699,9 @@ export function useSession() {
             if (accountOnly && current.author !== LOCAL_AUTHOR) await discardParkedWork(current.store, current.author);
             const othersAside = accountOnly && (await readParked(current.store)).length > 0;
             if (!(await replaceSession(current))) return;
+            // The notice belongs to the session now replacing the revoked one, so the entry can still explain it.
+            const replacement = sessionRef.current;
+            if (replacement) setReportState({ session: replacement, report });
             await updateReminders(false, []);
             // #557 m4: a deleted account is not «Sin acceso»: nobody can give it back, so no screen asks for that.
             const deleted = accountOnly && report.revokedReason === 'deleted';
@@ -753,7 +764,7 @@ export function useSession() {
           if (accepted.length > 0 && sessionRef.current === current) setMessage(acceptedWhileUnsentNotice(accepted));
         }
         shownReport.current = result;
-        setReport(result);
+        setReportState({ session: current, report: result });
       }, { background: true, redraw: () => !quiet });
     } finally {
       syncing.current = false;
@@ -919,7 +930,8 @@ export function useSession() {
             if (plan.kind === 'confirm-switch') {
               if (onEntryFailure) {
                 setSwitchPrompt(null);
-                throw new Error('Para seguir con otra cuenta, vuelve al taller y abre Cuenta. Lo que falta enviar sigue aquí.');
+                // In the entry there is no workshop to go back to; the original account keeps its unsent work and its e-mail hidden.
+                throw new Error(OTHER_ACCOUNT_ENTRY);
               }
               // Nothing is linked or erased: the florist goes back to the previous account or keeps its work aside.
               const previous = await current.store.getMeta(EMAIL_META);

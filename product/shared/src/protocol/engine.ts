@@ -95,6 +95,15 @@ export interface SyncReport {
   revoked?: 'device' | 'account';
   /** With `revoked: 'account'`: 'deleted' when the account was deleted, not removed by an administrator (#557). */
   revokedReason?: 'deleted';
+  /** With `state: 'update_required'`: the minimum protocol the server asked for, when it answered with one (#594). */
+  minProtocolVersion?: number;
+}
+
+/** Durable v1.17 entry hold: only the device identity and, when known, the minimum protocol (#594). No token or personal data. */
+export interface UpdateRequiredHold117 {
+  deviceId: string;
+  deviceCode: string;
+  minProtocolVersion?: number;
 }
 
 export type PaymentReconcileWrite =
@@ -153,6 +162,12 @@ export const META = {
   recoveredHidden: 'recoveredHidden',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
+  /**
+   * #594: linked device held at entry v1.17 after a 426 / protocol_unsupported until a complete compatible sync confirms
+   * it (or another identity takes over). Stores only `{ deviceId, deviceCode, minProtocolVersion? }`; offline/backoff
+   * and reloads keep it, a compatible full sync removes it, and wipe() clears it with the rest of meta.
+   */
+  updateRequired117: 'updateRequired117',
 } as const;
 
 /**
@@ -736,6 +751,11 @@ export class SyncEngine {
     if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
       return this.wipeRevokedStore(report);
     }
+    const held = await this.readUpdateRequired117();
+    if (held?.minProtocolVersion !== undefined && PROTOCOL_VERSION < held.minProtocolVersion) {
+      report.minProtocolVersion = held.minProtocolVersion;
+      return this.finish(report, 'update_required');
+    }
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
@@ -755,7 +775,7 @@ export class SyncEngine {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
       }
-      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
+      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange, response.status);
       const body = response.body as PushResponse;
       // The server answers a prefix when its per-request D1 budget runs out; the rest stays pending
       // and goes in the next push of this same loop.
@@ -772,7 +792,7 @@ export class SyncEngine {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
       }
-      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
+      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange, response.status);
       const body = response.body as PullResponse;
       // A record with pending local ops is not overwritten; its ack will carry the server state.
       const pendingKeys = new Set((await this.store.listPending()).flatMap(({ op }) => mutationKeys(op)));
@@ -803,7 +823,7 @@ export class SyncEngine {
               if (error instanceof NetworkError) return this.finish(report, 'offline');
               throw error;
             }
-            if (receipts.status !== 200) return this.handleRequestError(receipts.body as ErrorBody, report, afterEpochChange);
+            if (receipts.status !== 200) return this.handleRequestError(receipts.body as ErrorBody, report, afterEpochChange, receipts.status);
             const matched = (receipts.body as PullResponse).acknowledgedPricingOps;
             // A Worker without receipt support cannot distinguish a missing ACK from a lost write.
             if (!Array.isArray(matched)) return this.finish(report, 'backoff');
@@ -1017,7 +1037,16 @@ export class SyncEngine {
     return meta;
   }
 
-  private async handleRequestError(body: ErrorBody, report: SyncReport, afterEpochChange: boolean): Promise<SyncReport> {
+  private async handleRequestError(body: ErrorBody, report: SyncReport, afterEpochChange: boolean, status?: number): Promise<SyncReport> {
+    if (status === 426 || body?.error === 'protocol_unsupported') {
+      const min = typeof body?.minProtocolVersion === 'number'
+        && Number.isInteger(body.minProtocolVersion) && body.minProtocolVersion > 0
+        ? body.minProtocolVersion
+        : undefined;
+      await this.persistUpdateRequired117(min);
+      if (min !== undefined) report.minProtocolVersion = min;
+      return this.finish(report, 'update_required');
+    }
     switch (body?.error) {
       case 'device_expired':
       case 'unauthenticated':
@@ -1034,11 +1063,59 @@ export class SyncEngine {
         if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
         await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
         return this.syncInternal(true);
-      case 'protocol_unsupported':
-        return this.finish(report, 'update_required');
       default:
         return this.finish(report, 'backoff');
     }
+  }
+
+  /** The durable v1.17 hold for this exact linked device, or null (a different identity never inherits it). */
+  private async readUpdateRequired117(): Promise<UpdateRequiredHold117 | null> {
+    if (this.identity.deviceCode === 'L0') return null;
+    const raw = await this.store.getMeta(META.updateRequired117);
+    if (raw === null) return null;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+      const value = parsed as Record<string, unknown>;
+      if (value.deviceId !== this.identity.deviceId || value.deviceCode !== this.identity.deviceCode) return null;
+      const min = value.minProtocolVersion;
+      if (min !== undefined && (typeof min !== 'number' || !Number.isInteger(min) || min < 1)) return null;
+      return {
+        deviceId: this.identity.deviceId,
+        deviceCode: this.identity.deviceCode,
+        ...(min !== undefined ? { minProtocolVersion: min } : {}),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private async persistUpdateRequired117(minProtocolVersion?: number): Promise<void> {
+    if (this.identity.deviceCode === 'L0') return;
+    const hold: UpdateRequiredHold117 = {
+      deviceId: this.identity.deviceId,
+      deviceCode: this.identity.deviceCode,
+      ...(minProtocolVersion !== undefined ? { minProtocolVersion } : {}),
+    };
+    await this.store.setMeta({ [META.updateRequired117]: JSON.stringify(hold) });
+  }
+
+  /** Report for the entry to start held on reload before any sync confirms the new bundle (#594). */
+  async heldUpdateRequiredReport117(): Promise<SyncReport | null> {
+    const hold = await this.readUpdateRequired117();
+    if (!hold) return null;
+    const report: SyncReport = {
+      state: 'update_required',
+      pushed: 0,
+      conflicts: 0,
+      gone: 0,
+      failed: 0,
+      pulled: 0,
+      pending: (await this.store.listPending()).length,
+      epochChanged: false,
+    };
+    if (hold.minProtocolVersion !== undefined) report.minProtocolVersion = hold.minProtocolVersion;
+    return report;
   }
 
   private async wipeRevokedStore(
@@ -1119,6 +1196,24 @@ export class SyncEngine {
   private async finish(report: SyncReport, state: SyncState): Promise<SyncReport> {
     report.state = state;
     report.pending = (await this.store.listPending()).length;
+    if (this.identity.deviceCode === 'L0') return report;
+    if (state === 'synced') {
+      const hold = await this.readUpdateRequired117();
+      if (hold) {
+        if (hold.minProtocolVersion !== undefined && PROTOCOL_VERSION < hold.minProtocolVersion) {
+          report.state = 'update_required';
+          report.minProtocolVersion = hold.minProtocolVersion;
+        } else {
+          await this.store.setMeta({ [META.updateRequired117]: null });
+        }
+      }
+    } else if (state === 'offline' || state === 'backoff') {
+      const hold = await this.readUpdateRequired117();
+      if (hold) {
+        report.state = 'update_required';
+        if (hold.minProtocolVersion !== undefined) report.minProtocolVersion = hold.minProtocolVersion;
+      }
+    }
     return report;
   }
 
