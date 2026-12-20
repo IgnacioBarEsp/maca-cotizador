@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**522 de 1126 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**525 de 1129 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -857,6 +857,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Recuperación dentro de la entrada web v1.17 | Necesitar una versión compatible | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Actualizar recarga el mismo origen y ejecuta un bundle distinto.” |
 | Recuperación dentro de la entrada web v1.17 | Revocación | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “En ambas revocaciones el taller queda cerrado y no se envían cambios.” |
 | Operación web legada durante la pausa de presentaciones | Guardar un dato de la ficha existente | Edge `docs/residencia/evidence/E-621-actualizar-antes-del-corte.md` “Edge en PC y WebKit a 360 × 800 editaron y guardaron un precio legado sin alterar las presentaciones existentes.” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Abrir la bandeja global con permiso | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “Se abrió la bandeja desde Más” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Denegar la consulta cuando no hay permiso | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “permiso insuficiente” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Volver al detalle desde la revisión de un pedido | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “devuelve el foco al detalle al volver” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
