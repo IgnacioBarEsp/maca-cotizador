@@ -199,7 +199,14 @@ export function webScreen(beforePass: () => void = () => undefined) {
   beforeAll(async () => {
     globals.IS_REACT_ACT_ENVIRONMENT = true;
     globals.document = doc;
-    globals.window = { document: doc, HTMLIFrameElement: function FakeIframe() {} };
+    const windowEvents = new EventTarget();
+    globals.window = {
+      document: doc,
+      HTMLIFrameElement: function FakeIframe() {},
+      addEventListener: windowEvents.addEventListener.bind(windowEvents),
+      removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
+      dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
+    };
     globals.requestAnimationFrame = (fn: () => void) => setTimeout(fn, 0);
     globals.cancelAnimationFrame = (id: ReturnType<typeof setTimeout>) => clearTimeout(id);
     const clientModule: string = 'react-dom/client';
