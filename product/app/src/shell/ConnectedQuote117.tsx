@@ -815,7 +815,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const textScale = applied.amplio ? 1.4 : 1;
   const { session } = api;
   // La cuenta visible pertenece siempre a la sesión actual: un cambio de scope nunca arrastra el nombre anterior.
-  const account = session !== null && api.account && api.account.uid === session.author ? api.account : null;
+  const sessionAuthor = session?.author;
+  const account = session !== null && api.account && api.account.uid === sessionAuthor ? api.account : null;
   const accountPending = typeof api.accountPending === 'number'
     ? api.accountPending
     : api.pending + (api.failed?.length ?? 0) + (api.conflicts?.length ?? 0);

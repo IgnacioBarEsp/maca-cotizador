@@ -87,8 +87,7 @@ function GateBody({ api }: { api: SessionApi }) {
     if (!locked && api.sinAcceso) {
       const canDelete = api.sinAccesoCanDelete;
       return (
-        <SinAcceso117
-          onSignOut={() => api.signOut()}
+        <SinAcceso117 onSignOut={() => api.signOut()}
           busy={api.busy}
           message={api.message}
           pending={api.accountPending}

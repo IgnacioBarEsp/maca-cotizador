@@ -101,7 +101,8 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
   const clearLocalPrompt = api.clearLocalPrompt;
   useEffect(() => { clearLocalPrompt(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const linked = api.session?.linkedCode ?? null;
-  const account = linked && api.account && api.account.uid === api.session?.author ? api.account : null;
+  const author = api.session?.author;
+  const account = linked && api.account && api.account.uid === author ? api.account : null;
   const accountPending = typeof api.accountPending === 'number'
     ? api.accountPending
     : api.pending + api.failed.length + api.conflicts.length;
