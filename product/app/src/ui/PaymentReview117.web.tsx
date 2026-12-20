@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Payment } from '../order/payments';
 import {
   paymentCheck117,
@@ -38,7 +38,7 @@ export interface PaymentReview117Props {
   lastError?: () => string;
   onAgenda?: () => void;
   onBack?: () => void;
-  onOpenOrder?: (id: string) => void;
+  onOpenOrder?: (id: string, paymentId?: string) => void;
   onOpen?: (order: unknown, payment: Payment) => void;
   onReview?: () => void;
   onMark?: (payment: Payment, reason: PaymentReviewReason117, next: Payment) => unknown | Promise<unknown>;
@@ -47,6 +47,64 @@ export interface PaymentReview117Props {
   onCorrect?: (payment: Payment, date: string, next: Payment, leaving?: boolean) => unknown | Promise<unknown>;
   onConfirm?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
   onOk?: (payment: Payment, next: Payment) => unknown | Promise<unknown>;
+  /** Al volver del detalle a la bandeja (#605): nueva señal para enfocar la fila abierta o el encabezado. */
+  focusReturn?: ReviewFocusReturn117 | null;
+}
+
+export type ReviewFocusReturn117 = {
+  orderId?: string;
+  paymentId?: string;
+  token: number;
+};
+
+const cssAttributeValue117 = (value: string): string => `"${value
+  .replace(/\\/g, '\\\\')
+  .replace(/"/g, '\\"')
+  .replace(/\n/g, '\\a ')
+  .replace(/\r/g, '\\d ')}"`;
+
+export function reviewRowSelectors117(orderId?: string, paymentId?: string): string[] {
+  const base = '[data-testid="review-row"]';
+  if (orderId && paymentId) {
+    return [`${base}[data-review-order=${cssAttributeValue117(orderId)}][data-review-payment=${cssAttributeValue117(paymentId)}]`];
+  }
+  if (orderId) return [`${base}[data-review-order=${cssAttributeValue117(orderId)}]`];
+  if (paymentId) return [`${base}[data-review-payment=${cssAttributeValue117(paymentId)}]`];
+  return [];
+}
+
+const canFocus117 = (node: Element | null | undefined): node is HTMLElement => {
+  if (!node) return false;
+  const candidate = node as Partial<HTMLElement>;
+  return typeof candidate.focus === 'function' && candidate.isConnected !== false;
+};
+
+export function focusReviewRow117(orderId?: string, paymentId?: string): boolean {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+  for (const selector of reviewRowSelectors117(orderId, paymentId)) {
+    let node: Element | null = null;
+    try { node = document.querySelector(selector); } catch { node = null; }
+    if (canFocus117(node)) {
+      try { node.focus(); return true; } catch { return false; }
+    }
+  }
+  return false;
+}
+
+export function focusReviewHeading117(): boolean {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+  for (const selector of ['[data-testid="review-title"]', '[data-testid="review-page"] h1']) {
+    let node: Element | null = null;
+    try { node = document.querySelector(selector); } catch { node = null; }
+    if (canFocus117(node)) {
+      try { node.focus(); return true; } catch { return false; }
+    }
+  }
+  return false;
+}
+
+export function restoreReviewFocus117(orderId?: string, paymentId?: string): boolean {
+  return focusReviewRow117(orderId, paymentId) || focusReviewHeading117();
 }
 
 function WalletIcon() {
@@ -76,6 +134,32 @@ export function PaymentReview117(props: PaymentReview117Props) {
 
   const items = reviewList117(rawOrders, props.payments, props.workshop);
   const [selected, setSelected] = useState<PaymentReviewItem117 | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const lastFocusToken = useRef<number | null>(null);
+
+  useEffect(() => {
+    const target = props.focusReturn;
+    if (!target || lastFocusToken.current === target.token) return;
+    lastFocusToken.current = target.token;
+    const applyFocus = (): boolean => {
+      if (restoreReviewFocus117(target.orderId, target.paymentId)) return true;
+      const row = target.orderId && target.paymentId
+        ? rowRefs.current.get(`${target.orderId}\u0002${target.paymentId}`)
+        : null;
+      if (canFocus117(row)) {
+        try { row.focus(); return true; } catch { /* sigue el encabezado */ }
+      }
+      const heading = headingRef.current;
+      if (canFocus117(heading)) {
+        try { heading.focus(); return true; } catch { return false; }
+      }
+      return false;
+    };
+    if (applyFocus()) return;
+    const timer = setTimeout(() => { applyFocus(); }, 0);
+    return () => clearTimeout(timer);
+  }, [props.focusReturn]);
 
   const metaByOrder = new Map<string, ItemLike>();
   for (const raw of rawOrders) {
@@ -139,7 +223,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
         </button>
 
         <div className="reviewHead">
-          <h1>Pagos por revisar</h1>
+          <h1 ref={headingRef} tabIndex={-1} data-testid="review-title">Pagos por revisar</h1>
           <span className="tag gold reviewCount" data-testid="review-count">{countLabel}</span>
         </div>
 
@@ -165,6 +249,13 @@ export function PaymentReview117(props: PaymentReview117Props) {
                     type="button"
                     className="reviewRow"
                     data-testid="review-row"
+                    data-review-order={order.id}
+                    data-review-payment={payment.id}
+                    ref={(node) => {
+                      const key = `${order.id}\u0002${payment.id}`;
+                      if (node) rowRefs.current.set(key, node);
+                      else rowRefs.current.delete(key);
+                    }}
                     onClick={() => {
                       setSelected({ order, payment });
                       props.onOpen?.(order, payment);
@@ -197,7 +288,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
           now={now}
           close={() => setSelected(null)}
           lastError={props.lastError}
-          onOpenOrder={props.onOpenOrder}
+          onOpenOrder={props.onOpenOrder ? (id) => props.onOpenOrder?.(id, selected.payment.id) : undefined}
           onReview={props.onReview}
           onMark={props.onMark}
           onIssue={props.onIssue}

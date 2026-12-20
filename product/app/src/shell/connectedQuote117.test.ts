@@ -1,6 +1,6 @@
 import { DeliveryRefusedError } from '../../../shared/src/protocol/delivery-sync';
 import { act, createElement, type ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import type { Permission } from '../../../shared/src/domain/accounts';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -112,6 +112,21 @@ import { ConnectedQuote117 } from './ConnectedQuote117';
 
 const screen = fakeScreen(() => {});
 const redraw = () => screen.redraw();
+
+const MORE_REVIEW_SELECTOR = '[data-testid="more-host"] [data-testid="more-review"]';
+
+function fakeMoreFocusDocument() {
+  const target = { focus: vi.fn() };
+  const querySelector = vi.fn((selector: string) => selector === MORE_REVIEW_SELECTOR ? target : null);
+  vi.stubGlobal('document', {
+    activeElement: null,
+    querySelector,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    visibilityState: 'visible',
+  });
+  return { target, querySelector };
+}
 
 async function makeWorld(permissions: Permission[]) {
   const store = new MemoryRecordStore();
@@ -260,6 +275,10 @@ async function frameOpen(target: string) {
 
 beforeEach(() => {
   ui.reset();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
@@ -821,5 +840,106 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await world.setPermissions(['pedidos']);
     await expect(ui.clients!.people.club.redeem('cliente-ficticia-1', 1, pickup)).rejects.toThrow('Revisa el jardín. No hay ocho sellos disponibles.');
     expect(await world.store.getMeta('clubFloreceRedemptions')).toBeNull();
+  });
+
+  it('#605: sin permiso de pedidos, la agenda y el detalle regulares conservan la lectura', async () => {
+    await makeWorld([]);
+    const agenda = await openAgenda();
+    expect(agenda.reviewInbox).toBeUndefined();
+    expect(agenda.onReviewBack).toBeUndefined();
+    expect(agenda.canWrite!('pedidos')).toBe(false);
+    await expect(readAgenda117(agenda as unknown as OrdersProps117)).resolves.toEqual([]);
+    await expect(agenda.mutate(async () => 'no')).resolves.toBeNull();
+
+    await frameOpen('clients');
+    expect(ui.clients).not.toBeNull();
+    await act(async () => { ui.clients!.order('pedido-ficticio'); });
+    await redraw();
+    expect(ui.orders).not.toBeNull();
+    expect(ui.orders!.initialId).toBe('pedido-ficticio');
+    expect(ui.orders!.reviewInbox).toBeUndefined();
+    expect(ui.orders!.onReviewBack).toBeUndefined();
+    expect(ui.orders!.canWrite!('pedidos')).toBe(false);
+    await expect(readAgenda117(ui.orders as unknown as OrdersProps117)).resolves.toEqual([]);
+  });
+
+  it('#605: Más › Pagos por revisar abre la bandeja global y Volver regresa a Más', async () => {
+    await makeWorld(['pedidos']);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('review'); });
+    await redraw();
+
+    expect(ui.orders).not.toBeNull();
+    expect(ui.orders!.reviewInbox).toBe(true);
+    expect(ui.orders!.canWrite!('pedidos')).toBe(true);
+    expect(ui.frame!.current).toBe('more');
+    const reviewOrders = ui.orders!;
+    ui.orders = null;
+    ui.more = null;
+    const dom = fakeMoreFocusDocument();
+    await act(async () => { reviewOrders.onReviewBack(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+    expect(ui.orders).toBeNull();
+    expect(ui.frame!.current).toBe('more');
+    expect(dom.querySelector).toHaveBeenCalledWith(MORE_REVIEW_SELECTOR);
+    expect(dom.target.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('#605: sin permiso de pedidos la bandeja desde Más se rechaza, mantiene el regreso y niega mutar', async () => {
+    const world = await makeWorld([]);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('review'); });
+    await redraw();
+
+    expect(ui.orders).not.toBeNull();
+    expect(ui.orders!.reviewInbox).toBe(true);
+    expect(ui.orders!.onReviewBack).toBeTypeOf('function');
+    expect(ui.orders!.canWrite!('pedidos')).toBe(false);
+    const calls = world.changes();
+    const work = vi.fn(async () => 'no');
+    const result = await ui.orders!.mutate(work);
+    expect(result).toBeNull();
+    expect(work).not.toHaveBeenCalled();
+    expect(world.changes()).toBe(calls);
+
+    const reviewOrders = ui.orders!;
+    ui.orders = null;
+    ui.more = null;
+    const dom = fakeMoreFocusDocument();
+    await act(async () => { reviewOrders.onReviewBack(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+    expect(dom.querySelector).toHaveBeenCalledWith(MORE_REVIEW_SELECTOR);
+    expect(dom.target.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('#605: revocar pedidos oculta las acciones y cambiar de sesión cierra la bandeja global', async () => {
+    const world = await makeWorld(['pedidos']);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('review'); });
+    await redraw();
+    expect(ui.orders!.canWrite!('pedidos')).toBe(true);
+    await world.setPermissions([]);
+    expect(ui.orders!.canWrite!('pedidos')).toBe(false);
+
+    ui.orders = null;
+    ui.more = null;
+    const previousSession = world.api.session as unknown as Record<string, unknown>;
+    (world.api as unknown as { session: Record<string, unknown> }).session = {
+      ...previousSession,
+      dataScope: 'scope-2',
+    };
+    await redraw();
+    expect(ui.orders).toBeNull();
+    expect(ui.more).toBeNull();
+  });
+
+  it('#605: Pedidos › detalle conserva su propio regreso y no recibe el modo bandeja global', async () => {
+    await makeWorld(['pedidos']);
+    const orders = await openAgenda();
+    expect(orders.reviewInbox).toBeUndefined();
+    expect(orders.onReviewBack).toBeUndefined();
+    expect(orders.canWrite!('pedidos')).toBe(true);
   });
 });

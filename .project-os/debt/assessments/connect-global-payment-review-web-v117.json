@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-global-payment-review-web-v117",
+  "date": "2026-12-20",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "E-605 conserva la entrada del detalle y añade el acceso de Más. El destino Agenda queda como reversión sin cambios en los datos."
+}

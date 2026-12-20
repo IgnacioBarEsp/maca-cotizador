@@ -453,15 +453,16 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-23', name: 'Pagos por revisar', tab: 'pedidos',
-      trigger: 'Pedidos › detalle del pedido › «Revisar pago», y «Pagos por revisar»',
+      trigger: 'Pedidos › detalle del pedido › «Revisar pago»; Más › «Pagos por revisar» (#605); y «Pagos por revisar»',
       steps: [
         { screen: 'OrderDetail', action: '«Revisar pago», elegir el motivo y «Dejar por revisar»', result: 'El pago marcado con su motivo en el pedido', place: 'hoja' },
-        { screen: 'PaymentReview117', action: 'Abrir «Pagos por revisar» y elegir un pago marcado', result: 'El detalle del pago con su motivo y sus acciones', place: 'pantalla' },
-        { screen: 'PaymentReview117', action: '«El pago está bien», «Corregir fecha» o «Anular pago» con confirmación', result: 'El pago resuelto sale de la lista y el historial conserva el original', place: 'hoja' },
+        { screen: 'PaymentReview117', action: 'Más › «Pagos por revisar» (o «Pagos por revisar» desde el pedido): abrir la bandeja global P-115 y elegir un pago marcado', result: 'Los pagos marcados del taller o «Todos los pagos están revisados.» si no hay pendientes; «Volver» regresa a Más o al pedido según el origen', place: 'pantalla' },
+        { screen: 'PaymentReview117', action: '«El pago está bien», «Corregir fecha» o «Anular pago» con confirmación; desde una fila, «Ver pedido» abre el detalle correcto', result: 'El pago resuelto sale de la lista y el historial conserva el original; el detalle vuelve a la bandeja', place: 'hoja' },
+        { screen: 'PaymentReview117', action: 'Sin permiso de pedidos, abrir «Pagos por revisar»', result: 'Explica el permiso en v1.17 sin mostrar pagos ni acciones', place: 'pantalla' },
       ],
       taps: { usual: 3, long: 5, source: 'codigo' },
       remember: 'El pago marcado y su motivo; el pedido sigue disponible desde la agenda',
-      exit: '«Volver» regresa al pedido; «Anular pago» pide confirmación con «Volver» para cerrarla sin anular; corregir fecha pide una fecha pasada distinta',
+      exit: '«Volver» regresa a Más si la bandeja se abrió desde Más, o al pedido si se abrió desde el detalle; «Anular pago» pide confirmación con «Volver» para cerrarla sin anular; corregir fecha pide una fecha pasada distinta',
       endState: 'El pago confirmado, anulado o corregido, con el saldo y el historial actualizados',
     },
     {

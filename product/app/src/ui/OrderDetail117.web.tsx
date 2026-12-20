@@ -33,7 +33,7 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
-export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProps117; h: H117; item: AgendaItem117; onReview?: () => void }) {
+export function OrderDetail117({ props, h, item, onReview, backLabel }: { props: OrdersProps117; h: H117; item: AgendaItem117; onReview?: () => void; backLabel?: string }) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
   const [mode, setMode] = useState<Mode117 | null>(null);
   const [receipt, setReceipt] = useState(false);
@@ -47,13 +47,24 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const summaryRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const queried = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
+      : null;
+    const summary = queried ?? summaryRef.current;
+    if (summary && typeof summary.focus === 'function' && summary.isConnected !== false) {
+      try { summary.focus(); } catch { /* Sin DOM enfocable. */ }
+    }
+  }, [order.id]);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!confirmId || !dialog) return;
     dialog.showModal();
     return () => {
       if (dialog.open) dialog.close();
-      triggerRef.current?.focus();
+      const trigger = triggerRef.current;
+      if (trigger && typeof trigger.focus === 'function' && trigger.isConnected !== false) trigger.focus();
     };
   }, [confirmId]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -174,9 +185,9 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   }) : <p>Sin cambios recientes.</p>;
   return (
     <div className="stack" data-testid="order-detail">
-      <div className="spread" data-testid="order-summary" tabIndex={-1}>
+      <div className="spread" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
         <div className="row">
-          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label="Volver a la agenda">Agenda</button>
+          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label={backLabel ? `Volver a ${backLabel}` : 'Volver a la agenda'}>{backLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
         </div>
         <div className="row">
