@@ -2388,3 +2388,257 @@ La ficha SHALL permitir retirar una presentación de nuevas elecciones y recuper
 
 - **WHEN** se recupera con permisos y revisión vigentes
 - **THEN** vuelve a las elecciones activas con su compra anterior. No se altera un pedido ya acordado.
+
+### Requirement: Open my account on the web
+
+The workshop SHALL open Mi cuenta from its row in Más and from the account icon of the header for an authorized session. It SHALL show the portrait, name, role, e-mail, bio and account actions for that session. The workshop SHALL keep its v1.17 entrance for a visitor without an authorized account.
+
+#### Scenario: Open without an account
+
+- **WHEN** a person without an account opens the production workshop
+- **THEN** the entrance offers Iniciar sesión and Crear cuenta according to the current workshop policy and protects its account pages
+
+#### Scenario: Open with an account
+
+- **WHEN** a signed-in florist opens Mi cuenta from Más or from the header
+- **THEN** the screen shows her photo or initial, her name, Administradora or Colaboradora, her e-mail and bio, Editar perfil, Cambiar de cuenta and Cerrar sesión, and after them Cambiar contraseña and Borrar mi cuenta
+
+#### Scenario: A collaborator reads her permissions
+
+- **WHEN** a collaborator opens Mis permisos
+- **THEN** it says that she can quote, register clients and consult the workshop, and names what an administrator changes; an administrator does not see Mis permisos
+
+#### Scenario: A collaborator reaches Personas
+
+- **WHEN** a florist who is not an administrator opens the Personas destination
+- **THEN** the screen shows Mi cuenta and no account of another person
+
+### Requirement: Edit my profile
+
+Editar perfil SHALL let a signed-in florist change only her own photo, name and bio, with a name of at most 36 characters not used by another active account of the workshop, a bio of at most 140 characters, and a photo cropped to 240 × 240 JPEG of at most 30 KB.
+
+#### Scenario: Save the profile
+
+- **WHEN** the florist picks a photo, writes a valid name and bio and chooses Guardar perfil
+- **THEN** her own account stores them and the screen says Perfil guardado
+
+#### Scenario: Photo that cannot be read
+
+- **WHEN** the chosen file cannot be opened as an image or stays above 30 KB after cropping
+- **THEN** the sheet says No se pudo abrir esa foto. Prueba otra. and nothing is saved
+
+#### Scenario: Name already used
+
+- **WHEN** the name is empty or equals the name of another active account of the workshop
+- **THEN** the sheet says Escribe un nombre distinto. Puedes añadir un apellido. and nothing is saved
+
+#### Scenario: Another account tries to change the profile
+
+- **WHEN** a request tries to change the profile of a different account
+- **THEN** the server refuses it and no profile changes
+
+### Requirement: Erase profile data with the account or when access is removed
+
+Deleting an account or removing a person SHALL erase her bio and photo at once, and a removed person's account row SHALL stay without access for 90 days and then be forgotten, as in #557.
+
+#### Scenario: Delete the account erases profile data
+
+- **WHEN** a florist deletes her own account
+- **THEN** her account row, including her bio and photo, is erased
+
+#### Scenario: Remove a person erases profile data at once
+
+- **WHEN** an administrator removes a person who has a bio and photo
+- **THEN** her bio and photo are erased at once and her account row stays without access for 90 days, as in #557
+
+#### Scenario: Forget a removed account after 90 days
+
+- **WHEN** 90 days pass after a person was removed
+- **THEN** her account row is forgotten completely, as in #557
+
+### Requirement: Sign in or create an account without losing local work
+
+Signing in or creating an account from Mi cuenta SHALL follow the rules of the v1.17 entry and SHALL not erase work done without an account or work of another account unless the person chooses it.
+
+#### Scenario: Request an account
+
+- **WHEN** a person sends Crear cuenta with a valid new password
+- **THEN** the screen says that an administrator reviews the request and shows no workshop data until the account is approved
+
+#### Scenario: Sign in with local work
+
+- **WHEN** a person signs in on a browser with work done without an account
+- **THEN** the window offers Llevarlo a mi cuenta first, Seguir sin cuenta, and Borrar de este teléfono y entrar last, and nothing is erased before a choice
+
+#### Scenario: An account without access signs in
+
+- **WHEN** an account that is pending or without access signs in
+- **THEN** the screen says it has no access to this workshop yet or anymore and shows no workshop data; an account without access that was linked on this phone can delete itself with its password through the confirmation sheet, while one that never linked (no saved e-mail and uid) only sees Cerrar sesión
+
+### Requirement: Sign out and delete my account safely
+
+Cerrar sesión and Borrar mi cuenta SHALL say what happens to unsent work on this browser, SHALL ask before acting, and SHALL leave no data of the previous account on screen.
+
+#### Scenario: Sign out with unsent changes
+
+- **WHEN** a florist with two unsent changes chooses Cerrar sesión
+- **THEN** the confirmation says that 2 unsent changes stay set aside on this phone until she signs in again, and nothing is erased
+
+#### Scenario: Delete the account
+
+- **WHEN** a florist chooses Borrar mi cuenta, from Mi cuenta or from the without-access screen if she was linked on this phone
+- **THEN** a sheet asks for her password, says what is lost and that it cannot be undone, and Conservar mi cuenta closes it without changes
+
+#### Scenario: The last administrator tries to delete her account
+
+- **WHEN** the only administrator of the workshop confirms Borrar mi cuenta
+- **THEN** the server refuses before deleting anything and the screen says the workshop needs at least one administrator
+
+#### Scenario: Leave or switch the account
+
+- **WHEN** the session signs out, switches account, deletes the account or is revoked
+- **THEN** no data of the previous account, photo included, remains on screen
+
+### Requirement: Open help and the walkthrough
+
+Ayuda y recorrido SHALL offer the v1.17 replays, the help topics without the demo simulators, real workshop values in the operating assumptions, the storage check and the installed version taken from app.json.
+
+#### Scenario: Replay a walkthrough
+
+- **WHEN** the florist chooses Recorrer el taller, Bienvenida or Cómo sale el precio under Volver a ver
+- **THEN** that walkthrough opens with a way back and no workshop data changes
+
+#### Scenario: Read the operating assumptions
+
+- **WHEN** the florist opens Supuestos de operación
+- **THEN** the deposit, lead time, shifts and periods shown are the ones saved in the workshop rules
+
+#### Scenario: Keep the workshop sign-in boundary
+
+- **WHEN** the production workshop requires an account and the person has no authorized session
+- **THEN** the web stays at the v1.17 entrance and does not display guest tools for erasing local data or changing the workshop.
+
+#### Scenario: Read the version
+
+- **WHEN** the florist opens Ayuda y recorrido on the web
+- **THEN** the screen shows the version of app.json and the platform, and that version matches package.json
+
+### Requirement: Turn on order tracking from workshop settings
+
+Ajustes del taller SHALL show the section «Seguimiento de pedidos» of v1.17 with the switch «Activar en pedidos nuevos», its small text, the field «Folio de un pedido anterior» and the link «Abrir consulta de folio», and SHALL let an account with the right permission turn tracking on for new orders or for one earlier order.
+
+#### Scenario: Turn on for new orders
+
+- **WHEN** an account allowed to edit the catalog, prices and rules turns on «Activar en pedidos nuevos»
+- **THEN** the workshop setting is written on the read revision and every order created afterwards starts with tracking on
+
+#### Scenario: Turn on an earlier order by folio
+
+- **WHEN** an account allowed to manage orders types the folio of an order of the active workshop and turns on «Activar para <folio>»
+- **THEN** that order is written with tracking on and the section offers «Ver seguimiento de <folio>» and «Ver pedido y elegir foto»
+
+#### Scenario: Copy the link
+
+- **WHEN** a florist chooses «Copiar enlace» on an order with tracking on
+- **THEN** the link with its code is copied and the notice «Enlace copiado · Comparte también el folio» appears
+
+#### Scenario: Unknown folio
+
+- **WHEN** the typed folio matches no order of the active workshop
+- **THEN** the section says it found no order and writes nothing
+
+#### Scenario: Account without permission
+
+- **WHEN** an account without the required permission tries to change either switch
+- **THEN** the server rejects the write and nothing changes
+
+### Requirement: Generate the tracking code on the server
+
+The server SHALL generate an unguessable tracking code when an order's tracking is turned on, a new code each time it is turned on again, and SHALL refuse any device write that sets the code.
+
+#### Scenario: First activation
+
+- **WHEN** an order's tracking is turned on for the first time
+- **THEN** the server stores a random code of about 50 bits and the instant of activation in the same write
+
+#### Scenario: Turn off and on again
+
+- **WHEN** an order's tracking is turned off and later turned on again
+- **THEN** the server stores a new code and the earlier link no longer opens the order
+
+#### Scenario: A device sets the code
+
+- **WHEN** a device operation writes the tracking code or its instant
+- **THEN** the server rejects the operation
+
+### Requirement: Open public tracking only with folio and code
+
+The public tracking page SHALL open an order only with its folio and its current code, without a session, and SHALL answer every other case with the same not-found response under a request limit.
+
+#### Scenario: Open a shared link
+
+- **WHEN** someone opens a shared tracking link that carries the current code in the fragment and types the order's folio
+- **THEN** the page sends both in the request body, shows «Buscando tu pedido…» and then the order's tracking
+
+#### Scenario: Folio alone or wrong code
+
+- **WHEN** a request carries an unknown folio, a folio without code, a wrong code, an order with tracking off or an expired tracking
+- **THEN** the server answers the same not-found response without saying which case it was, and the page shows «No pudimos consultar este folio. Revisa el número o pide al taller que active este pedido.»
+
+#### Scenario: Network failure
+
+- **WHEN** the page cannot reach the server
+- **THEN** it shows «No pudimos conectar con el taller. Intenta de nuevo.»
+
+#### Scenario: Too many attempts
+
+- **WHEN** an address passes the per-minute limit or a folio passes the hourly limit of failed attempts
+- **THEN** the address limit stops the lookup. The folio limit rejects further wrong codes, and a matching current code still opens that order
+
+### Requirement: Show only minimal public data
+
+The public tracking response SHALL hold only the brand, folio, description, the v1.17 stage, modality, delivery date, shift and the chosen photo, and SHALL never hold the delivery time, money, personal fields, notes or reference photos.
+
+#### Scenario: Read the tracking
+
+- **WHEN** a valid request opens an order in preparation with a chosen photo
+- **THEN** the page shows «¿Cómo va tu ramo?», the folio, the description, the stage «En preparación», the modality, the date, the shift and the photo, without the delivery time
+
+#### Scenario: Stage by modality
+
+- **WHEN** an order is ready or delivered
+- **THEN** the stage reads «Listo» or «Entregado» for a home delivery and «Listo para recoger» or «Recogido» for a pickup
+
+#### Scenario: Order without deposit
+
+- **WHEN** the order still waits for its deposit
+- **THEN** the stage reads «Aceptada · Falta apartar», and no stage of a quote without an order is shown
+
+#### Scenario: Keep private data out
+
+- **WHEN** the order has a total, payments, a cancellation agreement, client or recipient names and phones, an address, a card message, notes or reference photos
+- **THEN** none of them appears in the response or the page
+
+#### Scenario: Choose a reference photo
+
+- **WHEN** a device sets as tracking photo a key held in the reference photos of the order or its quote
+- **THEN** the server rejects the write
+
+### Requirement: Expire public tracking
+
+Public tracking SHALL stop answering when the order's tracking is turned off, once its delivery or cancellation is older than the workshop's delivery-data retention days, or once the retention removes its delivery data.
+
+#### Scenario: After the retention period
+
+- **WHEN** the order's delivery or cancellation is older than the workshop's delivery-data retention days
+- **THEN** a request with the right folio and code gets the not-found response
+
+#### Scenario: Delivery data removed
+
+- **WHEN** the retention has removed the order's delivery data
+- **THEN** a request with the right folio and code gets the not-found response
+
+#### Scenario: Turned off
+
+- **WHEN** a florist turns off the order's tracking
+- **THEN** the next request with the earlier folio and code gets the not-found response

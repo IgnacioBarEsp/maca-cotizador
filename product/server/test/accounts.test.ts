@@ -68,7 +68,7 @@ describe('cuentas con roles (P-21)', () => {
       expect((await act(admin, uid, { action: 'aprobar', role: 'colaboradora', permissions: ['pedidos'] })).status).toBe(200);
       const member = await linkDevice(uid);
       const me = await (await get('/api/v1/account', member.credential)).json();
-      expect(me).toEqual({ uid, name: 'Ayudante ficticia', role: 'colaboradora', permissions: ['pedidos'] });
+      expect(me).toEqual({ uid, name: 'Ayudante ficticia', role: 'colaboradora', permissions: ['pedidos'], bio: null, photo: null });
     });
 
     it('sin nombre o sin token fresco no se crea solicitud', async () => {

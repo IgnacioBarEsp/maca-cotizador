@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
+import { ProfileSchemaUnavailableError, updateOwnProfile117 } from './account-profile117';
 import { changeAccount, deleteOwnAccount, listAccounts, myAccount, requestAccess } from './accounts';
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
@@ -8,6 +9,7 @@ import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from '.
 import { getImage, putImage } from './images';
 import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
+import { publicTrack } from './tracking';
 import {
   confirmMaterialMerge117,
   listMaterialMerges117,
@@ -90,6 +92,10 @@ export default {
       const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
       await guardIsolatedWorkshop(env);
 
+      // Seguimiento (#560): sin dispositivo, solo con folio y código; 404 salvo PUBLIC_TRACK=1.
+      const trackResponse = await publicTrack(request, env, url);
+      if (trackResponse) return trackResponse;
+
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
       }
@@ -131,7 +137,7 @@ export default {
         if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
           throw new HttpError('bad_request', { message: `Se esperan de 1 a ${PUSH_BATCH_LIMIT} operaciones con opId.` });
         }
-        const outcome = await push(env, device, body.ops, budget);
+        const outcome = await push(env, device, body.ops, budget, undefined, undefined, body.epoch);
         const response: PushResponse = { epoch, results: outcome.results };
         return json(response, 200, diagnostics(outcome.retries));
       }
@@ -154,6 +160,14 @@ export default {
       }
 
       if (request.method === 'GET' && url.pathname === '/api/v1/account') return json(await myAccount(env, device));
+      if (request.method === 'POST' && url.pathname === '/api/v1/account/profile') {
+        try {
+          return json(await updateOwnProfile117(env, device, await readJson<unknown>(request)));
+        } catch (error) {
+          if (error instanceof ProfileSchemaUnavailableError) return json({ error: error.code, ...error.extra }, error.status);
+          throw error;
+        }
+      }
       if (request.method === 'GET' && url.pathname === '/api/v1/accounts') return json(await listAccounts(env, device));
       const accountMatch = ACCOUNT_PATH.exec(url.pathname);
       if (request.method === 'POST' && accountMatch?.[1]) {

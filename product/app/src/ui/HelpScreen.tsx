@@ -2,6 +2,7 @@
 // detalle técnico solo sale si esa revisión falla, para mandárselo a quien la ayuda.
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import appConfig from '../../app.json';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import { openScratchStore, storageLine } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
@@ -47,7 +48,7 @@ export function HelpScreen({ api, backLabel, onBack }: { api: SessionApi; backLa
 
   return (
     <SettingsPage title="Ayuda" backLabel={backLabel} onBack={onBack}>
-      <ListRow title="Volver a ver la bienvenida" onPress={api.replayWelcome} />
+      <ListRow title="Volver a ver la bienvenida" onPress={() => api.replayWelcome()} />
       <SettingsGroup title="Lo que guardas">
         <Text style={[t.body, { color: c.ink }]}>{storageLine}</Text>
         {api.web && api.web.serviceWorker !== 'activo' ? <Text style={[t.body, { color: c.ink }]}>Este navegador todavía no abre MACA sin internet.</Text> : null}
@@ -61,7 +62,7 @@ export function HelpScreen({ api, backLabel, onBack }: { api: SessionApi; backLa
           </View>
         ) : null}
       </SettingsGroup>
-      <Text style={[t.meta, styles.version, { color: c.meta }]}>{linked && wrong.length > 0 ? `Teléfono ${linked} · ` : ''}Versión 0.6.3 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Text>
+      <Text style={[t.meta, styles.version, { color: c.meta }]}>{linked && wrong.length > 0 ? `Teléfono ${linked} · ` : ''}Versión {appConfig.expo.version} · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Text>
     </SettingsPage>
   );
 }

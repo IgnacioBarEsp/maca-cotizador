@@ -4,7 +4,8 @@ import migration0006 from '../migrations/0006_accounts_sin_acceso.sql?raw';
 
 describe('migración 0006 aditiva de cuentas (#557)', () => {
   beforeAll(async () => {
-    const before0006 = env.TEST_MIGRATIONS.filter((migration) => !migration.name.includes('0006'));
+    // Isolate 0006 from the later 0007 profile migration so its prior schema stays at the 10 original columns.
+    const before0006 = env.TEST_MIGRATIONS.filter((migration) => !migration.name.includes('0006') && !migration.name.includes('0007'));
     await applyD1Migrations(env.OTHER_DB, before0006);
   });
 

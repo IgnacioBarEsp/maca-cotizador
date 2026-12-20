@@ -24,7 +24,7 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
@@ -35,13 +35,16 @@ import { foldText555, isBinned555, reactivationState555, refundablePayments555, 
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
+import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../../shared/src/domain/tracking117';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
+import { currentEpoch } from './auth';
 import type { QueryBudget } from './db-budget';
-import { presentationWriterHeld, type DeviceContext, type Env } from './env';
+import { orderExtensions117Enabled, presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
+import { prepareTrackWrite } from './tracking';
 
 export { presentationWriterHeld };
 
@@ -95,6 +98,8 @@ interface Plan {
   returnedRecord?: number;
   /** #555: the batch rechecks current device/account permission; a guard abort answers forbidden if it no longer holds. */
   permissionGuard555?: PapeleraPermission555;
+  /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
+  epochGuarded117?: boolean;
 }
 
 interface PapeleraPermission555 {
@@ -102,6 +107,8 @@ interface PapeleraPermission555 {
   allowOwnUndo: boolean;
   /** null is the client contract: an active collaborator needs no module permission for it. */
   permission: string | null;
+  /** #560: ordinary permission writes (tracking) admit a collaborator with the permission, without own-undo semantics. */
+  allowCollaborator?: boolean;
 }
 
 const RETRY = Symbol('retry');
@@ -117,6 +124,23 @@ const activeSameValue555 = (field: 'phone' | 'name') => `EXISTS (SELECT 1 FROM r
 const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
+
+/**
+ * #560: reusable opt-in D1 guard for new tracking batches. It aborts the batch unless `meta.epoch` is still the exact
+ * epoch the request started on, in the same transaction as the tracking write.
+ */
+export function epochGuard117(env: Pick<Env, 'DB'>, epoch: string): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null)
+     SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM meta WHERE key = 'epoch' AND value = ?)`,
+  ).bind(epoch);
+}
+
+/** Fresh metadata for an epoch_changed answer; also serves as the preflight and post-abort check. */
+async function requireEpoch117(env: Env, expected: string): Promise<void> {
+  const { epoch, restoredAtSeq } = await currentEpoch(env);
+  if (epoch !== expected) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+}
 
 /** #615: the material presentation list is held; legacy material edits without it stay allowed. */
 export function writesPresentationList(fields: Fields, before?: Fields | null): boolean {
@@ -195,11 +219,35 @@ export function heldPapeleraWrite117(env: Env, op: Operation, before?: Fields | 
   return op.reactivateRefund117 !== undefined || (typeof op.fields.state === 'string' && op.fields.state !== 'cancelado');
 }
 
-export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
+/**
+ * #560/#628: while the explicit order-extensions flag is off (the default), refuse the new-order tracking
+ * switch and order tracking changes. Existing tracking, ordinary sales and its public read stay untouched;
+ * a new order with tracking metadata discards only it. HOLD_MATERIAL_PRESENTATIONS117 is not involved.
+ */
+export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | null): boolean {
+  if (orderExtensions117Enabled(env)) return false;
+  if (
+    op.entity === 'setting' && (op.kind === 'create' || op.kind === 'update')
+    && Object.hasOwn(op.fields, 'trackNew117')
+  ) return true;
+  if (op.entity !== 'order' || op.kind !== 'update') return false;
+  return (['track117', 'trackCode117', 'trackSince117'] as const).some((key) =>
+    Object.hasOwn(op.fields, key) && (op.fields[key] ?? null) !== (before?.[key] ?? null));
+}
+
+export async function push(
+  env: Env,
+  device: DeviceContext,
+  ops: Operation[],
+  budget: QueryBudget,
+  now = Date.now(),
+  seed?: SeedGuard,
+  epoch?: string,
+): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
   for (const op of ops) {
-    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed);
+    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, epoch);
     if (!result) break;
     outcome.results.push(result);
   }
@@ -263,7 +311,9 @@ async function applyOperation(
   op: Operation,
   nowIso: string,
   budget: QueryBudget,
-  outcome: PushOutcome, seed?: SeedGuard,
+  outcome: PushOutcome,
+  seed?: SeedGuard,
+  epoch?: string,
 ): Promise<OpResult | null> {
   if (!budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
   const problem = validate(op, device);
@@ -329,54 +379,60 @@ async function applyOperation(
     if (heldPresentationWrite(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     // #555: the deployment barrier reuses the same hold marker for the Papelera writers only.
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
+    // #560/#628: the explicit order-extensions flag freezes new tracking writes without touching existing reads.
+    if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     const plan = await planOperation(env, device, op, current, nowIso);
     if (!('statements' in plan)) return plan;
+    const guardedEpoch = plan.epochGuarded117 ? epoch : undefined;
+    if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
-      const guard = seed
-        ? [
-            env.DB.prepare(`
-              INSERT INTO abort_guard (must_not_be_null)
-              SELECT NULL
-              WHERE NOT EXISTS (
-                SELECT 1
-                FROM devices d
-                JOIN accounts a ON a.uid=d.uid
-                JOIN allowlist l ON l.uid=d.uid
-                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.removed_at IS NULL AND a.role='admin'
-              )
-              OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
-              OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
-              OR EXISTS (
-                SELECT 1
-                FROM json_each(?) dep
-                WHERE NOT EXISTS (
-                  SELECT 1
-                  FROM records r
-                  WHERE r.entity='material'
-                    AND r.id=json_extract(dep.value,'$.id')
-                    AND r.revision=json_extract(dep.value,'$.revision')
-                    AND r.deleted_at IS NULL
-                )
-              )
-            `).bind(
-              device.id,
-              device.uid,
-              seed.epoch,
-              seed.workshop,
-              JSON.stringify(seed.dependencies),
-            ),
-          ]
-        : [];
-      if (seed && plan.returnedRecord !== undefined) plan.returnedRecord += 1;
-      const results = await env.DB.batch<RecordRow>([...guard, ...plan.statements]);
-      if (plan.returnedRecord !== undefined) {
-        const rows = results[plan.returnedRecord]?.results ?? [];
+      const guards: D1PreparedStatement[] = [];
+      if (seed) guards.push(
+        env.DB.prepare(`
+          INSERT INTO abort_guard (must_not_be_null)
+          SELECT NULL
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM devices d
+            JOIN accounts a ON a.uid=d.uid
+            JOIN allowlist l ON l.uid=d.uid
+            WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.removed_at IS NULL AND a.role='admin'
+          )
+          OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
+          OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
+          OR EXISTS (
+            SELECT 1
+            FROM json_each(?) dep
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM records r
+              WHERE r.entity='material'
+                AND r.id=json_extract(dep.value,'$.id')
+                AND r.revision=json_extract(dep.value,'$.revision')
+                AND r.deleted_at IS NULL
+            )
+          )
+        `).bind(
+          device.id,
+          device.uid,
+          seed.epoch,
+          seed.workshop,
+          JSON.stringify(seed.dependencies),
+        ),
+      );
+      if (guardedEpoch !== undefined) guards.push(epochGuard117(env, guardedEpoch));
+      const returnedRecord = plan.returnedRecord === undefined ? undefined : plan.returnedRecord + guards.length;
+      const results = await env.DB.batch<RecordRow>([...guards, ...plan.statements]);
+      if (returnedRecord !== undefined) {
+        const rows = results[returnedRecord]?.results ?? [];
         const row = rows.find(({ entity }) => entity === op.entity);
         const related = rows.filter(({ entity }) => entity !== op.entity).map(toRemote);
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
+      // #560: the epoch guard aborted a stale tracking batch; answer with fresh epoch metadata instead of retrying.
+      if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
       // #555: if the batch's permission guard aborted because the account lost its right meanwhile, answer forbidden.
       if (plan.permissionGuard555 && !(await papeleraPermissionGranted555(env, device, plan.permissionGuard555))) {
         return invalid(op, 'forbidden', current);
@@ -451,7 +507,10 @@ async function planOperation(
           return invalid(op, 'forbidden', null);
         }
       }
-      const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
+      // #560: el alta de un pedido descarta la metadata implícita de seguimiento antes de validar; decide el Worker.
+      const recordFields = op.entity === 'order' ? { ...op.fields } : op.fields;
+      if (op.entity === 'order') delete recordFields.track117;
+      const createProblem = validateRecord(op.entity, recordFields) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
@@ -480,10 +539,50 @@ async function planOperation(
         if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
       }
       if (op.entity !== 'order') {
-        return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
+        return {
+          statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)],
+          ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
+        };
       }
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
+      // #560: en el alta no hay elección por pedido. Se descarta la metadata de seguimiento que envíe el
+      // teléfono (aunque venga de un ajuste local viejo) y solo decide el ajuste canónico de D1.
+      let trackingPermission555: PapeleraPermission555 | null = null;
+      let trackingSettingGuard: D1PreparedStatement | null = null;
+      let epochGuarded117 = false;
+      delete order.fields.track117;
+      delete order.fields.trackCode117;
+      delete order.fields.trackSince117;
+      if (orderExtensions117Enabled(env)) {
+        // #560/#628: con la bandera explícita, el alta toma el ajuste canónico de D1 y su guard de carrera.
+        const canonical = await canonicalTrackNew117(env);
+        trackingSettingGuard = canonical.guard;
+        if (canonical.track !== undefined) {
+          order.fields.track117 = canonical.track;
+          let track: TrackWrite117 | null = null;
+          try {
+            track = await prepareTrackWrite(env.DB, {
+              before: null,
+              patch: { ...order.fields, track117: canonical.track },
+              rights: device,
+              now: nowIso,
+            });
+          } catch {
+            track = null;
+          }
+          if (track?.ok) {
+            Object.assign(order.fields, track.extra);
+            trackingPermission555 = { allowOwnUndo: false, permission: TRACK_PERMISSION117.order, allowCollaborator: true };
+            epochGuarded117 = true;
+          } else {
+            // El seguimiento nunca tumba el alta normal del pedido.
+            delete order.fields.track117;
+            delete order.fields.trackCode117;
+            delete order.fields.trackSince117;
+          }
+        }
+      }
       if (op.initialPayment) {
         const payment = op.initialPayment;
         // One log statement and one record statement keep checkout within the same budget as conversion alone.
@@ -504,12 +603,29 @@ async function planOperation(
           receivedInstants('order', null, order.fields, null, nowIso),
         );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
-        return { statements: [...prefix, checkout, ...order.extra], returnedRecord: prefix.length };
+        const checkoutStatements = [...prefix, checkout, ...order.extra];
+        if (trackingSettingGuard) checkoutStatements.push(trackingSettingGuard);
+        if (trackingPermission555) checkoutStatements.push(papeleraPermissionGuard555(env, device, trackingPermission555));
+        return {
+          statements: checkoutStatements,
+          returnedRecord: prefix.length,
+          ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
+          ...(epochGuarded117 && { epochGuarded117: true }),
+        };
       }
       const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
+      const createStatements = [
+        ...prefix,
+        insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }),
+        ...order.extra,
+      ];
+      if (trackingSettingGuard) createStatements.push(trackingSettingGuard);
+      if (trackingPermission555) createStatements.push(papeleraPermissionGuard555(env, device, trackingPermission555));
       return {
-        statements: [...prefix, insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }), ...order.extra],
+        statements: createStatements,
         returnedRecord: prefix.length,
+        ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
+        ...(epochGuarded117 && { epochGuarded117: true }),
       };
     }
 
@@ -529,6 +645,8 @@ async function planOperation(
       const shelf = changesShelf541(op.entity, op.fields);
       const checks = changesPaymentChecks117(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
+      // #560: the new-order tracking switch lands only on the revision the phone read.
+      const trackNew = changesTrackNew117(op.entity, op.fields);
       // #555: moving to the bin and out of it lands only on the revision the phone read.
       const bin = changesBin555(op.entity, op.fields);
       const refundAtomic = op.entity === 'order' && op.reactivateRefund117 !== undefined;
@@ -548,8 +666,8 @@ async function planOperation(
       ) return invalid(op, 'forbidden', current);
       const binRevision = bin && (!binPair557 || op.baseRevision != null);
       const presentations = op.entity === 'material' && writesPresentationList(op.fields, before);
-      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || binRevision || presentations) {
-        if ((pricing || delivery || shelf || checks || dates || binRevision || refundAtomic || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || trackNew || binRevision || presentations) {
+        if ((pricing || delivery || shelf || checks || dates || trackNew || binRevision || refundAtomic || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op. An atomic
@@ -728,8 +846,15 @@ async function planOperation(
       if (op.entity === 'order') {
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, refundAtomic);
         if (problem) return invalid(op, problem, current);
+        // #560: encender genera el código en esta misma escritura; la foto no puede ser de referencia.
+        if (orderExtensions117Enabled(env)) {
+          const track = await prepareTrackWrite(env.DB, { before, patch: op.fields, rights: device, now: nowIso });
+          if (!track.ok) return invalid(op, track.refusal === 'sin_permiso' ? 'sin_permiso' : `bad_fields:track117:${track.refusal}`, current);
+          Object.assign(merged, track.extra);
+        }
       }
-      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged);
+      const trackPermission117 = trackingPermission117(op);
+      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged) ?? trackPermission117;
       const refundPermission555 = permission555 ?? { allowOwnUndo: false, permission: permissionFor(op.entity) };
       const refundPlan = op.entity === 'order' && op.reactivateRefund117
         ? await prepareRefundReactivation117(env, device, op, op.reactivateRefund117, current, nowIso, refundPermission555)
@@ -820,6 +945,7 @@ async function planOperation(
         statements,
         ...(permissionGuard555 && { permissionGuard555 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
+        ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
       };
     }
 
@@ -1521,6 +1647,60 @@ function papeleraPermission555(
   return { allowOwnUndo, permission };
 }
 
+/** #560: tracking switches and order tracking writes recheck device, account and their module permission inside D1. */
+function trackingPermission117(op: Operation): PapeleraPermission555 | null {
+  if (op.kind !== 'update') return null;
+  if (op.entity === 'order' && op.fields.track117 !== undefined) {
+    return { allowOwnUndo: false, permission: TRACK_PERMISSION117.order, allowCollaborator: true };
+  }
+  if (op.entity === 'setting' && changesTrackNew117(op.entity, op.fields)) {
+    return { allowOwnUndo: false, permission: TRACK_PERMISSION117.setting, allowCollaborator: true };
+  }
+  return null;
+}
+
+/**
+ * Canonical D1 setting for automatic tracking on new orders; any read or shape problem leaves the order untracked.
+ * The returned guard aborts the create batch if the setting changes meanwhile, so the retry decides from the new value
+ * instead of losing the order. A read failure leaves no guard, as the order still lands untracked.
+ */
+async function canonicalTrackNew117(
+  env: Env,
+): Promise<{ track: string | undefined; guard: D1PreparedStatement | null }> {
+  let row: { fields: string; revision: number } | null;
+  try {
+    row = await env.DB.prepare(
+      "SELECT fields, revision FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL",
+    ).bind(SETTING_ID).first<{ fields: string; revision: number }>();
+  } catch {
+    return { track: undefined, guard: null };
+  }
+  if (!row) {
+    const guard = env.DB.prepare(
+      `INSERT INTO abort_guard (must_not_be_null)
+       SELECT NULL WHERE EXISTS (
+         SELECT 1 FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL
+       )`,
+    ).bind(SETTING_ID);
+    return { track: undefined, guard };
+  }
+  const guard = env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null)
+     SELECT NULL WHERE NOT EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL AND revision = ? AND fields = ?
+     )`,
+  ).bind(SETTING_ID, row.revision, row.fields);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(row.fields);
+  } catch {
+    return { track: undefined, guard };
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { track: undefined, guard };
+  return { track: newOrderTrack117(parsed as Fields), guard };
+}
+
 /** SQL boolean that is true when the account no longer has the current right, in the style of the existing admin guard. */
 function papeleraPermissionInvalid555(
   env: Env,
@@ -1528,7 +1708,8 @@ function papeleraPermissionInvalid555(
   requirement: PapeleraPermission555,
   placeholder: (position: number) => string = () => '?',
 ): { sql: string; params: unknown[] } {
-  const params: unknown[] = [device.id, device.uid, requirement.allowOwnUndo ? 1 : 0];
+  const collaborator = requirement.allowOwnUndo || requirement.allowCollaborator === true;
+  const params: unknown[] = [device.id, device.uid, collaborator ? 1 : 0];
   let permissionClause = '';
   if (requirement.permission !== null) {
     permissionClause = `

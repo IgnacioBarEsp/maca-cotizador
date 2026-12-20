@@ -114,10 +114,13 @@ export const noticesStyle117 = `
 .notices117 .noticesOpen:focus-visible,
 .notices117 .noticesDismiss:focus-visible,
 .notices117 .noticesHead button:focus-visible,
-.notices117 .noticesUndo button:focus-visible,
 .notices117 .noticesEmpty button:focus-visible,
 .notices117 .noticesRecover button:focus-visible {
   outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.notices117 .noticesUndo button:focus-visible {
+  outline: 3px solid #fffcf6 !important;
   outline-offset: 2px;
 }
 .notices117 .noticesUndo {
@@ -146,7 +149,7 @@ export const noticesStyle117 = `
   border: 0;
   border-radius: 10px;
   background: #fffcf6;
-  color: #173653;
+  color: #173653 !important;
   font: inherit;
   font-weight: 600;
   cursor: pointer;

@@ -1,0 +1,11 @@
+{
+  "notes": "E-560 registra permisos, límite público, cola, revisión de D1 y corte separado en #628.",
+  "kind": "remediation",
+  "flow": "connect-workshop-order-tracking-web-v117",
+  "result": "clean",
+  "resolves": [],
+  "exceptions": [],
+  "candidates": [],
+  "date": "2026-12-20",
+  "schemaVersion": 1
+}

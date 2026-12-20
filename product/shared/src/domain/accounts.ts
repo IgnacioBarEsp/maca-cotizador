@@ -79,6 +79,38 @@ export function cleanName(value: unknown): string | null {
   return name;
 }
 
+/** Own profile limits (#562): name on the profile screen, bio, and JPEG photo. */
+export const PROFILE_NAME_MAX = 36;
+export const PROFILE_BIO_MAX = 140;
+export const PROFILE_PHOTO_SIZE = 240;
+export const PROFILE_PHOTO_MAX_BYTES = 30 * 1024;
+/** Canonical stored/returned photo: a JPEG data URL with this exact prefix (never raw base64 or another MIME). */
+export const PROFILE_PHOTO_PREFIX = 'data:image/jpeg;base64,';
+
+/** Normalized display name for the profile: 1 to 36 characters after collapsing spaces and trimming. */
+export function cleanProfileName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.replace(/\s+/g, ' ').trim();
+  // eslint-disable-next-line no-control-regex
+  if (name.length === 0 || name.length > PROFILE_NAME_MAX || /[\u0000-\u001f\u007f]/.test(name)) return null;
+  return name;
+}
+
+/** Canonical key for profile-name uniqueness: spaces collapsed, Unicode composed and case-folded. */
+export function profileNameKey(name: string): string {
+  return name.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('es');
+}
+
+/** Optional bio: trimmed, empty becomes null; over 140 characters or control characters are rejected. */
+export function cleanBio(value: unknown): { ok: true; value: string | null } | { ok: false } {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value !== 'string') return { ok: false };
+  const bio = value.replace(/\r\n?/g, '\n').trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(bio) || bio.length > PROFILE_BIO_MAX) return { ok: false };
+  return { ok: true, value: bio.length === 0 ? null : bio };
+}
+
 /** Pending requests older than this are forgotten: name and e-mail are personal data (privacy review). */
 export const PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Most pending requests at once, so a public link cannot fill the list. */
@@ -98,6 +130,16 @@ export interface AccountEntry {
   requestedAt: string | null;
   /** Instant the account was removed, only for `sin_acceso`; kept until it is given back or forgotten. */
   removedAt?: string | null;
+  /** Own profile (#562): visible to its owner and to administrators of the shop. */
+  bio?: string | null;
+  photo?: string | null;
+}
+
+/** DTO strict of POST /api/v1/account/profile: only name, bio and photo. */
+export interface AccountProfileInput {
+  name: string;
+  bio: string;
+  photo: string | null;
 }
 
 /** GET /api/v1/account: the account of this device. `pending` only for administrators. */
@@ -106,6 +148,8 @@ export interface MyAccount extends AccountRights {
   name: string | null;
   permissions: Permission[];
   pending?: number;
+  bio?: string | null;
+  photo?: string | null;
 }
 
 export type AccountAction =

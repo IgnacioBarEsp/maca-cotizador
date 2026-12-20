@@ -1,0 +1,11 @@
+{
+  "exceptions": [],
+  "resolves": [],
+  "notes": "E-562 registra perfil, permisos, privacidad, reversión y el Minor visual de la hoja.",
+  "schemaVersion": 1,
+  "flow": "connect-workshop-account-help-web-v117",
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "candidates": []
+}
