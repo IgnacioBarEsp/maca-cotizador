@@ -1,4 +1,5 @@
 import type { Permission, Role } from '../../shared/src/domain/accounts';
+import { canonicalInstant117 } from '../../shared/src/domain/club-redemption117';
 import type { BackupParams } from './backup';
 
 export interface Env {
@@ -27,6 +28,18 @@ export interface Env {
    * enables them; absent or any other value keeps them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /**
+   * #566 (D-063 p7): only the exact literal "true" enables Club redemption/gift writes in the Worker. Absent or any
+   * other value holds new Club writes; reads, existing data and prior valid replays stay working. The DIAGNOSTICS
+   * fixture keeps the old tests writing by default; production never sets DIAGNOSTICS=1.
+   */
+  CLUB_REDEMPTION117_ENABLED?: string;
+  /**
+   * #566: canonical ISO instant (`toISOString()` form) of the first paused reader publication. Only legacy historical
+   * uploads before this instant are accepted. Missing or malformed values reject historical uploads and never
+   * disable a valid current redemption.
+   */
+  CLUB_HISTORICAL_CUTOFF117?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
@@ -54,4 +67,19 @@ export function presentationWriterHeld(env: Env): boolean {
 /** #560/#622/#628: only the exact literal "true" enables order-extension writes (tracking and «Editar entrega»); absent, false or aliases keep them blocked. */
 export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_ENABLED'>): boolean {
   return env.ORDER_EXTENSIONS117_ENABLED === 'true';
+}
+
+/**
+ * #566 (D-063 p7): only the exact literal "true" enables Club writes. When the flag is absent, DIAGNOSTICS=1 fixtures
+ * keep their previous behavior; outside those fixtures (production) the default is false. Any explicit value other
+ * than "true" disables the writes, including inside fixtures.
+ */
+export function clubRedemption117Enabled(env: Pick<Env, 'CLUB_REDEMPTION117_ENABLED' | 'DIAGNOSTICS'>): boolean {
+  if (env.CLUB_REDEMPTION117_ENABLED !== undefined) return env.CLUB_REDEMPTION117_ENABLED === 'true';
+  return env.DIAGNOSTICS === '1';
+}
+
+/** #566: canonical historical cutoff from the environment, or null when absent or not a canonical ISO instant. */
+export function clubHistoricalCutoff117(env: Pick<Env, 'CLUB_HISTORICAL_CUTOFF117'>): string | null {
+  return canonicalInstant117(env.CLUB_HISTORICAL_CUTOFF117);
 }

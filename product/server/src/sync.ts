@@ -3,6 +3,7 @@ import { validExtrasCatalog545 } from '../../shared/src/domain/addition-catalog1
 import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/booking117';
 import { extrasCents545 } from '../../shared/src/domain/additions117';
 import {
+  CLUB_REDEMPTION_HOLD_REASON,
   ORDERS_CAPABILITY,
   PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
@@ -43,16 +44,23 @@ import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import { currentEpoch } from './auth';
 import type { QueryBudget } from './db-budget';
-import { orderExtensions117Enabled, presentationWriterHeld, type DeviceContext, type Env } from './env';
+import {
+  clubHistoricalCutoff117,
+  clubRedemption117Enabled,
+  orderExtensions117Enabled,
+  presentationWriterHeld,
+  type DeviceContext,
+  type Env,
+} from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
 import { readClubGroup, readGiftCalendar } from './club';
-import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
+import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, clubGiftStateProblem117, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
 import { giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
 import type { ClubRedemption } from '../../shared/src/domain/club-florece';
 import { prepareTrackWrite } from './tracking';
 
-export { presentationWriterHeld };
+export { CLUB_REDEMPTION_HOLD_REASON, presentationWriterHeld };
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -113,6 +121,33 @@ interface DeliveryEditGuard622 {
   permission: string | null;
 }
 
+/** #566: one scalar SQL check captured while planning and compared again inside the D1 batch. */
+interface ClubDependencyCheck117 {
+  sql: string;
+  params: unknown[];
+  expected: string;
+}
+
+/**
+ * #566 (revisión Worker): the Club rewrite counts stamps/calendar/group state read before the batch. The snapshot
+ * stores the exact scalar checks re-evaluated in the same transaction as the write, plus the live auth permission.
+ */
+interface ClubGuard117 {
+  permission: string | null;
+  checks: ClubDependencyCheck117[];
+}
+
+interface ClubGuardDraft117 {
+  /** Client id used to resolve the group through `client_alias` both ways. */
+  seedClientId?: string;
+  /** Group decision dependencies; absent for a gift order cancelled/deleted without an active redemption decision. */
+  group?: ClubGroup117;
+  /** #566: the gift calendar depends on the canonical `setting/global` row. */
+  setting?: boolean;
+  /** Exact rows the decision read, including the current/gift row and the stored redemption. */
+  rows?: readonly { entity: EntityName; id: string }[];
+}
+
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
@@ -126,6 +161,8 @@ interface Plan {
   deliveryEditGuard622?: DeliveryEditGuard622;
   /** #555: the batch rechecks current device/account permission; a guard abort answers forbidden if it no longer holds. */
   permissionGuard555?: PapeleraPermission555;
+  /** #566: every Club redemption write rechecks its dependency snapshot and live permission in D1. */
+  clubGuard117?: ClubGuard117;
   /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
   epochGuarded117?: boolean;
 }
@@ -140,6 +177,11 @@ interface PapeleraPermission555 {
 }
 
 const RETRY = Symbol('retry');
+/** #566: a minimal rejection that also cuts the rest of the push suffix (revoked Club session). */
+interface StopAfterResult {
+  result: OpResult;
+  stop: true;
+}
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
@@ -168,6 +210,266 @@ export function epochGuard117(env: Pick<Env, 'DB'>, epoch: string): D1PreparedSt
 async function requireEpoch117(env: Env, expected: string): Promise<void> {
   const { epoch, restoredAtSeq } = await currentEpoch(env);
   if (epoch !== expected) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+}
+
+/**
+ * #566: real worst-case D1 statements prepared by one attempt of each Club lane, measured with `countingDb`
+ * (create 20, redo 21, undo 19, gift cancel 20, gift delete 19). An armed HTTP epoch guard adds the preflight
+ * `requireEpoch` and the batch epoch guard, and a failed batch also asks `requireEpoch` again in the catch:
+ * +3 so a just budget never crosses the 50-statement limit. The budget is checked before planning, so an
+ * insufficient request answers a prefix and executes no half write.
+ */
+const CLUB_ATTEMPT_STATEMENTS117 = { redeemCreate: 20, redeemRedo: 21, undo: 19, giftUpdate: 20, giftDelete: 19 } as const;
+
+function attemptReservation117(op: Operation, hasEpoch: boolean): number {
+  let club: number | null = null;
+  if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
+    club = op.redemption.kind === 'update' ? CLUB_ATTEMPT_STATEMENTS117.redeemRedo : CLUB_ATTEMPT_STATEMENTS117.redeemCreate;
+  } else if (op.entity === 'redemption' && op.kind === 'update') {
+    club = CLUB_ATTEMPT_STATEMENTS117.undo;
+  } else if (
+    op.entity === 'order' && op.kind === 'update' && redemptionOfGift(op.entityId) !== null
+    && (op.fields as Fields | null | undefined)?.state === 'cancelado'
+  ) {
+    club = CLUB_ATTEMPT_STATEMENTS117.giftUpdate;
+  } else if (op.entity === 'order' && op.kind === 'delete' && redemptionOfGift(op.entityId) !== null) {
+    club = CLUB_ATTEMPT_STATEMENTS117.giftDelete;
+  }
+  if (club === null) return RESERVED_PER_ATTEMPT;
+  return club + (hasEpoch ? 3 : 0);
+}
+
+/** #566: only the Club redemption/gift lanes carry the dependency snapshot and live permission guard. */
+function isClubGuardedOp117(op: Operation): boolean {
+  return attemptReservation117(op, false) > RESERVED_PER_ATTEMPT;
+}
+
+/** #566: global change sequence used as the stable-read frame around dependency reads. */
+async function readChangeSeq117(env: Env): Promise<number> {
+  const row = await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM change_log').first<{ seq: number }>();
+  return Number(row?.seq ?? 0);
+}
+
+interface AppliedOpReceipt117 {
+  op_id: string;
+  device_id: string;
+  entity: string;
+  entity_id: string;
+  applied_at: string;
+}
+
+async function readAppliedOp117(env: Env, opId: string): Promise<AppliedOpReceipt117 | null> {
+  return env.DB.prepare('SELECT op_id, device_id, entity, entity_id, applied_at FROM applied_ops WHERE op_id = ?')
+    .bind(opId)
+    .first<AppliedOpReceipt117>();
+}
+
+function recordSnapshotCheck117(entity: EntityName, id: string): { sql: string; params: unknown[] } {
+  return {
+    sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+      SELECT json_array(id, revision, deleted_at, fields) AS snap
+      FROM records WHERE entity = ? AND id = ? ORDER BY id
+    ) AS s`,
+    params: [entity, id],
+  };
+}
+
+/**
+ * #566: capture the exact dependency snapshot the Club decision used. The batch re-evaluates every expression in
+ * the same D1 transaction: alias group (both directions), group orders, live payments, live redemptions (later
+ * card), gift calendar setting row, and the exact current/gift/redemption rows. A changed snapshot aborts and the
+ * operation is replanned from fresh data, never recounted from stale rows.
+ */
+async function captureClubGuard117(env: Env, draft: ClubGuardDraft117): Promise<ClubGuard117 | typeof RETRY> {
+  const checks: { sql: string; params: unknown[] }[] = [];
+  if (draft.group) {
+    const clients = JSON.stringify([...new Set(draft.group.clientIds)].sort());
+    const orderIds = JSON.stringify(draft.group.orders.map((order) => order.id));
+    checks.push(
+      {
+        sql: `WITH RECURSIVE grp(id) AS (
+            SELECT ?
+            UNION
+            SELECT CASE WHEN link.alias_id = grp.id THEN link.target_id ELSE link.alias_id END
+            FROM client_alias AS link JOIN grp ON link.alias_id = grp.id OR link.target_id = grp.id
+          ),
+          current_group(id) AS (SELECT DISTINCT id FROM grp)
+          SELECT CASE WHEN
+            NOT EXISTS (
+              SELECT 1 FROM current_group g
+              WHERE g.id NOT IN (SELECT value FROM json_each(?))
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(?) e
+              WHERE NOT EXISTS (SELECT 1 FROM current_group g WHERE g.id = e.value)
+            )
+          THEN 'ok' ELSE 'changed' END`,
+        params: [draft.seedClientId ?? '', clients, clients],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(id, revision, deleted_at, fields) AS snap
+          FROM records
+          WHERE entity = 'order' AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))
+          ORDER BY id
+        ) AS s`,
+        params: [clients],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(id, revision, deleted_at, fields) AS snap
+          FROM records
+          WHERE entity = 'payment' AND deleted_at IS NULL
+            AND json_extract(fields, '$.orderId') IN (SELECT value FROM json_each(?))
+          ORDER BY id
+        ) AS s`,
+        params: [orderIds],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(id, revision, deleted_at, fields) AS snap
+          FROM records
+          WHERE entity = 'redemption' AND deleted_at IS NULL
+            AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))
+          ORDER BY id
+        ) AS s`,
+        params: [clients],
+      },
+    );
+  }
+  if (draft.setting) checks.push(recordSnapshotCheck117('setting', SETTING_ID));
+  for (const row of draft.rows ?? []) checks.push(recordSnapshotCheck117(row.entity, row.id));
+  const select = checks.map((_, index) => `(${checks[index]!.sql}) AS c${index}`).join(', ');
+  const row = await env.DB.prepare(`SELECT ${select}`)
+    .bind(...checks.flatMap((check) => check.params))
+    .first<Record<string, unknown>>();
+  if (!row) return RETRY;
+  const expected = checks.map((_, index) => String(row[`c${index}`] ?? ''));
+  // The alias graph must still resolve to exactly the group the plan used; otherwise replan from fresh aliases.
+  if (draft.group && expected[0] !== 'ok') return RETRY;
+  return {
+    permission: permissionFor('redemption'),
+    checks: checks.map((check, index) => ({ ...check, expected: expected[index]! })),
+  };
+}
+
+/** #566: one D1 abort guard for the snapshot, the global sequence frame and the live session/permission check. */
+function clubGuardStatement117(env: Env, device: DeviceContext, guard: ClubGuard117, sequence: number): D1PreparedStatement {
+  const session = sessionInvalid622(env, device, guard.permission);
+  const conditions: string[] = ['(SELECT COALESCE(MAX(seq), 0) FROM change_log) <> ?'];
+  const params: unknown[] = [sequence];
+  conditions.push(`(${session.sql})`);
+  params.push(...session.params);
+  for (const check of guard.checks) {
+    conditions.push(`(${check.sql}) <> ?`);
+    params.push(...check.params, check.expected);
+  }
+  return env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${conditions.join(' OR ')}`).bind(...params);
+}
+
+/**
+ * #566: canonical ids stored in the durable receipt, limited to the temporary keys this operation used. The ids are
+ * derived from the same-device receipt (and its deterministic gift/redemption relation), so replay still reconciles
+ * the phone's temporary key after the record changed or lost the original `lastOpId`.
+ */
+function canonicalIdentity117(op: Operation, receipt: AppliedOpReceipt117): { entity: EntityName; id: string }[] | undefined {
+  if (receipt.entity !== op.entity || !ID_PATTERN.test(receipt.entity_id)) return undefined;
+  const identities: { entity: EntityName; id: string }[] = [];
+  const addWhenDifferent = (entity: EntityName, id: string, temporaryId: string | undefined) => {
+    if (temporaryId !== undefined && temporaryId !== id && ID_PATTERN.test(id)) identities.push({ entity, id });
+  };
+  const temporaryRedemption = op.redemption?.id ?? (op.entity === 'redemption' ? op.entityId : undefined);
+  if (receipt.entity === 'order') {
+    const temporaryOrder = op.entity === 'order' ? op.entityId : op.giftCancel?.orderId;
+    addWhenDifferent('order', receipt.entity_id, temporaryOrder);
+    const canonicalRedemption = redemptionOfGift(receipt.entity_id);
+    if (canonicalRedemption !== null) addWhenDifferent('redemption', canonicalRedemption, temporaryRedemption);
+  } else if (receipt.entity === 'redemption') {
+    addWhenDifferent('redemption', receipt.entity_id, temporaryRedemption);
+  }
+  return identities.length ? identities : undefined;
+}
+
+/**
+ * #566: replay of a Club write uses the durable `applied_ops` receipt (canonical gift/redemption of the first ACK),
+ * never a fresh alias normalization. Other entity replays keep their previous answer untouched. A canonical identity
+ * only reconciles temporary keys; current record state still travels only when the first operation is still the
+ * record's `lastOpId`, so replay never re-injects stale `related` data.
+ */
+async function duplicateResult117(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  receipt: AppliedOpReceipt117,
+): Promise<OpResult | StopAfterResult> {
+  const clubReplay = op.redemption !== undefined || op.entity === 'redemption' || op.giftCancel !== undefined
+    || redemptionOfGift(receipt.entity_id) !== null;
+  if (!clubReplay) {
+    const row = await readRow(env, op.entity, op.entityId);
+    if (op.entity === 'client' && op.kind === 'delete' && row?.deleted_at && row.last_op_id === op.opId) {
+      await recordClientErasure(env, op, row.deleted_at, true);
+    }
+    const record = row ? toRemote(row) : null;
+    let related: RemoteRecord[] | undefined;
+    if (op.reactivateRefund117) {
+      const { results } = await env.DB.prepare(
+        `SELECT * FROM records
+         WHERE entity = 'payment' AND last_op_id = ? AND deleted_at IS NULL
+           AND json_extract(fields, '$.orderId') = ?
+         ORDER BY seq`,
+      ).bind(op.opId, op.entityId).all<RecordRow>();
+      related = results.map(toRemote);
+    } else {
+      const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
+      const redemption = op.redemption ? await readRecord(env, 'redemption', op.redemption.id) : null;
+      const found = [payment?.lastOpId === op.opId ? payment : null, redemption?.lastOpId === op.opId ? redemption : null]
+        .filter((item): item is RemoteRecord => item !== null);
+      related = found.length ? found : undefined;
+    }
+    return { opId: op.opId, status: 'duplicate', record, ...(related?.length && { related }) };
+  }
+  // #566: recheck the live session/permission before replaying any stored Club data. A revoked session gets the
+  // minimal forbidden rejection (no record, related or canonical identity) and cuts the push suffix; a still-active
+  // collaborator without the right gets sin_permiso.
+  const session = await currentClubSessionState117(env, device, permissionFor(op.entity));
+  if (session === 'forbidden') return { result: invalid(op, 'forbidden', null), stop: true };
+  if (session === 'sin_permiso') return invalid(op, 'sin_permiso', null);
+  // Club replay: the stored receipt names the canonical gift order (or redemption for an undo). Never resolve the
+  // current alias graph here: when an alias changes later, the first ACK ids and rows still answer the replay.
+  const canonical = canonicalIdentity117(op, receipt);
+  const row = await readRow(env, receipt.entity as EntityName, receipt.entity_id);
+  const record = row ? toRemote(row) : null;
+  const related: RemoteRecord[] = [];
+  if (op.initialPayment) {
+    const payment = await readRecord(env, 'payment', op.initialPayment.id);
+    if (payment?.lastOpId === op.opId) related.push(payment);
+  }
+  if (op.redemption !== undefined) {
+    const canonicalRedemptionId = redemptionOfGift(receipt.entity_id) ?? op.redemption.id;
+    const redemption = await readRecord(env, 'redemption', canonicalRedemptionId);
+    if (redemption?.lastOpId === op.opId) related.push(redemption);
+  } else if (op.entity === 'redemption') {
+    if (row && !row.deleted_at) {
+      const fields = parseFields(row);
+      if (typeof fields.giftOrderId === 'string') {
+        const gift = await readRecord(env, 'order', fields.giftOrderId);
+        if (gift?.lastOpId === op.opId) related.push(gift);
+      }
+    }
+  } else {
+    const canonicalRedemptionId = redemptionOfGift(receipt.entity_id);
+    if (canonicalRedemptionId !== null) {
+      const redemption = await readRecord(env, 'redemption', canonicalRedemptionId);
+      if (redemption?.lastOpId === op.opId) related.push(redemption);
+    }
+  }
+  return {
+    opId: op.opId,
+    status: 'duplicate',
+    record,
+    ...(related.length && { related }),
+    ...(canonical?.length && { canonical }),
+  };
 }
 
 /** #615: the material presentation list is held; legacy material edits without it stay allowed. */
@@ -263,6 +565,22 @@ export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | nul
     Object.hasOwn(op.fields, key) && (op.fields[key] ?? null) !== (before?.[key] ?? null));
 }
 
+/** #566 (D-063 p7): identifiers of a Club write: redemption create/update, its gift create/cancel/delete/edit. */
+export function isClubWrite117(op: Operation): boolean {
+  return op.entity === 'redemption'
+    || op.redemption !== undefined
+    || op.giftCancel !== undefined
+    || (op.entity === 'order' && redemptionOfGift(op.entityId) !== null);
+}
+
+/**
+ * #566 (D-063 p7): while CLUB_REDEMPTION117_ENABLED is not the literal "true" (and outside DIAGNOSTICS fixtures),
+ * hold new Club writes before planning. Reads, existing rows and already-applied receipt replays stay untouched.
+ */
+export function heldClubWrite117(env: Env, op: Operation): boolean {
+  return !clubRedemption117Enabled(env) && isClubWrite117(op);
+}
+
 export async function push(
   env: Env,
   device: DeviceContext,
@@ -275,9 +593,14 @@ export async function push(
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
   for (const op of ops) {
-    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, epoch);
-    if (!result) break;
-    outcome.results.push(result);
+    const applied = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, epoch);
+    if (!applied) break;
+    if ('result' in applied) {
+      outcome.results.push(applied.result);
+      if (applied.stop) break;
+      continue;
+    }
+    outcome.results.push(applied);
   }
   return outcome;
 }
@@ -342,65 +665,61 @@ async function applyOperation(
   outcome: PushOutcome,
   seed?: SeedGuard,
   epoch?: string,
-): Promise<OpResult | null> {
-  if (!budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
-  const problem = validate(op, device);
+): Promise<OpResult | StopAfterResult | null> {
+  const rawOp = op;
+  const clubOp = isClubGuardedOp117(rawOp);
+  const reservation = attemptReservation117(rawOp, epoch !== undefined);
+  if (!budget.canSpend(reservation)) return null;
+  const problem = validate(rawOp, device);
   if (!problem) {
-    const digest = op.fields.seedDigest;
-    const hasSeedDigest = Object.prototype.hasOwnProperty.call(op.fields, 'seedDigest');
-    if (!seed && hasSeedDigest) return { opId: op.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
+    const digest = rawOp.fields.seedDigest;
+    const hasSeedDigest = Object.prototype.hasOwnProperty.call(rawOp.fields, 'seedDigest');
+    if (!seed && hasSeedDigest) return { opId: rawOp.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
     if (
       seed &&
       (device.role !== 'admin' ||
-        op.deviceId !== device.id ||
-        op.kind !== 'create' ||
-        (op.entity !== 'material' && op.entity !== 'model') ||
+        rawOp.deviceId !== device.id ||
+        rawOp.kind !== 'create' ||
+        (rawOp.entity !== 'material' && rawOp.entity !== 'model') ||
         seed.epoch.length === 0 ||
         typeof digest !== 'string' ||
         digest.length === 0 ||
         env.isolatedWorkshop?.id !== seed.workshop)
-    ) return { opId: op.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
+    ) return { opId: rawOp.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
   }
   if (problem) {
     // The rejection carries the current server state, so the device can restore its view (review A11).
-    const readable = ENTITIES.includes(op.entity) && typeof op.entityId === 'string' && ID_PATTERN.test(op.entityId);
-    return { opId: op.opId, status: 'invalid', record: readable ? await readRecord(env, op.entity, op.entityId) : null, reason: problem };
-  }
-  // #566 M1(a): a gift with its redemption may arrive from a merged-away card. Normalize the titular and both ids to
-  // the group's canonical holder before reading or validating, so the stored records always use the canonical ids.
-  let preloadedGroup: ClubGroup117 | undefined;
-  if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
-    const normalized = await normalizeOrderRedemptionOp(env, op);
-    op = normalized.op;
-    preloadedGroup = normalized.group;
+    const readable = ENTITIES.includes(rawOp.entity) && typeof rawOp.entityId === 'string' && ID_PATTERN.test(rawOp.entityId);
+    return { opId: rawOp.opId, status: 'invalid', record: readable ? await readRecord(env, rawOp.entity, rawOp.entityId) : null, reason: problem };
   }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
-    if (await isApplied(env, op.opId)) {
-      const row = await readRow(env, op.entity, op.entityId);
-      if (op.entity === 'client' && op.kind === 'delete' && row?.deleted_at && row.last_op_id === op.opId) {
-        await recordClientErasure(env, op, row.deleted_at, true);
-      }
-      const record = row ? toRemote(row) : null;
-      let related: RemoteRecord[] | undefined;
-      if (op.reactivateRefund117) {
-        // #555: the generated reversals belong to the order operation; replay returns them without writing again.
-        const { results } = await env.DB.prepare(
-          `SELECT * FROM records
-           WHERE entity = 'payment' AND last_op_id = ? AND deleted_at IS NULL
-             AND json_extract(fields, '$.orderId') = ?
-           ORDER BY seq`,
-        ).bind(op.opId, op.entityId).all<RecordRow>();
-        related = results.map(toRemote);
-      } else {
-        const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
-        // #566: a repeated redeem gets its redemption back too, as the first answer did.
-        const redemption = op.redemption ? await readRecord(env, 'redemption', op.redemption.id) : null;
-        const found = [payment?.lastOpId === op.opId ? payment : null, redemption?.lastOpId === op.opId ? redemption : null]
-          .filter((item): item is RemoteRecord => item !== null);
-        related = found.length ? found : undefined;
-      }
-      return { opId: op.opId, status: 'duplicate', record, ...(related?.length && { related }) };
+    if (attempt > 0 && !budget.canSpend(reservation)) return null;
+    // #566: the idempotency receipt is answered before any group normalization, so a later alias change never
+    // rewrites the canonical ids of the first ACK. Other replays keep their previous path in `duplicateResult117`.
+    const receipt = await readAppliedOp117(env, rawOp.opId);
+    if (receipt) {
+      // The receipt belongs to one device scope. Never answer another device's opId with its records or identity.
+      if (receipt.device_id !== device.id) return { opId: rawOp.opId, status: 'invalid', record: null, reason: 'device_mismatch' };
+      return duplicateResult117(env, device, rawOp, receipt);
+    }
+    // #566 (D-063 p7): holds new Club writes without applying or ACK-ing them; the valid replay of a previous receipt
+    // was answered above and reads/pull continue untouched.
+    if (heldClubWrite117(env, rawOp)) {
+      const heldCurrent = await readRow(env, rawOp.entity, rawOp.entityId);
+      return invalid(rawOp, CLUB_REDEMPTION_HOLD_REASON, heldCurrent);
+    }
+    let op = rawOp;
+    let preloadedGroup: ClubGroup117 | undefined;
+    let preloadedSeed: string | undefined;
+    let clubSeqBefore: number | undefined;
+    if (clubOp) clubSeqBefore = await readChangeSeq117(env);
+    // #566 M1(a): a gift with its redemption may arrive from a merged-away card. Normalize the titular and both ids to
+    // the group's canonical holder before reading or validating, so the stored records always use the canonical ids.
+    if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
+      const normalized = await normalizeOrderRedemptionOp(env, op);
+      op = normalized.op;
+      preloadedGroup = normalized.group;
+      preloadedSeed = normalized.seedClientId;
     }
     let current: RecordRow | null;
     if (op.initialPayment) {
@@ -429,7 +748,19 @@ async function applyOperation(
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
     // #560/#628: the explicit order-extensions flag freezes new tracking writes without touching existing reads.
     if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
-    const plan = await planOperation(env, device, op, current, nowIso, preloadedGroup);
+    const plan = await planOperation(env, device, op, current, nowIso, preloadedGroup, preloadedSeed);
+    if (plan === RETRY) {
+      outcome.retries += 1;
+      continue;
+    }
+    // #566: a stable snapshot read is not used if anything changed while its dependencies were being read.
+    if (clubSeqBefore !== undefined) {
+      const clubSeqAfter = await readChangeSeq117(env);
+      if (clubSeqAfter !== clubSeqBefore) {
+        outcome.retries += 1;
+        continue;
+      }
+    }
     if (!('statements' in plan)) return plan;
     const guardedEpoch = plan.epochGuarded117 ? epoch : undefined;
     if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
@@ -476,6 +807,9 @@ async function applyOperation(
       if (plan.deliveryEditGuard622) {
         guards.push(...deliveryEditGuardStatements622(env, device, plan.deliveryEditGuard622));
       }
+      if (plan.clubGuard117 && clubSeqBefore !== undefined) {
+        guards.push(clubGuardStatement117(env, device, plan.clubGuard117, clubSeqBefore));
+      }
       const returnedRecord = plan.returnedRecord === undefined ? undefined : plan.returnedRecord + guards.length;
       const results = await env.DB.batch<RecordRow>([...guards, ...plan.statements]);
       extraRelated = (plan.relatedRows ?? []).flatMap((index) => results[index + guards.length]?.results ?? []).map(toRemote);
@@ -501,6 +835,16 @@ async function applyOperation(
       if (plan.permissionGuard555 && !(await papeleraPermissionGranted555(env, device, plan.permissionGuard555))) {
         return invalid(op, 'forbidden', current);
       }
+      // #566: the Club snapshot guard also covers the live session/account/workshop/`pedidos` right. A revoked
+      // session gets the minimal rejection (`current` stays undisclosed) and cuts the remaining push suffix;
+      // a still-active session that only lost `pedidos` keeps the ordinary `sin_permiso` rejection.
+      if (plan.clubGuard117 && budget.canSpend(1)) {
+        const state = await currentClubSessionState117(env, device, plan.clubGuard117.permission);
+        if (state === 'forbidden') {
+          return { result: invalid(op, 'forbidden', null), stop: true };
+        }
+        if (state === 'sin_permiso') return invalid(op, 'sin_permiso', current);
+      }
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
       continue;
@@ -514,7 +858,7 @@ async function applyOperation(
 async function normalizeOrderRedemptionOp(
   env: Env,
   op: Operation,
-): Promise<{ op: Operation; group?: ClubGroup117 }> {
+): Promise<{ op: Operation; group?: ClubGroup117; seedClientId?: string }> {
   const redemption = op.redemption;
   if (redemption === undefined) return { op };
   const rawClient = String(op.fields.clientId ?? redemption.fields.clientId ?? '');
@@ -522,7 +866,7 @@ async function normalizeOrderRedemptionOp(
   const group = await readClubGroup(env.DB, rawClient);
   const incoming = { id: redemption.id, ...redemption.fields } as unknown as ClubRedemption;
   const normalized = normalizeRedemption117({ group, redemption: incoming });
-  if (!normalized.ok) return { op, group };
+  if (!normalized.ok) return { op, group, seedClientId: rawClient };
   const canonical = normalized.redemption;
   const giftId = op.entityId === incoming.giftOrderId ? canonical.giftOrderId : op.entityId;
   const fields = { ...op.fields };
@@ -536,6 +880,7 @@ async function normalizeOrderRedemptionOp(
       redemption: { ...redemption, id: canonical.id, fields: redemptionFields },
     },
     group,
+    seedClientId: rawClient,
   };
 }
 
@@ -546,7 +891,8 @@ async function planOperation(
   current: RecordRow | null,
   nowIso: string,
   preloadedGroup?: ClubGroup117,
-): Promise<Plan | OpResult> {
+  preloadedSeed?: string,
+): Promise<Plan | OpResult | typeof RETRY> {
   const applied = env.DB.prepare('INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)').bind(
     op.opId,
     device.id,
@@ -643,6 +989,7 @@ async function planOperation(
           group: await readClubGroup(env.DB, String(op.fields.clientId ?? '')),
           redemption: { id: op.entityId, ...op.fields } as unknown as ClubRedemption,
           gift: null, by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar: giftCalendar117({}, today),
+          cutoff: clubHistoricalCutoff117(env),
         });
         const existing = !check.ok && check.existing ? await readRow(env, 'redemption', check.existing.id) : null;
         return invalid(op, check.ok ? 'bad_gift' : check.reason, existing);
@@ -668,12 +1015,14 @@ async function planOperation(
       if (op.redemption) {
         const r = op.redemption;
         const clientId = String(op.fields.clientId ?? '');
+        const seedClientId = preloadedSeed ?? clientId;
         const group = preloadedGroup ?? await readClubGroup(env.DB, clientId);
         const { today, calendar } = await readGiftCalendar(env.DB, Date.parse(nowIso));
         const incoming = { id: r.id, ...r.fields } as unknown as ClubRedemption;
         const check = checkRedemptionCreate({
           group, redemption: incoming, gift: { id: op.entityId, ...order.fields } as unknown as GiftOrder117,
           by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar,
+          cutoff: clubHistoricalCutoff117(env),
           ...(r.baseRevision === undefined ? {} : { baseRevision: r.baseRevision }),
         });
         if (!check.ok) {
@@ -730,7 +1079,14 @@ async function planOperation(
         const statements = [applied, log('redemption', r.id, check.kind === 'crear' ? 'create' : 'update'), ...redemptionWrite, log('order', op.entityId, 'create')];
         const returnedRecord = statements.length;
         statements.push(insertRecord(order.fields), ...order.extra);
-        return { statements, returnedRecord, relatedRows: [2] };
+        const clubGuard117 = await captureClubGuard117(env, {
+          seedClientId,
+          group,
+          setting: true,
+          rows: [{ entity: 'order', id: op.entityId }, { entity: 'redemption', id: r.id }],
+        });
+        if (clubGuard117 === RETRY) return RETRY;
+        return { statements, returnedRecord, relatedRows: [2], clubGuard117, epochGuarded117: true };
       }
       let trackingPermission555: PapeleraPermission555 | null = null;
       let trackingSettingGuard: D1PreparedStatement | null = null;
@@ -1031,6 +1387,7 @@ async function planOperation(
         if (problem) return invalid(op, problem, current);
       }
       let giftUndo: GiftUndo | null = null;
+      let clubGuard117: ClubGuard117 | null = null;
       let deliverySettingRow: RecordRow | null = null;
       if (op.entity === 'order') {
         if (before.gift === true && before.state !== 'cancelado' && merged.state === 'cancelado') {
@@ -1044,9 +1401,13 @@ async function planOperation(
         );
         if (problem) return invalid(op, problem, current);
         if (before.state !== 'cancelado' && merged.state === 'cancelado') {
-          const undo = await giftRedemptionUndo(env, device, op.entityId, before, current.revision, op.opId, nowIso, log, guard);
-          if (undo && 'reason' in undo) return invalid(op, undo.reason, current);
-          giftUndo = undo;
+          const outcome = await giftRedemptionUndo(env, device, op.entityId, before, current.revision, op.opId, nowIso, log, guard);
+          if (outcome && 'reason' in outcome) return invalid(op, outcome.reason, current);
+          if (outcome) {
+            if (outcome.clubGuard117 === RETRY) return RETRY;
+            clubGuard117 = outcome.clubGuard117;
+            giftUndo = outcome.undo;
+          }
         }
         // #560: encender genera el código en esta misma escritura; la foto no puede ser de referencia.
         if (orderExtensions117Enabled(env)) {
@@ -1054,6 +1415,21 @@ async function planOperation(
           if (!track.ok) return invalid(op, track.refusal === 'sin_permiso' ? 'sin_permiso' : `bad_fields:track117:${track.refusal}`, current);
           Object.assign(merged, track.extra);
         }
+      }
+      // #566: a gift cancellation with no active redemption decision still carries the live auth/epoch/row guard.
+      if (
+        clubGuard117 === null && op.entity === 'order' && op.kind === 'update'
+        && redemptionOfGift(op.entityId) !== null
+        && before.state !== 'cancelado' && merged.state === 'cancelado'
+      ) {
+        const guard = await captureClubGuard117(env, {
+          rows: [
+            { entity: 'order', id: op.entityId },
+            { entity: 'redemption', id: redemptionOfGift(op.entityId)! },
+          ],
+        });
+        if (guard === RETRY) return RETRY;
+        clubGuard117 = guard;
       }
       if (op.entity === 'redemption' && op.kind === 'update') {
         const clientId = typeof merged.clientId === 'string' ? merged.clientId : String(before.clientId ?? '');
@@ -1106,7 +1482,16 @@ async function planOperation(
             guard(),
           );
         }
-        return { statements: undoStatements, relatedRows };
+        const clubGuard117 = await captureClubGuard117(env, {
+          seedClientId: clientId,
+          group,
+          rows: [
+            { entity: 'redemption', id: op.entityId },
+            ...(op.giftCancel ? [{ entity: 'order' as EntityName, id: op.giftCancel.orderId }] : []),
+          ],
+        });
+        if (clubGuard117 === RETRY) return RETRY;
+        return { statements: undoStatements, relatedRows, clubGuard117, epochGuarded117: true };
       }
       const trackPermission117 = trackingPermission117(op);
       const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged) ?? trackPermission117;
@@ -1208,6 +1593,7 @@ async function planOperation(
         ...(permissionGuard555 && { permissionGuard555 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
         ...(relatedRows.length > 0 && { relatedRows }),
+        ...(clubGuard117 && { clubGuard117, epochGuarded117: true }),
         ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
       };
     }
@@ -1224,10 +1610,28 @@ async function planOperation(
       if (isBinEntity117(op.entity) && isBinned555(parseFields(current)) && (op.entity !== 'client' || device.role !== 'admin')) {
         return invalid(op, 'en_papelera', current);
       }
-      const giftUndo = op.entity === 'order'
+      const giftOutcome = op.entity === 'order'
         ? await giftRedemptionUndo(env, device, op.entityId, parseFields(current), current.revision, op.opId, nowIso, log, guard)
         : null;
-      if (giftUndo && 'reason' in giftUndo) return invalid(op, giftUndo.reason, current);
+      if (giftOutcome && 'reason' in giftOutcome) return invalid(op, giftOutcome.reason, current);
+      let giftUndo: GiftUndo | null = null;
+      let clubGuard117: ClubGuard117 | null = null;
+      if (giftOutcome) {
+        if (giftOutcome.clubGuard117 === RETRY) return RETRY;
+        clubGuard117 = giftOutcome.clubGuard117;
+        giftUndo = giftOutcome.undo;
+      }
+      // #566: deleting a Club gift (even a delivered one with no undo) still carries the live auth/epoch/row guard.
+      if (clubGuard117 === null && op.entity === 'order' && redemptionOfGift(op.entityId) !== null) {
+        const guard = await captureClubGuard117(env, {
+          rows: [
+            { entity: 'order', id: op.entityId },
+            { entity: 'redemption', id: redemptionOfGift(op.entityId)! },
+          ],
+        });
+        if (guard === RETRY) return RETRY;
+        clubGuard117 = guard;
+      }
       const clientDelete = op.entity === 'client';
       if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
         return invalid(op, 'bad_fields:clientId:en_uso', current);
@@ -1244,8 +1648,9 @@ async function planOperation(
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
       ];
-      if (!giftUndo) return { statements };
-      return { statements: [...statements, ...giftUndo.statements], relatedRows: [statements.length + giftUndo.returning] };
+      const clubFields = clubGuard117 ? { clubGuard117, epochGuarded117: true as const } : {};
+      if (!giftUndo) return { statements, ...clubFields };
+      return { statements: [...statements, ...giftUndo.statements], relatedRows: [statements.length + giftUndo.returning], ...clubFields };
     }
 
     case 'append': {
@@ -1341,6 +1746,7 @@ async function planOperation(
 }
 
 type GiftUndo = { statements: D1PreparedStatement[]; returning: number };
+type GiftUndoOutcome117 = { undo: GiftUndo | null; clubGuard117: ClubGuard117 | typeof RETRY };
 
 /**
  * #566 M4: Pedidos cancels or deletes a gift order of the Club. Its active redemption is undone in the same write, so
@@ -1348,8 +1754,9 @@ type GiftUndo = { statements: D1PreparedStatement[]; returning: number };
  * server; a new redemption of that card is then a redo, never `id_in_use`. The undo follows the rules of «Deshacer
  * canje»: a later active card refuses it (`no_es_la_ultima`), and a revision that changed is a conflict. A delivered
  * gift keeps its redemption: deleting it never gives the stamps back. Returns the statements to append (the log, the
- * conditional UPDATE whose RETURNING row goes back in `related`, its guard), the reason to refuse, or null when the
- * order is not the gift of an active redemption.
+ * conditional UPDATE whose RETURNING row goes back in `related`, its guard), the snapshot guard for the group
+ * decision (also when a later card keeps the redemption), the reason to refuse, or null when the order is not the
+ * gift of an active redemption.
  */
 async function historicalGiftRedemption(env: Env, orderId: string): Promise<boolean> {
   const id = redemptionOfGift(orderId);
@@ -1369,7 +1776,7 @@ async function giftRedemptionUndo(
   nowIso: string,
   log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
   guard: () => D1PreparedStatement,
-): Promise<GiftUndo | { reason: string } | null> {
+): Promise<GiftUndoOutcome117 | { reason: string } | null> {
   const id = redemptionOfGift(orderId);
   const state = String(gift.state ?? '');
   if (id === null || gift.gift !== true) return null;
@@ -1380,20 +1787,27 @@ async function giftRedemptionUndo(
   const before = parseFields(row);
   if (before.giftOrderId !== orderId || before.undoneAt != null) return null;
   const merged: Fields = { ...before, undoneAt: nowIso };
+  const seedClientId = String(before.clientId ?? '');
+  const group = await readClubGroup(env.DB, seedClientId);
   const check = checkRedemptionUndo({
-    group: await readClubGroup(env.DB, String(before.clientId ?? '')),
+    group,
     redemption: { id, ...merged } as unknown as ClubRedemption,
     baseRevision: row.revision,
     gift: { id: orderId, state, revision: giftRevision },
     cancel: { orderId, state: 'cancelado', baseRevision: giftRevision },
   });
+  const captureGuard = () => captureClubGuard117(env, {
+    seedClientId,
+    group,
+    rows: [{ entity: 'order', id: orderId }, { entity: 'redemption', id }],
+  });
   if (!check.ok) {
     // m-a: cancelling the gift of an earlier card while a later one is active keeps the redemption and the newer card;
     // the gift is cancelled like a delivered one, without undoing stamps. The app says the redemption is kept.
-    if (check.reason === 'no_es_la_ultima') return null;
+    if (check.reason === 'no_es_la_ultima') return { undo: null, clubGuard117: await captureGuard() };
     return { reason: check.reason === 'conflicto' ? 'conflict' : check.reason };
   }
-  return {
+  const undo: GiftUndo = {
     statements: [
       log('redemption', id, 'update'),
       env.DB.prepare(
@@ -1408,6 +1822,7 @@ async function giftRedemptionUndo(
     ],
     returning: 1,
   };
+  return { undo, clubGuard117: await captureGuard() };
 }
 
 type PresentationEntry117 = Record<string, unknown>;
@@ -1497,6 +1912,58 @@ async function currentSessionInvalid622Now(env: Env, device: DeviceContext, perm
   const row = await env.DB.prepare(`SELECT ${invalid.sql} AS invalid`).bind(...invalid.params)
     .first<{ invalid: number | boolean }>();
   return Boolean(row?.invalid);
+}
+
+type ClubSessionState117 = 'ok' | 'sin_permiso' | 'forbidden';
+
+/**
+ * #566: one query that separates a revoked/inactive session (minimal forbidden rejection) from a still-active
+ * collaborator who only lost the Club permission (`sin_permiso`). Mirrors `papeleraPermissionInvalid555`.
+ */
+function clubSessionStateQuery117(
+  env: Env,
+  device: DeviceContext,
+  permission: string | null,
+): { sql: string; params: unknown[] } {
+  const params: unknown[] = [device.id, device.uid];
+  const workshop = env.isolatedWorkshop?.id;
+  const workshopClause = typeof workshop === 'string'
+    ? ` OR NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)`
+    : '';
+  if (typeof workshop === 'string') params.push(workshop);
+  const permissionClause = permission === null
+    ? '1'
+    : `EXISTS (
+        SELECT 1 FROM session s, json_each(CASE WHEN json_valid(s.permissions) THEN s.permissions ELSE '[]' END)
+        WHERE value = ?
+      )`;
+  if (permission !== null) params.push(permission);
+  const sql = `WITH session AS (
+      SELECT a.role AS role, a.permissions AS permissions
+      FROM devices d
+      JOIN accounts a ON a.uid = d.uid
+      JOIN allowlist l ON l.uid = d.uid
+      WHERE d.id = ? AND d.uid = ? AND d.revoked_at IS NULL
+        AND a.status = 'activa' AND a.removed_at IS NULL
+        AND a.role IN ('admin', 'colaboradora')
+    )
+    SELECT CASE
+      WHEN NOT EXISTS (SELECT 1 FROM session)${workshopClause} THEN 'forbidden'
+      WHEN EXISTS (SELECT 1 FROM session WHERE role = 'admin') THEN 'ok'
+      WHEN ${permissionClause} THEN 'ok'
+      ELSE 'sin_permiso'
+    END AS state`;
+  return { sql, params };
+}
+
+async function currentClubSessionState117(
+  env: Env,
+  device: DeviceContext,
+  permission: string | null,
+): Promise<ClubSessionState117> {
+  const query = clubSessionStateQuery117(env, device, permission);
+  const row = await env.DB.prepare(query.sql).bind(...query.params).first<{ state: string }>();
+  return row?.state === 'forbidden' ? 'forbidden' : row?.state === 'sin_permiso' ? 'sin_permiso' : 'ok';
 }
 
 /** Exact rule-source precondition: same present row (revision, deletion and fields) or still absent. */
@@ -2369,6 +2836,14 @@ async function validateOrderChange(
   env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, role: DeviceContext['role'],
   deliveryEdit = false, deliverySettingRow: RecordRow | null = null, atomicRefund = false,
 ): Promise<string | null> {
+  // #566: a Club gift is only ever created with its redemption. Once cancelled (from Pedidos, with or without a
+  // later card active) it is never reactivated from the generic Papelera menu; a new redeem creates a new attempt id.
+  // Ordinary cancelled orders keep their reactivation path untouched.
+  if (before.state === 'cancelado' && after.state !== 'cancelado' && (before.gift === true || redemptionOfGift(id) !== null)) {
+    return 'bad_state_transition';
+  }
+  const giftStateProblem = clubGiftStateProblem117(id, before, after);
+  if (giftStateProblem) return giftStateProblem;
   if (atomicRefund) {
     // Only a cancelled order whose cancellation refunded the money, coming back to «Falta anticipo».
     if (before.state !== 'cancelado' || before.cancelOutcome !== 'reembolso') return 'bad_state_transition';
@@ -2559,10 +3034,6 @@ function quoteInstant(value: Fields[string] | undefined): Date | null {
   if (typeof value !== 'string') return null;
   const date = new Date(value);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19) ? date : null;
-}
-
-async function isApplied(env: Env, opId: string): Promise<boolean> {
-  return (await env.DB.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(opId).first()) !== null;
 }
 
 async function readRow(env: Env, entity: EntityName, id: string): Promise<RecordRow | null> {

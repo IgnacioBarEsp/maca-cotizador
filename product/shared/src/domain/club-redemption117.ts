@@ -39,14 +39,17 @@ import { localDate } from './quote';
 export const CLUB_FLORECE_WINDOW: ClubWindow = Object.freeze({ startDate: '2026-03-01', endDate: '2026-12-31' });
 
 /**
- * #566 (re-revisión v3, Major): the instant #566 ships, 19 December 2026 at 00:00 in the shop (UTC-6). Only phones
- * from before #566 kept their redemptions in the device meta (#199); from this instant on every redemption is born in
- * the synced entity with its pickup gift. A historical redemption is the one-time upload of that old meta, so it was
- * made before this instant: a later one would be a new redemption dressed as already delivered, out of the agenda and
- * impossible to undo. The cutoff is fixed on purpose: a redemption an old app still writes to its meta after it is
- * refused with `historico_invalido`, and the new app drops that meta with its one-time notice (`CLUB_META_NOTICE`).
+ * #566 (re-revisión v3, Major; D-063 p7): only phones from before #566 kept their redemptions in the device meta
+ * (#199). A historical redemption is the one-time upload of that old meta, so it was made before the configured
+ * cutoff: the moment of the first paused reader publication, supplied by `CLUB_HISTORICAL_CUTOFF117`. A later one
+ * would be a new redemption dressed as already delivered, out of the agenda and impossible to undo. A missing or
+ * malformed cutoff rejects only historical uploads with `historico_invalido`; current valid redemptions do not use it.
  */
-export const CLUB_HISTORICAL_CUTOFF_117 = '2026-12-19T06:00:00.000Z';
+export function canonicalInstant117(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const at = Date.parse(value);
+  return Number.isFinite(at) && new Date(at).toISOString() === value ? value : null;
+}
 
 /** The line the gift order carries: «Arreglo sorpresa · Club Florece» at $0. */
 export const GIFT_ORDER_DESCRIPTION = 'Arreglo sorpresa · Club Florece';
@@ -156,6 +159,20 @@ export function redemptionOfGift(orderId: string): string | null {
   return /^(cf-.+-\d+)-r\d+$/.exec(orderId)?.[1] ?? null;
 }
 
+/**
+ * #566: a Club gift whose delivery was confirmed (`entregado`) is locked. Correcting its state back to an earlier one
+ * would hide the delivery from `planUndoRedemption` and give the 8 stamps back, eluding irreversibility. The gift is
+ * recognized by its flag or by the redemption id in its order id, even if a phone strips the flag.
+ */
+export function clubGiftStateProblem117(
+  orderId: string,
+  before: { gift?: unknown; state?: unknown },
+  after: { state?: unknown },
+): 'regalo_entregado' | null {
+  if (before.state !== 'entregado' || after.state === 'entregado') return null;
+  return before.gift === true || redemptionOfGift(orderId) !== null ? 'regalo_entregado' : null;
+}
+
 /** Whether `gift` is the $0 pickup order a redemption creates (design rule 3), or the delivered one of a historical redemption. */
 export function isClubGift117(
   gift: GiftOrder117,
@@ -180,7 +197,8 @@ export function isClubGift117(
  * in the agenda and can never be undone. It is accepted only when ALL of this holds:
  * (a) `redeemedAt` is no later than the server's clock (`now`, an instant);
  * (b) the shop's day of `redeemedAt` is inside the club dates;
- * (c) `redeemedAt` is before `CLUB_HISTORICAL_CUTOFF_117`;
+ * (c) `redeemedAt` is before the canonical configured cutoff (`cutoff`; missing or malformed rejects only this
+ *     historical branch);
  * (d) the gift was delivered when it was redeemed (`deliveredAt === redeemedAt`; a missing gift is `bad_gift` later);
  * (e) it is the first redemption of the card: the legacy upload never redoes an undone one.
  * The titular, the group, the stamps and `id_in_use` are checked by `checkRedemptionCreate` as for any redemption.
@@ -191,14 +209,20 @@ export function historicalProblem117(input: {
   now: string;
   window: ClubWindow;
   redo: boolean;
+  cutoff?: string | null;
+  historicalCutoff?: string | null;
 }): 'historico_invalido' | null {
   const { redemption, gift } = input;
   const at = Date.parse(redemption.redeemedAt);
   const now = isInstant(input.now) ? Date.parse(input.now) : Number.NaN;
+  const rawCutoff = input.cutoff !== undefined ? input.cutoff : input.historicalCutoff;
+  const cutoff = canonicalInstant117(rawCutoff);
+  const cutoffMs = cutoff === null ? Number.NaN : Date.parse(cutoff);
   const valid = isInstant(redemption.redeemedAt)
     && at <= now
     && insideWindow(localDate(new Date(at)), input.window)
-    && at < Date.parse(CLUB_HISTORICAL_CUTOFF_117)
+    && Number.isFinite(cutoffMs)
+    && at < cutoffMs
     && (gift === null || gift.deliveredAt === redemption.redeemedAt)
     && !input.redo && redemption.attempt === 1;
   return valid ? null : 'historico_invalido';
@@ -292,6 +316,10 @@ export function checkRedemptionCreate(input: {
   now: string;
   window: ClubWindow;
   calendar: GiftCalendar117;
+  /** Canonical ISO cutoff for historical uploads; missing or malformed rejects only the historical branch. */
+  cutoff?: string | null;
+  /** Alias of `cutoff`, accepted for callers that name the configured cutoff explicitly. */
+  historicalCutoff?: string | null;
   /** For a redo: the revision the phone saw of the undone redemption. */
   baseRevision?: number;
 }): RedemptionCheck {
@@ -324,6 +352,7 @@ export function checkRedemptionCreate(input: {
   if (historical) {
     const problem = historicalProblem117({
       redemption: storedRedemption, gift, now: input.now, window: input.window, redo: normalized.sameCard !== null,
+      cutoff: input.cutoff, historicalCutoff: input.historicalCutoff,
     });
     if (problem) return { ok: false, reason: problem };
   } else if (!insideWindow(input.today, input.window)) return { ok: false, reason: 'fuera_de_fechas' };
@@ -365,8 +394,8 @@ export interface StoredGift117 {
 /**
  * An undo: an `update` of the redemption that only sets `undoneAt`, with the cancellation of its gift attached, both
  * with `baseRevision`, in one transaction (design rule 4). Rejected when a revision changed (`conflicto`), when the
- * gift was delivered (`regalo_entregado`) or when a later card is active (`no_es_la_ultima`). A redemption uploaded
- * from a phone's meta has no gift order (`sin_pedido`): its undo carries no cancellation.
+ * gift was delivered (`regalo_entregado`) or when a later card is active (`no_es_la_ultima`). A redemption linked to a
+ * synchronized gift order whose row is missing or deleted is refused as `bad_gift`: absence never enables an undo.
  */
 export function checkRedemptionUndo(input: {
   group: ClubGroup117;
@@ -394,27 +423,29 @@ export function checkRedemptionUndo(input: {
     || incoming.historical === true
     || !isInstant(undoneAt)
   ) return { ok: false, reason: 'bad_redemption', existing: stored };
+  if (stored.undoneAt !== null) return { ok: false, reason: 'ya_deshecha', existing: stored };
   const gift = input.gift && input.gift.id === stored.giftOrderId ? input.gift : null;
-  if (gift && input.cancel && input.cancel.baseRevision !== gift.revision) return { ok: false, reason: 'conflicto', existing: stored };
+  const liveGift = group.orders.some((order) => order.id === stored.giftOrderId && !order.deleted);
+  if (!gift || !liveGift) return { ok: false, reason: 'bad_gift', existing: stored };
+  if (input.cancel && input.cancel.baseRevision !== gift.revision) return { ok: false, reason: 'conflicto', existing: stored };
+  if (deliveredGiftOrderIds(group.orders).has(stored.giftOrderId) || gift.state === 'entregado') {
+    return { ok: false, reason: 'regalo_entregado', existing: stored };
+  }
 
   const plan = planUndoRedemption({
     clientIds: group.clientIds,
     redemptions: group.redemptions,
     id: stored.id,
     now: undoneAt,
-    giftState: gift ? (gift.state as OrderState) : 'sin_pedido',
+    giftState: gift.state as OrderState,
     orders: group.orders,
   });
   if (!plan.ok) {
     const reason = plan.reason === 'regalo_desconocido' ? 'bad_gift' : plan.reason;
     return { ok: false, reason, existing: stored };
   }
-  if (gift) {
-    if (!input.cancel || input.cancel.orderId !== gift.id || input.cancel.state !== 'cancelado') {
-      return { ok: false, reason: 'bad_gift', existing: stored };
-    }
-    return { ok: true, cancelGiftOrderId: gift.id };
+  if (!input.cancel || input.cancel.orderId !== gift.id || input.cancel.state !== 'cancelado') {
+    return { ok: false, reason: 'bad_gift', existing: stored };
   }
-  if (input.cancel) return { ok: false, reason: 'bad_gift', existing: stored };
-  return { ok: true, cancelGiftOrderId: null };
+  return { ok: true, cancelGiftOrderId: gift.id };
 }

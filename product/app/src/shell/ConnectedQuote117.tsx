@@ -16,7 +16,7 @@ import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
 import { canWriteAccount117, NO_PEDIDOS_PERMISSION117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
-import { clubProblem117, loadClub117, redeemClub117, undoClub117, type ClubData117, type ClubResult117 } from '../club/club117';
+import { clubProblem117, loadClub117, redeemClub117, undoClub117, readClubAck117, type ClubAck117, type ClubData117, type ClubPort117, type ClubResult117, type ClubTrack117 } from '../club/club117';
 import { datesChange117 } from './datesWrite117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { alerts547 } from '../order/dateRules117';
@@ -810,6 +810,9 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack, priceGuide, back
 const UNAVAILABLE117 = 'Esta función aún no está disponible.';
 /** Pausa temporal de las acciones nuevas de la papelera (#555) mientras se publica la vuelta p5. */
 const PAUSA555 = 'La papelera está en pausa temporalmente.';
+/** P7 writers (#566): only the exact literal "true" enables Club redemption/undo; gardens stay readable while paused. */
+const clubWriters117Enabled = (): boolean =>
+  process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
   const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
@@ -1886,31 +1889,57 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   };
   // Club Florece web (#566): the garden reads the session's orders and payments; a redemption needs «pedidos».
   const orderData = api.orderData;
+  const clubScope = `${workshop}\u0002${session.dataScope}`;
+  const clubLocal = session.linkedCode === null;
   const clubData = (): ClubData117 => ({
     orders: orderData?.orders ?? [],
     payments: orderData?.payments ?? [],
     today: localDate(new Date()),
     synced: api.pending === 0,
   });
-  const clubWrite = async (work: (deps: Port117['deps'], live: () => boolean) => Promise<ClubResult117>, fallback: string): Promise<void> => {
+  const clubWrite = async (work: (deps: Port117['deps'], live: () => boolean) => Promise<ClubResult117>, fallback: string): Promise<ClubResult117> => {
     const guard = writeGuard();
-    if (!writeLive117(guard, 'pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
-    const result = await mutateOrders('pedidos', work, guard);
-    if (result === null) throw new Error(writeLive117(writeGuard(), 'pedidos') ? fallback : NO_PEDIDOS_PERMISSION117);
+    const clubGuard: WriteGuard117 = {
+      ...guard,
+      can: (permission) => permission === 'pedidos'
+        ? clubWriters117Enabled() && guard.can(permission)
+        : guard.can(permission),
+    };
+    if (!writeLive117(clubGuard, 'pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    const result = await mutateOrders('pedidos', work, clubGuard);
+    if (result === null) {
+      throw new Error(writeLive117(writeGuard(), 'pedidos') && clubWriters117Enabled() ? fallback : NO_PEDIDOS_PERMISSION117);
+    }
     if (!result.ok) throw new Error(clubProblem117(result.reason));
+    return result;
   };
-  const club: ClientPort117['club'] = orderData ? {
-    canWrite: () => canWritePermission('pedidos'),
-    load: async (clientId) => {
+  const clubState = async (track: ClubTrack117): Promise<ClubAck117> => {
+    const guard = writeGuard();
+    const live = (): boolean => writeLive117(guard, null);
+    if (!live()) return { status: 'stale', opId: track.opId };
+    return await readClubAck117(session.store, live, { ...track, local: track.local ?? clubLocal });
+  };
+  const clubBase = orderData ? {
+    canWrite: () => clubWriters117Enabled() && canWritePermission('pedidos'),
+    load: async (clientId: string) => {
       const guard = writeGuard();
-      return await loadClub117(port.deps, () => writeLive117(guard, null), clientId, clubData());
+      const loaded = await loadClub117(port.deps, () => writeLive117(guard, null), clientId, clubData());
+      return { ...loaded, scope: clubScope, local: clubLocal };
     },
-    redeem: async (clientId, cardNumber, pickup) => {
-      await clubWrite((deps, live) => redeemClub117(deps, live, { clientId, cardNumber, pickup, data: clubData() }), 'No se guardó el canje. Vuelve a intentar.');
-    },
-    undo: async (clientId, id) => {
-      await clubWrite((deps, live) => undoClub117(deps, live, { clientId, id, data: clubData() }), 'No se deshizo el canje. Vuelve a intentar.');
-    },
+    redeem: async (clientId: string, cardNumber: number, pickup: { date: string; time: string; card: string }) => await clubWrite(
+      (deps, live) => redeemClub117(deps, live, { clientId, cardNumber, pickup, data: clubData() }),
+      'No se guardó el canje. Vuelve a intentar.',
+    ),
+    undo: async (clientId: string, id: string) => await clubWrite(
+      (deps, live) => undoClub117(deps, live, { clientId, id, data: clubData() }),
+      'No se deshizo el canje. Vuelve a intentar.',
+    ),
+  } : undefined;
+  const club: ClubPort117 | undefined = clubBase ? {
+    ...clubBase,
+    scope: clubScope,
+    local: clubLocal,
+    state: clubState,
   } : undefined;
   const people: ClientPort117 | null = session ? {
     clients: directoryClients,

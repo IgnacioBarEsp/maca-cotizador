@@ -70,7 +70,9 @@ describe('clubView', () => {
     // The gift order travels in the same local transaction as the redemption.
     const gift = (await deps.store.listRecords()).find((record) => record.entity === 'order')!;
     expect(gift.fields).toMatchObject({ gift: true, clientId: 'c1', itemsCents: 0, totalCents: 0, state: 'confirmado', modality: 'recoleccion', deliveryDate: '2026-12-16' });
-    expect((await deps.store.listPending())[0]?.op.redemption).toMatchObject({ id: 'cf-c1-1', kind: 'create' });
+    const pending = await deps.store.listPending();
+    expect(pending[0]?.op.redemption).toMatchObject({ id: 'cf-c1-1', kind: 'create' });
+    expect(written.ok && written.opId).toBe(pending[0]?.op.opId);
   });
 
   it('a second tap meets the first redemption instead of a second gift', async () => {
@@ -82,17 +84,38 @@ describe('clubView', () => {
     expect(readEntityRedemptions(await deps.store.listRecords())).toHaveLength(1);
   });
 
-  it('undo gives the 8 flowers back and cancels the gift; a redo uses attempt 2', async () => {
+  it('undo leaves canonical records intact while pending, then the exact ACK returns the 8 flowers, cancels the gift and allows a redo with attempt 2', async () => {
     const deps = setup();
     await redeemClubCard(deps, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
     const undone = await undoClubRedemption(deps, { ...input(eight), id: 'cf-c1-1', now: '2026-12-14T18:01:00Z' });
     expect(undone.ok).toBe(true);
+    const pendingAfterUndo = await deps.store.listPending();
+    expect(undone.ok && undone.opId).toBe(pendingAfterUndo.at(-1)?.op.opId);
+    const undoOp = pendingAfterUndo.at(-1)!.op;
+    expect(undoOp).toMatchObject({ entity: 'redemption', entityId: 'cf-c1-1', kind: 'update' });
+
+    // While the undo waits in the outbox the canonical redemption and gift stay untouched.
+    const pendingRecords = await deps.store.listRecords();
+    expect(readEntityRedemptions(pendingRecords)[0]?.undoneAt).toBeNull();
+    expect(pendingRecords.find((record) => record.entity === 'order')?.fields.state).toBe('confirmado');
+
+    // Simulate the exact ACK of that op: the server's redemption and cancelled gift come back with its opId.
+    const pendingRedemption = pendingRecords.find((record) => record.entity === 'redemption')!;
+    const pendingGift = pendingRecords.find((record) => record.entity === 'order')!;
+    await deps.store.applyPushResults({
+      removeOpIds: [undoOp.opId], conflicts: [], failed: [],
+      records: [
+        { ...pendingRedemption, revision: 1, lastOpId: undoOp.opId, updatedBy: 'D1', seq: 8, fields: { ...pendingRedemption.fields, ...undoOp.fields } },
+        { ...pendingGift, revision: 1, lastOpId: undoOp.opId, updatedBy: 'D1', seq: 9, fields: { ...pendingGift.fields, ...(undoOp.giftCancel?.fields ?? {}) } },
+      ],
+    });
     const records = await deps.store.listRecords();
     const stored = readEntityRedemptions(records);
     expect(clubView(input(eight, { stored })).count).toBe('8 de 8');
     expect(records.find((record) => record.entity === 'order')?.fields.state).toBe('cancelado');
     const redo = await redeemClubCard(deps, { ...input(eight, { stored }), cardNumber: 1, now: '2026-12-14T18:02:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
     expect(redo.ok && redo.stored[0]!.attempt).toBe(2);
+    expect(redo.ok && redo.opId).toBe((await deps.store.listPending()).at(-1)?.op.opId);
   });
 
   it('uploads the legacy meta once as historical with its delivered $0 gift, keeps pickup117 and clears it only after confirmation (M2)', async () => {
@@ -126,10 +149,62 @@ describe('clubView', () => {
     expect(await deps.store.getMeta(CLUB_META)).toBeNull();
   });
 
-  it('a legacy redemption the server refused is erased locally and leaves a one-time notice (M2)', async () => {
+  it('does not confirm a legacy redemption with a historical record of another group (M2 negative)', async () => {
+    const deps = setup();
+    const legacyClient = 'c2';
+    const otherClient = 'c3';
+    const legacy = {
+      id: `cf-${legacyClient}-1`, clientId: legacyClient, cardNumber: 1, attempt: 1, giftOrderId: `cf-${legacyClient}-1-r1`,
+      redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista', undoneAt: null,
+    };
+    const raw = JSON.stringify([legacy]);
+    await deps.store.setMeta({ [CLUB_META]: raw });
+    await deps.store.applyPullPage([{
+      entity: 'redemption', id: `cf-${otherClient}-1`, revision: 1, lastOpId: 'op-otro', updatedBy: 'D1', seq: 4, deleted: false,
+      fields: {
+        createdBy: 'florista', createdAt: '2026-12-14T18:00:00Z', clientId: otherClient, cardNumber: 1, attempt: 1,
+        giftOrderId: `cf-${otherClient}-1-r1`, redeemedAt: legacy.redeemedAt, redeemedBy: 'florista', undoneAt: null, historical: true,
+      },
+    }], { cursor: '4' });
+    const uploaded = await loadClubRedemptions(deps);
+    expect(uploaded.some((redemption) => redemption.id === legacy.id)).toBe(true);
+    expect(await deps.store.getMeta(CLUB_META)).toBe(raw);
+    expect((await deps.store.listPending()).map(({ op }) => op.redemption?.id)).toEqual([legacy.id]);
+  });
+
+  it('confirms only the legacy group whose canonical record matches when two groups share date and number (M2 concurrent)', async () => {
+    const deps = setup();
+    const first = {
+      id: 'cf-c2-1', clientId: 'c2', cardNumber: 1, attempt: 1, giftOrderId: 'cf-c2-1-r1',
+      redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista', undoneAt: null,
+    };
+    const second = {
+      ...first, id: 'cf-c3-1', clientId: 'c3', giftOrderId: 'cf-c3-1-r1',
+    };
+    const raw = JSON.stringify([first, second]);
+    await deps.store.setMeta({
+      [CLUB_META]: raw,
+      'clubFloreceGroup:c2': JSON.stringify(['c2']),
+      'clubFloreceGroup:c3': JSON.stringify(['c3']),
+    });
+    await deps.store.applyPullPage([{
+      entity: 'redemption', id: second.id, revision: 1, lastOpId: 'op-de-c3', updatedBy: 'D1', seq: 6, deleted: false,
+      fields: {
+        createdBy: 'florista', createdAt: '2026-12-14T18:00:00Z', clientId: 'c3', cardNumber: 1, attempt: 1,
+        giftOrderId: second.giftOrderId, redeemedAt: second.redeemedAt, redeemedBy: 'florista', undoneAt: null, historical: true,
+      },
+    }], { cursor: '6' });
+    const uploaded = await loadClubRedemptions(deps);
+    expect(uploaded.some((redemption) => redemption.id === first.id)).toBe(true);
+    expect(await deps.store.getMeta(CLUB_META)).toBe(raw);
+    expect((await deps.store.listPending()).map(({ op }) => op.redemption?.id)).toEqual([first.id]);
+  });
+
+  it('a legacy redemption the server refused keeps its source, holds retries and leaves a one-time notice (M2)', async () => {
     const deps = setup();
     const legacy = { id: 'cf-c1-1', clientId: 'c1', cardNumber: 1, attempt: 1, giftOrderId: 'cf-c1-1-r1', redeemedAt: '2026-12-14T18:00:00Z', redeemedBy: 'florista', undoneAt: null };
-    await deps.store.setMeta({ [CLUB_META]: JSON.stringify([legacy]) });
+    const raw = JSON.stringify([legacy]);
+    await deps.store.setMeta({ [CLUB_META]: raw });
     await loadClubRedemptions(deps);
     const [entry] = await deps.store.listPending();
     await deps.store.applyPushResults({
@@ -139,11 +214,17 @@ describe('clubView', () => {
         { entity: 'redemption', id: 'cf-c1-1', revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} },
       ],
     });
-    expect(await loadClubRedemptions(deps)).toEqual([]);
+    expect(await loadClubRedemptions(deps)).toEqual([legacy]);
     expect(await deps.store.listPending()).toHaveLength(0);
-    expect(await deps.store.getMeta(CLUB_META)).toBeNull();
+    expect((await deps.store.listFailed()).map(({ op }) => op.opId)).toEqual([entry!.op.opId]);
+    expect(await deps.store.getMeta(CLUB_META)).toBe(raw);
     expect(await deps.store.getMeta(CLUB_META_NOTICE)).toBe('1');
     expect(await takeClubNotice(deps.store)).toBe(CLUB_META_NOTICE_TEXT);
+    expect(await takeClubNotice(deps.store)).toBeNull();
+    expect(await loadClubRedemptions(deps)).toEqual([legacy]);
+    expect(await deps.store.listPending()).toHaveLength(0);
+    expect(await deps.store.getMeta(CLUB_META)).toBe(raw);
+    expect(await deps.store.getMeta(CLUB_META_NOTICE)).toBeNull();
     expect(await takeClubNotice(deps.store)).toBeNull();
   });
 

@@ -7,6 +7,7 @@ export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
 /** Worker per-operation reason for material presentations held in reader or rollback phase (#615). */
 export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
+export const CLUB_REDEMPTION_HOLD_REASON = 'club_redemption_en_pausa';
 
 export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'order' | 'payment' | 'redemption';
 
@@ -77,6 +78,11 @@ export interface OpResult {
   reason?: string;
   /** Additional records written within the same logical operation. */
   related?: RemoteRecord[];
+  /**
+   * #566: verified canonical identities the first accepted operation wrote under another id, returned on replay so
+   * the phone reconciles its temporary keys without receiving the old record state again.
+   */
+  canonical?: { entity: EntityName; id: string }[];
 }
 
 export interface PushRequest {

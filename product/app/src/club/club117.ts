@@ -18,6 +18,7 @@ import { orderBalance } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import type { Fields } from '../../../shared/src/protocol/types';
+import type { Conflict, FailedOp, LocalRecord, PendingOp, RecordStore } from '../../../shared/src/protocol/store';
 import { mxn117 } from '../ui/budgetPanel117';
 import {
   CLUB_PROBLEMS, CLUB_WINDOW, clubView, combineRedemptions, loadClubRedemptions, readClubRedemptions, redeemClubCard,
@@ -56,6 +57,12 @@ export interface ClubRow117 {
 
 export interface Club117 {
   clientId: string;
+  /** All cards of the merged group this garden counts, when the session resolved them. */
+  clientIds?: readonly string[];
+  /** Workshop/session scope read with this garden; a stale garden never feeds another workshop's status. */
+  scope?: string;
+  /** True when this browser has no linked account and its local writes are the truth. */
+  local?: boolean;
   cardNumber: number;
   /** Stamps on the card in hand, 0 to 8. */
   count: number;
@@ -78,7 +85,7 @@ export interface Club117 {
   notice: string | null;
 }
 
-export type ClubResult117 = { ok: true } | { ok: false; reason: string };
+export type ClubResult117 = { ok: true; opId: string } | { ok: false; reason: string };
 
 /** How far ahead the high-demand notices of «Elige la entrega» look. */
 const NOTICE_DAYS = 365;
@@ -178,6 +185,7 @@ export function club117(input: {
   const from = addDays(data.today, 2);
   return {
     clientId,
+    clientIds,
     cardNumber: view.cardNumber,
     count,
     full: view.full,
@@ -201,6 +209,184 @@ async function settingFields(deps: Pick<CatalogDeps, 'store'>): Promise<Fields> 
 }
 
 const STALE = 'La sesión cambió. Vuelve a abrir la ficha.';
+
+/** The two actions the web profile can queue for the Club. */
+export type ClubAction117 = 'redeem' | 'undo';
+
+/** One queued Club operation tied to its exact opId, action, client and workshop/session scope. */
+export type ClubTrack117 = {
+  opId: string;
+  action: ClubAction117;
+  clientId: string;
+  /** Workshop/session scope the tap belonged to; checked before showing or settling it. */
+  scope?: string;
+  cardNumber?: number;
+  clientIds?: readonly string[];
+  redemptionId?: string;
+  /** True on a phone without an account: its local write is the truth and no server ACK will arrive. */
+  local?: boolean;
+};
+
+/** What the queued Club operation means now, read from the real outbox and canonical records, never guessed from the tap. */
+export type ClubAck117 =
+  | { status: 'pending'; opId: string }
+  | { status: 'acknowledged'; opId: string }
+  | { status: 'reconciled'; opId: string }
+  | { status: 'rejected'; opId: string; reason: string }
+  | { status: 'conflict'; opId: string }
+  | { status: 'stale'; opId: string };
+
+/** Stable port contract between the shell and the Club screen: `state` reads the ACK of one concrete opId. */
+export type ClubPort117 = {
+  load: (clientId: string) => Promise<Club117>;
+  canWrite: () => boolean;
+  redeem: (clientId: string, cardNumber: number, pickup: GiftPickup117) => Promise<ClubResult117>;
+  undo: (clientId: string, id: string) => Promise<ClubResult117>;
+  state: (track: ClubTrack117) => Promise<ClubAck117>;
+  scope?: string;
+  local?: boolean;
+};
+
+export const CLUB_REDEEM_SAVED_117 = 'Canje guardado · Nuevo jardín';
+export const CLUB_UNDO_SAVED_117 = 'Canje deshecho · Jardín actualizado';
+export const CLUB_REDEEM_PENDING_117 = 'Canje pendiente · Nuevo jardín';
+export const CLUB_UNDO_PENDING_117 = 'Canje pendiente de deshacer · Jardín actualizado';
+export const CLUB_EMPTY_117 = 'Ya no hay un jardín completo disponible.';
+
+/** Store meta with durable Club receipts: a small JSON map opId → applied|duplicate, no personal data. */
+export const CLUB_ACK_META_117 = 'club-ack-117';
+export type ClubReceipt117 = 'applied' | 'duplicate';
+export type ClubReceipts117 = Readonly<Record<string, ClubReceipt117>>;
+
+/** Reads only exact receipts; malformed JSON, arrays and unknown statuses are ignored. */
+export function readClubReceipts117(raw: string | null | undefined): ClubReceipts117 {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const receipts: Record<string, ClubReceipt117> = {};
+    for (const [opId, status] of Object.entries(parsed as Record<string, unknown>)) {
+      if (opId !== '' && (status === 'applied' || status === 'duplicate')) receipts[opId] = status;
+    }
+    return receipts;
+  } catch {
+    return {};
+  }
+}
+
+function receiptOf117(receipts: ClubReceipts117, opId: string): ClubReceipt117 | null {
+  if (!Object.hasOwn(receipts, opId)) return null;
+  const status = receipts[opId];
+  return status === 'applied' || status === 'duplicate' ? status : null;
+}
+
+/**
+ * Real acknowledgement state of a queued Club operation, tied to its opId and exact session. A rejection or conflict
+ * wins; a durable receipt for this exact opId confirms it even if another session changed the current state later;
+ * while the outbox holds the op without a receipt it is pending (except on a local phone); once the outbox forgets it
+ * only a canonical record proves the write. A redeem the server adopted because another phone redeemed the same card
+ * first (`id_in_use`) is a late reconciliation, never a saved claim.
+ */
+export function clubAck117(
+  records: readonly LocalRecord[],
+  pending: readonly PendingOp[],
+  failed: readonly FailedOp[],
+  conflicts: readonly Conflict[],
+  track: ClubTrack117,
+  receipts: ClubReceipts117 = {},
+): ClubAck117 {
+  const opId = track.opId;
+  const failure = failed.find((entry) => entry.op.opId === opId);
+  if (failure) return { status: 'rejected', opId, reason: failure.reason || 'invalid' };
+  if (conflicts.some((entry) => entry.opId === opId || entry.op.opId === opId)) return { status: 'conflict', opId };
+  if (receiptOf117(receipts, opId) !== null) return { status: 'acknowledged', opId };
+  const inOutbox = pending.some((entry) => entry.op.opId === opId);
+  if (inOutbox) return track.local ? { status: 'acknowledged', opId } : { status: 'pending', opId };
+  const confirmed = records.filter((record) =>
+    record.entity === 'redemption' && !record.deleted && record.seq > 0 && record.revision > 0);
+  if (track.action === 'redeem') {
+    if (confirmed.some((record) => record.lastOpId === opId)) return { status: 'acknowledged', opId };
+    const group = new Set([track.clientId, ...(track.clientIds ?? [])]);
+    const adopted = confirmed.some((record) => {
+      const undoneAt = record.fields.undoneAt;
+      if (undoneAt !== null && undoneAt !== undefined) return false;
+      const sameId = track.redemptionId !== undefined && record.id === track.redemptionId;
+      const sameCard = track.cardNumber !== undefined && Number(record.fields.cardNumber) === track.cardNumber;
+      const sameClient = group.has(String(record.fields.clientId ?? ''));
+      return sameId || (sameCard && sameClient);
+    });
+    return adopted ? { status: 'reconciled', opId } : { status: 'rejected', opId, reason: 'gone' };
+  }
+  const target = confirmed.find((record) => record.lastOpId === opId)
+    ?? (track.redemptionId !== undefined ? confirmed.find((record) => record.id === track.redemptionId) : undefined);
+  if (target && target.lastOpId === opId && target.fields.undoneAt !== null && target.fields.undoneAt !== undefined) {
+    return { status: 'acknowledged', opId };
+  }
+  if (target && target.fields.undoneAt !== null && target.fields.undoneAt !== undefined) {
+    return { status: 'reconciled', opId };
+  }
+  return { status: 'rejected', opId, reason: 'gone' };
+}
+
+/** Reads the live ACK state for one Club operation from the session store, guarded by the live workshop/session. */
+export async function readClubAck117(
+  store: Pick<RecordStore, 'listRecords' | 'listPending' | 'listFailed' | 'listConflicts' | 'getMeta'>,
+  live: () => boolean,
+  track: ClubTrack117,
+): Promise<ClubAck117> {
+  if (!live()) return { status: 'stale', opId: track.opId };
+  const [records, pending, failed, conflicts, rawReceipts] = await Promise.all([
+    store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts(), store.getMeta(CLUB_ACK_META_117),
+  ]);
+  if (!live()) return { status: 'stale', opId: track.opId };
+  return clubAck117(records, pending, failed, conflicts, track, readClubReceipts117(rawReceipts));
+}
+
+export function clubPendingNotice117(action: ClubAction117, online = true): string {
+  const base = action === 'redeem' ? CLUB_REDEEM_PENDING_117 : CLUB_UNDO_PENDING_117;
+  return online ? base : `Sin conexión · ${base}`;
+}
+
+function clubSettlementProblem117(action: ClubAction117, reason: string): string {
+  if (action === 'redeem') {
+    if (reason === 'id_in_use') return CLUB_EMPTY_117;
+    if (reason === 'conflict') return 'No se guardó el canje. Otra persona cambió el jardín.';
+    return clubProblem117(reason);
+  }
+  if (reason === 'gone') return 'No se deshizo el canje. El canje ya no está.';
+  if (reason === 'conflict') return 'No se deshizo el canje. Otra persona cambió el jardín.';
+  if (reason === 'sesion') return STALE;
+  if (CLUB_PROBLEMS[reason] !== undefined) return clubProblem117(reason);
+  return 'No se deshizo el canje. Vuelve a intentar.';
+}
+
+/** Notice to show once a queued op stopped waiting; null means no notice (pending or stale scope). */
+export function clubSettlementNotice117(
+  action: ClubAction117,
+  ack: ClubAck117,
+): { text: string; tone: 'info' | 'error' } | null {
+  switch (ack.status) {
+    case 'pending':
+      return null;
+    case 'acknowledged':
+      return { text: action === 'redeem' ? CLUB_REDEEM_SAVED_117 : CLUB_UNDO_SAVED_117, tone: 'info' };
+    case 'reconciled':
+      return action === 'redeem'
+        ? { text: CLUB_EMPTY_117, tone: 'error' }
+        : { text: 'El canje ya se había deshecho · Jardín actualizado', tone: 'info' };
+    case 'rejected':
+      return { text: clubSettlementProblem117(action, ack.reason), tone: 'error' };
+    case 'conflict':
+      return {
+        text: action === 'redeem'
+          ? 'No se guardó el canje. Otra persona cambió el jardín.'
+          : 'No se deshizo el canje. Otra persona cambió el jardín.',
+        tone: 'error',
+      };
+    case 'stale':
+      return { text: STALE, tone: 'error' };
+  }
+}
 
 export async function loadClub117(
   deps: Pick<CatalogDeps, 'store' | 'engine' | 'author'>,
@@ -273,7 +459,7 @@ export async function redeemClub117(
     today: input.data.today, synced: input.data.synced, cardNumber: input.cardNumber, now: deps.now(), by: deps.author, pickup: pickup117,
   });
   if (!result.ok) return { ok: false, reason: result.reason };
-  return { ok: true };
+  return { ok: true, opId: result.opId };
 }
 
 /** Undoes the latest redemption of this client while its gift is known and not delivered (`planUndoRedemption`). */
@@ -291,7 +477,7 @@ export async function undoClub117(
     today: input.data.today, synced: input.data.synced, id: input.id, now: deps.now(),
   });
   if (!result.ok) return { ok: false, reason: result.reason };
-  return { ok: true };
+  return { ok: true, opId: result.opId };
 }
 
 /** What the web says for each refusal. The domain's words come from the native card, without «d'tallitos». */
@@ -302,5 +488,7 @@ export function clubProblem117(reason: string): string {
   if (reason === 'jardin_incompleto') return 'Revisa el jardín. No hay ocho sellos disponibles.';
   if (reason === 'regalo_desconocido') return 'Espera a que se guarden los cambios pendientes antes de deshacer.';
   if (reason === 'regalo_historico') return 'Un canje anterior ya se entregó; no se deshace.';
+  if (reason === 'id_in_use') return CLUB_EMPTY_117;
+  if (reason === 'conflict') return 'Otra persona cambió el jardín.';
   return CLUB_PROBLEMS[reason] ?? 'No se guardó el canje. Vuelve a intentar.';
 }

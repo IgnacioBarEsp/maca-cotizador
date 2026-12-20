@@ -1,6 +1,6 @@
 // Club Florece web v1.17 (#566): the garden of the client profile («Club Florece», n de 8) with the gift, the order
 // that will earn the next stamp and «Cómo suma cada pedido». The counts come from `club117.ts`.
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Club117 } from '../club/club117';
 import { clubDay117 } from './clubDay117';
 
@@ -51,8 +51,26 @@ function progress(count: number, gift: boolean): string {
   return lead + (count === CARD - 1 ? '¡Solo falta un sello para el regalo!' : `Faltan ${CARD - count} sellos para el regalo.`);
 }
 
+function focusNotice117(node: HTMLElement | null): void {
+  if (node === null) return;
+  try { node.focus(); } catch { /* Sin DOM enfocable. */ }
+  if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+}
+
 export function ClubPanel117({ club, state, status, busy, writable, reward, undo, openOrder, canOpen }: ClubPanelProps117) {
   const undoRef = useRef<HTMLDialogElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const noticeText = club?.notice ?? '';
+  const noticeClient = club?.clientId ?? '';
+  useEffect(() => {
+    if (noticeText === '') return;
+    focusNotice117(noticeRef.current);
+  }, [noticeText, noticeClient]);
+  useEffect(() => {
+    if (status === '') return;
+    focusNotice117(statusRef.current);
+  }, [status]);
   if (state === 'loading' && club === null) {
     return <section className="panel stack garden" data-testid="client-club"><h2>Club Florece</h2><p>Cargando el jardín…</p></section>;
   }
@@ -105,8 +123,8 @@ export function ClubPanel117({ club, state, status, busy, writable, reward, undo
           <div className="item" key={row.id}><span className="grow">{row.folio}<small>{row.note}</small></span></div>
         ))}
       </details>
-      {club.notice ? <p className="notice warn" role="status">{club.notice}</p> : null}
-      {status ? <p role="status">{status}</p> : null}
+      {club.notice ? <p ref={noticeRef} className="notice warn" role="status" tabIndex={-1} data-testid="club-notice">{club.notice}</p> : null}
+      {status ? <p ref={statusRef} role="status" tabIndex={-1} data-testid="club-status">{status}</p> : null}
       <dialog ref={undoRef} className="clientDialog" aria-label="¿Deshacer el canje?">
         <h2>¿Deshacer el canje?</h2>
         <p>Se retirará el regalo y se devolverán los sellos válidos.</p>

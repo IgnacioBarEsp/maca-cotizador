@@ -122,6 +122,17 @@ describe('the server validates the stamps with its own data', () => {
     expect(await check('club-a', redemption('club-a'))).toMatchObject({ ok: true, card: { earned: 8 } });
   });
 
+  it('a corrected payment date replaces its original instead of paying twice', async () => {
+    await put('client', 'club-a', { name: 'Clienta ficticia A' });
+    await paidOrders(7, ['club-a']);
+    await put('order', 'club-ord-corregido', orderFields('club-a'));
+    await put('payment', 'club-pay-original', { orderId: 'club-ord-corregido', amountCents: 30_000 });
+    await put('payment', 'club-pay-corregido', { orderId: 'club-ord-corregido', amountCents: 30_000, replaces: 'club-pay-original' });
+    const group = await readClubGroup(env.DB, 'club-a');
+    expect(group.payments.find(({ id }) => id === 'club-pay-corregido')).toMatchObject({ replaces: 'club-pay-original' });
+    expect(await check('club-a', redemption('club-a'))).toEqual({ ok: false, reason: 'jardin_incompleto' });
+  });
+
   it('a gift order, a deleted order, a reversed or deleted payment earn nothing', async () => {
     await put('client', 'club-a', { name: 'Clienta ficticia A' });
     await paidOrders(4, ['club-a']);

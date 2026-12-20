@@ -69,10 +69,19 @@ function toOrder(row: Row): ClubOrder | null {
   };
 }
 
-function toPayment(row: Row): StoredClubPayment | null {
+export type ClubPaymentRow = StoredClubPayment & { reverses: string | null; replaces: string | null };
+
+function toPayment(row: Row): ClubPaymentRow | null {
   const fields = parse(row.fields);
   if (!fields || !isText(fields.orderId) || !isInteger(fields.amountCents)) return null;
-  return { id: row.id, orderId: fields.orderId, amountCents: fields.amountCents };
+  // Same projection as the app's readPayments: a date-correction replacement must retire its original.
+  return {
+    id: row.id,
+    orderId: fields.orderId,
+    amountCents: fields.amountCents,
+    reverses: typeof fields.reverses === 'string' ? fields.reverses : null,
+    replaces: typeof fields.replaces === 'string' ? fields.replaces : null,
+  };
 }
 
 /** A stored `redemption` record, with its revision for `baseRevision`; null when it does not read as one. */
@@ -102,7 +111,7 @@ export function toRedemption(row: Row): StoredClubRedemption | null {
  * The group of `clientId` as the server has it. Orders are read with their deleted copies; payments and redemptions
  * only while they live. Rows that do not read are left out, so a broken record never earns a stamp.
  */
-export async function readClubGroup(db: D1Database, clientId: string): Promise<ClubGroup117> {
+export async function readClubGroup(db: D1Database, clientId: string): Promise<Omit<ClubGroup117, 'payments'> & { payments: ClubPaymentRow[] }> {
   const clientIds = await readClientGroup(db, clientId);
   const clients = JSON.stringify(clientIds);
   // CROSS JOIN keeps json_each outside, so SQLite looks each id up in the partial index of 0008 instead of walking
@@ -126,7 +135,7 @@ export async function readClubGroup(db: D1Database, clientId: string): Promise<C
   return {
     clientIds,
     orders: orderList,
-    payments: paymentRows.map(toPayment).filter((payment): payment is StoredClubPayment => payment !== null),
+    payments: paymentRows.map(toPayment).filter((payment): payment is ClubPaymentRow => payment !== null),
     redemptions: (redemptions?.results ?? []).map(toRedemption).filter((r): r is StoredClubRedemption => r !== null),
   };
 }
