@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "plan-material-presentation-merge-v117",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La unión en D1 y su reversión son el corte #609. El plan conserva compras confiables y rechaza una temporada que no puede representar."
+}
