@@ -143,8 +143,8 @@ function readFile(file: Blob): Promise<string> {
   });
 }
 
-/** Convierte la foto elegida en un data URL JPEG de 240 × 240, de 30 KB como máximo. */
-export async function fileToAvatar(file: Blob & { type?: string }): Promise<string> {
+/** Convierte la foto elegida en un data URL JPEG de 240 × 240, de `maxBytes` como máximo (30 KB para Cuenta). */
+export async function fileToAvatar(file: Blob & { type?: string }, maxBytes: number = AVATAR_MAX_BYTES): Promise<string> {
   if (!file || !(AVATAR_TYPES as readonly string[]).includes(file.type ?? '')) {
     throw new Error(AVATAR_ERRORS.type);
   }
@@ -165,7 +165,7 @@ export async function fileToAvatar(file: Blob & { type?: string }): Promise<stri
     context.fillStyle = '#fbfaf6';
     context.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
     context.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-    return encodeAvatar(canvas);
+    return encodeAvatar(canvas, maxBytes);
   } catch (error) {
     if (error instanceof Error) {
       const message = error.message;

@@ -19,3 +19,18 @@ it('no intenta contactar cuando falta un E.164', async () => {
   await openClientContact('write', '+5255000001');
   expect(openURL).not.toHaveBeenCalled();
 });
+
+it('abre Instagram solo con un usuario canónico confirmado, sin enlaces inventados', async () => {
+  openURL.mockClear();
+  await openClientContact('instagram', 'maca_flor');
+  await openClientContact('instagram', 'maca.flor');
+  await openClientContact('instagram', '@Maca_Flor');
+  await openClientContact('instagram', 'https://www.instagram.com/maca.flor/');
+  await openClientContact('instagram', 'no vale!!');
+  await openClientContact('instagram', 'https://example.test/maca_flor');
+  await openClientContact('instagram', null);
+  expect(openURL.mock.calls).toEqual([
+    ['https://www.instagram.com/maca_flor/'],
+    ['https://www.instagram.com/maca.flor/'],
+  ]);
+});

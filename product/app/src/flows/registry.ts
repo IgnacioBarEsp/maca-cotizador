@@ -251,12 +251,13 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-10', name: 'Clientas', tab: 'clientas',
-      trigger: 'La pestaña Clientas',
+      trigger: 'La pestaña Clientas; en la ficha web v1.17, «Contactar» (P-131, #636)',
       steps: [
         { screen: 'ClientsScreen', action: 'Buscar por nombre o teléfono y abrir a quien ya está; si no está, «Crear «nombre»» o «Agregar clienta»', result: 'La ficha, o sus datos con lo buscado ya escrito', place: 'pantalla' },
         { screen: 'ClientaFormScreen', action: 'Nombre, teléfono y «Guardar»; si el teléfono ya tiene ficha, «Usar la ficha de …»', result: 'La ficha nueva o la que ya existía', place: 'pantalla' },
         { screen: 'ClientaScreen', action: '«Llamar», «Escribir», abrir un pedido, «Editar» o «Nueva cotización»', result: 'La llamada, el mensaje, el pedido, sus datos o una cotización nueva', place: 'dato' },
         { screen: 'ClientaScreen', action: "Tocar «Club Florece · 3 de 8»: por qué cada pedido suma o no; con 8 de 8, «Canjear d'tallito sorpresa»", result: 'La tarjeta siguiente en 0 de 8, con «Deshacer» mientras el regalo no se entregue', place: 'hoja' },
+        { screen: 'ClientaScreen', action: 'P-131 · En la ficha web v1.17, «Contactar» abre la hoja de canales: «Llamada» con el teléfono canónico y «WhatsApp» solo si el canal está declarado; «Instagram» queda inactivo sin handle confirmado y «Cerrar» o un rechazo devuelven el foco a «Contactar»', result: 'La llamada o WhatsApp reales se abren con el dato confirmado; sin dato válido no se crea enlace ni se simula un envío', place: 'hoja' },
       ],
       taps: { usual: 4, long: 13, source: 'recorrido' },
       remember: 'La búsqueda',
@@ -562,6 +563,8 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Salir sin guardar', file: 'src/ui/LeaveSheet117.tsx', kind: 'borra', guard: 'confirmar', issue: 597, how: 'Solo aparece cuando el borrador no se pudo guardar al salir; «Seguir editando» es la acción principal y conserva todo lo escrito' },
     { label: 'Mover a la papelera', file: 'src/ui/MoveToBin555.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'La hoja abre con el foco en «Conservar …»; mover no borra y el aviso «En Más → Papelera.» ofrece «Deshacer»' },
     { label: 'Mover a la papelera', file: 'src/ui/ClientProfile117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Quitar foto', file: 'src/ui/ClientForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 636, how: 'Quita la foto del borrador con «Deshacer» y foco en él; al guardar la retirada, la ficha enfoca «Deshacer» con la revisión posterior para devolverla sin pisar un cambio remoto' },
+    { label: 'Descartar', file: 'src/ui/ClientForm117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 636, how: 'Es la respuesta de la hoja «¿Guardar los cambios?» de F-10, junto a «Guardar» y «Seguir editando»; descarta lo editado sin guardarlo' },
     { label: 'Mover a la papelera', file: 'src/ui/Bouquets117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
     { label: 'Mover a la papelera', file: 'src/ui/MaterialForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que nombra los ramos que quedan por revisar; después el aviso ofrece «Deshacer»' },
     { label: 'Reactivar', file: 'src/ui/Bin555.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 555, how: 'Abre la confirmación que dice a qué estado vuelve y nombra el reembolso o crédito; «Conservar cancelado» no escribe' },

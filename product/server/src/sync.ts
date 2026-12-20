@@ -49,7 +49,7 @@ import {
   readCounterSaleMarker117,
   sameFields117,
 } from '../../shared/src/domain/counter-quote117';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, RECORD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
@@ -69,12 +69,12 @@ import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import { currentEpoch } from './auth';
 import type { QueryBudget } from './db-budget';
-import { orderExtensions117Enabled, orderExtensionsEnabled117, presentationWriterHeld, type DeviceContext, type Env } from './env';
+import { clientProfileExtensions117Enabled, clientProfileExtensionsEnabled117, orderExtensions117Enabled, orderExtensionsEnabled117, presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
 import { prepareTrackWrite } from './tracking';
 
-export { orderExtensions117Enabled, orderExtensionsEnabled117, presentationWriterHeld };
+export { clientProfileExtensions117Enabled, clientProfileExtensionsEnabled117, orderExtensions117Enabled, orderExtensionsEnabled117, presentationWriterHeld };
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -155,7 +155,7 @@ interface Plan {
   permissionGuard555?: PapeleraPermission555;
   /** #94: platform order creates recheck current device/account/workshop/epoch permission inside the batch. */
   platformGuard117?: PlatformOrderGuard117;
-  /** #624: counter sale and reversal recheck current session/account/workshop/order permission inside the batch. */
+  /** #624/#636: counter sale/reversal and client-profile writes recheck current session/account/workshop/entity permission inside the batch. */
   counterGuard624?: CounterGuard624;
   /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
   epochGuarded117?: boolean;
@@ -283,12 +283,22 @@ export const ORDER_EXTENSIONS_DISABLED_REASON117 = 'order_extensions_disabled';
 export const PAGE_EDITOR117_DISABLED_REASON117 = 'page_editor_disabled';
 /** #565 p7: the first explicit bouquet visibility decision must carry its typed setting companion. */
 export const PAGE_VISIBILITY_COMPANION_REQUIRED117 = 'page_visibility_requires_companion';
+/** #636: client-profile extension writes stay paused until the Worker flag is exactly `true`. */
+export const CLIENT_PROFILE_EXTENSIONS_DISABLED_REASON117 = 'client_profile_extensions_disabled';
+const CLIENT_PROFILE_FIELDS117 = ['portrait117', 'instagramHandle117'] as const;
 
 function isOrderExtension117(op: Operation): boolean {
   return op.counterSale117 !== undefined || op.counterReversal117 !== undefined;
 }
 
-/** #624: counter sale/reversal reserve their full measured lane; #565 p7 companion keeps the same safe lane. */
+/** #636: any explicit portrait or Instagram handle in a client create/update enters the extension lane, even unchanged. */
+function touchesClientProfile117(op: Operation): boolean {
+  if (op.entity !== 'client' || (op.kind !== 'create' && op.kind !== 'update')) return false;
+  return CLIENT_PROFILE_FIELDS117.some((field) => Object.hasOwn(op.fields, field));
+}
+
+/** #624: counter sale/reversal reserve their full measured lane; #565 p7 companion and #636 client-profile keep the same safe lane. */
+
 function perAttemptReservation(op: Operation): number {
   return isOrderExtension117(op) || op.pageVisibility117 !== undefined ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
 }
@@ -508,6 +518,10 @@ async function applyOperation(
     }
     // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     const beforeHold = current ? parseFields(current) : null;
+    // #636: a missing profile capability pauses only new portrait/Instagram writes; ordinary client writes stay untouched.
+    if (touchesClientProfile117(op) && !clientProfileExtensions117Enabled(env)) {
+      return invalid(op, CLIENT_PROFILE_EXTENSIONS_DISABLED_REASON117, current);
+    }
     // #622/#628: an already-applied op was answered above (idempotent replay); refuse only the new editDelivery
     // contract unless the exact release flag enables it. A simple legacy patch stays an ordinary order update,
     // and an anonymized record keeps precedence over the feature gate.
@@ -746,9 +760,11 @@ async function planOperation(
         if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
       }
       if (op.entity !== 'order') {
+        const clientProfileGuard = touchesClientProfile117(op) ? await liveEntityGuard117(env, device, permissionFor('client')) : undefined;
         return {
           statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)],
           ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
+          ...(clientProfileGuard ? { counterGuard624: clientProfileGuard, epochGuarded117: true } : {}),
         };
       }
       const order = await prepareOrder(env, device, op, nowIso, log, requestEpoch);
@@ -860,6 +876,7 @@ async function planOperation(
         if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
       }
       let before = parseFields(current);
+      const clientProfile = touchesClientProfile117(op);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
       if (pricing && (![PROTOCOL_VERSION, 6, 5, 4, 3].includes(op.protocolVersion) || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
@@ -927,6 +944,15 @@ async function planOperation(
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
       // The retention cleared it: no device may write a personal datum back (D-019, #97).
       if (before.anonymizedAt && writesPersonalField(op.entity, op.fields)) return invalid(op, 'anonymized', current);
+      // #636: an explicit portrait or Instagram write lands only on the exact revision the device read, never chained.
+      if (clientProfile) {
+        if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) {
+          return invalid(op, 'missing_revision', current);
+        }
+        if (current.revision !== op.baseRevision || op.prevOpId != null) {
+          return conflict(op, current, 'stale_revision');
+        }
+      }
       const merged = { ...before, ...op.fields };
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
@@ -1437,6 +1463,10 @@ async function planOperation(
         ...(platformReactivationGuard117 && { platformGuard117: platformReactivationGuard117 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
         ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
+        ...(clientProfile ? {
+          counterGuard624: await liveEntityGuard117(env, device, permissionFor('client')),
+          epochGuarded117: true,
+        } : {}),
       };
     }
 
@@ -2094,7 +2124,7 @@ function platformAbortGuard117(env: Env, conditions: readonly SqlCondition117[])
     .bind(...conditions.flatMap(({ params }) => params));
 }
 
-/** SQL boolean that is true when the current device/account/workshop no longer authorizes the create. */
+/** SQL boolean that is true when the current device/account/workshop no longer authorizes the write of that entity. */
 function platformPermissionInvalid117(
   device: DeviceContext,
   expectedWorkshop: string | null,
@@ -2495,7 +2525,11 @@ function validatePatch(fields: Fields, entity: EntityName): string | null {
   for (const [key, value] of entries) {
     if (key.length > 64) return 'bad_fields';
     if (typeof value === 'string' && value.length > JSON_FIELD_MAX_BYTES) {
-      return (entity === 'quote' || entity === 'order') && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+      // #636: the 12 KiB portrait data URL slightly exceeds the generic field cap; the dictionary parser validates it.
+      const portrait117 = entity === 'client' && key === 'portrait117' && value.length <= RECORD_MAX_BYTES;
+      if (!portrait117) {
+        return (entity === 'quote' || entity === 'order') && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+      }
     }
     if (typeof value === 'number' && !Number.isFinite(value)) return 'bad_fields';
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) return 'bad_fields';

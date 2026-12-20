@@ -19,7 +19,8 @@ export interface Env {
   DIAGNOSTICS?: string;
   /**
    * Workshop whose Mi página the public read-only routes publish (#565). Unset: both public routes answer 404. With the
-   * isolated entry it must equal WORKSHOP_ID.
+   * isolated entry it must equal WORKSHOP_ID. #640: only the real active workshop may publish its public page; it must
+   * match WORKSHOP_ID.
    */
   PUBLIC_PAGE_WORKSHOP?: string;
   /** Workers Rate Limiting binding of the public page JSON, 60 requests a minute per address (hot-patch.md of #565). */
@@ -43,17 +44,19 @@ export interface Env {
    * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
-  /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
-  PAGE_EDITOR117_ENABLED?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** #640: exact flags for the four p7 writers; only the literal "true" enables each one. */
   QUOTE_DRAFT_DISCARD117_ENABLED?: string;
+  /**
+   * "true" enables the v1.17 client-profile extension writers (#636 portrait117 and instagramHandle117) in the
+   * Worker before the cut; ordinary client fields stay free and replays remain compatible. Only the exact literal
+   * "true" enables them; absent, false or aliases keep them paused.
+   */
   CLIENT_PROFILE_EXTENSIONS117_ENABLED?: string;
   CLUB_REDEMPTION117_ENABLED?: string;
+  /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
   PAGE_EDITOR117_ENABLED?: string;
-  /** #640: only the real active workshop may publish its public page; it must match WORKSHOP_ID. */
-  PUBLIC_PAGE_WORKSHOP?: string;
   /** #640: canonical ISO UTC cutoff of historical Club redemptions; required to activate the p7 workshop. */
   CLUB_HISTORICAL_CUTOFF117?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
@@ -205,3 +208,10 @@ export function workshopP7State(env: Pick<
 export function workshopP7Active(env: Parameters<typeof workshopP7State>[0]): boolean {
   return workshopP7State(env) === 'activo';
 }
+
+/** #636: only the exact literal "true" enables client-profile extension writes; ordinary client fields stay free. */
+export function clientProfileExtensions117Enabled(env: Pick<Env, 'CLIENT_PROFILE_EXTENSIONS117_ENABLED'>): boolean {
+  return env.CLIENT_PROFILE_EXTENSIONS117_ENABLED === 'true';
+}
+
+export const clientProfileExtensionsEnabled117 = clientProfileExtensions117Enabled;

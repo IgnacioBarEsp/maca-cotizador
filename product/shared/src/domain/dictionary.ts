@@ -18,6 +18,7 @@ import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, 
 import { checkModelPage117, checkPagePosts117, checkSettingPage117 } from './page117';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
 import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
+import { instagramHandle117, parseClientPortrait117 } from './client-portrait117';
 import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 
 export { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
@@ -56,7 +57,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields).
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
-  client: ['name', 'phone', 'notes'],
+  client: ['name', 'phone', 'notes', 'portrait117', 'instagramHandle117'],
   quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117', 'counterSale117'],
   order: [
     'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
@@ -579,6 +580,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     phone: opt(phone),
     channel: req(oneOf(CLIENT_CHANNELS)),
     notes: opt(text(NOTE_MAX)),
+    portrait117: opt((value) => (parseClientPortrait117(value) !== null ? null : 'retrato')),
+    instagramHandle117: opt((value) => (instagramHandle117(value) ? null : 'instagram')),
     mergedInto: opt(id),
     anonymizedAt: opt(instant),
     binnedAt117: opt(instant),
