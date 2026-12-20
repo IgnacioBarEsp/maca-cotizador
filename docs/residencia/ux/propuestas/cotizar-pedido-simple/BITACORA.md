@@ -147,6 +147,16 @@ Hasta la ronda 7, ninguna tuvo un Blocker; la 8 tuvo uno, que los toques simulad
     apareció con ratón y teclado reales. Una pantalla no se rehace mientras un toque está a medias.
 16. **Las propias reglas de Ignacio también lo corrigen a él.** Pidió dejar la fecha junto al sello; al ver la pregunta,
     él mismo la quitó por no repetir. Conviene preguntar aunque la nota sea suya.
+17. **Cargar el negocio sin cargar la pantalla.** La ronda 9 puso todo lo que producción pide en Apartar, y la pantalla
+    pasó a medir 2,750 px con cuatro errores en rojo a la vez. Ignacio: «un flujo jamás debería tener tanto ruido». Los
+    datos que solo aplican a un caso (el envío) van en una hoja que abre ese caso; la pantalla se queda con un resumen y
+    «Cambiar». Ahora mide 1,455 px.
+18. **Los errores esperan.** Se marcan al tocar «Listo» o «Apartar», no mientras se llena. Lo que falta no usa el mismo
+    ícono que un aviso.
+19. **Un aviso tiene que verse donde se decide.** El triángulo arriba era lo que pidió Ignacio, pero al bajar a «Apartar»
+    ya no se veía. El mismo aviso en el pie, junto al botón, se ve siempre y no detiene. Nunca se exige el porqué.
+20. **No añadir botones a lo que ya se eligió.** La hora era el cuadro con flechas; sumarle turnos fue ruido. Lo elegido
+    se respeta, y si falta algo se propone aparte, como variante.
 
 ## La diferencia entre los dos diseños
 
@@ -168,6 +178,9 @@ En detalle, con la calificación, en [AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-P
 1. Arreglar en producción «Apartar pedido» del editor, que hoy no aparta. Es un cambio aparte del rediseño.
 2. ~~Cuando Ignacio elija filtros, calendario y hora: crítica y filas P-117 y P-119.~~ Hecho en la ronda 8. Quedan sus
    cinco preguntas (la «7», las flechas ⌄ ⌃, «24 dic», los conteos de los rangos y dónde va «Precio»).
-3. Diseñar dentro de la D lo que producción ya cubre y el prototipo no: reglas de compra, envío con turno, zona y costo,
-   destinatario, mensaje de la tarjeta, dos opciones e imprimir.
+3. ~~Diseñar dentro de la D lo que producción ya cubre y el prototipo no.~~ Hecho en la ronda 9, con Apartar sin ruido
+   (envío en hoja y aviso en el pie). Quedan sus cinco preguntas y lo anotado (la hoja del envío bajo el pliegue,
+   «Cambiar la entrega» en dos pantallas, «se lo devuelvo»).
 4. La tira en 10-flujos, el change SDD de #596 y la implementación pantalla por pantalla, con prueba en el S21.
+5. Con el visto bueno de Ignacio: el resto de las pantallas (Clientes, Catálogo y precios, Dinero, Compras, Ajustes,
+   Entrada y Más) por lotes, con las lecciones de arriba.

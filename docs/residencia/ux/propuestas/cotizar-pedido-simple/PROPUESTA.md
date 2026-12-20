@@ -1,4 +1,4 @@
-# Cotizar y pedido más simples · rondas 1 a 8
+# Cotizar y pedido más simples · rondas 1 a 9
 
 Issue [#596](https://github.com/IgnacioBarEsp/maca-cotizador/issues/596), 18 y 19 de diciembre de 2026. Es un cambio
 estructural de [08](../../08-protocolo-de-diseno.md): mueve datos y acciones, quita un estado y cambia el flujo de
@@ -10,7 +10,134 @@ estructura de la B, con las notas de Ignacio sobre la ronda 3. Ignacio eligió l
 [ronda 6](#ronda-6-19-de-diciembre) suma el relieve y sus notas sobre filtros, hora, calendario y recibo. La [ronda 7](#ronda-7-19-de-diciembre)
 aplica dos notas más y compara el prototipo con producción ([AUDITORIA-VS-PRODUCCION.md](AUDITORIA-VS-PRODUCCION.md)); el
 camino completo está en [BITACORA.md](BITACORA.md). En la [ronda 8](#ronda-8-19-de-diciembre) Ignacio eligió filtros, calendario y
-hora, y se corrigió lo que encontró la crítica de esas piezas.
+hora, y se corrigió lo que encontró la crítica de esas piezas. La [ronda 9](#ronda-9-19-de-diciembre) carga en la D lo
+que producción ya cubre y rehace Apartar sin ruido, con variantes y la elegida por delegación.
+
+## Ronda 9 (19 de diciembre)
+
+**TLDR.**
+- **Lo que faltaba.** La D ya cubre lo que producción hace (punto 3 de «Qué sigue»):
+  - en la cotización: tamaños, dos opciones, insumos por color y por paquete, el costo que falta, foto de la tarjeta e
+    imprimir;
+  - al apartar: envío, quién recibe, mensaje, reglas de compra y pedido parecido;
+  - en el pedido: «Antes de salir», anular con motivo, quién lo recibió y saldo a favor;
+  - en la Agenda: atrasados, «Mostrar» y buscar en todas las fechas.
+- **«Revisar insumos» en producción** no viene de paquetes, tamaños ni variantes, sino de insumos guardados sin costo.
+  Producción ya tiene presentaciones y colores en sus datos, pero ninguna pantalla los crea. Corregir esos costos
+  le toca a MACA. En el diseño faltaba decir **cuál** insumo no tiene costo y dejar capturarlo ahí mismo, y eso ya lo
+  hace la D.
+- **Apartar sin ruido.** Ignacio vio Apartar con todo lo nuevo y dijo «muchos errores y ruido». Se rehízo en dos ejes, con
+  variantes:
+  - **Elegida por delegación:** envío **A · en una hoja** y reglas **E · aviso en el pie**.
+  - **Alto a 360:** de 2,750 a 1,455 px.
+  - **Errores en rojo a la vez:** de cuatro a ninguno hasta tocar «Apartar».
+- **Dos críticas de las dos mitades** en un contexto limpio, con ratón y teclado reales, y una revisión de la lógica con
+  DeepSeek.
+  - **Primera:** 2 Blocker y 15 Major.
+  - **Segunda, sobre las variantes:** 0 Blocker y 7 Major (4 de la elegida).
+  - Todos los Blocker y Major de la combinación elegida están corregidos y medidos. Los Major que solo aplican a otras
+    variantes quedan anotados en «Crítica».
+- Prototipo: [`prototipo-r9.html`](prototipo-r9.html). Capturas: [`capturas-r9/`](capturas-r9/). Contraste:
+  [`contraste-r9.md`](contraste-r9.md).
+
+**Lo añadido (lo que producción ya cubre).**
+
+| Pantalla | Añadido |
+|---|---|
+| Cotización | Tamaño Chico, Mediano y Grande, cada uno con su receta. «Ofrecer otra opción a la clienta» (pestañas «Opción 1 · $» y «Opción 2 · $», o un renglón con `?op=renglon`). «Añadir flores e insumos» con color o medida y «Cómo lo compras»: por tallo o por paquete, con su costo por tallo. «Falta el costo» en su línea, con una hoja para capturarlo: lo toman todos los ramos que lo llevan y se puede deshacer. Foto de la tarjeta: la del ramo, otra del catálogo, una tuya o ninguna. «Imprimir o guardar PDF» en ⋮ |
+| Apartar | Zona con su costo de envío, calle, referencias, quién recibe (ya lleno con la clienta), su teléfono y si es sorpresa. Mensaje de la tarjeta. Reglas de compra: anticipación, domingos, zona, horario y anticipo. Total con envío. «¿Es otro pedido?» si la clienta ya tiene uno parecido. «¿Cuál eligió?» cuando hay dos opciones |
+| Pedido | Dirección, quién recibe, quién reparte y mensaje. «Antes de salir». Anular, corregir y cancelar con motivo. Quién lo recibió. Saldo a favor si el total baja. Recibo con el ramo y el envío aparte, y un folio por pedido. Cambiar la entrega con día y hora primero; si se sale de las reglas, queda en los movimientos |
+| Agenda | «Atrasados» arriba. «Mostrar»: sin filtro, por entregar, atrasados, por cobrar, entregados y cancelados. Buscar por clienta, ramo, folio o fecha, en todas las fechas. Los cancelados no dicen «Resta» |
+
+**Apartar sin ruido: las variantes.** Hay dos ejes en la barra del prototipo, «Apartar: la entrega» y «Apartar: las
+reglas». Las tres entregas se midieron en el caso largo: a domicilio, en domingo y con una zona fuera de la ciudad.
+
+| Entrega | Qué se ve | Alto a 360 | Crítica |
+|---|---|---|---|
+| **A · El envío en una hoja** (elegida) | Al elegir «A domicilio» se abre una hoja. Quien recibe ya es la clienta. La pantalla lo resume en tres renglones con «Cambiar» | 1,455 px | Es lo que pidió Ignacio. El modo y el pago siguen a la vista. Caso largo: 6 toques |
+| B · Lo justo en la pantalla | Zona en un cuadro y calle en la pantalla. Quién recibe va en un renglón | 1,608 px | Devuelve la dirección a la pantalla. Es la más larga y la que más pide (9 toques) |
+| C · Todo en renglones | Día y hora; luego Entrega, Mensaje y Pago inicial, cada uno con su hoja | 1,151 px | La más limpia, pero esconde la forma de pago (5 toques con transferencia). Queda de respaldo |
+
+| Reglas | Cómo avisa | Crítica |
+|---|---|---|
+| **E · Aviso en el pie** (elegida) | Una línea dorada sobre el total: «2 cosas fuera de tus reglas». Al tocarla se abre qué se sale y por qué se acepta (opcional). No detiene | Nació del M-1 de la A: el aviso que pidió Ignacio, pero donde siempre se ve |
+| A · Aviso arriba | Un triángulo con el número junto a «Cotización» | Major: al bajar a «Apartar», el triángulo queda fuera de la vista |
+| B · Al apartar | Al tocar «Apartar» se abre una ventana con «Revisar» o «Apartar así» | Major: confirma algo que se puede deshacer |
+| C · Junto al dato | Una línea dorada bajo el día, la hora, la zona o el anticipo | La recomendó la crítica. Suma 58 px y repite el aviso en cada dato |
+| D · Sin avisos | Nada | Quita una regla de producción sin decirlo |
+
+Además:
+- La hora volvió al cuadro con flechas que eligió Ignacio, sin turnos.
+- El mensaje de la tarjeta es un renglón «Añadir».
+- «Cómo pagó» va en una fila de fichas.
+- Los errores salen al tocar «Listo» en la hoja o «Apartar». En la pantalla solo dice «Faltan datos del envío» y el foco
+  va a «Completar envío», al centro, sin que el pie lo tape.
+
+**Elegido por delegación.**
+- **Entrega A:** la recomiendan la crítica y la nota de Ignacio.
+- **Reglas E, en lugar de la C que recomendó la crítica:** la C repite el aviso junto a cada dato y vuelve a meter
+  líneas en la pantalla, que era el ruido. La E es lo que pidió Ignacio (un aviso que se toca para ver qué pasa), puesta
+  donde se ve al apartar.
+- **La E no pasó por una segunda crítica:** solo la cubren el verificador y la sonda.
+- **Para cambiarla:** Ignacio puede pasar a C (o a cualquier otra) desde la barra.
+
+**Crítica y correcciones (lo elegido).**
+
+| Id | Qué pasaba | Cómo quedó |
+|---|---|---|
+| B-1 | Al cambiar de tamaño se perdían las cantidades | Cada tamaño guarda su receta y se puede volver |
+| B-2 | La Agenda mostraba números sueltos | Arreglado (la lista pasaba el índice como día) |
+| M-1 | Al vencer el aviso, el foco saltaba fuera de la hoja | El foco solo se mueve si estaba en el aviso |
+| M-2 | Deshacer un pago o una entrega dejaba «Lo recibió» | Deshacer lo borra |
+| M-3 | Al bajar el total de un pedido pagado no se veía el saldo | «A favor de» en Pagos y en el aviso |
+| M-4 | «¿Cuál eligió?» llegaba ya marcada | Llega sin marcar y lo pide al apartar |
+| M-5 | «Ver el que ya está» perdía la cotización | La guarda primero y lo avisa |
+| M-6 | «Quitar» quitaba la opción equivocada | Quita la que nombra |
+| M-7, M-8 | La búsqueda solo miraba el día; los cancelados decían «Resta» | Busca en todas las fechas; los cancelados no suman |
+| M-9, M-10 | Cambiar la entrega prometía anotarlo y no lo hacía; el día y la hora quedaban abajo | Día y hora primero, el aviso junto a ellos, y «Entrega cambiada fuera de reglas (día)» en los movimientos |
+| M-12, M-13, M-15 | Opciones sin precio en la pestaña, dos camiones, líneas del mismo nombre | «Opción 1 · $», un solo camión, nombre con presentación |
+| 9b M-2 | Al cambiar de clienta, recibía la anterior | Si recibía la clienta, ahora recibe la nueva |
+| 9b M-3 | La hoja reabierta no marcaba el error; un teléfono mal escrito decía «Falta» | Marca el campo y lo enfoca; dice «Revisa el teléfono del envío» |
+| 9b M-4 | El mismo ⚠ dorado para lo que falta y para las reglas | Lo que falta va sin ícono |
+| 9b M-5 | Igual que M-9 | Corregido |
+
+Major de variantes no elegidas (anotados):
+- `rg=arriba`: el triángulo queda fuera de la vista. Es la razón de la E.
+- `rg=apartar`: la ventana confirma algo que se puede deshacer. Su «Apartar así» ya no se arrastra al deshacer.
+- `ap=filas`: repetía el camión; el título ya no lo lleva.
+
+De los Minor también quedaron resueltos:
+- Con flechas, «A domicilio» ya no abre la hoja sola (WCAG 3.2.2).
+- El resumen del envío va sin caja, alineado con «A domicilio».
+- Al 200 %, «Cambiar» baja.
+- Con un importe inválido, el botón dice solo «Apartar».
+- La hoja de reglas enfoca su título.
+- «Antes de salir» ya no va en negritas; en Listo queda «Antes de salir: todo revisado» (o cuántos faltan).
+- «Domicilio y hora confirmados» ya no habla de turnos.
+
+Quedan anotados:
+- Elegir «se lo devuelvo» en el saldo a favor.
+- La hoja del envío mide 803 px y deja «Es sorpresa» bajo el pliegue.
+- «Cambiar la entrega» mide dos pantallas.
+- En el detalle del pedido no se ve que salió de reglas; solo está en los movimientos.
+- A 1280, la columna izquierda acaba antes.
+- «Cerrar» en las hojas conserva lo escrito.
+
+**Medido.**
+- Verificador de la ronda 9: 64 comprobaciones sin fallos.
+- Verificador de la ronda 5: 54 sin fallos.
+- Flujo a 360 y a 1280: todo pasa, y la consola queda sin errores.
+- Sonda en Día, Noche y 200 %, en Apartar A, B y C, la hoja del envío, las reglas, las opciones y «Cambiar la entrega»:
+  sin desbordes, sin objetivos chicos y sin ids repetidos.
+- Contraste: el dorado del aviso en el pie da 6.20:1 en Día; el mínimo de Noche es 4.88:1.
+- Caso usual (recoge en tienda, día puesto, anticipo bajo el 50 %): 12 toques a 360; con la ventana de la B eran 13.
+
+**Preguntas para Ignacio.**
+1. Producción no deja cotizar si un insumo no tiene costo. La D deja cotizar y dice cuál falta. ¿Así?
+2. Producción pide el motivo de cada excepción a las reglas; la D lo deja opcional. ¿Opcional?
+3. La regla de un día de anticipación, ¿aplica también a recoger en tienda?
+4. Dos opciones: ¿pestañas (las que van) o el renglón bajo el precio?
+5. ¿Lo usual es que reciba otra persona? Si sí, quién recibe empieza vacío en lugar de con la clienta.
 
 ## Ronda 8 (19 de diciembre)
 
