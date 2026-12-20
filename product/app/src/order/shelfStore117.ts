@@ -7,9 +7,15 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { readOrders, type OrderRecord } from './repository';
 import {
   encodeStock541,
+  formatStockKey541,
   readStock541,
   type Stock541,
 } from '../../../shared/src/domain/shelf117';
+import type {
+  Extra545,
+  Ingredient545,
+} from '../../../shared/src/domain/additions117';
+import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
 import { changeStock541 } from './purchases117';
 import type { Change541, Source541 } from './purchaseTypes117';
 
@@ -89,26 +95,280 @@ function byId(a: { id: string }, b: { id: string }): number {
   return 0;
 }
 
+function sortCanonical541<T>(rows: T[]): T[] {
+  return rows.sort((a, b) => {
+    const left = JSON.stringify(a) ?? '';
+    const right = JSON.stringify(b) ?? '';
+    if (left < right) return -1;
+    if (left > right) return 1;
+    return 0;
+  });
+}
+
+type EffectivePresentation541 = {
+  id: string;
+  recipeUnit: string;
+  unitsPerPackage: number;
+  label: string | null;
+  size: string | null;
+  colorId: string | null;
+  color: string | null;
+  packagePriceCents: number | null;
+  active: boolean;
+};
+
+type EffectiveColor541 = {
+  id: string;
+  label: string;
+};
+
+function record541(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function optionalTrimmedString541(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function optionalNonNegativeCents541(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+function firstTrimmedString541(
+  record: Record<string, unknown> | null,
+  keys: readonly string[],
+): string | null {
+  if (record === null) return null;
+  for (const key of keys) {
+    const value = optionalTrimmedString541(record[key]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+function colorEntryLabel541(value: unknown): string | null {
+  return firstTrimmedString541(record541(value), [
+    'label',
+    'name',
+    'colorLabel',
+    'presentationColorLabel',
+    'nombre',
+  ]);
+}
+
+function colorLabelFromMaterial541(item: MaterialRecord, colorId: string | null): string | null {
+  if (colorId === null) return null;
+  const record = record541(item);
+  const colors = record !== null && Array.isArray(record['colors']) ? record['colors'] : [];
+  let archived: string | null = null;
+  for (const color of colors) {
+    const entry = record541(color);
+    if (entry === null || entry['id'] !== colorId) continue;
+    const label = colorEntryLabel541(entry);
+    if (label === null) continue;
+    if (entry['active'] === true) return label;
+    if (archived === null) archived = label;
+  }
+  return archived;
+}
+
+function effectiveColorLabels541(item: MaterialRecord): EffectiveColor541[] {
+  const record = record541(item);
+  const colors = record !== null && Array.isArray(record['colors']) ? record['colors'] : [];
+  const itemActive = item.active === true;
+  const best = new Map<string, { rank: number; label: string }>();
+  for (const color of colors) {
+    const entry = record541(color);
+    if (entry === null || typeof entry['id'] !== 'string') continue;
+    const label = colorEntryLabel541(entry);
+    if (label === null) continue;
+    const rank = (itemActive ? 2 : 0) + (entry['active'] === true ? 1 : 0);
+    const previous = best.get(entry['id']);
+    if (previous === undefined || rank > previous.rank) {
+      best.set(entry['id'], { rank, label });
+    }
+  }
+  return sortCanonical541(
+    Array.from(best, ([id, entry]) => ({ id, label: entry.label })),
+  );
+}
+
+function effectivePresentation541(
+  item: MaterialRecord,
+  presentation: NonNullable<MaterialRecord['presentations']>[number],
+): EffectivePresentation541 | null {
+  const presentationId = typeof presentation.id === 'string' ? presentation.id : '';
+  const recipeUnit =
+    typeof presentation.recipeUnit === 'string' && presentation.recipeUnit.length > 0
+      ? presentation.recipeUnit
+      : item.recipeUnit;
+  if (formatStockKey541(item.id, recipeUnit, presentationId) === null) return null;
+  const rawPack = presentation.unitsPerPackage;
+  const pack =
+    typeof rawPack === 'number' && Number.isFinite(rawPack) && rawPack > 0
+      ? rawPack
+      : 1;
+  const label =
+    typeof presentation.label === 'string' && presentation.label.length > 0
+      ? presentation.label
+      : null;
+  const record = record541(presentation);
+  const size = firstTrimmedString541(record, ['size', 'presentationSize']);
+  const colorId = firstTrimmedString541(record, ['colorId']);
+  const directColor = firstTrimmedString541(record, [
+    'colorLabel',
+    'presentationColorLabel',
+    'colorName',
+    'presentationColor',
+  ]);
+  const color = directColor ?? colorLabelFromMaterial541(item, colorId);
+  const packagePriceCents = optionalNonNegativeCents541(record?.['packagePriceCents']);
+  return {
+    id: presentationId,
+    recipeUnit,
+    unitsPerPackage: pack,
+    label,
+    size,
+    colorId,
+    color,
+    packagePriceCents,
+    active: presentation.active === true,
+  };
+}
+
+function effectiveLinePresentation541(line: unknown) {
+  const record = record541(line);
+  return {
+    presentationSize: firstTrimmedString541(record, ['presentationSize', 'size']),
+    presentationColor: firstTrimmedString541(record, [
+      'colorLabel',
+      'presentationColorLabel',
+      'colorName',
+      'presentationColor',
+    ]),
+    presentationColorId: firstTrimmedString541(record, ['colorId', 'presentationColorId']),
+  };
+}
+
+function effectiveOrderLine541(line: Extract<OrderRecord['lines'][number], { type: 'material' }>) {
+  const presentationId =
+    typeof line.presentationId === 'string' && line.presentationId.length > 0
+      ? line.presentationId
+      : null;
+  const presentationLabel =
+    typeof line.presentationLabel === 'string' && line.presentationLabel.length > 0
+      ? line.presentationLabel
+      : null;
+  return {
+    materialId: line.materialId,
+    name: line.name,
+    recipeUnit: line.recipeUnit,
+    qty: line.qty,
+    measure: line.measure,
+    unitsPerPackage: line.unitsPerPackage,
+    presentationId,
+    presentationLabel,
+    ...effectiveLinePresentation541(line),
+    packagePriceCents: optionalNonNegativeCents541(record541(line)?.['packagePriceCents']),
+  };
+}
+
+function effectiveIngredient541(line: Ingredient545) {
+  const presentationId =
+    typeof line.presentationId === 'string' && line.presentationId.length > 0
+      ? line.presentationId
+      : null;
+  const presentationLabel =
+    typeof line.presentationLabel === 'string' && line.presentationLabel.length > 0
+      ? line.presentationLabel
+      : null;
+  return {
+    materialId: line.materialId,
+    name: line.name,
+    recipeUnit: line.recipeUnit,
+    qty: line.qty,
+    measure: line.measure,
+    unitsPerPackage: line.unitsPerPackage,
+    presentationId,
+    presentationLabel,
+    ...effectiveLinePresentation541(line),
+  };
+}
+
+function effectiveExtra541(extra: Extra545) {
+  if (extra.kind === 'same') {
+    return { kind: 'same' as const };
+  }
+  if (extra.kind === 'detail') {
+    return {
+      kind: 'detail' as const,
+      materialId: extra.materialId,
+      name: extra.name,
+      unit: extra.unit,
+      qty: extra.qty,
+    };
+  }
+  return {
+    kind: 'model' as const,
+    lines: extra.lines.map(effectiveIngredient541),
+  };
+}
+
 function orderFingerprint(orders: readonly OrderRecord[]): string {
-  const rows = orders.map((order) => ({
-    id: order.id,
-    lines: order.lines,
-    stateHistory: order.stateHistory,
-    state: order.state,
-    deliveryDate: order.deliveryDate,
-  }));
+  const rows = orders.map((order) => {
+    const extras = readBooking117(order.fields?.booking117)?.extras ?? [];
+    return {
+      id: order.id,
+      practice: order.practice === true,
+      deliveryDate: order.deliveryDate,
+      state: order.state,
+      stateHistory: order.stateHistory.map((change) => ({
+        from: change.from,
+        to: change.to,
+        at: change.at,
+      })),
+      lines: order.lines
+        .filter((line): line is Extract<OrderRecord['lines'][number], { type: 'material' }> =>
+          line.type === 'material',
+        )
+        .map(effectiveOrderLine541),
+      extras: sortCanonical541(extras.map(effectiveExtra541)),
+    };
+  });
   rows.sort(byId);
   return JSON.stringify(rows);
 }
 
 function itemFingerprint(items: readonly MaterialRecord[]): string {
-  const rows = items.map((item) => ({
-    id: item.id,
-    name: item.name,
-    recipeUnit: item.recipeUnit,
-    unitsPerPackage: item.unitsPerPackage,
-    active: item.active,
-  }));
+  const rows = items.map((item) => {
+    const baseValid = formatStockKey541(item.id, item.recipeUnit) !== null;
+    const presentations = Array.isArray(item.presentations) ? item.presentations : [];
+    const effectivePresentations = baseValid
+      ? presentations
+          .filter((presentation) => presentation && typeof presentation === 'object')
+          .map((presentation) => effectivePresentation541(item, presentation))
+          .filter(
+            (presentation): presentation is EffectivePresentation541 =>
+              presentation !== null,
+          )
+      : [];
+    return {
+      id: item.id,
+      name: typeof item.name === 'string' && item.name.length > 0 ? item.name : item.id,
+      recipeUnit: item.recipeUnit,
+      unitsPerPackage: item.unitsPerPackage > 0 ? item.unitsPerPackage : 1,
+      packagePriceCents: optionalNonNegativeCents541(record541(item)?.['packagePriceCents']),
+      active: item.active === true,
+      colors: effectiveColorLabels541(item),
+      presentations: sortCanonical541(effectivePresentations),
+    };
+  });
   rows.sort(byId);
   return JSON.stringify(rows);
 }

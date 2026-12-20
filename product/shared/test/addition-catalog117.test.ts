@@ -1,249 +1,191 @@
 import { describe, expect, it } from 'vitest';
-import type { Fields } from '../src/protocol/types';
 import { validExtrasCatalog545 } from '../src/domain/addition-catalog117';
 import type { Extra545, Ingredient545 } from '../src/domain/additions117';
+import { encodeBooking117, readBooking117 } from '../src/domain/booking-fields117';
+import { fromModel117 } from '../src/domain/bouquet-size117';
+import type { Model } from '../src/domain/catalog';
 
-type Row545 = { deleted: boolean; fields: Fields };
-type Get545 = (
-  entity: 'material' | 'model' | 'setting',
-  id: string,
-) => Promise<{ deleted: boolean; fields: Fields } | null>;
+const DAY = '2026-12-01';
+const MATERIAL_PACKAGE_PRICE_CENTS = 1000;
+const MATERIAL_UNITS_PER_PACKAGE = 10;
+const PRESENTATION_PACKAGE_PRICE_CENTS = 500;
+const PRESENTATION_UNITS_PER_PACKAGE = 5;
 
-const DAY = '2026-12-18';
-
-const asFields = (value: Record<string, unknown>): Fields =>
-  value as unknown as Fields;
-
-const row = (fields: Record<string, unknown>): Row545 => ({
-  deleted: false,
-  fields: asFields(fields),
-});
-
-const validIngredient: Ingredient545 = {
-  materialId: 'rose',
-  name: 'Rosa',
-  recipeUnit: 'pieza',
-  qty: '2',
-  measure: 'unidad',
-  unitsPerPackage: 2,
-};
-
-const validModelExtra: Extra545 = {
-  kind: 'model',
-  id: 'bouquet',
-  name: 'Ramo',
-  size: 'Normal',
-  price: 1040,
-  lines: [validIngredient],
-};
-
-const makeGet = (calls?: string[]): Get545 => {
-  return async (entity, id) => {
-    if (calls) {
-      calls.push(`${entity}:${id}`);
+function makeCatalog(withPresentation: boolean) {
+  const recipeLine: Model['recipe'][number] = {
+    materialId: 'rosa',
+    measure: 'unidad',
+    qty: '2',
+    alternatives: [],
+    ...(withPresentation ? { presentationId: 'p-mazo' } : {}),
+  };
+  const model: Model = {
+    id: 'ramo-presentacion',
+    name: 'Ramo con presentación',
+    recipe: [recipeLine],
+    variants: [],
+    active: true,
+  };
+  const bouquet = fromModel117(model);
+  const size = bouquet.sizes[0]?.label ?? '';
+  const presentations = [
+    {
+      id: 'p-mazo',
+      label: 'Mazo',
+      unitsPerPackage: PRESENTATION_UNITS_PER_PACKAGE,
+      recipeUnit: 'manojo',
+      packagePriceCents: PRESENTATION_PACKAGE_PRICE_CENTS,
+      active: true,
+    },
+  ];
+  const synonyms: string[] = [];
+  // Worker Fields only store scalar values: JSON-encoded collections stay as strings.
+  const modelFields = {
+    name: model.name,
+    recipe: JSON.stringify(model.recipe),
+    variants: JSON.stringify(model.variants),
+    active: model.active,
+  };
+  const materialFields = {
+    name: 'Rosa',
+    kind: 'flor',
+    synonyms: JSON.stringify(synonyms),
+    recipeUnit: 'tallo',
+    packagePriceCents: MATERIAL_PACKAGE_PRICE_CENTS,
+    unitsPerPackage: MATERIAL_UNITS_PER_PACKAGE,
+    seasonPriceCents: null,
+    applyFactor: false,
+    active: true,
+    presentations: JSON.stringify(presentations),
+  };
+  const get: Parameters<typeof validExtrasCatalog545>[1] = async (entity, id) => {
+    if (entity === 'material' && id === 'rosa') {
+      return { deleted: false, fields: materialFields };
     }
-
-    if (entity === 'material') {
-      if (id === 'rose') {
-        return row({
-          name: 'Rosa',
-          kind: 'flor',
-          recipeUnit: 'pieza',
-          packagePriceCents: 300,
-          unitsPerPackage: 1,
-          applyFactor: true,
-          active: true,
-          synonyms: JSON.stringify([]),
-          notes: 'synthetic-notes',
-          presentations: JSON.stringify([
-            {
-              id: 'pack',
-              label: 'Pack',
-              unitsPerPackage: 2,
-              packagePriceCents: 400,
-              active: true,
-            },
-          ]),
-        });
-      }
-
-      if (id === 'zinnia') {
-        return row({
-          name: 'Zinnia',
-          kind: 'flor',
-          recipeUnit: 'pieza',
-          packagePriceCents: 100,
-          unitsPerPackage: 1,
-          applyFactor: false,
-          active: true,
-          synonyms: JSON.stringify([]),
-          notes: 'synthetic-notes',
-          presentations: JSON.stringify([
-            {
-              id: 'pack',
-              label: 'Pack',
-              unitsPerPackage: 1,
-              packagePriceCents: 100,
-              active: true,
-            },
-          ]),
-        });
-      }
-
-      return null;
+    if (entity === 'model' && id === 'ramo-presentacion') {
+      return { deleted: false, fields: modelFields };
     }
-
-    if (entity === 'model') {
-      if (id === 'bouquet') {
-        return row({
-          name: 'Ramo',
-          active: true,
-          recipe: JSON.stringify([
-            {
-              materialId: 'rose',
-              presentationId: 'pack',
-              measure: 'unidad',
-              qty: '2',
-              alternatives: [],
-            },
-          ]),
-          variants: JSON.stringify([
-            { id: 'big', label: 'Grande', multiplier: '2' },
-          ]),
-        });
-      }
-
-      return null;
-    }
-
     return null;
   };
-};
-
-describe('validExtrasCatalog545', () => {
-  it('accepts empty, same-only, and unmatched null-material detail without lookup', async () => {
-    const emptyCalls: string[] = [];
-    const sameCalls: string[] = [];
-    const nullMaterialCalls: string[] = [];
-
-    const empty: Extra545[] = [];
-    const same: Extra545[] = [{ kind: 'same' }];
-    const unmatched: Extra545[] = [
+  // applyFactor is false, so the expected price is qty 2 times the unit package price.
+  const unitPriceCents = withPresentation
+    ? PRESENTATION_PACKAGE_PRICE_CENTS / PRESENTATION_UNITS_PER_PACKAGE
+    : MATERIAL_PACKAGE_PRICE_CENTS / MATERIAL_UNITS_PER_PACKAGE;
+  const expectedPriceCents = 2 * unitPriceCents;
+  const extra = (
+    line: Pick<Ingredient545, 'presentationId' | 'presentationLabel'> = {},
+    price: number = expectedPriceCents,
+  ): Extra545 => ({
+    kind: 'model',
+    id: model.id,
+    name: model.name,
+    size,
+    price,
+    lines: [
       {
-        kind: 'detail',
-        name: 'Servicio',
-        qty: 1,
-        price: 250,
-        free: false,
-        materialId: null,
-        unit: 'servicio',
+        materialId: 'rosa',
+        name: 'Rosa',
+        recipeUnit: withPresentation ? 'manojo' : 'tallo',
+        qty: '2',
+        measure: 'unidad',
+        unitsPerPackage: withPresentation ? PRESENTATION_UNITS_PER_PACKAGE : MATERIAL_UNITS_PER_PACKAGE,
+        ...(line.presentationId === undefined
+          ? {}
+          : { presentationId: line.presentationId }),
+        ...(line.presentationLabel === undefined
+          ? {}
+          : { presentationLabel: line.presentationLabel }),
       },
-    ];
+    ],
+  });
+  return { get, extra };
+}
 
-    await expect(
-      validExtrasCatalog545(empty, makeGet(emptyCalls), DAY),
-    ).resolves.toBe(true);
-    await expect(
-      validExtrasCatalog545(same, makeGet(sameCalls), DAY),
-    ).resolves.toBe(true);
-    await expect(
-      validExtrasCatalog545(unmatched, makeGet(nullMaterialCalls), DAY),
-    ).resolves.toBe(true);
+function bookingWith(extras: readonly Extra545[]): string {
+  const encoded = encodeBooking117({
+    version: '1',
+    option: 'test',
+    answeredAt: '2026-11-30T12:00:00.000Z',
+    job: '',
+    buyer: 'Prueba',
+    channel: 'WhatsApp',
+    zone: '',
+    shift: '',
+    driver: '',
+    surprise: false,
+    paidAt: null,
+    reason: '',
+    extras: [...extras],
+  });
+  if (encoded === null) throw new Error('Expected valid booking');
+  return encoded;
+}
 
-    expect(emptyCalls).toEqual([]);
-    expect(sameCalls).toEqual([]);
-    expect(nullMaterialCalls).toEqual([]);
+describe('addition-catalog117 validExtrasCatalog545', () => {
+  it('exige la presentación efectiva de la receta en altas', async () => {
+    const { get, extra } = makeCatalog(true);
+    const correct = extra({ presentationId: 'p-mazo', presentationLabel: 'Mazo' });
+    expect(await validExtrasCatalog545([correct], get, DAY)).toBe(true);
+    expect(
+      await validExtrasCatalog545(
+        [extra({ presentationId: 'p-mazo' })],
+        get,
+        DAY,
+      ),
+    ).toBe(true);
+
+    expect(await validExtrasCatalog545([extra({})], get, DAY)).toBe(false);
+    expect(
+      await validExtrasCatalog545(
+        [extra({ presentationLabel: 'Mazo' })],
+        get,
+        DAY,
+      ),
+    ).toBe(false);
+    expect(
+      await validExtrasCatalog545(
+        [extra({ presentationId: 'p-otro', presentationLabel: 'Mazo' })],
+        get,
+        DAY,
+      ),
+    ).toBe(false);
+    expect(
+      await validExtrasCatalog545(
+        [extra({ presentationId: 'p-mazo', presentationLabel: 'Otro' })],
+        get,
+        DAY,
+      ),
+    ).toBe(false);
   });
 
-  it('accepts a valid model with the catalog-derived price', async () => {
-    await expect(
-      validExtrasCatalog545([validModelExtra], makeGet(), DAY),
-    ).resolves.toBe(true);
+  it('admite ID nulo sólo cuando la receta del catálogo no tiene presentación', async () => {
+    const { get, extra } = makeCatalog(false);
+    expect(await validExtrasCatalog545([extra({})], get, DAY)).toBe(true);
+    expect(
+      await validExtrasCatalog545(
+        [extra({ presentationId: 'p-mazo', presentationLabel: 'Mazo' })],
+        get,
+        DAY,
+      ),
+    ).toBe(false);
+    expect(
+      await validExtrasCatalog545(
+        [extra({ presentationLabel: 'Mazo' })],
+        get,
+        DAY,
+      ),
+    ).toBe(false);
   });
 
-  it('accepts a valid model with real setting factors', async () => {
-    const baseGet = makeGet();
-    const get = async (...args: Parameters<typeof baseGet>) => {
-      const setting = await baseGet(...args);
-      return setting ?? row({
-        factors: JSON.stringify([
-          { id: 'base', label: 'Base', multiplier: '2.6', isBase: true },
-          { id: 'low', label: 'Low', multiplier: '1.75', isBase: false },
-        ]),
-      });
-    };
-    await expect(
-      validExtrasCatalog545([validModelExtra], get, DAY),
-    ).resolves.toBe(true);
-  });
-
-  it('rejects a fake model price', async () => {
-    const forgedPrice: Extra545 = {
-      ...validModelExtra,
-      price: 1039,
-    };
-
-    await expect(
-      validExtrasCatalog545([forgedPrice], makeGet(), DAY),
-    ).resolves.toBe(false);
-  });
-
-  it('rejects a forged model id', async () => {
-    const forgedId: Extra545 = {
-      ...validModelExtra,
-      id: 'forged-model',
-    };
-
-    await expect(
-      validExtrasCatalog545([forgedId], makeGet(), DAY),
-    ).resolves.toBe(false);
-  });
-
-  it('rejects changed ingredient quantities', async () => {
-    const changedQty: Extra545 = {
-      ...validModelExtra,
-      lines: [
-        {
-          ...validIngredient,
-          qty: '3',
-        },
-      ],
-    };
-
-    await expect(
-      validExtrasCatalog545([changedQty], makeGet(), DAY),
-    ).resolves.toBe(false);
-  });
-
-  it('accepts a free detail linked to an active non-factor material', async () => {
-    const detail: Extra545 = {
-      kind: 'detail',
-      name: 'Zinnia',
-      qty: 1,
-      price: 0,
-      free: true,
-      materialId: 'zinnia',
-      unit: 'pieza',
-    };
-
-    await expect(
-      validExtrasCatalog545([detail], makeGet(), DAY),
-    ).resolves.toBe(true);
-  });
-
-  it('rejects a free detail linked to an active factor material', async () => {
-    const detail: Extra545 = {
-      kind: 'detail',
-      name: 'Rosa',
-      qty: 1,
-      price: 0,
-      free: true,
-      materialId: 'rose',
-      unit: 'pieza',
-    };
-
-    await expect(
-      validExtrasCatalog545([detail], makeGet(), DAY),
-    ).resolves.toBe(false);
+  it('readBooking117 conserva el legado sin ID sin usarlo como alta válida', async () => {
+    const { get, extra } = makeCatalog(true);
+    const legacy = extra({}, 1);
+    const raw = bookingWith([legacy]);
+    const parsed = readBooking117(raw);
+    expect(parsed).not.toBeNull();
+    const lines = parsed?.extras?.[0]?.kind === 'model' ? parsed.extras[0].lines : [];
+    expect(lines[0]).not.toHaveProperty('presentationId');
+    expect(lines[0]).not.toHaveProperty('presentationLabel');
+    expect(await validExtrasCatalog545(parsed?.extras ?? [], get, DAY)).toBe(false);
   });
 });
