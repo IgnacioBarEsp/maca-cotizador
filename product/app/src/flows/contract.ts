@@ -160,7 +160,14 @@ export function discoverScreens(files: SourceFile[]): Found[] {
       owners.set(name, file.path);
       // Las barras y la vitrina del sistema son piezas, no pantallas; la puerta también.
       if (SCREEN_TAGS.has(name) || file.path.includes('/ui/system/') || file.path.endsWith('/shell/Door.tsx')) continue;
-      if (contains(node, (child) => SCREEN_TAGS.has(jsxTag(child) ?? '')) || (file.path.endsWith('.web.tsx') && webWorkshopScreen(node, name))) found.set(name, { name, file: file.path });
+      const web = file.path.endsWith('.web.tsx') && webWorkshopScreen(node, name);
+      if (contains(node, (child) => SCREEN_TAGS.has(jsxTag(child) ?? '')) || web) {
+        const previous = found.get(name);
+        // La variante web es la pantalla del recorrido web cuando el mismo componente tiene variante nativa.
+        if (!previous || (file.path.endsWith('.web.tsx') && !previous.file.endsWith('.web.tsx'))) {
+          found.set(name, { name, file: file.path });
+        }
+      }
     }
     visit(source, (node) => {
       const root = tabRoot(node);

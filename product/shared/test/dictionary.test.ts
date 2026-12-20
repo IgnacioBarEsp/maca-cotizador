@@ -73,6 +73,23 @@ describe('diccionario de datos (D-044)', () => {
     expect(validateRecord('material', material({ costoInterno: 1 }))).toBe('bad_fields:costoInterno:desconocido');
   });
 
+  it('acepta binnedAt117 + binBatch117 y rechaza binBatch117 inválido', () => {
+    const at = '2026-12-18T10:00:00.000Z';
+    const client = { createdBy: 'uid-ficticio', createdAt: author.createdAt, name: 'Clienta ficticia', channel: 'whatsapp' };
+    const rows: Array<[Parameters<typeof validateRecord>[0], Fields]> = [
+      ['material', material({ binnedAt117: at, binBatch117: 'lote-1' })],
+      ['model', model({ binnedAt117: at, binBatch117: 'lote_1' })],
+      ['client', { ...client, binnedAt117: at, binBatch117: 'lote1' }],
+    ];
+    for (const [entity, fields] of rows) {
+      expect(validateRecord(entity, fields)).toBeNull();
+      expect(validateRecord(entity, { ...fields, binBatch117: 'lote/1' })).toBe('bad_fields:binBatch117:id');
+      expect(validateRecord(entity, { ...fields, binBatch117: 'x'.repeat(65) })).toBe('bad_fields:binBatch117:id');
+      delete fields.binBatch117;
+      expect(validateRecord(entity, fields)).toBeNull();
+    }
+  });
+
   it('no acepta como conocidos los nombres de Object.prototype', () => {
     for (const key of ['constructor', 'toString', 'hasOwnProperty']) {
       expect(validateRecord('material', material({ [key]: 'x' })), key).toBe(`bad_fields:${key}:desconocido`);

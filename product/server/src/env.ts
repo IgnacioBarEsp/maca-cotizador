@@ -32,8 +32,12 @@ export interface Env {
    * counts for the rate limits instead of Cloudflare's own address. Unset or shorter than 32: cf-connecting-ip counts.
    */
   PUBLIC_PAGE_PROXY_SECRET?: string;
+  /** "true" holds account removal during the current update (#557). */
+  HOLD_ACCOUNT_REMOVAL117?: string;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
+  /** Cloudflare version metadata binding, present only in workshop deployments. */
+  MACA_VERSION_METADATA?: { id: string };
 }
 
 export interface DeviceContext {

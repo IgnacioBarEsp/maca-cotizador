@@ -148,7 +148,7 @@ it('roles explícitos y compatibilidad histórica', async () => {
   const pendingLink = await api(e, '/link', postJson({ idToken: pendingToken }));
   expect(pendingLink.status).toBe(403);
   const pendingRow = await db
-    .prepare('SELECT role, status FROM accounts WHERE uid = ?')
+    .prepare('SELECT role, status FROM accounts WHERE uid = ? AND removed_at IS NULL')
     .bind(pendingId)
     .first<{ role: string; status: string }>();
   expect(pendingRow?.role).toBe('colaboradora');

@@ -42,6 +42,9 @@
 //       --max-horas (26 por omisión: el cron corre cada día). Sin pendientes, pasa. Con --primer-despliegue si,
 //       pasa solo si están pendientes todas las migraciones del repositorio y la base no tiene
 //       ninguna tabla, vista, índice ni disparador propio (esquema real vacío, sin datos que respaldar).
+//   node scripts/produccion.mjs punto-de-regreso --config <archivo>
+//       Antes de migrar: pide a D1 el bookmark actual de Time Travel e imprime «PASS punto de regreso D1: <bookmark>».
+//       Si Wrangler falla o no devuelve exactamente un bookmark, sale con 1: sin punto de regreso no se migra.
 //   node scripts/produccion.mjs confirmar-version --config <archivo> --registro <salida-de-wrangler-deploy>
 //       Comprueba que la versión que acaba de publicar wrangler deploy es la única activa al 100 %.
 //   node scripts/produccion.mjs sembrar-marcas --config <archivo> [--local si]
@@ -149,6 +152,7 @@ const ALLOWED_OPTIONS = {
   'version-anterior': ['config'],
   'revisar-migraciones': ['config'],
   'revisar-configuracion': [],
+  'revisar-configuracion-taller': [],
   'configurar-lectura': ['salida'],
   'huellas-qa': ['tipo'],
   'huella-firma': ['archivo'],
@@ -157,9 +161,10 @@ const ALLOWED_OPTIONS = {
   'revisar-firebase': [],
   'revisar-subdominio': [],
   'confirmar-version': ['config', 'registro'],
-  'estado-respaldo': ['config', 'max-horas'],
+  'estado-respaldo': ['config', 'max-horas', 'via-api-kv'],
   'sembrar-marcas': ['config', 'local'],
   'respaldo-antes-de-migrar': ['config', 'max-horas', 'primer-despliegue'],
+  'punto-de-regreso': ['config'],
   'lista-cuentas': ACCOUNT_OPTIONS,
   'alta-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar'],
   'baja-cuenta': [...ACCOUNT_OPTIONS, 'uid', 'ejecutar', 'dispositivos-sincronizados', 'ultima-admin'],
@@ -249,6 +254,29 @@ export function readOnlyConfig(env) {
   };
 }
 
+async function kvApiRead(fetchImpl, kvConfig, token) {
+  if (!token) return { kind: 'sin_permiso' };
+  const accountId = kvConfig.account_id;
+  const namespaceId = kvConfig.kv_namespaces[0].id;
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/storage/kv/namespaces/${namespaceId}/values/respaldo%2Festado`;
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response || typeof response.status !== 'number') return { kind: 'no_legible' };
+    if (response.status === 404) return { kind: 'no_encontrado' };
+    if (response.status === 401 || response.status === 403) return { kind: 'sin_permiso' };
+    if (response.status !== 200 || typeof response.text !== 'function') return { kind: 'no_legible' };
+    const text = await response.text();
+    return typeof text === 'string' ? { kind: 'valor', text: text.trim() } : { kind: 'no_legible' };
+  } catch {
+    return { kind: 'no_legible' };
+  }
+}
+
 /** Path of the JavaScript bundle of an Expo web export, after checking it exists. Throws exportacion_invalida. */
 export function exportBundle(dist) {
   let html;
@@ -262,7 +290,46 @@ export function exportBundle(dist) {
   if (!bundle) throw new Error('exportacion_invalida: index.html no enlaza el paquete de JavaScript');
   const file = normalize(join(dist, bundle));
   if (!file.startsWith(normalize(dist) + sep) || !existsSync(file)) throw new Error('exportacion_invalida: falta el archivo del paquete de JavaScript');
+  const maps = sourceMapLeaks(dist);
+  if (maps.length) throw new Error(`exportacion_invalida: la exportación trae mapas de código fuente: ${maps.slice(0, 5).join(', ')}`);
   return bundle;
+}
+
+/** Files below a folder, as paths relative to it with «/». */
+function filesBelow(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    return entry.isDirectory() ? filesBelow(join(dir, entry.name), path) : [path];
+  });
+}
+
+/**
+ * Source maps in a web export (auditoría de publicación, m5): every «.map» file, and every JavaScript or CSS file
+ * whose last line points to one. A string inside the code that only looks like the comment does not count.
+ */
+export function sourceMapLeaks(dist) {
+  return filesBelow(dist).filter((path) => {
+    if (/\.map$/i.test(path)) return true;
+    if (!/\.(?:c|m)?js$|\.css$/i.test(path)) return false;
+    // The whole last non-empty line, whatever its length: an inline map (data:…base64) is usually far over 2 KB.
+    const last = readFileSync(join(dist, path), 'utf8').trimEnd().split('\n').pop() ?? '';
+    return /^\s*(?:\/\/|\/\*)[#@]\s*sourceMappingURL=\S+(?:\s*\*\/)?\s*$/.test(last);
+  });
+}
+
+const BOOKMARK = /\b[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}\b/gi;
+
+/** The one Time Travel bookmark in `wrangler d1 time-travel info` output (JSON or text), or null. */
+export function timeTravelBookmark(output) {
+  let text = String(output ?? '');
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed?.bookmark === 'string') text = parsed.bookmark;
+  } catch {
+    // Text output: the bookmark is in the sentence and in the restore command.
+  }
+  const found = [...new Set((text.match(BOOKMARK) ?? []).map((value) => value.toLowerCase()))];
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Reads a JSON answer without trusting it; returns null when it is not JSON. */
@@ -427,7 +494,7 @@ export async function workshopKeyConfig(configText, env) {
  * Builds the production deploy config from wrangler.app.jsonc. Returns { config, thumbprint }.
  * Collects every problem and throws one error that names variables only, never their values.
  */
-export async function productionConfig(baseText, env, { compareWithQa = true } = {}) {
+export async function productionConfig(baseText, env, { compareWithQa = true, allowReservedFirebaseProjectId = false } = {}) {
   const problems = REQUIRED.filter((name) => !filled(env[name])).map((name) => `falta ${name}`);
   const value = (name) => env[name]?.trim();
   const check = (name, test, message) => {
@@ -439,7 +506,7 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   check('PROD_WORKER_NAME', (v) => WORKER_NAME.test(v), 'no es un nombre de Worker válido (minúsculas, números y guiones)');
   check('PROD_WORKSHOP_ID', (v) => WORKSHOP_ID_PATTERN.test(v), 'no es un ID de taller válido (minúsculas, números y guiones; hasta 64)');
   for (const name of ['PROD_WORKER_NAME', 'PROD_D1_DATABASE_NAME', 'PROD_FIREBASE_PROJECT_ID', 'PROD_WORKSHOP_ID']) {
-    check(name, (v) => !PLACEHOLDERS.has(v), 'tiene el valor de ejemplo de wrangler.app.jsonc');
+    check(name, (v) => !PLACEHOLDERS.has(v) || (allowReservedFirebaseProjectId && name === 'PROD_FIREBASE_PROJECT_ID' && v === 'maca-producto-ficticio'), 'tiene el valor de ejemplo de wrangler.app.jsonc');
   }
   let host = '';
   check('PROD_EXPO_PUBLIC_API_URL', (v) => {
@@ -734,18 +801,18 @@ export async function seedMarks(expected, { d1, kvGet, kvPut }) {
 export function allowlistSql(uid, allowLastAdmin = false) {
   if (!UID.test(uid ?? '')) throw new Error('uid_invalido: solo letras, números, - y _, hasta 128');
   // Como en accounts.ts, una fundadora en el allowlist sin fila en accounts cuenta como administradora.
-  const canRemove = `COALESCE((SELECT role FROM accounts WHERE uid = '${uid}'), 'admin') != 'admin'
+  const canRemove = `COALESCE((SELECT CASE WHEN removed_at IS NOT NULL THEN 'colaboradora' ELSE role END FROM accounts WHERE uid = '${uid}'), 'admin') != 'admin'
     OR EXISTS (SELECT 1 FROM allowlist l LEFT JOIN accounts a ON a.uid = l.uid
-      WHERE l.uid != '${uid}' AND COALESCE(a.role, 'admin') = 'admin')`;
+      WHERE l.uid != '${uid}' AND COALESCE(a.role, 'admin') = 'admin' AND a.removed_at IS NULL)`;
   return {
     insert: `INSERT INTO accounts (uid, role, status, decided_at) VALUES ('${uid}', 'admin', 'activa', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-      ON CONFLICT (uid) DO UPDATE SET role = excluded.role, status = excluded.status, decided_at = excluded.decided_at;
+      ON CONFLICT (uid) DO UPDATE SET role = excluded.role, status = excluded.status, removed_at = NULL, removed_by = NULL, decided_at = excluded.decided_at;
       INSERT INTO allowlist (uid) VALUES ('${uid}') ON CONFLICT (uid) DO NOTHING`.replace(/\n\s*/g, ' '),
     remove: `DELETE FROM allowlist WHERE uid = '${uid}'${allowLastAdmin ? '' : ` AND (${canRemove})`};
       DELETE FROM accounts WHERE uid = '${uid}' AND uid NOT IN (SELECT uid FROM allowlist)`.replace(/\n\s*/g, ' '),
     check: `SELECT COUNT(*) AS n FROM allowlist WHERE uid = '${uid}'`,
     profile: `SELECT COUNT(*) AS n FROM accounts WHERE uid = '${uid}'`,
-    admin: `SELECT COUNT(*) AS n FROM accounts a JOIN allowlist l ON l.uid = a.uid WHERE a.uid = '${uid}' AND a.role = 'admin' AND a.status = 'activa' AND a.decided_at IS NOT NULL`,
+    admin: `SELECT COUNT(*) AS n FROM accounts a JOIN allowlist l ON l.uid = a.uid WHERE a.uid = '${uid}' AND a.role = 'admin' AND a.status = 'activa' AND a.removed_at IS NULL AND a.decided_at IS NOT NULL`,
     devices: `SELECT COUNT(*) AS n FROM devices WHERE uid = '${uid}' AND revoked_at IS NULL`,
   };
 }
@@ -821,6 +888,11 @@ export async function main(argv, { env = process.env, print = console.log, run =
   }
   if (command === 'revisar-configuracion') {
     const { thumbprint } = await productionConfig(readFileSync(join(SERVER, 'wrangler.app.jsonc'), 'utf8'), env, { compareWithQa: false });
+    print(`PASS configuración de producción completa. Huella de la llave pública de respaldo: ${thumbprint}`);
+    return 0;
+  }
+  if (command === 'revisar-configuracion-taller') {
+    const { thumbprint } = await productionConfig(readFileSync(join(SERVER, 'wrangler.app.jsonc'), 'utf8'), env, { compareWithQa: false, allowReservedFirebaseProjectId: true });
     print(`PASS configuración de producción completa. Huella de la llave pública de respaldo: ${thumbprint}`);
     return 0;
   }
@@ -958,6 +1030,17 @@ export async function main(argv, { env = process.env, print = console.log, run =
     print(`PASS versión publicada activa al 100 %: ${expected}`);
     return 0;
   }
+  if (command === 'punto-de-regreso') {
+    const read = run(['d1', 'time-travel', 'info', 'DB', '--json', '--config', config]);
+    const bookmark = read.status === 0 ? timeTravelBookmark(read.stdout) : null;
+    if (!bookmark) {
+      print('FAIL punto de regreso D1: Wrangler no devolvió un bookmark de Time Travel; no se migra sin punto de regreso');
+      return 1;
+    }
+    print(`PASS punto de regreso D1 (Time Travel): ${bookmark}`);
+    print(`Para volver a este punto: npx wrangler d1 time-travel restore <nombre de la base D1> --bookmark ${bookmark}`);
+    return 0;
+  }
   if (command === 'respaldo-antes-de-migrar') {
     const maxHours = parsed['max-horas'] === undefined ? 26 : Number(parsed['max-horas']);
     if (!Number.isInteger(maxHours) || maxHours < 1) throw new Error('max_horas_invalido');
@@ -1027,11 +1110,18 @@ export async function main(argv, { env = process.env, print = console.log, run =
   if (command === 'estado-respaldo') {
     const maxHours = parsed['max-horas'] === undefined ? 48 : Number(parsed['max-horas']);
     if (!Number.isInteger(maxHours) || maxHours < 1) throw new Error('max_horas_invalido');
-    const read = kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));
-    const { alerta, mensaje } = backupAlert(read, now, maxHours);
+    const via = parsed['via-api-kv'];
+    if (via !== undefined && via !== 'si') throw new Error('via_api_kv_invalido');
+    const read = via === 'si'
+      ? await kvApiRead(fetchImpl, readOnlyConfig(env), String(env.CLOUDFLARE_API_TOKEN ?? '').trim())
+      : kvRead(run(['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', config]));
+    const { alerta, mensaje } = read.kind === 'sin_permiso'
+      ? { alerta: true, mensaje: 'QA_CLOUDFLARE_API_TOKEN_LECTURA_KV no tiene permiso para leer respaldo/estado' }
+      : backupAlert(read, now, maxHours);
     print(`${alerta ? 'ALERTA' : 'PASS'} respaldo: ${mensaje}`);
     return alerta ? 1 : 0;
   }
+
 
   // Cuentas del allowlist.
   if (parsed.local !== undefined && parsed.local !== 'si') throw new Error('opcion_invalida:--local solo acepta si');

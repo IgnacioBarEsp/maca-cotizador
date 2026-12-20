@@ -433,6 +433,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     photoKey: opt(text(200)),
     seedDigest: opt(seedDigestCheck),
+    binnedAt117: opt(instant),
+    binBatch117: opt(id),
   },
   model: {
     ...common,
@@ -450,6 +452,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     active: req(bool),
     favorite117: opt(bool),
     page117: opt(checkModelPage117),
+    binnedAt117: opt(instant),
+    binBatch117: opt(id),
   },
   client: {
     ...common,
@@ -459,6 +463,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     notes: opt(text(NOTE_MAX)),
     mergedInto: opt(id),
     anonymizedAt: opt(instant),
+    binnedAt117: opt(instant),
+    binBatch117: opt(id),
   },
   quote: {
     ...common,

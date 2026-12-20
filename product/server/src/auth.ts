@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { parsePermissions, type Role } from '../../shared/src/domain/accounts';
 import { PROTOCOL_VERSION, type LinkResponse } from '../../shared/src/protocol/types';
+import { effectiveAccountStatus } from './account-status';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
 
@@ -61,6 +62,14 @@ async function requireAllowlisted(env: Env, uid: string): Promise<void> {
   if (!row) throw new HttpError('not_allowed');
 }
 
+/** A removed account (`removed_at` set) gets this when it links, allowlisted or not; the app shows «Sin acceso». */
+function sinAccesoError(): HttpError {
+  return new HttpError('not_allowed', {
+    account: 'sin_acceso',
+    message: 'Tu cuenta no tiene acceso. Pide a una administradora que te devuelva el acceso.',
+  });
+}
+
 /**
  * Linking needs the allowlist. An account that asked to join and waits gets `not_allowed` with `account: 'pending'`, and
  * its e-mail check is refreshed from this fresh token, so an administrator sees when the address was confirmed (P-21).
@@ -68,37 +77,45 @@ async function requireAllowlisted(env: Env, uid: string): Promise<void> {
 async function requireLinkable(env: Env, identity: FirebaseIdentity, now: number): Promise<void> {
   if (env.isolatedWorkshop !== undefined) {
     const result = await env.DB.prepare(
-      "UPDATE accounts SET email = COALESCE(?, email), email_verified = ? WHERE uid = ? AND status = 'activa' AND role IN ('admin', 'colaboradora') AND EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)",
+      "UPDATE accounts SET email = COALESCE(?, email), email_verified = ? WHERE uid = ? AND status = 'activa' AND removed_at IS NULL AND role IN ('admin', 'colaboradora') AND EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)",
     )
       .bind(identity.email, identity.emailVerified ? 1 : 0, identity.uid, identity.uid)
       .run();
     if (!result.meta.changes) {
-      const account = await env.DB.prepare('SELECT status FROM accounts WHERE uid = ?').bind(identity.uid).first<{ status: string | null }>();
+      const account = await env.DB.prepare(`SELECT ${effectiveAccountStatus()} AS status FROM accounts WHERE uid = ?`).bind(identity.uid).first<{ status: string | null }>();
       if (account?.status === 'pendiente') {
-        await env.DB.prepare("UPDATE accounts SET email = ?, email_verified = ? WHERE uid = ? AND status = 'pendiente'")
+        await env.DB.prepare("UPDATE accounts SET email = ?, email_verified = ? WHERE uid = ? AND status = 'pendiente' AND removed_at IS NULL")
           .bind(identity.email, identity.emailVerified ? 1 : 0, identity.uid)
           .run();
         throw new HttpError('not_allowed', { account: 'pending' });
       }
+      if (account?.status === 'sin_acceso') throw sinAccesoError();
       throw new HttpError('not_allowed');
     }
     return;
   }
   const row = await env.DB.prepare(
-    "SELECT l.uid AS allowed, a.status AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid",
+    `SELECT l.uid AS allowed, ${effectiveAccountStatus('a')} AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid`,
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
+  // A removed account stays removed even when it is still, or again, in the allowlist: linking never clears
+  // `removed_at`; only «Devolver acceso» of an administrator does (#557, Minor 4).
+  if (row?.status === 'sin_acceso') throw sinAccesoError();
   if (row?.allowed) {
     // A founder added by the operator has no row yet, or only a request: she is an administrator. Everyone else keeps her role.
-    await env.DB.prepare(
+    const result = await env.DB.prepare(
       `INSERT INTO accounts (uid, email, email_verified, role, status, decided_at) VALUES (?, ?, ?, 'admin', 'activa', ?)
        ON CONFLICT (uid) DO UPDATE SET email = COALESCE(excluded.email, accounts.email), email_verified = excluded.email_verified,
-         status = 'activa', role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
-         permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END`,
+         status = 'activa',
+         role = CASE WHEN accounts.status = 'pendiente' THEN 'admin' ELSE accounts.role END,
+         permissions = CASE WHEN accounts.status = 'pendiente' THEN '[]' ELSE accounts.permissions END
+       WHERE accounts.removed_at IS NULL`,
     ).bind(identity.uid, identity.email, identity.emailVerified ? 1 : 0, new Date(now).toISOString()).run();
+    // Removed between the read and this write: the row keeps `removed_at` and the link is refused the same way.
+    if (!result.meta.changes) throw sinAccesoError();
     return;
   }
   if (row?.status === 'pendiente') {
-    await env.DB.prepare('UPDATE accounts SET email_verified = ? WHERE uid = ?').bind(identity.emailVerified ? 1 : 0, identity.uid).run();
+    await env.DB.prepare("UPDATE accounts SET email_verified = ? WHERE uid = ? AND status = 'pendiente' AND removed_at IS NULL").bind(identity.emailVerified ? 1 : 0, identity.uid).run();
     throw new HttpError('not_allowed', { account: 'pending' });
   }
   throw new HttpError('not_allowed');
@@ -210,7 +227,7 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (!match) throw new HttpError('unauthenticated');
   const [, id, secret] = match as unknown as [string, string, string];
   const row = await env.DB.prepare(
-    'SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, acc.status AS status, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?',
+    `SELECT d.id, d.code, d.uid, d.credential_hash, d.last_seen, d.revoked_at, d.folio_high, a.uid AS allowed, ${effectiveAccountStatus('acc')} AS status, acc.role AS role, acc.permissions AS permissions FROM devices d LEFT JOIN allowlist a ON a.uid = d.uid LEFT JOIN accounts acc ON acc.uid = d.uid WHERE d.id = ?`,
   )
     .bind(id)
     .first<DeviceRow>();
@@ -219,7 +236,10 @@ export async function authenticate(env: Env, request: Request, now = Date.now())
   if (!row || !constantTimeEqual(presented, row.credential_hash)) throw new HttpError('unauthenticated');
   if (row.revoked_at) throw new HttpError('device_revoked');
   // The device is fine but its account left the allowlist: the phone erases only that account's data (D-054).
-  if (!row.allowed) throw new HttpError('device_revoked', { revoked: 'account' });
+  // No accounts row at all means the account deleted itself (or was forgotten): `reason: 'deleted'` lets the app say so
+  // instead of asking for access back; a removed account keeps its row with `removed_at` (#557 m4).
+  if (!row.allowed) throw new HttpError('device_revoked', row.status === null ? { revoked: 'account', reason: 'deleted' } : { revoked: 'account' });
+  if (row.status === 'sin_acceso') throw new HttpError('device_revoked', { revoked: 'account' });
   if (env.isolatedWorkshop !== undefined && (row.status !== 'activa' || (row.role !== 'admin' && row.role !== 'colaboradora'))) {
     throw new HttpError('device_revoked', { revoked: 'account' });
   }
@@ -239,13 +259,13 @@ export async function revoke(env: Env, targetDeviceId: string, idToken: unknown,
   await requireAllowlisted(env, uid);
   if (env.isolatedWorkshop !== undefined) {
     const result = await env.DB.prepare(
-      "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM accounts acc JOIN allowlist l ON l.uid = acc.uid WHERE acc.uid = ? AND acc.status = 'activa' AND acc.role IN ('admin', 'colaboradora') AND (acc.role = 'admin' OR devices.uid = acc.uid))",
+      "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM accounts acc JOIN allowlist l ON l.uid = acc.uid WHERE acc.uid = ? AND acc.status = 'activa' AND acc.removed_at IS NULL AND acc.role IN ('admin', 'colaboradora') AND (acc.role = 'admin' OR devices.uid = acc.uid))",
     )
       .bind(new Date(now).toISOString(), targetDeviceId, uid)
       .run();
     if (result.meta.changes) return;
     const caller = await env.DB.prepare(
-      'SELECT l.uid AS allowed, acc.status AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts acc ON acc.uid = q.uid',
+      `SELECT l.uid AS allowed, ${effectiveAccountStatus('acc')} AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts acc ON acc.uid = q.uid`,
     )
       .bind(targetDeviceId, uid)
       .first<{ allowed: string | null; status: string | null; role: string | null; owner: string | null }>();
@@ -256,8 +276,9 @@ export async function revoke(env: Env, targetDeviceId: string, idToken: unknown,
   }
   // P-21: a collaborator disconnects only her own phones; an administrator, any phone of the shop.
   const caller = await env.DB.prepare(
-    'SELECT acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN accounts acc ON acc.uid = q.uid',
-  ).bind(targetDeviceId, uid).first<{ role: string | null; owner: string | null }>();
+    `SELECT ${effectiveAccountStatus('acc')} AS status, acc.role AS role, (SELECT uid FROM devices WHERE id = ?) AS owner FROM (SELECT ? AS uid) q LEFT JOIN accounts acc ON acc.uid = q.uid`,
+  ).bind(targetDeviceId, uid).first<{ status: string | null; role: string | null; owner: string | null }>();
+  if (caller?.status === 'sin_acceso') throw new HttpError('not_allowed');
   if (caller?.role === 'colaboradora' && caller.owner !== null && caller.owner !== uid) throw new HttpError('not_allowed');
   const result = await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
     .bind(new Date(now).toISOString(), targetDeviceId)
