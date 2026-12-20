@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "La entrega usa el lector existente y una prueba automatizada del paso en Bash. Revisiones de flujo y navegador cerradas, sin deuda nueva del producto.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "deliver-welcome-art-to-qa-web",
+  "schemaVersion": 1
+}

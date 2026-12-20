@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -222,7 +222,7 @@ describe('Web de QA con los flujos v1.17 del taller (#552)', () => {
     return text.slice(start, start + 1 + rest.indexOf('\n      - name:'));
   };
 
-  it('pone el taller en los cuatro selectores públicos con APP_VARIANT=aislado, sin modo sin cuenta, bienvenida ni arte privado', () => {
+  it('pone el taller en los cuatro selectores públicos con APP_VARIANT=aislado y sin modo sin cuenta; el arte se activa con QA_ENTRY_ART_KV_ID', () => {
     const text = step();
     assert.match(text, /QA_WORKSHOP_ID: \$\{\{ secrets\.QA_WORKSHOP_ID \}\}/);
     assert.match(text, /set -euo pipefail/);
@@ -233,7 +233,9 @@ describe('Web de QA con los flujos v1.17 del taller (#552)', () => {
     // #592: sin cuenta, la web abre la entrada v1.17, igual que el laboratorio; nunca el espacio local de la app anterior.
     assert.ok(!/EXPO_PUBLIC_GUEST_WORKSHOP=/.test(text.replace(/^\s*#.*$/gm, '')), 'la producción no enciende el modo sin cuenta');
     assert.match(text, /unset EXPO_PUBLIC_GUEST_WORKSHOP/);
-    assert.ok(!/EXPO_PUBLIC_WELCOME_WORKSHOP=|MACA_ENTRY_ART_DIR/.test(text.replace(/^\s*#.*$/gm, '')), 'el arte de bienvenida es privado (E-467)');
+    // #569: el arte de bienvenida es privado (E-467) y solo entra con el secreto dedicado del entorno qa.
+    assert.match(text, /QA_ENTRY_ART_KV_ID: \$\{\{ secrets\.QA_ENTRY_ART_KV_ID \}\}/);
+    assert.match(text, /unset MACA_ENTRY_ART_DIR EXPO_PUBLIC_WELCOME_WORKSHOP/);
     assert.ok(text.indexOf('::error::Falta QA_WORKSHOP_ID') < text.indexOf('npm run export:web'), 'valida antes de exportar');
   });
 
@@ -481,5 +483,294 @@ describe('Llave pública del respaldo al publicar el taller (D-063)', () => {
     it('exige --config', async () => {
       await assert.rejects(main(['llave-taller'], { env: { QA_BACKUP_PUBLIC_JWK: publicJwk }, print: () => {} }), /falta_opcion:--config/);
     });
+  });
+});
+
+// #569: arte autorizado de Bienvenida en la exportación web de QA (D-063). Todo es ficticio: curl y npm falsos,
+// bytes sintéticos y una carpeta temporal por corrida; no hay claves ni medios reales.
+describe('Arte de Bienvenida en la exportación web de QA (#569)', () => {
+  const text = flow('deploy-qa.yml');
+  const exportStep = () => {
+    const start = text.indexOf('- name: Exportar web para QA');
+    assert.ok(start > 0, 'falta el paso de exportación');
+    const rest = text.slice(start + 1);
+    return text.slice(start, start + 1 + rest.indexOf('\n      - name:'));
+  };
+  const exportScript = () => {
+    const block = exportStep();
+    const marker = '        run: |\n';
+    const at = block.indexOf(marker);
+    assert.ok(at > 0, 'falta run en la exportación');
+    return block.slice(at + marker.length).replace(/^ {10}/gm, '');
+  };
+  const ACCOUNT = 'b'.repeat(32);
+  const KV = 'a'.repeat(32);
+  const TOKEN = 'token-ficticio-no-real';
+  const PHOTO = Buffer.from('foto-ficticia-569');
+  const FLOWER = Buffer.from('<svg>flor-ficticia-569</svg>');
+  const CURL_STDERR = 'stderr-confidencial-token-ficticio';
+  const PHOTO_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/storage/kv/namespaces/${KV}/values/entry-art%2Fphoto.webp`;
+  const FLOWER_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/storage/kv/namespaces/${KV}/values/entry-art%2Fflower.svg`;
+  const work = mkdtempSync(join(tmpdir(), 'maca-export-art-'));
+  after(() => rmSync(work, { recursive: true, force: true }));
+
+  const runExport = (overrides = {}) => {
+    const dir = mkdtempSync(join(work, 'run-'));
+    const runnerTemp = join(dir, 'runner-temp');
+    mkdirSync(runnerTemp);
+    const summary = join(dir, 'summary.md');
+    writeFileSync(summary, '');
+    const log = join(dir, 'fake.log');
+    const authLog = join(dir, 'fake-auth.log');
+    const envOut = join(dir, 'expo-env');
+    mkdirSync(envOut);
+    const script = [
+      'curl() {',
+      '  local output="" url="" header=""',
+      '  while (($#)); do',
+      '    case "$1" in',
+      '      --output|-o) output=$2; shift 2 ;;',
+      '      --header|-H) header=$2; shift 2 ;;',
+      '      --max-time) shift 2 ;;',
+      '      --silent|--fail) shift ;;',
+      '      *) url=$1; shift ;;',
+      '    esac',
+      '  done',
+      '  printf "curl %s\\n" "$url" >> "$FAKE_LOG"',
+      '  printf "%s\\n" "$header" >> "$FAKE_AUTH_LOG"',
+      '  printf "%s" "$FAKE_CURL_STDERR" >&2',
+      '  case "$url" in',
+      '    */values/entry-art%2Fphoto.webp)',
+      '      if [[ "$FAKE_PHOTO_STATUS" != 0 ]]; then return "$FAKE_PHOTO_STATUS"; fi',
+      '      printf "%s" "$FAKE_PHOTO_B64" > "$output" ;;',
+      '    */values/entry-art%2Fflower.svg)',
+      '      if [[ "$FAKE_FLOWER_STATUS" != 0 ]]; then return "$FAKE_FLOWER_STATUS"; fi',
+      '      printf "%s" "$FAKE_FLOWER_B64" > "$output" ;;',
+      '    *) return 98 ;;',
+      '  esac',
+      '}',
+      'npm() {',
+      '  printf "npm %s\\n" "$*" >> "$FAKE_LOG"',
+      '  {',
+      '    for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID QA_ENTRY_ART_KV_ID MACA_ENTRY_ART_DIR EXPO_PUBLIC_WELCOME_WORKSHOP APP_VARIANT WORKSHOP_ID; do',
+      '      if [[ -v "$name" ]]; then printf "%s=set:%s\\n" "$name" "${!name}"; else printf "%s=unset\\n" "$name"; fi',
+      '    done',
+      '  } > "$FAKE_ENV_OUT/env.txt"',
+      '  if [[ -n "${MACA_ENTRY_ART_DIR:-}" ]]; then',
+      '    cp -- "$MACA_ENTRY_ART_DIR/photo.webp" "$FAKE_ENV_OUT/photo.webp"',
+      '    cp -- "$MACA_ENTRY_ART_DIR/flower.svg" "$FAKE_ENV_OUT/flower.svg"',
+      '  fi',
+      '  if [[ "${FAKE_RUN_READER:-}" == "1" ]]; then',
+      '    node -e \'try { require(process.env.FAKE_ENTRY_ART_READER).readEntryArt(process.env); } catch { process.exit(1); }\' || return 1',
+      '  fi',
+      '  return "${FAKE_NPM_STATUS:-0}"',
+      '}',
+      exportScript(),
+    ].join('\n');
+    const scriptFile = join(dir, 'run.sh');
+    writeFileSync(scriptFile, script);
+    const env = { ...process.env };
+    for (const name of [
+      'MACA_ENTRY_ART_DIR',
+      'EXPO_PUBLIC_WELCOME_WORKSHOP',
+      'CLOUDFLARE_API_TOKEN',
+      'CLOUDFLARE_ACCOUNT_ID',
+      'QA_ENTRY_ART_KV_ID',
+      'QA_WORKSHOP_ID',
+      'WORKSHOP_ID',
+      'APP_VARIANT',
+      'EXPO_PUBLIC_WORKSHOP_ID',
+      'EXPO_PUBLIC_ENTRY_WORKSHOP',
+      'EXPO_PUBLIC_QUOTE_WORKSHOP',
+      'EXPO_PUBLIC_STORAGE_WORKSHOP',
+      'EXPO_PUBLIC_GUEST_WORKSHOP',
+    ]) delete env[name];
+    Object.assign(env, {
+      GITHUB_STEP_SUMMARY: summary,
+      RUNNER_TEMP: runnerTemp,
+      QA_WORKSHOP_ID: 'taller-ficticio',
+      EXPO_PUBLIC_API_URL: 'https://worker-ficticio.example',
+      EXPO_PUBLIC_FIREBASE_API_KEY: 'LlaveFicticiaWebQa',
+      EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117: 'false',
+      ACTIVAR_PRESENTACIONES: 'false',
+      PREPARAR_PEDIDOS: 'false',
+      ACTIVAR_PEDIDOS: 'false',
+      QA_ENTRY_ART_KV_ID: KV,
+      CLOUDFLARE_API_TOKEN: TOKEN,
+      CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
+      FAKE_LOG: log,
+      FAKE_AUTH_LOG: authLog,
+      FAKE_ENV_OUT: envOut,
+      FAKE_PHOTO_B64: PHOTO.toString('base64'),
+      FAKE_FLOWER_B64: FLOWER.toString('base64'),
+      FAKE_PHOTO_STATUS: '0',
+      FAKE_FLOWER_STATUS: '0',
+      FAKE_NPM_STATUS: '0',
+      FAKE_CURL_STDERR: CURL_STDERR,
+    });
+    for (const [name, value] of Object.entries(overrides)) {
+      if (value === undefined) delete env[name];
+      else env[name] = String(value);
+    }
+    const result = spawnSync('bash', [scriptFile.replaceAll('\\', '/')], { encoding: 'utf8', cwd: dir, env });
+    const readLines = (path) => (existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n').filter(Boolean) : []);
+    let expoEnv = null;
+    if (existsSync(join(envOut, 'env.txt'))) {
+      expoEnv = {};
+      for (const line of readFileSync(join(envOut, 'env.txt'), 'utf8').split('\n')) {
+        if (!line) continue;
+        const eq = line.indexOf('=');
+        const key = line.slice(0, eq);
+        const value = line.slice(eq + 1);
+        expoEnv[key] = value === 'unset' ? null : value.slice('set:'.length);
+      }
+    }
+    return {
+      ...result,
+      runnerTemp,
+      summary: readFileSync(summary, 'utf8'),
+      calls: readLines(log),
+      authHeaders: readLines(authLog),
+      expoEnv,
+      photo: existsSync(join(envOut, 'photo.webp')) ? readFileSync(join(envOut, 'photo.webp')) : null,
+      flower: existsSync(join(envOut, 'flower.svg')) ? readFileSync(join(envOut, 'flower.svg')) : null,
+      tempDirs: readdirSync(runnerTemp),
+    };
+  };
+
+  it('ruta feliz: lee solo las dos claves, guarda antes de decodificar, expone carpeta y taller y limpia al salir', () => {
+    const r = runExport();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(r.calls, [`curl ${PHOTO_URL}`, `curl ${FLOWER_URL}`, 'npm run export:web']);
+    assert.deepEqual(r.authHeaders, [`Authorization: Bearer ${TOKEN}`, `Authorization: Bearer ${TOKEN}`]);
+    assert.ok(r.expoEnv, 'la exportación llamó a npm');
+    assert.match(r.expoEnv.MACA_ENTRY_ART_DIR, /maca-entry-art\./);
+    assert.equal(r.expoEnv.EXPO_PUBLIC_WELCOME_WORKSHOP, 'taller-ficticio');
+    assert.equal(r.expoEnv.WORKSHOP_ID, 'taller-ficticio');
+    for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'QA_ENTRY_ART_KV_ID']) {
+      assert.equal(r.expoEnv[name], null, `${name} no llega a Expo`);
+    }
+    assert.deepEqual(r.photo, PHOTO, 'la foto se decodifica desde base64');
+    assert.deepEqual(r.flower, FLOWER, 'el adorno se decodifica desde base64');
+    assert.deepEqual(r.tempDirs, [], 'la carpeta temporal se borra al terminar');
+    for (const output of [r.stdout, r.stderr, r.summary]) {
+      assert.ok(!output.includes(TOKEN), 'no imprime el token');
+      assert.ok(!output.includes(PHOTO.toString('base64')), 'no imprime el medio');
+      assert.ok(!output.includes(r.runnerTemp), 'no imprime la ruta temporal');
+      assert.ok(!output.includes(CURL_STDERR), 'silencia stderr de curl');
+    }
+  });
+
+  it('secreto ausente: conserva la exportación sin arte y anota SKIP en el resumen sin leer KV', () => {
+    for (const value of [undefined, '', '   ']) {
+      const r = runExport({ QA_ENTRY_ART_KV_ID: value });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.deepEqual(r.calls, ['npm run export:web']);
+      assert.equal(r.expoEnv.MACA_ENTRY_ART_DIR, null);
+      assert.equal(r.expoEnv.EXPO_PUBLIC_WELCOME_WORKSHOP, null);
+      for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'QA_ENTRY_ART_KV_ID']) {
+        assert.equal(r.expoEnv[name], null, `${name} no llega a Expo`);
+      }
+      assert.match(r.summary, /^SKIP arte de Bienvenida: falta QA_ENTRY_ART_KV_ID/m);
+      assert.deepEqual(r.tempDirs, []);
+    }
+  });
+
+  it('con KV configurado exige KV y cuenta de 32 hex y token antes de descargar', () => {
+    for (const [overrides, pattern] of [
+      [{ QA_ENTRY_ART_KV_ID: 'g'.repeat(32) }, /QA_ENTRY_ART_KV_ID/],
+      [{ QA_ENTRY_ART_KV_ID: 'a'.repeat(31) }, /QA_ENTRY_ART_KV_ID/],
+      [{ CLOUDFLARE_ACCOUNT_ID: 'cuenta-ficticia' }, /CLOUDFLARE_ACCOUNT_ID/],
+      [{ CLOUDFLARE_API_TOKEN: '   ' }, /CLOUDFLARE_API_TOKEN/],
+    ]) {
+      const r = runExport(overrides);
+      assert.equal(r.status, 1);
+      assert.deepEqual(r.calls, []);
+      assert.match(r.stdout, pattern);
+      assert.ok(!r.summary.includes('SKIP'));
+      assert.deepEqual(r.tempDirs, []);
+    }
+  });
+
+  it('falla la descarga de la foto o del adorno: no exporta, normaliza el error y limpia temp', () => {
+    for (const [failed, expectedCalls] of [
+      [{ FAKE_PHOTO_STATUS: '22' }, [`curl ${PHOTO_URL}`]],
+      [{ FAKE_FLOWER_STATUS: '22' }, [`curl ${PHOTO_URL}`, `curl ${FLOWER_URL}`]],
+    ]) {
+      const r = runExport(failed);
+      assert.equal(r.status, 1);
+      assert.deepEqual(r.calls, expectedCalls);
+      assert.ok(!r.calls.includes('npm run export:web'));
+      assert.match(r.stdout, /No se pudo descargar uno de los dos medios del arte de Bienvenida/);
+      assert.deepEqual(r.tempDirs, [], 'limpia la carpeta temporal también al fallar');
+      for (const output of [r.stdout, r.stderr, r.summary]) {
+        assert.ok(!output.includes(TOKEN));
+        assert.ok(!output.includes(PHOTO.toString('base64')));
+        assert.ok(!output.includes(r.runnerTemp));
+        assert.ok(!output.includes(CURL_STDERR));
+      }
+    }
+  });
+
+  it('arte inválido: base64 corrupto o el lector existente (talla/huella) cortan antes de exportar', () => {
+    for (const [overrides, pattern] of [
+      [{ FAKE_PHOTO_B64: 'no-es-base64!!!' }, /no es base64 válido/],
+      [{ FAKE_FLOWER_B64: 'no-es-base64!!!' }, /no es base64 válido/],
+    ]) {
+      const r = runExport(overrides);
+      assert.equal(r.status, 1);
+      assert.ok(!r.calls.includes('npm run export:web'));
+      assert.match(r.stdout, pattern);
+      assert.deepEqual(r.tempDirs, []);
+    }
+    const reader = runExport({
+      FAKE_RUN_READER: '1',
+      FAKE_ENTRY_ART_READER: join(ROOT, 'product', 'app', 'scripts', 'entry-art-117.cjs'),
+    });
+    assert.equal(reader.status, 1, 'el lector entry-art-117 rechaza bytes sintéticos');
+    assert.deepEqual(reader.calls, [`curl ${PHOTO_URL}`, `curl ${FLOWER_URL}`, 'npm run export:web']);
+    assert.deepEqual(reader.tempDirs, [], 'limpia temp aunque falle la exportación');
+    assert.ok(!reader.stdout.includes(reader.runnerTemp));
+    assert.ok(!reader.stdout.includes(TOKEN));
+  });
+
+  it('taller: un QA_WORKSHOP_ID inválido corta antes de leer KV; el lector rechaza un taller distinto', () => {
+    const r = runExport({ QA_WORKSHOP_ID: 'Taller_Invalido' });
+    assert.equal(r.status, 1);
+    assert.deepEqual(r.calls, []);
+    assert.match(r.stdout, /Falta QA_WORKSHOP_ID/);
+    assert.deepEqual(r.tempDirs, []);
+    const { readEntryArt } = createRequire(import.meta.url)(join(ROOT, 'product', 'app', 'scripts', 'entry-art-117.cjs'));
+    assert.throws(
+      () => readEntryArt({
+        MACA_ENTRY_ART_DIR: join(ROOT, 'arte-ficticio'),
+        APP_VARIANT: 'aislado',
+        WORKSHOP_ID: 'taller-ficticio',
+        EXPO_PUBLIC_WORKSHOP_ID: 'taller-ficticio',
+        EXPO_PUBLIC_ENTRY_WORKSHOP: 'taller-ficticio',
+        EXPO_PUBLIC_WELCOME_WORKSHOP: 'otro-taller',
+      }),
+      /Arte de entrada no válido/,
+    );
+  });
+
+  it('descarga solo en el job protegido de main: el secreto queda en el paso de exportación de deploy (environment qa)', () => {
+    const deploy = job(text, 'deploy');
+    const configuration = job(text, 'configuration');
+    assert.match(deploy, /environment: qa/);
+    assert.match(deploy, /if: github\.ref == 'refs\/heads\/main' && needs\.configuration\.outputs\.ready == 'true'/);
+    assert.ok(!/QA_ENTRY_ART_KV_ID/.test(configuration), 'el job de configuración no lee el secreto de arte');
+    const step = exportStep();
+    assert.match(step, /QA_ENTRY_ART_KV_ID: \$\{\{ secrets\.QA_ENTRY_ART_KV_ID \}\}/);
+    assert.match(step, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
+    assert.match(step, /CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+    assert.equal((text.match(/secrets\.QA_ENTRY_ART_KV_ID/g) ?? []).length, 1, 'solo el paso de exportación usa el secreto');
+    const downloadAt = deploy.indexOf('https://api.cloudflare.com/client/v4/accounts/');
+    assert.ok(downloadAt > 0, 'la descarga usa la API oficial de Cloudflare');
+    assert.ok(deploy.indexOf('- name: Exportar web para QA') < downloadAt);
+    assert.ok(downloadAt < deploy.indexOf('- name: Configurar, migrar y publicar'));
+    for (const name of ['release-apk.yml', 'deploy-produccion.yml', 'apk-produccion.yml', 'vigilar-respaldo-produccion.yml']) {
+      assert.ok(!/QA_ENTRY_ART_KV_ID|entry-art%2F|MACA_ENTRY_ART_DIR/.test(flow(name)), `${name} no descarga arte de QA`);
+    }
   });
 });
