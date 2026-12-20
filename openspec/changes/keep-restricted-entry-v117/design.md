@@ -1,6 +1,6 @@
 ## Context
 
-#595 añade un manejo inicial. La revisión independiente detectó que el aviso de actualización no ofrece una acción de actualizar, y con otra cuenta se indica un retorno al taller que esa misma ruta impide. Se conserva el patrón de entrada v1.17 y Sin acceso de P-117, con una acción válida por estado.
+#595 añade un manejo inicial. La revisión independiente detectó que el aviso de actualización no ofrece una acción de actualizar, y con otra cuenta se indica un retorno al taller que esa misma ruta impide. Se conserva el patrón de entrada v1.17 y Sin acceso de P-117 y formularios P-86/P-87, con una acción válida por estado.
 
 ## Goals / Non-Goals
 

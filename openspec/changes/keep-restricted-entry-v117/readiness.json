@@ -1,0 +1,318 @@
+{
+  "adversarialReview": {
+    "status": "pending",
+    "blockers": 0,
+    "majors": 0,
+    "ref": null
+  },
+  "change": "keep-restricted-entry-v117",
+  "evidence": [
+    {
+      "id": "issue-link",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/594",
+      "justification": null
+    },
+    {
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "product-surface-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "data-owner-approval",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "profileCondition": "harness-tooling",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "profileCondition": "harness-tooling",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "threat-model",
+      "profileCondition": "auth-security",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "privilege-review",
+      "profileCondition": "auth-security",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "profileCondition": "auth-security",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": null
+    }
+  ],
+  "exceptions": [],
+  "issue": 594,
+  "rollback": {
+    "strategy": "Antes del corte #615, restaurar el lector 4 y conservar la cola. Después, recuperar el lector 5 compatible documentado en #615.",
+    "status": "pending",
+    "evidence": null,
+    "justification": null
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "profileCondition": "documentation",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": "harness-tooling",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "migration-forward-test",
+      "profileCondition": "data-migration-sync",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "profileCondition": "data-migration-sync",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "data-integrity-test",
+      "profileCondition": "data-migration-sync",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "profileCondition": "data-migration-sync",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "critical-document-presence",
+      "profileCondition": "documentation",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "relative-link-check",
+      "profileCondition": "documentation",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "profileCondition": "documentation",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "neutrality-check",
+      "profileCondition": "documentation",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "constructor-tests",
+      "profileCondition": "harness-tooling",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "sync-check",
+      "profileCondition": "harness-tooling",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "profileCondition": "harness-tooling",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "doctor-json-check",
+      "profileCondition": "harness-tooling",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "profileCondition": "harness-tooling",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "profileCondition": "ui",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "accessibility-check",
+      "profileCondition": "ui",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "profileCondition": "ui",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "profileCondition": "ui",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "authorization-tests",
+      "profileCondition": "auth-security",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "session-negative-tests",
+      "profileCondition": "auth-security",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "secret-scan",
+      "profileCondition": "auth-security",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "profileCondition": "auth-security",
+      "status": "pending",
+      "evidence": null,
+      "justification": null
+    }
+  ]
+}
