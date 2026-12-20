@@ -5,13 +5,17 @@ import { Rational } from './rational';
 
 /** Same ceiling as the material's `unitsPerPackage` in the data dictionary. */
 export const MAX_UNITS_PER_PACKAGE = 100_000;
+/** Recipe units accepted by the catalog (#607); a presentation may declare its own. */
+export const RECIPE_UNITS = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete', 'caja'] as const;
 
 export interface MaterialPresentation {
   /** Stable id: renaming the label never changes it, so saved recipes keep their reference. */
   id: string;
   label: string;
-  /** Units the package contains, in the material's recipe unit. */
+  /** Units the package contains, in the material's recipe unit unless this presentation declares its own. */
   unitsPerPackage: number;
+  /** Optional own recipe unit (#607). Absent inherits the material's recipeUnit. */
+  recipeUnit?: string;
   /** Optional size name; the id stays stable if the label or size changes. */
   size?: string;
   /** Only for a color-specific price. Absent means any active color at this price. */
@@ -59,12 +63,15 @@ export function isValidPresentation(presentation: {
   unitsPerPackage: unknown;
   packagePriceCents: unknown;
   seasonPriceCents?: unknown;
+  recipeUnit?: unknown;
 }): boolean {
   const { unitsPerPackage } = presentation;
   return typeof unitsPerPackage === 'number' && Number.isSafeInteger(unitsPerPackage)
     && unitsPerPackage >= 1 && unitsPerPackage <= MAX_UNITS_PER_PACKAGE
     && validCents(presentation.packagePriceCents)
-    && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents));
+    && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents))
+    && (presentation.recipeUnit === undefined
+      || (typeof presentation.recipeUnit === 'string' && (RECIPE_UNITS as readonly string[]).includes(presentation.recipeUnit)));
 }
 
 /** True when the presentation exists but its package price is still pending (`null`). */

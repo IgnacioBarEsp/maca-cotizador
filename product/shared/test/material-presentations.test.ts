@@ -103,6 +103,18 @@ describe('presentaciones de insumo (#176)', () => {
     expect(isValidPresentation({ ...paquete10, packagePriceCents: 10.5 })).toBe(false);
   });
 
+  it('valida la unidad propia opcional de la presentación con las unidades vigentes (#607)', () => {
+    expect(isValidPresentation({ ...paquete10, recipeUnit: 'caja' })).toBe(true);
+    expect(isValidPresentation({ ...paquete10 })).toBe(true);
+    for (const recipeUnit of ['kilo', '', 4, null]) {
+      const mala = { ...paquete10, id: 'p-mala-unidad', recipeUnit } as unknown as MaterialPresentation;
+      expect(isValidPresentation(mala)).toBe(false);
+      const material: Material = { ...base, presentations: [mala] };
+      expect(selectablePresentations(material)).toEqual([]);
+      expect(() => purchaseFor(material, 'p-mala-unidad')).toThrow(InvalidPresentationError);
+    }
+  });
+
   it('un precio cero es un costo válido de cero', () => {
     const regalo = { ...paquete10, packagePriceCents: 0 };
     expect(isValidPresentation(regalo)).toBe(true);
