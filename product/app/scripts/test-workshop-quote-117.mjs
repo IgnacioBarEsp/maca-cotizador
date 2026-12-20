@@ -402,6 +402,78 @@ async function assertSelectorTargets(page) {
   assert.deepEqual(offenders, [], 'selector targets must be at least 48x48 inside the viewport');
 }
 
+async function assertPresentationTextLayout(page) {
+  const issues = await page.evaluate(() => {
+    const dialog = document.querySelector('[data-testid="supply-dialog"]');
+    if (!dialog) return [];
+    const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+    const measureText = (element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      const lines = Array.from(range.getClientRects()).filter((line) => line.width > 0 && line.height > 0);
+      return { rect, lines };
+    };
+    const inside = (rect, box) => (
+      rect.left >= box.left - 1 &&
+      rect.right <= box.right + 1 &&
+      rect.top >= box.top - 1 &&
+      rect.bottom <= box.bottom + 1
+    );
+    const issues = [];
+    for (const row of dialog.querySelectorAll('[data-testid^="supply-row-"]')) {
+      const rowId = row.getAttribute('data-testid') ?? '';
+      const action = Array.from(row.querySelectorAll('*')).find((element) => {
+        if (element.children.length > 0) return false;
+        const text = clean(element.textContent);
+        return text === 'Ver presentaciones' || text === 'Ocultar presentaciones';
+      });
+      if (!action) continue;
+      const rowBox = row.getBoundingClientRect();
+      const actionBox = action.getBoundingClientRect();
+      const actionText = measureText(action);
+      const actionFont = Number.parseFloat(getComputedStyle(action).fontSize) || 0;
+      if (!inside(actionBox, rowBox) || !inside(actionText.rect, rowBox)) {
+        issues.push(`${rowId} expansion text outside row bounds`);
+      }
+      if (
+        actionBox.width < actionFont * 2 ||
+        actionText.rect.width < actionFont * 2
+      ) {
+        issues.push(`${rowId} expansion text collapsed width`);
+      }
+
+      const name = clean(row.getAttribute('aria-label'))
+        .replace(/\s+\d+\s+presentaciones$/, '')
+        .trim();
+      if (!name) continue;
+      const nameElement = Array.from(row.querySelectorAll('*')).find((element) => (
+        element.children.length === 0 && clean(element.textContent) === name
+      ));
+      if (!nameElement) continue;
+      const nameBox = nameElement.getBoundingClientRect();
+      const nameText = measureText(nameElement);
+      const nameFont = Number.parseFloat(getComputedStyle(nameElement).fontSize) || 0;
+      if (!inside(nameBox, rowBox) || !inside(nameText.rect, rowBox)) {
+        issues.push(`${rowId} name outside row bounds`);
+      }
+      if (
+        nameBox.width < nameFont * 2 ||
+        nameText.rect.width < nameFont * 2 ||
+        nameText.lines.length > 2
+      ) {
+        issues.push(`${rowId} name collapsed width`);
+      }
+    }
+    return issues;
+  });
+  assert.deepEqual(
+    issues,
+    [],
+    'presentation expansion text and name must stay inside row bounds without collapsing width',
+  );
+}
+
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
   const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-') || name.includes('-presentations-'));
@@ -485,6 +557,25 @@ async function capture(page, captureDir, name) {
           const lineInfo = document.querySelector('.beRow .beLineInfo') ?? document.querySelector('.beLineInfo');
           if (lineInfo) lineInfo.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
+        if (
+          presentationScope &&
+          presentationScope.includes('editor-recipe') &&
+          window.innerWidth <= 360
+        ) {
+          const recipeRoot = document.querySelector('[data-testid="editor-recipe"]');
+          if (recipeRoot) {
+            const rows = Array.from(recipeRoot.querySelectorAll('[data-testid^="editor-qty-"]'))
+              .map((input) => input.parentElement?.parentElement ?? input.parentElement);
+            const rosaRow = rows.find((row) => {
+              if (!row) return false;
+              const text = String(row.innerText ?? '');
+              return /\bRosa\b/.test(text)
+                && /(Grande|Chica)/.test(text)
+                && !/\bCinta\b/.test(text);
+            });
+            if (rosaRow) rosaRow.scrollIntoView({ block: 'center', behavior: 'instant' });
+          }
+        }
         if (presentationScope) {
           await new Promise((resolveFrame) => requestAnimationFrame(() => requestAnimationFrame(resolveFrame)));
         }
@@ -522,6 +613,9 @@ async function capture(page, captureDir, name) {
       });
       assert.deepEqual(offending, []);
       await assertSelectorTargets(page);
+      if (presentationScope === '[data-testid="supply-dialog"]') {
+        await assertPresentationTextLayout(page);
+      }
     }
   } finally {
     if (zoom) {

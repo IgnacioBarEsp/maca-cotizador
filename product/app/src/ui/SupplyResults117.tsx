@@ -83,14 +83,28 @@ type SeparateRow117 = {
 
 function separateRows117(choices: readonly Choice117[]): SeparateRow117[] {
   return choices.flatMap((choice) => {
-    if (isExpandable(choice) && Array.isArray(choice.presentations)) {
-      return choice.presentations.map((option) => ({
-        key: `${choice.id}-${option.presentationId ?? 'base'}`,
-        testID: `supply-presentation-${option.id}-${
-          option.presentationId ?? 'base'
-        }`,
-        choice: option,
-      }));
+    if (
+      Array.isArray(choice.presentations) &&
+      choice.presentations.length > 0
+    ) {
+      return choice.presentations.map((option) => {
+        const presentationKey = option.presentationId ?? 'base';
+        return {
+          key: `${choice.id}-${presentationKey}`,
+          testID: `supply-presentation-${option.id}-${presentationKey}`,
+          choice: option,
+        };
+      });
+    }
+    if (choice.presentationId != null) {
+      const presentationKey = choice.presentationId;
+      return [
+        {
+          key: `${choice.id}-${presentationKey}`,
+          testID: `supply-presentation-${choice.id}-${presentationKey}`,
+          choice,
+        },
+      ];
     }
     return [
       {
