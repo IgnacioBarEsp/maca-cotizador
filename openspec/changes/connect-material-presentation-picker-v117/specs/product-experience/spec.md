@@ -2,7 +2,7 @@
 
 ### Requirement: Seleccionar presentaciones debajo del insumo en v1.17
 
-El selector de receta de ramo y cotización SHALL mostrar un resultado por insumo y permitir elegir su presentación bajo ese resultado.
+En la vista agrupada, el selector de receta de ramo y cotización SHALL mostrar un resultado por insumo y permitir elegir su presentación bajo ese resultado.
 
 #### Scenario: Añadir la única presentación válida
 

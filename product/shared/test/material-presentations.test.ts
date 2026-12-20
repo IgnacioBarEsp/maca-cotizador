@@ -172,10 +172,10 @@ describe('presentaciones de insumo (#176)', () => {
 
     const actual: MaterialPresentation = {
       id: 'p-base', label: 'Actual', unitsPerPackage: 5, packagePriceCents: 12000,
-      seasonPriceCents: 31000, active: true, base: true,
+      seasonPriceCents: 27000, active: true, base: true,
     };
-    const activo = { ...base, seasonActive117: true, presentations: [actual] };
-    const expirado = { ...base, seasonActive117: false, presentations: [actual] };
+    const activo = { ...base, seasonPriceCents: 31000, unitsPerPackage: 10, seasonActive117: true, presentations: [actual] };
+    const expirado = { ...base, seasonPriceCents: 31000, unitsPerPackage: 10, seasonActive117: false, presentations: [actual] };
     expect(purchaseFor(activo, 'p-base', false)).toMatchObject({
       packagePriceCents: 15500, unitsPerPackage: 5, seasonApplied: true, otherPriceCents: 12000,
     });

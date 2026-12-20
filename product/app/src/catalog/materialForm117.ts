@@ -152,6 +152,37 @@ function safeUnitCost117(
   return unitCostCents({ packagePriceCents, unitsPerPackage });
 }
 
+function seasonTooHigh117(): { error: string } {
+  return { error: 'El precio de temporada es demasiado alto.' };
+}
+
+function scaledSeasonPrice117(
+  seasonPriceCents: number | null,
+  fromUnitsPerPackage: number,
+  toUnitsPerPackage: number,
+): { price: number | null } | { error: string } {
+  try {
+    return {
+      price: seasonPriceForUnits(seasonPriceCents, fromUnitsPerPackage, toUnitsPerPackage),
+    };
+  } catch (error) {
+    if (error instanceof RangeError) return seasonTooHigh117();
+    throw error;
+  }
+}
+
+function presentationCollisionKey117(
+  label: string,
+  size?: string,
+  colorId?: string,
+): string {
+  return JSON.stringify([
+    normalizeName(label),
+    normalizeName((size ?? '').trim()),
+    colorId ?? '',
+  ]);
+}
+
 export function beginForm117(m: MaterialRecord | null, today: string): Form117 {
   if (m === null) {
     return {
@@ -271,6 +302,9 @@ export function prepareForm117(
     saved: MaterialPresentation | undefined;
     legacyRow: boolean;
     legacyUntouched: boolean;
+    collisionKey: string;
+    enforceCollision: boolean;
+    rowNumber: number;
   }[] = [];
 
   for (let index = 0; index < presentationRows.length; index += 1) {
@@ -349,6 +383,14 @@ export function prepareForm117(
       row.packN.trim() === String(original.unitsPerPackage) &&
       row.packCost.trim() === moneyInput(original.packagePriceCents);
 
+    const normalizedLabel = normalizeName(label);
+    const virtualActual = legacyRow && legacyOriginal;
+    const priorNormalizedLabel = saved
+      ? normalizeName(saved.label.trim())
+      : virtualActual
+        ? normalizeName('Actual')
+        : null;
+
     parsedPresentations.push({
       label,
       unit: row.unit,
@@ -358,7 +400,29 @@ export function prepareForm117(
       saved,
       legacyRow,
       legacyUntouched: Boolean(legacyUntouched),
+      collisionKey: saved
+        ? presentationCollisionKey117(label, saved.size, saved.colorId)
+        : presentationCollisionKey117(label),
+      enforceCollision: priorNormalizedLabel === null || normalizedLabel !== priorNormalizedLabel,
+      rowNumber: index + 1,
     });
+  }
+
+  const collisionCounts = new Map<string, number>();
+  const countCollision = (key: string) => {
+    collisionCounts.set(key, (collisionCounts.get(key) ?? 0) + 1);
+  };
+  for (const entry of parsedPresentations) countCollision(entry.collisionKey);
+  for (const saved of originalPresentations) {
+    if (seenIds.has(saved.id)) continue;
+    countCollision(presentationCollisionKey117(saved.label, saved.size, saved.colorId));
+  }
+  for (const entry of parsedPresentations) {
+    if (entry.enforceCollision && (collisionCounts.get(entry.collisionKey) ?? 0) > 1) {
+      return {
+        error: `Presentación ${entry.rowNumber}: ya existe otra con el mismo nombre, tamaño y color.`,
+      };
+    }
   }
 
   const materializeLegacy =
@@ -542,9 +606,12 @@ export function prepareForm117(
         packagePriceCents: price,
       };
       if (saved.base === true) {
-        const baseSeason = price === null
-          ? null
-          : seasonPriceForUnits(seasonPriceCents, unitsPerPackage, count);
+        let baseSeason: number | null = null;
+        if (price !== null) {
+          const scaled = scaledSeasonPrice117(seasonPriceCents, unitsPerPackage, count);
+          if ('error' in scaled) return scaled;
+          baseSeason = scaled.price;
+        }
         if (baseSeason === null) delete updated.seasonPriceCents;
         else updated.seasonPriceCents = baseSeason;
       } else if (price === null) {
@@ -572,9 +639,12 @@ export function prepareForm117(
         });
         continue;
       }
-      const exactSeason = price === null
-        ? null
-        : seasonPriceForUnits(seasonPriceCents, unitsPerPackage, count);
+      let exactSeason: number | null = null;
+      if (price !== null) {
+        const scaled = scaledSeasonPrice117(seasonPriceCents, unitsPerPackage, count);
+        if ('error' in scaled) return scaled;
+        exactSeason = scaled.price;
+      }
       presentations.push({
         id,
         label,

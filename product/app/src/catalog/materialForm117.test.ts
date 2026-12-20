@@ -11,6 +11,7 @@ import {
 import {
   InvalidPresentationError,
   purchaseFor,
+  seasonPriceForUnits,
   selectablePresentations,
 } from '../../../shared/src/domain/material-presentations';
 
@@ -367,6 +368,125 @@ describe('materialForm117', () => {
       ],
     };
     expect(errored(prepareForm117(repeatedId, original, [original], today))).toBe(true);
+  });
+
+  it('rechaza etiquetas nuevas o renombradas indistinguibles y conserva las heredadas', () => {
+    const row = { unitsPerPackage: 3, packagePriceCents: 1000, recipeUnit: 'caja', active: true };
+    const presentations = [
+      { ...row, id: 'a', label: 'Caja A', size: 'Grande', colorId: 'color-1' },
+      { ...row, id: 'b', label: 'Caja B', size: 'Grande', colorId: 'color-1' },
+      { ...row, id: 'c', label: 'Caja C', size: 'Chico', colorId: 'color-2' },
+      { ...row, id: 'd', label: 'Suelta' },
+    ];
+    const original = legacyMaterial({ name: 'Caja', presentations });
+    const draft = beginForm117(original, today);
+    const renamed = ok(prepareForm117({ ...draft, name: 'Caja nueva' }, original, [original], today));
+    expect(renamed.presentations).toEqual(presentations);
+
+    const renamedColliding = {
+      ...draft,
+      presentations: [{ ...draft.presentations[0]!, label: ' caja b ' }, ...draft.presentations.slice(1)],
+    };
+    expect(errored(prepareForm117(renamedColliding, original, [original], today))).toBe(true);
+
+    const renamedDistinguishable = {
+      ...draft,
+      presentations: [{ ...draft.presentations[0]!, label: 'caja c' }, ...draft.presentations.slice(1)],
+    };
+    expect(ok(prepareForm117(renamedDistinguishable, original, [original], today)).presentations?.[0])
+      .toMatchObject({ label: 'caja c', size: 'Grande', colorId: 'color-1' });
+
+    const added = newPresentation117('caja', draft.presentations, {
+      label: ' suelta ',
+      packN: '3',
+      packCost: '10',
+    });
+    expect(errored(prepareForm117(
+      { ...draft, presentations: [...draft.presentations, added] },
+      original,
+      [original],
+      today,
+    ))).toBe(true);
+    expect(errored(prepareForm117(
+      { ...draft, presentations: [added] },
+      original,
+      [original],
+      today,
+    ))).toBe(true);
+
+    const legacy = legacyMaterial();
+    const legacyDraft = beginForm117(legacy, today);
+    const actualClash = newPresentation117('manojo', legacyDraft.presentations, {
+      label: ' actual ',
+      packN: '2',
+      packCost: '5',
+    });
+    expect(errored(prepareForm117(
+      { ...legacyDraft, presentations: [...legacyDraft.presentations, actualClash] },
+      legacy,
+      [legacy],
+      today,
+    ))).toBe(true);
+  });
+
+  it('acepta la temporada alta alcanzable y delega el desborde real al cálculo de unidades', () => {
+    const season = '9999999.99';
+    const seasonUnitCents = 999999999;
+    const highUnits = 100000;
+    const exactHighSeasonCents = seasonUnitCents * highUnits;
+    expect(Number.isSafeInteger(exactHighSeasonCents)).toBe(true);
+
+    const original = legacyMaterial({
+      packagePriceCents: 10000,
+      unitsPerPackage: 1,
+      seasonPriceCents: null,
+      presentations: [{
+        id: 'pres-base',
+        label: 'Actual',
+        unitsPerPackage: 1,
+        packagePriceCents: 10000,
+        recipeUnit: 'caja',
+        active: true,
+        base: true,
+      }],
+    });
+    const draft = beginForm117(original, today);
+    const baseRow = { ...draft.presentations[0]!, packCost: '100' };
+    const base = { ...draft, base: '100', packN: '', packCost: '', season, until: lastDay };
+    const safe = ok(prepareForm117(
+      { ...base, presentations: [{ ...baseRow, packN: String(highUnits) }] },
+      original,
+      [original],
+      today,
+    ));
+    expect(safe.presentations![0]!.seasonPriceCents).toBe(exactHighSeasonCents);
+
+    const lowerUnits = 2;
+    const lower = ok(prepareForm117(
+      { ...base, presentations: [{ ...baseRow, packN: String(lowerUnits) }] },
+      original,
+      [original],
+      today,
+    ));
+    expect(lower.presentations![0]!.seasonPriceCents).toBe(seasonUnitCents * lowerUnits);
+
+    const legacy = legacyMaterial({ packagePriceCents: 10000, unitsPerPackage: 1, seasonPriceCents: null });
+    const legacyDraft = beginForm117(legacy, today);
+    const legacyInput = ok(prepareForm117(
+      {
+        ...legacyDraft,
+        base: '100',
+        season,
+        until: lastDay,
+        presentations: [{ ...legacyDraft.presentations[0]!, packN: String(highUnits), packCost: '100' }],
+      },
+      legacy,
+      [legacy],
+      today,
+    ));
+    expect(legacyInput.presentations![0]!.seasonPriceCents).toBe(exactHighSeasonCents);
+
+    expect(() => seasonPriceForUnits(Number.MAX_SAFE_INTEGER, 1, 2)).toThrow(RangeError);
   });
 
   it('derives the base mirror from the first priced explicit presentation on creation', () => {
