@@ -42,12 +42,14 @@ export default {
     if (request.method === 'GET' && new URL(request.url).pathname === '/api/v1/health') {
       const headers = new Headers(response.headers);
       headers.set('X-Maca-Personas-Revision', '1');
+      headers.set('X-Maca-Presentaciones-Revision', '1');
       const versionId = env.MACA_VERSION_METADATA?.id;
       if (
         typeof versionId === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(versionId)
       ) {
         headers.set('X-Maca-Personas-Version', versionId);
+        headers.set('X-Maca-Presentaciones-Version', versionId);
       }
       return new Response(response.body, {
         status: response.status,

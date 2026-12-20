@@ -499,7 +499,7 @@ async function planOperation(
       let before = parseFields(current);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
-      if (pricing && ((op.protocolVersion !== PROTOCOL_VERSION && op.protocolVersion !== 3) || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
+      if (pricing && ((op.protocolVersion !== PROTOCOL_VERSION && op.protocolVersion !== 4 && op.protocolVersion !== 3) || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
         return invalid(op, 'bad_fields:factors:par', current);
       }
       // Shifts, zones and dates without delivery (P-11, #95) follow the same path as prices: a stale write is a conflict,

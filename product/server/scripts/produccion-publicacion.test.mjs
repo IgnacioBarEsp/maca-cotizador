@@ -3,7 +3,7 @@
 // privacidad en el export (m2). Datos ficticios; nada toca Cloudflare.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -159,26 +159,46 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.ok(!/\$\{\{ inputs\./.test(compatBlock()), 'el bloque de compatibilidad no interpola la casilla');
   });
 
-  /** Runs the compatibility block with a synthetic curl; no network is used. */
-  const runCompat = ({ hold = 'false', status = '401', headers = '', apiUrl = 'https://api.example.test' } = {}) => {
+  /**
+   * Runs the compatibility block with a synthetic curl; no network is used.
+   * By default #615 stays in the preparation phase so the Personas cases do not need its markers;
+   * phase-2 cases explicitly pass presentacionesHold: 'false' and can stub health per route.
+   */
+  const runCompat = ({
+    hold = 'false',
+    status = '401',
+    headers = '',
+    apiUrl = 'https://api.example.test',
+    presentacionesHold = 'true',
+    presentacionesStatus = status,
+    presentacionesHeaders = headers,
+  } = {}) => {
     const dir = mkdtempSync(join(work, 'compat-'));
     const script = [
       'set -eo pipefail',
       `temporary=${JSON.stringify(dir)}`,
       'curl() {',
-      '  local headers="" status=""',
+      '  local header_file="" url=""',
       '  while (($#)); do',
       '    case "$1" in',
-      '      -D) headers=$2; shift 2 ;;',
-      '      --write-out) status=$2; shift 2 ;;',
-      '      *) shift ;;',
+      '      -D) header_file=$2; shift 2 ;;',
+      '      --write-out) shift 2 ;;',
+      '      -o|--max-time|--header) shift 2 ;;',
+      '      -*) shift ;;',
+      '      *) url=$1; shift ;;',
       '    esac',
       '  done',
-      '  printf "%s" "$FAKE_HEADERS" > "$headers"',
-      '  printf "%s" "$FAKE_STATUS"',
+      '  if [[ "$url" == *-presentaciones* ]]; then',
+      '    printf "%s" "$FAKE_PRESENTACIONES_HEADERS" > "$header_file"',
+      '    printf "%s" "$FAKE_PRESENTACIONES_STATUS"',
+      '  else',
+      '    printf "%s" "$FAKE_HEADERS" > "$header_file"',
+      '    printf "%s" "$FAKE_STATUS"',
+      '  fi',
       '}',
       'previous="11111111-1111-4111-8111-111111111111"',
       compatBlock(),
+      'echo "PREV_ES_LECTOR=${previous_es_lector_presentaciones:-unset}"',
       'echo COMPAT_OK',
     ].join('\n');
     return spawnSync('bash', ['-c', script], {
@@ -186,13 +206,19 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
       env: {
         ...process.env,
         HOLD_ACCOUNT_REMOVAL117: hold,
+        HOLD_MATERIAL_PRESENTATIONS117: presentacionesHold,
         EXPO_PUBLIC_API_URL: apiUrl,
         GITHUB_RUN_ID: '123',
         FAKE_HEADERS: headers,
         FAKE_STATUS: status,
+        FAKE_PRESENTACIONES_HEADERS: presentacionesHeaders,
+        FAKE_PRESENTACIONES_STATUS: presentacionesStatus,
       },
     });
   };
+
+  const PERSONAS_OK = 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n';
+  const PRESENTACIONES_OK = 'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n';
 
   it('hold=true omite solo la compatibilidad', () => {
     const result = runCompat({ hold: 'true', apiUrl: 'no-es-un-origen', status: '000', headers: '' });
@@ -245,6 +271,104 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.match(result.stdout, /No se aplicaron migraciones/);
   });
 
+  it('#615 fase 2: acepta 401 con el marcador exacto del lector v5 previo y activa la escritura', () => {
+    const result = runCompat({
+      hold: 'false',
+      presentacionesHold: 'false',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '401',
+      presentacionesHeaders: PRESENTACIONES_OK,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /PREV_ES_LECTOR=true/);
+    assert.match(result.stdout, /COMPAT_OK/);
+  });
+
+  it('#615 fase 2: rechaza 401 sin marcador de presentaciones, sin migraciones', () => {
+    const result = runCompat({
+      hold: 'false',
+      presentacionesHold: 'false',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '401',
+      presentacionesHeaders: 'content-type: application/json\r\n',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+    assert.ok(!result.stdout.includes('COMPAT_OK'));
+  });
+
+  it('#615 fase 2: rechaza revisión o versión de presentaciones distinta del Worker previo, sin migraciones', () => {
+    for (const bad of [
+      'x-maca-presentaciones-revision: 2\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n',
+      'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 22222222-2222-4222-8222-222222222222\r\n',
+    ]) {
+      const result = runCompat({
+        hold: 'false',
+        presentacionesHold: 'false',
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: '401',
+        presentacionesHeaders: bad,
+      });
+      assert.equal(result.status, 1, bad);
+      assert.match(result.stdout, /No se aplicaron migraciones/);
+      assert.match(result.stdout, /x-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111/);
+      assert.ok(!result.stdout.includes('COMPAT_OK'));
+    }
+  });
+
+  it('#615 fase 2: rechaza marcador de presentaciones duplicado, sin migraciones', () => {
+    for (const duplicated of [
+      `${PRESENTACIONES_OK}x-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n`,
+      `${PRESENTACIONES_OK}x-maca-presentaciones-revision: 1\r\n`,
+    ]) {
+      const result = runCompat({
+        hold: 'false',
+        presentacionesHold: 'false',
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: '401',
+        presentacionesHeaders: duplicated,
+      });
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /No se aplicaron migraciones/);
+      assert.ok(!result.stdout.includes('COMPAT_OK'));
+    }
+  });
+
+  it('#615 fase 2: no activa ante health 418/503 aunque traiga el marcador correcto, sin migraciones', () => {
+    for (const healthStatus of ['418', '503']) {
+      const result = runCompat({
+        hold: 'false',
+        presentacionesHold: 'false',
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: healthStatus,
+        presentacionesHeaders: PRESENTACIONES_OK,
+      });
+      assert.equal(result.status, 1, healthStatus);
+      assert.match(result.stdout, /No se aplicaron migraciones/);
+      assert.ok(!result.stdout.includes('PREV_ES_LECTOR=true'), healthStatus);
+      assert.ok(!result.stdout.includes('COMPAT_OK'), healthStatus);
+    }
+  });
+
+  it('#615 fase 1: la pausa de presentaciones no exige marcadores previos del lector v5', () => {
+    const result = runCompat({
+      hold: 'false',
+      presentacionesHold: 'true',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '503',
+      presentacionesHeaders: 'content-type: application/json\r\n',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /PREV_ES_LECTOR=false/);
+    assert.match(result.stdout, /COMPAT_OK/);
+  });
+
   /** Runs the M1 block with a fake `node` whose answers come from the environment. */
   const runBlock = ({ pending, bookmark, backup, skip }) => {
     const summary = join(mkdtempSync(join(work, 'resumen-')), 'resumen.md');
@@ -292,6 +416,84 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     const r = runBlock({ pending: '', bookmark: '1', backup: '1', skip: 'false' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /^APLICA$/m);
+  });
+});
+
+describe('#615 rollback preservado en la publicación', () => {
+  const text = flow('deploy-qa.yml');
+  const startAnchor = '          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" && "${previous_es_lector_presentaciones:-false}" != "true" ]]; then';
+  const endMarker = 'echo "FAIL QA. Rollback no confirmado." >> "$GITHUB_STEP_SUMMARY"';
+  const rollbackBlock = () => {
+    const start = text.indexOf(startAnchor);
+    assert.notEqual(start, -1, 'falta el bloque de rollback de #615');
+    const markerAt = text.indexOf(endMarker, start);
+    assert.notEqual(markerAt, -1, 'falta el cierre del bloque de rollback');
+    const tail = '\n          exit 1';
+    const end = text.indexOf(tail, markerAt);
+    assert.notEqual(end, -1, 'falta el exit del rollback');
+    return text.slice(start, end + tail.length);
+  };
+
+  const runRollback = ({ presentacionesHold = 'false', previousEsLector = 'false', rollback = '0' } = {}) => {
+    const dir = mkdtempSync(join(work, 'rollback-'));
+    const summary = join(dir, 'resumen.md');
+    const log = join(dir, 'wrangler.log');
+    const script = [
+      'set -eo pipefail',
+      `temporary=${JSON.stringify(dir)}`,
+      'previous="11111111-1111-4111-8111-111111111111"',
+      `HOLD_MATERIAL_PRESENTATIONS117=${JSON.stringify(presentacionesHold)}`,
+      `previous_es_lector_presentaciones=${JSON.stringify(previousEsLector)}`,
+      `wrangler() { printf '%s\\n' "$*" >> "$FAKE_LOG"; return "$FAKE_ROLLBACK"; }`,
+      rollbackBlock(),
+      'echo DESPUES_DEL_ROLLBACK',
+    ].join('\n');
+    const result = spawnSync('bash', ['-c', script], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_STEP_SUMMARY: summary,
+        FAKE_LOG: log,
+        FAKE_ROLLBACK: rollback,
+      },
+    });
+    return {
+      ...result,
+      calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : [],
+      summary: existsSync(summary) ? readFileSync(summary, 'utf8') : '',
+    };
+  };
+
+  it('fase 2 bloquea el rollback si la versión anterior no quedó verificada como lector v5', () => {
+    const r = runRollback({ presentacionesHold: 'false', previousEsLector: 'false' });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /Rollback bloqueado/);
+    assert.match(r.summary, /Rollback bloqueado: fase 2 no puede volver a una versión sin lector v5/);
+    assert.deepEqual(r.calls, []);
+    assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'));
+  });
+
+  it('fase 2 con lector v5 verificado conserva el rollback al Worker previo', () => {
+    const r = runRollback({ presentacionesHold: 'false', previousEsLector: 'true' });
+    assert.equal(r.status, 1);
+    assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
+    assert.match(r.summary, /Wrangler restauró la versión anterior\. Las migraciones D1 no se revierten\./);
+    assert.ok(!r.stdout.includes('DESPUES_DEL_ROLLBACK'));
+  });
+
+  it('fase 1 conserva el rollback aunque no haya lector v5 verificado', () => {
+    const r = runRollback({ presentacionesHold: 'true', previousEsLector: 'false' });
+    assert.equal(r.status, 1);
+    assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
+    assert.match(r.summary, /Wrangler restauró la versión anterior/);
+  });
+
+  it('si Wrangler falla al revertir, avisa y no confirma el rollback', () => {
+    const r = runRollback({ presentacionesHold: 'true', previousEsLector: 'false', rollback: '1' });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /Falló el rollback de QA/);
+    assert.match(r.summary, /Rollback no confirmado/);
+    assert.deepEqual(r.calls, ['rollback 11111111-1111-4111-8111-111111111111 --yes --message Restauración automática de QA']);
   });
 });
 

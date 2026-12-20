@@ -1,0 +1,424 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 615,
+  "change": "activate-compatible-presentations-v117",
+  "surfaces": [
+    "ui",
+    "backend-api",
+    "data-migration-sync",
+    "auth-security",
+    "documentation",
+    "harness-tooling",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica con el candidato integrado y el expediente E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "configuration-validation",
+      "evidence": null,
+      "status": "pending",
+      "justification": "Verificación de D-063 y lector previo."
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "deployment-dry-run-or-preview",
+      "evidence": null,
+      "status": "pending",
+      "justification": "Verificación de D-063 y lector previo."
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "health-check",
+      "evidence": null,
+      "status": "pending",
+      "justification": "Verificación de D-063 y lector previo."
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "rollback-command-check",
+      "evidence": null,
+      "status": "pending",
+      "justification": "Verificación de D-063 y lector previo."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/615",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "justification": "Etapas de activación y reversión en E-615.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md",
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "status": "pending",
+      "kind": "manual",
+      "justification": "Etapas de activación y reversión en E-615."
+    },
+    {
+      "status": "pending",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "budget-and-license-approval",
+      "justification": "D-063 y E-615 registran alcance y evidencia de la activación.",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md"
+    },
+    {
+      "status": "pending",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "environment-smoke",
+      "justification": "D-063 y E-615 registran alcance y evidencia de la activación.",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md"
+    },
+    {
+      "status": "pending",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "rollback-or-failover-rehearsal",
+      "justification": "D-063 y E-615 registran alcance y evidencia de la activación.",
+      "ref": "docs/residencia/evidence/E-615-activacion-presentaciones.md"
+    }
+  ],
+  "rollback": {
+    "strategy": "Conservar el despliegue exacto de lector 5 en pausa antes de permitir escrituras. Tras la activación solo se restaura un lector 5 compatible previamente verificado.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Pendiente ensayo integrado."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

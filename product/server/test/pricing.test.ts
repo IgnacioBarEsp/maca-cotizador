@@ -3,8 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import { validateRecord } from '../../shared/src/domain/dictionary';
 import { initializePrices } from '../../shared/src/domain/workshop-pricing';
-import { PROTOCOL_VERSION, type Fields, type Operation, type PushResponse } from '../../shared/src/protocol/types';
-import { newClient, serverRecord, type TestClient } from './helpers';
+import { PRESENTATIONS_HOLD_REASON, PROTOCOL_VERSION, type Fields, type Operation, type PushResponse } from '../../shared/src/protocol/types';
+import { QueryBudget } from '../src/db-budget';
+import type { Env } from '../src/env';
+import {
+  PAPELERA_HOLD_REASON,
+  heldPapeleraWrite117,
+  heldPresentationWrite,
+  presentationWriterHeld,
+  push,
+  samePresentationStockRows117,
+} from '../src/sync';
+import { deviceOf, materialFields, newClient, serverRecord, type TestClient } from './helpers';
 
 const seed = initializePrices(JSON.parse(String(SEED_SETTINGS.factors)));
 const pair = (mode: 'percentage' | 'independent' = 'percentage', multiplier = '1.8'): Fields => ({
@@ -31,7 +41,7 @@ function legacyUpdate(client: TestClient): Operation {
   };
 }
 
-describe('configuración de precios en el Worker v3', () => {
+describe('configuración de precios en el Worker v5', () => {
   it('acepta una edición de precios en cola creada con protocolVersion 3', async () => {
     const client = await device();
     const current = (await readLocal(client))!;
@@ -40,6 +50,64 @@ describe('configuración de precios en el Worker v3', () => {
     const response = await send(client, [queued]);
     expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
     expect(JSON.parse(String((await readServer())?.fields))).toMatchObject(fields);
+  });
+
+  it('acepta bajo el transporte 5 una edición de precios en cola creada con protocolVersion 4 una vez y la replica como duplicado', async () => {
+    const client = await device();
+    const current = (await readLocal(client))!;
+    const fields = pair('independent', '1.6');
+    const queued: Operation = { ...legacyUpdate(client), protocolVersion: 4, baseRevision: current.revision, fields };
+    await client.store.saveLocalMutation({ ...current, fields: { ...current.fields, ...fields } }, queued);
+    expect(await client.engine.sync()).toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    const appliedRecord = (await readServer())!;
+    expect(appliedRecord.revision).toBe(current.revision + 1);
+    expect(JSON.parse(String(appliedRecord.fields))).toMatchObject(fields);
+    const appliedOnce = await env.DB.prepare('SELECT COUNT(*) AS total FROM applied_ops WHERE op_id = ?')
+      .bind(queued.opId).first<{ total: number }>();
+    expect(appliedOnce?.total).toBe(1);
+    const replay = await send(client, [queued]);
+    expect((replay.body as PushResponse).results[0]).toMatchObject({ opId: queued.opId, status: 'duplicate' });
+    expect(await readServer()).toEqual(appliedRecord);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS total FROM applied_ops WHERE op_id = ?')
+      .bind(queued.opId).first<{ total: number }>())?.total).toBe(1);
+  });
+
+  it('mantiene en conflicto una edición de precios v4 con base vencida y valida el par bajo el transporte 5', async () => {
+    const client = await device();
+    const second = await device();
+    const before = (await readLocal(client))!;
+    await second.engine.update('setting', SETTING_ID, pair('percentage', '1.9'));
+    await second.engine.sync();
+    const serverBefore = await readServer();
+    const fields = pair('independent', '1.65');
+    const stale: Operation = { ...legacyUpdate(client), protocolVersion: 4, baseRevision: before.revision, fields };
+    await client.store.saveLocalMutation({ ...before, fields: { ...before.fields, ...fields } }, stale);
+    expect(await client.engine.sync()).toMatchObject({ state: 'synced', pushed: 0, conflicts: 1, pending: 0 });
+    expect(await readServer()).toEqual(serverBefore);
+    expect(await client.store.listConflicts()).toEqual([
+      expect.objectContaining({ opId: stale.opId, op: stale }),
+    ]);
+    const current = (await readLocal(client))!;
+    const invalid: Operation = { ...stale, opId: crypto.randomUUID(), baseRevision: current.revision, fields: { pricingMode: 'independent' } };
+    const rejected = await send(client, [invalid]);
+    expect((rejected.body as PushResponse).results[0]).toMatchObject({ opId: invalid.opId, status: 'invalid', reason: 'bad_fields:factors:par' });
+    expect(await readServer()).toEqual(serverBefore);
+  });
+
+  it('conserva el conflicto de precios con operaciones persistentes 1 y 2 sin habilitar un downgrade', async () => {
+    const client = await device();
+    const current = (await readLocal(client))!;
+    const before = await readServer();
+    const fields = pair('percentage', '1.6');
+    const legacy = ([1, 2] as const).map((protocolVersion) => ({
+      ...legacyUpdate(client), protocolVersion, baseRevision: current.revision, fields,
+    }));
+    const response = await send(client, legacy);
+    expect((response.body as PushResponse).results).toEqual([
+      expect.objectContaining({ opId: legacy[0]!.opId, status: 'conflict', reason: 'legacy_pricing' }),
+      expect.objectContaining({ opId: legacy[1]!.opId, status: 'conflict', reason: 'legacy_pricing' }),
+    ]);
+    expect(await readServer()).toEqual(before);
   });
 
   it('hace converger dos cuentas y guarda una cadena propia y reglas sin perder el par después de perder el ACK', async () => {
@@ -154,10 +222,10 @@ describe('configuración de precios en el Worker v3', () => {
     await env.DB.prepare(
       'INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)',
     ).bind(one.opId, one.deviceId, one.entity, one.entityId, '2026-11-29T23:59:59Z').run();
-    for (const version of [1, 2]) {
+    for (const version of [1, 2, 4]) {
       old.transport.pullVersion = version;
-      expect(await old.transport.pull(0, old.link.epoch)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } });
-      expect(await send(old, [two], version)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } });
+      expect(await old.transport.pull(0, old.link.epoch)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 5 } });
+      expect(await send(old, [two], version)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 5 } });
     }
     expect(await readServer()).toEqual(before);
     const state = pair('independent', '1.9');
@@ -200,5 +268,237 @@ describe('configuración de precios en el Worker v3', () => {
     expect(JSON.parse((await readServer())!.fields)).toEqual(legacy);
     await replace(full);
     expect(JSON.parse((await readServer())!.fields)).toMatchObject(pair('independent', '1.65'));
+  });
+});
+
+describe('#615 presentaciones en dos fases', () => {
+  const heldEnv: Env = { ...env, HOLD_MATERIAL_PRESENTATIONS117: 'true' };
+  const presentations = JSON.stringify([{ id: 'previa', label: 'Lista previa', active: true, unitsPerPackage: 1, packagePriceCents: 1200 }]);
+
+  it('con el escritor apagado bloquea listas nuevas, conserva la lista previa y permite legado y replay', async () => {
+    const client = await newClient();
+    const device = deviceOf(client);
+    const existing = 'mat-previa';
+    const createWithList: Operation = {
+      opId: 'op-previa-lista', deviceId: device.id, entity: 'material', entityId: existing, kind: 'create',
+      fields: materialFields({ name: 'Material previo', presentations }), protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(env, device, [createWithList], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+    expect(JSON.parse(String((await serverRecord('material', existing))!.fields)).presentations).toBe(presentations);
+
+    const legacy = 'mat-legado';
+    const createLegacy: Operation = {
+      opId: 'op-legado', deviceId: device.id, entity: 'material', entityId: legacy, kind: 'create',
+      fields: materialFields({ name: 'Material legado sin lista' }), protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(heldEnv, device, [createLegacy], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+
+    const rename: Operation = {
+      opId: 'op-renombrar', deviceId: device.id, entity: 'material', entityId: existing, kind: 'update',
+      fields: { name: 'Material previo editado' }, protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(heldEnv, device, [rename], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+    const beforeBlocked = await serverRecord('material', existing);
+    expect(JSON.parse(String(beforeBlocked!.fields))).toMatchObject({
+      name: 'Material previo editado', presentations,
+    });
+
+    const blockedUpdate: Operation = {
+      opId: 'op-bloqueada-edicion', deviceId: device.id, entity: 'material', entityId: existing, kind: 'update',
+      fields: { presentations: JSON.stringify([{ ...JSON.parse(presentations)[0], label: 'No debe entrar' }]) },
+      protocolVersion: PROTOCOL_VERSION,
+    };
+    const blockedCreate: Operation = {
+      opId: 'op-bloqueada-creacion', deviceId: device.id, entity: 'material', entityId: 'mat-nueva', kind: 'create',
+      fields: materialFields({ name: 'Material nuevo', presentations }), protocolVersion: PROTOCOL_VERSION,
+    };
+    const blockedDelete: Operation = {
+      opId: 'op-bloqueado-borrado', deviceId: device.id, entity: 'material', entityId: existing, kind: 'delete',
+      fields: {}, protocolVersion: PROTOCOL_VERSION,
+    };
+    const firstBlocked = (await push(heldEnv, device, [blockedUpdate, blockedCreate, blockedDelete], new QueryBudget())).results;
+    expect(firstBlocked.map(({ status, reason }) => ({ status, reason }))).toEqual([
+      { status: 'invalid', reason: PRESENTATIONS_HOLD_REASON },
+      { status: 'invalid', reason: PRESENTATIONS_HOLD_REASON },
+      { status: 'invalid', reason: PRESENTATIONS_HOLD_REASON },
+    ]);
+    expect(await serverRecord('material', existing)).toEqual(beforeBlocked);
+    expect(await serverRecord('material', 'mat-nueva')).toBeNull();
+
+    const deleteLegacy: Operation = {
+      opId: 'op-borrar-legado', deviceId: device.id, entity: 'material', entityId: legacy, kind: 'delete',
+      fields: {}, protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(heldEnv, device, [deleteLegacy], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+    expect((await serverRecord('material', legacy))?.deleted_at).not.toBeNull();
+
+    const replay = (await push(heldEnv, device, [createWithList], new QueryBudget())).results[0];
+    expect(replay).toMatchObject({ opId: createWithList.opId, status: 'duplicate' });
+    expect(await serverRecord('material', existing)).toEqual(beforeBlocked);
+    const applied = await env.DB.prepare('SELECT COUNT(*) AS total FROM applied_ops WHERE op_id IN (?, ?, ?)')
+      .bind(createWithList.opId, rename.opId, blockedUpdate.opId).first<{ total: number }>();
+    expect(applied?.total).toBe(2);
+  });
+
+  it('en reader permite un patch ordinario con la lista intacta y bloquea cambiarla o retirarla', async () => {
+    const client = await newClient();
+    const device = deviceOf(client);
+    const material = 'mat-copia-exacta';
+    const create: Operation = {
+      opId: 'op-crear-copia-exacta', deviceId: device.id, entity: 'material', entityId: material, kind: 'create',
+      fields: materialFields({ name: 'Material con lista', presentations }), protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(env, device, [create], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+
+    const unchangedUpdate: Operation = {
+      opId: 'op-copia-exacta', deviceId: device.id, entity: 'material', entityId: material, kind: 'update',
+      fields: { name: 'Material con lista editado', presentations }, protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(heldEnv, device, [unchangedUpdate], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+    const saved = await serverRecord('material', material);
+    expect(JSON.parse(String(saved!.fields))).toMatchObject({ name: 'Material con lista editado', presentations });
+
+    const changed = JSON.stringify([{ ...JSON.parse(presentations)[0], label: 'Lista cambiada' }]);
+    const changedUpdate: Operation = {
+      opId: 'op-lista-cambiada', deviceId: device.id, entity: 'material', entityId: material, kind: 'update',
+      fields: { presentations: changed }, protocolVersion: PROTOCOL_VERSION,
+    };
+    const removeUpdate: Operation = {
+      opId: 'op-lista-retirada', deviceId: device.id, entity: 'material', entityId: material, kind: 'update',
+      fields: { presentations: null }, protocolVersion: PROTOCOL_VERSION,
+    };
+    const blocked = (await push(heldEnv, device, [changedUpdate, removeUpdate], new QueryBudget())).results;
+    expect(blocked.map(({ status, reason }) => ({ status, reason }))).toEqual([
+      { status: 'invalid', reason: PRESENTATIONS_HOLD_REASON },
+      { status: 'invalid', reason: PRESENTATIONS_HOLD_REASON },
+    ]);
+    expect(await serverRecord('material', material)).toEqual(saved);
+
+    const legacyCreate: Operation = {
+      opId: 'op-legado-lista-nula', deviceId: device.id, entity: 'material', entityId: 'mat-legado-nulo', kind: 'create',
+      fields: materialFields({ name: 'Material legado con lista nula', presentations: null }), protocolVersion: PROTOCOL_VERSION,
+    };
+    expect((await push(heldEnv, device, [legacyCreate], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+  });
+
+  it('conserva una cola de precios protocolVersion 4 con el escritor apagado', async () => {
+    const client = await device();
+    const current = (await readLocal(client))!;
+    const fields = pair('independent', '1.6');
+    const queued: Operation = { ...legacyUpdate(client), protocolVersion: 4, baseRevision: current.revision, fields };
+    const appliedResult = (await push(heldEnv, deviceOf(client), [queued], new QueryBudget())).results[0];
+    expect(appliedResult).toMatchObject({ opId: queued.opId, status: 'applied' });
+    const appliedRecord = await readServer();
+    expect(JSON.parse(String(appliedRecord?.fields))).toMatchObject(fields);
+    const replay = (await push(heldEnv, deviceOf(client), [queued], new QueryBudget())).results[0];
+    expect(replay).toMatchObject({ opId: queued.opId, status: 'duplicate' });
+    expect(await readServer()).toEqual(appliedRecord);
+  });
+
+  it('solo el valor exacto de HOLD_MATERIAL_PRESENTATIONS117 activa el hold', () => {
+    expect(PROTOCOL_VERSION).toBe(5);
+    expect(presentationWriterHeld(env)).toBe(false);
+    expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'true' })).toBe(true);
+    expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'false' })).toBe(false);
+    expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: '1' })).toBe(false);
+  });
+
+  it('en fase reader solo bloquea hallazgos de presentaciones; el legado y lo no relacionado siguen', () => {
+    const op = (entity: Operation['entity'], kind: Operation['kind'], fields: Fields): Operation => ({
+      opId: crypto.randomUUID(), deviceId: 'dispositivo-ficticio', entity, entityId: 'registro-ficticio',
+      kind, fields, protocolVersion: PROTOCOL_VERSION,
+    });
+    const changed = JSON.stringify([{ ...JSON.parse(presentations)[0], label: 'Lista cambiada' }]);
+    expect(heldPresentationWrite(heldEnv, op('material', 'create', { presentations: presentations }), {})).toBe(true);
+    expect(heldPresentationWrite(heldEnv, op('material', 'create', { presentations: null }), null)).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('material', 'update', { presentations: presentations }), { presentations })).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('material', 'update', { presentations: changed }), { presentations })).toBe(true);
+    expect(heldPresentationWrite(heldEnv, op('material', 'update', { presentations: null }), { presentations })).toBe(true);
+    expect(heldPresentationWrite(heldEnv, op('material', 'update', { presentations: presentations }), {})).toBe(true);
+    expect(heldPresentationWrite(heldEnv, op('material', 'update', { presentations: null }), {})).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('material', 'delete', {}), { presentations: presentations })).toBe(true);
+    expect(heldPresentationWrite(heldEnv, op('material', 'update', { name: 'Legado' }), { presentations })).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('material', 'create', { name: 'Legado' }), null)).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('material', 'delete', {}), { name: 'Legado' })).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('order', 'update', { paymentChecks117: '{}' }), {})).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('payment', 'append', { reviewIssue117: 'otro' }), {})).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('payment', 'append', { reverses: 'pago-1' }), {})).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('payment', 'append', { replaces: 'pago-1' }), {})).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('payment', 'append', { orderId: 'pedido-1', amountCents: 100 }), {})).toBe(false);
+    expect(heldPresentationWrite(heldEnv, {
+      ...op('order', 'create', {}),
+      initialPayment: { id: 'pago-inicial', fields: { reviewIssue117: 'otro' } },
+    }, null)).toBe(false);
+    expect(heldPresentationWrite(heldEnv, op('client', 'accept_merge', { otherClientId: 'otro' }), {})).toBe(false);
+    for (const entity of ['client', 'model', 'material'] as const) {
+      expect(heldPresentationWrite(heldEnv, op(entity, 'update', { binnedAt117: '2026-11-13T18:00:00Z' }), {})).toBe(false);
+      expect(heldPresentationWrite(heldEnv, op(entity, 'update', { binBatch117: 'lote-1' }), {})).toBe(false);
+      expect(heldPapeleraWrite117(heldEnv, op(entity, 'update', { binnedAt117: '2026-11-13T18:00:00Z' }), {})).toBe(true);
+      expect(heldPapeleraWrite117(heldEnv, op(entity, 'create', { binBatch117: 'lote-1' }), null)).toBe(true);
+    }
+    expect(heldPapeleraWrite117(heldEnv, op('material', 'update', { name: 'Legado' }), {})).toBe(false);
+    expect(heldPapeleraWrite117(heldEnv, op('order', 'update', { state: 'pendiente_anticipo' }), { state: 'cancelado' })).toBe(true);
+    expect(heldPapeleraWrite117(heldEnv, op('order', 'update', { state: 'cancelado' }), { state: 'cancelado' })).toBe(false);
+    expect(PAPELERA_HOLD_REASON).toBe('papelera_en_pausa');
+  });
+
+  it('trata el shelf ausente como vacío: bloquea la primera fila de presentación y permite la legada', async () => {
+    const client = await device();
+    const deviceCtx = deviceOf(client);
+    const before = await readServer();
+    expect(before).not.toBeNull();
+    const fields = JSON.parse(String(before!.fields)) as Fields;
+    expect(fields.shelf117).toBeUndefined();
+    const stock = (counts: Array<[number, string, number]>) => JSON.stringify({ v: 1, modes: [], counts, bought: [] });
+    const firstPresentation = stock([[200, 'mat-shelf|tallo|pres-1', 7]]);
+    const firstLegacy = stock([[100, 'mat-shelf|tallo', 5]]);
+    const updateShelf = (targetEnv: Env, shelf117: string) =>
+      push(targetEnv, deviceCtx, [{
+        opId: crypto.randomUUID(), deviceId: deviceCtx.id, entity: 'setting', entityId: SETTING_ID, kind: 'update',
+        fields: { shelf117 }, baseRevision: before!.revision, protocolVersion: PROTOCOL_VERSION,
+      }], new QueryBudget());
+    expect((await updateShelf(heldEnv, firstPresentation)).results[0])
+      .toMatchObject({ status: 'invalid', reason: PRESENTATIONS_HOLD_REASON });
+    expect(await readServer()).toEqual(before);
+    expect(samePresentationStockRows117(undefined, firstPresentation)).toBe(false);
+    expect((await updateShelf(heldEnv, firstLegacy)).results[0]).toMatchObject({ status: 'applied' });
+    expect(JSON.parse(String((await readServer())!.fields)).shelf117).toBe(firstLegacy);
+  });
+
+  it('durante el hold permite shelf legado y conserva exactas las subfilas de presentación', async () => {
+    const client = await device();
+    const deviceCtx = deviceOf(client);
+    const stock = (counts: Array<[number, string, number]>) => JSON.stringify({ v: 1, modes: [], counts, bought: [] });
+    const legacyKey = 'mat-shelf|tallo';
+    const presentationKey = 'mat-shelf|tallo|pres-1';
+    const updateShelf = async (targetEnv: Env, shelf117: string, baseRevision: number) =>
+      (await push(targetEnv, deviceCtx, [{
+        opId: crypto.randomUUID(), deviceId: deviceCtx.id, entity: 'setting', entityId: SETTING_ID, kind: 'update',
+        fields: { shelf117 }, baseRevision, protocolVersion: PROTOCOL_VERSION,
+      }], new QueryBudget())).results[0];
+
+    const initial = stock([[100, legacyKey, 5], [200, presentationKey, 7]]);
+    const seeded = await updateShelf(env, initial, (await readServer())!.revision);
+    expect(seeded).toMatchObject({ status: 'applied' });
+
+    const saved = await readServer();
+    const legacyEdit = stock([[100, legacyKey, 9], [200, presentationKey, 7], [300, 'otro|tallo', 2]]);
+    expect(await updateShelf(heldEnv, legacyEdit, saved!.revision)).toMatchObject({ status: 'applied' });
+    expect(JSON.parse(String((await readServer())!.fields)).shelf117).toBe(legacyEdit);
+    expect(samePresentationStockRows117(initial, legacyEdit)).toBe(true);
+
+    const current = await readServer();
+    const blocked = [
+      stock([[100, legacyKey, 9], [200, presentationKey, 8], [300, 'otro|tallo', 2]]),
+      stock([[100, legacyKey, 9], [200, presentationKey, 7], [300, 'otro|tallo', 2], [400, 'mat-shelf|tallo|pres-2', 1]]),
+      stock([[100, legacyKey, 9], [300, 'otro|tallo', 2]]),
+    ];
+    for (const shelf117 of blocked) {
+      expect(await updateShelf(heldEnv, shelf117, current!.revision))
+        .toMatchObject({ status: 'invalid', reason: PRESENTATIONS_HOLD_REASON });
+      expect(await readServer()).toEqual(current);
+    }
+    expect(samePresentationStockRows117(initial, blocked[0])).toBe(false);
+    expect(samePresentationStockRows117(initial, blocked[2])).toBe(false);
   });
 });
