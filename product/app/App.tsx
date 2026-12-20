@@ -10,6 +10,8 @@ import { Platform } from 'react-native';
 import Root from './src/shell/Root';
 import { matchesWorkshopInstall, needsWorkshopCheck } from './src/platform/workshop-install';
 import { vitrinaRequested } from './src/ui/system/vitrinaGate';
+import { isPublicTrackPath117 } from './src/ui/publicTrackGate';
+import { PublicTrack117 } from './src/ui/PublicTrack117';
 
 let Showcase: ComponentType | null = null;
 if (__DEV__ || process.env.EXPO_PUBLIC_VITRINA === '1') {
@@ -51,6 +53,10 @@ function WorkshopGate({ nativeId }: { nativeId: string | null | undefined }) {
 }
 
 export default function App() {
+  // Seguimiento público (#560): sin sesión ni taller; solo folio y código del enlace.
+  if (Platform.OS === 'web' && isPublicTrackPath117(typeof window !== 'undefined' && window.location ? window.location : null)) {
+    return <PublicTrack117 />;
+  }
   if (Platform.OS !== 'web') {
     const Application = requireOptionalNativeModule<{ applicationId?: string }>('ExpoApplication');
     const nativeId = Application?.applicationId;
