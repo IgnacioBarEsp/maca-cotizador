@@ -25,6 +25,11 @@ const WORKSHOP = 'taller-ensayo-609';
 const EPOCH = 'epoca-609';
 const BINNED_AT = '2026-12-20T10:00:00.000Z';
 const HISTORIC_AT = '2026-10-01T10:00:00.000Z';
+const MACA_PROTOCOL_VERSION_RAW = (process.env.MACA_PROTOCOL_VERSION ?? '').trim();
+const MACA_PROTOCOL_VERSION = MACA_PROTOCOL_VERSION_RAW === '' ? 4 : Number(MACA_PROTOCOL_VERSION_RAW);
+if (MACA_PROTOCOL_VERSION !== 4 && MACA_PROTOCOL_VERSION !== 5) {
+  throw new Error(`MACA_PROTOCOL_VERSION debe ser 4 o 5: ${process.env.MACA_PROTOCOL_VERSION}`);
+}
 const CAPABILITIES = Object.freeze(['orders-v1', 'material-merge']);
 
 const AR2_MATERIAL_ID = 'mat-ar2-609';
@@ -634,7 +639,7 @@ function applyCanonicalPush(state, body, request, url) {
     results.push(result);
   });
   const response = {
-    protocolVersion: 4,
+    protocolVersion: MACA_PROTOCOL_VERSION,
     epoch: EPOCH,
     capabilities: [...CAPABILITIES],
     ordersCapability: 'orders-v1',
@@ -907,14 +912,14 @@ function createApiFixture(state, origin) {
         cursor,
         requestProtocol: request.headers()['x-protocol-version'] ?? null,
         status: 200,
-        protocolVersion: 4,
+        protocolVersion: MACA_PROTOCOL_VERSION,
         epoch: EPOCH,
         capabilities: [...CAPABILITIES],
         returned: canonicalRecords.map((record) => recordKey(record.entity, record.id)),
         nextCursor,
       });
       return json(route, 200, {
-        protocolVersion: 4,
+        protocolVersion: MACA_PROTOCOL_VERSION,
         epoch: EPOCH,
         capabilities: [...CAPABILITIES],
         ordersCapability: 'orders-v1',
@@ -1917,9 +1922,9 @@ async function runTarget({ browser, target, origin, chunks, entryFiles, captureD
     assert.deepEqual(blockedOrigins, [], `orígenes externos bloqueados (admin ${target.key})`);
     assert.deepEqual(state.unexpected, [], `API inesperada (admin ${target.key})`);
     assert.ok(
-      state.pullCalls.every((entry) => entry.status === 200 && entry.protocolVersion === 4
+      state.pullCalls.every((entry) => entry.status === 200 && entry.protocolVersion === MACA_PROTOCOL_VERSION
         && entry.epoch === EPOCH && entry.capabilities.includes('orders-v1')),
-      'la ruta pull de la fixture debe responder 200 con protocolo 4, epoch y capabilities',
+      `la ruta pull de la fixture debe responder 200 con protocolo ${MACA_PROTOCOL_VERSION}, epoch y capabilities`,
     );
     assertHistoricalIntact(state);
     await context.close();
@@ -1977,9 +1982,9 @@ async function runTarget({ browser, target, origin, chunks, entryFiles, captureD
     assert.deepEqual(binState.unexpected, [], `API inesperada (A-R2 ${target.key})`);
     assert.deepEqual(binState.offlineApi, [], `API offline inesperada (A-R2 ${target.key})`);
     assert.ok(
-      binState.pullCalls.every((entry) => entry.status === 200 && entry.protocolVersion === 4
+      binState.pullCalls.every((entry) => entry.status === 200 && entry.protocolVersion === MACA_PROTOCOL_VERSION
         && entry.epoch === EPOCH && entry.capabilities.includes('orders-v1')),
-      'el pull canónico de A-R2 debe responder 200 con protocolo 4, epoch y capabilities',
+      `el pull canónico de A-R2 debe responder 200 con protocolo ${MACA_PROTOCOL_VERSION}, epoch y capabilities`,
     );
     assert.equal(binState.pushCalls.length, 2, 'A-R2 debe tener exactamente un push de retiro y uno de recuperación');
     assert.ok(binState.pushCalls.every((entry) => entry.status === 200 && entry.results.length === 1 && entry.results[0].status === 'applied'));
