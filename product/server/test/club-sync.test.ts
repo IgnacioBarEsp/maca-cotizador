@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   GIFT_PICKUP_TIME, clubView, loadClubRedemptions, redeemClubCard, resolveClubClientIds, type ClubOrderInput,
-} from '../../app/src/club/clubFlorece';
+} from '../../shared/src/domain/club-florece-card';
 import { giftOrderIdFor, redemptionId } from '../../shared/src/domain/club-florece';
 import { firstGiftDay, giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
 import { localDate } from '../../shared/src/domain/quote';

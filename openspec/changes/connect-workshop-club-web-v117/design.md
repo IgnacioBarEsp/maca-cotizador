@@ -12,7 +12,7 @@ Fuera de alcance: cambiar `flowerVerdict` o las fechas del Club, separar fichas 
 
 ### 1. Reutilizar el dominio
 
-La pantalla web usa `clubCard`, `planRedemption`, `planUndoRedemption`, `mergeRedemptions` y `resolveRedemptionRace` de `club-florece.ts`, y el modelo de vista de `clubFlorece.ts` (`clubView`, `clubMotive`). No se escribe otra cuenta de flores. La web dice «sellos» como el HTML v1.17 («Canje · 8 sellos»), aprobado por el orquestador el 18 de diciembre; la app nativa conserva «d'tallitos». La diferencia de palabra está anotada en `descartadas.md`.
+La pantalla web usa `clubCard`, `planRedemption`, `planUndoRedemption`, `mergeRedemptions` y `resolveRedemptionRace` de `club-florece.ts`, y el modelo de vista de `clubFlorece.ts` (`clubView`, `clubMotive`). Ese modelo vive en `shared/src/domain/club-florece-card.ts` y la app lo reexporta desde `clubFlorece.ts`: así las pruebas del Worker lo importan sin el tsconfig de Expo, que la CI del servidor no instala. No se escribe otra cuenta de flores. La web dice «sellos» como el HTML v1.17 («Canje · 8 sellos»), aprobado por el orquestador el 18 de diciembre; la app nativa conserva «d'tallitos». La diferencia de palabra está anotada en `descartadas.md`.
 
 ### 2. Entidad `redemption`
 
