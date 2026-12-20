@@ -2,6 +2,7 @@
 // The recipe consumes units; the cost is per unit. A material without presentations keeps its base purchase.
 
 import { Rational } from './rational';
+import { isBinnedPresentation, isValidPresentationBin } from './presentation-bin117';
 
 /** Same ceiling as the material's `unitsPerPackage` in the data dictionary. */
 export const MAX_UNITS_PER_PACKAGE = 100_000;
@@ -27,6 +28,10 @@ export interface MaterialPresentation {
   active: boolean;
   /** Optional additive marker: this presentation mirrors the legacy base purchase, including its season date. */
   base?: true;
+  /** Optional bin instant (#609); present only while the presentation is retired to the bin. */
+  binnedAt117?: string;
+  /** Active state before binning (#609); present only together with `binnedAt117`. */
+  previousActive117?: boolean;
 }
 
 /** The purchase a recipe line is priced with: the base one or a presentation. */
@@ -67,6 +72,9 @@ export function isValidPresentation(presentation: {
   seasonPriceCents?: unknown;
   recipeUnit?: unknown;
   base?: unknown;
+  active?: unknown;
+  binnedAt117?: unknown;
+  previousActive117?: unknown;
 }): boolean {
   const { unitsPerPackage } = presentation;
   return typeof unitsPerPackage === 'number' && Number.isSafeInteger(unitsPerPackage)
@@ -75,7 +83,8 @@ export function isValidPresentation(presentation: {
     && (presentation.seasonPriceCents == null || validCents(presentation.seasonPriceCents))
     && (presentation.base === undefined || presentation.base === true)
     && (presentation.recipeUnit === undefined
-      || (typeof presentation.recipeUnit === 'string' && (RECIPE_UNITS as readonly string[]).includes(presentation.recipeUnit)));
+      || (typeof presentation.recipeUnit === 'string' && (RECIPE_UNITS as readonly string[]).includes(presentation.recipeUnit)))
+    && isValidPresentationBin(presentation);
 }
 
 /** True when the presentation exists but its package price is still pending (`null`). */
@@ -126,6 +135,7 @@ export function selectablePresentations(
   material: Pick<PricedMaterial, 'presentations'> & { colors?: readonly { id: string; active: boolean }[] },
 ): MaterialPresentation[] {
   return (material.presentations ?? []).filter((presentation) =>
+    !isBinnedPresentation(presentation) &&
     presentation.active &&
     isValidPresentation(presentation) &&
     (!presentation.colorId || (material.colors ?? []).some((color) => color.active && color.id === presentation.colorId)),

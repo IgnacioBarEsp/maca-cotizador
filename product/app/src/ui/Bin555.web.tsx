@@ -3,7 +3,8 @@ import {
   BIN_FILTERS555, BIN_LABELS555, REACTIVATION_CHANGED_555, binEmptyText555, nextAttemptId555, pendingAttempts555,
   pendingFromAttempts555, pendingStatus555, stateWaitsFor555, viewBin555, binTrackerForScope555, initialBinTracker555,
   isScopeError555, withPendingAttempts555, restoreRefusalReason555, restoredNotice555,
-  duplicateRestoreNotice555, isLateUndoReason555, withPendingEntries555,
+  duplicateRestoreNotice555, isLateUndoReason555, withPendingEntries555, isPresentationBinEntry555, presentationBinName555,
+  MERGED_MATERIAL_NOTICE555, isMergedMaterialBinEntry555,
   type BinEntry555, type BinFilter555, type BinPendingAttempt555, type BinPendingEntry555, type BinScreenPort555,
   type BinTrack555, type BinTrackerState555, type BinTrackerTransact555,
   type ReactivateResult555, type ReactivateState555, type ReactivateTrack555, type RestoreState555, type RestoreTrack555,
@@ -70,6 +71,22 @@ const joinNotice555 = (previous: string, next: string): string => {
   return `${before} ${after}`;
 };
 
+const sameRestoreTarget555 = (
+  a: Pick<BinEntry555, 'kind' | 'id' | 'materialId' | 'presentationId'>,
+  b: Pick<BinEntry555, 'kind' | 'id' | 'materialId' | 'presentationId'>,
+): boolean => {
+  const aPresentation = typeof a.presentationId === 'string' && a.presentationId.length > 0;
+  const bPresentation = typeof b.presentationId === 'string' && b.presentationId.length > 0;
+  if (aPresentation || bPresentation) {
+    return aPresentation && bPresentation && a.materialId === b.materialId && a.presentationId === b.presentationId;
+  }
+  return a.kind === b.kind && a.id === b.id;
+};
+
+const restoreItemLabel555 = (item: Extract<BinTrack555, { action: 'restore' }>): string => (
+  item.entry && isPresentationBinEntry555(item.entry) ? presentationBinName555(item.entry) : item.name
+);
+
 type PendingAttempt555 = BinPendingAttempt555;
 type FallbackTracker555 = {
   prop: BinTrackerState555;
@@ -94,7 +111,17 @@ const style555 = answerStyle117 + clientStyle117 + binStyle555 + `
 const day555 = (value: string): string => formatShopDate(value, new Date());
 
 const detail555 = (entry: BinEntry555): string => {
-  if (entry.kind !== 'order') return `En la papelera desde el ${day555(entry.since)}`;
+  if (entry.kind !== 'order') {
+    const since = `En la papelera desde el ${day555(entry.since)}`;
+    if (isMergedMaterialBinEntry555(entry)) return `Unido · ${since}`;
+    if (!isPresentationBinEntry555(entry)) return since;
+    const price = typeof entry.packagePriceCents === 'number'
+      ? `${formatMoney(entry.packagePriceCents)} por paquete${typeof entry.unitsPerPackage === 'number' && entry.unitsPerPackage > 0 ? ` de ${entry.unitsPerPackage}` : ''}`
+      : 'Sin precio por paquete';
+    const rawState = typeof entry.state === 'string' && entry.state.trim() ? entry.state.trim() : 'retirada';
+    const state = rawState.charAt(0).toUpperCase() + rawState.slice(1);
+    return `${price} · ${state} · ${since}`;
+  }
   const parts = [entry.folio, entry.recipient, entry.deliveryDate ? `Entrega ${day555(entry.deliveryDate)}` : null].filter((part): part is string => !!part);
   return parts.join(' · ');
 };
@@ -220,7 +247,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   const isWaitingRestore = (entry: BinEntry555): boolean => {
     if (stateWaitsFor555(trackerRef.current, 'restore', entry)) return true;
     const current = sendingRef.current;
-    return current?.action === 'restore' && current.entry.kind === entry.kind && current.entry.id === entry.id;
+    return current?.action === 'restore' && sameRestoreTarget555(current.entry, entry);
   };
   const isWaitingReactivation = (entry: BinEntry555): boolean => {
     if (stateWaitsFor555(trackerRef.current, 'reactivate', entry)) return true;
@@ -442,14 +469,15 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         for (const entry of finished) {
           done.add(entry.item.track.opId);
           if (entry.action === 'restore') {
-            if (entry.state.status === 'restored') successes.push(restoredNotice555(entry.item.name));
-            else if (entry.state.status === 'duplicate') failures.push(duplicateText555(entry.state.name ?? entry.item.name));
+            const label = restoreItemLabel555(entry.item);
+            if (entry.state.status === 'restored') successes.push(restoredNotice555(label));
+            else if (entry.state.status === 'duplicate') failures.push(duplicateText555(entry.state.name ?? label));
             else if (entry.state.status === 'rejected') {
               const late = isLateUndoReason555(entry.state.reason)
                 || (entry.state.reason === 'forbidden' && entry.item.undoAt !== undefined && Date.now() - entry.item.undoAt >= UNDO_WINDOW_555_MS);
               failures.push(late
-                ? prefixedText555(entry.item.name, BIN_UNDO_LATE555)
-                : refusalText555(entry.state.reason, entry.item.name));
+                ? prefixedText555(label, BIN_UNDO_LATE555)
+                : refusalText555(entry.state.reason, label));
             }
           } else if (entry.state.status === 'reactivated') {
             successes.push(reactivatedText555(entry.item.folio, entry.item.name));
@@ -516,6 +544,8 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
       } else if (!usingShellTracker) {
         return;
       }
+      const presentation = isPresentationBinEntry555(snapshot);
+      const label = presentationBinName555(snapshot);
       if (result.status === 'duplicate') {
         const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
           ...previous, status: '', alert: duplicateText555(result.name),
@@ -525,11 +555,20 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
           return;
         }
       } else if (result.status === 'pending') {
-        const track: RestoreTrack555 = { opId: result.opId, kind, id: snapshot.id };
-        const item: BinTrack555 = { action: 'restore', track, name: snapshot.name, entry: snapshot };
+        const track: RestoreTrack555 = presentation
+          ? {
+              opId: result.opId,
+              kind: 'material',
+              id: snapshot.materialId as string,
+              materialId: snapshot.materialId,
+              presentationId: snapshot.presentationId,
+              ...(snapshot.fingerprint !== undefined ? { fingerprint: snapshot.fingerprint } : {}),
+            }
+          : { opId: result.opId, kind, id: snapshot.id };
+        const item: BinTrack555 = { action: 'restore', track, name: label, entry: snapshot };
         const applied = settleAttempt555(actionScope, attemptId, (previous, _reservation, remaining) => {
           const already = previous.tracks.some((existing) => existing.action === 'restore' && (
-            existing.track.opId === track.opId || (existing.track.kind === kind && existing.track.id === snapshot.id)
+            existing.track.opId === track.opId || sameRestoreTarget555(existing.track, track)
           ));
           const nextTracks = already ? previous.tracks : [...previous.tracks, item];
           return {
@@ -543,7 +582,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         if (!applied) return;
       } else {
         const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
-          ...previous, status: restoredNotice555(snapshot.name), alert: '',
+          ...previous, status: restoredNotice555(label), alert: '',
         }));
         if (!applied) {
           focus = false;
@@ -559,7 +598,9 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
       settleAttempt555(actionScope, attemptId, (previous) => ({
         ...previous,
         status: '',
-        alert: cause instanceof Error && cause.message ? cause.message : 'No se pudo recuperar.',
+        alert: cause instanceof Error && cause.message
+          ? cause.message
+          : (isPresentationBinEntry555(snapshot) ? 'No se pudo restaurar la presentación.' : 'No se pudo recuperar.'),
       }));
     } finally {
       if (alive.current && scopeRef.current === actionScope && localAttemptRef.current === attemptId) {
@@ -699,7 +740,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   const view = shownEntries === null ? null : viewBin555(shownEntries, filter, query);
 
   const waiting = (entry: BinEntry555): boolean =>
-    (sending?.action === 'restore' && sending.entry.kind === entry.kind && sending.entry.id === entry.id)
+    (sending?.action === 'restore' && sameRestoreTarget555(sending.entry, entry))
     || stateWaitsFor555(activeTracker, 'restore', entry);
   const waitingReactivation = (entry: BinEntry555): boolean =>
     (sending?.action === 'reactivate' && sending.entry.id === entry.id)
@@ -707,7 +748,13 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
 
   const action = (entry: BinEntry555) => {
     if (entry.kind === 'order' && entry.retired) return <span>{RETIRED555}</span>;
-    if (!port.admin) return null;
+    if (isMergedMaterialBinEntry555(entry)) return null;
+    const presentation = isPresentationBinEntry555(entry);
+    if (!port.admin) {
+      return presentation
+        ? <span data-testid="bin-presentation-permission">Pide a una administradora que la restaure.</span>
+        : null;
+    }
     if (entry.kind === 'order') {
       if (entry.returnsTo === null) return null;
       const isWaiting = waitingReactivation(entry);
@@ -731,16 +778,20 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
       );
     }
     const isWaiting = waiting(entry);
+    const label = presentationBinName555(entry);
+    const idle = presentation ? 'Restaurar' : 'Recuperar';
+    const working = presentation ? 'Restaurando' : 'Recuperando';
     return (
       <button type="button" className="btn light" data-testid="bin-restore" disabled={busy !== null || isWaiting}
-        aria-busy={busy === entry.id || isWaiting} aria-label={isWaiting ? `Recuperando ${entry.name}` : `Recuperar ${entry.name}`}
+        data-presentation={presentation ? 'true' : undefined}
+        aria-busy={busy === entry.id || isWaiting} aria-label={isWaiting ? `${working} ${label}` : `${idle} ${label}`}
         onClick={(event) => {
           if (busy !== null || isWaiting) return;
           modalTriggerRef.current = null;
           rememberActionFocus(event?.currentTarget ?? activeElement555(), null);
           void restore(entry);
         }}>
-        {isWaiting ? 'Recuperando…' : 'Recuperar'}
+        {isWaiting ? `${working}…` : idle}
       </button>
     );
   };
@@ -773,11 +824,15 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
           {view !== null && view.rows.length > 0 ? (
             <div data-testid="bin-list">
               {view.rows.map((entry) => (
-                <div key={`${entry.kind}-${entry.id}`} className="binRow" data-testid="bin-row" data-kind={entry.kind}>
+                <div key={`${entry.kind}-${entry.id}`} className="binRow" data-testid="bin-row" data-kind={entry.kind}
+                  data-presentation={isPresentationBinEntry555(entry) ? 'true' : undefined}>
                   <div className="binCopy">
                     <span className="binKind">{BIN_LABELS555[entry.kind]}</span>
-                    <strong>{entry.name}</strong>
+                    <strong>{presentationBinName555(entry)}</strong>
                     <span>{detail555(entry)}</span>
+                    {isMergedMaterialBinEntry555(entry) ? (
+                      <span data-testid="bin-merged-notice">{MERGED_MATERIAL_NOTICE555}</span>
+                    ) : null}
                   </div>
                   <div>{action(entry)}</div>
                 </div>

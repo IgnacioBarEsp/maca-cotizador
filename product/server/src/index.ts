@@ -9,8 +9,19 @@ import { getImage, putImage } from './images';
 import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
 import { publicTrack } from './tracking';
+import {
+  confirmMaterialMerge117,
+  listMaterialMerges117,
+  previewMaterialMerge117,
+  undoMaterialMerge117,
+} from './material-merge-routes117';
+import {
+  MATERIAL_MERGE_PATH117,
+  MATERIAL_MERGE_PREVIEW_PATH117,
+} from '../../shared/src/domain/material-merge-api117';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
+const MATERIAL_MERGE_UNDO_PATH = /^\/api\/v1\/material-merges\/([^/]+)\/undo$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 const ACCOUNT_PATH = /^\/api\/v1\/accounts\/([A-Za-z0-9_-]{1,128})$/;
 const ISOLATED_WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -99,6 +110,23 @@ export default {
       // Authentication comes first, so an unauthenticated caller learns nothing about epochs or versions.
       const device = await authenticate(env, request);
       await limit(rawEnv, `uid:${device.uid}`);
+
+      if (request.method === 'POST' && url.pathname === MATERIAL_MERGE_PREVIEW_PATH117) {
+        const body = await readJson<Record<string, unknown>>(request);
+        return json(await previewMaterialMerge117(env, device, body, budget), 200, diagnostics());
+      }
+      if (request.method === 'POST' && url.pathname === MATERIAL_MERGE_PATH117) {
+        const body = await readJson<Record<string, unknown>>(request);
+        return json(await confirmMaterialMerge117(env, device, body, budget), 200, diagnostics());
+      }
+      if (request.method === 'GET' && url.pathname === MATERIAL_MERGE_PATH117) {
+        return json(await listMaterialMerges117(env, device, budget), 200, diagnostics());
+      }
+      const materialMergeUndoMatch = MATERIAL_MERGE_UNDO_PATH.exec(url.pathname);
+      if (request.method === 'POST' && materialMergeUndoMatch?.[1]) {
+        const body = await readJson<Record<string, unknown>>(request);
+        return json(await undoMaterialMerge117(env, device, materialMergeUndoMatch[1], body, budget), 200, diagnostics());
+      }
 
       if (request.method === 'POST' && url.pathname === '/api/v1/push') {
         const body = await readJson<PushRequest>(request, PUSH_JSON_MAX_BYTES);

@@ -1,4 +1,5 @@
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
+import type { StockAliases117 } from '../../../shared/src/domain/stock-aliases117';
 import type { OrderRecord } from './repository';
 import type { MaterialRecord } from '../catalog/repository';
 
@@ -65,6 +66,8 @@ export type Source541 = {
   items: readonly MaterialRecord[];
   stock: Stock541;
   raw: string | null;
+  /** Alias históricos del taller; ausentes en datos anteriores (#609). */
+  stockAliases117?: StockAliases117;
 };
 
 export type Props541 = {

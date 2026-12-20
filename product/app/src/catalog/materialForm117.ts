@@ -11,6 +11,7 @@ import {
 } from '../../../shared/src/domain/material-presentations';
 import { addDays } from '../../../shared/src/domain/quote';
 import { normalizeName } from '../../../shared/src/domain/catalog';
+import { isBinnedPresentation } from '../../../shared/src/domain/presentation-bin117';
 
 export type PresentationForm117 = {
   /** Stable id of a saved presentation; generated once for a new or legacy row. */
@@ -599,6 +600,12 @@ export function prepareForm117(
     const { label, unit, count, price, id, saved, legacyRow, legacyUntouched } = entry;
 
     if (saved) {
+      // A retired presentation is kept exactly as stored (identity and bin metadata)
+      // while another presentation of the same material is edited.
+      if (isBinnedPresentation(saved)) {
+        presentations.push(saved);
+        continue;
+      }
       const updated: MaterialPresentation = {
         ...saved,
         label,

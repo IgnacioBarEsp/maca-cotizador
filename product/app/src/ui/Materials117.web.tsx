@@ -367,6 +367,7 @@ export function Materials117(props: MaterialsProps117) {
 
         {editing !== undefined && (
           <MaterialForm117
+            key={`${editing === null ? 'new' : editing.id}\u0002${props.merge?.scope ?? ''}`}
             {...props}
             original={editing}
             focusPresentationId={focusPresentationId}
