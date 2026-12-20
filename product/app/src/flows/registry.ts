@@ -55,6 +55,7 @@ export const FLOWS: FlowRegistry = {
     People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
     SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
     Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
+    Notices117: { file: 'src/ui/Notices117.web.tsx', name: 'Avisos del taller' },
   },
   flows: [
     {
@@ -467,6 +468,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'El pago confirmado, anulado o corregido, con el saldo y el historial actualizados',
     },
     {
+      id: 'F-31', name: 'Avisos del taller', tab: 'pedidos',
+      trigger: 'Campana de la cabecera; «Avisos» en Más. Fechas y recordatorios y solicitudes solo para administración',
+      steps: [
+        { screen: 'Notices117', action: 'Tocar la campana o «Avisos»: abrir la bandeja P-130 de v1.17', result: 'Los avisos reales agrupados en Pedidos y apartados, Cobros, Cotizaciones, Fechas y recordatorios y Personas del taller; dentro de Pedidos: vencido, falta apartar, hoy, mañana y resumen', place: 'pantalla' },
+        { screen: 'Notices117', action: 'Tocar una fila', result: 'Abre el dato vigente: pedido en Agenda, Pagos por revisar, el borrador concreto en Cotizar, el Apartar del pedido de una cotización aceptada, Fechas o la persona concreta de una solicitud; al volver, el foco regresa al aviso', place: 'dato' },
+        { screen: 'Notices117', action: '«Descartar» en una fila', result: 'El aviso sale de la bandeja y del contador; «Deshacer» recibe el foco de inmediato y lo recupera; si no se pudo guardar el descarte, el aviso se conserva', place: 'dato' },
+        { screen: 'Notices117', action: 'Sin avisos, «Ir a Agenda»; con descartes vigentes, «Recuperar avisos descartados»', result: 'El vacío dice «Estás al día. La agenda sigue disponible.»; recuperar restaura los avisos vigentes y anuncia cuántos', place: 'pantalla' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'Solo el ID y la versión de cada aviso descartado, por cuenta y taller, en este navegador; un cambio relevante del aviso lo muestra de nuevo',
+      exit: '«Volver» regresa a la pantalla de origen y devuelve el foco a la campana o a la fila de Avisos; «Deshacer» recupera el último aviso descartado',
+      endState: 'La bandeja y la campana con los mismos avisos vigentes del taller',
+    },
+    {
       id: 'F-25', name: 'Ajustes del taller y Personas', tab: 'ajustes',
       trigger: 'Más › «Ajustes del taller»; Más › «Personas del taller» solo para administración',
       steps: [
@@ -598,5 +613,6 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Es el título y el botón de confirmar de la hoja de borrar en lote; solo se activa escribiendo BORRAR y «Cancelar» la cierra sin tocar nada' },
     { label: 'Quitar acceso', file: 'src/ui/People117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación de People117 que dice «¿Quitar acceso a X?» y que la cuenta se olvida a los 90 días; el foco inicial está en «Cancelar» y no aparece sobre la propia cuenta' },
     { label: 'Quitar', file: 'src/ui/MaterialForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 608, how: 'Solo quita una presentación aún no guardada; el aviso ofrece «Deshacer», que la devuelve a su misma posición con su ID. Las presentaciones guardadas no se borran' },
+    { label: 'Descartar …', file: 'src/ui/Notices117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 96, how: 'Solo descarta el aviso de la bandeja personal en este navegador por cuenta y taller; «Deshacer» recibe el foco de inmediato y recupera el último aviso descartado. Si no se pudo guardar, el aviso se conserva' },
   ],
 };

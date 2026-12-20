@@ -55,6 +55,7 @@ function OrdersBody117(props: OrdersProps117) {
   const inboxReturnRef = useRef<{ orderId: string; paymentId?: string } | null>(null);
   const reviewFocusToken = useRef(0);
   const hadDetailRef = useRef(false);
+  const noticeOpenedRef = useRef(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const inbox = props.reviewInbox === true;
@@ -82,6 +83,16 @@ function OrdersBody117(props: OrdersProps117) {
     if (h.selected === null) setReview(false);
   }, [h.selected]);
   useEffect(() => {
+    if (!inbox || !props.reviewTarget) return;
+    const target = props.reviewTarget;
+    reviewFocusToken.current += 1;
+    setReviewFocus({
+      ...(target.orderId ? { orderId: target.orderId } : {}),
+      ...(target.paymentId ? { paymentId: target.paymentId } : {}),
+      token: reviewFocusToken.current,
+    });
+  }, [inbox, props.reviewTarget?.orderId, props.reviewTarget?.paymentId]);
+  useEffect(() => {
     const detailOpen = h.selected !== null;
     const hadDetail = hadDetailRef.current;
     hadDetailRef.current = detailOpen;
@@ -94,6 +105,17 @@ function OrdersBody117(props: OrdersProps117) {
       token: reviewFocusToken.current,
     });
   }, [inbox, showReview, h.selected]);
+  // F-24: un pedido abierto desde Avisos vuelve a la bandeja al cerrar su detalle, para devolver el foco a la fila.
+  useEffect(() => {
+    if (!props.onNoticeBack) return;
+    if (h.selected !== null) {
+      noticeOpenedRef.current = true;
+      return;
+    }
+    if (!noticeOpenedRef.current || initialLoading || loadFailed || h.busy) return;
+    noticeOpenedRef.current = false;
+    props.onNoticeBack();
+  }, [props.onNoticeBack, h.selected, h.busy, initialLoading, loadFailed]);
 
   return (
     <div className="answer117 book117 orders117" data-testid="orders-shell">

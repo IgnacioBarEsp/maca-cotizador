@@ -392,3 +392,5 @@ Confirmación de paridad de P-117 para [#603](https://github.com/IgnacioBarEsp/m
 **P-115 · Entrada desde Más (#605).** Se conserva el diseño elegido por Ignacio para Pagos por revisar. El HTML v1.17 conecta la fila de Más con esa bandeja. Se restaura ese destino, con retorno según el origen y acceso sujeto a permiso de pedidos. [Referencia P-115](../evidence/E-550-revisar-pagos-web.md).
 
 **P-106/P-107 · Pausa temporal (#621).** La fase previa conserva la ficha y la carga Excel de v1.17. Los controles para escrituras nuevas se deshabilitan y la edición legada sigue disponible.
+
+**P-130 · Avisos del taller (#96).** Bandeja «Avisos» del HTML v1.17 elegido por Ignacio. Conserva lista y recuperación, con Deshacer accesible al descartar y retorno a la campana. [E-096](../evidence/E-096-avisos-web-v117.md).

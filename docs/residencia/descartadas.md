@@ -245,3 +245,7 @@ En producción, la primera publicación conserva Quitar acceso desactivado con `
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
+
+### #96 · Avisos simulados del teléfono
+
+El HTML simula un resumen de las 8:00 y un recordatorio en la pantalla bloqueada. La web del taller conserva la campana, los avisos reales dentro de la aplicación y la recuperación de los avisos descartados.
