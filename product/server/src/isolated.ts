@@ -3,13 +3,21 @@
 // running as it did with the historic entry (src/index.ts).
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 import { BackupWorkflow as HistoricBackupWorkflow, startDailyBackup, type BackupParams } from './backup';
-import { presentationWriterHeld, type Env } from './env';
+import { orderExtensions117Enabled, presentationWriterHeld, type Env } from './env';
 import worker from './index';
 
-export type IsolatedEnv = Env & { WORKSHOP_ID?: string };
+export type IsolatedEnv = Env & {
+  WORKSHOP_ID?: string;
+  /** Cloudflare version metadata binding used by the deploy workflow (CF_VERSION_METADATA). */
+  CF_VERSION_METADATA?: { id?: unknown };
+  /** Public release metadata injected by the deploy workflow; only exposed on /api/v1/health. */
+  RELEASE_SHA?: string;
+};
 
 /** Same pattern that guardIsolatedWorkshop accepts (index.ts). */
 const WORKSHOP_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** Full lowercase Git commit SHA injected as release metadata by the deploy workflow. */
+const RELEASE_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 /** The env every handler of this entry sees: the bindings plus the workshop marker taken from WORKSHOP_ID. */
 export function isolatedEnv(env: IsolatedEnv): Env {
@@ -44,13 +52,20 @@ export default {
       headers.set('X-Maca-Personas-Revision', '1');
       headers.set('X-Maca-Presentaciones-Revision', '1');
       headers.set('X-Maca-Presentaciones-Estado', presentationWriterHeld(env) ? 'pausa' : 'activo');
-      const versionId = env.MACA_VERSION_METADATA?.id;
+      headers.set('X-Maca-Pedidos-Revision', '1');
+      headers.set('X-Maca-Pedidos-Estado', orderExtensions117Enabled(env) ? 'activo' : 'pausa');
+      if (typeof env.RELEASE_SHA === 'string' && RELEASE_SHA_PATTERN.test(env.RELEASE_SHA)) {
+        headers.set('X-Maca-Release-Sha', env.RELEASE_SHA);
+      }
+      const metadata = env.CF_VERSION_METADATA !== undefined ? env.CF_VERSION_METADATA : env.MACA_VERSION_METADATA;
+      const versionId = metadata?.id;
       if (
         typeof versionId === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(versionId)
       ) {
         headers.set('X-Maca-Personas-Version', versionId);
         headers.set('X-Maca-Presentaciones-Version', versionId);
+        headers.set('X-Maca-Pedidos-Version', versionId);
       }
       return new Response(response.body, {
         status: response.status,

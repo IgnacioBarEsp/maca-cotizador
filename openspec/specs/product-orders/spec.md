@@ -69,17 +69,32 @@ The product SHALL reuse `SyncEngine.createOrder` and `formatFolio`; folio, local
 
 ### Requirement: External platform orders
 
-External-platform capture is post-pilot and SHALL be enabled only after explicit scope approval and a recorded identity decision for `originRef`. When enabled, the product SHALL let the florist capture an external platform order (`origin` `plataforma`) manually without an associated quote (`quoteId` omitted or `null`) and without a deposit. The order SHALL store its platform reference, own recipe lines, delivery schedule, card message and item price, start in state `confirmado`, and appear in the agenda and confirmed supplies summary.
+The v1.17 workshop SHALL let a person with order permission capture a platform order manually, without a quote or deposit, and SHALL save the platform reference, confirmed recipe, agreed amounts, delivery and card message under its internal order folio.
 
 #### Scenario: Capturing an approved platform order
-- **WHEN** the florist creates a platform order from «Pedido de plataforma» without selecting any quote or entering a deposit
-- **THEN** the order saves in state `confirmado` with `origin: 'plataforma'` and `quoteId: null`
-- **AND** the server accepts it without writing to `order_quote`.
+
+- **WHEN** a permitted florist completes the platform amount, recipe, buyer, reference and delivery
+- **THEN** the same order appears confirmed in Agenda and supplies, with no associated quote and no recorded payment
+
+#### Scenario: Active platform reference has priority
+
+- **WHEN** the normalized reference matches an active platform order in the same workshop, even if another order has a matching buyer, day and amount
+- **THEN** the active platform order is shown and a second active order cannot be written with that reference
+
+#### Scenario: Review a possible duplicate
+
+- **WHEN** only buyer, day and amount match an active order
+- **THEN** the workshop offers the existing order or asks for confirmation before saving a distinct reference
+
+#### Scenario: Retry after a missing acknowledgement
+
+- **WHEN** the same request is retried after its order was already committed
+- **THEN** the service acknowledges the original order without producing another recipe, folio or payment
 
 #### Scenario: Optional platform reference and possible duplicate
-- **WHEN** the florist enters a platform reference that may already be in use
-- **THEN** the product shows a duplicate warning for review but does not enforce global uniqueness
-- **AND** the reference can be edited or left empty before save.
+
+- **WHEN** the workshop opens platform orders registered under the prior rules for platform references
+- **THEN** they remain readable and their recorded references are preserved, while new captures require a reference and enforce the active workshop rules above
 
 ### Requirement: Order states, transitions, delivery and cancellation
 
@@ -480,3 +495,50 @@ The workshop SHALL allow a person with order permission to edit delivery on an a
 - **WHEN** a permitted editor changes an order that is en route to pickup
 - **THEN** the order is ready for pickup, the in-progress delivery details are cleared, and the history records the correction
 
+### Requirement: Venta en mostrador desde cotización web v1.17
+
+El taller SHALL registrar una venta de mostrador desde una cotización propia vigente en borrador, incluir el cobro completo y conservar su historial y revisión.
+
+#### Scenario: Cobra y entrega en mostrador
+
+- **WHEN** una persona con permiso confirma «Sí, cobrar y entregar» desde un borrador elegible
+- **THEN** se registra un pedido Recogido de saldo cero y un único pago por el total. Se guarda el folio, el comprobante y el consumo de existencias.
+
+#### Scenario: Cobra y prepara para recoger
+
+- **WHEN** confirma «No, cobrar y dejar listo»
+- **THEN** el pedido aparece en Agenda como Listo, con saldo cero y las existencias según la política del taller.
+
+#### Scenario: Repite una confirmación interrumpida
+
+- **WHEN** repite el mismo intento por falta de confirmación
+- **THEN** obtiene el mismo pedido y pago. Un borrador de plataforma, con apartado vigente o cambio incompatible se mantiene sin modificaciones.
+
+#### Scenario: Deshace una venta recién registrada
+
+- **WHEN** usa Deshacer con la revisión vigente desde su aviso accesible
+- **THEN** la cotización vuelve a su borrador y folio previo, el pedido queda cancelado, el pago anulado y se recuperan las existencias. El foco vuelve al menú de origen.
+
+### Requirement: Keep queued workshop orders across the compatible reader change
+
+El taller SHALL requerir un lector actualizado antes de enviar o descargar registros del contrato p6. SHALL conservar datos y acuses existentes, ejecutar las operaciones legadas válidas y retener el trabajo no confirmado.
+
+#### Scenario: An older device reaches the new reader
+
+- **WHEN** una pestaña p5 intenta enviar o descargar cambios en un taller p6
+- **THEN** recibe Actualizar antes de acceder a datos incompatibles y conserva el trabajo no enviado
+
+#### Scenario: The updated device resumes its existing queue
+
+- **WHEN** la app p6 enlaza la cola previa del taller con operaciones p5 válidas
+- **THEN** envía su misma identidad y revisión, aplica lo pendiente y recupera los acuses sin duplicar pedidos ni cobros
+
+#### Scenario: New writes are paused
+
+- **WHEN** el lector p6 pausado recibe una nueva edición, activación de seguimiento, captura de plataforma o venta de mostrador
+- **THEN** bloquea la escritura nueva y conserva el lector, los acuses previos y las operaciones legadas compatibles
+
+#### Scenario: The workshop restores during an order write
+
+- **WHEN** cambia la época durante una escritura de pedidos de este corte
+- **THEN** rechaza la operación con el estado de restauración vigente y conserva el registro nuevo sin efectos de la petición anterior

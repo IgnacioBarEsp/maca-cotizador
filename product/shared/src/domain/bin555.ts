@@ -1,6 +1,7 @@
 import type { Fields } from '../protocol/types';
 import { normalizePhone } from '../protocol/types';
 import { ORDER_STATES, type OrderState, type StateChange } from './order';
+import { readCounterReversalMarker117 } from './counter-quote117';
 
 /**
  * Papelera del taller (#555). A client, bouquet or supply is in the bin while `binnedAt117` holds an instant; a cancelled
@@ -54,6 +55,8 @@ function stateBeforeCancel555(fields: Fields): OrderState | null {
  */
 export function reactivationState555(fields: Fields): OrderState | null {
   if (fields.state !== 'cancelado' || fields.anonymizedAt != null) return null;
+  // #624: only a counter sale undone through its compensatory reversal is omitted; legacy orders have no mark.
+  if (readCounterReversalMarker117(fields) !== null) return null;
   const before = stateBeforeCancel555(fields);
   if (before === null) return null;
   return fields.cancelOutcome === 'reembolso' ? 'pendiente_anticipo' : before;

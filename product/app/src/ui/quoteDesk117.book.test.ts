@@ -13,6 +13,7 @@ const ui = vi.hoisted(() => ({
   review: null as Props | null,
   frame: null as Props | null,
   leave: null as Props | null,
+  panel: null as Props | null,
   alert: null as string | null,
   clear() {
     this.workspace = null;
@@ -21,6 +22,7 @@ const ui = vi.hoisted(() => ({
     this.review = null;
     this.frame = null;
     this.leave = null;
+    this.panel = null;
     this.alert = null;
   },
 }));
@@ -34,8 +36,12 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'web' },
   StyleSheet: { create: (styles: Props) => styles },
   Text: () => null,
-  View: ({ children, accessibilityRole, accessibilityLabel }: Props) => {
+  Pressable: ({ children }: Props) => (typeof children === 'function' ? children({ pressed: false }) : children ?? null),
+  View: ({ children, accessibilityRole, accessibilityLabel, testID }: Props) => {
     if (accessibilityRole === 'alert') ui.alert = accessibilityLabel;
+    if (testID === 'quote-menu-117' || accessibilityLabel === 'Opciones de cotización') {
+      ui.panel = { testID, accessibilityLabel };
+    }
     return children ?? null;
   },
 }));
@@ -472,14 +478,24 @@ describe('QuoteDesk117 · salir del borrador guarda primero (#597)', () => {
     expect(ui.alert).toBe('Espera a que termine Deshacer.');
   });
 
-  it('lo que la entrada no abre todavía sigue su camino sin guardar: cuenta y menú', async () => {
+  it('Cuenta delega en el shell sin guardar', async () => {
     const { onHandoff, commit } = await mount();
     await send(tab('account'));
+    expect(commit).not.toHaveBeenCalled();
+    expect(onHandoff).toHaveBeenCalledTimes(1);
+    expect(onHandoff.mock.calls[0]![0].input).toEqual({ kind: 'navigation', target: 'account' });
+    expect(onHandoff.mock.calls[0]![0].notice117).toBeUndefined();
+    expect(ui.panel).toBeNull();
+  });
+
+  it('⋮ abre el menú local sin delegar ni guardar', async () => {
+    const { onHandoff, commit } = await mount();
     await send(editor('menu'));
     expect(commit).not.toHaveBeenCalled();
-    expect(onHandoff.mock.calls.map((call) => call[0].input)).toEqual([
-      { kind: 'navigation', target: 'account' },
-      { kind: 'editor', event: { kind: 'menu' } },
-    ]);
+    expect(onHandoff).not.toHaveBeenCalled();
+    expect(ui.panel).toEqual(expect.objectContaining({
+      testID: 'quote-menu-117',
+      accessibilityLabel: 'Opciones de cotización',
+    }));
   });
 });

@@ -17,7 +17,7 @@ export interface OrderRecord {
   quoteId: string;
   clientId: string | null;
   modelId: string | null;
-  origin: 'propio' | 'mostrador';
+  origin: 'propio' | 'mostrador' | 'plataforma';
   description: string;
   folio: string;
   folioReview: boolean;
@@ -124,7 +124,7 @@ export function readOrder(record: LocalRecord | null): OrderRecord | null {
   const optional = (key: string) => typeof f[key] === 'string' ? String(f[key]) : null;
   const folio = String(f.folio);
   return {
-    id: record.id, quoteId: String(f.quoteId), clientId: optional('clientId'), modelId: optional('modelId'),
+    id: record.id, quoteId: optional('quoteId') ?? '', clientId: optional('clientId'), modelId: optional('modelId'),
     origin: f.origin as OrderRecord['origin'], state: f.state as OrderState, folio, folioReview: f.folioReview === true,
     description: String(f.description), totalCents: Number(f.totalCents), itemsCents: Number(f.itemsCents), shippingCents: Number(f.shippingCents),
     modality: f.modality as DeliveryMode, deliveryDate: String(f.deliveryDate), shiftId: optional('shiftId'), deliveryTime: optional('deliveryTime'),

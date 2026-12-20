@@ -1,0 +1,371 @@
+{
+  "adversarialReview": {
+    "status": "passed",
+    "blockers": 0,
+    "majors": 0,
+    "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md"
+  },
+  "change": "connect-quote-counter-sale-v117",
+  "evidence": [
+    {
+      "id": "issue-link",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/624",
+      "justification": "Alcance y verificación de la venta según E-624."
+    },
+    {
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "product-surface-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "data-owner-approval",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "ground-truth-comparison",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "contract-review",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "operational-smoke",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "compatibility-decision",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Ensayo con datos ficticios y revisión independiente documentados en E-624."
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Revisión independiente de permiso, época, cola, revisión exacta y reversión con el mismo folio.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Revisión independiente de permiso, época, cola, revisión exacta y reversión con el mismo folio.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Revisión independiente de permiso, época, cola, revisión exacta y reversión con el mismo folio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Revisión independiente de permiso, época, cola, revisión exacta y reversión con el mismo folio.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Revisión independiente de permiso, época, cola, revisión exacta y reversión con el mismo folio.",
+      "profileCondition": "auth-security"
+    }
+  ],
+  "exceptions": [],
+  "issue": 624,
+  "rollback": {
+    "strategy": "Retirar la entrada del editor y conservar el lector de pedidos, pagos y recibos.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+    "justification": "Se comprobó pausa de escritura, lectura de pantalla y corrección de la venta con historial."
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "ui",
+    "backend-api",
+    "data-migration-sync",
+    "auth-security",
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "migration-forward-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "migration-rollback-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "data-integrity-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "critical-document-presence",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "relative-link-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "findability-two-hop-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "neutrality-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "accessibility-check",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "visual-check-when-configured",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "contract-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "error-path-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "compatibility-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "observability-smoke",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Se verificaron el acuse, los resultados de cobro y reversión, la navegación y las guardas del expediente E-624."
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-624-venta-mostrador-v117.md",
+      "justification": "Repositorio y perfiles vigentes. Casos sintéticos de revocación, cola y pago en E-624.",
+      "profileCondition": "harness-tooling"
+    }
+  ]
+}

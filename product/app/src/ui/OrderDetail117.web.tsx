@@ -69,7 +69,28 @@ export function OrderDetail117({
   const triggerRef = useRef<HTMLElement | null>(null);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
+  const noticeFocusDoneRef = useRef(false);
+  const fromNotice = props.onNoticeBack !== undefined;
+  // F-24: un pedido abierto desde Avisos enfoca su resumen al montar, igual que al volver se enfoca el aviso.
   useEffect(() => {
+    if (fromNotice) {
+      if (noticeFocusDoneRef.current) return;
+      noticeFocusDoneRef.current = true;
+      const apply = (): boolean => {
+        const ref = summaryRef.current;
+        const byRef = ref && typeof ref.focus === 'function' && ref.isConnected !== false ? ref : null;
+        const bySelector = !byRef && typeof document !== 'undefined' && typeof document.querySelector === 'function'
+          ? document.querySelector<HTMLElement>('[data-testid="order-summary"]')
+          : null;
+        const node = byRef ?? bySelector;
+        if (!node || typeof node.focus !== 'function' || node.isConnected === false) return false;
+        try { node.focus(); return true; } catch { return false; }
+      };
+      if (apply()) return;
+      const timer = setTimeout(() => { apply(); }, 0);
+      return () => clearTimeout(timer);
+    }
+    if (props.skipInitialDetailFocus === true) return;
     const queried = typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
       : null;
@@ -77,7 +98,7 @@ export function OrderDetail117({
     if (summary && typeof summary.focus === 'function' && summary.isConnected !== false) {
       try { summary.focus(); } catch { /* Sin DOM enfocable. */ }
     }
-  }, [order.id]);
+  }, [fromNotice, order.id, props.skipInitialDetailFocus]);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!confirmId || !dialog) return;
@@ -117,7 +138,10 @@ export function OrderDetail117({
   const recipientName = str(fields['recipientName']);
   const recipientPhone = str(fields['recipientPhone']);
   const card = str(fields['cardMessage']);
-  const buyer = str(meta.buyer);
+  const externalId = str(fields['originRef']) || str(fields['externalId']) || str(rec(meta)['externalId']) || (order.origin === 'plataforma' ? str(meta.option) : '');
+  const originLabel = order.origin === 'plataforma' ? 'Plataforma' : order.origin === 'mostrador' ? 'Mostrador' : 'Propio';
+  const buyer = str(meta.buyer) || str(fields['buyer']);
+  const channelLabel = str(meta.channel) || str(fields['channel']) || originLabel;
   const receiverName = str(fields['receiverName']);
   const receiverRelation = str(fields['receiverRelation']);
   const deliveredAt = delivered ? str(fields['deliveredAt']) : '';
@@ -214,16 +238,21 @@ export function OrderDetail117({
     const reason = str(c.reason);
     return <p key={`${c.at}-${i}`}>{label(c.from)} → {label(c.to)}<small>{by ? `${by} · ` : ''}{fwhen(c.at)}{reason ? ` · ${reason}` : ''}</small></p>;
   }) : <p>Sin cambios recientes.</p>;
+  const contextualBackLabel = props.onNoticeBack ? 'Avisos' : backLabel;
+  const goBack = (): void => {
+    if (props.onNoticeBack) props.onNoticeBack();
+    else h.back();
+  };
   return (
     <div className="stack" data-testid="order-detail">
-      <div className="spread" data-testid="order-summary" tabIndex={-1}>
+      <div className="spread" id="order-summary" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
         <div className="row">
-          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label={backLabel ? `Volver a ${backLabel}` : 'Volver a la agenda'}>{backLabel ?? 'Agenda'}</button>
+          <button type="button" className="link back" onClick={goBack} data-testid="order-agenda" aria-label={contextualBackLabel ? `Volver a ${contextualBackLabel}` : 'Volver a la agenda'}>{contextualBackLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
         </div>
         <div className="row">
           <button type="button" className="link" onClick={() => { void copy(); }} aria-label={`Copiar número de pedido ${order.folio}`}>Copiar folio {order.folio}</button>
-          <span>{str(meta.channel) || (order.origin === 'mostrador' ? 'Mostrador' : 'Propio')}</span>
+          <span>{channelLabel}</span>
         </div>
       </div>
       {copied ? <span role="status">Folio copiado</span> : null}
@@ -351,8 +380,9 @@ export function OrderDetail117({
           <div className="panel stack">
             <h2>Cliente</h2>
             <div className="spread"><span>Cliente</span><span>{buyer || '—'}</span></div>
-            {str(meta.channel) ? <div className="spread"><span>Canal</span><span>{meta.channel}</span></div> : null}
-            <div className="spread"><span>Origen</span><span>{order.origin === 'mostrador' ? 'Mostrador' : 'Propio'}</span></div>
+            {externalId ? <div className="spread"><span>Folio de la plataforma</span><span data-testid="order-platform-folio">{externalId}</span></div> : null}
+            {channelLabel !== originLabel ? <div className="spread"><span>Canal</span><span>{channelLabel}</span></div> : null}
+            <div className="spread"><span>Origen</span><span>{originLabel}</span></div>
             {str(meta.shift) && str(meta.shift) !== turn ? <div className="spread"><span>Turno</span><span>{meta.shift}</span></div> : null}
             {meta.answeredAt ? <div className="spread"><span>Reservado</span><span>{fwhen(meta.answeredAt)}</span></div> : null}
             {received ? <div className="spread"><span>Recibió anticipo</span><span>{received}</span></div> : null}

@@ -34,11 +34,19 @@ on:
         type: boolean
         default: false
       preparar_reversion_presentaciones:
-        description: 'Preparar reversión: publicar lector v5 en pausa con el escritor de listas apagado'
+        description: 'Histórico #615 deshabilitado en el flujo p6: se rechaza si es true'
         type: boolean
         default: false
       activar_presentaciones:
-        description: 'Activar el escritor de listas si la versión activa previa es el lector v5 en pausa'
+        description: 'Histórico #615 deshabilitado en el flujo p6: se rechaza si es true'
+        type: boolean
+        default: false
+      preparar_pedidos:
+        description: 'Preparar lector p6: publicar pedidos en pausa con Presentaciones activa'
+        type: boolean
+        default: false
+      activar_pedidos:
+        description: 'Activar pedidos si la versión activa previa es el lector p6 en pausa'
         type: boolean
         default: false
 
@@ -129,20 +137,41 @@ jobs:
           EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
           EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117: ${{ inputs.preparar_reversion_presentaciones }}
           ACTIVAR_PRESENTACIONES: ${{ inputs.activar_presentaciones }}
+          PREPARAR_PEDIDOS: ${{ inputs.preparar_pedidos }}
+          ACTIVAR_PEDIDOS: ${{ inputs.activar_pedidos }}
+          EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED: ${{ inputs.preparar_pedidos == false }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
+          QA_ENTRY_ART_KV_ID: ${{ secrets.QA_ENTRY_ART_KV_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         # La web de QA enciende los flujos v1.17 del taller QA_WORKSHOP_ID (#552), como el build del laboratorio.
-        # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. Sin EXPO_PUBLIC_WELCOME_WORKSHOP:
-        # el arte de bienvenida es privado y no está en el repositorio (E-467). La base del navegador pasa de «maca»
-        # a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
+        # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. El arte de bienvenida es privado y no
+        # está en el repositorio (E-467): con QA_ENTRY_ART_KV_ID se recuperan solo los dos medios aprobados desde KV
+        # dedicado (#569); sin ese secreto la exportación sigue con la marca actual. La base del navegador pasa de
+        # «maca» a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
         run: |
           set -euo pipefail
-          if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-            echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se exportó la web."
+          # #628: el flujo que exporta p6 no acepta las entradas históricas de corte de Presentaciones (#615):
+          # nunca puede apagar pedidos, enlaces ni Presentaciones por esa vía. Aquel contrato solo pertenece a
+          # su flujo/base p5 anterior al corte; aquí se rechaza antes de exportar, configurar o migrar.
+          if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+            echo "::error::Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6. No se exportó la web."
+            exit 1
+          fi
+          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se exportó la web."
             exit 1
           fi
           if [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
             echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. No se exportó la web."
             exit 1
+          fi
+          # #628: el mismo indicador de pedidos controla la API y la exportación web. La preparación p6 lo apaga;
+          # la activación y la publicación habitual posterior lo conservan en el literal exacto que lee la app.
+          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" ]]; then
+            export EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED=false
+          else
+            export EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED=true
           fi
           export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL%/}"
           export APP_VARIANT=aislado WORKSHOP_ID="$QA_WORKSHOP_ID"
@@ -151,9 +180,61 @@ jobs:
           export EXPO_PUBLIC_WORKSHOP_ID="$QA_WORKSHOP_ID" EXPO_PUBLIC_ENTRY_WORKSHOP="$QA_WORKSHOP_ID" \
             EXPO_PUBLIC_QUOTE_WORKSHOP="$QA_WORKSHOP_ID" EXPO_PUBLIC_STORAGE_WORKSHOP="$QA_WORKSHOP_ID"
           unset EXPO_PUBLIC_GUEST_WORKSHOP
-          # Mi página (N4 de #565): «Vista previa», «Girar el ramo» y «Probar 3D» abren la landing pública del taller.
-          # Es pública, no es secreto; la misma dirección que usa la app si falta (LANDING_URL_DEFAULT_117).
-          export EXPO_PUBLIC_LANDING_URL="https://maca-floreria.pages.dev/"
+          # #569: arte de Bienvenida autorizado (E-467) desde un KV dedicado. Sin QA_ENTRY_ART_KV_ID la
+          # exportación sigue igual, con la marca y sin los dos medios, y lo registra en el resumen. Con el secreto
+          # configurado se leen solo los dos archivos aprobados mediante la API de Cloudflare, se guardan en una
+          # carpeta temporal restringida y se decodifican; el lector entry-art-117 comprueba taller, tamaño y huella
+          # al exportar y falla antes de migrar. La carpeta se borra siempre al salir.
+          umask 077
+          entry_art_dir=""
+          cleanup_entry_art() {
+            if [[ -n "${entry_art_dir:-}" ]]; then rm -rf -- "$entry_art_dir" 2>/dev/null || true; fi
+          }
+          trap cleanup_entry_art EXIT
+          unset MACA_ENTRY_ART_DIR EXPO_PUBLIC_WELCOME_WORKSHOP
+          entry_art_kv="${QA_ENTRY_ART_KV_ID:-}"
+          if [[ -z "${entry_art_kv//[[:space:]]/}" ]]; then
+            echo "SKIP arte de Bienvenida: falta QA_ENTRY_ART_KV_ID; se exporta la web con la marca sin los dos medios." >> "$GITHUB_STEP_SUMMARY"
+          else
+            if [[ ! "$entry_art_kv" =~ ^[0-9a-fA-F]{32}$ ]]; then
+              echo "::error::QA_ENTRY_ART_KV_ID no es un ID de KV válido de 32 caracteres hexadecimales. No se exportó la web."
+              exit 1
+            fi
+            cloudflare_token="${CLOUDFLARE_API_TOKEN:-}"
+            cloudflare_account="${CLOUDFLARE_ACCOUNT_ID:-}"
+            if [[ -z "${cloudflare_token//[[:space:]]/}" || ! "$cloudflare_account" =~ ^[0-9a-fA-F]{32}$ ]]; then
+              echo "::error::Falta CLOUDFLARE_API_TOKEN o CLOUDFLARE_ACCOUNT_ID no es una cuenta válida para leer el arte de Bienvenida. No se exportó la web."
+              exit 1
+            fi
+            if [[ -z "${RUNNER_TEMP:-}" || ! -d "$RUNNER_TEMP" ]]; then
+              echo "::error::Falta RUNNER_TEMP para preparar el arte de Bienvenida. No se exportó la web."
+              exit 1
+            fi
+            if ! entry_art_dir=$(mktemp -d "$RUNNER_TEMP/maca-entry-art.XXXXXX" 2>/dev/null); then
+              echo "::error::No se pudo crear la carpeta temporal del arte de Bienvenida. No se exportó la web."
+              entry_art_dir=""
+              exit 1
+            fi
+            art_api="https://api.cloudflare.com/client/v4/accounts/$cloudflare_account/storage/kv/namespaces/$entry_art_kv/values"
+            download_entry_art() {
+              local key=$1 destination=$2
+              if ! curl --silent --fail --max-time 30 --header "Authorization: Bearer $cloudflare_token" --output "$destination" "$art_api/$key" 2>/dev/null; then
+                echo "::error::No se pudo descargar uno de los dos medios del arte de Bienvenida desde Cloudflare KV. No se exportó la web."
+                exit 1
+              fi
+            }
+            download_entry_art 'entry-art%2Fphoto.webp' "$entry_art_dir/photo.b64"
+            download_entry_art 'entry-art%2Fflower.svg' "$entry_art_dir/flower.b64"
+            if ! base64 --decode "$entry_art_dir/photo.b64" > "$entry_art_dir/photo.webp" 2>/dev/null \
+              || ! base64 --decode "$entry_art_dir/flower.b64" > "$entry_art_dir/flower.svg" 2>/dev/null; then
+              echo "::error::El arte de Bienvenida descargado no es base64 válido. No se exportó la web."
+              exit 1
+            fi
+            rm -f -- "$entry_art_dir/photo.b64" "$entry_art_dir/flower.b64"
+            export MACA_ENTRY_ART_DIR="$entry_art_dir" EXPO_PUBLIC_WELCOME_WORKSHOP="$QA_WORKSHOP_ID"
+          fi
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID QA_ENTRY_ART_KV_ID
+          unset cloudflare_token cloudflare_account entry_art_kv art_api
           # app.config.js exige el paquete derivado en APP_VARIANT=aislado y lo vuelve a calcular: si no coincide, falla.
           WORKSHOP_PACKAGE=$(node -e 'const e = process.env; process.stdout.write("com.residencia.maca.w" + require("node:crypto").createHash("sha256").update(JSON.stringify([e.WORKSHOP_ID, e.EXPO_PUBLIC_API_URL, e.EXPO_PUBLIC_FIREBASE_API_KEY]), "utf8").digest("hex").slice(0, 32))')
           export WORKSHOP_PACKAGE
@@ -175,12 +256,21 @@ jobs:
           HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
           HOLD_MATERIAL_PRESENTATIONS117: ${{ inputs.preparar_reversion_presentaciones }}
           ACTIVAR_PRESENTACIONES: ${{ inputs.activar_presentaciones }}
+          PREPARAR_PEDIDOS: ${{ inputs.preparar_pedidos }}
+          ACTIVAR_PEDIDOS: ${{ inputs.activar_pedidos }}
         shell: bash
         run: |
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-            echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se aplicaron migraciones."
+          # #628: bloqueo temprano de las entradas históricas #615 antes de configurar, migrar o publicar. El
+          # flujo p6 solo publica Presentaciones activa, pedidos según su fase y seguimiento con su límite.
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+            echo "::error::Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6. No se configuró, migró ni publicó nada."
             exit 1
           fi
+          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se aplicaron migraciones."
+            exit 1
+          fi
+          previous_es_lector_pedidos=false
           umask 077
           temporary=$(mktemp -d)
           config=wrangler.deploy.jsonc
@@ -188,6 +278,12 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           const env = process.env;
+          const prepararPresentaciones = env.HOLD_MATERIAL_PRESENTATIONS117 === 'true';
+          const activarPresentaciones = env.ACTIVAR_PRESENTACIONES === 'true';
+          if (prepararPresentaciones || activarPresentaciones) {
+            console.error('Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6.');
+            process.exit(1);
+          }
           let origin;
           try { origin = new URL(env.EXPO_PUBLIC_API_URL); } catch { process.exit(1); }
           if (origin.protocol !== 'https:' || origin.origin !== env.EXPO_PUBLIC_API_URL.replace(/\/$/, '')) {
@@ -203,20 +299,55 @@ jobs:
             console.error('wrangler.app.jsonc no usa la entrada aislada src/isolated.ts.');
             process.exit(1);
           }
+          // #628: metadata pública de release para certificar en la activación que el lector p6 en pausa
+          // procede del mismo commit que activa. Un SHA ausente o incompleto detiene el despacho antes de migrar.
+          const releaseSha = env.GITHUB_SHA ?? '';
+          if (!/^[0-9a-f]{40}$/.test(releaseSha)) {
+            console.error('Falta GITHUB_SHA o no es un SHA completo de 40 caracteres hexadecimales.');
+            process.exit(1);
+          }
+          const prepararPedidos = env.PREPARAR_PEDIDOS === 'true';
+          const activarPedidos = env.ACTIVAR_PEDIDOS === 'true';
+          if (prepararPedidos && activarPedidos) {
+            console.error('No se pueden preparar y activar pedidos en el mismo despacho.');
+            process.exit(1);
+          }
           config.name = env.QA_WORKER_NAME;
           config.account_id = env.CLOUDFLARE_ACCOUNT_ID;
           config.workers_dev = true;
           config.d1_databases[0].database_name = env.QA_D1_DATABASE_NAME;
           config.d1_databases[0].database_id = env.QA_D1_DATABASE_ID;
           config.kv_namespaces[0].id = env.QA_KV_NAMESPACE_ID;
+          if (!config.vars || typeof config.vars !== 'object') config.vars = {};
           config.vars.FIREBASE_PROJECT_ID = env.QA_FIREBASE_PROJECT_ID;
           config.vars.WORKSHOP_ID = env.QA_WORKSHOP_ID;
-          config.vars.PUBLIC_PAGE_WORKSHOP = env.QA_WORKSHOP_ID;
-          config.version_metadata = { binding: 'MACA_VERSION_METADATA' };
+          config.vars.RELEASE_SHA = releaseSha;
+          config.version_metadata = { binding: 'CF_VERSION_METADATA' };
           if (env.HOLD_ACCOUNT_REMOVAL117 === 'true') config.vars.HOLD_ACCOUNT_REMOVAL117 = 'true';
           else delete config.vars.HOLD_ACCOUNT_REMOVAL117;
-          if (env.HOLD_MATERIAL_PRESENTATIONS117 === 'true') config.vars.HOLD_MATERIAL_PRESENTATIONS117 = 'true';
-          else delete config.vars.HOLD_MATERIAL_PRESENTATIONS117;
+          // #628: las entradas históricas #615 ya se rechazaron; p6 nunca apaga Presentaciones y solo deja
+          // pedidos en pausa durante su preparación. El seguimiento no se desactiva por esa vía histórica.
+          delete config.vars.HOLD_MATERIAL_PRESENTATIONS117;
+          if (prepararPedidos) delete config.vars.ORDER_EXTENSIONS117_ENABLED;
+          else config.vars.ORDER_EXTENSIONS117_ENABLED = 'true';
+          const publicTrackExplicit = env.PUBLIC_TRACK;
+          const publicTrackActivo = publicTrackExplicit === undefined ? true : publicTrackExplicit === '1';
+          if (publicTrackActivo) {
+            const rateBindings = [
+              ...(Array.isArray(config.ratelimits) ? config.ratelimits : []),
+              ...(Array.isArray(config.unsafe?.bindings) ? config.unsafe.bindings : []),
+            ];
+            const trackLimiter = rateBindings.find(
+              (binding) => binding && binding.name === 'TRACK_RATE_LIMITER' && (binding.type === undefined || binding.type === 'ratelimit'),
+            );
+            if (!trackLimiter) {
+              console.error('Falta el binding de límite por dirección TRACK_RATE_LIMITER; no se publica seguimiento público.');
+              process.exit(1);
+            }
+            config.vars.PUBLIC_TRACK = '1';
+          } else {
+            delete config.vars.PUBLIC_TRACK;
+          }
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
           # Llave pública del respaldo (BACKUP_PUBLIC_JWK) en la copia, antes de empaquetar y de tocar D1. Si falta o no
@@ -249,22 +380,14 @@ jobs:
           process.stdout.write(active[0].version_id);
           NODE
           ) || { echo "::error::QA debe tener una única versión activa para permitir rollback."; exit 1; }
-          # N3 de #565: el secreto del límite por visitante de Mi página se crea a mano (design.md, «Te espera a ti»):
-          # PUBLIC_PAGE_PROXY_SECRET en el Worker y el mismo valor como PAGINA_API_SECRETO en Pages. Si falta solo avisa,
-          # nunca falla: sin él todas las visitas por Pages comparten una cubeta de 60 por minuto. Solo se leen nombres.
-          proxy_secret="?"
-          if wrangler secret list --format json >"$temporary/secret-names" 2>/dev/null; then
-            proxy_secret=$(node -e 'try { const names = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).map((s) => s && s.name); process.stdout.write(names.includes("PUBLIC_PAGE_PROXY_SECRET") ? "si" : "no"); } catch { process.stdout.write("?"); }' "$temporary/secret-names")
-          fi
-          if [[ "$proxy_secret" == "no" ]]; then
-            echo "::warning::Falta PUBLIC_PAGE_PROXY_SECRET en el Worker. Mi página funciona, pero todas las visitas por Pages comparten el límite de 60 por minuto. Créalo con el mismo valor que PAGINA_API_SECRETO de Pages (landing/README.md)."
-            echo "AVISO: falta PUBLIC_PAGE_PROXY_SECRET en el Worker (y PAGINA_API_SECRETO en Pages, mismo valor). No bloquea la publicación." >> "$GITHUB_STEP_SUMMARY"
-          elif [[ "$proxy_secret" != "si" ]]; then
-            echo "::warning::No se pudo comprobar si existe PUBLIC_PAGE_PROXY_SECRET en el Worker. La publicación sigue."
+          # #628: defensa adicional contra las entradas históricas #615 aun antes de consultar la compatibilidad.
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+            echo "::error::Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6. No se aplicaron migraciones."
+            exit 1
           fi
           if [[ "${HOLD_ACCOUNT_REMOVAL117:-false}" != "true" ]]; then
-            if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-              echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se aplicaron migraciones."
+            if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+              echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se aplicaron migraciones."
               exit 1
             fi
             api_origin="${EXPO_PUBLIC_API_URL%/}"
@@ -300,17 +423,13 @@ jobs:
               exit 1
             fi
           fi
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-            echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se aplicaron migraciones."
+          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se aplicaron migraciones."
             exit 1
           fi
-          # #615 presentaciones: la marca de estado separa la pausa del escritor activo.
-          # - Activación explícita (activar_presentaciones): exige el lector v5 previo exacto en estado pausa.
-          # - Despacho normal posterior: exige el escritor v5 previo exacto en estado activo.
-          # - Preparación (HOLD_MATERIAL_PRESENTATIONS117=true): acepta lector p4 o p5 y publica la pausa.
+          # #615 presentaciones: guarda reutilizada en p6 para exigir el escritor v5 activo exacto de la base.
           previous_es_lector_presentaciones=false
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" ]]; then
-            api_origin="${EXPO_PUBLIC_API_URL%/}"
+          api_origin="${EXPO_PUBLIC_API_URL%/}"
             if [[ ! "$api_origin" =~ ^https://[^/?#]+$ ]]; then
               echo "::error::EXPO_PUBLIC_API_URL no es un origen https válido para comprobar el lector de presentaciones. No se aplicaron migraciones."
               exit 1
@@ -320,11 +439,7 @@ jobs:
               echo "::error::No se pudo comprobar la compatibilidad del lector de presentaciones. No se aplicaron migraciones."
               exit 1
             }
-            if [[ "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-              presentaciones_estado_esperado=pausa
-            else
-              presentaciones_estado_esperado=activo
-            fi
+            presentaciones_estado_esperado=activo
             if [[ "$presentaciones_status" != "401" ]] || ! tr -d '\r' < "$presentaciones_headers" | awk -v expected="$previous" -v expected_state="$presentaciones_estado_esperado" '
               BEGIN { revision_headers = 0; revision_ok = 0; version_headers = 0; version_value = ""; state_headers = 0; state_ok = 0 }
               {
@@ -347,15 +462,77 @@ jobs:
               }
               END { exit !(revision_headers == 1 && revision_ok && version_headers == 1 && version_value == expected && state_headers == 1 && state_ok) }
             '; then
-              if [[ "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-                echo "::error::La versión previa de la API no es el lector v5 de presentaciones en pausa (x-maca-presentaciones-revision: 1, x-maca-presentaciones-version: $previous, x-maca-presentaciones-estado: pausa). Publica primero con preparar_reversion_presentaciones=true. No se aplicaron migraciones."
-              else
-                echo "::error::La versión previa de la API no es el escritor v5 compatible activo (x-maca-presentaciones-revision: 1, x-maca-presentaciones-version: $previous, x-maca-presentaciones-estado: activo). No se aplicaron migraciones."
-              fi
+              echo "::error::La versión previa de la API no es el escritor v5 compatible activo (x-maca-presentaciones-revision: 1, x-maca-presentaciones-version: $previous, x-maca-presentaciones-estado: activo). No se aplicaron migraciones."
               exit 1
             fi
             previous_es_lector_presentaciones=true
-          fi
+          # #628 pedidos: la base vigente es el lector p5 con Presentaciones activa.
+          # - Preparación (preparar_pedidos): acepta esa base real sin x-maca-release-sha (o un p6 ya en pausa) y publica p6 en pausa.
+          # - Activación explícita (activar_pedidos): exige el lector p6 previo exacto en estado pausa y procedente del mismo GITHUB_SHA.
+          # - Publicación habitual posterior: exige el escritor p6 previo exacto en estado activo; admite otro SHA más nuevo de main.
+          # Las entradas históricas #615 ya se rechazaron; p6 siempre comprueba su lector de pedidos.
+          api_origin="${EXPO_PUBLIC_API_URL%/}"
+            if [[ ! "$api_origin" =~ ^https://[^/?#]+$ ]]; then
+              echo "::error::EXPO_PUBLIC_API_URL no es un origen https válido para comprobar el lector de pedidos. No se aplicaron migraciones."
+              exit 1
+            fi
+            pedidos_headers="$temporary/pedidos-compat-headers"
+            pedidos_status=$(curl -sS --max-time 10 -D "$pedidos_headers" -o /dev/null --write-out '%{http_code}' "$api_origin/api/v1/health?cb=$GITHUB_RUN_ID-pedidos") || {
+              echo "::error::No se pudo comprobar la compatibilidad del lector de pedidos. No se aplicaron migraciones."
+              exit 1
+            }
+            if [[ "${PREPARAR_PEDIDOS:-false}" == "true" ]]; then
+              pedidos_modo=preparacion
+              pedidos_estado_esperado=pausa
+            elif [[ "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+              pedidos_modo=activacion
+              pedidos_estado_esperado=pausa
+            else
+              pedidos_modo=normal
+              pedidos_estado_esperado=activo
+            fi
+            if [[ "$pedidos_status" != "401" ]] || ! tr -d '\r' < "$pedidos_headers" | awk -v expected="$previous" -v mode="$pedidos_modo" -v expected_state="$pedidos_estado_esperado" -v expected_sha="${GITHUB_SHA:-}" '
+              BEGIN { revision_headers = 0; revision_ok = 0; version_headers = 0; version_value = ""; state_headers = 0; state_ok = 0; sha_headers = 0; sha_value = "" }
+              {
+                line = $0
+                colon = index(line, ":")
+                if (colon == 0) next
+                name = tolower(substr(line, 1, colon - 1))
+                value = substr(line, colon + 1)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+                if (name == "x-maca-pedidos-revision") {
+                  revision_headers++
+                  revision_ok = (value == "1")
+                } else if (name == "x-maca-pedidos-version") {
+                  version_headers++
+                  version_value = value
+                } else if (name == "x-maca-pedidos-estado") {
+                  state_headers++
+                  state_ok = (value == expected_state)
+                } else if (name == "x-maca-release-sha") {
+                  sha_headers++
+                  sha_value = value
+                }
+              }
+              END {
+                if (mode == "preparacion" && revision_headers == 0 && version_headers == 0 && state_headers == 0) exit 0
+                if (!(revision_headers == 1 && revision_ok && version_headers == 1 && version_value == expected && state_headers == 1 && state_ok)) exit 1
+                if (mode == "activacion") {
+                  exit !(length(expected_sha) == 40 && expected_sha ~ /^[0-9a-f]+$/ && sha_headers == 1 && sha_value == expected_sha)
+                }
+                exit 0
+              }
+            '; then
+              if [[ "$pedidos_modo" == "preparacion" ]]; then
+                echo "::error::La versión previa de la API no es una base compatible ni el lector p6 de pedidos en pausa (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: pausa). No se aplicaron migraciones."
+              elif [[ "$pedidos_modo" == "activacion" ]]; then
+                echo "::error::La versión previa de la API no es el lector p6 de pedidos en pausa del mismo GITHUB_SHA (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: pausa, x-maca-release-sha: ${GITHUB_SHA:-}). Publica primero con preparar_pedidos=true desde este mismo commit. No se aplicaron migraciones."
+              else
+                echo "::error::La versión previa de la API no es el escritor p6 compatible activo (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: activo). No se aplicaron migraciones."
+              fi
+              exit 1
+            fi
+            previous_es_lector_pedidos=true
           if ! wrangler d1 migrations list DB --remote >"$temporary/migrations" 2>&1; then
             echo "::error::No se pudieron listar las migraciones remotas pendientes. No se aplicó ninguna migración."
             exit 1
@@ -416,6 +593,84 @@ jobs:
             local path=$1 output=$2
             [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$qa_origin$path") == 200 ]]
           }
+          # #628: /health es la página pública (200 con cuerpo «ok»); las cabeceras del Worker recién desplegado
+          # se publican en /api/v1/health, que sin credenciales responde 401. Se exige una sola copia de cada
+          # marcador con el UUID nuevo exacto, el SHA fuente de este despacho y los estados literales de la fase.
+          probe_health() {
+            local output=$1
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$qa_origin/health?cb=$GITHUB_RUN_ID-$attempt") == 200 ]] \
+              && grep -qx 'ok' "$output"
+          }
+          probe_health_api() {
+            local headers=$1
+            [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' -D "$headers" --output /dev/null --write-out '%{http_code}' "$qa_origin/api/v1/health?cb=$GITHUB_RUN_ID-$attempt") == 401 ]]
+          }
+          worker_health_ok() {
+            local headers=$1 version=$2
+            tr -d '\r' < "$headers" | awk -v expected_version="$version" -v expected_sha="${GITHUB_SHA:-}" \
+              -v expected_pedidos="$pedidos_estado_esperado" -v expected_presentaciones="$presentaciones_estado_esperado" '
+              BEGIN {
+                personas_rev_headers = 0; personas_rev_ok = 0;
+                personas_version_headers = 0; personas_version = "";
+                presentaciones_rev_headers = 0; presentaciones_rev_ok = 0;
+                presentaciones_version_headers = 0; presentaciones_version = "";
+                presentaciones_state_headers = 0; presentaciones_state_ok = 0;
+                pedidos_rev_headers = 0; pedidos_rev_ok = 0;
+                pedidos_version_headers = 0; pedidos_version = "";
+                pedidos_state_headers = 0; pedidos_state_ok = 0;
+                release_sha_headers = 0; release_sha_ok = 0;
+              }
+              {
+                line = $0
+                colon = index(line, ":")
+                if (colon == 0) next
+                name = tolower(substr(line, 1, colon - 1))
+                value = substr(line, colon + 1)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+                if (name == "x-maca-personas-revision") {
+                  personas_rev_headers++
+                  personas_rev_ok = (value == "1")
+                } else if (name == "x-maca-personas-version") {
+                  personas_version_headers++
+                  personas_version = value
+                } else if (name == "x-maca-presentaciones-revision") {
+                  presentaciones_rev_headers++
+                  presentaciones_rev_ok = (value == "1")
+                } else if (name == "x-maca-presentaciones-version") {
+                  presentaciones_version_headers++
+                  presentaciones_version = value
+                } else if (name == "x-maca-presentaciones-estado") {
+                  presentaciones_state_headers++
+                  presentaciones_state_ok = (value == expected_presentaciones)
+                } else if (name == "x-maca-pedidos-revision") {
+                  pedidos_rev_headers++
+                  pedidos_rev_ok = (value == "1")
+                } else if (name == "x-maca-pedidos-version") {
+                  pedidos_version_headers++
+                  pedidos_version = value
+                } else if (name == "x-maca-pedidos-estado") {
+                  pedidos_state_headers++
+                  pedidos_state_ok = (value == expected_pedidos)
+                } else if (name == "x-maca-release-sha") {
+                  release_sha_headers++
+                  release_sha_ok = (value == expected_sha)
+                }
+              }
+              END {
+                exit !(expected_version != "" &&
+                  length(expected_sha) == 40 && expected_sha ~ /^[0-9a-f]+$/ &&
+                  personas_rev_headers == 1 && personas_rev_ok &&
+                  personas_version_headers == 1 && personas_version == expected_version &&
+                  presentaciones_rev_headers == 1 && presentaciones_rev_ok &&
+                  presentaciones_version_headers == 1 && presentaciones_version == expected_version &&
+                  presentaciones_state_headers == 1 && presentaciones_state_ok &&
+                  pedidos_rev_headers == 1 && pedidos_rev_ok &&
+                  pedidos_version_headers == 1 && pedidos_version == expected_version &&
+                  pedidos_state_headers == 1 && pedidos_state_ok &&
+                  release_sha_headers == 1 && release_sha_ok)
+              }
+            '
+          }
           # La API pasa por guardIsolatedWorkshop; /health y / no. Sin token debe responder 401 unauthenticated:
           # un 500 (marcas del taller sin sembrar o de otro proyecto) hace fallar la verificación y revierte.
           probe_api() {
@@ -423,17 +678,47 @@ jobs:
             [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin/api/v1/account") == 401 ]] \
               && grep -q '"error":"unauthenticated"' "$output"
           }
+          # #628: p6 siempre publica Presentaciones activa; solo la preparación p6 deja pedidos en pausa.
+          presentaciones_estado_esperado=activo
+          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" ]]; then
+            pedidos_estado_esperado=pausa
+          else
+            pedidos_estado_esperado=activo
+          fi
+          # UUID del despliegue nuevo exacto: una sola versión activa al 100 %, distinta de la anterior.
+          new_worker_version() {
+            node --input-type=module - "$1" "$previous" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const deployments = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          const previous = String(process.argv[3]).toLowerCase();
+          const newest = [...deployments].sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))[0];
+          const active = newest?.versions;
+          if (active?.length !== 1 || active[0].percentage !== 100 || typeof active[0].version_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(active[0].version_id)) process.exit(1);
+          if (active[0].version_id.toLowerCase() === previous) process.exit(1);
+          process.stdout.write(active[0].version_id);
+          NODE
+          }
           if wrangler deploy >"$temporary/deploy" 2>&1; then
-            for attempt in 1 2 3 4 5; do
-              if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
-                && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
-                && grep -qF "$bundle" "$temporary/page" \
-                && probe_api "$temporary/api"; then
-                echo "PASS QA. Worker, página con el paquete nuevo y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              if [[ "$attempt" != 5 ]]; then sleep 4; fi
-            done
+            post_deploy_version=""
+            if wrangler deployments list --json >"$temporary/versions-after" 2>"$temporary/list-after-errors"; then
+              post_deploy_version=$(new_worker_version "$temporary/versions-after") || post_deploy_version=""
+            fi
+            if [[ -z "$post_deploy_version" ]]; then
+              echo "::error::No se pudo confirmar una única versión nueva del Worker de QA."
+            else
+              for attempt in 1 2 3 4 5; do
+                if probe_health "$temporary/health" \
+                  && probe_health_api "$temporary/health-headers" \
+                  && worker_health_ok "$temporary/health-headers" "$post_deploy_version" \
+                  && probe "/?sonda=$GITHUB_RUN_ID-$attempt" "$temporary/page" && grep -q 'id="root"' "$temporary/page" \
+                  && grep -qF "$bundle" "$temporary/page" \
+                  && probe_api "$temporary/api"; then
+                  echo "PASS QA. Worker, página con el paquete nuevo y API del taller verificados." >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                fi
+                if [[ "$attempt" != 5 ]]; then sleep 4; fi
+              done
+            fi
           fi
           echo "::error::Falló la publicación o la verificación de QA."
           # #615: con el escritor activo, el rollback solo puede volver al lector/escritor v5 exacto ya verificado, nunca a protocolo 4.
@@ -441,6 +726,17 @@ jobs:
             echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector v5 de presentaciones."
             echo "FAIL QA. Rollback bloqueado: fase 2 no puede volver a una versión sin lector v5." >> "$GITHUB_STEP_SUMMARY"
             exit 1
+          fi
+          # #628: tras la activación o una publicación habitual, el rollback solo puede volver al lector p6 compatible
+          # ya verificado (en pausa durante la activación, activo después). Nunca baja a p5 una vez activada la fase.
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" && "${ACTIVAR_PRESENTACIONES:-false}" != "true" && "${PREPARAR_PEDIDOS:-false}" != "true" ]]; then
+            if [[ "${ACTIVAR_PEDIDOS:-false}" == "true" || "${previous_es_lector_pedidos+x}" == "x" ]]; then
+              if [[ "${previous_es_lector_pedidos:-false}" != "true" ]]; then
+                echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector p6 compatible de pedidos."
+                echo "FAIL QA. Rollback bloqueado: no se puede volver a p5 tras la fase activa sin lector p6 de pedidos." >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+            fi
           fi
           if wrangler rollback "$previous" --yes --message "Restauración automática de QA" >"$temporary/rollback" 2>&1; then
             echo "FAIL QA. Wrangler restauró la versión anterior. Las migraciones D1 no se revierten." >> "$GITHUB_STEP_SUMMARY"

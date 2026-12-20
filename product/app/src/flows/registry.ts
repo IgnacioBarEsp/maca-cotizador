@@ -20,6 +20,7 @@ export const FLOWS: FlowRegistry = {
     ReservedScreen: { file: 'src/ui/ReservedScreen.tsx', name: 'Apartado' },
     StoreSale: { file: 'src/ui/StoreSale.tsx', name: 'Venta en tienda' },
     OrdersScreen: { file: 'src/ui/OrdersScreen.tsx', name: 'Pedidos: por entregar, cotizaciones y entregados' },
+    PlatformOrder117: { file: 'src/ui/PlatformOrder117.web.tsx', name: 'Pedido de plataforma: captura manual y agendar plataforma' },
     OrderDetail: { file: 'src/ui/OrderDetail.tsx', name: 'Detalle del pedido' },
     DeliverScreen: { file: 'src/ui/DeliverScreen.tsx', name: 'Entregar y cobrar' },
     DeliveredScreen: { file: 'src/ui/DeliveredScreen.tsx', name: 'Entregado' },
@@ -60,6 +61,7 @@ export const FLOWS: FlowRegistry = {
     TrackSettings117: { file: 'src/ui/TrackSettings117.web.tsx', name: 'Ajustes del taller · Seguimiento de pedidos' },
     PublicTrack117: { file: 'src/ui/PublicTrack117.web.tsx', name: '¿Cómo va tu ramo? (consulta pública)' },
     Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
+    Notices117: { file: 'src/ui/Notices117.web.tsx', name: 'Avisos del taller' },
   },
   flows: [
     {
@@ -199,18 +201,28 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-08', name: 'Agenda y detalle del pedido', tab: 'pedidos',
-      trigger: 'La pestaña Pedidos',
+      trigger: 'La pestaña Pedidos; en Agenda web, «Pedido de plataforma» abre «Captura manual» (#94, E-094)',
       steps: [
         { screen: 'OrdersScreen', action: 'Ver lo que falta entregar, atrasados primero; buscar, tocar un día del calendario o abrir «Por cobrar»', result: 'Los pedidos de ese día, de esa clienta o que deben', place: 'dato' },
+        { screen: 'PlatformOrder117', action: '«Pedido de plataforma» en Agenda', result: 'Drawer «Captura manual» sin cambiar el layout original de Agenda', place: 'pantalla' },
+        { screen: 'PlatformOrder117', action: 'Elegir la receta (por ejemplo «Selector A») y confirmar o escribir el importe fijo de la plataforma; «Continuar con la entrega»', result: '«Agendar plataforma» conserva la receta con los precios de la presentación elegida y el importe', place: 'pantalla' },
+        { screen: 'PlatformOrder117', action: 'Elegir «Recoge en tienda» (mañana 12:00) o «A domicilio» con turno, destinatario, calle, zona, referencias y costo de envío', result: 'El total suma el envío y las advertencias de turno se anuncian al cambiar', place: 'dato' },
+        { screen: 'PlatformOrder117', action: 'Escribir el nombre de quien encarga y el folio de la plataforma, obligatorio y anunciado como tal', result: 'Sin cotización, publicación ni anticipo: el pedido entra directo a la agenda y a la lista de compras', place: 'dato' },
+        { screen: 'PlatformOrder117', action: '«Agregar a la agenda» sin folio externo', result: '«Falta el folio de la plataforma.» con foco en el folio', place: 'dato' },
+        { screen: 'PlatformOrder117', action: '«Agregar a la agenda» con advertencia de turno o zona sin motivo', result: '«Escribe el motivo de la excepción para continuar.» con foco en el motivo', place: 'dato' },
+        { screen: 'PlatformOrder117', action: 'Folio externo activo repetido tras normalizar mayúsculas, acentos y espacios', result: 'Coincidencia exacta tiene prioridad: «Ver pedido existente» y «Corregir folio»; no ofrece crear otro', place: 'hoja' },
+        { screen: 'PlatformOrder117', action: 'Coincidencia genérica de fecha, comprador e importe: «Crear otro pedido»', result: 'El genérico permite confirmar el nuevo pedido', place: 'hoja' },
+        { screen: 'PlatformOrder117', action: '«Ver pedido existente» en el aviso de coincidencia', result: 'Abre el mismo pedido guardado en Agenda', place: 'pantalla' },
+        { screen: 'PlatformOrder117', action: '«Agregar a la agenda» con los datos completos', result: 'Pedido confirmado con saldo completo, receta, fecha y folio externo visibles en Agenda y Compras; abre el mismo pedido', place: 'pantalla' },
         { screen: 'OrderDetail', action: 'Abrir un pedido y ver la calle con «Abrir mapa», quién recibe, el saldo, la receta y el paso siguiente; llamar o escribir', result: 'Lo que falta para entregarlo', place: 'pantalla' },
         { screen: 'OrderDetail', action: '«Editar entrega» en un pedido vigente con permiso: cambiar la fecha o los datos de entrega y «Guardar entrega»', result: 'El mismo folio con la entrega nueva, sin cambiar cargo, pagos ni receta; «Volver» conserva el borrador y devuelve el foco a «Editar entrega»', place: 'dato' },
         { screen: 'OrderDetail', action: 'Domicilio con excepción: elegir turno o zona restringida, escribir el «Motivo de la excepción» y guardar; o «Recoge en tienda»', result: 'La advertencia se anuncia al recalcular y el motivo recibe el foco si falta; al pasar de En ruta a Recoge queda Listo y limpia los datos del reparto', place: 'dato' },
         { screen: 'Receipt', action: '«Comprobante del pedido» y «Enviar»', result: 'El comprobante en la app elegida', place: 'pantalla' },
       ],
-      taps: { usual: 3, long: 10, source: 'recorrido' },
-      remember: 'La pestaña, la búsqueda y el día elegidos; el borrador de entrega mientras siga el mismo taller y pedido',
-      exit: '«Ver todos» o Atrás quita el día y «Por cobrar»; desde el pedido, ‹ vuelve a la lista; «Volver» de Editar entrega regresa al detalle sin guardar y un conflicto conserva el borrador mostrando la entrega vigente',
-      endState: 'La florista sabe qué sigue y abre el pedido, con la entrega corregida en el mismo folio',
+      taps: { usual: 13, long: 18, source: 'recorrido' },
+      remember: 'La pestaña, la búsqueda y el día elegidos; la receta, el importe, la entrega y el folio externo de la captura de plataforma; el borrador de entrega mientras siga el mismo taller y pedido',
+      exit: '«Ver todos» o Atrás quita el día y «Por cobrar»; desde el pedido, ‹ vuelve a la lista; en «Captura manual», «Volver» regresa a Agenda y el drawer no cambia el layout original; «Volver» de Editar entrega regresa al detalle sin guardar y un conflicto conserva el borrador mostrando la entrega vigente',
+      endState: 'La florista sabe qué sigue y abre el pedido; el pedido de plataforma queda confirmado con su folio externo y saldo completo, con la entrega corregida en el mismo folio',
     },
     {
       id: 'F-09', name: 'Armar, entregar y avisar', tab: 'hoy',
@@ -504,6 +516,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'Ramos, vitrina, fotos de Nosotras, reseñas y publicaciones guardados para la página pública',
     },
     {
+      id: 'F-31', name: 'Avisos del taller', tab: 'pedidos',
+      trigger: 'Campana de la cabecera; «Avisos» en Más. Fechas y recordatorios y solicitudes solo para administración',
+      steps: [
+        { screen: 'Notices117', action: 'Tocar la campana o «Avisos»: abrir la bandeja P-130 de v1.17', result: 'Los avisos reales agrupados en Pedidos y apartados, Cobros, Cotizaciones, Fechas y recordatorios y Personas del taller; dentro de Pedidos: vencido, falta apartar, hoy, mañana y resumen', place: 'pantalla' },
+        { screen: 'Notices117', action: 'Tocar una fila', result: 'Abre el dato vigente: pedido en Agenda, Pagos por revisar, el borrador concreto en Cotizar, el Apartar del pedido de una cotización aceptada, Fechas o la persona concreta de una solicitud; al volver, el foco regresa al aviso', place: 'dato' },
+        { screen: 'Notices117', action: '«Descartar» en una fila', result: 'El aviso sale de la bandeja y del contador; «Deshacer» recibe el foco de inmediato y lo recupera; si no se pudo guardar el descarte, el aviso se conserva', place: 'dato' },
+        { screen: 'Notices117', action: 'Sin avisos, «Ir a Agenda»; con descartes vigentes, «Recuperar avisos descartados»', result: 'El vacío dice «Estás al día. La agenda sigue disponible.»; recuperar restaura los avisos vigentes y anuncia cuántos', place: 'pantalla' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'Solo el ID y la versión de cada aviso descartado, por cuenta y taller, en este navegador; un cambio relevante del aviso lo muestra de nuevo',
+      exit: '«Volver» regresa a la pantalla de origen y devuelve el foco a la campana o a la fila de Avisos; «Deshacer» recupera el último aviso descartado',
+      endState: 'La bandeja y la campana con los mismos avisos vigentes del taller',
+    },
+    {
       id: 'F-25', name: 'Ajustes del taller y Personas', tab: 'ajustes',
       trigger: 'Más › «Ajustes del taller»; Más › «Personas del taller» solo para administración',
       steps: [
@@ -647,5 +673,6 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Desactivar seguimiento de …', file: 'src/ui/TrackSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de esa misma confirmación' },
     { label: 'Desactivar seguimiento', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'En el pedido, apagar «Activar para este pedido» abre la misma pregunta; «Cancelar» lo deja encendido' },
     { label: 'Desactivar seguimiento de este pedido', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de la confirmación del pedido' },
+    { label: 'Descartar …', file: 'src/ui/Notices117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 96, how: 'Solo descarta el aviso de la bandeja personal en este navegador por cuenta y taller; «Deshacer» recibe el foco de inmediato y recupera el último aviso descartado. Si no se pudo guardar, el aviso se conserva' },
   ],
 };

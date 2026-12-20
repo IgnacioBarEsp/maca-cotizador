@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**595 de 1201 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**621 de 1226 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -929,6 +929,12 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Edit delivery in the v1.17 order detail | Reopen an unfinished edit | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “El borrador permanece al volver.” |
 | Edit delivery in the v1.17 order detail | Explain a delivery rule override | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “La excepción de anticipación anuncia la regla y pide motivo antes de guardar.” |
 
+| Platform order flow in web v1.17 | Complete the platform capture | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “el acuse inicial y el reintento devolvieron el foco visible al resumen del pedido” |
+| Platform order flow in web v1.17 | Focus a missing required field | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “El motivo de excepción recibió el foco cuando faltaba.” |
+| Avisos del taller web | Resumen y destinos reales | Manual `docs/residencia/evidence/E-096-avisos-web-v117.md` “«Hoy» abre el resumen del pedido y lo enfoca.” |
+| Avisos del taller web | Cambio de permiso o sesión | Vitest `product/app/src/order/notices117.test.ts` “la lista vacía no inventa avisos y una sesión inactiva no publica los del alcance anterior” |
+| Avisos del taller web | Descartar y volver a mostrar | Manual `docs/residencia/evidence/E-096-avisos-web-v117.md` “El descarte actualiza el contador y se conserva tras recargar.” |
+
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
 | Requisito | Escenario | Evidencia |
@@ -1007,7 +1013,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Unique offline folio and suffix review | Offline folio generation | sin cobertura |
 | Unique offline folio and suffix review | Repeated folio after device restore | Vitest `product/server/test/sync.test.ts` “acepta un folio repetido con sufijo y lo marca para revisión” |
 | Unique offline folio and suffix review | Practice-only folio | sin cobertura |
-| External platform orders | Capturing an approved platform order | sin cobertura |
+| External platform orders | Capturing an approved platform order | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “Compras mostró 4 tallos por pedido, 8 en total, una sola vez por folio.” |
+| External platform orders | Active platform reference has priority | Vitest `product/server/test/platform-order117.test.ts` “prioriza y bloquea un folio externo activo normalizado, incluso entre operaciones del mismo push” |
+| External platform orders | Review a possible duplicate | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “«Ver pedido existente» abrió el pedido original sin crear otro.” |
+| External platform orders | Retry after a missing acknowledgement | Vitest `product/server/test/platform-order117.test.ts` “guarda el pedido confirmado con receta/presentación congeladas, sin cotización ni pago, y el replay es idempotente” |
 | External platform orders | Optional platform reference and possible duplicate | sin cobertura |
 | Order states, transitions, delivery and cancellation | Delivery evidence without photos or signatures | sin cobertura |
 | Order states, transitions, delivery and cancellation | States in the florists' words | sin cobertura |
@@ -1083,6 +1092,15 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Saved order delivery changes | Save a new delivery date | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “el reintento guarda 17:50” |
 | Saved order delivery changes | Conflict or missing permission | Vitest `product/server/test/delivery-edit117.test.ts` “#622: si retiran el permiso de la sesión entre la lectura y el lote, rechaza sin escribir el pedido” |
 | Saved order delivery changes | Pickup replacing an active trip | Vitest `product/server/test/delivery-edit117.test.ts` “aplica una corrección En ruta → Recoge con revisión exacta, trazas y sin tocar importes, receta ni pagos” |
+
+| Venta en mostrador desde cotización web v1.17 | Cobra y entrega en mostrador | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La entrega inmediata quedó Entregada.” |
+| Venta en mostrador desde cotización web v1.17 | Cobra y prepara para recoger | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La otra quedó Lista y Pagada en Agenda.” |
+| Venta en mostrador desde cotización web v1.17 | Repite una confirmación interrumpida | Vitest `product/app/src/order/counterQuote117.test.ts` “resumes an interrupted sale with deterministic attempt/scope and keeps one payment” |
+| Venta en mostrador desde cotización web v1.17 | Deshace una venta recién registrada | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “compensó $260, dejó el pedido cancelado y devolvió el foco a «Venta en mostrador».” |
+| Keep queued workshop orders across the compatible reader change | An older device reaches the new reader | Vitest `product/server/test/order-contract628.test.ts` “rechaza push y pull p5 con 426 y minProtocolVersion 6 antes de escribir o transferir” |
+| Keep queued workshop orders across the compatible reader change | The updated device resumes its existing queue | Vitest `product/server/test/order-contract628.test.ts` “transmite en sobre p6 una cola p5 de precio y legado sin alterarla, la aplica una vez y la reconoce en replay” |
+| Keep queued workshop orders across the compatible reader change | New writes are paused | Vitest `product/server/test/order-contract628.test.ts` “con pedidos pausados en p6 mantiene Presentaciones activa”<br>Vitest `product/server/test/platform-order117.test.ts` “mantiene el alta desactivada sin ORDER_EXTENSIONS117_ENABLED === true y permite leer filas antiguas” |
+| Keep queued workshop orders across the compatible reader change | The workshop restores during an order write | Vitest `product/server/test/delivery-edit117.test.ts` “#622 epoch: si la época cambia entre la validación del push HTTP y el lote, responde epoch_changed sin filas ni recibos” |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
@@ -1340,6 +1358,15 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Preserve configuration dependencies in isolated browser walkthroughs | Detect an incomplete copy | Manual `docs/residencia/evidence/E-469-laboratorio-edge.md` “La comprobación de Node detectó el módulo ausente en la lista incompleta y verificó la lista real contra las dos configuraciones.” |
 | Publicar la recuperación antes de elevar el transporte | Aplicar la pausa durante la recuperación | Vitest `product/server/test/presentation-hold621.test.ts` “con hold bloquea listas nuevas, retirar, borrar y claves de presentación; legado y replay siguen” |
 | Activación compatible y reversión de presentaciones | Prueba previa | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “El ensayo del workflow con servicios ficticios pasó 41 pruebas de publicación y reversión.” |
+| Activate compatible order writes only after the exact paused reader | Prepare the compatible order reader | Manual `docs/residencia/evidence/E-628-activacion-pedidos-v117.md` “La preparación comprobó Worker y web con p6 en pausa y Presentaciones activa.” |
+| Activate compatible order writes only after the exact paused reader | Activate against the exact paused reader | Manual `docs/residencia/evidence/E-628-activacion-pedidos-v117.md` “La activación exigió el lector previo en pausa con Worker y SHA exactos.” |
+| Activate compatible order writes only after the exact paused reader | Refuse an incompatible prior deployment | Manual `docs/residencia/evidence/E-628-activacion-pedidos-v117.md` “La fase se detuvo antes de desplegar con marcadores ausentes, repetidos o incompatibles.” |
+| Activate compatible order writes only after the exact paused reader | Preserve the active contract after the cut | Manual `docs/residencia/evidence/E-628-activacion-pedidos-v117.md` “La publicación habitual conservó el escritor p6 y Presentaciones activa.” |
+| Activate compatible order writes only after the exact paused reader | Return to a compatible order reader | Manual `docs/residencia/evidence/E-628-activacion-pedidos-v117.md` “Una sonda fallida recuperó el lector p6 previo para el primer corte y el escritor p6 previo para una actualización habitual.” |
+| Activate compatible order writes only after the exact paused reader | Refuse the retired presentation cut during p6 | Manual `docs/residencia/evidence/E-628-activacion-pedidos-v117.md` “Las fases retiradas de Presentaciones se rechazaron antes de exportar o migrar.” |
+| Export the authorized welcome art for the workshop | The two authorized pieces are available | Manual `docs/residencia/evidence/E-569-bienvenida-produccion-v117.md` “Se verificaron las huellas exactas de la foto y del adorno antes de escribirlos.” |
+| Export the authorized welcome art for the workshop | The dedicated namespace is not configured | Manual `docs/residencia/evidence/E-569-bienvenida-produccion-v117.md` “Si la referencia no existe, el paso anota la omisión y exporta la Bienvenida con su marca.” |
+| Export the authorized welcome art for the workshop | Welcome art fails validation | Manual `docs/residencia/evidence/E-569-bienvenida-produccion-v117.md` “Incluye ruta configurada, secreto ausente, descarga fallida, base64 inválido, archivo de tamaño o huella incorrectos, taller no coincidente y retiro de credenciales antes de Expo.” |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 

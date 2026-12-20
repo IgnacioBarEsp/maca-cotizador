@@ -1002,3 +1002,64 @@ describe('presentaciones de material con revisión (#611)', () => {
     expect(push).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('#624: guardia de revisión al deshacer', () => {
+  const sale = (orderRevision: number, quoteRevision: number): RemoteRecord[] => [
+    {
+      entity: 'order', id: 'pedido-1', revision: orderRevision, seq: 1, lastOpId: 'op-venta', updatedBy: 'A1',
+      deleted: false, fields: { quoteId: 'cotizacion-1' },
+    },
+    {
+      entity: 'quote', id: 'cotizacion-1', revision: quoteRevision, seq: 2, lastOpId: 'op-venta', updatedBy: 'A1',
+      deleted: false, fields: { draft117: '{}' },
+    },
+  ];
+
+  it('rechaza deshacer si el pedido o la cotización cambiaron después del ACK y no encola nada', async () => {
+    for (const stale of ['order', 'quote'] as const) {
+      const store = new MemoryRecordStore();
+      await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
+      const { engine } = linkedEngine(store, async () => revoked);
+      await store.applyPullPage(sale(2, 3), {});
+      const ack = { orderRevision: 2, quoteRevision: 3 };
+      await store.applyPullPage(sale(stale === 'order' ? 4 : 2, stale === 'quote' ? 5 : 3), {});
+      const save = vi.spyOn(store, 'saveLocalMutation');
+      await expect(engine.reverseCounterSale117({
+        orderId: 'pedido-1',
+        orderPatch: { state: 'cancelado' },
+        payment: { id: 'pago-reversa', fields: {} },
+        quote: { id: 'cotizacion-1', fields: {} },
+        expectedOrderRevision: ack.orderRevision,
+        expectedQuoteRevision: ack.quoteRevision,
+      })).rejects.toThrow('La venta o la cotización cambiaron. Revisa el estado antes de deshacer.');
+      expect(save).not.toHaveBeenCalled();
+      expect(await store.listPending()).toEqual([]);
+    }
+  });
+
+  it('rechaza deshacer con la misma revisión tras una edición local pendiente y conserva la edición', async () => {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
+    const { engine } = linkedEngine(store, async () => revoked);
+    await store.applyPullPage(sale(2, 3), {});
+    const edit = await engine.update('order', 'pedido-1', { scheduledAt: '2026-12-21T10:30:00' });
+    expect((await store.getRecord('order', 'pedido-1'))?.revision).toBe(2);
+    const pendingBefore = await store.listPending();
+    expect(pendingBefore.map(({ op }) => op.opId)).toEqual([edit.opId]);
+    const save = vi.spyOn(store, 'saveLocalMutation');
+    await expect(engine.reverseCounterSale117({
+      orderId: 'pedido-1',
+      orderPatch: { state: 'cancelado' },
+      payment: { id: 'pago-reversa', fields: {} },
+      quote: { id: 'cotizacion-1', fields: {} },
+      expectedOrderRevision: 2,
+      expectedQuoteRevision: 3,
+    })).rejects.toThrow('La venta o la cotización cambiaron. Revisa el estado antes de deshacer.');
+    expect(save).not.toHaveBeenCalled();
+    expect(await store.listPending()).toEqual(pendingBefore);
+    expect(await store.getRecord('order', 'pedido-1')).toMatchObject({
+      revision: 2,
+      fields: { quoteId: 'cotizacion-1', scheduledAt: '2026-12-21T10:30:00' },
+    });
+  });
+});

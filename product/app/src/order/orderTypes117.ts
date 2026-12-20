@@ -47,6 +47,12 @@ export type OrdersProps117 = {
   reviewInbox?: boolean;
   /** Vuelve a Más al cerrar la bandeja global; el origen recupera el foco. */
   onReviewBack?: () => void;
+  /** Pedido abierto desde Avisos (F-24): al cerrar su detalle vuelve a la bandeja con el foco en el aviso. */
+  onNoticeBack?: () => void;
+  /** Fila concreta de Pagos por revisar abierta desde Avisos: enfoca por pedido y pago al montar la bandeja. */
+  reviewTarget?: { orderId?: string; paymentId?: string };
+  /** Omitir solo el foco inicial del resumen del detalle; el overlay confirmado de mostrador conserva el foco en Deshacer. */
+  skipInitialDetailFocus?: boolean;
 };
 
 export type EditDeliveryAction117 = DeliveryEditInput117 & {
