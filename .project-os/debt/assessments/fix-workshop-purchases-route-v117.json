@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "fix-workshop-purchases-route-v117",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Reutiliza Compras y el retorno por origen. Restauración focal probada en WebKit y Edge. E-603 conserva las dos observaciones menores sobre la shell y el guion existente, sin nueva dependencia."
+}

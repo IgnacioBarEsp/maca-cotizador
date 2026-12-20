@@ -1,0 +1,212 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 603,
+  "change": "fix-workshop-purchases-route-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/603",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "status": "verified",
+      "kind": "manual",
+      "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+      "justification": null,
+      "profileCondition": "ui"
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y republicar el corte anterior compatible, conservando los datos. Verificar Ajustes y Compras desde Más.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+    "justification": "El corte anterior sigue exportable y reproduce la ruta anterior, sin cambios de datos ni de servidor."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-603-ajustes-abre-compras.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
