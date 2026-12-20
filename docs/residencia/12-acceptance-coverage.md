@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**604 de 1209 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**608 de 1213 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -1092,6 +1092,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Saved order delivery changes | Save a new delivery date | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “el reintento guarda 17:50” |
 | Saved order delivery changes | Conflict or missing permission | Vitest `product/server/test/delivery-edit117.test.ts` “#622: si retiran el permiso de la sesión entre la lectura y el lote, rechaza sin escribir el pedido” |
 | Saved order delivery changes | Pickup replacing an active trip | Vitest `product/server/test/delivery-edit117.test.ts` “aplica una corrección En ruta → Recoge con revisión exacta, trazas y sin tocar importes, receta ni pagos” |
+
+| Venta en mostrador desde cotización web v1.17 | Cobra y entrega en mostrador | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La entrega inmediata quedó Entregada.” |
+| Venta en mostrador desde cotización web v1.17 | Cobra y prepara para recoger | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La otra quedó Lista y Pagada en Agenda.” |
+| Venta en mostrador desde cotización web v1.17 | Repite una confirmación interrumpida | Vitest `product/app/src/order/counterQuote117.test.ts` “resumes an interrupted sale with deterministic attempt/scope and keeps one payment” |
+| Venta en mostrador desde cotización web v1.17 | Deshace una venta recién registrada | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “compensó $260, dejó el pedido cancelado y devolvió el foco a «Venta en mostrador».” |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 

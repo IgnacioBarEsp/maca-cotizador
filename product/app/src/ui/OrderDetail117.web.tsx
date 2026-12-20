@@ -90,6 +90,7 @@ export function OrderDetail117({
       const timer = setTimeout(() => { apply(); }, 0);
       return () => clearTimeout(timer);
     }
+    if (props.skipInitialDetailFocus === true) return;
     const queried = typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
       : null;
@@ -97,7 +98,7 @@ export function OrderDetail117({
     if (summary && typeof summary.focus === 'function' && summary.isConnected !== false) {
       try { summary.focus(); } catch { /* Sin DOM enfocable. */ }
     }
-  }, [fromNotice, order.id]);
+  }, [fromNotice, order.id, props.skipInitialDetailFocus]);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!confirmId || !dialog) return;

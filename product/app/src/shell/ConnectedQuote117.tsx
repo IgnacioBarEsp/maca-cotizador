@@ -102,6 +102,15 @@ import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
 import { modelCost, type Catalog } from '../catalog/repository';
 import type { Fields } from '../../../shared/src/protocol/types';
+import { counterSale117EntryEnabled } from '../ui/counterSale117Contract';
+
+export {
+  COUNTER_SALE_117_ACTION_NAMES,
+  COUNTER_SALE_117_ACTIONS,
+  COUNTER_SALE_117_LABELS,
+  COUNTER_SALE_117_SCREEN,
+  COUNTER_SALE_117_SCREEN_NAMES,
+} from '../ui/counterSale117Contract';
 import { Notices117, useNoticesDismissals117 } from '../ui/Notices117';
 import { noticeAccountKey117, noticeQuoteCandidate117, noticeRights117, noticesStorageKey117, workshopNotices117, type WorkshopNotice117 } from '../order/notices117';
 import { alerts547 } from '../order/dateRules117';
@@ -897,6 +906,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
+  const [counterSaleDetail, setCounterSaleDetail] = useState<{
+    session: NonNullable<SessionApi['session']>;
+    workshop: string;
+    orderId: string;
+    quoteId: string;
+  } | null>(null);
+  const [counterSaleCloseToken, setCounterSaleCloseToken] = useState(0);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
   /** #562: la bienvenida repetida desde Ayuda vuelve a Ayuda (no a la última pestaña) y enfoca su botón. */
@@ -1128,6 +1144,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setNoticesFocus({ id: null, token: 0 });
     setShellFocus(null);
     setAgenda(null);
+    setCounterSaleDetail(null);
     setClients(null);
     setPreset(null);
     if (!preserveWelcomeHelp) {
@@ -2061,6 +2078,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return await writeChange117(api, guard, permission, work);
   };
 
+  const counterSaleEntryEnabled117 = counterSale117EntryEnabled();
+  const canCounterSale117 = counterSaleEntryEnabled117 && canWritePermission('pedidos');
+  const runCounterSale117 = counterSaleEntryEnabled117
+    ? <T,>(work: (deps: CatalogDeps) => Promise<T>): Promise<T | null> =>
+        mutateOrders('pedidos', (deps) => work(deps))
+    : undefined;
   const presentationBinMetaEntries = (): PresentationBinMeta117[] => {
     const current = presentationBinMetaRef.current;
     if (current.session !== session || current.scope !== presentationBinScope) {
@@ -2221,7 +2244,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             },
           },
         };
-
   const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
     // TODO(#555): el lote cuenta lo encolado en local, no lo que confirma el servidor, y hace un api.change por registro.
     const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
@@ -2446,6 +2468,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
     ...(agenda.followOpen === true ? { followOpen: true } : {}),
   } : null;
+  const counterSaleDetailOn = counterSaleDetail !== null
+    && counterSaleDetail.session === session
+    && counterSaleDetail.workshop === workshop
+    && Platform.OS === 'web'
+    && api.phase === 'lista'
+    && !api.viewStale
+    && photos !== undefined;
+  const counterSaleOrderProps: OrdersProps117 | null = counterSaleDetailOn && counterSaleDetail !== null
+    ? { ...orderBaseProps, initialId: counterSaleDetail.orderId, skipInitialDetailFocus: true }
+    : null;
 
   // Si la pausa se activa con la ruta de Papelera ya abierta, se muestra Más sin perder el lector ni el tracker.
   const toolsPage: ToolsPage117 | undefined = tools && hold555 && tools.page === 'bin' ? 'more' : tools?.page;
@@ -2948,6 +2980,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           } : {})}
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
+          canCounterSale117={canCounterSale117}
+          {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
+          counterSaleCloseToken={counterSaleCloseToken}
+          onSaleOrder117={(orderId, quoteId) => {
+            setCounterSaleDetail({ session, workshop, orderId, quoteId });
+          }}
+          onSaleClosed117={() => setCounterSaleDetail(null)}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, {
               can: canWritePermission,
@@ -3016,6 +3055,45 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           }}
         />
       )}
+      {counterSaleDetailOn && counterSaleOrderProps !== null && counterSaleDetail !== null ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 40,
+            backgroundColor: night ? '#101C2C' : '#FFF9EF',
+          }}
+        >
+          <WorkshopFrame117
+            current="agenda"
+            onOpen={target => {
+              setCounterSaleDetail(null);
+              setCounterSaleCloseToken(token => token + 1);
+              if (target === 'home') home();
+              else if (target === 'agenda') openAgenda();
+              else if (target === 'clients') openClients();
+              else if (target === 'more') openTools('more');
+              else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+                openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+              } else setNotice(UNAVAILABLE117);
+            }}
+            night={night}
+            reducedMotion={reducedMotion}
+            textScale={textScale}
+            accountName={session.linkedCode ? account?.name ?? null : null}
+            alerts={noticesCount}
+            late={lateCount}
+          >
+            <Orders117
+              key={`counter-sale-order:${counterSaleDetail.session.dataScope ?? ''}:${counterSaleDetail.orderId}`}
+              {...counterSaleOrderProps}
+            />
+          </WorkshopFrame117>
+        </View>
+      ) : null}
       {savePart !== null && canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo') ? (
         <SaveBouquet117
           port={bouquetPort}

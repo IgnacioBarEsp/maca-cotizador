@@ -1,8 +1,8 @@
 // The only place that opens a window over the app (#250, review M1 and M3). A `Modal` is drawn outside the tree that Root
 // hides when MACA locks, so every sheet, menu and confirmation uses this one: while the app is locked it draws nothing.
 // `sheet.test.ts` fails if any other file takes `Modal` or `KeyboardAvoidingView` from React Native.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal as NativeModal, type ModalProps, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type Key, type ReactNode, type ReactPortal } from 'react';
+import { KeyboardAvoidingView, Modal as NativeModal, Platform, type ModalProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useKeyboardInset } from './keyboardInset';
 
 const AppLocked = createContext(false);
@@ -10,6 +10,32 @@ const AppLocked = createContext(false);
 /** Root says here whether the lock covers the app. */
 export function AppLock({ locked, children }: { locked: boolean; children: ReactNode }) {
   return <AppLocked.Provider value={locked}>{children}</AppLocked.Provider>;
+}
+
+type WebPortal117 = (children: ReactNode, container: Element | DocumentFragment, key?: Key | null) => ReactPortal;
+
+/** `react-dom` only exists on web and is loaded there at runtime; native/SSR render the notice in place. */
+function webPortal117(): WebPortal117 | null {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
+  try {
+    const reactDom = require('react-dom') as { createPortal?: WebPortal117 };
+    return typeof reactDom.createPortal === 'function' ? reactDom.createPortal : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Aviso web que sale de la pila de contextos (p. ej. sobre una hoja confirmada) sin saltarse el bloqueo de MACA:
+ * con la app bloqueada no dibuja nada; en web lo monta en `document.body`, y en SSR/native lo deja en su sitio.
+ */
+export function WebNotice117({ children }: { children: ReactNode }) {
+  const locked = useContext(AppLocked);
+  if (locked) return null;
+  const target: HTMLElement | null = typeof document !== 'undefined' ? document.body as HTMLElement | null : null;
+  if (Platform.OS !== 'web' || target === null) return <>{children}</>;
+  const portal = webPortal117();
+  return portal === null ? <>{children}</> : portal(children, target);
 }
 
 type SheetMemory = { locked: boolean; values: Map<string, unknown> };
