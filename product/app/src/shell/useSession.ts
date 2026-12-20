@@ -2,7 +2,7 @@
 // The flow comes from the spike client (ADR-001 evidence) with the product additions: passphrase on the web,
 // inactivity lock on both platforms and the account `uid` kept for authorship (10-data-model §2).
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
@@ -21,7 +21,7 @@ import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
 import { saveSpecialDateBack, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
-import { entryPolicy117 } from './entryPolicy117';
+import { entryPolicy117, UPDATE_REQUIRED_117 } from './entryPolicy117';
 import { forgetLocalData, openPlatformStore, passphraseExists, readMaxSecurity, usesPassphrase, verifyPassphrase, writeMaxSecurity } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
@@ -30,14 +30,18 @@ import { passwordField, type PasswordChange } from '../ui/passwordForm';
 import { networkStatus } from '../ui/useSavingSummary';
 import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
-  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, SinAccesoError, signUpWithPassword,
+  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, MaterialMergeError, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, SinAccesoError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, AccountProfileInput, MyAccount } from '../../../shared/src/domain/accounts';
+import type {
+  MaterialMergeConfirmRequest117, MaterialMergeListResponse117, MaterialMergePreviewRequest117,
+  MaterialMergePreviewResponse117, MaterialMergeResultResponse117, MaterialMergeUndoRequest117,
+} from '../../../shared/src/domain/material-merge-api117';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
   countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
-  switchAccount, switchWarning, localWarning, carryLocalWork, describeCarry, CARRY_REVOKED, carryRefused, dropCarried, sendCarried, tokenEmail, tokenUid, UID_META,
+  switchAccount, switchWarning, localWarning, carryLocalWork, describeCarry, CARRY_REVOKED, carryRefused, dropCarried, sendCarriedWork, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
 import { dismissRecovered, hideRecovered, readRecovered, showHiddenRecovered } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
@@ -70,7 +74,7 @@ const connected117 = policy117 !== null;
 const API_BASE = Platform.OS === 'web' ? '' : nativeApiBase(process.env.EXPO_PUBLIC_API_URL);
 const ACCOUNT_UNAVAILABLE = 'No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.';
 
-/** Marca local (sin credenciales) de la cuenta que realmente se vinculó en cada taller de este navegador. */
+/** Marcas locales (sin credenciales) de las cuentas vinculadas por taller en este navegador. */
 export const LINKED_ACCOUNT_MARK_KEY117 = 'maca-cuenta-vinculada-117';
 const WORKSHOP117 = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
@@ -79,16 +83,29 @@ function linkedWorkshop117(): string | null {
   return typeof workshop === 'string' && WORKSHOP117.test(workshop) ? workshop : null;
 }
 
-function readLinkedMarks117(): Record<string, string> {
+function cleanLinkedUid117(uid: unknown): string | null {
+  const clean = typeof uid === 'string' ? uid.trim() : '';
+  return clean !== '' && clean !== 'local' ? clean : null;
+}
+
+function readLinkedMarks117(): Record<string, string[]> {
   try {
     if (typeof localStorage === 'undefined') return {};
     const raw = localStorage.getItem(LINKED_ACCOUNT_MARK_KEY117);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const marks: Record<string, string> = {};
-    for (const [workshop, uid] of Object.entries(parsed as Record<string, unknown>)) {
-      if (WORKSHOP117.test(workshop) && typeof uid === 'string' && uid.trim() !== '') marks[workshop] = uid;
+    const marks: Record<string, string[]> = {};
+    for (const [workshop, saved] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!WORKSHOP117.test(workshop)) continue;
+      // La entrada local previa guardaba un único UID por taller; el formato nuevo admite varios.
+      const values = typeof saved === 'string' ? [saved] : Array.isArray(saved) ? saved : [];
+      const uids: string[] = [];
+      for (const value of values) {
+        const uid = cleanLinkedUid117(value);
+        if (uid && !uids.includes(uid)) uids.push(uid);
+      }
+      if (uids.length > 0) marks[workshop] = uids;
     }
     return marks;
   } catch {
@@ -96,11 +113,17 @@ function readLinkedMarks117(): Record<string, string> {
   }
 }
 
-function writeLinkedMarks117(marks: Record<string, string>): void {
+function writeLinkedMarks117(marks: Record<string, string[]>): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    if (Object.keys(marks).length === 0) localStorage.removeItem(LINKED_ACCOUNT_MARK_KEY117);
-    else localStorage.setItem(LINKED_ACCOUNT_MARK_KEY117, JSON.stringify(marks));
+    const clean: Record<string, string[]> = {};
+    for (const [workshop, uids] of Object.entries(marks)) {
+      if (!WORKSHOP117.test(workshop)) continue;
+      const unique = [...new Set(uids.map(cleanLinkedUid117).filter((uid): uid is string => uid !== null))];
+      if (unique.length > 0) clean[workshop] = unique;
+    }
+    if (Object.keys(clean).length === 0) localStorage.removeItem(LINKED_ACCOUNT_MARK_KEY117);
+    else localStorage.setItem(LINKED_ACCOUNT_MARK_KEY117, JSON.stringify(clean));
   } catch {
     // Sin almacenamiento local no se puede recordar el vínculo; nunca se guardan credenciales aquí.
   }
@@ -108,17 +131,18 @@ function writeLinkedMarks117(marks: Record<string, string>): void {
 
 /** Solo tras un vínculo real (o la metadata de un dispositivo ya vinculado), por UID y taller. */
 export function rememberLinkedAccount117(uid: string | null | undefined, workshop = linkedWorkshop117()): void {
-  const clean = typeof uid === 'string' ? uid.trim() : '';
-  if (!clean || clean === 'local' || !workshop) return;
+  const clean = cleanLinkedUid117(uid);
+  if (!clean || !workshop) return;
   const marks = readLinkedMarks117();
-  if (marks[workshop] === clean) return;
-  writeLinkedMarks117({ ...marks, [workshop]: clean });
+  const saved = marks[workshop] ?? [];
+  if (saved.includes(clean)) return;
+  writeLinkedMarks117({ ...marks, [workshop]: [...saved, clean] });
 }
 
 export function linkedAccountAllowed117(uid: string | null | undefined, workshop = linkedWorkshop117()): boolean {
-  const clean = typeof uid === 'string' ? uid.trim() : '';
+  const clean = cleanLinkedUid117(uid);
   if (!clean || !workshop) return false;
-  return readLinkedMarks117()[workshop] === clean;
+  return readLinkedMarks117()[workshop]?.includes(clean) === true;
 }
 
 /** Al borrar la cuenta se limpia su marca local; nunca toca la de otra cuenta. */
@@ -128,11 +152,12 @@ export function forgetLinkedAccount117(uid?: string | null, workshop = linkedWor
   const clean = typeof uid === 'string' ? uid.trim() : '';
   let changed = false;
   if (clean !== '') {
-    for (const [savedWorkshop, savedUid] of Object.entries(marks)) {
-      if (savedUid === clean) {
-        delete marks[savedWorkshop];
-        changed = true;
-      }
+    for (const [savedWorkshop, savedUids] of Object.entries(marks)) {
+      const remaining = savedUids.filter((savedUid) => savedUid !== clean);
+      if (remaining.length === savedUids.length) continue;
+      changed = true;
+      if (remaining.length === 0) delete marks[savedWorkshop];
+      else marks[savedWorkshop] = remaining;
     }
   } else if (workshop in marks) {
     delete marks[workshop];
@@ -178,6 +203,9 @@ function actionScopeCurrent(current: Session, active: Session | null, scope?: Se
     && (scope?.dataScope === undefined || current.dataScope === scope.dataScope)
     && (scope?.current === undefined || scope.current());
 }
+
+/** Entrar from the entry with another account's parked work waiting: no workshop to go back to, nothing is discarded. */
+export const OTHER_ACCOUNT_ENTRY = 'Para entrar con otra cuenta, vuelve a iniciar con la cuenta original. Lo pendiente se conserva.';
 export function accountDeletedMessage117(policy: { allowGuest: boolean } | null): string {
   return policy !== null && !policy.allowGuest ? ACCOUNT_DELETED_ELSEWHERE_NO_GUEST : ACCOUNT_DELETED_ELSEWHERE;
 }
@@ -192,6 +220,19 @@ const LOCK_AFTER_MS = 5 * 60 * 1000;
 const POLL_INTERVAL_MS = 12_000;
 const CHANGE_DEBOUNCE_MS = 400;
 
+export interface MaterialMergesSession {
+  preview(request: MaterialMergePreviewRequest117): Promise<MaterialMergePreviewResponse117>;
+  confirm(request: MaterialMergeConfirmRequest117): Promise<MaterialMergeResultResponse117>;
+  list(): Promise<MaterialMergeListResponse117>;
+  undo(mergeOpId: string, request: MaterialMergeUndoRequest117): Promise<MaterialMergeResultResponse117>;
+}
+
+export interface MaterialMergeSessionGuards {
+  isCurrent(current: Session): boolean;
+  isAdmin(current: Session): boolean;
+  afterCommit(current: Session): void;
+}
+
 export interface Session {
   /** Identity of these local data. A lock or credential renewal keeps the same scope. */
   dataScope: string;
@@ -205,6 +246,48 @@ export interface Session {
   images: ImageTransport | null;
   /** Who this device is and, for an administrator, the people of the shop (P-21); null in the local mode. */
   accounts: AccountClient | null;
+}
+
+/** #609: binds merge calls to one live session and one administrator's account. */
+function createMaterialMergesSession(
+  accounts: AccountClient,
+  session: Session,
+  guards: MaterialMergeSessionGuards,
+): MaterialMergesSession {
+  const assertLive = () => {
+    if (!guards.isCurrent(session)) throw new LocalWriteScopeError();
+    if (!guards.isAdmin(session)) {
+      throw new MaterialMergeError({
+        error: 'not_allowed',
+        reason: 'not_admin',
+        message: 'Solo una administradora puede fusionar fichas de flores e insumos.',
+      }, 0);
+    }
+  };
+  const call = async <T>(work: () => Promise<T>): Promise<T> => {
+    assertLive();
+    let result: T;
+    try {
+      result = await work();
+    } catch (error) {
+      // An old account's failure never surfaces in the session that replaced it.
+      if (!guards.isCurrent(session)) throw new LocalWriteScopeError();
+      throw error;
+    }
+    if (!guards.isCurrent(session)) throw new LocalWriteScopeError();
+    return result;
+  };
+  const commit = async (work: () => Promise<MaterialMergeResultResponse117>): Promise<MaterialMergeResultResponse117> => {
+    const result = await call(work);
+    guards.afterCommit(session);
+    return result;
+  };
+  return {
+    preview: (request) => call(() => accounts.previewMaterialMerge(request)),
+    confirm: (request) => commit(() => accounts.confirmMaterialMerge(request)),
+    list: () => call(() => accounts.listMaterialMerges()),
+    undo: (mergeOpId, request) => commit(() => accounts.undoMaterialMerge(mergeOpId, request)),
+  };
 }
 
 export type Phase = 'cargando' | 'otra-pestaña' | 'frase' | 'bloqueada' | 'lista';
@@ -233,7 +316,10 @@ const switchVault = (store: RecordStore) => ({
   saveCredential: (credential: string) => saveCredential(store, credential),
 });
 
-async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
+async function startSession(
+  store: RecordStore,
+  dataScope = Crypto.randomUUID(),
+): Promise<Session> {
   // An account switch cut by a crash or a closed app carries on from its mark before anything reads the store (#262).
   // If it still cannot finish, the mark stays and the next opening tries again; nothing unsent is erased meanwhile.
   let switchFinished = false;
@@ -265,12 +351,13 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
     }
     const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
-    return {
-      dataScope, store, engine, linkedCode: deviceCode, author, images: transport,
-      accounts: new AccountClient(API_BASE, () => deviceCredential),
+    const accounts = new AccountClient(API_BASE, () => deviceCredential);
+    const session: Session = {
+      dataScope, store, engine, linkedCode: deviceCode, author, images: transport, accounts,
       hasCredential: () => Boolean(deviceCredential),
       renewCredential: (renew) => engine.renewCredential(async () => { deviceCredential = await renew(); }),
     };
+    return session;
   }
   return { dataScope, store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR, images: null, accounts: null };
 }
@@ -321,7 +408,9 @@ export function useSession() {
   const [specialDateReminderStatus, setSpecialDateReminderStatus] = useState<ReminderStatus>('off');
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const specialDates = useSyncExternalStore(phoneSpecialDates.subscribe, phoneSpecialDates.getSnapshot, phoneSpecialDates.getSnapshot);
-  const [report, setReport] = useState<SyncReport | null>(null);
+  const [reportState, setReportState] = useState<{ session: Session; report: SyncReport } | null>(null);
+  // Only a report produced by the session on screen can hold or explain it; an old report must not shadow a new account.
+  const report = reportState?.session === session ? reportState.report : null;
   // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
   const shownReport = useRef<SyncReport | null>(null);
   const [lastPull] = useState(createLastPullStore);
@@ -363,6 +452,28 @@ export function useSession() {
   /** What a sign-in would erase on a phone without an account, until she chooses (P-40, #374). */
   const [localPrompt, setLocalPrompt] = useState<{ unsent: string; carried: string; left: string; canCarry: boolean } | null>(null);
   const sessionRef = useRef<Session | null>(null);
+  // #609: the account response and the session that proved it travel together; an old response never authorizes a new session.
+  const accountRef = useRef<MyAccount | null>(null);
+  const accountOwnerRef = useRef<Session | null>(null);
+  const syncRef = useRef<(() => Promise<void>) | null>(null);
+  const mergeGuards = useRef<MaterialMergeSessionGuards | null>(null);
+  if (mergeGuards.current === null) {
+    mergeGuards.current = {
+      isCurrent: (current) => sessionRef.current === current,
+      isAdmin: (current) => {
+        const me = accountRef.current;
+        return current.linkedCode !== null && current.accounts !== null &&
+          accountOwnerRef.current === current && me !== null && me.uid === current.author && me.role === 'admin';
+      },
+      afterCommit: (current) => {
+        if (sessionRef.current === current) void syncRef.current?.();
+      },
+    };
+  }
+  const materialMerges = useMemo(
+    () => session?.accounts ? createMaterialMergesSession(session.accounts, session, mergeGuards.current!) : null,
+    [session],
+  );
   const reminderVersion = useRef(0);
   // Shop day and time of the last order reminder plan: a quiet poll plans again when the day changes or the clock
   // goes back (#233).
@@ -493,6 +604,9 @@ export function useSession() {
         phoneSpecialDates.load(),
       ]);
       const loaded = await readSessionSnapshot(next);
+      // #594: the durable hold belongs to this exact device/session; read it before publishing so the entry blocks the
+      // workshop on reload (even offline) until a complete compatible sync or another account takes over.
+      const held = await next.engine.heldUpdateRequiredReport117();
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
       setWelcomeReturn(null);
@@ -501,7 +615,13 @@ export function useSession() {
       refreshTicket.current += 1;
       refreshPending.current = false;
       setViewStale(false);
+      accountRef.current = null;
+      accountOwnerRef.current = null;
+      setAccount(null);
+      setPeople(null);
       // Publish the new identity and its data together, including when the store object stays the same.
+      // Publish the report and the new identity's data together: no render mounts the workshop before the hold.
+      setReportState(held ? { session: next, report: held } : null);
       setSnapshot(loaded);
       lastPull.set(loaded.lastPullAt);
       void refreshReminders(next);
@@ -516,6 +636,7 @@ export function useSession() {
       sessionRef.current = null;
       ++refreshTicket.current;
       refreshPending.current = false;
+      setReportState(null);
       setSnapshot(null);
       setPhase('cargando');
       setMessage('No pude abrir la cuenta. Vuelve a abrir MACA.');
@@ -760,7 +881,7 @@ export function useSession() {
           setViewStale(true);
         }
         if (result.ok || !onEntryFailure) setMessage((message) => messageAfter(result, message, failure));
-        if (!result.ok) onEntryFailure?.(result.error instanceof Error && result.error.message === REQUEST_WAITS ? REQUEST_WAITS : messageAfter(result, '', failure));
+        if (!result.ok) onEntryFailure?.(result.error instanceof Error && (result.error.message === REQUEST_WAITS || result.error.message === OTHER_ACCOUNT_ENTRY) ? result.error.message : messageAfter(result, '', failure));
       } else if (refreshFailedShown.current && !refreshPending.current) {
         // A later read that worked takes back the notice of the one that failed. Only then, so a quiet poll
         // still doesn't redraw.
@@ -788,7 +909,6 @@ export function useSession() {
       await run(async (current) => {
         const handleRevoked = async (report: SyncReport, revokedEmail: string | null, revokedUid: string | null) => {
           shownReport.current = report;
-          setReport(report);
           setSnapshot(null);
           try {
             // The engine already wiped the local data; the credential goes too.
@@ -800,6 +920,9 @@ export function useSession() {
             if (accountOnly && current.author !== LOCAL_AUTHOR) await discardParkedWork(current.store, current.author);
             const othersAside = accountOnly && (await readParked(current.store)).length > 0;
             if (!(await replaceSession(current))) return;
+            // The notice belongs to the session now replacing the revoked one, so the entry can still explain it.
+            const replacement = sessionRef.current;
+            if (replacement) setReportState({ session: replacement, report });
             await updateReminders(false, []);
             // #557 m4: a deleted account is not «Sin acceso»: nobody can give it back, so no screen asks for that.
             const deleted = accountOnly && report.revokedReason === 'deleted';
@@ -853,7 +976,7 @@ export function useSession() {
         const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images, (work) => current.engine.withImageQueue(work)) : null;
         const ordersAfter = await current.engine.ordersEnabled();
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Cuenta». Lo pendiente se conserva.');
-        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+        if (result.state === 'update_required') setMessage(UPDATE_REQUIRED_117);
         // A read that failed or was overtaken still owes the screens their data, so that pass is never quiet.
         if (!refreshPending.current && !syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos, retriedDelivery })) {
           // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
@@ -872,7 +995,7 @@ export function useSession() {
           if (accepted.length > 0 && sessionRef.current === current) setMessage(acceptedWhileUnsentNotice(accepted));
         }
         shownReport.current = result;
-        setReport(result);
+        setReportState({ session: current, report: result });
       }, { background: true, redraw: () => !quiet });
     } finally {
       syncing.current = false;
@@ -880,6 +1003,7 @@ export function useSession() {
       finished();
     }
   }, [run, invalidateSession, replaceSession, refreshReminders, lastPull]);
+  syncRef.current = sync;
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
@@ -1043,7 +1167,8 @@ export function useSession() {
             if (plan.kind === 'confirm-switch') {
               if (onEntryFailure) {
                 setSwitchPrompt(null);
-                throw new Error('Para seguir con otra cuenta, vuelve al taller y abre Cuenta. Lo que falta enviar sigue aquí.');
+                // In the entry there is no workshop to go back to; the original account keeps its unsent work and its e-mail hidden.
+                throw new Error(OTHER_ACCOUNT_ENTRY);
               }
               // Nothing is linked or erased: the florist goes back to the previous account or keeps its work aside.
               const previous = await current.store.getMeta(EMAIL_META);
@@ -1092,17 +1217,19 @@ export function useSession() {
             if (carried) {
               // The account takes every carried change before the phone is wiped: a refusal (author, role, a reference that
               // did not travel) erases nothing (revisión #384, Blocker; Gemini B-1). Taken twice is answered as a duplicate.
+              // Goes through the engine so materialized reversals follow their atomic order payload and protected CAS
+              // revisions use the exact Worker revision, keeping the canonical ACK in the parked copy.
+              const carriedOps = carried.ops;
               const transport = new HttpTransport(apiBase, () => linked.credential);
-              const refused = await sendCarried(carried, linked.epoch, async (request) => {
-                const response = await transport.push(request);
-                if (response.status !== 200 || !('results' in response.body)) throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
-                return response.body.results;
-              });
+              const refused = await sendCarriedWork(
+                current.store, carried, linked.epoch,
+                { deviceId: linked.deviceId, deviceCode: linked.deviceCode }, transport, () => Crypto.randomUUID(),
+              );
               if (refused.length > 0) {
                 await dropCarried(current.store);
                 throw new Error(carryRefused(refused.length));
               }
-              const renumbered = carried.ops.filter((op) => op.entity === 'order' && op.kind === 'create' && carried.carried?.opIds.includes(op.opId));
+              const renumbered = carriedOps.filter((op) => op.entity === 'order' && op.kind === 'create' && carried.carried?.opIds.includes(op.opId));
               if (renumbered.length > 0) carriedNote = renumbered.length === 1 ? `Tu pedido tiene folio nuevo: ${String(renumbered[0]!.fields.folio)}.` : `Tus ${renumbered.length} pedidos tienen folio nuevo, desde ${String(renumbered[0]!.fields.folio)}.`;
             }
             dataScope = Crypto.randomUUID();
@@ -1234,6 +1361,8 @@ export function useSession() {
     try {
       const [me, email] = await Promise.all([current.accounts.me(), current.store.getMeta(EMAIL_META)]);
       if (sessionRef.current === current && accountEpoch.current === epoch) {
+        accountRef.current = me;
+        accountOwnerRef.current = current;
         setAccount(me);
         setAccountScope(scope);
         setAccountEmail(email);
@@ -1254,6 +1383,8 @@ export function useSession() {
 
   useEffect(() => {
     accountEpoch.current += 1;
+    accountRef.current = null;
+    accountOwnerRef.current = null;
     setAccount(null);
     setAccountScope(null);
     setAccountEmail(null);
@@ -1281,6 +1412,8 @@ export function useSession() {
     }
     // Invalidate any refresh started while the save was in flight, then publish the server's MyAccount.
     accountEpoch.current += 1;
+    accountRef.current = updated;
+    accountOwnerRef.current = current;
     setAccount(updated);
     setAccountScope(current.dataScope);
     setProfileState({ scope: current.dataScope, status: 'ready' });
@@ -1306,9 +1439,12 @@ export function useSession() {
     setMessage('');
     try {
       await current.accounts.change(uid, action);
+      // A response of an account that already left never refreshes the session that replaced it.
+      if (sessionRef.current !== current) return false;
       await Promise.all([loadPeople(), refreshAccount()]);
       return true;
     } catch (error) {
+      if (sessionRef.current !== current) return false;
       setMessage(error instanceof Error ? error.message : 'No pude guardar ese cambio de la cuenta.');
       return false;
     } finally {
@@ -1613,6 +1749,8 @@ export function useSession() {
     maxSecurity,
     setMaxSecurity,
     session,
+    /** #609: guarded material-merge calls for the current linked account; null in local/guest mode. */
+    materialMerges,
     catalog: snapshot?.catalog ?? null,
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,

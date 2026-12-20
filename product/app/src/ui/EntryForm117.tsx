@@ -56,6 +56,8 @@ export function EntryForm117({
 
   const submitForm = async () => {
     if (lock.current) return;
+    const send = submit;
+    if (!send) return;
     const cleanEmail = email.trim();
     const cleanName = name.trim();
     const bad = { ...BLANK };
@@ -81,7 +83,7 @@ export function EntryForm117({
           ? { mode, email: cleanEmail, password: key }
           : { mode, email: cleanEmail };
     try {
-      const result = await submit(attempt);
+      const result = await send(attempt);
       if (!alive.current || rid !== request.current) return;
       if (result.kind === 'requested') {
         if (mode === 'create') { setKey(''); setRepeat(''); setRevealed(false); setDone(true); }

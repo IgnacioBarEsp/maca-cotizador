@@ -520,3 +520,208 @@ describe('useOrders117: anular o corregir tras el «Deshacer» (#550, M2)', () =
     expect(readDeferredPaymentIntents117(scope)).toEqual([]);
   });
 });
+
+describe('useOrders117: #605 permiso de lectura y refresco suave', () => {
+  const globals = globalThis as Record<string, unknown>;
+  const previousStorage = globals.localStorage;
+
+  beforeEach(() => {
+    latest = null;
+    mocks.readAgenda.mockReset();
+    mocks.applyOrder.mockReset();
+    mocks.dismissConflict.mockReset();
+    globals.localStorage = memoryStorage();
+  });
+  afterEach(() => {
+    globals.localStorage = previousStorage;
+  });
+
+  it('la lectura regular conserva filas y detalle con permiso de pedidos en false, sin escribir', async () => {
+    const mutate = vi.fn(async () => null);
+    const denied = makeProps({ canWrite: () => false, mutate });
+    mocks.readAgenda.mockResolvedValueOnce([row('o1')]);
+    await screen.mount(() => createElement(Harness, { props: denied }));
+    await settle();
+
+    expect(mocks.readAgenda).toHaveBeenCalledTimes(1);
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1']);
+    expect(latest?.selected?.order.id).toBe('o1');
+    expect(latest?.error).toBe('');
+    expect(latest?.busy).toBe(false);
+
+    let ok = true;
+    await act(async () => { ok = await latest!.run({ kind: 'prepare' }); });
+    expect(ok).toBe(false);
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('la bandeja global no lee sin permiso y al cambiar de ámbito cierra la selección anterior', async () => {
+    const denied = makeProps({ canWrite: () => false, reviewInbox: true });
+    mocks.readAgenda.mockResolvedValue([row('o1')]);
+    await screen.mount(() => createElement(Harness, { props: denied }));
+    await settle();
+    expect(mocks.readAgenda).not.toHaveBeenCalled();
+    expect(latest?.rows).toEqual([]);
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(false);
+    await screen.unmount();
+
+    mocks.readAgenda.mockReset();
+    let release: ((rows: AgendaItem117[]) => void) | null = null;
+    mocks.readAgenda
+      .mockResolvedValueOnce([row('o1')])
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { release = resolve; }));
+    const scoped = makeProps({
+      canWrite: () => true,
+      reviewInbox: true,
+      initialId: 'o1',
+      recorder: 'Ana Ficticia',
+      receivers: ['Ana Ficticia'],
+    });
+    await screen.mount(() => createElement(Harness, { props: scoped }));
+    await settle();
+    expect(latest?.selected?.order.id).toBe('o1');
+
+    scoped.initialId = 'o2';
+    await screen.redraw();
+    await settle();
+    expect(latest?.rows).toEqual([]);
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(true);
+
+    await act(async () => { release?.([row('o2')]); });
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o2']);
+    expect(latest?.selected?.order.id).toBe('o2');
+  });
+
+  it('un refresco fallido en el mismo ámbito conserva detalle y no despacha escrituras ni Undo', async () => {
+    const scope = deferredPaymentScope117('u1', undefined);
+    saveDeferredPaymentIntent117(scope, {
+      paymentId: 'pay-1', orderId: 'o1', folio: 'D1-0001', kind: 'void', reason: 'duplicado', at: '2026-12-18T18:00:00Z',
+    });
+    const mutate = vi.fn(async () => null);
+    const live = makeProps({ snapshot: 's1', canWrite: () => true, mutate });
+    mocks.readAgenda
+      .mockResolvedValueOnce([row('o1')])
+      .mockRejectedValue(new Error('sin red'));
+    await screen.mount(() => createElement(Harness, { props: live }));
+    await settle();
+    expect(latest?.selected?.order.id).toBe('o1');
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
+
+    live.snapshot = 's2';
+    await screen.redraw();
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1']);
+    expect(latest?.selected?.order.id).toBe('o1');
+    expect(latest?.error).toBe('');
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
+
+    await act(async () => { latest!.refresh(); });
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1']);
+    expect(latest?.selected?.order.id).toBe('o1');
+    expect(latest?.error).toBe('');
+    expect(mocks.applyOrder).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(readDeferredPaymentIntents117(scope)).toHaveLength(1);
+  });
+
+  it('open y back durante un refresco suave cancelan la lectura vieja sin reponer selección obsoleta', async () => {
+    let releaseRefresh: ((rows: AgendaItem117[]) => void) | null = null;
+    let releaseOpen: ((rows: AgendaItem117[]) => void) | null = null;
+    let releaseBack: ((rows: AgendaItem117[]) => void) | null = null;
+    let releaseBackReload: ((rows: AgendaItem117[]) => void) | null = null;
+    mocks.readAgenda.mockResolvedValueOnce([row('o1'), row('o2')]);
+    await screen.mount(() => createElement(Harness, { props: makeProps({ initialId: 'o1' }) }));
+    await settle();
+    expect(latest?.selected?.order.id).toBe('o1');
+
+    mocks.readAgenda
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseRefresh = resolve; }))
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseOpen = resolve; }));
+    await act(async () => { latest!.refresh(); });
+    expect(releaseRefresh).not.toBeNull();
+    await act(async () => { latest!.open('o2'); });
+    expect(releaseOpen).not.toBeNull();
+
+    await act(async () => { releaseRefresh?.([row('o1')]); });
+    await settle();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(true);
+
+    await act(async () => { releaseOpen?.([row('o1'), row('o2', { balance: 500 })]); });
+    await settle();
+    expect(latest?.selected?.order.id).toBe('o2');
+    expect(latest?.selected?.balance).toBe(500);
+    expect(latest?.busy).toBe(false);
+
+    mocks.readAgenda
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseBack = resolve; }))
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseBackReload = resolve; }));
+    await act(async () => { latest!.refresh(); });
+    expect(releaseBack).not.toBeNull();
+    await act(async () => { latest!.back(); });
+    expect(releaseBackReload).not.toBeNull();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseBack?.([row('o1'), row('o2', { balance: 500 })]); });
+    await settle();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseBackReload?.([row('o1'), row('o2')]); });
+    await settle();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.busy).toBe(false);
+  });
+
+  it('Minor: back cancela refresco suave y relee filas nuevas sin abrir hoja ni bloquear foco', async () => {
+    let releaseCancelled: ((rows: AgendaItem117[]) => void) | null = null;
+    let releaseReload: ((rows: AgendaItem117[]) => void) | null = null;
+    mocks.readAgenda.mockResolvedValueOnce([row('o1'), row('o2')]);
+    const live = makeProps({ initialId: 'o1', snapshot: 's1' });
+    await screen.mount(() => createElement(Harness, { props: live }));
+    await settle();
+    expect(latest?.selected?.order.id).toBe('o1');
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+
+    mocks.readAgenda
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseCancelled = resolve; }))
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseReload = resolve; }));
+    live.snapshot = 's2';
+    await screen.redraw();
+    await settle();
+    expect(releaseCancelled).not.toBeNull();
+
+    await act(async () => { latest!.back(); });
+    await settle();
+    expect(mocks.readAgenda).toHaveBeenCalledTimes(3);
+    expect(releaseReload).not.toBeNull();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseCancelled?.([row('o1'), row('o2'), row('o-stale')]); });
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseReload?.([row('o1'), row('o2'), row('o3', { balance: 500 })]); });
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2', 'o3']);
+    expect(latest?.rows.find((entry) => entry.order.id === 'o3')?.balance).toBe(500);
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(false);
+    expect(latest?.error).toBe('');
+  });
+});

@@ -20,7 +20,7 @@ import { color } from '../ui/theme';
 import { Door } from './Door';
 import { FirstRunWelcome } from './FirstRunWelcome';
 import { useSession, type SessionApi } from './useSession';
-import { entryPolicy117, guestAccess117, needsEntry117 } from './entryPolicy117';
+import { entryNotice117, entryPolicy117, guestAccess117, showsEntry117 } from './entryPolicy117';
 import { SinAcceso117 } from '../ui/SinAcceso117';
 import type { ComponentType } from 'react';
 
@@ -59,7 +59,7 @@ function Gate({ api }: { api: SessionApi }) {
     api.phase !== 'otra-pestaña' &&
     api.phase !== 'frase' &&
     api.phase !== 'bloqueada' &&
-    needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))
+    showsEntry117(policy117, api)
   ) return <GateBody api={api} />;
   return <View style={[styles.reading, wide && { alignSelf: 'flex-start', marginLeft: wide.left, width: wide.width }]}><GateBody api={api} /></View>;
 }
@@ -105,11 +105,11 @@ function GateBody({ api }: { api: SessionApi }) {
         />
       );
     }
-    if (policy117 && needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))) {
+    if (policy117 && showsEntry117(policy117, api)) {
       if (locked) return lockView;
       if (process.env.EXPO_PUBLIC_ENTRY_WORKSHOP) {
-        const ConnectedEntry117 = require('./ConnectedEntry117').ConnectedEntry117 as ComponentType<{ api: SessionApi; allowGuest: boolean }>;
-        return <ConnectedEntry117 api={api} allowGuest={guestAccess117(policy117)} />;
+        const ConnectedEntry117 = require('./ConnectedEntry117').ConnectedEntry117 as ComponentType<{ api: SessionApi; allowGuest: boolean; notice?: string }>;
+        return <ConnectedEntry117 api={api} allowGuest={guestAccess117(policy117)} notice={entryNotice117(policy117, api.session, api.report)} />;
       }
     }
     if (!locked && api.welcomeOpen) return <FirstRunWelcome api={api} />;

@@ -113,9 +113,16 @@ const PEERS_UNCHANGED = `(SELECT COUNT(*) FROM accounts p WHERE p.uid != ? AND p
       AND instr(char(30) || ? || char(30), char(30) || p.uid || char(31) || CASE WHEN p.name IS NULL THEN char(26) ELSE p.name END || char(30)) = 0
   )`;
 
+/**
+ * The SQL guard reused by the insert and the update: the session's device id/uid must still exist and be
+ * unrevoked at write time (revocation semantics stay untouched; this only refuses a stale/revoked session).
+ */
+const CURRENT_DEVICE = `SELECT 1 FROM devices d WHERE d.id = ? AND d.uid = ? AND d.revoked_at IS NULL`;
+
 const FULL_UPSERT = `INSERT INTO accounts (uid, name, bio, photo, role, status, permissions)
 SELECT ?, ?, CASE WHEN ? = 1 THEN ? ELSE NULL END, CASE WHEN ? = 1 THEN ? ELSE NULL END, 'admin', 'activa', '[]'
 WHERE EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)
+  AND EXISTS (${CURRENT_DEVICE})
   AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.uid = ? AND (a.status != 'activa' OR a.removed_at IS NOT NULL))
   AND ${PEERS_UNCHANGED}
 ON CONFLICT (uid) DO UPDATE SET name = excluded.name,
@@ -123,6 +130,7 @@ ON CONFLICT (uid) DO UPDATE SET name = excluded.name,
   photo = CASE WHEN ? = 1 THEN excluded.photo ELSE accounts.photo END
 WHERE accounts.status = 'activa' AND accounts.removed_at IS NULL
   AND EXISTS (SELECT 1 FROM allowlist WHERE uid = ?)
+  AND EXISTS (${CURRENT_DEVICE})
   AND ${PEERS_UNCHANGED}`;
 
 function peerSnapshot(peers: readonly { uid: string; name: string | null }[]): string {
@@ -132,7 +140,8 @@ function peerSnapshot(peers: readonly { uid: string; name: string | null }[]): s
 /**
  * POST /api/v1/account/profile: strict body with only name, bio and photo.
  * Absent fields keep their stored value; null clears the optional bio/photo. Unknown keys (including uid) are rejected.
- * The session always edits only its own row, identified by device.uid.
+ * The session always edits only its own row, identified by device.uid, and the SQL write itself requires
+ * device.id/uid to still exist and be unrevoked, so a revocation racing the read never updates the profile.
  */
 export async function updateOwnProfile117(
   env: Env,
@@ -190,13 +199,17 @@ export async function updateOwnProfile117(
     const snapshot = peerSnapshot(peers);
     const result = await env.DB.prepare(FULL_UPSERT).bind(
       uid, targetName, bioFlag, bio, photoFlag, photo,
-      uid, uid,
+      uid, device.id, uid,
+      uid,
       uid, peers.length, uid, snapshot,
       bioFlag, photoFlag,
-      uid,
+      uid, device.id, uid,
       uid, peers.length, uid, snapshot,
     ).run();
     if (result.meta.changes) return myAccount(env, device, now);
+    const currentDevice = await env.DB.prepare('SELECT 1 AS ok FROM devices WHERE id = ? AND uid = ? AND revoked_at IS NULL')
+      .bind(device.id, uid).first<{ ok: number }>();
+    if (!currentDevice) throw NOT_ALLOWED();
   }
   throw NAME_TAKEN();
 }

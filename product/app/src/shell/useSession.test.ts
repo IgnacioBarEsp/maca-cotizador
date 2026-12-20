@@ -4,12 +4,13 @@ import { REFRESH_FAILED } from './session-action';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import type { RemoteRecord } from '../../../shared/src/protocol/types';
+import type { Operation, PushRequest, RemoteRecord } from '../../../shared/src/protocol/types';
 import type { Reminder, ReminderIdentity } from '../order/notifications';
 
 const state = vi.hoisted(() => ({
   transport: null as unknown,
   store: null as unknown,
+  credential: 'credencial-ficticia' as string | null,
   maxSecurity: null as boolean | null,
   appState: new Set<(next: string) => void>(),
   unlocks: 0,
@@ -47,7 +48,7 @@ vi.mock('../platform/store', () => ({
   writeMaxSecurity: async (on: boolean) => { state.maxSecurity = on; },
 }));
 vi.mock('../platform/vault', () => ({
-  readCredential: async () => 'credencial-ficticia',
+  readCredential: async () => state.credential,
   saveCredential: async () => {},
   clearCredential: async () => {},
 }));
@@ -63,22 +64,26 @@ vi.mock('../sync/http-transport', () => ({
     async pull() { throw new Error('sin red'); }
   },
 }));
-vi.mock('../sync/identity', () => ({
-  DeviceRevokedError: state.DeviceRevokedError,
-  linkDevice: (...args: unknown[]) => state.linkDevice(...args),
-  signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
-  // P-21: the account calls of a linked device; these tests run without them (offline keeps the last known account).
-  AccountClient: class {
-    me() { return Promise.reject(new Error('sin red')); }
-    people() { return Promise.reject(new Error('sin red')); }
-    change() { return Promise.reject(new Error('sin red')); }
-  },
-  REQUEST_SENT: 'solicitud enviada',
-  REQUEST_WAITS: 'Tu cuenta todavía espera a que una administradora la apruebe.',
-  SignUpError: class extends Error { code?: string; },
-  SinAccesoError: state.SinAccesoError,
-  requestAccess: (...args: unknown[]) => state.requestAccess(...args),
-}));
+vi.mock('../sync/identity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../sync/identity')>();
+  return {
+    ...actual,
+    DeviceRevokedError: state.DeviceRevokedError,
+    linkDevice: (...args: unknown[]) => state.linkDevice(...args),
+    signInWithPassword: (_key: string, email: string, password: string) => state.signIn(email, password),
+    // P-21: the account calls of a linked device; these tests run without them (offline keeps the last known account).
+    AccountClient: class {
+      me() { return Promise.reject(new Error('sin red')); }
+      people() { return Promise.reject(new Error('sin red')); }
+      change() { return Promise.reject(new Error('sin red')); }
+    },
+    REQUEST_SENT: 'solicitud enviada',
+    REQUEST_WAITS: 'Tu cuenta todavía espera a que una administradora la apruebe.',
+    SignUpError: class extends Error { code?: string; },
+    SinAccesoError: state.SinAccesoError,
+    requestAccess: (...args: unknown[]) => state.requestAccess(...args),
+  };
+});
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
   registerServiceWorker: async () => 'no-soportado', requestPersistence: async () => null,
@@ -121,11 +126,21 @@ function remoteOrder(id: string, deliveryDate: string, seq: number): RemoteRecor
   };
 }
 
-async function mount(prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>) {
+// React's act queue is global: never start a second act while one is still pending, even across roots.
+let pendingAct: Promise<void> | null = null;
+
+async function mount(
+  prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>,
+  options: {
+    factory?: IDBFactory;
+    beforeRequest?: Promise<void>;
+    push?: (request: PushRequest) => { status: number; body: unknown };
+  } = {},
+) {
   const { IndexedDbRecordStore } = await import('../storage/indexeddb-store');
   const { META } = await import('../../../shared/src/protocol/engine');
   const { ORDERS_CAPABILITY } = await import('../../../shared/src/protocol/types');
-  const store = await IndexedDbRecordStore.open('sesion-ficticia', new IDBFactory());
+  const store = await IndexedDbRecordStore.open('sesion-ficticia', options.factory ?? new IDBFactory());
   await store.setMeta({ deviceId: 'dev-ficticio', deviceCode: 'D3', [META.ordersCapability]: ORDERS_CAPABILITY });
   if (prepare) await prepare(store);
   const listRecords = vi.spyOn(store, 'listRecords');
@@ -145,11 +160,14 @@ async function mount(prepare?: (store: import('../../../shared/src/protocol/stor
   state.maxSecurity = null;
   const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
   state.transport = {
-    async push() {
+    async push(request: PushRequest) {
+      if (options.beforeRequest) await options.beforeRequest;
+      if (options.push) return options.push(request);
       if (state.answer) return state.answer;
       return { status: 200, body: { epoch: '', results: [] } };
     },
     async pull() {
+      if (options.beforeRequest) await options.beforeRequest;
       server.pulls += 1;
       if (state.answer) return state.answer;
       const records = server.records.splice(0);
@@ -162,6 +180,14 @@ async function mount(prepare?: (store: import('../../../shared/src/protocol/stor
 
   const { useSession } = await import('./useSession');
   const React = await import('react');
+  const act = ((callback: () => unknown) => {
+    const call = () => Promise.resolve(React.act(callback as () => void));
+    const start = pendingAct ? pendingAct.then(call) : call();
+    const done = start.then(() => undefined, () => undefined);
+    pendingAct = done;
+    void done.then(() => { if (pendingAct === done) pendingAct = null; });
+    return start;
+  }) as typeof React.act;
   const clientModule: string = 'react-dom/client';
   const { createRoot } = (await import(clientModule)) as { createRoot(target: unknown): { render(node: ReactNode): void; unmount(): void } };
   const probe = { renders: 0, api: null as ReturnType<typeof useSession> | null };
@@ -171,25 +197,25 @@ async function mount(prepare?: (store: import('../../../shared/src/protocol/stor
     return null;
   }
   const root = createRoot(fakeNode(1, 'DIV'));
-  await React.act(async () => root.render(React.createElement(Probe)));
+  await act(async () => root.render(React.createElement(Probe)));
   const idle = () => new Promise((resolve) => setTimeout(resolve, 2));
   const until = async (done: () => boolean) => {
-    for (let round = 0; round < 400 && !done(); round += 1) await React.act(idle);
+    for (let round = 0; round < 400 && !done(); round += 1) await act(idle);
     expect(done()).toBe(true);
-    for (let round = 0; round < 10; round += 1) await React.act(idle);
+    for (let round = 0; round < 10; round += 1) await act(idle);
   };
   const poll = async () => {
     const pulls = server.pulls;
-    await React.act(async () => {
+    await act(async () => {
       vi.advanceTimersByTime(12_000);
     });
     await until(() => server.pulls > pulls);
   };
   // Lets a reminder plan started by the last action finish before the page goes away, so it never writes after it.
   const settle = async () => {
-    for (let round = 0; round < 50; round += 1) await React.act(idle);
+    for (let round = 0; round < 50; round += 1) await act(idle);
   };
-  return { probe, server, listRecords, reads, act: React.act, until, poll, settle, unmount: () => React.act(async () => root.unmount()) };
+  return { probe, server, listRecords, reads, act, until, poll, settle, unmount: () => act(async () => root.unmount()) };
 }
 
 // The smallest DOM react-dom needs to mount a component that draws nothing.
@@ -211,6 +237,7 @@ beforeEach(() => {
   vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://maca.example');
   vi.stubGlobal('__DEV__', true);
   state.answer = null;
+  state.credential = 'credencial-ficticia';
   state.signIn = async () => '';
   state.linkDevice = async () => { throw new Error('sin red'); };
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
@@ -1073,57 +1100,284 @@ describe('#562 Sin acceso tras recarga: la marca local exacta habilita solo el b
       const { UID_META } = await import('./accountLink');
       await store.setMeta({ [UID_META]: uid });
     });
-    await first.until(() => first.probe.api?.phase === 'lista' && first.probe.api.session !== null);
-    await first.settle();
-    await first.unmount();
+    try {
+      await first.until(() => first.probe.api?.phase === 'lista' && first.probe.api.session !== null);
+    } finally {
+      await first.settle();
+      await first.unmount();
+    }
   }
 
   async function enterSinAcceso(uid: string, email = 'ana.ficticia@ejemplo.com') {
     const mounted = await mount();
-    await mounted.until(() => mounted.probe.api?.phase === 'lista' && mounted.probe.api.session !== null);
-    state.signIn = async () => token(uid, email);
-    state.linkDevice = async () => { throw new state.SinAccesoError(); };
-    await mounted.act(async () => {
-      await mounted.probe.api!.link(email, 'clave-ficticia');
-    });
-    await mounted.until(() => mounted.probe.api?.sinAcceso === true);
-    return mounted;
+    try {
+      await mounted.until(() => mounted.probe.api?.phase === 'lista' && mounted.probe.api.session !== null);
+      await mounted.settle();
+      state.signIn = async () => token(uid, email);
+      state.linkDevice = async () => { throw new state.SinAccesoError(); };
+      await mounted.act(async () => {
+        await mounted.probe.api!.link(email, 'clave-ficticia');
+      });
+      await mounted.until(() => mounted.probe.api?.sinAcceso === true);
+      return mounted;
+    } catch (error) {
+      await mounted.settle();
+      await mounted.unmount();
+      throw error;
+    }
+  }
+
+  async function checkSinAcceso(uid: string, canDelete: boolean, email = 'ana.ficticia@ejemplo.com') {
+    const mounted = await enterSinAcceso(uid, email);
+    try {
+      expect(mounted.probe.api!.sinAccesoCanDelete).toBe(canDelete);
+    } finally {
+      await mounted.settle();
+      await mounted.unmount();
+    }
+  }
+
+  function storedValue(): string | null {
+    return (globalThis as unknown as { localStorage: { getItem(key: string): string | null } }).localStorage.getItem(key);
   }
 
   it('la misma cuenta vinculada antes de recargar conserva su flujo de borrar', async () => {
     await markLinkedOnPhone('uid-ana');
-    expect(JSON.parse((globalThis as unknown as { localStorage: { getItem(key: string): string | null } }).localStorage.getItem(key) ?? '{}'))
-      .toEqual({ 'taller-uno': 'uid-ana' });
-    const afterReload = await enterSinAcceso('uid-ana');
-    try {
-      expect(afterReload.probe.api!.sinAccesoCanDelete).toBe(true);
-    } finally {
-      await afterReload.settle();
-      await afterReload.unmount();
-    }
+    expect(JSON.parse(storedValue() ?? '{}')).toEqual({ 'taller-uno': ['uid-ana'] });
+    await checkSinAcceso('uid-ana', true);
+  });
+
+  it('acepta la entrada local previa con un único UID por taller sin credenciales ni PII', async () => {
+    const { rememberLinkedAccount117, linkedAccountAllowed117 } = await import('./useSession');
+    const storage = (globalThis as unknown as { localStorage: { setItem(name: string, value: string): void } }).localStorage;
+    storage.setItem(key, JSON.stringify({ 'taller-uno': 'uid-ana' }));
+    const raw = storedValue();
+    expect(raw).not.toContain('credencial');
+    expect(raw).not.toContain('ejemplo.com');
+    expect(linkedAccountAllowed117('uid-ana')).toBe(true);
+    expect(linkedAccountAllowed117('uid-nueva')).toBe(false);
+    rememberLinkedAccount117('uid-bety');
+    expect(JSON.parse(storedValue() ?? '{}')).toEqual({ 'taller-uno': ['uid-ana', 'uid-bety'] });
+    expect(linkedAccountAllowed117('uid-ana')).toBe(true);
+    expect(linkedAccountAllowed117('uid-bety')).toBe(true);
+    expect(linkedAccountAllowed117('uid-nueva')).toBe(false);
+  });
+
+  it('A→B→A tras recarga: vincular B conserva la marca legítima de A y ambas habilitan borrar', async () => {
+    const { rememberLinkedAccount117, linkedAccountAllowed117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    rememberLinkedAccount117('uid-bety');
+    rememberLinkedAccount117('uid-ana');
+    const raw = storedValue();
+    expect(JSON.parse(raw ?? '{}')).toEqual({ 'taller-uno': ['uid-ana', 'uid-bety'] });
+    expect(raw).not.toContain('credencial');
+    expect(raw).not.toContain('ejemplo.com');
+    expect(linkedAccountAllowed117('uid-ana')).toBe(true);
+    expect(linkedAccountAllowed117('uid-bety')).toBe(true);
+    expect(linkedAccountAllowed117('uid-carlos')).toBe(false);
+    expect(linkedAccountAllowed117('uid-ana', 'taller-dos')).toBe(false);
+  });
+
+  it('borrar la cuenta A limpia solo su marca y conserva la de B', async () => {
+    const { rememberLinkedAccount117, forgetLinkedAccount117, linkedAccountAllowed117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    rememberLinkedAccount117('uid-bety');
+    forgetLinkedAccount117('uid-ana');
+    expect(JSON.parse(storedValue() ?? '{}')).toEqual({ 'taller-uno': ['uid-bety'] });
+    expect(linkedAccountAllowed117('uid-ana')).toBe(false);
+    expect(linkedAccountAllowed117('uid-bety')).toBe(true);
   });
 
   it('otro UID en el mismo taller no recibe el flujo de borrar', async () => {
-    await markLinkedOnPhone('uid-ana');
-    const other = await enterSinAcceso('uid-bety', 'bety.ficticia@ejemplo.com');
-    try {
-      expect(other.probe.api!.sinAccesoCanDelete).toBe(false);
-    } finally {
-      await other.settle();
-      await other.unmount();
-    }
+    const { rememberLinkedAccount117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    await checkSinAcceso('uid-bety', false, 'bety.ficticia@ejemplo.com');
   });
 
   it('la misma cuenta en otro taller no recibe el flujo de borrar', async () => {
-    await markLinkedOnPhone('uid-ana');
+    const { rememberLinkedAccount117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
     vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'taller-dos');
     vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'taller-dos');
-    const otherWorkshop = await enterSinAcceso('uid-ana');
+    await checkSinAcceso('uid-ana', false);
+  });
+});
+
+describe('#594: estados de la entrada v1.17 con la sesión montada', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'clave-de-api-ficticia';
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+  });
+
+  it('credencial ausente: la sesión enlazada pide la contraseña otra vez y conserva lo pendiente', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    state.credential = null;
+    const { probe, until, settle, unmount } = await mount();
     try {
-      expect(otherWorkshop.probe.api!.sinAccesoCanDelete).toBe(false);
+      await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
+      await settle();
+      const { entryNotice117, showsEntry117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(probe.api!.session!.linkedCode).toBe('D3');
+      expect(probe.api!.session!.hasCredential?.()).toBe(false);
+      expect(showsEntry117(policy, probe.api!)).toBe(true);
+      expect(entryNotice117(policy, probe.api!.session, probe.api!.report)).toBe('Escribe otra vez tu contraseña para seguir. Lo pendiente se conserva.');
     } finally {
-      await otherWorkshop.settle();
-      await otherWorkshop.unmount();
+      await unmount();
+    }
+  });
+
+  it('revocación: el reporte revocado acompaña a la sesión que lo produjo y la entrada lo explica', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    state.answer = { status: 401, body: { error: 'device_revoked' } };
+    const { probe, until, settle, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+      await until(() => probe.api!.session?.linkedCode === null);
+      const { entryNotice117, showsEntry117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(showsEntry117(policy, probe.api!)).toBe(true);
+      expect(entryNotice117(policy, probe.api!.session, probe.api!.report)).toBe('Este teléfono se desconectó de la cuenta. Entra otra vez con tu cuenta.');
+      await settle();
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('cambio de cuenta: con pendientes de la cuenta original no manda al taller, oculta identidades y no descarta nada', async () => {
+    const { probe, act, until, settle, unmount } = await mount(parkedWithBetysWork);
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.parked.length === 1 && probe.api.pending === 1);
+      state.signIn = async (email) => token('uid-carla', email);
+      const failures: string[] = [];
+      let entered = true;
+      await act(async () => {
+        entered = await probe.api!.link('carla.ficticia@ejemplo.com', 'clave-ficticia', { onEntryFailure: (message) => failures.push(message) });
+      });
+      expect(entered).toBe(false);
+      const { OTHER_ACCOUNT_ENTRY } = await import('./useSession');
+      expect(failures).toEqual([OTHER_ACCOUNT_ENTRY]);
+      expect(failures[0]).toMatch(/cuenta original/i);
+      expect(failures[0]).not.toMatch(/taller/i);
+      expect(failures[0]).not.toContain('@');
+      expect(failures[0]).not.toMatch(/ana|bety/i);
+      expect(probe.api!.pending).toBe(1);
+      expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+      expect(probe.api!.session?.linkedCode).toBe('E2');
+      expect(probe.api!.switchPrompt).toBeNull();
+      await settle();
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('snapshot viejo: el reporte de la cuenta anterior no retiene a la cuenta nueva', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    state.answer = { status: 401, body: { error: 'device_revoked' } };
+    const { probe, act, until, settle, unmount } = await mount();
+    try {
+      await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+      await until(() => probe.api!.session?.linkedCode === null);
+      const { showsEntry117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(probe.api!.report?.state).toBe('revoked');
+      expect(showsEntry117(policy, probe.api!)).toBe(true);
+
+      state.answer = null;
+      state.signIn = async (email) => token('uid-carla', email);
+      state.linkDevice = async () => ({ deviceId: 'dev-carla', deviceCode: 'E5', uid: 'uid-carla', credential: 'credencial-carla', epoch: 'e1', folioHighWater: 0, protocolVersion: 1 });
+      let entered = false;
+      await act(async () => {
+        entered = await probe.api!.link('carla.ficticia@ejemplo.com', 'clave-ficticia');
+      });
+      expect(entered).toBe(true);
+      await until(() => probe.api!.session?.linkedCode === 'E5');
+      expect(probe.api!.report?.state).not.toBe('revoked');
+      expect(showsEntry117(policy, probe.api!)).toBe(false);
+      await settle();
+    } finally {
+      await unmount();
+    }
+  });
+
+  it('regresión #594: 426 -> cortar -> rehidratar -> 200 conserva la cola y bloquea el taller antes de sincronizar', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'test-117');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'test-117');
+    const { META } = await import('../../../shared/src/protocol/engine');
+    const factory = new IDBFactory();
+    const first = await mount(undefined, { factory });
+    let store: import('../../../shared/src/protocol/store').RecordStore | null = null;
+    let pendingBefore: import('../../../shared/src/protocol/store').PendingOp[] = [];
+    try {
+      await first.until(() => first.probe.api?.phase === 'lista' && first.probe.api.report?.state === 'synced');
+      store = first.probe.api!.session!.store;
+      await first.act(async () => {
+        await first.probe.api!.session!.engine.create('client', 'clienta-594', { name: 'Clienta ficticia' });
+      });
+      pendingBefore = await store.listPending();
+      expect(pendingBefore).toHaveLength(1);
+      state.answer = { status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 4 } };
+      await first.act(async () => {
+        await first.probe.api!.sync();
+      });
+      await first.until(() => first.probe.api?.report?.state === 'update_required');
+      expect(await store.listPending()).toEqual(pendingBefore);
+      const raw = await store.getMeta(META.updateRequired117);
+      expect(JSON.parse(raw!)).toEqual({ deviceId: 'dev-ficticio', deviceCode: 'D3', minProtocolVersion: 4 });
+      expect(raw).not.toMatch(/credencial|token|@/);
+      await first.settle();
+    } finally {
+      await first.unmount();
+    }
+    (store as unknown as { close?: () => void } | null)?.close?.();
+
+    // Rehidratar con el JS ya aparentemente compatible: sin respuesta del servidor la entrada sigue bloqueando.
+    const { held, release } = gate();
+    const sent: Operation[] = [];
+    state.answer = null;
+    const second = await mount(undefined, {
+      factory,
+      beforeRequest: held,
+      push: (request) => ({
+        status: 200,
+        body: {
+          epoch: '',
+          results: request.ops.map((op) => {
+            sent.push(op);
+            return {
+              opId: op.opId, status: 'applied',
+              record: { entity: op.entity, id: op.entityId, revision: 1, lastOpId: op.opId, updatedBy: 'D3', seq: 1, deleted: false, fields: { ...op.fields } },
+            };
+          }),
+        },
+      }),
+    });
+    try {
+      await second.until(() => second.probe.api?.phase === 'lista' && second.probe.api.session?.linkedCode === 'D3');
+      expect(second.probe.api?.report?.state).toBe('update_required');
+      const { showsEntry117, entryNotice117, UPDATE_REQUIRED_117 } = await import('./entryPolicy117');
+      const policy = { allowGuest: false };
+      expect(showsEntry117(policy, second.probe.api!)).toBe(true);
+      expect(entryNotice117(policy, second.probe.api!.session, second.probe.api!.report)).toBe(UPDATE_REQUIRED_117);
+      expect(await second.probe.api!.session!.store.listPending()).toEqual(pendingBefore);
+      expect(sent).toEqual([]);
+
+      release();
+      await second.until(() => second.probe.api?.report?.state === 'synced');
+      expect(showsEntry117(policy, second.probe.api!)).toBe(false);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ entity: 'client', entityId: 'clienta-594', fields: { name: 'Clienta ficticia' } });
+      expect(await second.probe.api!.session!.store.listPending()).toEqual([]);
+      expect(await second.probe.api!.session!.store.getMeta(META.updateRequired117)).toBeNull();
+      await second.settle();
+    } finally {
+      release();
+      await second.unmount();
     }
   });
 });

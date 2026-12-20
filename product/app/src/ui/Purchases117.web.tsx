@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Mode541 } from '../../../shared/src/domain/shelf117';
+import { parseStockKey541, type Mode541 } from '../../../shared/src/domain/shelf117';
 import type {
   Change541,
   Props541,
@@ -20,6 +20,22 @@ const MODES: readonly Mode541[] = ['Al entregar', 'Al marcar listo', 'Manual'];
 const LOAD_ERROR = 'No se pudieron cargar los pedidos. Inténtalo de nuevo.';
 const SAVE_ERROR = 'No se pudo guardar el cambio. Inténtalo de nuevo.';
 const DATE_ERROR = 'Elige una fecha final igual o posterior a la inicial.';
+const PRESENTATION_HOLD_STOCK_ERROR =
+  'Las existencias con presentación están en pausa. No se guardó el cambio.';
+
+declare const process: { env: Record<string, string | undefined> };
+
+function isPresentationStock541(row: ShelfRow541): boolean {
+  return parseStockKey541(row.key)?.presentationId != null;
+}
+
+function lockedStockKeys117(source: Source541): Set<string> {
+  return new Set(
+    purchases117(source, { from: '', to: '' }).rows
+      .filter(isPresentationStock541)
+      .map((row) => row.key),
+  );
+}
 
 function parseDay(day: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -193,6 +209,9 @@ export function Purchases117(props: Props541) {
     [applySource],
   );
 
+  const presentationsHold =
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
+
   const openCount = (key: string | null) => {
     if (!props.canEdit || busyRef.current || !sourceRef.current) return;
     setDialogError('');
@@ -225,6 +244,14 @@ export function Purchases117(props: Props541) {
     const base = sourceRef.current;
     if (!base) return;
 
+    if (presentationsHold) {
+      const lockedKeys = lockedStockKeys117(base);
+      if (change.values.some((value) => lockedKeys.has(value.key))) {
+        if (mountedRef.current) setDialogError(PRESENTATION_HOLD_STOCK_ERROR);
+        return;
+      }
+    }
+
     const latest = purchases117(base, { from: '', to: '' });
     const totalsByKey = new Map<string, number>();
     for (const row of latest.rows) {
@@ -256,6 +283,13 @@ export function Purchases117(props: Props541) {
     if (!props.canEdit || busyRef.current || undo === null) return;
     const base = sourceRef.current;
     if (!base) return;
+    if (presentationsHold) {
+      const lockedKeys = lockedStockKeys117(base);
+      if (undo.some((entry) => lockedKeys.has(entry.key))) {
+        if (mountedRef.current) setError(PRESENTATION_HOLD_STOCK_ERROR);
+        return;
+      }
+    }
     const next = await performSave(base, { kind: 'count', values: undo });
     if (!next) return;
     if (mountedRef.current) setUndo(null);
@@ -264,6 +298,24 @@ export function Purchases117(props: Props541) {
   const periodInfo = rangeFor(period, props.today, from, to);
   const range = periodInfo.range;
   const view = source && range ? purchases117(source, range) : null;
+  const allRows =
+    presentationsHold && source
+      ? purchases117(source, { from: '', to: '' }).rows
+      : [];
+  const lockedPresentationKeys = presentationsHold
+    ? new Set(
+        allRows.filter(isPresentationStock541).map((row) => row.key),
+      )
+    : new Set<string>();
+  const hasLockedPresentations = lockedPresentationKeys.size > 0;
+  const allStockRowsLocked =
+    presentationsHold &&
+    allRows.length > 0 &&
+    allRows.every(isPresentationStock541);
+  const undoBlocked =
+    presentationsHold &&
+    undo !== null &&
+    undo.some((entry) => lockedPresentationKeys.has(entry.key));
 
   const boughtSet = new Set<string>(view ? view.bought : []);
   const orderById = new Map<string, PurchaseOrder541>();
@@ -311,6 +363,7 @@ export function Purchases117(props: Props541) {
   const renderPurchase = (row: ShelfRow541, covered: boolean) => {
     const missing = !covered && row.need > 0;
     const checked = boughtSet.has(row.token);
+    const stockRowLocked = lockedPresentationKeys.has(row.key);
     const packNote =
       row.need > 0 && row.pack > 1
         ? `${Math.ceil(row.need / (row.pack * 100))} paq. de ${row.pack} si compras por paquete`
@@ -371,7 +424,7 @@ export function Purchases117(props: Props541) {
             type="button"
             className="link"
             data-testid="buy-edit"
-            disabled={!props.canEdit || busy}
+            disabled={!props.canEdit || busy || stockRowLocked}
             onClick={() => openCount(row.key)}
           >
             Anotar cuánto tengo
@@ -435,7 +488,7 @@ export function Purchases117(props: Props541) {
               <button
                 type="button"
                 className="link"
-                disabled={!props.canEdit || busy}
+                disabled={!props.canEdit || busy || allStockRowsLocked}
                 onClick={() => openCount(null)}
               >
                 Anotar lo que tengo
@@ -552,11 +605,17 @@ export function Purchases117(props: Props541) {
                 <aside className="stack">
                   <section className="shelfNote stack">
                     <h2>En el taller</h2>
+                    {hasLockedPresentations ? (
+                      <p className="msg" role="status" data-testid="stock-hold-notice">
+                        Las existencias con presentación están en solo lectura
+                        por la pausa. Las legadas se pueden editar.
+                      </p>
+                    ) : null}
                     <button
                       type="button"
                       className="btn"
                       data-testid="buy-full"
-                      disabled={!props.canEdit || busy}
+                      disabled={!props.canEdit || busy || allStockRowsLocked}
                       onClick={() => openCount(null)}
                     >
                       Editar existencias
@@ -566,7 +625,7 @@ export function Purchases117(props: Props541) {
                         type="button"
                         className="btn light"
                         data-testid="buy-undo"
-                        disabled={!props.canEdit || busy || undo === null}
+                        disabled={!props.canEdit || busy || undo === null || undoBlocked}
                         onClick={() => {
                           void undoCount();
                         }}
@@ -626,12 +685,12 @@ export function Purchases117(props: Props541) {
                     <details>
                       <summary>Listos y en camino ({readyOrders.length})</summary>
                       <small>Ya no se incluyen entre los faltantes.</small>
-                      {readyOrders.map((order) => (
-                        <div className="stack" key={order.id}>
+                      {readyOrders.map((order, index) => (
+                        <div className="stack" key={`${order.id}-${index}`}>
                           {renderOrder(order)}
                           <small>{readyNote(order)}</small>
-                          {order.ingredients.map((item) => (
-                            <div className="spread" key={item.key}>
+                          {order.ingredients.map((item, itemIndex) => (
+                            <div className="spread" key={`${item.key}-${itemIndex}`}>
                               <span>{item.name}</span>
                               <b>{units(item.qty, item.unit)}</b>
                             </div>

@@ -42,6 +42,7 @@ export type Account117Props = {
   onSwitchAccount?: () => unknown;
   onSignOut?: () => unknown;
   onDeleteAccount?: (password: string) => unknown;
+  onBack?: () => void;
   onHelp?: () => void;
 };
 
@@ -60,7 +61,7 @@ export function Account117(props: Account117Props) {
   const {
     account, linked = false, profileLoading = false, profileOffline = false, onRetryProfile,
     busy: externalBusy = false, message = '', error = '', notice = '', pending = 0,
-    onSignIn, onCreateAccount, onSaveProfile, onChangePassword, onSwitchAccount, onSignOut, onDeleteAccount, onHelp,
+    onSignIn, onCreateAccount, onSaveProfile, onChangePassword, onSwitchAccount, onSignOut, onDeleteAccount, onBack, onHelp,
   } = props;
   const current = account;
   const role: Role = current?.role === 'admin' ? 'admin' : 'colaboradora';
@@ -76,7 +77,8 @@ export function Account117(props: Account117Props) {
   const scopeEpoch = useRef(0);
   const pwdGuard = useRef(createSubmitGuard());
   const deleteGuard = useRef(createSubmitGuard());
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const photoJob = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -166,6 +168,10 @@ export function Account117(props: Account117Props) {
     scopeEpoch.current += 1;
   }, []);
 
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+  }, []);
+
   async function perform(key: string, task: () => unknown, fallback: string): Promise<ActionOutcome | null> {
     if (externalBusy || actionRef.current) return null;
     const epoch = scopeEpoch.current;
@@ -190,13 +196,22 @@ export function Account117(props: Account117Props) {
   useEffect(() => {
     if (!sheet) return;
     const opener = openerRef.current;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const dialog = dialogRef.current;
-    const target = dialog?.querySelector<HTMLElement>('[data-autofocus]') ?? dialog;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+    const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog;
     target?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      }
       if (opener && opener.isConnected) opener.focus();
     };
   }, [sheet]);
@@ -208,7 +223,7 @@ export function Account117(props: Account117Props) {
         if (externalBusy || actionRef.current) return;
         event.preventDefault();
         event.stopPropagation();
-        dismissSheet();
+        closeSheet();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -465,7 +480,21 @@ export function Account117(props: Account117Props) {
       <style>{`${purchaseStyle117}\n${accountStyle117}`}</style>
       <div className="wrap" aria-hidden={sheet ? true : undefined}>
         <header className="head">
-          <h1>Mi cuenta</h1>
+          {onBack ? (
+            <button
+              type="button"
+              className="link back"
+              data-testid="account-back"
+              disabled={locked}
+              onClick={() => { if (!locked && sheet === null) onBack?.(); }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 12H4m7-7-7 7 7 7" />
+              </svg>
+              Volver
+            </button>
+          ) : null}
+          <h1 ref={titleRef} tabIndex={-1} data-testid="account-title">Mi cuenta</h1>
         </header>
 
         {topAlert ? <p className="warn" role="alert" data-testid="account-alert">{topAlert}</p> : null}
@@ -606,10 +635,10 @@ export function Account117(props: Account117Props) {
       </div>
 
       {sheet === 'edit' ? (
-        <div className="sheetBackdrop117" data-testid="account-edit-backdrop"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) closeSheet(); }}>
-          <div ref={dialogRef} id={dialogId} className="sheet117" role="dialog" aria-modal="true"
-            aria-labelledby={titleId} tabIndex={-1} data-testid="account-edit-sheet">
+        <dialog ref={dialogRef} id={dialogId} className="sheetBackdrop117" role="dialog" aria-modal="true"
+          aria-labelledby={titleId} tabIndex={-1} data-testid="account-edit-backdrop"
+          onCancel={(event) => { event.preventDefault(); closeSheet(); }}>
+          <div className="sheet117" data-testid="account-edit-sheet">
             <div className="sheetHead117">
               <h2 id={titleId}>Editar perfil</h2>
               <button type="button" className="close117" aria-label="Cerrar" disabled={externalBusy || working} onClick={closeSheet}>×</button>
@@ -683,14 +712,14 @@ export function Account117(props: Account117Props) {
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       ) : null}
 
       {sheet === 'password' ? (
-        <div className="sheetBackdrop117" data-testid="account-password-backdrop"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) closeSheet(); }}>
-          <div ref={dialogRef} id={dialogId} className="sheet117" role="dialog" aria-modal="true"
-            aria-labelledby={titleId} tabIndex={-1} data-testid="account-password-sheet">
+        <dialog ref={dialogRef} id={dialogId} className="sheetBackdrop117" role="dialog" aria-modal="true"
+          aria-labelledby={titleId} tabIndex={-1} data-testid="account-password-backdrop"
+          onCancel={(event) => { event.preventDefault(); closeSheet(); }}>
+          <div className="sheet117" data-testid="account-password-sheet">
             <div className="sheetHead117">
               <h2 id={titleId}>Cambiar contraseña</h2>
               <button type="button" className="close117" aria-label="Cerrar" disabled={externalBusy || working} onClick={closeSheet}>×</button>
@@ -754,14 +783,14 @@ export function Account117(props: Account117Props) {
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       ) : null}
 
       {sheet === 'logout' ? (
-        <div className="sheetBackdrop117" data-testid="account-logout-backdrop"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) closeSheet(); }}>
-          <div ref={dialogRef} id={dialogId} className="sheet117" role="dialog" aria-modal="true"
-            aria-labelledby={titleId} tabIndex={-1} data-testid="account-logout-sheet">
+        <dialog ref={dialogRef} id={dialogId} className="sheetBackdrop117" role="dialog" aria-modal="true"
+          aria-labelledby={titleId} tabIndex={-1} data-testid="account-logout-backdrop"
+          onCancel={(event) => { event.preventDefault(); closeSheet(); }}>
+          <div className="sheet117" data-testid="account-logout-sheet">
             <div className="sheetHead117">
               <h2 id={titleId}>¿Cerrar sesión?</h2>
               <button type="button" className="close117" aria-label="Cerrar" disabled={externalBusy || working} onClick={closeSheet}>×</button>
@@ -777,14 +806,14 @@ export function Account117(props: Account117Props) {
               <button type="button" className="btn light" disabled={externalBusy || working} onClick={closeSheet}>Cancelar</button>
             </div>
           </div>
-        </div>
+        </dialog>
       ) : null}
 
       {sheet === 'delete' ? (
-        <div className="sheetBackdrop117" data-testid="account-delete-backdrop"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) closeSheet(); }}>
-          <div ref={dialogRef} id={dialogId} className="sheet117" role="dialog" aria-modal="true"
-            aria-labelledby={titleId} tabIndex={-1} data-testid="account-delete-sheet">
+        <dialog ref={dialogRef} id={dialogId} className="sheetBackdrop117" role="dialog" aria-modal="true"
+          aria-labelledby={titleId} tabIndex={-1} data-testid="account-delete-backdrop"
+          onCancel={(event) => { event.preventDefault(); closeSheet(); }}>
+          <div className="sheet117" data-testid="account-delete-sheet">
             <div className="sheetHead117">
               <h2 id={titleId}>¿Borrar tu cuenta?</h2>
               <button type="button" className="close117" aria-label="Cerrar" disabled={externalBusy || working} onClick={closeSheet}>×</button>
@@ -810,7 +839,7 @@ export function Account117(props: Account117Props) {
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       ) : null}
     </main>
   );

@@ -18,6 +18,7 @@ import { completePhone, looksLikePhone, visibleText } from './phone';
 import { photoFields, readPhotos } from './referencePhotos';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
 import { unwatchUnsent, watchUnsent } from './unsentWatch';
+import { isBinned555 } from '../../../shared/src/domain/bin555';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -76,6 +77,8 @@ export interface ClientRecord {
   channel: ClientChannel;
   notes: string | null;
   createdAt: string;
+  /** In the bin since this instant (#555): out of Clientes and the pickers; orders and quotes still show it. */
+  binnedAt117?: string;
 }
 
 export interface QuoteBook {
@@ -176,6 +179,7 @@ function readClient(record: LocalRecord): ClientRecord | null {
     channel: record.fields.channel as ClientChannel,
     notes: optionalText(record.fields.notes),
     createdAt: record.fields.createdAt as string,
+    ...(isBinned555(record.fields) ? { binnedAt117: String(record.fields.binnedAt117) } : {}),
   };
 }
 
@@ -1064,6 +1068,7 @@ export function saveClient(
       if (!completePhone(input.phone)) throw new ValidationError('bad_fields:phone:telefono', 'Revisa el número de teléfono.');
       const duplicate = (await deps.store.listRecords()).find((record) =>
         !record.deleted && record.entity === 'client' && record.id !== id && !record.fields.mergedInto
+        && !isBinned555(record.fields)
         && typeof record.fields.phone === 'string' && normalizePhone(record.fields.phone) === patch.phone);
       const client = duplicate ? readClient(duplicate) : null;
       if (client) return { status: 'duplicate', client };

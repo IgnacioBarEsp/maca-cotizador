@@ -1379,6 +1379,282 @@ describe('purchases117', () => {
       need: 0,
     });
   });
+
+  it('resuelve líneas congeladas y extras por alias al bucket canónico conservando unidad, cantidad y precio', () => {
+    const day = '2026-12-01';
+    const oldKey = 'rosa-old|tallo|p-old';
+    const canonicalKey = 'rosa|tallo|p-nuevo';
+    const frozen = {
+      ...orderLine('rosa-old', 'Rosa vieja', 'tallo', '1', 'paquete', 10, 'p-old', 'Paquete viejo'),
+      packagePriceCents: 1234,
+    } as OrderRecord['lines'][number];
+    const order = makeOrder({
+      id: 'o-alias',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [frozen],
+    });
+    order.itemsCents = 1234;
+    order.totalCents = 1234;
+    const extrasOrder = withBookingExtras(
+      makeOrder({ id: 'o-alias-extra', deliveryDate: day, state: 'confirmado', lines: [] }),
+      [
+        {
+          kind: 'model',
+          id: 'm-alias',
+          name: 'Ramo alias',
+          size: 'Normal',
+          price: 1500,
+          lines: [
+            {
+              materialId: 'rosa-old',
+              name: 'Rosa vieja',
+              recipeUnit: 'tallo',
+              qty: '2',
+              measure: 'unidad',
+              unitsPerPackage: 10,
+              presentationId: 'p-old',
+              presentationLabel: 'Paquete viejo',
+            },
+          ],
+        },
+      ],
+    );
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-nuevo', 'Caja nueva', 20),
+    ]);
+    const stock = stockOf({ counts: [[INITIAL_COUNT_AT, canonicalKey, 400]] });
+    const base = sourceOf([order, extrasOrder], [item], stock);
+    const view = purchases117(
+      { ...base, stockAliases117: [[oldKey, canonicalKey]] } as Source541,
+      { from: day, to: day },
+    );
+
+    expect(view.rows.map((row) => row.key).sort()).toEqual([
+      'rosa|tallo',
+      canonicalKey,
+    ]);
+    expect(findRow(view, 'rosa|tallo')).toMatchObject({
+      name: 'Rosa',
+      unit: 'tallo',
+      pack: 10,
+      total: 0,
+      held: 0,
+      available: 0,
+      required: 0,
+      need: 0,
+    });
+    expect(view.rows.filter((row) => row.required > 0).map((row) => row.key)).toEqual([
+      canonicalKey,
+    ]);
+    expect(findRow(view, canonicalKey)).toMatchObject({
+      name: 'Rosa · Caja nueva',
+      unit: 'tallo',
+      pack: 20,
+      total: 400,
+      required: 1200,
+      need: 800,
+    });
+    expect(order.totalCents).toBe(1234);
+    expect(order.lines[0]).toBe(frozen);
+  });
+
+  it('omite la fila de origen activa aliasada y prefiere metadatos del destino', () => {
+    const day = '2026-12-01';
+    const oldBaseKey = 'rosa-old|tallo';
+    const oldKey = 'rosa-old|tallo|p-old';
+    const canonicalBaseKey = 'rosa|tallo';
+    const canonicalKey = 'rosa|tallo|p-nuevo';
+    const order = makeOrder({
+      id: 'o-alias-origin',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [orderLine('rosa-old', 'Rosa vieja', 'tallo', '5', 'unidad', 10, 'p-old', 'Paquete viejo')],
+    });
+    const oldItem = withPresentations(material('rosa-old', 'Rosa vieja', 'tallo', 10), [
+      presentation('p-old', 'Paquete viejo', 10),
+    ]);
+    const destinationItem = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      { ...presentation('p-nuevo', 'Caja nueva', 20), active: false },
+    ]);
+    const stock = stockOf({ counts: [[INITIAL_COUNT_AT, canonicalKey, 400]] });
+    const base = sourceOf([order], [oldItem, destinationItem], stock);
+    const view = purchases117(
+      {
+        ...base,
+        stockAliases117: [
+          [oldBaseKey, canonicalBaseKey],
+          [oldKey, canonicalKey],
+        ],
+      } as Source541,
+      { from: day, to: day },
+    );
+
+    expect(view.rows.map((row) => row.key)).not.toContain(oldKey);
+    expect(view.rows.map((row) => row.key).sort()).toEqual([
+      canonicalBaseKey,
+      canonicalKey,
+    ]);
+    expect(findRow(view, canonicalBaseKey)).toMatchObject({
+      name: 'Rosa',
+      pack: 10,
+      total: 0,
+      required: 0,
+    });
+    expect(findRow(view, canonicalKey)).toMatchObject({
+      name: 'Rosa · Caja nueva',
+      unit: 'tallo',
+      pack: 20,
+      total: 400,
+      required: 500,
+      need: 100,
+    });
+  });
+
+  it('resuelve total y reserva con alias sin duplicar ni combinar el stock físico ambiguo', () => {
+    const day = '2026-12-01';
+    const oldKey = 'rosa-old|tallo|p-old';
+    const canonicalKey = 'rosa|tallo|p-nuevo';
+    const ready = makeOrder({
+      id: 'o-alias-ready',
+      deliveryDate: day,
+      state: 'listo',
+      stateHistory: [
+        { from: 'en_produccion', to: 'listo', at: '2026-12-01T10:00:00.000Z', by: 'test' },
+      ],
+      lines: [orderLine('rosa-old', 'Rosa vieja', 'tallo', '4', 'unidad', 10, 'p-old', 'Paquete viejo')],
+    });
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-nuevo', 'Caja nueva', 20),
+    ]);
+    const stock = stockOf({
+      modes: [[MS('2026-12-01T08:00:00.000Z'), 'Al entregar']],
+      counts: [
+        [INITIAL_COUNT_AT, oldKey, 700],
+        [INITIAL_COUNT_AT, canonicalKey, 1000],
+      ],
+    });
+    const base = sourceOf([ready], [item], stock);
+    const view = purchases117(
+      { ...base, stockAliases117: [[oldKey, canonicalKey]] } as Source541,
+      { from: day, to: day },
+    );
+
+    expect(findRow(view, canonicalKey)).toMatchObject({
+      total: 1000,
+      held: 400,
+      available: 600,
+      required: 0,
+      need: 0,
+    });
+  });
+
+  it('conserva, marca y desmarca compras equivalentes por alias sin duplicar ni reaparecer', () => {
+    const day = '2026-12-01';
+    const oldKey = 'rosa-old|tallo|p-old';
+    const canonicalKey = 'rosa|tallo|p-nuevo';
+    const order = makeOrder({
+      id: 'o-alias-mark',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [orderLine('rosa-old', 'Rosa vieja', 'tallo', '5', 'unidad', 10, 'p-old', 'Paquete viejo')],
+    });
+    const legacyStock = stockOf({ counts: [[INITIAL_COUNT_AT, oldKey, 100]] });
+    const legacy = sourceOf([order], [], legacyStock);
+    const legacyRow = findRow(
+      purchases117(legacy, { from: day, to: day }),
+      oldKey,
+    );
+    const oldToken = legacyRow.token;
+
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-nuevo', 'Caja nueva', 20),
+    ]);
+    const stock = stockOf({
+      counts: [[INITIAL_COUNT_AT, canonicalKey, 100]],
+      bought: [oldToken],
+    });
+    const aliased = {
+      ...sourceOf([order], [item], stock),
+      stockAliases117: [[oldKey, canonicalKey]],
+    } as Source541;
+    const aliasedRow = findRow(
+      purchases117(aliased, { from: day, to: day }),
+      canonicalKey,
+    );
+    expect(aliasedRow.need).toBe(400);
+    expect(aliasedRow.token).not.toBe(oldToken);
+    expect(purchases117(aliased, { from: day, to: day }).bought).toEqual([
+      aliasedRow.token,
+    ]);
+
+    const marked = changeStock541(
+      aliased,
+      { kind: 'mark', token: aliasedRow.token, on: true },
+      MS('2026-12-01T12:00:00.000Z'),
+    );
+    expect(marked.bought).toEqual([aliasedRow.token]);
+
+    const withMarked = { ...aliased, stock: marked } as Source541;
+    const unmarked = changeStock541(
+      withMarked,
+      { kind: 'mark', token: aliasedRow.token, on: false },
+      MS('2026-12-01T12:01:00.000Z'),
+    );
+    expect(unmarked.bought).toEqual([]);
+    const afterUnmark = purchases117(
+      { ...withMarked, stock: unmarked } as Source541,
+      { from: day, to: day },
+    );
+    expect(afterUnmark.bought).toEqual([]);
+
+    const reMarked = changeStock541(
+      { ...withMarked, stock: unmarked } as Source541,
+      { kind: 'mark', token: aliasedRow.token, on: true },
+      MS('2026-12-01T12:02:00.000Z'),
+    );
+    expect(reMarked.bought).toEqual([aliasedRow.token]);
+  });
+
+  it('invalida la marca previa cuando un cambio posterior altera la lista o el need', () => {
+    const day = '2026-12-01';
+    const oldKey = 'rosa-old|tallo|p-old';
+    const canonicalKey = 'rosa|tallo|p-nuevo';
+    const order = makeOrder({
+      id: 'o-alias-change',
+      deliveryDate: day,
+      state: 'confirmado',
+      lines: [orderLine('rosa-old', 'Rosa vieja', 'tallo', '5', 'unidad', 10, 'p-old', 'Paquete viejo')],
+    });
+    const item = withPresentations(material('rosa', 'Rosa', 'tallo', 10), [
+      presentation('p-nuevo', 'Caja nueva', 20),
+    ]);
+    const stock = stockOf({ counts: [[INITIAL_COUNT_AT, canonicalKey, 100]] });
+    const base = {
+      ...sourceOf([order], [item], stock),
+      stockAliases117: [[oldKey, canonicalKey]],
+    } as Source541;
+    const before = findRow(purchases117(base, { from: day, to: day }), canonicalKey);
+    const markedStock = changeStock541(
+      base,
+      { kind: 'mark', token: before.token, on: true },
+      MS('2026-12-01T12:00:00.000Z'),
+    );
+    const countedStock = changeStock541(
+      { ...base, stock: markedStock } as Source541,
+      { kind: 'count', values: [{ key: canonicalKey, total: 250 }] },
+      MS('2026-12-01T12:05:00.000Z'),
+    );
+    const after = purchases117(
+      { ...base, stock: countedStock } as Source541,
+      { from: day, to: day },
+    );
+    const afterRow = findRow(after, canonicalKey);
+    expect(afterRow.total).toBe(250);
+    expect(afterRow.need).toBe(250);
+    expect(afterRow.token).not.toBe(before.token);
+    expect(after.bought).toEqual([]);
+  });
 });
 
 describe('changeStock541', () => {
@@ -1610,6 +1886,158 @@ describe('changeStock541', () => {
         expect(Math.max(...stock.counts.map((entry) => entry[0]))).toBeLessThanOrEqual(edge + 1);
         expect(stock.counts.at(-1)?.[2]).toBe(40 - step);
       }
+    });
+
+    it('en HOLD un recuento legado conserva exactas y cronológicas las filas por presentación históricas y futuras', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const pChico = 'rose|tallo|p-chico';
+      const pGrande = 'rose|tallo|p-grande';
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({
+          counts: [
+            [MS('2026-12-01T08:00:00.000Z'), 'rose|tallo', 50],
+            [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+            [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+            [future, pGrande, 300],
+          ],
+        }),
+      );
+
+      const next = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 75 }] },
+        now,
+        true,
+      );
+
+      expect(next.counts).toEqual([
+        [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+        [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+        [now, 'rose|tallo', 75],
+        [future, pGrande, 300],
+      ]);
+      expect(next.counts.filter(([, key]) => key === pChico)).toEqual([
+        [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+        [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+      ]);
+      expect(next.counts.filter(([, key]) => key === pGrande)).toEqual([
+        [future, pGrande, 300],
+      ]);
+      expect(next.counts.map((entry) => entry[0])).toEqual(
+        next.counts.map((entry) => entry[0]).slice().sort((a, b) => a - b),
+      );
+    });
+
+    it('en HOLD un modo legado tampoco recorta las filas por presentación futuras', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const explicit = [
+        [MS('2026-12-01T09:00:00.000Z'), 'rose|tallo|p-chico', 120] as [number, string, number],
+        [MS('2026-12-01T09:01:00.000Z'), 'rose|tallo|p-chico', 180] as [number, string, number],
+        [future, 'rose|tallo|p-grande', 300] as [number, string, number],
+      ];
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({ counts: explicit }),
+      );
+
+      const next = changeStock541(base, { kind: 'mode', mode: 'Manual' }, now, true);
+
+      expect(next.counts).toEqual(explicit);
+      expect(next.modes).toEqual([[now, 'Manual']]);
+    });
+
+    it('en HOLD una presentación futura no arrastra el previous legado fuera de ventana y ordena al final', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const afterFuture = future + 60 * 60_000;
+      const earlier = MS('2026-12-01T09:00:00.000Z');
+      const pChico = 'rose|tallo|p-chico';
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10), material('tul', 'Tul', 'm', 1)],
+        stockOf({
+          counts: [
+            [earlier, 'tul|m', 5],
+            [future, pChico, 120],
+            [afterFuture, 'rose|tallo', 50],
+          ],
+        }),
+      );
+
+      const next = changeStock541(base, { kind: 'mode', mode: 'Manual' }, now, true);
+
+      expect(next.counts).toEqual([
+        [earlier, 'tul|m', 5],
+        [now, 'rose|tallo', 50],
+        [future, pChico, 120],
+      ]);
+      expect(next.counts.filter(([, key]) => key === pChico)).toEqual([
+        [future, pChico, 120],
+      ]);
+      expect(next.counts.filter(([, key]) => key === 'rose|tallo')).toEqual([
+        [now, 'rose|tallo', 50],
+      ]);
+      expect(next.modes).toEqual([[now + 1, 'Manual']]);
+      expect(next.modes[0]?.[0]).toBeLessThanOrEqual(now + FUTURE_TRIM_MS_541);
+    });
+
+    it('en HOLD rechaza un recuento explícito de una presentación', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({
+          counts: [
+            [MS('2026-12-01T09:00:00.000Z'), 'rose|tallo|p-chico', 120],
+          ],
+        }),
+      );
+
+      expect(() =>
+        changeStock541(
+          base,
+          { kind: 'count', values: [{ key: 'rose|tallo|p-chico', total: 999 }] },
+          now,
+          true,
+        ),
+      ).toThrow();
+    });
+
+    it('sin HOLD mantiene el recorte por fecha y la compactación originales', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const pChico = 'rose|tallo|p-chico';
+      const pGrande = 'rose|tallo|p-grande';
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({
+          counts: [
+            [MS('2026-12-01T08:00:00.000Z'), 'rose|tallo', 50],
+            [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+            [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+            [future, pGrande, 300],
+          ],
+        }),
+      );
+
+      const next = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 75 }] },
+        now,
+        false,
+      );
+
+      expect(next.counts).toEqual([
+        [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+        [now, pGrande, 300],
+        [now + 1, 'rose|tallo', 75],
+      ]);
     });
   });
 });

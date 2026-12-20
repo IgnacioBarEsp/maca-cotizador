@@ -12,6 +12,8 @@ export type BouquetPort117 = {
   newId: () => string;
   save: (base: ModelRecord | null, input: ModelInput) => Promise<string>;
   favorite: (base: ModelRecord) => Promise<void>;
+  /** Papelera (#555): move a bouquet to the bin and undo it. */
+  bin?: import('./bin555').BinPort555;
   leaveRef?: { current: (() => void) | null };
 };
 

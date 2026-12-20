@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**517 de 1121 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**571 de 1176 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -396,6 +396,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Planificar una unión de insumos sin mutar el catálogo | Detectar una referencia que no puede preservarse | Vitest `product/shared/test/merge-presentations117.test.ts` “diagnostica temporada base:true fuera de entero seguro sin lanzar ni devolver plan” |
 | Igualdad de identidades entre las vistas de catálogo | Elegir presentación o tamaño | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Desde Más se elige Por separado, se recarga, se selecciona la misma presentación desde la receta y se abre el tamaño Grande real desde Inicio.” |
 | Igualdad de identidades entre las vistas de catálogo | Búsqueda compuesta | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Las opciones sin precio se indican como pendientes y las búsquedas compuestas conservan sus coincidencias.” |
+| Unión reversible de insumos | Confirmar unión | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “Se confirmó el destino” |
+| Unión reversible de insumos | Deshacer sin pisar cambios | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “un conflicto posterior conservó el recibo” |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -467,6 +469,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Revisar actualizaciones de presentaciones de un insumo existente | Rechazar una actualización sin revisión | Vitest `product/server/test/sync.test.ts` “rechaza una actualización de presentaciones sin revisión base, incluso null” |
 
 | Identidad de existencia por presentación | Leer un saldo guardado con formato anterior | Vitest `product/app/src/order/shelfStore117.test.ts` “lee y codifica saldos separados por presentación sin mover el saldo legado” |
+| Conciliar existencias por identidad de presentación | Compra legada comprobable | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “migra una clave legada null a la presentación actual y conserva modes, bought, cantidad e instante” |
+| Conciliar existencias por identidad de presentación | Cambio simultáneo o interrupción | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “undo exacto, idempotente tras restaurar completo y diagnostica cambios posteriores o estados parciales” |
+| Versión de sincronización para catálogo con presentaciones | Pestaña abierta con versión anterior | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “El envío con sobre versión 4 recibe 426 y mantiene la base.” |
+| Versión de sincronización para catálogo con presentaciones | Cola anterior desde lector actualizado | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “Una operación de precios guardada con versión 4 se acepta en el nuevo sobre, conserva la revisión y al repetir devuelve el mismo registro.” |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -829,7 +835,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Defer workshop list batches until the bin is available | A collaborator tries to change bin fields | Vitest `product/server/test/sync.test.ts` “El veto de papelera impide a una colaboradora limpiar su propio bin reciente (m8)” |
 | Defer workshop list batches until the bin is available | An administrator restores records from a batch | Vitest `product/server/test/sync.test.ts` “administradora borra en lote y recupera con update” |
 | Manage workshop people on the web | Open as an administrator | Vitest `product/app/src/order/people117.test.ts` “separa Por aprobar, Con acceso y Sin acceso conservando el orden” |
-| Manage workshop people on the web | Open as a collaborator | Vitest `product/app/src/shell/connectedQuote117.test.ts` “una colaboradora que abre Personas va a Ajustes del taller (Mi cuenta aún no existe, #562)” |
+| Manage workshop people on the web | Open as a collaborator | Vitest `product/app/src/shell/connectedQuote117.test.ts` “una colaboradora que abre Personas ve Mi cuenta con sus callbacks (#562)” |
 | Manage workshop people on the web | An active administrator is not managed from the web | Vitest `product/app/src/order/people117.test.ts` “nunca ofrece acciones sobre la propia cuenta ni sobre una administradora activa” |
 | Manage workshop people on the web | Approve a request | Vitest `product/app/src/order/people117.test.ts` “construye aprobar con permisos elegidos, cambiar, devolver y las acciones de confirmación” |
 | Manage workshop people on the web | Remove and give back access | Vitest `product/server/test/accounts.test.ts` “quitar conserva la fila sin_acceso, saca allowlist y devolver la restaura con sus permisos” |
@@ -853,6 +859,53 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Faltantes, apartados y existencias por presentación | Extras y compra anterior | Vitest `product/app/src/order/purchases117.test.ts` “keeps an old order line in legacy and preserves presentation ID and label in extras” |
 | Preferencia local de vista de insumos y ramos | Cambiar y recargar | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Volver a Agrupadas comprueba la reversión.” |
 | Preferencia local de vista de insumos y ramos | Dos navegadores | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Dos contextos del mismo taller prueban independencia y alternancia sin conexión.” |
+| Recuperación dentro de la entrada web v1.17 | Reingresar con pendientes | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Reingresar con la misma cuenta después de un 401 conserva el mismo almacenamiento y restaura el taller.” |
+| Recuperación dentro de la entrada web v1.17 | Necesitar una versión compatible | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Actualizar recarga el mismo origen y ejecuta un bundle distinto.” |
+| Recuperación dentro de la entrada web v1.17 | Revocación | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “En ambas revocaciones el taller queda cerrado y no se envían cambios.” |
+| Operación web legada durante la pausa de presentaciones | Guardar un dato de la ficha existente | Edge `docs/residencia/evidence/E-621-actualizar-antes-del-corte.md` “Edge en PC y WebKit a 360 × 800 editaron y guardaron un precio legado sin alterar las presentaciones existentes.” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Abrir la bandeja global con permiso | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “Se abrió la bandeja desde Más” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Denegar la consulta cuando no hay permiso | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “permiso insuficiente” |
+| Bandeja de pagos por revisar desde Más web v1.17 | Volver al detalle desde la revisión de un pedido | Edge `docs/residencia/evidence/E-605-pagos-desde-mas-v117.md` “devuelve el foco al detalle al volver” |
+| Browse the workshop bin on the web | Open the bin | Edge `docs/residencia/evidence/E-555-papelera-web.md` “Edge en Windows y WebKit móvil completaron Más → Papelera” |
+| Browse the workshop bin on the web | Show the empty states | Edge `docs/residencia/evidence/E-555-papelera-web.md` “los filtros y vacíos” |
+| Browse the workshop bin on the web | Search by name or folio | Vitest `product/app/src/ui/Bin555.test.ts` “filtra por tipo y busca por nombre o folio sin acentos, con su vacío” |
+| Move records to the bin with undo | Read the sheet | Vitest `product/app/src/ui/Bin555.test.ts` “ofrece conservar con el nombre del tipo, el enlace rojo y la nota de v1.17” |
+| Move records to the bin with undo | Move and undo | Vitest `product/server/test/bin555.test.ts` “Deshacer de quien movió pasa sin ser administradora; otra colaboradora no recupera” |
+| Move records to the bin with undo | Deshacer after 15 minutes | Vitest `product/server/test/bin555.test.ts` “Deshacer de una no administradora vale menos de 15 minutos, por el reloj del servidor (m2, vuelta 3)” |
+| Move records to the bin with undo | Keep historical references | Vitest `product/server/test/bin555.test.ts` “rechaza una cotización nueva con una clienta en la papelera y conserva las ya escritas” |
+| Only an administrator recovers | An administrator recovers | Vitest `product/server/test/bin555.test.ts` “una administradora recupera lo que movió otra persona” |
+| Only an administrator recovers | A collaborator tries to recover | Vitest `product/app/src/ui/Bin555.test.ts` “quien no es administradora ve la papelera sin recuperar ni reactivar” |
+| Only an administrator recovers | The session is revoked | Vitest `product/server/test/bin555.test.ts` “una sesión revocada durante la recuperación devuelve forbidden sin cambiar la fila ni dejar ACK” |
+| Prevent duplicates on recovery | An active duplicate exists | Vitest `product/app/src/ui/Bin555.test.ts` “una administradora recupera y, con un duplicado activo, lo avisa sin escribir” |
+| Prevent duplicates on recovery | Two sessions recover at once | Vitest `product/server/test/bin555.test.ts` “dos sesiones que recuperan copias del mismo teléfono: entra una y la otra sigue en la papelera” |
+| Reactivate a cancelled order while it keeps its delivery data | Reactivate in time | Vitest `product/server/test/bin555.test.ts` “una administradora lo reactiva al estado que dejó y conserva su cierre” |
+| Reactivate a cancelled order while it keeps its delivery data | The cancellation refunded the money | Vitest `product/server/test/bin555.test.ts` “reactiva con reembolso en un solo batch: asientos negativos desde el pago real y saldo exacto” |
+| Reactivate a cancelled order while it keeps its delivery data | A refund without its reversals | Vitest `product/server/test/bin555.test.ts` “el caso real: cancelar con reembolso no escribe reversa; reactivar exige la reversa de cada pago y deja «Recibido» en 0 (M2, vuelta 3)” |
+| Reactivate a cancelled order while it keeps its delivery data | Delivery data already retired | Vitest `product/app/src/ui/Bin555.test.ts` “un pedido con datos retirados no ofrece reactivar” |
+| Reactivate a cancelled order while it keeps its delivery data | The cancellation recorded a refund or credit | Vitest `product/server/test/bin555.test.ts` “con crédito vuelve a confirmado y conserva su pago”<br>Vitest `product/app/src/ui/Bin555.test.ts` “reactivar con reembolso dice que se cobrará el anticipo otra vez antes de escribir y confirma Agenda solo con el acuse canónico” |
+| Retirar y recuperar una presentación | Recuperar una presentación retirada | Edge `docs/residencia/evidence/E-609-union-presentaciones-v117.md` “La presentación restaurada recuperó su identificador” |
+| Open my account on the web | Open without an account | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “La entrada del taller sigue exigiendo cuenta según #594.” |
+| Open my account on the web | Open with an account | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “verificaron acceso desde Más y cabecera, retorno del foco” |
+| Open my account on the web | A collaborator reads her permissions | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “permisos de colaboradora, edición de perfil y cancelación de las confirmaciones” |
+| Open my account on the web | A collaborator reaches Personas | Vitest `product/app/src/shell/connectedQuote117.test.ts` “una colaboradora que abre Personas ve Mi cuenta con sus callbacks (#562)” |
+| Edit my profile | Save the profile | Vitest `product/server/test/account-profile117.test.ts` “guarda el perfil de la sesión, conserva lo ausente y limpia con null” |
+| Edit my profile | Photo that cannot be read | Vitest `product/server/test/account-profile117.test.ts` “rechaza cuerpo no estricto, nombre, bio y foto inválidos sin tocar la fila” |
+| Edit my profile | Name already used | Vitest `product/server/test/account-profile117.test.ts` “el nombre normalizado es único entre cuentas activas, también en carrera” |
+| Edit my profile | Another account tries to change the profile | Vitest `product/server/test/account-profile117.test.ts` “solo la sesión activa edita su cuenta: rechaza uid/keys y no expone datos ajenos” |
+| Erase profile data with the account or when access is removed | Delete the account erases profile data | Vitest `product/server/test/accounts.test.ts` “baja propia de una cuenta sin_acceso borra su fila; la última administradora sigue sin poder irse” |
+| Erase profile data with the account or when access is removed | Remove a person erases profile data at once | Vitest `product/server/test/account-profile117.test.ts` “quitar borra bio y foto en el acto, respeta retención y última administradora” |
+| Erase profile data with the account or when access is removed | Forget a removed account after 90 days | Vitest `product/server/test/retention.test.ts` “runRetention olvida cuentas sin_acceso de más de 90 días aunque no haya plazos de registros” |
+| Sign in or create an account without losing local work | Request an account | Vitest `product/server/test/accounts.test.ts` “quien se registra queda pendiente y no entra hasta que una administradora la aprueba” |
+| Sign in or create an account without losing local work | Sign in with local work | Vitest `product/app/src/shell/carryLocal.test.ts` “asks first, carries on «Llevarlo a mi cuenta», and erasing wins if both were asked” |
+| Sign in or create an account without losing local work | An account without access signs in | Vitest `product/app/src/shell/useSession.test.ts` “la misma cuenta vinculada antes de recargar conserva su flujo de borrar” |
+| Sign out and delete my account safely | Sign out with unsent changes | Parcial: Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “cancelación de las confirmaciones” |
+| Sign out and delete my account safely | Delete the account | Vitest `product/app/src/shell/useSession.test.ts` “la fila pide el correo, y con el correo y la contraseña de su dueña se borra aunque otra cuenta esté dentro” |
+| Sign out and delete my account safely | The last administrator tries to delete her account | Vitest `product/server/test/accounts.test.ts` “baja propia de una cuenta sin_acceso borra su fila; la última administradora sigue sin poder irse” |
+| Sign out and delete my account safely | Leave or switch the account | Vitest `product/app/src/shell/useSession.test.ts` “cambio de cuenta: con pendientes de la cuenta original no manda al taller, oculta identidades y no descarta nada” |
+| Open help and the walkthrough | Replay a walkthrough | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “«Recorrer el taller» y «Cómo sale el precio» abren los recorridos reales.” |
+| Open help and the walkthrough | Read the operating assumptions | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “Los supuestos de anticipo, anticipación y retención se leen de Reglas y Ajustes.” |
+| Open help and the walkthrough | Keep the workshop sign-in boundary | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “La entrada del taller sigue exigiendo cuenta según #594.” |
+| Open help and the walkthrough | Read the version | Vitest `product/app/src/ui/appVersion.test.ts` “Ayuda muestra la misma versión que app.json y package.json” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1260,6 +1313,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Isolate Metro transformations by installation and public configuration | Change installation or restore an earlier build | Manual `docs/residencia/evidence/E-465-cache-taller.md` “El otro taller recibió su propia identidad y el regreso a la configuración inicial reprodujo la huella original en web y Android.” |
 | Preserve configuration dependencies in isolated browser walkthroughs | Build a route lab | Edge `docs/residencia/evidence/E-469-laboratorio-edge.md` “Bienvenida y formularios ejecutaron sus doce pruebas en Edge sin omisiones. El recorrido de descarte también regresó sin escribir.” |
 | Preserve configuration dependencies in isolated browser walkthroughs | Detect an incomplete copy | Manual `docs/residencia/evidence/E-469-laboratorio-edge.md` “La comprobación de Node detectó el módulo ausente en la lista incompleta y verificó la lista real contra las dos configuraciones.” |
+| Publicar la recuperación antes de elevar el transporte | Aplicar la pausa durante la recuperación | Vitest `product/server/test/presentation-hold621.test.ts` “con hold bloquea listas nuevas, retirar, borrar y claves de presentación; legado y replay siguen” |
+| Activación compatible y reversión de presentaciones | Prueba previa | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “El ensayo del workflow con servicios ficticios pasó 41 pruebas de publicación y reversión.” |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 

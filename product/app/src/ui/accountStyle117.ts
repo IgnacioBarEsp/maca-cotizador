@@ -19,6 +19,7 @@ export const accountStyle117 = `
 .account117 .head {
   display: flex;
   align-items: center;
+  gap: 12px;
   min-height: 48px;
 }
 
@@ -137,6 +138,10 @@ export const accountStyle117 = `
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
+}
+
+.account117 .link.back {
+  min-width: 48px;
 }
 
 .account117 .accountRights {
@@ -291,11 +296,26 @@ export const accountStyle117 = `
   position: fixed;
   inset: 0;
   z-index: 1000;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.sheetBackdrop117:not([open]) {
+  display: none;
+}
+
+.sheetBackdrop117::backdrop {
   background: rgba(15, 34, 56, 0.48);
 }
 
@@ -366,7 +386,7 @@ export const accountStyle117 = `
   min-height: 52px;
   padding: 12px 14px;
   box-sizing: border-box;
-  border: 1px solid #c9bea8;
+  border: 1px solid #43566b;
   border-radius: 12px;
   background: #ffffff;
   color: #153253;
@@ -444,7 +464,7 @@ export const accountStyle117 = `
 
 @media (max-width: 560px) {
   .account117 .wrap {
-    padding: 18px 14px 32px;
+    padding: 18px 20px 32px;
   }
 
   .account117 .accountPanel {

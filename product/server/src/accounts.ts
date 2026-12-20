@@ -30,15 +30,18 @@ function objectOf(raw: unknown): Record<string, unknown> {
   return raw as Record<string, unknown>;
 }
 
-/** True when migration 0007 is applied; readers stay compatible with the previous schema for rollback (#562). */
+/**
+ * True when migration 0007 is applied; readers stay compatible with the previous schema for rollback (#562).
+ * A PRAGMA failure is not a verified absence: it throws so mutations never run without knowing the schema.
+ */
 export async function hasProfileColumns(env: Env): Promise<boolean> {
-  try {
-    const { results } = await env.DB.prepare('PRAGMA table_info(accounts)').all<{ name?: string }>();
-    const names = new Set((results ?? []).map((row) => row.name));
-    return names.has('bio') && names.has('photo');
-  } catch {
-    return false;
-  }
+  const { results } = await env.DB.prepare('PRAGMA table_info(accounts)').all<{ name?: string }>();
+  const names = new Set((results ?? []).map((row) => row.name));
+  const bio = names.has('bio');
+  const photo = names.has('photo');
+  // Half-applied schema is not a safe pre-0007 database either: refuse before touching rows.
+  if (bio !== photo) throw new Error('profile_schema_incompleta');
+  return bio;
 }
 
 export interface OwnProfileRow {
@@ -256,6 +259,8 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       // Back to active with the previous role and permissions; the allowlist row returns in the same batch.
       // In the isolated workshop old phones must prove themselves again, exactly like `aprobar`: rotate credentials.
       const strict = env.isolatedWorkshop !== undefined;
+      // Resolve the profile schema before mutating: a transient PRAGMA failure must not re-expose a legacy profile.
+      const clearProfile = (await hasProfileColumns(env)) ? ', bio = NULL, photo = NULL' : '';
       const rotate = strict
         ? [
             env.DB.prepare(
@@ -266,7 +271,7 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       const results = await env.DB.batch([
         ...rotate,
         env.DB.prepare(
-          "UPDATE accounts SET status = 'activa', removed_at = NULL, removed_by = NULL, decided_at = ?, decided_by = ? WHERE uid = ? AND removed_at IS NOT NULL",
+          `UPDATE accounts SET status = 'activa', removed_at = NULL, removed_by = NULL, decided_at = ?, decided_by = ?${clearProfile} WHERE uid = ? AND removed_at IS NOT NULL`,
         ).bind(nowIso, device.uid, uid),
         env.DB.prepare(
           "INSERT INTO allowlist (uid) SELECT uid FROM accounts WHERE uid = ? AND status = 'activa' AND removed_at IS NULL AND decided_at = ? AND decided_by = ? ON CONFLICT (uid) DO NOTHING",
@@ -326,6 +331,7 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       const strict = env.isolatedWorkshop !== undefined;
       const notAdmin = strict ? STRICT_NOT_ADMIN_BUT : NOT_ADMIN_BUT;
       const adminsBut = strict ? STRICT_ADMINS_BUT : ADMINS_BUT;
+      // Must resolve before any write: a failed PRAGMA aborts instead of revoking without clearing the profile.
       const clearProfile = (await hasProfileColumns(env)) ? ', bio = NULL, photo = NULL' : '';
       // In strict only an active account becomes sin_acceso. In legacy a founder in the allowlist without an accounts
       // row is an admin (same rule as auth.ts): she gets a row with removed_at and removed_by, so «Devolver acceso»

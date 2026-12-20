@@ -233,6 +233,10 @@ export const helpStyle117: string = `
   min-height:48px;
   align-self:flex-start;
 }
+.help562 .link.back {
+  min-width: 48px;
+  min-height: 48px;
+}
 .help562 .helpVersion {
   color:var(--muted);
   font-size:.9rem;

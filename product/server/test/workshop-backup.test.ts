@@ -1,9 +1,24 @@
 import { applyD1Migrations, env, reset } from 'cloudflare:test';
 import type { WorkflowStep } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { formatStockKey541, encodeStock541, readStock541, type Stock541 } from '../../shared/src/domain/shelf117';
+import {
+ buildStockAliasIndex117,
+ encodeStockAliases117,
+ readStockAliases117,
+} from '../../shared/src/domain/stock-aliases117';
+import type { Fields } from '../../shared/src/protocol/types';
 import { keyThumbprint, manifestKey, parseManifest } from '../src/backup-format';
+import type { Env } from '../src/env';
+import {
+ applyMerge117,
+ listMergeReceiptListings117,
+ listMergeReceipts117,
+ type MergePlan117,
+} from '../src/material-merge-store117';
+import { pull } from '../src/sync';
 import { backupWorkshop, restoreWorkshop } from '../src/workshop-backup';
-import { clientFields, materialFields, newClient } from './helpers';
+import { clientFields, deviceOf, materialFields, newClient, quoteFields } from './helpers';
 
 type MetaRow = { key: string; value: string | null };
 type RecordRow = { entity: string; id: string; fields: string; deleted_at: string | number | null };
@@ -389,5 +404,266 @@ describe('workshop backup', () => {
   if (!restoredLegacy) throw new Error('Missing restored legacy material');
   expect(restoredLegacy).toEqual(legacyMaterial);
   expect(JSON.parse(restoredLegacy.fields)).not.toHaveProperty('presentations');
+ });
+
+ it('restores global shelf per presentation, canonical aliases, private receipt, catalog, and historical snapshot', async () => {
+  const admin = await newClient();
+  await env.DB.prepare(
+   `INSERT INTO accounts (uid, role, status, permissions) VALUES (?, 'admin', 'activa', '[]')
+    ON CONFLICT(uid) DO UPDATE SET role = 'admin', status = 'activa', removed_at = NULL`,
+  ).bind(admin.link.uid).run();
+  const device = deviceOf(admin);
+
+  const materialId = 'mat-' + crypto.randomUUID();
+  const modelId = 'model-' + crypto.randomUUID();
+  const clientId = 'cli-' + crypto.randomUUID();
+  const quoteId = 'quote-' + crypto.randomUUID();
+  const actualPresId = 'pres-' + crypto.randomUUID();
+  const grandePresId = 'pres-' + crypto.randomUUID();
+  const legacyPresId = 'pres-anterior';
+  const materialName = 'Material catálogo ficticio';
+  const presentations = [
+   {
+    id: actualPresId,
+    label: 'Actual',
+    unitsPerPackage: 12,
+    packagePriceCents: 2400,
+    seasonPriceCents: 3000,
+    base: true,
+    active: true,
+   },
+   {
+    id: grandePresId,
+    label: 'Grande',
+    recipeUnit: 'caja',
+    unitsPerPackage: 6,
+    packagePriceCents: 9000,
+    size: 'Grande',
+    active: true,
+   },
+  ];
+  const recipe = [
+   {
+    materialId,
+    measure: 'unidad',
+    qty: '2',
+    alternatives: [],
+    presentationId: grandePresId,
+   },
+  ];
+
+  await admin.engine.create('material', materialId, materialFields({
+   name: materialName,
+   presentations: JSON.stringify(presentations),
+  }));
+  await admin.engine.create('model', modelId, {
+   createdBy: admin.link.uid,
+   createdAt: '2026-11-13T18:00:00Z',
+   name: 'Modelo catálogo ficticio',
+   recipe: JSON.stringify(recipe),
+   active: true,
+  });
+  await admin.engine.create('client', clientId, clientFields(admin));
+  const quote = quoteFields(admin, 1250, { clientId, title: 'Presupuesto histórico ficticio' });
+  await admin.engine.create('quote', quoteId, quote);
+  expect((await admin.engine.sync()).state).toBe('synced');
+
+  const sourceMetaBefore = await metaMap(env.DB);
+  const sourceEpoch = sourceMetaBefore.get('epoch');
+  if (typeof sourceEpoch !== 'string' || sourceEpoch === '') throw new Error('Missing source epoch');
+
+  const settingRow = await env.DB.prepare(
+   "SELECT revision, fields FROM records WHERE entity = 'setting' AND id = 'global'",
+  ).first<{ revision: number; fields: string }>();
+  if (!settingRow) throw new Error('Missing global setting');
+  const settingFields = JSON.parse(settingRow.fields) as Fields;
+
+  const canonicalKey = formatStockKey541(materialId, 'tallo', actualPresId);
+  const grandeKey = formatStockKey541(materialId, 'caja', grandePresId);
+  const legacyKey = formatStockKey541(materialId, 'tallo', legacyPresId);
+  if (canonicalKey === null || grandeKey === null || legacyKey === null) {
+   throw new Error('Could not build stock keys');
+  }
+  const aliases = encodeStockAliases117([[legacyKey, canonicalKey]]);
+  if (aliases === null) throw new Error('Could not encode stock aliases');
+  expect(readStockAliases117(aliases)).toEqual([[legacyKey, canonicalKey]]);
+  expect(buildStockAliasIndex117(aliases).resolve(legacyKey)).toBe(canonicalKey);
+
+  const stockAt = Date.parse('2026-12-18T10:00:00.000Z');
+  const shelf: Stock541 = {
+   v: 1,
+   modes: [[stockAt, 'Al entregar']],
+   counts: [
+    [stockAt, canonicalKey, 7],
+    [stockAt, grandeKey, 3],
+   ],
+   bought: ['0123456789abcdef'],
+  };
+  const shelfField = encodeStock541(shelf);
+  expect(readStock541(shelfField)).toEqual(shelf);
+
+  const maxSeqRow = await env.DB.prepare(
+   "SELECT COALESCE(MAX(seq), 0) AS n FROM records WHERE entity IN ('material', 'model', 'setting', 'quote', 'order')",
+  ).first<{ n: number }>();
+  const baseSeq = maxSeqRow?.n ?? 0;
+  const opId = 'merge-' + crypto.randomUUID();
+  const plan: MergePlan117 = {
+   opId,
+   workshop,
+   epoch: sourceEpoch,
+   baseSeq,
+   changes: [{
+    entity: 'setting',
+    id: 'global',
+    revision: settingRow.revision,
+    fields: { ...settingFields, shelf117: shelfField, stockAliases117: aliases },
+   }],
+  };
+  const mergeResult = await applyMerge117(env, device, plan);
+  if (mergeResult.status !== 'applied') throw new Error('Expected merge apply');
+  const privateReceipt = mergeResult.receipt;
+  expect(privateReceipt).toMatchObject({
+   opId,
+   workshop,
+   epoch: sourceEpoch,
+   baseSeq,
+   deviceId: device.id,
+   actor: device.code,
+   reversal: null,
+  });
+  expect(privateReceipt.identity).toMatch(/^[0-9a-f]{64}$/);
+  expect(privateReceipt.postSeq).not.toBeNull();
+  expect(privateReceipt.changes).toHaveLength(1);
+  expect(privateReceipt.changes[0]?.fields).toEqual(settingFields);
+  expect(await listMergeReceipts117(env, device)).toEqual([privateReceipt]);
+
+  const sourceSnapshot = await snapshot(env.DB);
+  const backupReceipt = await backupWorkshop(env, step, '2026-12-15', workshop);
+  expect(backupReceipt).toMatchObject({ workshop, project: projectId, thumbprint, id: '2026-12-15' });
+  expect(await snapshot(env.DB)).toEqual(sourceSnapshot);
+  await restoreWorkshop(env.KV, env.OTHER_DB, backupReceipt, privateKey);
+
+  expect(await snapshot(env.DB)).toEqual(sourceSnapshot);
+  expect(await recordRows(env.OTHER_DB)).toEqual(sourceSnapshot.records);
+  const targetMetaAfter = await metaMap(env.OTHER_DB);
+  expectEpochChanged(sourceMetaBefore, targetMetaAfter);
+  expect(targetMetaAfter.has('restore_ready')).toBe(false);
+  const newEpoch = targetMetaAfter.get('epoch');
+  if (typeof newEpoch !== 'string') throw new Error('Missing restored epoch');
+  expect(newEpoch).not.toBe(sourceEpoch);
+  expect(newEpoch).toMatch(/^[0-9a-f]{32}$/);
+
+  const restoredRows = await recordRows(env.OTHER_DB);
+  const restoredSettingRow = restoredRows.find((row) => row.entity === 'setting' && row.id === 'global');
+  if (!restoredSettingRow) throw new Error('Missing restored setting');
+  const restoredSetting = JSON.parse(restoredSettingRow.fields) as Fields;
+  expect(restoredSetting['shelf117']).toBe(shelfField);
+  expect(restoredSetting['stockAliases117']).toBe(aliases);
+  expect(readStock541(restoredSetting['shelf117'])).toEqual(shelf);
+  const restoredAliases = readStockAliases117(restoredSetting['stockAliases117']);
+  expect(restoredAliases).toEqual([[legacyKey, canonicalKey]]);
+  expect(encodeStockAliases117(restoredAliases)).toBe(aliases);
+  expect(buildStockAliasIndex117(restoredAliases).resolve(legacyKey)).toBe(canonicalKey);
+
+  const catalogEntities = ['material', 'model', 'client', 'quote'];
+  expect(restoredRows.filter((row) => catalogEntities.includes(row.entity))).toEqual(
+   sourceSnapshot.records.filter((row) => catalogEntities.includes(row.entity)),
+  );
+  const restoredMaterial = restoredRows.find((row) => row.entity === 'material' && row.id === materialId);
+  const restoredQuote = restoredRows.find((row) => row.entity === 'quote' && row.id === quoteId);
+  if (!restoredMaterial || !restoredQuote) throw new Error('Missing restored catalog or snapshot');
+  expect(JSON.parse(restoredMaterial.fields)).toMatchObject({
+   name: materialName,
+   presentations: JSON.stringify(presentations),
+  });
+  const restoredQuoteFields = JSON.parse(restoredQuote.fields) as Fields;
+  expect(restoredQuoteFields['lines']).toBe(quote['lines']);
+  expect(restoredQuoteFields['references']).toBe(quote['references']);
+  expect(restoredQuoteFields['finalPriceCents']).toBe(1250);
+
+  const headerId = `merge117:header:${opId}`;
+  const beforeId = `merge117:before:${opId}:0`;
+  const sourceHeader = await env.DB.prepare(
+   'SELECT entity, id, fields, deleted_at FROM records WHERE entity = ? AND id = ?',
+  ).bind('reserved', headerId).first<RecordRow>();
+  const restoredHeader = await env.OTHER_DB.prepare(
+   'SELECT entity, id, fields, deleted_at FROM records WHERE entity = ? AND id = ?',
+  ).bind('reserved', headerId).first<RecordRow>();
+  const sourceBefore = await env.DB.prepare(
+   'SELECT entity, id, fields, deleted_at FROM records WHERE entity = ? AND id = ?',
+  ).bind('reserved', beforeId).first<RecordRow>();
+  const restoredBefore = await env.OTHER_DB.prepare(
+   'SELECT entity, id, fields, deleted_at FROM records WHERE entity = ? AND id = ?',
+  ).bind('reserved', beforeId).first<RecordRow>();
+  if (!sourceHeader || !restoredHeader || !sourceBefore || !restoredBefore) {
+   throw new Error('Missing private receipt rows');
+  }
+  expect(restoredHeader).toEqual(sourceHeader);
+  expect(restoredBefore).toEqual(sourceBefore);
+  expect(JSON.parse(restoredHeader.fields)).toMatchObject({
+   kind: 'header',
+   opId,
+   workshop,
+   epoch: sourceEpoch,
+   baseSeq,
+   deviceId: device.id,
+   actor: device.code,
+   count: 1,
+   reversal: null,
+  });
+  expect(JSON.parse(restoredBefore.fields)).toMatchObject({
+   kind: 'before',
+   opId,
+   epoch: sourceEpoch,
+   entity: 'setting',
+   id: 'global',
+  });
+
+  const restoredEnv = { ...env, DB: env.OTHER_DB } as unknown as Env;
+  expect(await listMergeReceipts117(env, device)).toEqual([privateReceipt]);
+  expect(await listMergeReceipts117(restoredEnv, device)).toEqual([privateReceipt]);
+  const restoredListings = await listMergeReceiptListings117(restoredEnv, device);
+  expect(restoredListings).toEqual([{ receipt: privateReceipt, canUndo: true }]);
+  const restoredReceipt = restoredListings[0]?.receipt;
+  if (!restoredReceipt) throw new Error('Missing restored merge receipt');
+  expect(restoredReceipt.opId).toBe(opId);
+  expect(restoredReceipt.changes).toEqual([
+   expect.objectContaining({
+    entity: 'setting',
+    id: 'global',
+    fields: settingFields,
+   }),
+  ]);
+  const otherScopeEnv = {
+   ...restoredEnv,
+   isolatedWorkshop: { id: 'other-workshop' },
+  } as unknown as Env;
+  expect(await listMergeReceiptListings117(otherScopeEnv, device)).toEqual([]);
+
+  const pulled = await pull(restoredEnv, device, 0, newEpoch);
+  expect(pulled.epoch).toBe(newEpoch);
+  expect(pulled.records.length).toBeGreaterThan(0);
+  expect(pulled.records.some((record) =>
+   String(record.entity) === 'reserved' || record.id.includes('merge117'),
+  )).toBe(false);
+  expect(pulled.records.every((record) =>
+   ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'].includes(record.entity),
+  )).toBe(true);
+
+  const pulledSetting = pulled.records.find((record) => record.entity === 'setting' && record.id === 'global');
+  if (!pulledSetting) throw new Error('Missing pulled setting');
+  expect(pulledSetting.fields['shelf117']).toBe(shelfField);
+  expect(pulledSetting.fields['stockAliases117']).toBe(aliases);
+  const pulledMaterial = pulled.records.find((record) => record.entity === 'material' && record.id === materialId);
+  const pulledModel = pulled.records.find((record) => record.entity === 'model' && record.id === modelId);
+  const pulledQuote = pulled.records.find((record) => record.entity === 'quote' && record.id === quoteId);
+  if (!pulledMaterial || !pulledModel || !pulledQuote) {
+   throw new Error('Missing normal pulled data');
+  }
+  expect(pulledMaterial.fields['name']).toBe(materialName);
+  expect(pulledMaterial.fields['presentations']).toBe(JSON.stringify(presentations));
+  expect(pulledModel.fields['recipe']).toBe(JSON.stringify(recipe));
+  expect(pulledQuote.fields['lines']).toBe(quote['lines']);
+  expect(pulledQuote.fields['references']).toBe(quote['references']);
  });
 });

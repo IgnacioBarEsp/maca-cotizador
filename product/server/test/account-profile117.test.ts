@@ -1,14 +1,14 @@
 import { SELF, applyD1Migrations, env } from 'cloudflare:test';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { profileNameKey } from '../../shared/src/domain/accounts';
-import { forgetRemovedAccounts, listAccounts, myAccount } from '../src/accounts';
+import { changeAccount, forgetRemovedAccounts, listAccounts, myAccount } from '../src/accounts';
 import {
   PROFILE_SCHEMA_UNAVAILABLE_MESSAGE,
   ProfileSchemaUnavailableError,
   updateOwnProfile117,
 } from '../src/account-profile117';
 import type { Env } from '../src/env';
-import { BASE_URL, newClient, signToken, type TestClient } from './helpers';
+import { BASE_URL, deviceOf, newClient, signToken, type TestClient } from './helpers';
 
 function jpeg(width = 240, height = 240, pad = 0): Uint8Array {
   const bytes = [
@@ -63,6 +63,19 @@ async function collaborator(admin: TestClient): Promise<TestClient> {
 async function profileRow(uid: string) {
   return env.DB.prepare('SELECT name, bio, photo FROM accounts WHERE uid = ?')
     .bind(uid).first<{ name: string | null; bio: string | null; photo: string | null }>();
+}
+
+async function insertDeviceRow(db: D1Database, device: { id: string; uid: string }): Promise<void> {
+  const now = new Date().toISOString();
+  await db.prepare(
+    'INSERT INTO devices (id, uid, credential_hash, created_at, last_seen) VALUES (?, ?, ?, ?, ?)',
+  ).bind(
+    device.id,
+    device.uid,
+    crypto.randomUUID().replaceAll('-', '').padEnd(64, '0'),
+    now,
+    now,
+  ).run();
 }
 
 describe('perfil propio (#562)', () => {
@@ -201,6 +214,105 @@ describe('perfil propio (#562)', () => {
     expect(await profileRow(admin.link.uid)).toMatchObject({ name: 'Admin Ficticia', bio: 'Secreto admin', photo: adminPhoto });
   });
 
+  it('política: el UPDATE de perfil exige en su SQL un dispositivo id/uid vigente y no revocado', async () => {
+    const admin = await newClient();
+    const device = deviceOf(admin);
+    const other = await newClient();
+    const before = await profileRow(admin.link.uid);
+    const otherBefore = await profileRow(other.link.uid);
+
+    // Negative: another active device id or a different uid cannot pass the guard, even before revocation.
+    await expect(updateOwnProfile117(env, { ...device, id: other.link.deviceId }, { name: 'No Debe', bio: 'Ajeno' }))
+      .rejects.toMatchObject({ code: 'not_allowed' });
+    await expect(updateOwnProfile117(env, { ...device, uid: other.link.uid }, { name: 'No Debe', bio: 'Ajeno' }))
+      .rejects.toMatchObject({ code: 'not_allowed' });
+    expect(await profileRow(admin.link.uid)).toEqual(before);
+    expect(await profileRow(other.link.uid)).toEqual(otherBefore);
+
+    // Explicit policy in the SQL itself: both the INSERT SELECT and ON CONFLICT UPDATE require the device.
+    const statements: string[] = [];
+    const recordingEnv = {
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(target, prop) {
+          if (prop === 'prepare') {
+            return (sql: string) => {
+              statements.push(sql);
+              return target.prepare(sql);
+            };
+          }
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      }),
+    } as unknown as Env;
+    expect(await updateOwnProfile117(recordingEnv, device, { name: 'Dispositivo Vigente', bio: 'Bio vigente' }))
+      .toMatchObject({ uid: admin.link.uid, name: 'Dispositivo Vigente', bio: 'Bio vigente' });
+    const upsert = statements.find((sql) => /INSERT INTO accounts[\s\S]*ON CONFLICT \(uid\) DO UPDATE/.test(sql));
+    expect(upsert).toBeDefined();
+    expect(upsert).toMatch(/SELECT[\s\S]*devices d WHERE d\.id = \? AND d\.uid = \? AND d\.revoked_at IS NULL[\s\S]*ON CONFLICT \(uid\) DO UPDATE/);
+    expect(upsert).toMatch(/DO UPDATE[\s\S]*devices d WHERE d\.id = \? AND d\.uid = \? AND d\.revoked_at IS NULL/);
+
+    // Negative: a revoked device gets not_allowed and the stored profile stays untouched.
+    const saved = await profileRow(admin.link.uid);
+    await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?').bind(new Date().toISOString(), device.id).run();
+    await expect(updateOwnProfile117(env, device, { name: 'Revocada Ficticia', bio: 'No guardar' }))
+      .rejects.toMatchObject({ code: 'not_allowed' });
+    expect(await profileRow(admin.link.uid)).toEqual(saved);
+
+    // Negative race: revocation happens right before the profile UPDATE runs; the SQL guard refuses the write.
+    const racing = await newClient();
+    const racingDevice = deviceOf(racing);
+    const racingBefore = await profileRow(racing.link.uid);
+    let revokedDuringRace = false;
+    const racingEnv = {
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(target, prop) {
+          if (prop === 'prepare') {
+            return (sql: string) => {
+              const statement = target.prepare(sql);
+              if (!/INSERT INTO accounts[\s\S]*ON CONFLICT \(uid\) DO UPDATE/.test(sql)) return statement;
+              return new Proxy(statement, {
+                get(stmt, stmtProp) {
+                  if (stmtProp !== 'bind') {
+                    const value = Reflect.get(stmt, stmtProp, stmt);
+                    return typeof value === 'function' ? value.bind(stmt) : value;
+                  }
+                  return (...args: unknown[]) => {
+                    const bound = stmt.bind(...args);
+                    return new Proxy(bound, {
+                      get(boundTarget, boundProp) {
+                        if (boundProp === 'run') {
+                          return async () => {
+                            if (!revokedDuringRace) {
+                              revokedDuringRace = true;
+                              await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?')
+                                .bind(new Date().toISOString(), racingDevice.id).run();
+                            }
+                            return boundTarget.run();
+                          };
+                        }
+                        const value = Reflect.get(boundTarget, boundProp, boundTarget);
+                        return typeof value === 'function' ? value.bind(boundTarget) : value;
+                      },
+                    });
+                  };
+                },
+              });
+            };
+          }
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      }),
+    } as unknown as Env;
+    await expect(updateOwnProfile117(racingEnv, racingDevice, { name: 'Carrera Ficticia', bio: 'No guardar' }))
+      .rejects.toMatchObject({ code: 'not_allowed' });
+    expect(revokedDuringRace).toBe(true);
+    expect(await profileRow(racing.link.uid)).toEqual(racingBefore);
+  });
+
   it('solo existe POST /api/v1/account/profile para editar; sin alias ni métodos extra', async () => {
     const admin = await newClient();
     const photo = dataUrl(jpeg());
@@ -253,6 +365,63 @@ describe('perfil propio (#562)', () => {
     expect(await profileRow('uid-pendiente-vieja')).toBeNull();
   });
 
+  it('quitar y devolver fallan seguros ante PRAGMA transitorio y limpian bio/foto al quitar o devolver', async () => {
+    const admin = await newClient();
+    expect((await profile(admin, { name: 'Admin Ficticia' })).status).toBe(200);
+    const helper = await collaborator(admin);
+    expect((await profile(helper, {
+      name: 'Ayudante Ficticia', bio: 'Bio ficticia propia', photo: dataUrl(jpeg()),
+    })).status).toBe(200);
+    const before = await profileRow(helper.link.uid);
+    expect(before?.bio).toBe('Bio ficticia propia');
+
+    const failingEnv = {
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(target, prop) {
+          if (prop === 'prepare') {
+            return (sql: string) => {
+              if (/PRAGMA\s+table_info\s*\(\s*accounts\s*\)/i.test(sql)) throw new Error('fallo_transitorio_pragma');
+              return target.prepare(sql);
+            };
+          }
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      }),
+    } as unknown as Env;
+
+    // Sin verificar el esquema no se muta nada: sigue activa, en allowlist y con su perfil intacto.
+    await expect(changeAccount(failingEnv, deviceOf(admin), helper.link.uid, { action: 'quitar' }))
+      .rejects.toThrow('fallo_transitorio_pragma');
+    expect(await env.DB.prepare('SELECT removed_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first())
+      .toEqual({ removed_at: null });
+    expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(helper.link.uid).first())
+      .toEqual({ uid: helper.link.uid });
+    expect(await profileRow(helper.link.uid)).toEqual(before);
+
+    // Con columnas presentes, quitar limpia bio/foto en la misma escritura atómica.
+    expect((await request(`/api/v1/accounts/${helper.link.uid}`, 'POST', { action: 'quitar' }, admin.link.credential)).status).toBe(200);
+    expect(await profileRow(helper.link.uid)).toEqual({ name: 'Ayudante Ficticia', bio: null, photo: null });
+
+    // Una fila quitada por código anterior podía conservar perfil: devolver no debe reexponerlo ni mutar si falla el PRAGMA.
+    const leftover = dataUrl(jpeg());
+    await env.DB.prepare("UPDATE accounts SET bio = 'Bio legado ficticia', photo = ? WHERE uid = ?")
+      .bind(leftover, helper.link.uid).run();
+    const removed = await profileRow(helper.link.uid);
+    await expect(changeAccount(failingEnv, deviceOf(admin), helper.link.uid, { action: 'devolver' }))
+      .rejects.toThrow('fallo_transitorio_pragma');
+    expect(await env.DB.prepare('SELECT removed_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first())
+      .toMatchObject({ removed_at: expect.any(String) });
+    expect(await env.DB.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(helper.link.uid).first()).toBeNull();
+    expect(await profileRow(helper.link.uid)).toEqual(removed);
+
+    expect((await request(`/api/v1/accounts/${helper.link.uid}`, 'POST', { action: 'devolver' }, admin.link.credential)).status).toBe(200);
+    expect(await profileRow(helper.link.uid)).toEqual({ name: 'Ayudante Ficticia', bio: null, photo: null });
+    expect(await env.DB.prepare('SELECT status, permissions, removed_at FROM accounts WHERE uid = ?').bind(helper.link.uid).first())
+      .toEqual({ status: 'activa', permissions: '["pedidos"]', removed_at: null });
+  });
+
 });
 
 describe('perfil con esquema previo (0006) y migración 0007', () => {
@@ -262,6 +431,32 @@ describe('perfil con esquema previo (0006) y migración 0007', () => {
 
   beforeAll(async () => {
     await applyD1Migrations(db, env.TEST_MIGRATIONS.filter((migration) => !migration.name.includes('0007')));
+  });
+
+  it('en 0006 quitar y devolver funcionan sin columnas de perfil y conservan permisos', async () => {
+    const caller = 'uid-admin-previa';
+    const target = 'uid-colaboradora-previa';
+    await db.batch([
+      db.prepare('INSERT INTO allowlist (uid) VALUES (?), (?)').bind(caller, target),
+      db.prepare("INSERT INTO accounts (uid, role, status, permissions) VALUES (?, 'admin', 'activa', '[]')").bind(caller),
+      db.prepare("INSERT INTO accounts (uid, role, status, permissions) VALUES (?, 'colaboradora', 'activa', '[\"pedidos\"]')").bind(target),
+    ]);
+    const device = { id: 'dev-previa', code: 'D0', uid: caller, role: 'admin' as const, permissions: [] as [] };
+    try {
+      expect(await changeAccount(oldEnv, device, target, { action: 'quitar' })).toEqual({ uid: target, status: 'quitada' });
+      expect(await db.prepare('SELECT status, permissions, removed_at FROM accounts WHERE uid = ?').bind(target).first())
+        .toMatchObject({ status: 'activa', permissions: '["pedidos"]', removed_at: expect.any(String) });
+      expect(await db.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(target).first()).toBeNull();
+      expect(await changeAccount(oldEnv, device, target, { action: 'devolver' })).toEqual({ uid: target, status: 'activa' });
+      expect(await db.prepare('SELECT status, permissions, removed_at, removed_by FROM accounts WHERE uid = ?').bind(target).first())
+        .toEqual({ status: 'activa', permissions: '["pedidos"]', removed_at: null, removed_by: null });
+      expect(await db.prepare('SELECT uid FROM allowlist WHERE uid = ?').bind(target).first()).toEqual({ uid: target });
+    } finally {
+      await db.batch([
+        db.prepare('DELETE FROM allowlist WHERE uid IN (?, ?)').bind(caller, target),
+        db.prepare('DELETE FROM accounts WHERE uid IN (?, ?)').bind(caller, target),
+      ]);
+    }
   });
 
   it('en 0006 GET /account sigue compatible, POST perfil responde 503 sin escribir y 0007 guarda normal', async () => {
@@ -275,7 +470,7 @@ describe('perfil con esquema previo (0006) y migración 0007', () => {
         "INSERT INTO accounts (uid, email, name, role, status, permissions) VALUES (?, 'previa@ejemplo.test', 'Previa Ficticia', 'admin', 'activa', '[]')",
       ).bind(uid),
     ]);
-    const device = { id: 'dev-previa', code: 'D1', uid, role: 'admin' as const, permissions: [] as [] };
+    const device = { id: 'dev-perfil-previa', code: 'D1', uid, role: 'admin' as const, permissions: [] as [] };
     const rowBefore = await db.prepare('SELECT * FROM accounts WHERE uid = ?').bind(uid).first();
     // GET /account tolera el esquema 0006: conserva el nombre viejo y bio/photo como null.
     expect(await myAccount(oldEnv, device)).toMatchObject({ uid, name: 'Previa Ficticia', bio: null, photo: null });
@@ -312,7 +507,15 @@ describe('perfil con esquema previo (0006) y migración 0007', () => {
     expect(await db.prepare('SELECT uid, name, bio, photo FROM accounts WHERE uid = ?').bind(uid).first())
       .toEqual({ uid, name: 'Previa Ficticia', bio: null, photo: null });
     for (const query of migration!.queries) expect(query).not.toMatch(/\b(DROP|RENAME|DELETE)\b/i);
-    // Tras aplicar 0007 la lectura y la escritura del perfil nuevo funcionan sobre la misma fila.
+    const migratedRow = await db.prepare('SELECT * FROM accounts WHERE uid = ?').bind(uid).first();
+    // Negativo: sin fila real en devices, la escritura del perfil queda en not_allowed y no toca la cuenta.
+    await expect(updateOwnProfile117(oldEnv, device, {
+      name: 'Sin Dispositivo', bio: 'No guardar', photo,
+    })).rejects.toMatchObject({ code: 'not_allowed' });
+    expect(await db.prepare('SELECT * FROM accounts WHERE uid = ?').bind(uid).first()).toEqual(migratedRow);
+
+    // Con el dispositivo vigente para uid/id, la lectura y escritura del perfil nuevo funcionan sobre la misma fila.
+    await insertDeviceRow(db, device);
     const updated = await updateOwnProfile117(oldEnv, device, {
       name: 'Previa Actualizada', bio: 'Ya cabe', photo,
     });
@@ -320,5 +523,13 @@ describe('perfil con esquema previo (0006) y migración 0007', () => {
     expect(await myAccount(oldEnv, device)).toMatchObject({ uid, name: 'Previa Actualizada', bio: 'Ya cabe', photo });
     expect(await updateOwnProfile117(oldEnv, device, { photo: null }))
       .toMatchObject({ uid, name: 'Previa Actualizada', bio: 'Ya cabe', photo: null });
+    const savedRow = await db.prepare('SELECT * FROM accounts WHERE uid = ?').bind(uid).first();
+
+    // Negativo: revocado el dispositivo, la misma sesión vuelve a quedar en not_allowed sin escribir.
+    await db.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND uid = ?')
+      .bind(new Date().toISOString(), device.id, uid).run();
+    await expect(updateOwnProfile117(oldEnv, device, { name: 'Revocada Ficticia', bio: 'No guardar' }))
+      .rejects.toMatchObject({ code: 'not_allowed' });
+    expect(await db.prepare('SELECT * FROM accounts WHERE uid = ?').bind(uid).first()).toEqual(savedRow);
   });
 });
