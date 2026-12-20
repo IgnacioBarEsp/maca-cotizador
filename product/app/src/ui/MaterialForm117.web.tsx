@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, SyntheticEvent } from "react";
+import type { FormEvent, KeyboardEvent, SyntheticEvent } from "react";
 import {
   beginForm117,
   newPresentation117,
@@ -10,9 +10,36 @@ import {
 } from "../catalog/materialForm117";
 import type { Form117, PresentationForm117 } from "../catalog/materialForm117";
 import { formatMoney, moneyInput } from "../catalog/format";
-import type { MaterialFormProps117 } from "../catalog/materialTypes117";
+import type { MaterialFormProps117, MaterialPresentationBinRequest117 } from "../catalog/materialTypes117";
 import { materialInputOf } from "../catalog/repository";
 import type { MaterialRecord } from "../catalog/repository";
+import type { PresentationBinChangeResult117 } from "../catalog/materials117";
+import type { MaterialPresentation } from "../../../shared/src/domain/material-presentations";
+import { binPresentation, isBinnedPresentation, restorePresentation } from "../../../shared/src/domain/presentation-bin117";
+import { PresentationBinNotice117, PRESENTATION_BIN_TEXT117 } from "./PresentationBinNotice117.web";
+import { MergeMaterials117 } from "./MergeMaterials117.web";
+import {
+  loadMergeReceipt117,
+  mergeReceiptFor117,
+  saveMergeReceipt117,
+  type MaterialMergeReceiptSummary117,
+} from "./mergeMaterialsTypes117";
+
+const MENU_ITEM117 = {
+  minHeight: 48,
+  width: "100%",
+  padding: "10px 12px",
+  border: 0,
+  borderRadius: 4,
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  fontWeight: 600,
+  textAlign: "left",
+  cursor: "pointer",
+  whiteSpace: "normal",
+  overflowWrap: "anywhere",
+} as const;
 
 const KIND_LABELS: Record<string, string> = {
   flor: "Flor",
@@ -54,6 +81,30 @@ type MaterialForm117Props = MaterialFormProps117 & {
   initialPresentationId?: string | null;
 };
 
+type BinNotice117 = {
+  kind: "retired" | "conflict" | "error";
+  id: string;
+  name: string;
+  message?: string;
+  expectedRevision?: number;
+  expectedFingerprint?: string;
+};
+
+const RETIRE_ACTION_STYLE = {
+  minHeight: 48,
+  minWidth: 48,
+  padding: "0 8px",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  background: "transparent",
+  border: 0,
+  color: "inherit",
+  font: "inherit",
+  textDecoration: "underline",
+  cursor: "pointer",
+} as const;
+
 export function MaterialForm117(props: MaterialForm117Props) {
   const originalRef = useRef<MaterialRecord | null>(props.original);
   const original = originalRef.current;
@@ -76,6 +127,26 @@ export function MaterialForm117(props: MaterialForm117Props) {
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const merge = props.merge;
+  const canMerge = Boolean(merge?.can && original);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mergeView, setMergeView] = useState<"pick" | "receipt" | null>(null);
+  const [receipt, setReceipt] = useState<MaterialMergeReceiptSummary117 | null>(
+    () => (canMerge && original && merge ? loadMergeReceipt117(original.id, merge.scope) : null),
+  );
+  const optionsRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const mergeWasOpen = useRef(false);
+  const presentationBin = props.presentationBin ?? null;
+  const holdPresentations =
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === "true";
+  const canPresentationBin = !holdPresentations && Boolean(presentationBin?.can && original);
+  const [binNotice, setBinNotice] = useState<BinNotice117 | null>(null);
+  const [binBusy, setBinBusy] = useState(false);
+  const [, setBinVersion] = useState(0);
+  const binBusyRef = useRef(false);
+  const retireRefs = useRef(new Map<string, HTMLButtonElement>());
+  const focusRetireRef = useRef<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -100,6 +171,214 @@ export function MaterialForm117(props: MaterialForm117Props) {
     }
     target.focus({ preventScroll: true });
   }, [focusPresentationId]);
+
+  // Al cambiar de cuenta o de ficha no se reutiliza el recibo anterior ni queda abierta la hoja.
+  useEffect(() => {
+    setMenuOpen(false);
+    setMergeView(null);
+    if (!canMerge || !original || !merge) {
+      setReceipt(null);
+      return;
+    }
+    setReceipt(loadMergeReceipt117(original.id, merge.scope));
+  }, [canMerge, original?.id, merge?.scope]);
+
+  // El listado de la sesión recupera el recibo persistente tras recargar, aunque no haya caché local.
+  useEffect(() => {
+    if (!canMerge || !original || !merge || typeof merge.port.list !== "function") return;
+    let cancelled = false;
+    const id = original.id;
+    const scope = merge.scope;
+    void merge.port.list().then((list) => {
+      if (cancelled || !mountedRef.current) return;
+      const latest = mergeReceiptFor117(list, id);
+      if (!latest) return;
+      setReceipt((previous) => {
+        if (previous) {
+          const previousAt = Date.parse(previous.at);
+          const latestAt = Date.parse(latest.at);
+          if (
+            previousAt > latestAt ||
+            (previousAt === latestAt && previous.reversal && !latest.reversal)
+          ) {
+            return previous;
+          }
+        }
+        saveMergeReceipt117(id, latest, scope);
+        return latest;
+      });
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [canMerge, original?.id, merge?.scope, merge?.port]);
+
+  // Al cerrar la unión, el foco vuelve al disparador ⋮ de la ficha abierta.
+  useEffect(() => {
+    if (mergeView !== null) {
+      mergeWasOpen.current = true;
+      return;
+    }
+    if (mergeWasOpen.current) {
+      mergeWasOpen.current = false;
+      optionsRef.current?.focus();
+    }
+  }, [mergeView]);
+
+  // El menú toma el foco sólo si aún no está dentro de sus opciones (no roba el foco actual).
+  useEffect(() => {
+    if (!menuOpen) return;
+    const active = document.activeElement;
+    if (!menuRef.current?.contains(active)) {
+      menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+    }
+    const onPointer = (event: PointerEvent) => {
+      const node = event.target as Node | null;
+      if (node && (menuRef.current?.contains(node) || optionsRef.current?.contains(node))) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    return () => document.removeEventListener("pointerdown", onPointer);
+  }, [menuOpen]);
+
+  const closeMenu = (returnFocus = true): void => {
+    setMenuOpen(false);
+    if (returnFocus) optionsRef.current?.focus();
+  };
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [],
+    );
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(index + 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(index - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (event.key === "Tab") {
+      setMenuOpen(false);
+    }
+  };
+
+  const openMerge = (next: "pick" | "receipt"): void => {
+    setMenuOpen(false);
+    setMergeView(next);
+  };
+
+  useEffect(() => {
+    const id = focusRetireRef.current;
+    if (!id) return;
+    focusRetireRef.current = null;
+    retireRefs.current.get(id)?.focus();
+  });
+
+  const changeBin = async (materialId: string, presentationId: string, action: "retire" | "restore", expectedRevision?: number, expectedFingerprint?: string): Promise<PresentationBinChangeResult117> => {
+    if (holdPresentations || !presentationBin?.can) throw new Error("No autorizado.");
+    const change = presentationBin.port?.change;
+    if (typeof change !== "function") throw new Error("No se pudo actualizar la presentación.");
+    const request: MaterialPresentationBinRequest117 = {
+      materialId, presentationId, action,
+      ...(typeof expectedRevision === "number" ? { expectedRevision } : {}),
+      ...(expectedFingerprint !== undefined ? { expectedFingerprint } : {}),
+    };
+    return change(request);
+  };
+
+  const applyBin = (result: PresentationBinChangeResult117, id: string, retire: boolean): void => {
+    const current = originalRef.current;
+    if (!current) return;
+    let parsedList: MaterialPresentation[] | null = null;
+    try {
+      const parsed: unknown = JSON.parse(result.fingerprint);
+      if (Array.isArray(parsed)) parsedList = parsed as MaterialPresentation[];
+    } catch {
+      parsedList = null;
+    }
+    let next: MaterialPresentation[] = current.presentations ?? [];
+    if (parsedList !== null) {
+      next = parsedList;
+    } else {
+      const list = current.presentations ?? [];
+      try {
+        next = retire
+          ? binPresentation(list, id, new Date().toISOString())
+          : restorePresentation(list, id);
+      } catch {
+        next = list;
+      }
+    }
+    const oldRev = (current as unknown as { revision?: unknown }).revision;
+    const nextRecord: MaterialRecord = { ...current, presentations: next };
+    if (typeof oldRev === "number" && result.opId !== null) {
+      (nextRecord as unknown as { revision?: number }).revision = oldRev + 1;
+    }
+    originalRef.current = nextRecord;
+    if (mountedRef.current) setBinVersion((value) => value + 1);
+  };
+
+  const retirePresentation = async (index: number): Promise<void> => {
+    const row = v.presentations[index];
+    const current = originalRef.current;
+    const saved = current?.presentations?.find((p) => p.id === row?.id);
+    if (!row || row.source !== "saved" || !current || !canPresentationBin || holdPresentations || !saved ||
+        isBinnedPresentation(saved) || binBusyRef.current || busyRef.current) return;
+    const name = row.label.trim() || saved.label;
+    const revision = (current as unknown as { revision?: number }).revision;
+    binBusyRef.current = true; setBinBusy(true); setError("");
+    try {
+      const result = await changeBin(current.id, saved.id, "retire", revision, JSON.stringify(current.presentations ?? []));
+      if (result.state !== "binned") {
+        throw new Error("No se pudo confirmar el retiro.");
+      }
+      applyBin(result, saved.id, true);
+      if (mountedRef.current) {
+        const expectedRevision = (originalRef.current as unknown as { revision?: number } | null)?.revision;
+        setBinNotice({ kind: "retired", id: saved.id, name, expectedFingerprint: result.fingerprint,
+          ...(typeof expectedRevision === "number" ? { expectedRevision } : {}) });
+      }
+    } catch (cause) {
+      if (mountedRef.current) setBinNotice({ kind: "error", id: saved.id, name,
+        message: cause instanceof Error && cause.message.trim() ? cause.message : "No se pudo retirar la presentación." });
+    } finally {
+      binBusyRef.current = false;
+      if (mountedRef.current) setBinBusy(false);
+    }
+  };
+
+  const undoRetirePresentation = async (): Promise<void> => {
+    const notice = binNotice;
+    const current = originalRef.current;
+    if (!notice || notice.kind !== "retired" || !current || !canPresentationBin || holdPresentations || binBusyRef.current) return;
+    binBusyRef.current = true; setBinBusy(true); setError("");
+    try {
+      const result = await changeBin(current.id, notice.id, "restore", notice.expectedRevision, notice.expectedFingerprint);
+      if (result.state !== "restored") throw new Error("La lista de presentaciones cambió; la presentación sigue retirada.");
+      focusRetireRef.current = notice.id;
+      applyBin(result, notice.id, false);
+      if (mountedRef.current) setBinNotice(null);
+    } catch (cause) {
+      if (mountedRef.current) setBinNotice({ kind: "conflict", id: notice.id, name: notice.name,
+        message: cause instanceof Error && cause.message.trim() ? cause.message : "La lista de presentaciones cambió.",
+        ...(notice.expectedRevision !== undefined ? { expectedRevision: notice.expectedRevision } : {}),
+        ...(notice.expectedFingerprint !== undefined ? { expectedFingerprint: notice.expectedFingerprint } : {}) });
+    } finally {
+      binBusyRef.current = false;
+      if (mountedRef.current) setBinBusy(false);
+    }
+  };
 
   const patch = (changes: Partial<Form117>): void => {
     setV((prev) => ({ ...prev, ...changes }));
@@ -214,6 +493,11 @@ export function MaterialForm117(props: MaterialForm117Props) {
   };
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>): void => {
+    if (menuOpen) {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
     event.preventDefault();
     if (!busyRef.current) {
       props.close();
@@ -224,7 +508,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault();
-    if (busyRef.current) {
+    if (busyRef.current || binBusyRef.current) {
       return;
     }
 
@@ -289,6 +573,7 @@ export function MaterialForm117(props: MaterialForm117Props) {
   ).sort((a, b) => a.localeCompare(b, "es"));
 
   return (
+    <>
     <dialog
       ref={dialogRef}
       className="clientDialog"
@@ -298,19 +583,93 @@ export function MaterialForm117(props: MaterialForm117Props) {
         <form className="clientForm stack" onSubmit={handleSubmit}>
           <div className="head">
             <h2>Flor o insumo</h2>
-            <button
-              type="button"
-              className="btn light"
-              data-testid="stock-dismiss"
-              disabled={busy}
-              onClick={() => {
-                if (!busyRef.current) {
-                  props.close();
-                }
-              }}
-            >
-              Cerrar
-            </button>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              {canMerge && (
+                <div>
+                  <button
+                    ref={optionsRef}
+                    type="button"
+                    className="btn light"
+                    data-testid="stock-options"
+                    aria-label="Opciones de la ficha"
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    aria-controls="stock-options-menu"
+                    disabled={busy}
+                    onClick={() => setMenuOpen((open) => !open)}
+                    onKeyDown={(event) => {
+                      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !menuOpen) {
+                        event.preventDefault();
+                        setMenuOpen(true);
+                      }
+                    }}
+                  >
+                    ⋮
+                  </button>
+                  {menuOpen && (
+                    <div
+                      ref={menuRef}
+                      id="stock-options-menu"
+                      role="menu"
+                      aria-label="Opciones de la ficha"
+                      data-testid="stock-options-menu"
+                      onKeyDown={onMenuKeyDown}
+                      style={{
+                        position: "absolute",
+                        right: 0,
+                        top: "calc(100% + 6px)",
+                        zIndex: 5,
+                        display: "grid",
+                        gap: 4,
+                        minWidth: 200,
+                        maxWidth: "calc(100vw - 40px)",
+                        padding: 8,
+                        border: "1px solid #d9c7ae",
+                        borderRadius: 12,
+                        background: "#fffdf8",
+                        boxShadow: "0 12px 32px #2c261f33",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="stock-merge-open"
+                        disabled={busy}
+                        style={MENU_ITEM117}
+                        onClick={() => openMerge("pick")}
+                      >
+                        Unir con otra ficha…
+                      </button>
+                      {receipt && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="stock-merge-receipt"
+                          disabled={busy}
+                          style={MENU_ITEM117}
+                          onClick={() => openMerge("receipt")}
+                        >
+                          Ver recibo de unión
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              <button
+                type="button"
+                className="btn light"
+                data-testid="stock-dismiss"
+                disabled={busy}
+                onClick={() => {
+                  if (!busyRef.current) {
+                    props.close();
+                  }
+                }}
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         {original ? (
           <>
@@ -457,6 +816,12 @@ export function MaterialForm117(props: MaterialForm117Props) {
               presentation.packN,
               presentation.packCost,
             );
+            const savedRow = original?.presentations?.find(
+              (entry) => entry.id === presentation.id,
+            );
+            const retired = Boolean(savedRow && isBinnedPresentation(savedRow));
+            const canRetire =
+              presentation.source === "saved" && canPresentationBin && Boolean(savedRow);
             const presentationUnits: string[] = [...PRESENTATION_UNITS];
             if (
               presentation.unit !== "" &&
@@ -495,6 +860,30 @@ export function MaterialForm117(props: MaterialForm117Props) {
                     >
                       Quitar
                     </button>
+                  )}
+                  {canRetire && !retired && (
+                    <button
+                      ref={(node) => {
+                        if (node) retireRefs.current.set(presentation.id, node);
+                        else retireRefs.current.delete(presentation.id);
+                      }}
+                      type="button"
+                      className="link"
+                      data-testid={`presentation-retire-${index}`}
+                      aria-label={`Retirar ${presentation.label.trim() || "presentación"}`}
+                      disabled={busy || binBusy}
+                      onClick={() => {
+                        void retirePresentation(index);
+                      }}
+                      style={RETIRE_ACTION_STYLE}
+                    >
+                      Retirar
+                    </button>
+                  )}
+                  {retired && (
+                    <small data-testid={`presentation-retired-${index}`} title={PRESENTATION_BIN_TEXT117}>
+                      Retirada
+                    </small>
                   )}
                 </div>
 
@@ -587,6 +976,17 @@ export function MaterialForm117(props: MaterialForm117Props) {
               </section>
             );
           })}
+          {!holdPresentations && binNotice && (
+            <PresentationBinNotice117
+              kind={binNotice.kind}
+              presentationName={binNotice.name}
+              message={binNotice.message}
+              busy={busy || binBusy}
+              onUndo={() => {
+                void undoRetirePresentation();
+              }}
+            />
+          )}
           {removedPresentation !== null && (
             <div
               className="msg"
@@ -651,12 +1051,28 @@ export function MaterialForm117(props: MaterialForm117Props) {
             type="submit"
             className="btn"
             data-testid="stock-save"
-            disabled={busy}
+            disabled={busy || binBusy}
           >
             Confirmar costos de este insumo
           </button>
         </div>
       </form>
     </dialog>
+    {mergeView !== null && merge && original && (
+      <MergeMaterials117
+        key={`${original.id}\u0002${merge.scope}\u0002${mergeView}`}
+        target={original}
+        items={props.items}
+        port={merge.port}
+        scope={merge.scope}
+        view={mergeView}
+        initialReceipt={mergeView === "receipt" ? receipt : null}
+        close={() => setMergeView(null)}
+        onReceipt={(next) => {
+          if (next) setReceipt(next);
+        }}
+      />
+    )}
+    </>
   );
 }

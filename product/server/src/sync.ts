@@ -116,7 +116,8 @@ export async function pull(env: Env, device: DeviceContext, cursor: number, epoc
  */
 export async function pullBody(env: Env, device: DeviceContext, cursor: number, epoch: string, pricingReceipts: string[] = []): Promise<string> {
   const { results } = await env.DB.prepare(
-    'SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields FROM records WHERE seq > ? ORDER BY seq LIMIT ?',
+    `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields
+     FROM records WHERE seq > ? AND entity <> 'reserved' ORDER BY seq LIMIT ?`,
   )
     .bind(cursor, PULL_PAGE_LIMIT + 1)
     .all<RecordRow>();
@@ -321,6 +322,13 @@ async function planOperation(
       ) {
         return invalid(op, 'forbidden', null);
       }
+      // #609: direct creation never writes presentation bin metadata, not even for an administrator.
+      if (op.entity === 'material') {
+        const createdPresentations = parsePresentationList117(op.fields);
+        if (createdPresentations?.some(hasPresentationBinField117)) {
+          return invalid(op, 'forbidden', null);
+        }
+      }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
@@ -433,6 +441,11 @@ async function planOperation(
         device.role !== 'admin'
       ) {
         return invalid(op, 'forbidden', current);
+      }
+      // #609: changing nested bin metadata is admin-only, and a retired presentation id may never be erased.
+      if (op.entity === 'material') {
+        const binProblem = presentationBinProblem117(before, merged, device.role === 'admin');
+        if (binProblem) return invalid(op, binProblem, current);
       }
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
@@ -711,6 +724,68 @@ async function planOperation(
       };
     }
   }
+}
+
+type PresentationEntry117 = Record<string, unknown>;
+
+function hasPresentationBinField117(entry: unknown): boolean {
+  return entry !== null
+    && typeof entry === 'object'
+    && !Array.isArray(entry)
+    && (Object.hasOwn(entry, 'binnedAt117') || Object.hasOwn(entry, 'previousActive117'));
+}
+
+function parsePresentationList117(fields: Fields): PresentationEntry117[] | null {
+  const raw = fields.presentations;
+  if (raw == null) return [];
+  if (typeof raw !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed as PresentationEntry117[] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * #609: nested presentation bin metadata belongs to an explicit admin action. Ordinary edits keep the mark
+ * untouched and remain valid for the catalog permission. A retired presentation id cannot be physically removed.
+ */
+function presentationBinProblem117(before: Fields, after: Fields, isAdmin: boolean): string | null {
+  const previous = parsePresentationList117(before);
+  const next = parsePresentationList117(after);
+  // Malformed lists are left to the shared dictionary, which rejects the whole record.
+  if (previous === null || next === null) return null;
+
+  const previousById = new Map<string, PresentationEntry117>();
+  for (const entry of previous) {
+    if (entry !== null && typeof entry === 'object' && !Array.isArray(entry) && typeof entry.id === 'string') {
+      previousById.set(entry.id, entry);
+    }
+  }
+  const nextById = new Map<string, PresentationEntry117>();
+  for (const entry of next) {
+    if (entry !== null && typeof entry === 'object' && !Array.isArray(entry) && typeof entry.id === 'string') {
+      nextById.set(entry.id, entry);
+    }
+  }
+
+  let metadataChanged = false;
+  for (const [id, entry] of previousById) {
+    const current = nextById.get(id);
+    if (!current) {
+      // A binned row stays in the list so recipes and quotes keep their identity and price.
+      if (Object.hasOwn(entry, 'binnedAt117')) return 'bad_fields:presentations:retirada';
+      continue;
+    }
+    const fieldsChanged = (['binnedAt117', 'previousActive117'] as const).some((field) =>
+      Object.hasOwn(entry, field) !== Object.hasOwn(current, field) || entry[field] !== current[field]);
+    if (fieldsChanged) metadataChanged = true;
+  }
+  for (const [id, entry] of nextById) {
+    if (!previousById.has(id) && hasPresentationBinField117(entry)) metadataChanged = true;
+  }
+  return metadataChanged && !isAdmin ? 'forbidden' : null;
 }
 
 /**

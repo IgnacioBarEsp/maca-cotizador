@@ -3,6 +3,7 @@
 
 import {readAnswer117} from './answer117';
 import {readStock541} from './shelf117';
+import {readStockAliases117} from './stock-aliases117';
 import {readDates547} from './dates117';
 import {readBooking117} from './booking-fields117';
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
@@ -10,6 +11,7 @@ import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, ty
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE, RECIPE_UNITS } from './material-presentations';
+import { isValidPresentationBin } from './presentation-bin117';
 export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
@@ -38,6 +40,7 @@ const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
 
 /** Fields only the server or the retention process writes; a device operation that sets them is refused. */
 export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
+  setting: ['stockAliases117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
   order: ['folioReview', 'anonymizedAt'],
@@ -304,8 +307,15 @@ const readJsonArray = (value: unknown): unknown[] | null => {
   }
 };
 
+const PRESENTATION_KEYS = new Set([
+  'id', 'label', 'unitsPerPackage', 'recipeUnit', 'size', 'colorId',
+  'packagePriceCents', 'seasonPriceCents', 'active', 'base', 'binnedAt117', 'previousActive117',
+]);
+
 const isPresentation = (entry: unknown): boolean => {
   if (!isObject(entry) || !isPresentationId(entry.id) || !isShortText(entry.label) || typeof entry.active !== 'boolean') return false;
+  if (Object.keys(entry).some((key) => !PRESENTATION_KEYS.has(key))) return false;
+  if (!isValidPresentationBin(entry)) return false;
   if (entry.base !== undefined && entry.base !== true) return false;
   if (entry.size !== undefined && !isShortText(entry.size)) return false;
   if (entry.colorId !== undefined && !isPresentationId(entry.colorId)) return false;
@@ -321,6 +331,10 @@ const isPresentation = (entry: unknown): boolean => {
     packagePriceCents: entry.packagePriceCents,
     seasonPriceCents: entry.seasonPriceCents,
     recipeUnit: entry.recipeUnit,
+    base: entry.base,
+    active: entry.active,
+    binnedAt117: entry.binnedAt117,
+    previousActive117: entry.previousActive117,
   });
 };
 
@@ -397,6 +411,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     factors: req(jsonList(isFactor, 1, MAX_PRICES, (items) => exactlyOneBase(items) && uniqueIds(items))),
     pricingMode: opt(oneOf(PRICING_MODES)),
     shelf117: opt((value) => typeof value === 'string' && readStock541(value) !== null ? null : 'json'),
+    stockAliases117: opt((value) => typeof value === 'string' && readStockAliases117(value) !== null ? null : 'json'),
     dates117: opt((value) => typeof value === 'string' && readDates547(value) !== null ? null : 'json'),
     depositPercent: req(integer(0, 100)),
     leadTimeHours: req(integer(0, 24 * 60)),

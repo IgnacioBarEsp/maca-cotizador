@@ -652,6 +652,81 @@ describe('shelfStore117', () => {
     ).rejects.toThrow();
     expect(await d.store.listPending()).toHaveLength(0);
   });
+
+  it('lee stockAliases117 opcional por taller sin tocar el ajuste al guardar existencias', async () => {
+    const d = makeDeps();
+    const aliases = JSON.stringify([
+      ['rosa-vieja|tallo|p-viejo', 'rosa|tallo|p-nuevo'],
+    ]);
+    const raw = encodeStock541({
+      v: 1,
+      modes: [],
+      counts: [[Date.parse('2026-12-18T09:00:00.000Z'), 'rosa|tallo|p-nuevo', 300]],
+      bought: [],
+    });
+    await d.store.applyPullPage(
+      [
+        {
+          entity: 'setting',
+          id: SETTING_ID,
+          revision: 1,
+          lastOpId: null,
+          updatedBy: null,
+          seq: 1,
+          deleted: false,
+          fields: { ...SEED_SETTINGS, shelf117: raw, stockAliases117: aliases },
+        },
+      ],
+      {},
+    );
+
+    const base = await loadPurchases117(d, allow);
+    expect(base.stockAliases117).toEqual([
+      ['rosa-vieja|tallo|p-viejo', 'rosa|tallo|p-nuevo'],
+    ]);
+
+    const saved = await savePurchases117(d, allow, base, {
+      kind: 'mode',
+      mode: 'Manual',
+    });
+    expect(saved.stockAliases117).toEqual(base.stockAliases117);
+    const pending = await d.store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(Object.keys(pending[0]?.op.fields ?? {})).toEqual(['shelf117']);
+    const setting = await d.store.getRecord('setting', SETTING_ID);
+    expect(setting?.fields['stockAliases117']).toBe(aliases);
+  });
+
+  it('carga legado sin stockAliases117 y rechaza alias inválidos', async () => {
+    const d = makeDeps();
+    await seed(d);
+    const legacy = await loadPurchases117(d, allow);
+    expect(legacy.stockAliases117).toEqual([]);
+
+    const bad = makeDeps();
+    await bad.store.applyPullPage(
+      [
+        {
+          entity: 'setting',
+          id: SETTING_ID,
+          revision: 1,
+          lastOpId: null,
+          updatedBy: null,
+          seq: 1,
+          deleted: false,
+          fields: {
+            ...SEED_SETTINGS,
+            stockAliases117: JSON.stringify([
+              ['rosa|tallo|p-uno', 'rosa|tallo|p-dos'],
+              ['rosa|tallo|p-dos', 'rosa|tallo|p-tres'],
+            ]),
+          },
+        },
+      ],
+      {},
+    );
+    await expect(loadPurchases117(bad, allow)).rejects.toThrow();
+  });
 });
 
 describe('claves y snapshots compatibles #612', () => {

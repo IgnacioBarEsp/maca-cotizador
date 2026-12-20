@@ -1,5 +1,9 @@
 import { encodeStock541, formatStockKey541, parseStockKey541 } from '../../../shared/src/domain/shelf117';
 import type { Mode541, Stock541 } from '../../../shared/src/domain/shelf117';
+import {
+  buildStockAliasIndex117,
+  type StockAliasIndex117,
+} from '../../../shared/src/domain/stock-aliases117';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import type { MaterialRecord } from '../catalog/repository';
 import type { OrderRecord } from './repository';
@@ -555,7 +559,11 @@ function isMaterialLine541(line: OrderRecord['lines'][number]): line is Material
   return line.type === 'material';
 }
 
-function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
+function parseOrder541(
+  order: OrderRecord,
+  index: number,
+  aliases: StockAliasIndex117,
+): ParsedOrder541 {
   const qtyByKey = new Map<string, number>();
   const packByKey = new Map<string, number>();
   const nameByKey = new Map<string, string>();
@@ -602,10 +610,13 @@ function parseOrder541(order: OrderRecord, index: number): ParsedOrder541 {
 
   for (const line of ingredients) {
     const presentationId = optionalPresentationId541(line.presentationId);
-    const key = formatStockKey541(line.materialId, line.recipeUnit, presentationId);
-    if (key === null) {
+    const rawKey = formatStockKey541(line.materialId, line.recipeUnit, presentationId);
+    if (rawKey === null) {
       throw new Error('El insumo del pedido no es válido.');
     }
+    // Las líneas congeladas y los extras conservan su unidad, cantidad y
+    // precio; solo se resuelven al bucket canónico de su clave de stock.
+    const key = aliases.resolve(rawKey);
     const rawPack = line.unitsPerPackage;
     const pack = Number.isFinite(rawPack) && rawPack > 0 ? rawPack : 1;
     const multiplier = line.measure === 'paquete' ? pack : 1;
@@ -753,17 +764,48 @@ function token541(
   return fnv1a64_541(key + '|' + pairs + '|' + need);
 }
 
+function sourceAliasIndex541(source: Source541): StockAliasIndex117 {
+  return buildStockAliasIndex117(source.stockAliases117);
+}
+
+function equivalentTokens541(
+  rowKey: string,
+  orders: readonly { id: string; qty: number }[],
+  need: number,
+  aliases: StockAliasIndex117,
+): string[] {
+  const tokens = [token541(rowKey, orders, need)];
+  for (const origin of aliases.origins(rowKey)) {
+    if (origin === rowKey) continue;
+    const token = token541(origin, orders, need);
+    if (!tokens.includes(token)) tokens.push(token);
+  }
+  return tokens;
+}
+
 function buildView541(source: Source541, range: Range541): View541 {
   const stock = source.stock;
+  const aliases = sourceAliasIndex541(source);
   const colorLabelsByMaterial = buildColorLabelsByMaterial541(source.items);
 
   const itemByKey = new Map<string, ItemInfo541>();
+  const directCatalogKey = new Map<string, boolean>();
   for (const material of source.items) {
     if (!material) continue;
-    for (const info of parseItem541(material)) {
-      const previous = itemByKey.get(info.key);
-      if (previous === undefined || info.catalogRank > previous.catalogRank) {
-        itemByKey.set(info.key, info);
+    for (const parsedInfo of parseItem541(material)) {
+      const key = aliases.resolve(parsedInfo.key);
+      const info = key === parsedInfo.key ? parsedInfo : { ...parsedInfo, key };
+      const direct = key === parsedInfo.key;
+      const previous = itemByKey.get(key);
+      const previousDirect = directCatalogKey.get(key) === true;
+      if (
+        previous === undefined ||
+        (direct !== previousDirect
+          ? direct
+          : info.catalogRank > previous.catalogRank)
+      ) {
+        itemByKey.set(key, info);
+        directCatalogKey.set(key, direct);
       }
     }
   }
@@ -773,7 +815,7 @@ function buildView541(source: Source541, range: Range541): View541 {
     const order = source.orders[index];
     if (!order) continue;
     if (order.practice) continue;
-    parsedOrders.push(parseOrder541(order, index));
+    parsedOrders.push(parseOrder541(order, index, aliases));
   }
 
   const mode = modeAt541(stock.modes, Number.POSITIVE_INFINITY);
@@ -802,6 +844,7 @@ function buildView541(source: Source541, range: Range541): View541 {
     index: number;
     key: string;
     value: number;
+    direct: boolean;
   };
   type TransitionEvent541 = {
     kind: 1;
@@ -818,12 +861,18 @@ function buildView541(source: Source541, range: Range541): View541 {
   for (let i = 0; i < stock.counts.length; i += 1) {
     const entry = stock.counts[i];
     if (!entry) continue;
+    const rawKey = entry[1];
+    const key = aliases.resolve(rawKey);
     events.push({
       kind: 0,
       time: entry[0],
       index: i,
-      key: entry[1],
+      key,
       value: entry[2],
+      // El stock físico ya migrado vive en la clave canónica; un evento
+      // heredado en la clave antigua nunca se suma al canónico. Si ambos
+      // coinciden en el instante, el recuento canónico directo es el vigente.
+      direct: rawKey === key,
     });
   }
 
@@ -852,7 +901,12 @@ function buildView541(source: Source541, range: Range541): View541 {
   events.sort((a, b) => {
     if (a.time !== b.time) return a.time - b.time;
     if (a.kind !== b.kind) return a.kind - b.kind;
-    if (a.kind === 0 && b.kind === 0) return a.index - b.index;
+    if (a.kind === 0 && b.kind === 0) {
+      if (a.key === b.key && a.direct !== b.direct) {
+        return a.direct ? 1 : -1;
+      }
+      return a.index - b.index;
+    }
     if (a.kind === 1 && b.kind === 1) {
       return (
         comparePlain(a.parsed.order.id, b.parsed.order.id) ||
@@ -964,10 +1018,10 @@ function buildView541(source: Source541, range: Range541): View541 {
 
   const rowKeys = new Set<string>();
   for (const info of itemByKey.values()) {
-    if (info.active) rowKeys.add(info.key);
+    if (info.active) rowKeys.add(aliases.resolve(info.key));
   }
   for (const entry of stock.counts) {
-    const key = entry[1];
+    const key = aliases.resolve(entry[1]);
     if (key.length > 0) rowKeys.add(key);
   }
   for (const parsed of parsedOrders) {
@@ -1137,7 +1191,7 @@ function buildView541(source: Source541, range: Range541): View541 {
   });
 
   const rows: ShelfRow541[] = [];
-  const rowTokenSet = new Set<string>();
+  const acceptedTokenToRow = new Map<string, string>();
 
   for (const key of rowKeys) {
     const display = displayByKey.get(key);
@@ -1169,7 +1223,17 @@ function buildView541(source: Source541, range: Range541): View541 {
       requiredOrders.reduce((sum, order) => sum + order.qty, 0);
     const need = Math.max(0, required - available);
     const token = token541(key, requiredOrders, need);
-    rowTokenSet.add(token);
+    const equivalentTokens = equivalentTokens541(
+      key,
+      requiredOrders,
+      need,
+      aliases,
+    );
+    for (const equivalent of equivalentTokens) {
+      if (!acceptedTokenToRow.has(equivalent)) {
+        acceptedTokenToRow.set(equivalent, token);
+      }
+    }
 
     rows.push({
       key,
@@ -1195,11 +1259,13 @@ function buildView541(source: Source541, range: Range541): View541 {
   const bought: string[] = [];
   const seenBought = new Set<string>();
   for (const token of stock.bought) {
-    if (seenBought.has(token)) continue;
-    if (rowTokenSet.has(token)) {
-      seenBought.add(token);
-      bought.push(token);
-    }
+    // Una marca guardada con la clave antigua sigue cubriendo la misma
+    // lista/need de su fila canónica; se expone una sola vez con su token vivo.
+    const canonicalToken = acceptedTokenToRow.get(token);
+    if (canonicalToken === undefined) continue;
+    if (seenBought.has(canonicalToken)) continue;
+    seenBought.add(canonicalToken);
+    bought.push(canonicalToken);
   }
 
   return {
@@ -1486,12 +1552,43 @@ export function changeStock541(
       throw new Error('La marca del insumo no es válida.');
     }
 
+    const aliases = sourceAliasIndex541(base);
+    const viewRows = buildView541(base, { from: '', to: '' }).rows;
+    let matchedRow = viewRows.find((row) => row.token === token);
+    if (matchedRow === undefined) {
+      matchedRow = viewRows.find((row) =>
+        equivalentTokens541(row.key, row.orders, row.need, aliases).includes(token),
+      );
+    }
+    const canonicalToken = matchedRow?.token ?? token;
+    const equivalentSet = new Set<string>(
+      matchedRow === undefined
+        ? [token]
+        : equivalentTokens541(
+            matchedRow.key,
+            matchedRow.orders,
+            matchedRow.need,
+            aliases,
+          ),
+    );
+    equivalentSet.add(canonicalToken);
+
     if (change.on) {
-      if (!bought.includes(token)) {
-        bought.push(token);
+      // Marcar con la clave antigua o canónica deja una sola marca viva; las
+      // equivalencias previas que cubren la misma lista/need no se duplican.
+      const hadCanonical = bought.includes(canonicalToken);
+      bought = bought.filter(
+        (item) =>
+          !equivalentSet.has(item) ||
+          (hadCanonical && item === canonicalToken),
+      );
+      if (!bought.includes(canonicalToken)) {
+        bought.push(canonicalToken);
       }
     } else {
-      bought = bought.filter((item) => item !== token);
+      // Desmarcar retira también las marcas equivalentes aplicables para que
+      // un token heredado no haga reaparecer la compra.
+      bought = bought.filter((item) => !equivalentSet.has(item));
     }
 
     if (bought.length > 180) {

@@ -27,7 +27,7 @@ import { saveClient } from '../quote/repository';
 import { listDrafts117 } from '../quote/listDrafts117';
 import { can, type AccountRights, type Permission } from '../../../shared/src/domain/accounts';
 import { localDate } from '../../../shared/src/domain/quote';
-import { saveMaterial117 } from '../catalog/materials117';
+import { changePresentationBin117, saveMaterial117 } from '../catalog/materials117';
 import { Purchases117 } from '../ui/Purchases117';
 import { loadPurchases117, savePurchases117 } from '../order/shelfStore117';
 import { More117 } from '../ui/More117';
@@ -35,6 +35,8 @@ import { Sales117 } from '../ui/Sales117';
 import { readSales117 } from '../order/salesRead117';
 import { loadSheet117, saveSheet117, applySheet117, undoSheet117 } from '../catalog/sheetService117';
 import { Materials117 } from '../ui/Materials117';
+import type { MaterialMergeAccess117, MaterialPresentationBinAccess117 } from '../catalog/materialTypes117';
+import type { MergeMaterialsPort117 } from '../ui/mergeMaterialsTypes117';
 import { Bouquets117, SaveBouquet117 } from '../ui/Bouquets117';
 import type { BouquetPort117 } from '../catalog/bouquetTypes117';
 import type { Part117 } from '../../../shared/src/domain/quote-options117';
@@ -681,6 +683,25 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
+  const mergeScope =
+    session !== null && session.linkedCode !== null && account !== null &&
+    api.materialMerges !== null && account.role === 'admin' && can(account, 'catalogo')
+      ? `${workshop}\u0002${account.uid}`
+      : null;
+  const mergePort = useMemo<MergeMaterialsPort117 | null>(() => {
+    const merges = api.materialMerges;
+    if (!merges) return null;
+    return {
+      preview: (body) => merges.preview(body),
+      confirm: (body) => merges.confirm(body),
+      list: () => merges.list(),
+      undo: (mergeOpId, body) => merges.undo(mergeOpId, body),
+    };
+  }, [api.materialMerges]);
+  const mergeAccess = useMemo<MaterialMergeAccess117 | null>(
+    () => (mergePort && mergeScope ? { can: true, scope: mergeScope, port: mergePort } : null),
+    [mergePort, mergeScope],
+  );
 
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
@@ -793,6 +814,34 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   ): Promise<T | null> => {
     return await writeChange117(api, guard, permission, work);
   };
+
+  const presentationBinScope =
+    session.linkedCode !== null &&
+    account !== null &&
+    account.role === 'admin' &&
+    can(account, 'catalogo')
+      ? `${workshop}\u0002${account.uid}`
+      : null;
+  const presentationBinAccess: MaterialPresentationBinAccess117 | null =
+    presentationBinScope === null
+      ? null
+      : {
+          can: true,
+          scope: presentationBinScope,
+          port: {
+            change: async request => {
+              const guard = writeGuard();
+              if (!writeLive117(guard, 'catalogo')) throw new Error('No autorizado');
+              const result = await mutateOrders(
+                'catalogo',
+                (deps, live) => changePresentationBin117(deps, () => live(), request),
+                guard,
+              );
+              if (result === null) throw new Error('No se pudo actualizar la presentación.');
+              return result;
+            },
+          },
+        };
 
   const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
     // TODO(#555): el lote cuenta lo encolado en local, no lo que confirma el servidor, y hace un api.change por registro.
@@ -1156,6 +1205,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                   if (ok !== true) throw new Error('No autorizado');
                 },
               } : null}
+              merge={mergeAccess}
+              presentationBin={presentationBinAccess}
               back={() => openTools(tools.from)}
               purchase={() => openTools('purchases')}
               save={async (id, input, base) => {
