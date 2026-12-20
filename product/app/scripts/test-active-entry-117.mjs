@@ -167,6 +167,239 @@ async function assertUsefulReflow(page, label, control) {
   }
 }
 
+async function readUpdateButtonPresentation(updateButton) {
+  return updateButton.evaluate(element => {
+    const style = window.getComputedStyle(element);
+    return {
+      tag: element.tagName,
+      type: element.getAttribute('type'),
+      disabled: element.disabled,
+      appearance: style.appearance,
+      backgroundColor: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      borderTopWidth: style.borderTopWidth,
+      borderTopStyle: style.borderTopStyle,
+      borderTopColor: style.borderTopColor,
+      borderRadius: style.borderRadius,
+      boxSizing: style.boxSizing,
+      color: style.color,
+      cursor: style.cursor,
+      fontFamily: style.fontFamily,
+      fontWeight: style.fontWeight,
+      minHeight: style.minHeight,
+      paddingTop: style.paddingTop,
+      paddingRight: style.paddingRight,
+      paddingBottom: style.paddingBottom,
+      paddingLeft: style.paddingLeft,
+    };
+  });
+}
+
+async function describeActiveElement(page) {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (!active) return null;
+    const style = window.getComputedStyle(active);
+    const rect = active.getBoundingClientRect();
+    return {
+      tag: active.tagName,
+      testId: active.getAttribute('data-testid'),
+      text: (active.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      isBody: active === document.body,
+      isDocumentElement: active === document.documentElement,
+      connected: active.isConnected,
+      visible:
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        style.visibility !== 'collapse' &&
+        rect.width > 0 &&
+        rect.height > 0,
+    };
+  });
+}
+
+async function observeUpdateRequiredFocus(page) {
+  const focusReady = () => {
+    const active = document.activeElement;
+    if (!active || active === document.body || active === document.documentElement) return false;
+    if (!active.isConnected) return false;
+    const style = window.getComputedStyle(active);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+    const rect = active.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  let focus = await describeActiveElement(page);
+  if (!focus || !focus.connected || focus.isBody || focus.isDocumentElement || !focus.visible) {
+    await page.waitForFunction(focusReady, null, { timeout: 1500, polling: 'raf' }).catch(() => {});
+    focus = await describeActiveElement(page);
+  }
+  assert.ok(
+    focus && focus.connected && !focus.isBody && !focus.isDocumentElement && focus.visible,
+    `update-required: keyboard focus was not returned or scheduled to a visible control (${JSON.stringify(focus)})`,
+  );
+  return focus;
+}
+
+async function applyUpdateRequiredText200(page, updateButton, updateNotice) {
+  const noticeHandle = await updateNotice.elementHandle();
+  assert.ok(noticeHandle, 'update-required-200: update-required notice element is missing');
+  const applied = await updateButton.evaluate((buttonEl, noticeEl) => {
+    const collect = root => {
+      const elements = [];
+      const seen = new Set();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const textNode = walker.currentNode;
+        if (!textNode.nodeValue || textNode.nodeValue.trim().length === 0) continue;
+        const element = textNode.parentElement;
+        if (!element || seen.has(element)) continue;
+        const style = window.getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') continue;
+        if (element.getClientRects().length === 0) continue;
+        seen.add(element);
+        elements.push(element);
+      }
+      return elements;
+    };
+    const entries = [];
+    const seen = new Set();
+    for (const [scope, root] of [['button', buttonEl], ['notice', noticeEl]]) {
+      for (const element of collect(root)) {
+        if (seen.has(element)) continue;
+        seen.add(element);
+        const style = window.getComputedStyle(element);
+        const fontSize = Number.parseFloat(style.fontSize);
+        const parsedLineHeight = Number.parseFloat(style.lineHeight);
+        const lineHeight = Number.isFinite(parsedLineHeight) ? parsedLineHeight : fontSize * 1.2;
+        entries.push({
+          element,
+          scope,
+          tag: element.tagName.toLowerCase(),
+          testId: element.getAttribute('data-testid'),
+          text: (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
+          styleAttr: element.getAttribute('style'),
+          fontSize,
+          lineHeight,
+        });
+      }
+    }
+    for (const entry of entries) {
+      entry.element.style.setProperty('font-size', `${entry.fontSize * 2}px`, 'important');
+      entry.element.style.setProperty('line-height', `${entry.lineHeight * 2}px`, 'important');
+    }
+    return entries.map(entry => {
+      const style = window.getComputedStyle(entry.element);
+      return {
+        scope: entry.scope,
+        tag: entry.tag,
+        testId: entry.testId,
+        text: entry.text,
+        styleAttr: entry.styleAttr,
+        before: {
+          fontSize: entry.fontSize,
+          lineHeight: entry.lineHeight,
+        },
+        after: {
+          fontSize: Number.parseFloat(style.fontSize),
+          lineHeight: Number.parseFloat(style.lineHeight),
+        },
+      };
+    });
+  }, noticeHandle);
+
+  const buttonNodes = applied.filter(node => node.scope === 'button');
+  const noticeNodes = applied.filter(node => node.scope === 'notice');
+  assert.ok(buttonNodes.length >= 1, 'update-required-200: Actualizar copy text node was not found');
+  assert.ok(noticeNodes.length >= 1, 'update-required-200: update-required notice text node was not found');
+  for (const node of applied) {
+    assert.ok(
+      Number.isFinite(node.before.fontSize) && node.before.fontSize > 0 &&
+        Number.isFinite(node.before.lineHeight) && node.before.lineHeight > 0,
+      `update-required-200: invalid computed text metrics for ${node.scope} <${node.tag}> ${JSON.stringify(node.before)}`,
+    );
+    assert.ok(
+      Math.abs(node.after.fontSize - node.before.fontSize * 2) <= 0.5,
+      `update-required-200: computed font-size did not double for ${node.scope} <${node.tag}> (${node.before.fontSize} -> ${node.after.fontSize})`,
+    );
+    assert.ok(
+      Math.abs(node.after.lineHeight - node.before.lineHeight * 2) <= 0.5,
+      `update-required-200: computed line-height did not double for ${node.scope} <${node.tag}> (${node.before.lineHeight} -> ${node.after.lineHeight})`,
+    );
+  }
+
+  return {
+    nodes: applied,
+    async restore() {
+      const restored = await updateButton.evaluate((buttonEl, { noticeEl, nodes }) => {
+        const collect = root => {
+          const elements = [];
+          const seen = new Set();
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const textNode = walker.currentNode;
+            if (!textNode.nodeValue || textNode.nodeValue.trim().length === 0) continue;
+            const element = textNode.parentElement;
+            if (!element || seen.has(element)) continue;
+            const style = window.getComputedStyle(element);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') continue;
+            if (element.getClientRects().length === 0) continue;
+            seen.add(element);
+            elements.push(element);
+          }
+          return elements;
+        };
+        const elements = [];
+        const seen = new Set();
+        for (const root of [buttonEl, noticeEl]) {
+          for (const element of collect(root)) {
+            if (seen.has(element)) continue;
+            seen.add(element);
+            elements.push(element);
+          }
+        }
+        if (elements.length !== nodes.length) {
+          throw new Error(`update-required-200: expected ${nodes.length} text nodes to restore, found ${elements.length}`);
+        }
+        elements.forEach((element, index) => {
+          const styleAttr = nodes[index].styleAttr;
+          if (styleAttr === null) element.removeAttribute('style');
+          else element.setAttribute('style', styleAttr);
+        });
+        return elements.map((element, index) => {
+          const style = window.getComputedStyle(element);
+          return {
+            scope: nodes[index].scope,
+            tag: nodes[index].tag,
+            styleAttr: element.getAttribute('style'),
+            fontSize: Number.parseFloat(style.fontSize),
+            lineHeight: Number.parseFloat(style.lineHeight),
+          };
+        });
+      }, { noticeEl: noticeHandle, nodes: applied });
+      for (let index = 0; index < applied.length; index += 1) {
+        const before = applied[index];
+        const after = restored[index];
+        assert.equal(after.scope, before.scope);
+        assert.equal(after.tag, before.tag);
+        assert.equal(
+          after.styleAttr,
+          before.styleAttr,
+          `update-required-200: inline style was not restored exactly on ${before.scope} <${before.tag}>`,
+        );
+        assert.ok(
+          Math.abs(after.fontSize - before.before.fontSize) <= 0.5,
+          `update-required-200: font-size was not restored on ${before.scope} <${before.tag}> (${before.before.fontSize} -> ${after.fontSize})`,
+        );
+        assert.ok(
+          Math.abs(after.lineHeight - before.before.lineHeight) <= 0.5,
+          `update-required-200: line-height was not restored on ${before.scope} <${before.tag}> (${before.before.lineHeight} -> ${after.lineHeight})`,
+        );
+      }
+      return restored;
+    },
+  };
+}
+
 test('active entry 117', { timeout: 90000 }, async () => {
   assert.ok(process.env.MACA_ENTRY_UPDATED_DIST, 'MACA_ENTRY_UPDATED_DIST is required');
   const updatedDistPath = resolve(process.env.MACA_ENTRY_UPDATED_DIST);
@@ -579,6 +812,61 @@ test('active entry 117', { timeout: 90000 }, async () => {
 
     await assertUsefulReflow(page, 'update-required', updateButton);
     await capture('01-update-required');
+
+    const updateNoticeFor200 = page.getByText(UPDATE_REQUIRED, { exact: true }).filter({ visible: true }).first();
+    const buttonPresentationBefore200 = await readUpdateButtonPresentation(updateButton);
+    assert.equal(buttonPresentationBefore200.tag, 'BUTTON', 'update-required: Actualizar must remain a native button');
+    assert.equal(buttonPresentationBefore200.disabled, false, 'update-required: Actualizar must be enabled');
+    const focusBeforeText200 = await observeUpdateRequiredFocus(page);
+    const runtimeBeforeText200 = { pageErrors: pageErrors.length, consoleErrors: consoleErrors.length };
+    const text200 = await applyUpdateRequiredText200(page, updateButton, updateNoticeFor200);
+    try {
+      const text200Viewport = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+        scrollWidth: Math.max(document.documentElement?.scrollWidth ?? 0, document.body?.scrollWidth ?? 0),
+      }));
+      assert.equal(text200Viewport.width, 360, 'update-required-200: viewport width must stay 360');
+      assert.equal(text200Viewport.height, 800, 'update-required-200: viewport height must stay 800');
+      assert.ok(
+        text200Viewport.scrollWidth <= text200Viewport.width + 1,
+        `update-required-200: horizontal overflow ${text200Viewport.scrollWidth} > ${text200Viewport.width}`,
+      );
+      await assertUsefulReflow(page, 'update-required-200', updateButton);
+      const notice200Box = await updateNoticeFor200.boundingBox();
+      assert.ok(
+        notice200Box &&
+          notice200Box.x >= -1 &&
+          notice200Box.x + notice200Box.width <= text200Viewport.width + 1,
+        `update-required-200: notice clipped horizontally (${JSON.stringify(notice200Box)})`,
+      );
+      const update200Box = await updateButton.boundingBox();
+      assert.ok(
+        update200Box && update200Box.height >= 56,
+        `update-required-200: Actualizar measured height ${update200Box?.height ?? 'missing'} is below 56`,
+      );
+      assert.deepEqual(
+        await readUpdateButtonPresentation(updateButton),
+        buttonPresentationBefore200,
+        'update-required-200: non-typography native button CSS changed while text was scaled',
+      );
+      await capture('01-update-required-200');
+    } finally {
+      await text200.restore();
+    }
+    const focusAfterText200 = await describeActiveElement(page);
+    assert.deepEqual(
+      focusAfterText200,
+      focusBeforeText200,
+      'update-required-200: keyboard focus shifted after restoring styles',
+    );
+    assert.deepEqual(
+      await readUpdateButtonPresentation(updateButton),
+      buttonPresentationBefore200,
+      'update-required-200: native button CSS was not preserved after restoring styles',
+    );
+    assert.equal(pageErrors.length, runtimeBeforeText200.pageErrors, 'update-required-200: new page runtime error');
+    assert.equal(consoleErrors.length, runtimeBeforeText200.consoleErrors, 'update-required-200: new console runtime error');
 
     const navsBeforeUpdate = navigationUrls.length;
     const pullsBeforeWait = pulls;

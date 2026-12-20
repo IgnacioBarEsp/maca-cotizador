@@ -24,3 +24,19 @@ La compilación 4 recibe 426 y permanece en Bienvenida. Actualizar recarga el mi
 La revisión independiente de código cerró con cero Blockers y Majors. Revisó autenticación antes del 426, sondeo de revocación con lectura acotada, conservación de pendientes y revalidación de identidad antes de recargar. Los unitarios comprueban que el documento con el mismo bundle permite reintentar y que los fallos de red no borran los pendientes. D-053 conserva la purga de un dispositivo revocado y D-054 conserva los apartados de otra cuenta ante revocación de cuenta.
 
 El usuario conserva el mismo taller al reingresar. Las pruebas de dominio cubren reingreso, cambios de cuenta, expiración y revocación. El retroceso anterior al corte #615 conserva el transporte 4. A partir del corte, se usa un lector 5 compatible según E-615.
+
+## Estados de acceso y recuperación
+
+| Estado | Edge | WebKit |
+|---|---|---|
+| Contraseña requerida | [Edge](../ux/propuestas/entrada-compatible-594/edge-clave.png) | [WebKit](../ux/propuestas/entrada-compatible-594/webkit-clave.png) |
+| Dispositivo revocado | [Edge](../ux/propuestas/entrada-compatible-594/edge-dispositivo.png) | [WebKit](../ux/propuestas/entrada-compatible-594/webkit-dispositivo.png) |
+| Cuenta revocada | [Edge](../ux/propuestas/entrada-compatible-594/edge-cuenta.png) | [WebKit](../ux/propuestas/entrada-compatible-594/webkit-cuenta.png) |
+
+Reingresar con la misma cuenta después de un 401 conserva el mismo almacenamiento y restaura el taller. La ausencia de credencial se verificó en la prueba unitaria de entrada. Revocar el dispositivo vuelve a Bienvenida para reingresar. Una cuenta retirada ve «Sin acceso» y puede cerrar sesión. En ambas revocaciones el taller queda cerrado y no se envían cambios. Los dos recorridos de navegador pasaron en Edge y WebKit con datos ficticios.
+
+App 22 unitarios específicos y tipado. Shared 50 pruebas de cola, revisiones y revocación, más tipado. Worker D1 76 pruebas de cuentas, sincronización y respaldo. La revisión de archivos cambiados no detectó firmas de credenciales y los manifests y lockfiles siguen iguales.
+
+La frontera es la sesión del taller. Un cambio de identidad invalida un intento de recarga en curso. Un 426 permite un sondeo autenticado de lectura para reconocer la revocación, sin aplicar los datos de ese sondeo. El mecanismo existente purga lo que corresponde a la revocación. El rollback antes de #615 usa el protocolo anterior con los mismos datos.
+
+A 360 × 800 se duplicaron las fuentes e interlineados efectivos de Actualizar y su aviso. La acción conserva al menos 56 px de alto, sin rebose horizontal, con foco verificable en ambos motores. [Edge al 200 %](../ux/propuestas/entrada-compatible-594/edge-update-200.png) · [WebKit al 200 %](../ux/propuestas/entrada-compatible-594/webkit-update-200.png).
