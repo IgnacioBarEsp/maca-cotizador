@@ -22,4 +22,4 @@ Unir dos fichas requiere una vista previa de recetas y existencias afectadas, co
 
 ## Entrega
 
-Contrato compatible #607, selector y ficha en fase de integración, y adopción/stock/recuperación dentro de #606. Mantener visibles las fases en sus issues. Probar Safari en iPhone y Edge/Chrome en PC antes de habilitar. Ensayar sincronización, respaldo y reversión con datos ficticios. El HTML v1.17 conserva su rol de referencia; los prototipos del usuario se mantienen en su espacio separado.
+Contrato compatible #607, selector y ficha en fase de integración, y adopción/stock/recuperación dentro de #606. Mantener visibles las fases en sus issues. Probar Edge en PC y WebKit móvil antes de habilitar. Ignacio difirió el iPhone físico. Ver [evidencia del selector integrado](E-608-selector-presentaciones-web.md). Ensayar sincronización, respaldo y reversión con datos ficticios. El HTML v1.17 conserva su rol de referencia; los prototipos del usuario se mantienen en su espacio separado.

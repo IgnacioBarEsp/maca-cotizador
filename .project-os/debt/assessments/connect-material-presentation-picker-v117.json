@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-material-presentation-picker-v117",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Reflujo, accesibilidad y reversión local comprobados. Protección de escrituras concurrentes, unión y reversión de publicación se mantienen en #611, #609 y #615 antes de activar. Prueba física de iPhone diferida por Ignacio."
+}

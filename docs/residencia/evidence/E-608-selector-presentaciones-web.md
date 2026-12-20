@@ -23,3 +23,30 @@ Edge PC a 1366 × 850 y WebKit móvil a 360 × 800 completaron la hoja y la rece
 - WebKit · [selector](../ux/propuestas/selector-presentaciones/webkit-expanded.png), [receta de ramo](../ux/propuestas/selector-presentaciones/webkit-ramo.png) y [receta de cotización](../ux/propuestas/selector-presentaciones/webkit-recipe.png).
 - WebKit ignora la directiva de viewport `interactive-widget`. El recorrido se completó con el aviso registrado.
 - Ignacio autorizó seguir sin la prueba física de iPhone. Sigue en el registro de validación como pendiente.
+
+## Revisión visual
+
+| Revisión visual | Comprobación |
+| --- | --- |
+| Elegido por Ignacio | P-123 A, desplegar presentaciones junto al insumo dentro de la hoja v1.17. |
+| Huecos | La elección está debajo del insumo. El costo y su unidad permanecen al lado de la presentación. |
+| Alcance | La expansión conserva la búsqueda, ocurre dentro de la misma hoja y devuelve el foco al cerrar. |
+| Símbolo | «+» añade. El texto indica cómo mostrar u ocultar. El estado expandido se anuncia al lector. |
+| Familia | Misma jerarquía, papel y color de Clientes y Precios. La acción baja de línea con texto al 200 %. |
+
+Revisión independiente de código y diseño. Cero Blockers y cero Majors. Se comprobó el reflujo de «Ocultar presentaciones» y el nombre con foco y objetivos de 48 × 48. En el respaldo, el caso de cortesía con costo cero quedó cubierto por las pruebas de dominio.
+
+## Sync y respaldo
+
+- 23 pruebas de `test/workshop-backup.test.ts` y `test/sync.test.ts`. El taller ficticio se escribe, se copia, se restaura y se vuelve a leer. Conserva `icon`, `color`, los ID de presentación, costos positivos o pendientes (`null`), referencias en receta y los registros anteriores sin lista.
+- Dominio 647 pruebas y tipado correctos. El costo cero se distingue de costo pendiente. Excel puede escribir, reimportar y deshacer sin perder la compra anterior.
+- Doctor del constructor 15 PASS y cero FAIL. Pruebas de residencia y archivo 45 PASS. Chequeos locales del constructor, sincronía y OPSX correctos.
+
+Los seis enlaces de capturas y la ruta de galería se comprobaron después de sustituir las capturas. Dos verificaciones consecutivas de sincronía mostraron estado estable. La restauración de un respaldo ficticio y el deshacer del Excel son los ensayos de recuperación de este corte. La compatibilidad del lector desplegado se ensaya en #615 antes de permitir escrituras reales.
+
+La elección de Ignacio autoriza el formato del insumo y la receta. Esta entrega no cambia permisos, retención ni exporta datos de clientas. Las capturas, la copia y las pruebas usaron datos sintéticos. Cambiar una unidad usada exige una presentación diferente. Cotizaciones enviadas y pedidos apartados conservan su historial.
+
+- Añade Cinta directamente a la receta.
+- Debajo de Rosa aparecen Grande y Chica, con unidad y costo.
+- La presentación pendiente se anuncia y no se puede añadir.
+- El cierre conserva el control de regreso y la receta.

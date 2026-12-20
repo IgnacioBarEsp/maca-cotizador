@@ -250,4 +250,144 @@ describe('workshop backup', () => {
   expect(restored.some((row) => row.entity === 'client' && row.deleted_at === null)).toBe(true);
   expect(restored.some((row) => row.entity === 'material' && row.deleted_at === null)).toBe(true);
  });
+
+ it('preserves material presentations, decorations, and recipe references through backup and restore', async () => {
+  const { a } = await seedRecords();
+  const legacyMaterial = (await recordRows(env.DB)).find((row) => row.entity === 'material');
+  if (!legacyMaterial) throw new Error('Missing legacy material');
+  expect(JSON.parse(legacyMaterial.fields)).not.toHaveProperty('presentations');
+
+  const materialId = 'mat-' + crypto.randomUUID();
+  const modelId = 'model-' + crypto.randomUUID();
+  const actualId = 'pres-actual';
+  const grandeId = 'pres-grande';
+  const pendienteId = 'pres-pendiente';
+  const icon = 'flor-icono';
+  const color = 'rosa-ficticio';
+  const presentations = [
+   {
+    id: actualId,
+    label: 'Actual',
+    unitsPerPackage: 12,
+    packagePriceCents: 2400,
+    seasonPriceCents: 3000,
+    base: true,
+    active: true,
+   },
+   {
+    id: grandeId,
+    label: 'Grande',
+    recipeUnit: 'caja',
+    unitsPerPackage: 6,
+    packagePriceCents: 9000,
+    size: 'Grande',
+    active: true,
+   },
+   {
+    id: pendienteId,
+    label: 'Pendiente',
+    unitsPerPackage: 1,
+    packagePriceCents: null,
+    active: true,
+   },
+  ];
+  const recipe = [
+   {
+    materialId,
+    measure: 'unidad',
+    qty: '2',
+    alternatives: [],
+    presentationId: grandeId,
+   },
+  ];
+
+  await a.engine.create('material', materialId, materialFields({
+   name: 'Material con presentaciones',
+   icon,
+   color,
+   packagePriceCents: 2400,
+   unitsPerPackage: 12,
+   seasonPriceCents: 3000,
+   presentations: JSON.stringify(presentations),
+  }));
+  await a.engine.create('model', modelId, {
+   createdBy: a.link.uid,
+   createdAt: '2026-11-13T18:00:00Z',
+   name: 'Modelo con presentación',
+   recipe: JSON.stringify(recipe),
+   active: true,
+  });
+  await a.engine.sync();
+
+  const syncedRows = await recordRows(env.DB);
+  const syncedMaterial = syncedRows.find((row) => row.entity === 'material' && row.id === materialId);
+  const syncedModel = syncedRows.find((row) => row.entity === 'model' && row.id === modelId);
+  expect(syncedMaterial).toBeDefined();
+  expect(syncedModel).toBeDefined();
+  if (!syncedMaterial || !syncedModel) throw new Error('Sync rejected material or model');
+  expect(syncedMaterial.deleted_at).toBeNull();
+  expect(syncedModel.deleted_at).toBeNull();
+  const syncedFields = JSON.parse(syncedMaterial.fields) as { icon?: unknown; color?: unknown; presentations?: string };
+  expect(syncedFields.icon).toBe(icon);
+  expect(syncedFields.color).toBe(color);
+  expect(JSON.parse(syncedFields.presentations ?? 'null')).toEqual(presentations);
+  expect(JSON.parse(JSON.parse(syncedModel.fields).recipe as string)).toEqual(recipe);
+
+  const receipt = await backupWorkshop(env, step, '2026-12-15', workshop);
+  await restoreWorkshop(env.KV, env.OTHER_DB, receipt, privateKey);
+
+  const restoredRows = await recordRows(env.OTHER_DB);
+  const restoredMaterial = restoredRows.find((row) => row.entity === 'material' && row.id === materialId);
+  const restoredModel = restoredRows.find((row) => row.entity === 'model' && row.id === modelId);
+  expect(restoredMaterial).toBeDefined();
+  expect(restoredModel).toBeDefined();
+  if (!restoredMaterial || !restoredModel) throw new Error('Missing restored material or model');
+  expect(restoredMaterial.deleted_at).toBeNull();
+  expect(restoredModel.deleted_at).toBeNull();
+  expect(restoredMaterial.fields).toBe(syncedMaterial.fields);
+  expect(restoredModel.fields).toBe(syncedModel.fields);
+
+  const restoredFields = JSON.parse(restoredMaterial.fields) as { icon?: unknown; color?: unknown; presentations?: string };
+  expect(restoredFields.icon).toBe(icon);
+  expect(restoredFields.color).toBe(color);
+  const restoredPresentations = JSON.parse(restoredFields.presentations ?? 'null');
+  expect(restoredPresentations).toEqual(presentations);
+  expect(restoredPresentations).toEqual([
+   expect.objectContaining({
+    id: actualId,
+    label: 'Actual',
+    unitsPerPackage: 12,
+    packagePriceCents: 2400,
+    seasonPriceCents: 3000,
+    base: true,
+    active: true,
+   }),
+   expect.objectContaining({
+    id: grandeId,
+    label: 'Grande',
+    recipeUnit: 'caja',
+    unitsPerPackage: 6,
+    packagePriceCents: 9000,
+    size: 'Grande',
+    active: true,
+   }),
+   expect.objectContaining({
+    id: pendienteId,
+    label: 'Pendiente',
+    unitsPerPackage: 1,
+    packagePriceCents: null,
+    active: true,
+   }),
+  ]);
+
+  const restoredRecipe = JSON.parse(JSON.parse(restoredModel.fields).recipe as string);
+  expect(restoredRecipe).toEqual(recipe);
+  expect(restoredRecipe[0].presentationId).toBe(grandeId);
+
+  const restoredLegacy = restoredRows.find((row) => row.entity === 'material' && row.id === legacyMaterial.id);
+  expect(restoredLegacy).toBeDefined();
+  if (!restoredLegacy) throw new Error('Missing restored legacy material');
+  expect(restoredLegacy).toEqual(legacyMaterial);
+  expect(JSON.parse(restoredLegacy.fields)).not.toHaveProperty('presentations');
+ });
 });
