@@ -8,6 +8,7 @@ import {
   PULL_PAGE_LIMIT,
   changesPaymentChecks117,
   changesPricing,
+  changesPresentations,
   changesShelf541,
   changesDates547,
   changesPage117,
@@ -50,6 +51,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const isBinEntity117 = (entity: EntityName): boolean => entity === 'client' || entity === 'model' || entity === 'material';
 const MAX_ATTEMPTS = 5;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+/** Internal change_log kind for a material update that writes its presentation list (#611). */
+const PRESENTATIONS_LOG_KIND = 'update_presentations';
 /** Exact shape of a folio a device requests: its code and a number. It also bounds the LIKE pattern (D1 allows 50 bytes). */
 const FOLIO_PATTERN = /^D\d{1,9}-\d{4,9}$/;
 /**
@@ -349,7 +352,9 @@ async function planOperation(
         const checks = readPaymentChecks117(op.fields.paymentChecks117);
         if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
       }
-      if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
+      if (op.entity !== 'order') {
+        return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
+      }
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
       if (op.initialPayment) {
@@ -398,12 +403,19 @@ async function planOperation(
       const checks = changesPaymentChecks117(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
       const page = changesPage117(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || page) {
-        if ((pricing || delivery || shelf || checks || dates || page) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      const presentations = changesPresentations(op.entity, op.fields);
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || page || presentations) {
+        if ((pricing || delivery || shelf || checks || dates || page || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
-        const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
+        // A presentation list that declares a predecessor must prove it even when baseRevision matches current.
+        const predecessor = presentations && op.prevOpId != null
+          ? await presentationPredecessor(env, op, current, device)
+          : true;
+        if (!predecessor) return conflict(op, current, 'stale_revision');
+        const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code
+          && predecessor;
         if (current.revision !== op.baseRevision && !chained) {
           const answered = acceptedBeforeUnsend(op, current, before, Date.parse(nowIso));
           if (!answered) return conflict(op, current, 'stale_revision');
@@ -587,7 +599,7 @@ async function planOperation(
           ),
           guard(),
           ...reservation117,
-          log(op.entity, op.entityId, 'update'),
+          log(op.entity, op.entityId, presentations ? PRESENTATIONS_LOG_KIND : 'update'),
           touchSeq(op.entity, op.entityId),
           ...removedImageStatements,
         ],
@@ -708,6 +720,26 @@ async function planOperation(
       };
     }
   }
+}
+
+/**
+ * Presentation chains may only follow a predecessor whose own presentation write (or material creation) is proven
+ * by the server, never an ordinary update such as a rename that happens to share the device and last_op_id (#611).
+ * The proof lives in the change_log row that records.seq already points to: no extra row per material.
+ */
+async function presentationPredecessor(env: Env, op: Operation, current: RecordRow, device: DeviceContext): Promise<boolean> {
+  if (op.entity !== 'material' || op.prevOpId == null) return false;
+  if (current.last_op_id !== op.prevOpId || current.updated_by !== device.code) return false;
+  const proof = await env.DB.prepare('SELECT seq, entity, entity_id, actor, kind FROM change_log WHERE seq = ?')
+    .bind(current.seq)
+    .first<{ seq: number; entity: string; entity_id: string; actor: string | null; kind: string }>();
+  return proof !== null
+    && proof.seq === current.seq
+    && proof.entity === 'material'
+    && proof.entity_id === current.id
+    && proof.actor === device.code
+    && proof.actor === current.updated_by
+    && (proof.kind === PRESENTATIONS_LOG_KIND || proof.kind === 'create');
 }
 
 async function prepareOrder(

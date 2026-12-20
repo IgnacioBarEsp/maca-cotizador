@@ -106,6 +106,8 @@ function toMaterial(record: Pick<LocalRecord, 'id' | 'fields'>): MaterialRecord 
     name: str(f.name),
     kind: str(f.kind),
     synonyms: list<string>(f.synonyms),
+    icon: optionalStr(f.icon),
+    color: optionalStr(f.color),
     ...(f.colors !== undefined ? { colors: list<NonNullable<Material['colors']>[number]>(f.colors) } : {}),
     ...(f.presentations !== undefined ? { presentations: list<NonNullable<Material['presentations']>[number]>(f.presentations) } : {}),
     recipeUnit: str(f.recipeUnit),
@@ -192,6 +194,8 @@ export interface MaterialInput {
   packagePriceCents: number;
   unitsPerPackage: number;
   seasonPriceCents: number | null;
+  icon?: string | null;
+  color?: string | null;
   family?: string | null;
   seasonUntil117?: string | null;
   costChecked117?: string | null;
@@ -213,6 +217,8 @@ export function materialInputOf(material: MaterialRecord): MaterialInput {
     packagePriceCents: material.packagePriceCents,
     unitsPerPackage: material.unitsPerPackage,
     seasonPriceCents: material.seasonPriceCents ?? null,
+    icon: material.icon ?? null,
+    color: material.color ?? null,
     ...(material.family !== undefined ? { family: material.family } : {}),
     ...(material.seasonUntil117 !== undefined ? { seasonUntil117: material.seasonUntil117 } : {}),
     ...(material.costChecked117 !== undefined ? { costChecked117: material.costChecked117 } : {}),
@@ -235,6 +241,8 @@ export function materialFields(input: MaterialInput): Fields {
     packagePriceCents: input.packagePriceCents,
     unitsPerPackage: input.unitsPerPackage,
     seasonPriceCents: input.seasonPriceCents,
+    ...(input.icon !== undefined ? { icon: input.icon } : {}),
+    ...(input.color !== undefined ? { color: input.color } : {}),
     ...(input.family !== undefined ? { family: input.family } : {}),
     ...(input.seasonUntil117 !== undefined ? { seasonUntil117: input.seasonUntil117 } : {}),
     ...(input.costChecked117 !== undefined ? { costChecked117: input.costChecked117 } : {}),

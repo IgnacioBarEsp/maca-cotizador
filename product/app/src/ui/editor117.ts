@@ -44,6 +44,15 @@ export type Editor117 = {
   discounted?: boolean;
 };
 
+export type Line117 = {
+  id: string;
+  name: string;
+  qty: string;
+  detail: string;
+  recipeName?: string;
+  recipeDetail?: string;
+};
+
 export type Option117 = {
   id: string;
   name: string;
@@ -62,7 +71,7 @@ export type Option117 = {
   difference: string;
   reason: string;
   description: string;
-  lines: readonly { id: string; name: string; qty: string; detail: string }[];
+  lines: readonly Line117[];
   final: number | null;
 };
 

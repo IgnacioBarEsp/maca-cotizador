@@ -5,7 +5,7 @@ import { formatMoney } from '../catalog/format';
 import { price117 } from '../catalog/materialForm117';
 import type { SheetPort117 } from '../catalog/sheetService117';
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import { unitCostCents } from '../../../shared/src/domain/material-presentations';
+import { isPendingPresentation, unitCostCents } from '../../../shared/src/domain/material-presentations';
 import { MaterialForm117 } from './MaterialForm117.web';
 import { Sheet117 } from './Sheet117.web';
 import { answerStyle117 } from './answerStyle117';
@@ -91,6 +91,14 @@ function summary117(m: MaterialRecord, today: string): string {
 
   if (!m.applyFactor) {
     chunks.push('Se cobra a su precio');
+  }
+
+  const pendingPresentations = (m.presentations ?? []).filter(isPendingPresentation);
+  if (pendingPresentations.length > 0) {
+    const labels = pendingPresentations.map(
+      (presentation) => presentation.label.trim() || 'Sin nombre',
+    );
+    chunks.push(`Costo pendiente: ${labels.join(', ')}`);
   }
 
   return chunks.join(' · ');

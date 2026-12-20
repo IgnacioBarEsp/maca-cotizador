@@ -43,10 +43,9 @@ export async function saveMaterial117(
   if (!current()) return fail();
   if (deps.author.trim().length === 0) return fail();
 
-  const inputFields = materialFields(input);
-  inputFields.costChecked117 = deps.now();
-
   if (id === null) {
+    const inputFields = materialFields(input);
+    inputFields.costChecked117 = deps.now();
     const fields = {
       createdBy: deps.author,
       createdAt: deps.now(),
@@ -82,6 +81,19 @@ export async function saveMaterial117(
   const material = catalog.materials.find((entry) => entry.id === id);
   if (!material || !material.active) return fail();
   if (!sameFields(materialFields(materialInputOf(material)), baseFields)) return fail();
+
+  // Deleting a saved presentation belongs to #609: keep any saved one the caller omitted.
+  const savedPresentations = material.presentations ?? [];
+  let effectiveInput = input;
+  if (input.presentations !== undefined && savedPresentations.length > 0) {
+    const incomingIds = new Set(input.presentations.map((presentation) => presentation.id));
+    const kept = savedPresentations.filter((presentation) => !incomingIds.has(presentation.id));
+    if (kept.length > 0) {
+      effectiveInput = { ...input, presentations: [...input.presentations, ...kept] };
+    }
+  }
+  const inputFields = materialFields(effectiveInput);
+  inputFields.costChecked117 = deps.now();
 
   const patch: Fields = {};
   for (const key of Object.keys(inputFields)) {

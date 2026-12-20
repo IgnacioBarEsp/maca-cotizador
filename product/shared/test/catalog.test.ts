@@ -54,6 +54,20 @@ describe('catálogo', () => {
     expect(modelTotals(ramo, materials, factors, 'jumbo').costCents).toBe(23000);
   });
 
+  it('una presentación con unidad propia conserva el costo exacto y unidad del insumo base (#607)', () => {
+    const conPresentacion = new Map(materials);
+    conPresentacion.set('m-rosa', {
+      ...rosa,
+      presentations: [{ id: 'p-caja', label: 'Caja ficticia', unitsPerPackage: 10, recipeUnit: 'caja', packagePriceCents: 25000, active: true }],
+    });
+    const model: Model = {
+      ...ramo,
+      recipe: [{ materialId: 'm-rosa', measure: 'unidad', qty: '2', alternatives: [], presentationId: 'p-caja' }],
+    };
+    expect(modelTotals(model, conPresentacion, factors).costCents).toBe(5000);
+    expect(recipeLines(ramo, conPresentacion).map((line) => line.unitsPerPackage)).toEqual([10, 1]);
+  });
+
   it('CA-CAT-05: un adicional sin factor dentro de la receta suma su precio a las referencias', () => {
     const withGift: Model = { ...ramo, recipe: [{ materialId: 'm-rosa', measure: 'unidad', qty: '4', alternatives: [] }, { materialId: 'm-regalo', measure: 'unidad', qty: '1', alternatives: [] }] };
     // 4 × 25.00 = 100.00 with factor, plus 50.00 without factor.

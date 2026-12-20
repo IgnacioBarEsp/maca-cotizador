@@ -265,6 +265,33 @@ describe('workshopCatalog117', () => {
     expect(serialized).not.toContain('updatedBy');
   });
 
+  it('conserva unidad propia de la presentación y decoración al convertir el catálogo (#607)', () => {
+    const legacy = requireCatalog(baseRecords());
+    const oldSupply = legacy.data.supplies.get(MATERIAL_ID)!;
+    expect(oldSupply.presentations?.[0]).not.toHaveProperty('recipeUnit');
+    expect(oldSupply).toMatchObject({ icon: null, color: null });
+    expect(lineFromMaterial(oldSupply, 'unidad', '1', false, null, 'pack').recipeUnit).toBe('pieza');
+
+    const records = baseRecords();
+    const material = records.find((item) => item.entity === 'material' && item.id === MATERIAL_ID);
+    if (material === undefined) throw new Error('material expected');
+    material.fields = {
+      ...material.fields,
+      icon: 'flor',
+      color: '#AABBCC',
+      presentations: JSON.stringify([{
+        id: 'pack', label: 'Pack', unitsPerPackage: 2, packagePriceCents: 400, active: true, recipeUnit: 'caja',
+      }]),
+    };
+    const ctx = requireCatalog(records);
+    const supply = ctx.data.supplies.get(MATERIAL_ID)!;
+    expect(supply).toMatchObject({ icon: 'flor', color: '#AABBCC' });
+    expect(supply.presentations?.[0]).toMatchObject({ id: 'pack', recipeUnit: 'caja' });
+    expect(lineFromMaterial(supply, 'unidad', '1', false, null, 'pack')).toMatchObject({
+      recipeUnit: 'caja', presentationId: 'pack', unitsPerPackage: 2, packagePriceCents: 400,
+    });
+  });
+
   it('isolates converted data from later source mutations', () => {
     const records = baseRecords();
     const ctx = requireCatalog(records);

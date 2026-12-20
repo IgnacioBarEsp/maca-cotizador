@@ -9,7 +9,8 @@ import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
-import { isValidPresentation, MAX_UNITS_PER_PACKAGE } from './material-presentations';
+import { isValidPresentation, MAX_UNITS_PER_PACKAGE, RECIPE_UNITS } from './material-presentations';
+export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 import { checkModelPage117, checkPagePosts117, checkSettingPage117 } from './page117';
@@ -22,7 +23,6 @@ export const RECORD_MAX_BYTES = 32 * 1024;
 export const LIST_MAX_ITEMS = 60;
 
 export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adicional'] as const;
-export const RECIPE_UNITS = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete', 'caja'] as const;
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
@@ -287,6 +287,8 @@ const isZone = (entry: unknown): boolean =>
 
 const isPresentationId = isId;
 
+const isRecipeUnit = (value: unknown): boolean => typeof value === 'string' && (RECIPE_UNITS as readonly string[]).includes(value);
+
 const isHexColor = (value: unknown): boolean => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
 
 const isMaterialColor = (entry: unknown): boolean =>
@@ -305,8 +307,10 @@ const readJsonArray = (value: unknown): unknown[] | null => {
 
 const isPresentation = (entry: unknown): boolean => {
   if (!isObject(entry) || !isPresentationId(entry.id) || !isShortText(entry.label) || typeof entry.active !== 'boolean') return false;
+  if (entry.base !== undefined && entry.base !== true) return false;
   if (entry.size !== undefined && !isShortText(entry.size)) return false;
   if (entry.colorId !== undefined && !isPresentationId(entry.colorId)) return false;
+  if (entry.recipeUnit !== undefined && !isRecipeUnit(entry.recipeUnit)) return false;
   if (entry.packagePriceCents === undefined) return false;
   if (entry.packagePriceCents === null) {
     return entry.seasonPriceCents == null
@@ -317,6 +321,7 @@ const isPresentation = (entry: unknown): boolean => {
     unitsPerPackage: entry.unitsPerPackage,
     packagePriceCents: entry.packagePriceCents,
     seasonPriceCents: entry.seasonPriceCents,
+    recipeUnit: entry.recipeUnit,
   });
 };
 
@@ -426,6 +431,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     family: opt(text(48)),
     seasonUntil117: opt(calendarDate),
     costChecked117: opt(auditInstant),
+    icon: opt(text(SHORT_TEXT_MAX)),
+    color: opt(text(SHORT_TEXT_MAX)),
     colors: opt(jsonList(isMaterialColor, 0, LIST_MAX_ITEMS, uniqueIds)),
     presentations: opt(jsonList(isPresentation, 0, LIST_MAX_ITEMS, uniqueIds)),
     applyFactor: req(bool),
