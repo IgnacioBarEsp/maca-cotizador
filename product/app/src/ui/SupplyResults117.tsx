@@ -286,6 +286,10 @@ export function SupplyResults117({
   }
 
   const metrics = typeMetrics(look.width);
+  const listWidth = Math.max(0, Math.min(look.width, 530) - 40);
+  const infoMinWidth = Math.min(ui.sz(112), Math.max(88, listWidth * 0.4));
+  const rowColumnGap = ui.sz(12);
+  const rowRowGap = ui.sz(8);
 
   const renderDirectRow = (
     choice: Choice117,
@@ -312,12 +316,13 @@ export function SupplyResults117({
           width: '100%',
           minHeight: Math.max(48, ui.sz(48)),
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          gap: ui.sz(12),
+          columnGap: rowColumnGap,
+          rowGap: rowRowGap,
           paddingVertical: ui.sz(16),
           borderTopWidth: index === 0 ? 0 : 1,
           borderTopColor: ui.border,
-          opacity: disabled ? 0.68 : 1,
         }}
       >
         <HomeGlyph117
@@ -325,30 +330,51 @@ export function SupplyResults117({
           color={glyphColor}
           size={ui.sz(24)}
         />
-        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-          <EText
-            look={look}
-            size={metrics.nameSize}
-            line={metrics.nameLine}
-            face="serif"
-            color={ui.ink}
+        <View
+          style={{
+            flexGrow: 1,
+            flexShrink: 1,
+            flexBasis: 0,
+            minWidth: 0,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: rowColumnGap,
+            rowGap: rowRowGap,
+          }}
+        >
+          <View
+            style={{
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: infoMinWidth,
+              minWidth: infoMinWidth,
+            }}
           >
-            {choice.name}
-          </EText>
-          <EText
-            look={look}
-            size={metrics.detailSize}
-            line={metrics.detailLine}
-            face="body"
-            color={ui.muted}
-            style={{ marginTop: ui.sz(4) }}
-          >
-            {detail}
-          </EText>
+            <EText
+              look={look}
+              size={metrics.nameSize}
+              line={metrics.nameLine}
+              face="serif"
+              color={ui.ink}
+            >
+              {choice.name}
+            </EText>
+            <EText
+              look={look}
+              size={metrics.detailSize}
+              line={metrics.detailLine}
+              face="body"
+              color={ui.muted}
+              style={{ marginTop: ui.sz(4) }}
+            >
+              {detail}
+            </EText>
+          </View>
+          {!disabled ? (
+            <HomeGlyph117 icon="plus" color={plusColor} size={ui.sz(19)} />
+          ) : null}
         </View>
-        {!disabled ? (
-          <HomeGlyph117 icon="plus" color={plusColor} size={ui.sz(19)} />
-        ) : null}
       </Pressable>
     );
   };
@@ -403,8 +429,10 @@ export function SupplyResults117({
                 width: '100%',
                 minHeight: Math.max(48, ui.sz(48)),
                 flexDirection: 'row',
+                flexWrap: 'wrap',
                 alignItems: 'center',
-                gap: ui.sz(12),
+                columnGap: rowColumnGap,
+                rowGap: rowRowGap,
                 paddingVertical: ui.sz(16),
                 borderTopWidth: index === 0 ? 0 : 1,
                 borderTopColor: ui.border,
@@ -415,41 +443,67 @@ export function SupplyResults117({
                 color={glyphColor}
                 size={ui.sz(24)}
               />
-              <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
-                <EText
-                  look={look}
-                  size={metrics.nameSize}
-                  line={metrics.nameLine}
-                  face="serif"
-                  color={ui.ink}
+              <View
+                style={{
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  flexBasis: 0,
+                  minWidth: 0,
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  columnGap: rowColumnGap,
+                  rowGap: rowRowGap,
+                }}
+              >
+                <View
+                  style={{
+                    flexGrow: 1,
+                    flexShrink: 1,
+                    flexBasis: infoMinWidth,
+                    minWidth: infoMinWidth,
+                  }}
                 >
-                  {choice.name}
-                </EText>
-                <EText
-                  look={look}
-                  size={metrics.detailSize}
-                  line={metrics.detailLine}
-                  face="body"
-                  color={ui.muted}
-                  style={{ marginTop: ui.sz(4) }}
-                >
-                  {detail}
-                </EText>
+                  <EText
+                    look={look}
+                    size={metrics.nameSize}
+                    line={metrics.nameLine}
+                    face="serif"
+                    color={ui.ink}
+                  >
+                    {choice.name}
+                  </EText>
+                  <EText
+                    look={look}
+                    size={metrics.detailSize}
+                    line={metrics.detailLine}
+                    face="body"
+                    color={ui.muted}
+                    style={{ marginTop: ui.sz(4) }}
+                  >
+                    {detail}
+                  </EText>
+                </View>
+                {expandable ? (
+                  <EText
+                    look={look}
+                    size={metrics.detailSize}
+                    line={metrics.detailLine}
+                    face="semi"
+                    color={ui.link}
+                    style={{
+                      flexGrow: 0,
+                      flexShrink: 1,
+                      minWidth: 0,
+                      maxWidth: '100%',
+                    }}
+                  >
+                    {expanded ? 'Ocultar presentaciones' : 'Ver presentaciones'}
+                  </EText>
+                ) : !disabled ? (
+                  <HomeGlyph117 icon="plus" color={plusColor} size={ui.sz(19)} />
+                ) : null}
               </View>
-              {expandable ? (
-                <EText
-                  look={look}
-                  size={metrics.detailSize}
-                  line={metrics.detailLine}
-                  face="semi"
-                  color={ui.link}
-                  style={{ flexShrink: 0 }}
-                >
-                  {expanded ? 'Ocultar presentaciones' : 'Ver presentaciones'}
-                </EText>
-              ) : !disabled ? (
-                <HomeGlyph117 icon="plus" color={plusColor} size={ui.sz(19)} />
-              ) : null}
             </Pressable>
 
             {expanded && Array.isArray(choice.presentations) ? (

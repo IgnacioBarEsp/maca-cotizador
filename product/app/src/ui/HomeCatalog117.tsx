@@ -16,157 +16,8 @@ import {
   type Filter117,
 } from '../../../shared/src/domain/bouquet-filter117';
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import {
-  bouquetMatchesSearch117,
-  matchesCombinedSearch117,
-} from '../quote/catalog117';
+import { bouquetMatchesSearch117 } from '../quote/catalog117';
 import { usePresentationView117 } from './usePresentationView117';
-
-type CatalogBouquet117 = HomeData117['bouquets'][number];
-type SizeForSplit117 = {
-  id: string | null;
-  label: string;
-  recipe: unknown;
-};
-
-type EncodedSize117 = {
-  modelId: string;
-  sizeId: string | null;
-  sizeLabel: string;
-  cloneName: string;
-};
-
-function sizesForModel117(model: CatalogBouquet117): SizeForSplit117[] {
-  const sizes = (model as unknown as { sizes?: SizeForSplit117[] }).sizes;
-  if (Array.isArray(sizes) && sizes.length > 0) return sizes;
-  const fallback = model as unknown as {
-    sizeName?: string | null;
-    recipe?: unknown;
-  };
-  return [
-    {
-      id: null,
-      label: fallback.sizeName?.trim() || 'Normal',
-      recipe: fallback.recipe,
-    },
-  ];
-}
-
-function collectStrings117(
-  value: unknown,
-  out: string[],
-  seen = new WeakSet<object>(),
-  depth = 0,
-): void {
-  if (depth > 8) return;
-  if (typeof value === 'string') {
-    out.push(value);
-    return;
-  }
-  if (value === null || typeof value !== 'object') return;
-  if (seen.has(value)) return;
-  seen.add(value);
-  if (Array.isArray(value)) {
-    for (const entry of value) collectStrings117(entry, out, seen, depth + 1);
-    return;
-  }
-  if (Object.prototype.toString.call(value) !== '[object Object]') return;
-  for (const entry of Object.values(value as Record<string, unknown>)) {
-    collectStrings117(entry, out, seen, depth + 1);
-  }
-}
-
-function knownModelIdsInCards117(
-  cards: readonly unknown[],
-  knownIds: ReadonlySet<string>,
-): Set<string> {
-  const found = new Set<string>();
-  const strings: string[] = [];
-  collectStrings117(cards, strings);
-  for (const text of strings) {
-    if (knownIds.has(text)) found.add(text);
-  }
-  return found;
-}
-
-function findEncodedId117(
-  card: unknown,
-  encoded: ReadonlyMap<string, EncodedSize117>,
-): string | null {
-  const strings: string[] = [];
-  collectStrings117(card, strings);
-  for (const text of strings) {
-    for (const encodedId of encoded.keys()) {
-      if (text === encodedId || text.includes(encodedId)) return encodedId;
-    }
-  }
-  for (const [encodedId, info] of encoded) {
-    if (strings.some((text) => text === info.cloneName || text.includes(info.cloneName))) {
-      return encodedId;
-    }
-  }
-  return null;
-}
-
-function rewriteCardForSize117(
-  value: unknown,
-  encodedId: string,
-  info: EncodedSize117,
-  root = true,
-  seen = new WeakSet<object>(),
-): unknown {
-  if (typeof value === 'string') {
-    if (!value.includes(encodedId)) return value;
-    return value.split(encodedId).join(info.modelId);
-  }
-  if (value === null || typeof value !== 'object') return value;
-  if (seen.has(value)) return value;
-  if (Array.isArray(value)) {
-    seen.add(value);
-    return value.map((entry) =>
-      rewriteCardForSize117(entry, encodedId, info, false, seen),
-    );
-  }
-  if (Object.prototype.toString.call(value) !== '[object Object]') return value;
-  seen.add(value);
-  const source = value as Record<string, unknown>;
-  const originalKey = source.key;
-  const out: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(source)) {
-    out[key] = rewriteCardForSize117(entry, encodedId, info, false, seen);
-  }
-  if (
-    typeof originalKey === 'string' &&
-    (originalKey === encodedId || originalKey.includes(encodedId))
-  ) {
-    out.key = `${info.modelId}:${info.sizeId ?? 'base'}`;
-  }
-  if (Object.prototype.hasOwnProperty.call(out, 'sizeId')) {
-    out.sizeId = info.sizeId;
-  }
-  if (
-    out.kind === 'bouquet' ||
-    out.kind === 'options' ||
-    out.id === info.modelId ||
-    root
-  ) {
-    out.sizeId = info.sizeId;
-  }
-  return out;
-}
-
-function rewriteSeparateCards117<TCard>(
-  cards: readonly TCard[],
-  encoded: ReadonlyMap<string, EncodedSize117>,
-): TCard[] {
-  return cards.map((card) => {
-    const encodedId = findEncodedId117(card, encoded);
-    if (!encodedId) return card;
-    const info = encoded.get(encodedId);
-    if (!info) return card;
-    return rewriteCardForSize117(card, encodedId, info) as TCard;
-  });
-}
 
 export function HomeCatalog117({
   look,
@@ -185,75 +36,34 @@ export function HomeCatalog117({
   const [focused, setFocused] = React.useState<string | null>(null);
   const presentationView = usePresentationView117();
   const searchActive = normalizeName(search).length > 0;
-  const nativeResult = searchActive
-    ? catalog117(
-        data.bouquets,
-        data.supplies,
-        data.factors,
-        data.season,
-        filter,
-        search,
-      )
-    : null;
-  const knownModelIds = new Set(data.bouquets.map((model) => model.id));
+  const separate = presentationView === 'separate';
+  const nativeResult =
+    !separate && searchActive
+      ? catalog117(
+          data.bouquets,
+          data.supplies,
+          data.factors,
+          data.season,
+          filter,
+          search,
+        )
+      : null;
   const nativeMatchedIds =
     nativeResult !== null
-      ? knownModelIdsInCards117(nativeResult.cards, knownModelIds)
+      ? new Set(nativeResult.cards.map((card) => card.id))
       : new Set<string>();
 
   let result: ReturnType<typeof catalog117>;
-  if (presentationView === 'separate') {
-    const encoded = new Map<string, EncodedSize117>();
-    const cloneModels: CatalogBouquet117[] = [];
-    let sequence = 0;
-
-    for (const model of data.bouquets) {
-      if (!model.active) continue;
-      const sizes = sizesForModel117(model);
-      const combined = searchActive
-        ? sizes.filter((size) =>
-            matchesCombinedSearch117([model.name, size.label], search),
-          )
-        : sizes;
-      const nativeMatch = searchActive && nativeMatchedIds.has(model.id);
-      const chosen =
-        combined.length > 0 ? combined : nativeMatch ? sizes : [];
-
-      for (const size of chosen) {
-        const sizeLabel = (size.label ?? '').trim() || 'Normal';
-        const cloneId = `macaSize117_${String(sequence).padStart(6, '0')}`;
-        sequence += 1;
-        const cloneName = `${model.name} · ${sizeLabel}`;
-        encoded.set(cloneId, {
-          modelId: model.id,
-          sizeId: size.id ?? null,
-          sizeLabel,
-          cloneName,
-        });
-        cloneModels.push({
-          ...model,
-          id: cloneId,
-          name: cloneName,
-          recipe: size.recipe,
-          variants: [],
-          sizes: [size],
-          sizeName: sizeLabel,
-        } as unknown as CatalogBouquet117);
-      }
-    }
-
-    const separateResult = catalog117(
-      cloneModels,
+  if (separate) {
+    result = catalog117(
+      data.bouquets,
       data.supplies,
       data.factors,
       data.season,
       filter,
-      '',
+      search,
+      { view: 'separate' },
     );
-    result = {
-      ...separateResult,
-      cards: rewriteSeparateCards117(separateResult.cards, encoded),
-    };
   } else if (!searchActive) {
     result = catalog117(
       data.bouquets,
@@ -265,7 +75,7 @@ export function HomeCatalog117({
     );
   } else {
     const combinedModels = data.bouquets.filter((model) =>
-      bouquetMatchesSearch117(model.name, sizesForModel117(model), search),
+      bouquetMatchesSearch117(model.name, model.sizes, search),
     );
     const unionIds = new Set<string>(nativeMatchedIds);
     for (const model of combinedModels) unionIds.add(model.id);
