@@ -32,9 +32,9 @@ function send(targetEnv: Env, client: TestClient, ops: Operation[]) {
   return push(targetEnv, deviceOf(client), ops, new QueryBudget());
 }
 
-describe('#621 fase viva tras corte: hold de presentaciones #615 sobre protocolo v5', () => {
+describe('#621 fase viva tras corte: hold de presentaciones #615 sobre protocolo v6', () => {
   it('solo el valor exacto de HOLD_MATERIAL_PRESENTATIONS117 activa el hold', () => {
-    expect(PROTOCOL_VERSION).toBe(5);
+    expect(PROTOCOL_VERSION).toBe(6);
     expect(presentationWriterHeld(env)).toBe(false);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'true' })).toBe(true);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'false' })).toBe(false);
@@ -133,7 +133,7 @@ describe('#621 fase viva tras corte: hold de presentaciones #615 sobre protocolo
     expect(applied?.total).toBe(0);
   });
 
-  it('conserva en sobre 5 una operación creada con protocolVersion 4, sus campos y su replay', async () => {
+  it('conserva en sobre 6 una operación creada con protocolVersion 4, sus campos y su replay', async () => {
     const client = await device();
     const current = (await client.store.getRecord('setting', SETTING_ID))!;
     const fields = pair('independent', '1.6');

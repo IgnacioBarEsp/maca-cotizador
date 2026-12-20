@@ -276,6 +276,15 @@ describe('Sonda de la página de QA con el paquete nuevo', () => {
     const check = deploy.indexOf('&& grep -qF "$bundle" "$temporary/page"');
     assert.ok(check > 0 && check < deploy.indexOf('wrangler rollback "$previous"'), 'un paquete viejo llega al rollback');
   });
+
+  it('#628 conserva la sonda exacta de paquete y API junto a las entradas exclusivas de pedidos', () => {
+    const text = flow('deploy-qa.yml');
+    const deploy = job(text, 'deploy');
+    assert.match(text, /^ {6}preparar_pedidos:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(text, /^ {6}activar_pedidos:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(deploy, /&& grep -qF "\$bundle" "\$temporary\/page" \\\n\s+&& probe_api "\$temporary\/api"/);
+    assert.ok(deploy.indexOf('probe_api "$temporary/api"') < deploy.indexOf('wrangler rollback "$previous"'));
+  });
 });
 
 // D-063 (#65): el entorno «qa» es la producción del taller. Se publica solo a mano, el APK de QA no cambia,
