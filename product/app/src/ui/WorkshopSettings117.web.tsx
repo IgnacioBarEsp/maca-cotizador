@@ -58,6 +58,8 @@ export type WorkshopSettings117Props = {
     mode: Mode541,
   ) => Promise<{ ok?: boolean; message?: string } | void> | { ok?: boolean; message?: string } | void;
   onStock: () => void;
+  /** Señal de un solo uso: al cambiar, devuelve el foco al botón que abre Compras. */
+  focusStockSignal?: number;
   onRules: () => void;
   onPreferences: () => void;
 };
@@ -111,10 +113,16 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
   const [batchBusy, setBatchBusy] = useState(false);
   const [sheetError, setSheetError] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const stockButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setCounts({ models: props.lists.models, stock: props.lists.stock, clients: props.lists.clients });
   }, [props.lists.models, props.lists.stock, props.lists.clients]);
+
+  useEffect(() => {
+    if (!props.focusStockSignal) return;
+    stockButtonRef.current?.focus();
+  }, [props.focusStockSignal]);
 
   useEffect(() => {
     setMode(props.shelfMode);
@@ -350,7 +358,13 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
                 {modeError}
               </p>
             ) : null}
-            <button type="button" className="link" onClick={props.onStock}>
+            <button
+              ref={stockButtonRef}
+              type="button"
+              className="link"
+              data-testid="settings-stock"
+              onClick={props.onStock}
+            >
               Ver existencias y faltantes
             </button>
           </section>
