@@ -365,6 +365,43 @@ async function assertNoHorizontalOverflow(page, label) {
   assert.ok(overflow.scrollWidth <= overflow.innerWidth + 1, `horizontal overflow: ${label}`);
 }
 
+function presentationsZoomScope(name) {
+  if (name.includes('-presentations-expanded')) return '[data-testid="supply-dialog"]';
+  if (name.includes('-presentations-ramo')) return '.answer117';
+  if (name.includes('-presentations-recipe')) {
+    return '[data-testid="editor-body"], [data-testid="editor-recipe"]';
+  }
+  return null;
+}
+
+async function assertSelectorTargets(page) {
+  const offenders = await page.evaluate(() => {
+    const dialog = document.querySelector('[data-testid="supply-dialog"]');
+    if (!dialog) return [];
+    const hidden = (el) => {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return true;
+      const rect = el.getBoundingClientRect();
+      return rect.width === 0 && rect.height === 0;
+    };
+    const bad = [];
+    for (const el of dialog.querySelectorAll('button, input, select, textarea, [role="button"]')) {
+      if (hidden(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.left < -1 || rect.right > window.innerWidth + 1 || rect.width < 48 || rect.height < 48) {
+        bad.push({
+          testId: el.getAttribute('data-testid'),
+          label: el.getAttribute('aria-label') || (el.textContent || '').trim().slice(0, 60),
+          width: rect.width,
+          height: rect.height,
+        });
+      }
+    }
+    return bad;
+  });
+  assert.deepEqual(offenders, [], 'selector targets must be at least 48x48 inside the viewport');
+}
+
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
   const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-') || name.includes('-presentations-'));
@@ -390,30 +427,76 @@ async function capture(page, captureDir, name) {
       }));
     assert.deepEqual(offenders, []);
   }
+  const presentationScope = zoom ? presentationsZoomScope(name) : null;
   let previousFontSize;
-  if (zoom) {
-    previousFontSize = await page.evaluate(async (bundle) => {
-      const previous = document.documentElement.style.fontSize;
-      document.documentElement.style.fontSize = '200%';
-      await document.fonts.ready;
-      const active = document.activeElement;
-      if (active && active.closest('.people117 dialog, .buy117 dialog, .extra117 dialog')) {
-        active.scrollIntoView({ block: 'center', behavior: 'instant' });
-      }
-      if (bundle) {
-        const bouquet = document.querySelector('[data-testid="extra-add-bouquet"]');
-        if (bouquet) bouquet.scrollIntoView({ block: 'center', behavior: 'instant' });
-      }
-      return previous;
-    }, name.includes('-order-bundle'));
-  }
-  await page.screenshot({
-    path: join(captureDir, `workshop-quote-117-${name}.png`),
-    fullPage: true,
-    animations: 'disabled',
-  });
-  if (zoom) {
-    try {
+  try {
+    if (zoom) {
+      previousFontSize = await page.evaluate(async ({ bundle, presentationScope }) => {
+        const previous = document.documentElement.style.fontSize;
+        window.__macaZoomPreviousFontSize = previous;
+        if (presentationScope) {
+          const root = document.querySelector(presentationScope);
+          if (!root) throw new Error(`presentation zoom root not found: ${presentationScope}`);
+          const saved = [];
+          window.__macaPresentationsZoomSaved = saved;
+          const nodes = [root, ...root.querySelectorAll('*')];
+          const targets = [];
+          for (const el of nodes) {
+            if (!(el instanceof HTMLElement)) continue;
+            const hasDirectText = Array.from(el.childNodes).some(
+              (node) => node.nodeType === Node.TEXT_NODE && (node.nodeValue ?? '').trim().length > 0,
+            );
+            if (!hasDirectText && !el.matches('input, textarea, select')) continue;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
+            const fontSize = Number.parseFloat(style.fontSize);
+            if (!Number.isFinite(fontSize)) continue;
+            const computedLineHeight = Number.parseFloat(style.lineHeight);
+            const lineHeight = Number.isFinite(computedLineHeight)
+              ? computedLineHeight
+              : fontSize * 1.2;
+            targets.push({ el, fontSize, lineHeight });
+          }
+          for (const { el, fontSize, lineHeight } of targets) {
+            saved.push({
+              element: el,
+              fontSize: el.style.getPropertyValue('font-size'),
+              fontSizePriority: el.style.getPropertyPriority('font-size'),
+              lineHeight: el.style.getPropertyValue('line-height'),
+              lineHeightPriority: el.style.getPropertyPriority('line-height'),
+            });
+            el.style.setProperty('font-size', `${fontSize * 2}px`);
+            el.style.setProperty('line-height', `${lineHeight * 2}px`);
+          }
+        }
+        document.documentElement.style.fontSize = '200%';
+        await document.fonts.ready;
+        const active = document.activeElement;
+        if (active && active.closest('.people117 dialog, .buy117 dialog, .extra117 dialog')) {
+          active.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        if (bundle) {
+          const bouquet = document.querySelector('[data-testid="extra-add-bouquet"]');
+          if (bouquet) bouquet.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        if (presentationScope === '.answer117' && window.innerWidth <= 360) {
+          const lineInfo = document.querySelector('.beRow .beLineInfo') ?? document.querySelector('.beLineInfo');
+          if (lineInfo) lineInfo.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        if (presentationScope) {
+          await new Promise((resolveFrame) => requestAnimationFrame(() => requestAnimationFrame(resolveFrame)));
+        }
+        return previous;
+      }, { bundle: name.includes('-order-bundle'), presentationScope });
+    }
+    await page.screenshot({
+      path: join(captureDir, `workshop-quote-117-${name}.png`),
+      fullPage: true,
+      animations: 'disabled',
+    });
+    if (zoom) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
       const offending = await page.evaluate(() => {
         const hidden = (el) => {
@@ -438,9 +521,34 @@ async function capture(page, captureDir, name) {
         return offenders;
       });
       assert.deepEqual(offending, []);
-    } finally {
+      await assertSelectorTargets(page);
+    }
+  } finally {
+    if (zoom) {
       await page.evaluate((value) => {
-        document.documentElement.style.fontSize = value;
+        const previous = typeof value === 'string' ? value : window.__macaZoomPreviousFontSize;
+        if (typeof previous === 'string') {
+          document.documentElement.style.fontSize = previous;
+        }
+        delete window.__macaZoomPreviousFontSize;
+        const saved = window.__macaPresentationsZoomSaved;
+        if (Array.isArray(saved)) {
+          for (const entry of saved) {
+            const element = entry?.element;
+            if (!element?.style) continue;
+            if (entry.fontSize) {
+              element.style.setProperty('font-size', entry.fontSize, entry.fontSizePriority || '');
+            } else {
+              element.style.removeProperty('font-size');
+            }
+            if (entry.lineHeight) {
+              element.style.setProperty('line-height', entry.lineHeight, entry.lineHeightPriority || '');
+            } else {
+              element.style.removeProperty('line-height');
+            }
+          }
+          delete window.__macaPresentationsZoomSaved;
+        }
       }, previousFontSize);
     }
   }
@@ -665,15 +773,23 @@ async function runPresentationsCase(page, target, captureDir) {
   const rosaA = testId(page, 'supply-row-ra');
   const rosaB = testId(page, 'supply-row-rb');
   const cleanText = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const formatMoney = (cents) => {
+    const rounded = Math.round(cents);
+    const whole = Math.floor(rounded / 100);
+    const fraction = rounded % 100;
+    return fraction === 0 ? `$${whole}` : `$${whole}.${String(fraction).padStart(2, '0')}`;
+  };
   const grandeExpected = {
     base: '$1.20 / caja · Grande',
     packageText: '$12 por paquete de 10',
     optionCostUnit: '$1.20 / caja',
+    unitCents: 120,
   };
   const chicaExpected = {
     base: '$1.40 / tallo · Chica',
     packageText: '$7 por paquete de 5',
     optionCostUnit: '$1.40 / tallo',
+    unitCents: 140,
   };
   const assertPresentationDetail = (actual, expected, message) => {
     const normalized = cleanText(actual);
@@ -687,6 +803,15 @@ async function runPresentationsCase(page, target, captureDir) {
     assert.ok(
       allowed.includes(normalized),
       `${message}: expected exact detail ${allowed.map((text) => JSON.stringify(text)).join(' or ')}, got ${JSON.stringify(normalized)}`,
+    );
+  };
+  const assertRecipePresentationDetail = (actual, expected, qty, message) => {
+    const normalized = cleanText(actual);
+    const subtotal = formatMoney(expected.unitCents * qty);
+    const allowed = [`${expected.base} · ${subtotal}`];
+    assert.ok(
+      allowed.includes(normalized),
+      `${message}: expected exact recipe detail ${allowed.map((text) => JSON.stringify(text)).join(' or ')}, got ${JSON.stringify(normalized)}`,
     );
   };
   const recipeRowCount = () => page.locator('[data-testid^="editor-minus-"]').count();
@@ -888,6 +1013,7 @@ async function runPresentationsCase(page, target, captureDir) {
   assert.match(pendingText, /Costo pendiente/i, 'pending presentation should explain its missing cost');
   assert.equal(await isDisabledControl(pendiente), true, 'pending presentation should be disabled');
 
+  await assertSelectorTargets(page);
   await assertNoHorizontalOverflow(page, 'presentations expanded');
   await capture(page, captureDir, `${target.key}-presentations-expanded`);
 
@@ -912,11 +1038,11 @@ async function runPresentationsCase(page, target, captureDir) {
   await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
   await testId(page, 'supply-presentation-ra-grande').click();
   await dialog.waitFor({ state: 'detached' });
-  await waitForRecipeRow('Grande', 3);
+  await waitForRecipeRow('Grande', 1);
   assert.equal(
     await recipeRowCount(),
-    rowsBeforeClose,
-    'choosing Grande again should accumulate the existing Grande row',
+    rowsBeforeClose + 1,
+    'choosing Grande should add one separate recipe row',
   );
   const recipeAfterGrande = await recipe.innerText();
   assert.ok(recipeAfterGrande.includes('Rosa A'), 'recipe should include Rosa A');
@@ -924,11 +1050,11 @@ async function runPresentationsCase(page, target, captureDir) {
   assert.ok(!recipeAfterGrande.includes('Chica'), 'recipe should not include unselected Chica');
   assert.ok(!recipeAfterGrande.includes('Jumbo'), 'recipe should not include pending Jumbo');
   const rowsAfterGrande = rosaRowsOf(await readRecipeRows());
-  assert.equal(rowsAfterGrande.length, 1, 'Grande accumulation should keep one Rosa A row');
+  assert.equal(rowsAfterGrande.length, 1, 'Grande should be added as one Rosa A row');
   assert.equal(rowsAfterGrande[0].name, 'Rosa A', 'Grande quote row should show the name separately');
-  assertPresentationDetail(rowsAfterGrande[0].detail, grandeExpected, 'Grande quote row detail');
+  assertRecipePresentationDetail(rowsAfterGrande[0].detail, grandeExpected, 1, 'Grande quote row detail');
   assert.match(rowsAfterGrande[0].text, /\$1[.,]20(?!\d)/, 'Grande row should show its unit price');
-  assert.equal(numberFromInput(rowsAfterGrande[0].qty), 3, 'Grande should accumulate onto the seeded quantity');
+  assert.equal(numberFromInput(rowsAfterGrande[0].qty), 1, 'Grande should start with its own quantity');
   await waitForValidPrice(page);
 
   await testId(page, 'editor-addLine').click();
@@ -942,7 +1068,7 @@ async function runPresentationsCase(page, target, captureDir) {
   await waitForRecipeRow('Chica', 1);
   assert.equal(
     await recipeRowCount(),
-    rowsBeforeClose + 1,
+    rowsBeforeClose + 2,
     'choosing Chica should add one separate recipe row for Rosa A',
   );
   const recipeAfterChica = await recipe.innerText();
@@ -957,17 +1083,12 @@ async function runPresentationsCase(page, target, captureDir) {
   assert.ok(chicaRowAfterChica, 'two-row recipe should include Chica');
   assert.equal(grandeRowAfterChica.name, 'Rosa A', 'Grande quote row should keep the name separate after adding Chica');
   assert.equal(chicaRowAfterChica.name, 'Rosa A', 'Chica quote row should show the name separately');
-  assertPresentationDetail(grandeRowAfterChica.detail, grandeExpected, 'Grande quote row detail after adding Chica');
-  assertPresentationDetail(chicaRowAfterChica.detail, chicaExpected, 'Chica quote row detail');
+  assertRecipePresentationDetail(grandeRowAfterChica.detail, grandeExpected, 1, 'Grande quote row detail after adding Chica');
+  assertRecipePresentationDetail(chicaRowAfterChica.detail, chicaExpected, 1, 'Chica quote row detail');
   assert.match(grandeRowAfterChica.text, /\$1[.,]20(?!\d)/, 'Grande row should keep its unit price');
   assert.match(chicaRowAfterChica.text, /\$1[.,]40(?!\d)/, 'Chica row should show its unit price');
-  assert.equal(numberFromInput(grandeRowAfterChica.qty), 3, 'Grande quantity should be distinct before repeating');
+  assert.equal(numberFromInput(grandeRowAfterChica.qty), 1, 'Grande should stay at quantity 1 before repeating');
   assert.equal(numberFromInput(chicaRowAfterChica.qty), 1, 'Chica should start with its own quantity');
-  assert.notEqual(
-    numberFromInput(grandeRowAfterChica.qty),
-    numberFromInput(chicaRowAfterChica.qty),
-    'two Rosa A rows should show distinct quantities',
-  );
   await waitForValidPrice(page);
 
   await testId(page, 'editor-addLine').click();
@@ -978,10 +1099,10 @@ async function runPresentationsCase(page, target, captureDir) {
   await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
   await testId(page, 'supply-presentation-ra-grande').click();
   await dialog.waitFor({ state: 'detached' });
-  await waitForRecipeRow('Grande', 4);
+  await waitForRecipeRow('Grande', 2);
   assert.equal(
     await recipeRowCount(),
-    rowsBeforeClose + 1,
+    rowsBeforeClose + 2,
     'choosing Grande again should not add another Rosa A row',
   );
   const recipeAfterRepeatedGrande = await recipe.innerText();
@@ -994,12 +1115,17 @@ async function runPresentationsCase(page, target, captureDir) {
   assert.ok(chicaRowAfterRepeat, 'repeated add should keep Chica row');
   assert.equal(grandeRowAfterRepeat.name, 'Rosa A', 'repeated Grande should keep the name separate');
   assert.equal(chicaRowAfterRepeat.name, 'Rosa A', 'repeated Grande should keep the Chica name separate');
-  assertPresentationDetail(grandeRowAfterRepeat.detail, grandeExpected, 'Grande quote row detail after repeating Grande');
-  assertPresentationDetail(chicaRowAfterRepeat.detail, chicaExpected, 'Chica quote row detail after repeating Grande');
+  assertRecipePresentationDetail(grandeRowAfterRepeat.detail, grandeExpected, 2, 'Grande quote row detail after repeating Grande');
+  assertRecipePresentationDetail(chicaRowAfterRepeat.detail, chicaExpected, 1, 'Chica quote row detail after repeating Grande');
   assert.match(grandeRowAfterRepeat.text, /\$1[.,]20(?!\d)/, 'Grande row should retain its unit price');
   assert.match(chicaRowAfterRepeat.text, /\$1[.,]40(?!\d)/, 'Chica row should retain its unit price');
-  assert.equal(numberFromInput(grandeRowAfterRepeat.qty), 4, 'only Grande should accumulate the repeated add');
+  assert.equal(numberFromInput(grandeRowAfterRepeat.qty), 2, 'only Grande should accumulate the repeated add');
   assert.equal(numberFromInput(chicaRowAfterRepeat.qty), 1, 'Chica should stay unchanged after repeating Grande');
+  assert.notEqual(
+    numberFromInput(grandeRowAfterRepeat.qty),
+    numberFromInput(chicaRowAfterRepeat.qty),
+    'two Rosa A rows should show distinct quantities after repeating Grande',
+  );
   await waitForValidPrice(page);
 
   await assertNoHorizontalOverflow(page, 'presentations recipe');

@@ -295,7 +295,6 @@ export function SupplyResults117({
                 paddingVertical: ui.sz(16),
                 borderTopWidth: index === 0 ? 0 : 1,
                 borderTopColor: ui.border,
-                opacity: disabled ? 0.68 : 1,
               }}
             >
               <HomeGlyph117
@@ -382,7 +381,6 @@ export function SupplyResults117({
                         paddingVertical: ui.sz(10),
                         borderTopWidth: 1,
                         borderTopColor: ui.border,
-                        opacity: optionPending ? 0.68 : 1,
                       }}
                     >
                       <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>

@@ -196,7 +196,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
               <View style={stepStyle}>
                 <EButton
                   look={look}
-                  label={`Quitar ${nameText}`}
+                  label={`Quitar ${line.name}`}
                   id={`editor-minus-${index}`}
                   onPress={() => {
                     emit('minus', line.id);
@@ -216,7 +216,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
 
                 <TextInput
                   testID={`editor-qty-${index}`}
-                  accessibilityLabel={`Cantidad de ${nameText}`}
+                  accessibilityLabel={`Cantidad de ${line.name}`}
                   value={
                     qtyDraft !== null && qtyDraft.id === line.id
                       ? qtyDraft.text
@@ -240,7 +240,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
 
                 <EButton
                   look={look}
-                  label={`Añadir ${nameText}`}
+                  label={`Añadir ${line.name}`}
                   id={`editor-plus-${index}`}
                   onPress={() => {
                     emit('plus', line.id);

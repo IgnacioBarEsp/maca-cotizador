@@ -1,4 +1,4 @@
-import type { Editor117, Option117 } from '../ui/editor117';
+import type { Editor117, Line117, Option117 } from '../ui/editor117';
 import type { Catalog117, Binding117 } from './openEditor117';
 import { part117, sameCatalog117 } from './openEditor117';
 import type { Row117, Scope117 } from '../../../shared/src/domain/recipe-edit117';
@@ -17,15 +17,9 @@ export type Head117 = {
   channels: readonly string[];
 };
 
+export type { Line117 };
+
 type Ref117 = { id: string; label: string; cents: number };
-export type Line117 = {
-  id: string;
-  name: string;
-  qty: string;
-  detail: string;
-  recipeName?: string;
-  recipeDetail?: string;
-};
 type PriceResult117 = NonNullable<ReturnType<typeof editorPrice117>>;
 type Check117 = ReturnType<typeof checkFinalPrice>;
 type Meta117 = {
@@ -145,13 +139,24 @@ function recipeFields117(
   totalText: string,
 ): Recipe117 | null {
   const label = typeof line.presentationLabel === 'string' ? line.presentationLabel.trim() : '';
-  if (!label) return null;
-  const shown = unitText.includes(label) || name.includes(label) ? null : label;
+  const size = typeof line.presentationSize === 'string' ? line.presentationSize.trim() : '';
+  if (!label && !size) return null;
+
+  const unitLabel = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
+  const used = new Set<string>([
+    ...name.split(' · ').map((part) => part.trim()),
+    unitLabel.trim(),
+  ]);
+  const parts: string[] = [];
+  for (const value of [label, size]) {
+    if (!value || used.has(value)) continue;
+    used.add(value);
+    parts.push(value);
+  }
+
   return {
     recipeName: name,
-    recipeDetail: shown === null
-      ? `${unitText} · ${totalText}`
-      : `${unitText} · ${shown} · ${totalText}`,
+    recipeDetail: [unitText, ...parts, totalText].join(' · '),
   };
 }
 

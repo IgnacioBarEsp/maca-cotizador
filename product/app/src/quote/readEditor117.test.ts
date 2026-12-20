@@ -6,17 +6,19 @@ type QuoteMaterialLine = NonNullable<Rows117[number]['line']>;
 
 function line(overrides: Partial<QuoteMaterialLine> = {}): QuoteMaterialLine {
   const base: QuoteMaterialLine = {
+    type: 'material',
+    materialId: 'rosa',
+    kind: 'flor',
+    seasonApplied: false,
+    applyFactor: true,
     name: 'Ramo de rosas',
-    colorLabel: null,
-    presentationLabel: null,
-    presentationSize: null,
     measure: 'unidad',
     recipeUnit: 'caja',
     qty: '2',
     packagePriceCents: 26400,
     unitsPerPackage: 12,
   };
-  return { ...base, ...overrides } as QuoteMaterialLine;
+  return { ...base, ...overrides };
 }
 
 function rows(...items: QuoteMaterialLine[]): Rows117 {
@@ -54,7 +56,7 @@ describe('optionLines117', () => {
         qty: '2',
         detail: '$22 / caja · $44',
         recipeName: 'Ramo de rosas',
-        recipeDetail: '$22 / caja · Grande · $44',
+        recipeDetail: '$22 / caja · Grande · 50 cm · $44',
       },
       {
         id: 'row-2',
@@ -62,7 +64,7 @@ describe('optionLines117', () => {
         qty: '1',
         detail: '$11 / pieza · $11',
         recipeName: 'Ramo de rosas',
-        recipeDetail: '$11 / pieza · Pequeño · $11',
+        recipeDetail: '$11 / pieza · Pequeño · 30 cm · $11',
       },
     ]);
   });
@@ -98,7 +100,7 @@ describe('optionLines117', () => {
         qty: '2',
         detail: '$22 / caja · $44',
         recipeName: 'Ramo de rosas',
-        recipeDetail: '$22 / caja · $44',
+        recipeDetail: '$22 / caja · Grande · $44',
       },
     ]);
   });
@@ -123,7 +125,41 @@ describe('optionLines117', () => {
         qty: '2',
         detail: '$22 / caja · $44',
         recipeName: 'Rosa · Roja',
-        recipeDetail: '$22 / caja · Bolsa · $44',
+        recipeDetail: '$22 / caja · Bolsa · 10 · $44',
+      },
+    ]);
+  });
+
+  it('distinguishes presentations with the same label and different size', () => {
+    const result = optionLines117(
+      rows(
+        line({
+          presentationLabel: 'Bolsa',
+          presentationSize: '10',
+        }),
+        line({
+          presentationLabel: 'Bolsa',
+          presentationSize: '20',
+        }),
+      ),
+    );
+
+    expect(result).toEqual([
+      {
+        id: 'row-1',
+        name: 'Ramo de rosas · Bolsa · 10',
+        qty: '2',
+        detail: '$22 / caja · $44',
+        recipeName: 'Ramo de rosas',
+        recipeDetail: '$22 / caja · Bolsa · 10 · $44',
+      },
+      {
+        id: 'row-2',
+        name: 'Ramo de rosas · Bolsa · 20',
+        qty: '2',
+        detail: '$22 / caja · $44',
+        recipeName: 'Ramo de rosas',
+        recipeDetail: '$22 / caja · Bolsa · 20 · $44',
       },
     ]);
   });
