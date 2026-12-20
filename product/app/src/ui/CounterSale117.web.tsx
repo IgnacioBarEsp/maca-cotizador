@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { PaymentMethod } from '../../../shared/src/domain/order';
 import { formatMoney } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
 import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_METHOD_ORDER, COUNTER_SALE_117_SCREEN } from './counterSale117Contract';
+import { WebNotice117 } from './sheet';
 import {
   counterSaleLayout117,
   useCounterSale117,
@@ -161,7 +161,7 @@ export function CounterSale117(props: CounterSale117Props) {
         return;
       }
       const active = document.activeElement;
-      const index = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+      const index = typeof HTMLElement !== 'undefined' && active instanceof HTMLElement ? focusables.indexOf(active) : -1;
       if (event.shiftKey) {
         if (index <= 0) {
           event.preventDefault();
@@ -285,11 +285,8 @@ export function CounterSale117(props: CounterSale117Props) {
         </div>
       </div>
     );
-    // Root-level portal escapes ancestor stacking contexts and unmounts with this component and its session.
-    if (typeof document === 'undefined') return confirmedNotice;
-    const portalTarget = document.body as HTMLElement | null;
-    if (portalTarget === null) return confirmedNotice;
-    return createPortal(confirmedNotice, portalTarget);
+    // Root-level notice via sheet.tsx: escapes ancestor stacking contexts and unmounts under AppLock/session.
+    return <WebNotice117>{confirmedNotice}</WebNotice117>;
   }
 
   return (

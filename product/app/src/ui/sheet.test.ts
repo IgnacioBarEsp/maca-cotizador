@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { AppLock, KeyboardRoom, Modal } from './sheet';
+import { AppLock, KeyboardRoom, Modal, WebNotice117 } from './sheet';
 
 const behaviors = vi.hoisted(() => [] as unknown[]);
 vi.mock('react-native', () => ({
@@ -13,7 +13,8 @@ vi.mock('react-native', () => ({
 }));
 
 const src = join(__dirname, '..');
-const files = readdirSync(src, { recursive: true }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+const files = readdirSync(src, { recursive: true })
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !/\.d\.ts$/.test(file))
   .map((file) => ({ file: file.replace(/\\/g, '/'), text: readFileSync(join(src, file), 'utf8') }));
 
 /** Every way of drawing over the lock that does not go through `sheet.tsx`. */
@@ -43,6 +44,19 @@ describe('ventanas sobre la app (#250, M1 y M3)', () => {
     for (const bypass of ["import { Modal } from 'react-native';", "import {\n  View,\n  Modal as Window,\n} from 'react-native';", "import * as RN from 'react-native';",
       "import RN from 'react-native';", "import RN, { View } from 'react-native';", "export * from 'react-native';", "import { Modal } from 'react-native-web';",
       "import { ToastAndroid } from 'react-native';", "window.confirm('¿Borrar?');", "import { Alert } from 'react-native';", "import { createPortal } from 'react-dom';"]) expect(overTheLock(bypass), bypass).not.toEqual([]);
+  });
+
+  it('el aviso web de mostrador respeta el bloqueo y delega su portal en sheet.tsx', () => {
+    const notice = (locked: boolean) => renderToStaticMarkup(createElement(AppLock, {
+      locked,
+      children: createElement(WebNotice117, null, createElement('p', null, 'Aviso ficticio')),
+    }));
+    expect(notice(false)).toContain('Aviso ficticio');
+    expect(notice(true)).toBe('');
+    const sale = files.find(({ file }) => file === 'ui/CounterSale117.web.tsx')!;
+    expect(sale.text).toContain('WebNotice117');
+    expect(sale.text).not.toContain('createPortal');
+    expect(sale.text).not.toContain("from 'react-dom'");
   });
 
   it('la raíz pasa el bloqueo a toda la app', () => {

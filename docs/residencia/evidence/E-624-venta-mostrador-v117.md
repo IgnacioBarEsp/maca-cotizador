@@ -33,3 +33,6 @@ El paquete v9 enfoca y mantiene visible «La venta o la cotización cambiaron. R
 La última combinación pasó tipado, lint de app y 73 pruebas focales de app, 54 de dominio y motor y 59 de Worker. El acuse exige el estado final, un solo cobro canónico y ambos registros vigentes. «Revisar confirmación» reanuda el mismo pedido cuando procede. Si el pedido tiene cambios locales pendientes o revisiones posteriores, la reversión se rechaza sin encolar. El Worker exige ambas revisiones exactas y corta el resto del envío si detecta la revocación del dispositivo. Se verificaron la reactivación en Papelera, el prefijo sin saldo de presupuesto y el intento repetido sin otro pago.
 
 La revisión independiente cerró con cero Blockers y Majors. Verificó el contrato de reversión en el motor, el límite D1, el confinamiento de las filas, el estado de la venta, su acuse y la reversión tras cambios de revisión. El iPhone físico sigue diferido.
+
+
+La revisión focal v10 confirmó el aviso de reversión bajo el controlador de bloqueo. Edge y WebKit (360 × 800, texto al 200 %) mostraron el aviso encima del detalle y enfocaron «Deshacer». El clic y el toque recuperaron el borrador tras el acuse y dejaron un cobro compensado de $260. La prueba de componente comprobó que el aviso no se monta cuando la app está bloqueada.
