@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
@@ -74,6 +74,8 @@ import {
   type RegistroLista117,
 } from '../order/settings117';
 import { Rules117 } from '../ui/Rules117';
+import { Bin555 } from '../ui/Bin555';
+import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
@@ -96,7 +98,7 @@ function readLastPinActivity(): number | null {
 
 const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people' | 'bin';
 
 function writeLastPinActivity(value: number): void {
   try {
@@ -105,6 +107,37 @@ function writeLastPinActivity(value: number): void {
   } catch {
     // Sin sessionStorage la actividad sigue en memoria.
   }
+}
+
+/** Follow-up of bin acknowledges kept above Papelera, tied to the active workshop/session scope of the shell. */
+function useBinTracker555(scopeKey: string | null, session: unknown) {
+  const key = scopeKey ?? '';
+  const [stored, setStored] = useState<{ owner: unknown; state: BinTrackerState555 }>(() => ({
+    owner: session, state: initialBinTracker555(key),
+  }));
+  const state = stored.owner === session ? binTrackerForScope555(stored.state, key) : initialBinTracker555(key);
+  const activeRef = useRef({ session, key });
+  activeRef.current = { session, key };
+  useEffect(() => {
+    setStored((previous) => (
+      previous.owner === session && previous.state.scope === key
+        ? previous
+        : { owner: session, state: initialBinTracker555(key) }
+    ));
+  }, [key, session]);
+  const update = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555) => {
+    if (scopeKey === null) return;
+    // A late response from an unmounted screen of a previous session/scope is ignored, never written into this one.
+    if (activeRef.current.session !== session || activeRef.current.key !== key) return;
+    setStored((previous) => {
+      const base = previous.owner === session && previous.state.scope === key
+        ? previous.state
+        : initialBinTracker555(key);
+      const next = updater(base);
+      return next.scope === key ? { owner: session, state: next } : { owner: session, state: base };
+    });
+  }, [key, scopeKey, session]);
+  return { state, update };
 }
 
 function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode }) {
@@ -456,6 +489,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
     current: c => !!live.current && live.current.ctx === c && live.current.session === session,
   } : null, [session]);
+  const binScopeKey = session ? `${workshop}\u0002${session.dataScope}` : null;
+  const binTracker = useBinTracker555(binScopeKey, session);
 
   useLayoutEffect(() => {
     const on = !!ctx && !!session && api.phase === 'lista';
@@ -839,9 +874,79 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return { ok: remaining === 0, recovered: encoladas.length, remaining };
   };
 
-  const directoryClients = api.quoteData?.clients ?? [];
+  const allClients = api.quoteData?.clients ?? [];
+  // #555: a client in the bin leaves Clientes and the pickers of Cotizar and Apartar; orders and quotes still name her.
+  const directoryClients = allClients.filter((client) => client.binnedAt117 === undefined);
+  const isAdmin = !session.linkedCode || account?.role === 'admin';
+  const restoreStateForBin555 = async (track: RestoreTrack555): Promise<RestoreState555> => {
+    const guard = writeGuard();
+    if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+    const store = session.store;
+    const [records, pending, failed, conflicts] = await Promise.all([
+      store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts(),
+    ]);
+    if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+    return restoreState555(records, pending, failed, conflicts, { ...track, local: !session.linkedCode });
+  };
+  const binPort = (permission: Permission | null): BinPort555 => ({
+    move: async (entity, id) => {
+      const opId = await mutateOrders(permission, (deps, live) => moveToBin555(deps, live, entity, id));
+      if (opId === null) throw new Error('No se pudo mover a la papelera. Revisa tus permisos.');
+      return opId;
+    },
+    undo: async (entity, id, moveOpId) => {
+      const result = await mutateOrders(permission, (deps, live) => restoreFromBin555(deps, live, entity, id, moveOpId));
+      if (result === null) throw new Error('No se pudo deshacer. Sigue en la papelera.');
+      // On a phone without an account the local write is the only truth: it is already restored, not waiting for a server.
+      if (result.status === 'pending' && !session.linkedCode) return { status: 'restored' as const };
+      return result;
+    },
+    restoreState: restoreStateForBin555,
+    tracker: { scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update },
+    // M3 and m4: the active bouquets that lose their price while this supply is in the bin (not its alternatives).
+    affected: (entity, id) => entity === 'material' ? bouquetsLosingPrice555(api.catalog?.models ?? [], id) : [],
+    admin: isAdmin,
+  });
+  const binScreen: BinScreenPort555 = {
+    load: async () => {
+      const guard = writeGuard();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      const records = await port.deps.store.listRecords();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      return readBin555(records);
+    },
+    admin: isAdmin,
+    restore: async (entry) => {
+      if (entry.kind === 'order') throw new Error('Un pedido se reactiva.');
+      const kind = entry.kind;
+      const result = await mutateOrders(kind === 'client' ? null : 'catalogo', (deps, live) => restoreFromBin555(deps, live, kind, entry.id));
+      if (result === null) throw new Error('No se pudo recuperar. Revisa tu conexión y tus permisos.');
+      // On a phone without an account the local write is the only truth: it is already recovered, not waiting for a server.
+      if (result.status === 'pending' && !session.linkedCode) return { status: 'restored' };
+      return result;
+    },
+    restoreState: restoreStateForBin555,
+    reactivate: async (entry) => {
+      const result = await mutateOrders('pedidos', (deps, live) => reactivateOrder555(deps, live, entry));
+      if (result === null) throw new Error('No se pudo reactivar el pedido.');
+      // On a phone without an account the local write is the only truth: it is already reactivated, not waiting for a server.
+      if (result.status === 'pending' && !session.linkedCode) return { status: 'reactivated' as const, returnsTo: result.returnsTo };
+      return result;
+    },
+    reactivateState: async (track) => {
+      const guard = writeGuard();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      const store = session.store;
+      const [records, pending, failed, conflicts] = await Promise.all([
+        store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts(),
+      ]);
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      return reactivateState555(records, pending, failed, conflicts, { ...track, local: !session.linkedCode });
+    },
+  };
   const people: ClientPort117 | null = session ? {
     clients: directoryClients,
+    bin: binPort(null),
     models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
       if (c.review || c.minimumCents === null) return [];
       const bouquet = ctx.data.bouquets.find(b => b.id === c.id);
@@ -862,9 +967,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const bouquetPort: BouquetPort117 = {
-    models: api.catalog?.models ?? [],
+    models: (api.catalog?.models ?? []).filter((model) => model.binnedAt117 === undefined),
     items: api.catalog?.materials ?? [],
     data: { ...ctx.data, photos: bouquetPhotos },
+    ...(canEdit ? { bin: binPort('catalogo') } : {}),
     photos,
     canEdit,
     leaveRef,
@@ -966,7 +1072,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               access={{
                 admin: account?.role === 'admin',
                 canEditCatalog: canEdit,
-                hasBin: false,
+                hasBin: true,
                 pending: account?.role === 'admin' ? account?.pending ?? 0 : 0,
                 accountName: account?.name ?? null,
               }}
@@ -981,6 +1087,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
+                else if (target === 'bin') openTools('bin');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
@@ -1119,6 +1226,20 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onGuide={() => setNotice(UNAVAILABLE117)}
               onLockNow={lockNow}
             />
+          ) : tools.page === 'bin' ? (
+            <Bin555
+              key={`${screenScopeKey}\u0002${binScopeKey ?? ''}`}
+              port={binScreen}
+              snapshot={JSON.stringify([
+                api.orderData?.orders.map((o) => [o.id, o.fields.state, o.pending]),
+                allClients.map((c) => [c.id, c.binnedAt117 ?? null]),
+                (api.catalog?.models ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
+                (api.catalog?.materials ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
+                api.conflicts, api.failed, api.pending,
+              ])}
+              tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update }}
+              back={() => openTools('more')}
+            />
           ) : tools.page === 'rules' ? (
             <Rules117Page
               api={api}
@@ -1130,7 +1251,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : (
             <Materials117
               today={localDate(new Date())}
-              items={api.catalog?.materials ?? []}
+              items={(api.catalog?.materials ?? []).filter((item) => item.binnedAt117 === undefined)}
+              {...(canEdit ? { bin: binPort('catalogo') } : {})}
               sheet={canEdit ? {
                 load: () => {
                   const guard = writeGuard();

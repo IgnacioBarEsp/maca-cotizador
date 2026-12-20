@@ -14,9 +14,10 @@ import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { fromModel117, pricedSize117 } from '../../../shared/src/domain/bouquet-size117';
 import { formatMoney } from '../catalog/format';
 import { fromPart117 } from '../catalog/bouquetForm117';
+import { binStyle555, useBinMove555 } from './MoveToBin555.web';
 
 const pageClass = 'answer117 people117 stock117';
-const styles117 = answerStyle117 + clientStyle117 + materialStyle117 + `
+const styles117 = answerStyle117 + clientStyle117 + materialStyle117 + binStyle555 + `
 .answer117, .answer117 *{box-sizing:border-box}
 .answer117{overflow-x:hidden}
 .answer117 .wrap,.answer117 .panel,.answer117 .stack{min-width:0}
@@ -65,6 +66,10 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
   modelsRef.current = port.models;
   const busyRef = useRef(false);
   const favSeq = useRef(0);
+  const bin = useBinMove555(port.bin);
+  useEffect(() => {
+    if (bin.moved && detail?.id === bin.moved.id) setDetail(null);
+  }, [bin.moved, detail]);
 
   const toggleFavorite = async (id: string) => {
     if (busyRef.current) return;
@@ -262,6 +267,12 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
                 Editar ramo
               </button>
             ) : null}
+            {port.canEdit && bin.available ? (
+              <button type='button' className='link red' data-testid='bouquet-bin' onClick={() => bin.open('model', model.id, model.name)} style={touch}>
+                Mover a la papelera
+              </button>
+            ) : null}
+            {bin.sheet}
             <div className='bouquetSplit'>
               <div className='beThumb'>
                 {photo ? <img src={photo} alt={model.name} /> : <span>Sin foto</span>}
@@ -346,6 +357,7 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
               </button>
             ) : null}
           </header>
+          {bin.notice}
           {notice ? (
             <div role='status' aria-live='polite'>
               <span>{notice.text}</span>

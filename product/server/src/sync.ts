@@ -10,6 +10,8 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesBin555,
+  BIN_ENTITIES555,
   changesDeliveryRules,
   folioNumber,
   isProtected,
@@ -27,6 +29,7 @@ import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
+import { foldText555, isBinned555, reactivationState555, refundablePayments555, REFUND_NOTE555, UNDO_WINDOW_555_MS, type RefundPayment555 } from '../../shared/src/domain/bin555';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -89,6 +92,12 @@ const RETRY = Symbol('retry');
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
+const ACTIVE_RECORD_555 = `d.deleted_at IS NULL
+  AND json_extract(d.fields, '$.binnedAt117') IS NULL AND json_extract(d.fields, '$.mergedInto') IS NULL
+  AND json_extract(d.fields, '$.anonymizedAt') IS NULL AND COALESCE(json_extract(d.fields, '$.active'), 1) <> 0`;
+const activeSameValue555 = (field: 'phone' | 'name') => `EXISTS (SELECT 1 FROM records AS d
+  WHERE d.entity = records.entity AND d.id <> records.id AND ${ACTIVE_RECORD_555}
+  AND json_extract(d.fields, '$.${field}') IN (SELECT value FROM json_each(?)))`;
 const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
@@ -192,9 +201,21 @@ async function applyOperation(
         await recordClientErasure(env, op, row.deleted_at, true);
       }
       const record = row ? toRemote(row) : null;
-      const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
-      const related = payment?.lastOpId === op.opId ? [payment] : undefined;
-      return { opId: op.opId, status: 'duplicate', record, ...(related && { related }) };
+      let related: RemoteRecord[] | undefined;
+      if (op.reactivateRefund117) {
+        // #555: the generated reversals belong to the order operation; replay returns them without writing again.
+        const { results } = await env.DB.prepare(
+          `SELECT * FROM records
+           WHERE entity = 'payment' AND last_op_id = ? AND deleted_at IS NULL
+             AND json_extract(fields, '$.orderId') = ?
+           ORDER BY seq`,
+        ).bind(op.opId, op.entityId).all<RecordRow>();
+        related = results.map(toRemote);
+      } else {
+        const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
+        related = payment?.lastOpId === op.opId ? [payment] : undefined;
+      }
+      return { opId: op.opId, status: 'duplicate', record, ...(related?.length && { related }) };
     }
     let current: RecordRow | null;
     if (op.initialPayment) {
@@ -310,7 +331,7 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
+      // #557: crear un registro ya archivado o por lote sigue reservado a administración.
       if (
         isBinEntity117(op.entity) &&
         (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117')) &&
@@ -394,12 +415,31 @@ async function planOperation(
       const shelf = changesShelf541(op.entity, op.fields);
       const checks = changesPaymentChecks117(op.entity, op.fields);
       const dates = changesDates547(op.entity, op.fields);
-      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates) {
-        if ((pricing || delivery || shelf || checks || dates) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      // #555: moving to the bin and out of it lands only on the revision the phone read.
+      const bin = changesBin555(op.entity, op.fields);
+      const refundAtomic = op.entity === 'order' && op.reactivateRefund117 !== undefined;
+      const touchesBinBatch = isBinEntity117(op.entity) && Object.hasOwn(op.fields, 'binBatch117');
+      const binPair557 = isBinEntity117(op.entity)
+        && Object.hasOwn(op.fields, 'binnedAt117')
+        && touchesBinBatch
+        && Object.keys(op.fields).length === 2;
+      // #557: los lotes siguen reservados a administración, también al limpiarlos. La negativa va antes de
+      // revisión y de estado para que una colaboradora reciba forbidden, no missing_revision/stale_revision.
+      if (touchesBinBatch && device.role !== 'admin') return invalid(op, 'forbidden', current);
+      // #555: una colaboradora no limpia binnedAt117 de un registro de lote aunque su op solo traiga binnedAt117.
+      if (
+        isBinEntity117(op.entity) && Object.hasOwn(op.fields, 'binnedAt117') && !touchesBinBatch
+        && device.role !== 'admin' && isBinned555(before)
+        && typeof before.binBatch117 === 'string' && before.binBatch117.length > 0
+      ) return invalid(op, 'forbidden', current);
+      const binRevision = bin && (!binPair557 || op.baseRevision != null);
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || binRevision) {
+        if ((pricing || delivery || shelf || checks || dates || binRevision || refundAtomic) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
-        // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
-        const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
+        // Accepted when the device saw the current revision, or when it chains on its own last accepted op. An atomic
+        // refund reactivation always names the exact revision it read: its payment set was checked against that state.
+        const chained = !refundAtomic && op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
         if (current.revision !== op.baseRevision && !chained) {
           const answered = acceptedBeforeUnsend(op, current, before, Date.parse(nowIso));
           if (!answered) return conflict(op, current, 'stale_revision');
@@ -414,14 +454,6 @@ async function planOperation(
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
       }
-      // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
-      if (
-        isBinEntity117(op.entity) &&
-        (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117')) &&
-        device.role !== 'admin'
-      ) {
-        return invalid(op, 'forbidden', current);
-      }
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
         const event = deliveryEvent(merged);
@@ -433,6 +465,19 @@ async function planOperation(
       if (checks) {
         const checksProblem = await paymentChecksProblem(env, op.entityId, before.paymentChecks117, merged.paymentChecks117, device.uid, Date.parse(nowIso));
         if (checksProblem) return invalid(op, checksProblem, current);
+      }
+      const binProblem = binChangeProblem555(op, before, current, device, Date.parse(nowIso));
+      if (binProblem) return invalid(op, binProblem, current);
+      // #555 singular: recovering never leaves two active records with the same key, also when two phones recover
+      // copies at once. The #557 batch pair keeps its own administrative recovery path.
+      let restoreKey: RestoreKey555 | null = null;
+      if (
+        isBinEntity117(op.entity) && !Object.hasOwn(op.fields, 'binBatch117')
+        && isBinned555(before) && !isBinned555(merged)
+      ) {
+        const restoreCheck = await restoreKey555(env, op.entity, op.entityId, before);
+        if (restoreCheck === 'duplicate') return invalid(op, 'duplicate_active', current);
+        restoreKey = restoreCheck;
       }
       const newQuoteClient = op.entity === 'quote' && merged.clientId !== before.clientId ? merged.clientId : null;
       const reservation117: D1PreparedStatement[] = [];
@@ -553,9 +598,13 @@ async function planOperation(
         if (problem) return invalid(op, problem, current);
       }
       if (op.entity === 'order') {
-        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
+        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, refundAtomic);
         if (problem) return invalid(op, problem, current);
       }
+      const refundPlan = op.entity === 'order' && op.reactivateRefund117
+        ? await prepareRefundReactivation117(env, device, op, op.reactivateRefund117, current, nowIso)
+        : null;
+      if (refundPlan && 'status' in refundPlan) return refundPlan;
       const removedImageStatements = (() => {
         if (op.entity !== 'quote' || before.draft117 == null) return [];
         const kept = new Set(referenceImages(merged));
@@ -564,25 +613,63 @@ async function planOperation(
         const annotation = crypto.randomUUID().replaceAll('-', '');
         return pendingImageStatements(env, removed.map((key) => `${key}.${annotation}`));
       })();
-      return {
-        statements: [
-          applied,
-          env.DB.prepare(
-            `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
-             WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}`,
-          ).bind(
-            JSON.stringify(merged),
-            // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
-            receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
-            op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
-          ),
-          guard(),
-          ...reservation117,
-          log(op.entity, op.entityId, 'update'),
-          touchSeq(op.entity, op.entityId),
-          ...removedImageStatements,
-        ],
-      };
+      const updateOrder = env.DB.prepare(
+        `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?${refundPlan ? ', seq = last_insert_rowid()' : ''}
+         WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
+      ).bind(
+        JSON.stringify(merged),
+        // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
+        receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+        op.opId, device.code, op.entity, op.entityId, current.revision, newQuoteClient ?? null,
+        ...(restoreKey ? [JSON.stringify(restoreKey.values), op.entity, restoreKey.marker] : []),
+      );
+      const updateLog = log(op.entity, op.entityId, 'update');
+      const statements: D1PreparedStatement[] = refundPlan
+        ? [
+            refundPlan.guard,
+            applied,
+            // The update takes its new seq from this change_log row as it lands, all inside the same batch.
+            updateLog,
+            updateOrder,
+            guard(),
+            ...reservation117,
+            ...removedImageStatements,
+          ]
+        : [
+            applied,
+            updateOrder,
+            guard(),
+            ...reservation117,
+            updateLog,
+            touchSeq(op.entity, op.entityId),
+            ...removedImageStatements,
+          ];
+      let returnedRecord: number | undefined;
+      if (refundPlan) {
+        // Same batch as the order and the revision guard: each reversal is written once, with its payment_reversal row.
+        for (const reversal of refundPlan.reversals) {
+          statements.push(
+            log('payment', reversal.reversalId, 'append'),
+            env.DB.prepare(
+              `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+               VALUES ('payment', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?)`,
+            ).bind(
+              reversal.reversalId, op.opId, device.code, JSON.stringify(reversal.fields),
+              receivedInstants('payment', null, reversal.fields, null, nowIso),
+            ),
+            env.DB.prepare('INSERT INTO payment_reversal (reverses, payment_id) VALUES (?, ?)')
+              .bind(reversal.paymentId, reversal.reversalId),
+          );
+        }
+        returnedRecord = statements.length;
+        statements.push(env.DB.prepare(
+          `SELECT * FROM records
+           WHERE (entity = 'order' AND id = ?)
+              OR (entity = 'payment' AND last_op_id = ? AND json_extract(fields, '$.orderId') = ? AND deleted_at IS NULL)
+           ORDER BY CASE entity WHEN 'order' THEN 0 ELSE 1 END, seq`,
+        ).bind(op.entityId, op.opId, op.entityId));
+      }
+      return { statements, ...(returnedRecord !== undefined && { returnedRecord }) };
     }
 
     case 'delete': {
@@ -591,6 +678,12 @@ async function planOperation(
         return invalid(op, 'bad_fields:draft117:datos', current);
       }
       if (current.deleted_at) return { opId: op.opId, status: 'applied', record: toRemote(current) };
+      // #555: un registro ya archivado no se borra definitivamente desde una cuenta ordinaria. En ramos e insumos
+      // tampoco lo borra una administradora por el delete ordinario; en clientes conserva el camino de privacidad
+      // administrativa y la retención interna.
+      if (isBinEntity117(op.entity) && isBinned555(parseFields(current)) && (op.entity !== 'client' || device.role !== 'admin')) {
+        return invalid(op, 'en_papelera', current);
+      }
       const clientDelete = op.entity === 'client';
       if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
         return invalid(op, 'bad_fields:clientId:en_uso', current);
@@ -926,8 +1019,47 @@ function validate(op: Operation, device: DeviceContext): string | null {
     const paymentFields = validatePatch(payment.fields, 'payment');
     if (paymentFields) return paymentFields;
   }
+  if (op.reactivateRefund117 !== undefined) {
+    const refundProblem = validateReactivateRefund117(op, device);
+    if (refundProblem) return refundProblem;
+  }
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  return null;
+}
+
+/** #555: shape of the atomic refund reactivation payload. Only an administrator reactivates a cancelled order. */
+function validateReactivateRefund117(op: Operation, device: DeviceContext): string | null {
+  if (op.entity !== 'order' || op.kind !== 'update') return 'bad_reactivate_refund117';
+  if (device.role !== 'admin') return 'forbidden';
+  const raw: unknown = op.reactivateRefund117;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'bad_reactivate_refund117';
+  const payload = raw as Record<string, unknown>;
+  const confirmedCents = payload.confirmedCents;
+  if (typeof confirmedCents !== 'number' || !Number.isSafeInteger(confirmedCents) || confirmedCents < 0) {
+    return 'bad_reactivate_refund117';
+  }
+  const effectiveDate = payload.effectiveDate;
+  if (typeof effectiveDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return 'bad_reactivate_refund117';
+  const date = new Date(`${effectiveDate}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== effectiveDate) return 'bad_reactivate_refund117';
+  const reversals = payload.reversals;
+  if (!Array.isArray(reversals) || reversals.length > 60) return 'bad_reactivate_refund117';
+  const paymentIds = new Set<string>();
+  const reversalIds = new Set<string>();
+  for (const item of reversals as unknown[]) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return 'bad_reactivate_refund117';
+    const entry = item as Record<string, unknown>;
+    const paymentId = entry.paymentId;
+    const reversalId = entry.reversalId;
+    if (
+      typeof paymentId !== 'string' || !ID_PATTERN.test(paymentId)
+      || typeof reversalId !== 'string' || !ID_PATTERN.test(reversalId)
+      || paymentIds.has(paymentId) || reversalIds.has(reversalId)
+    ) return 'bad_reactivate_refund117';
+    paymentIds.add(paymentId);
+    reversalIds.add(reversalId);
+  }
   return null;
 }
 
@@ -1105,7 +1237,177 @@ async function paymentChecksProblem(
   return null;
 }
 
-async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
+interface RefundPaymentRow117 {
+  kind: string;
+  id: string;
+  fields: string | null;
+  seq: number;
+  deleted_at: string | null;
+  reversed: number | boolean;
+}
+
+type RefundReversalPlan117 = { paymentId: string; reversalId: string; fields: Fields };
+
+/**
+ * #555: checks the payments the phone saw when it asked to reactivate a refunded order. The payload's IDs and sum must
+ * describe exactly today's effective payments (positive, not reversed and not replaced). A new payment, a reversal or a
+ * replacement that landed meanwhile returns a conflict before any write. The returned SQL guard repeats the revision,
+ * payment set and revision-id checks inside the batch, so a concurrent change aborts the whole transaction and retries.
+ */
+async function prepareRefundReactivation117(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  payload: NonNullable<Operation['reactivateRefund117']>,
+  current: RecordRow,
+  nowIso: string,
+): Promise<{ reversals: RefundReversalPlan117[]; guard: D1PreparedStatement } | OpResult> {
+  const orderId = op.entityId;
+  const reversalIds = payload.reversals.map((entry) => entry.reversalId);
+  const encodedReversalIds = JSON.stringify(reversalIds);
+  const { results: rows } = await env.DB.prepare(
+    `SELECT 'payment' AS kind, p.id AS id, p.fields AS fields, p.seq AS seq, p.deleted_at AS deleted_at,
+       EXISTS (SELECT 1 FROM payment_reversal r WHERE r.reverses = p.id) AS reversed
+     FROM records p
+     WHERE p.entity = 'payment' AND json_extract(p.fields, '$.orderId') = ?
+     UNION ALL
+     SELECT 'used' AS kind, r.id AS id, NULL AS fields, 0 AS seq, NULL AS deleted_at, 0 AS reversed
+     FROM records r
+     WHERE r.entity = 'payment' AND r.id IN (SELECT value FROM json_each(?))
+     UNION ALL
+     SELECT 'used' AS kind, pr.payment_id AS id, NULL AS fields, 0 AS seq, NULL AS deleted_at, 0 AS reversed
+     FROM payment_reversal pr
+     WHERE pr.payment_id IN (SELECT value FROM json_each(?))`,
+  ).bind(orderId, encodedReversalIds, encodedReversalIds).all<RefundPaymentRow117>();
+  let marker = 0;
+  let reversalIdInUse = false;
+  type Candidate = RefundPayment555 & { fields: Fields; reversed: boolean };
+  const candidates: Candidate[] = [];
+  for (const row of rows) {
+    if (row.kind === 'used') {
+      reversalIdInUse = true;
+      continue;
+    }
+    if (Number.isFinite(row.seq)) marker = Math.max(marker, Number(row.seq));
+    if (row.deleted_at != null || row.fields == null) continue;
+    let fields: Fields;
+    try {
+      fields = JSON.parse(row.fields) as Fields;
+    } catch {
+      continue;
+    }
+    candidates.push({
+      id: row.id,
+      orderId: typeof fields.orderId === 'string' ? fields.orderId : '',
+      amountCents: Number(fields.amountCents),
+      reverses: typeof fields.reverses === 'string' ? fields.reverses : null,
+      replaces: typeof fields.replaces === 'string' ? fields.replaces : null,
+      fields,
+      reversed: Boolean(row.reversed),
+    });
+  }
+  const effective = refundablePayments555(orderId, candidates).filter((payment) => !payment.reversed);
+  const effectiveById = new Map(effective.map((payment) => [payment.id, payment]));
+  const expectedTotal = effective.reduce((sum, payment) => sum + payment.amountCents, 0);
+  const payloadIds = payload.reversals.map((entry) => entry.paymentId);
+  if (
+    payloadIds.length !== effective.length
+    || payloadIds.some((paymentId) => !effectiveById.has(paymentId))
+    || expectedTotal !== payload.confirmedCents
+  ) {
+    return conflict(op, current, 'refund_changed');
+  }
+  if (reversalIdInUse) return conflict(op, current, 'reversal_id_in_use');
+  const reversals: RefundReversalPlan117[] = [];
+  for (const entry of payload.reversals) {
+    const original = effectiveById.get(entry.paymentId)!;
+    const method = String(original.fields.method);
+    // The negative entry copies the real method and amount, and uses the actor and date of this reactivation.
+    const fields: Fields = {
+      createdBy: device.uid,
+      createdAt: nowIso,
+      orderId,
+      amountCents: -original.amountCents,
+      method,
+      effectiveDate: payload.effectiveDate,
+      reverses: original.id,
+      note: REFUND_NOTE555,
+    };
+    const problem = paymentProblem(fields, device.uid, nowIso);
+    if (problem) return invalid(op, problem, current);
+    reversals.push({ paymentId: original.id, reversalId: entry.reversalId, fields });
+  }
+  const expectedJson = JSON.stringify(effective.map((payment) => ({
+    id: payment.id,
+    amountCents: payment.amountCents,
+    method: String(payment.fields.method),
+  })));
+  const guard = env.DB.prepare(
+    `WITH expected AS (
+       SELECT json_extract(value, '$.id') AS id,
+              json_extract(value, '$.amountCents') AS amount_cents,
+              json_extract(value, '$.method') AS method
+       FROM json_each(?1)
+     ),
+     actual AS (
+       SELECT p.id AS id,
+              CAST(json_extract(p.fields, '$.amountCents') AS INTEGER) AS amount_cents,
+              json_extract(p.fields, '$.method') AS method
+       FROM records p
+       WHERE p.entity = 'payment' AND p.deleted_at IS NULL
+         AND json_extract(p.fields, '$.orderId') = ?2
+         AND json_extract(p.fields, '$.amountCents') > 0
+         AND json_extract(p.fields, '$.reverses') IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM records r WHERE r.entity = 'payment' AND r.deleted_at IS NULL
+             AND json_extract(r.fields, '$.reverses') = p.id
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM records r WHERE r.entity = 'payment' AND r.deleted_at IS NULL
+             AND json_extract(r.fields, '$.replaces') = p.id
+         )
+         AND NOT EXISTS (SELECT 1 FROM payment_reversal pr WHERE pr.reverses = p.id)
+     )
+     INSERT INTO abort_guard (must_not_be_null)
+     SELECT NULL WHERE
+       NOT EXISTS (
+         SELECT 1 FROM records o
+         WHERE o.entity = 'order' AND o.id = ?3 AND o.deleted_at IS NULL AND o.revision = ?4
+           AND json_extract(o.fields, '$.state') = 'cancelado'
+           AND json_extract(o.fields, '$.cancelOutcome') = 'reembolso'
+           AND json_extract(o.fields, '$.anonymizedAt') IS NULL
+       )
+       OR (SELECT COALESCE(MAX(p.seq), 0) FROM records p
+           WHERE p.entity = 'payment' AND json_extract(p.fields, '$.orderId') = ?2) <> ?5
+       OR (SELECT COUNT(*) FROM actual) <> (SELECT COUNT(*) FROM expected)
+       OR EXISTS (
+         SELECT 1 FROM expected e
+         LEFT JOIN actual a ON a.id = e.id AND a.amount_cents = e.amount_cents AND a.method = e.method
+         WHERE a.id IS NULL
+       )
+       OR EXISTS (
+         SELECT 1 FROM actual a
+         LEFT JOIN expected e ON e.id = a.id
+         WHERE e.id IS NULL
+       )
+       OR (SELECT COALESCE(SUM(amount_cents), 0) FROM actual) <> ?6
+       OR EXISTS (
+         SELECT 1 FROM json_each(?7) j
+         WHERE EXISTS (SELECT 1 FROM records r WHERE r.entity = 'payment' AND r.id = j.value)
+            OR EXISTS (SELECT 1 FROM payment_reversal pr WHERE pr.payment_id = j.value)
+       )`,
+  ).bind(expectedJson, orderId, orderId, current.revision, marker, payload.confirmedCents, JSON.stringify(reversalIds));
+  return { reversals, guard };
+}
+
+async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, role: DeviceContext['role'], atomicRefund = false): Promise<string | null> {
+  if (atomicRefund) {
+    // Only a cancelled order whose cancellation refunded the money, coming back to «Falta anticipo».
+    if (before.state !== 'cancelado' || before.cancelOutcome !== 'reembolso') return 'bad_state_transition';
+    if (before.anonymizedAt != null) return 'anonymized';
+    if (role !== 'admin') return 'forbidden';
+    if (after.state !== reactivationState555(before)) return 'bad_state_transition';
+  }
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
@@ -1117,8 +1419,26 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
   }
   if (stateChanged) {
     const latest = nextHistory.at(-1);
-    const kind = orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
+    // #555: only an administrator reactivates a cancelled order, to the state it left, while it keeps its delivery data.
+    if (before.state === 'cancelado') {
+      if (role !== 'admin') return 'forbidden';
+      if (before.anonymizedAt != null) return 'anonymized';
+    }
+    const kind = before.state === 'cancelado'
+      ? (reactivationState555(before) === after.state ? 'reactivation' : null)
+      : orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
     if (!kind || !latest || latest.from !== before.state || latest.to !== after.state) return 'bad_state_transition';
+    // M2 (vuelta 3): an order cancelled with a refund comes back only once every payment the refund gave back has its
+    // reversal. The phone sends the reversals ahead of the order in the same push, so «Recibido» is 0 when it returns.
+    // #555: with reactivateRefund117 the Worker writes those reversals in the same batch as this order update instead.
+    if (kind === 'reactivation' && before.cancelOutcome === 'reembolso' && !atomicRefund) {
+      const unreversed = await env.DB.prepare(
+        `SELECT 1 FROM records p WHERE p.entity = 'payment' AND p.deleted_at IS NULL
+           AND json_extract(p.fields, '$.orderId') = ? AND json_extract(p.fields, '$.amountCents') > 0
+           AND NOT EXISTS (SELECT 1 FROM payment_reversal r WHERE r.reverses = p.id) LIMIT 1`,
+      ).bind(id).first();
+      if (unreversed) return 'refund_reversal_required';
+    }
     if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
     if (after.state === 'confirmado' && before.state === 'pendiente_anticipo' && !hasAdvanceOverride(overridesOf(before), overridesOf(after))) {
       const paid = await env.DB.prepare(
@@ -1276,7 +1596,7 @@ async function liveClientProblem(env: Env, clientId: string): Promise<string | n
   if (typeof fields !== 'object' || fields === null || Array.isArray(fields) || validateRecord('client', fields) !== null || fields.mergedInto != null || fields.anonymizedAt != null) {
     return 'bad_fields:clientId:borrada';
   }
-  return null;
+  return isBinned555(fields) ? 'bad_fields:clientId:papelera' : null;
 }
 /**
  * A quote never points at a client the account erased (sync-perdidas, m5). A client the server never saw is not checked:
@@ -1285,7 +1605,103 @@ async function liveClientProblem(env: Env, clientId: string): Promise<string | n
 async function deletedClientProblem(env: Env, clientId: Fields[string] | undefined): Promise<string | null> {
   if (typeof clientId !== 'string') return null;
   const client = await readRow(env, 'client', clientId);
-  return client?.deleted_at ? 'bad_fields:clientId:borrada' : null;
+  if (client?.deleted_at) return 'bad_fields:clientId:borrada';
+  // #555: a new quote or order never points at a client in the bin; what was already written keeps pointing at it.
+  return client && isBinned555(parseFields(client)) ? 'bad_fields:clientId:papelera' : null;
+}
+
+/**
+ * Who may move a client, bouquet or supply to the bin and take it out (#555). Moving and recovering are the only writes
+ * on a record in the bin, each alone in its operation. Recovering needs an administrator, except Deshacer: the same
+ * phone that moved it, naming that move as its predecessor while it is still the record's last write and less than
+ * 15 minutes old.
+ */
+function binChangeProblem555(op: Operation, before: Fields, current: RecordRow, device: DeviceContext, now: number): string | null {
+  if (!BIN_ENTITIES555.includes(op.entity)) return null;
+  const touches = Object.hasOwn(op.fields, 'binnedAt117');
+  const touchesBatch = Object.hasOwn(op.fields, 'binBatch117');
+  const keys = Object.keys(op.fields);
+  const wasBinned = isBinned555(before);
+  // #557: pareja de lote, solo administración. Es un camino propio, distinto de mover/recuperar de #555.
+  if (touchesBatch) {
+    if (device.role !== 'admin') return 'forbidden';
+    if (!touches || keys.length !== 2) return 'bad_fields:binnedAt117:solo';
+    const value = op.fields.binnedAt117;
+    if (value === null) return null;
+    return typeof value === 'string' && Date.parse(value) <= now + FUTURE_DATE_MARGIN_MS ? null : 'bad_fields:binnedAt117:futuro';
+  }
+  // #555 singular: solo binnedAt117. Editar, mover o recuperar sigue estas reglas.
+  if (!touches) return wasBinned ? 'en_papelera' : null;
+  if (keys.length !== 1) return 'bad_fields:binnedAt117:solo';
+  const value = op.fields.binnedAt117;
+  if (wasBinned) {
+    // Un registro de lote (#557) no lo recupera una cuenta no administradora ni con binnedAt117 solo.
+    if (device.role !== 'admin' && typeof before.binBatch117 === 'string' && before.binBatch117.length > 0) return 'forbidden';
+    if (value !== null) return 'en_papelera';
+    // Deshacer names the move as its predecessor: the same phone, and its move is still the last write.
+    // m2 (vuelta 3): and only within 15 minutes of the move, by the server's clock of that write, not the phone's.
+    const movedAt = current.last_write ? Date.parse(current.last_write) : Number.NaN;
+    const undo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code
+      && Number.isFinite(movedAt) && now - movedAt < UNDO_WINDOW_555_MS;
+    return device.role === 'admin' || undo ? null : 'forbidden';
+  }
+  if (value === null) return device.role === 'admin' ? null : 'forbidden';
+  return typeof value === 'string' && Date.parse(value) <= now + FUTURE_DATE_MARGIN_MS ? null : 'bad_fields:binnedAt117:futuro';
+}
+
+type RestoreKey555 = { field: 'phone' | 'name'; values: string[]; marker: number };
+
+/** Both valid E.164 spellings that normalize to the same client phone (+52 and historic +521). */
+function phoneForms555(value: string): string[] {
+  const normalized = normalizePhone(value);
+  const forms = [value, normalized];
+  if (/^\+52\d{10}$/.test(normalized)) forms.push(`+521${normalized.slice(3)}`);
+  return forms;
+}
+
+/**
+ * The stored values of the key that would duplicate an active record when recovering (#555): normalized phone for a
+ * client (or folded name when it has no phone), folded name for a bouquet or supply. Returns 'duplicate' when one is
+ * already active, null when there is no key, or the raw values and entity sequence marker read in the same query. The
+ * marker includes every row of the entity, deleted rows too, so a concurrent create, rename or state change aborts the
+ * UPDATE and applyOperation retries with a fresh read. This is a pre-read, not the guarantee: the write's NOT EXISTS
+ * with the collected values, the marker check and the batch retry decide concurrent recoveries.
+ */
+async function restoreKey555(env: Env, entity: EntityName, id: string, before: Fields): Promise<RestoreKey555 | 'duplicate' | null> {
+  const phone = entity === 'client' && typeof before.phone === 'string' ? normalizePhone(before.phone) : '';
+  const name = (entity !== 'client' || !phone) && typeof before.name === 'string' ? foldText555(before.name) : '';
+  const field: 'phone' | 'name' | null = phone ? 'phone' : name ? 'name' : null;
+  if (!field) return null;
+  const raw = before[field];
+  if (typeof raw !== 'string') return null;
+  const entityName = field === 'phone' ? 'client' : entity;
+  const { results } = await env.DB.prepare(
+    `SELECT r.id AS id, r.fields AS fields, m.entity_seq AS entity_seq
+     FROM (SELECT COALESCE(MAX(seq), 0) AS entity_seq FROM records WHERE entity = ?) AS m
+     LEFT JOIN records AS r
+       ON r.entity = ? AND r.deleted_at IS NULL AND r.id <> ? AND json_extract(r.fields, '$.${field}') IS NOT NULL`,
+  ).bind(entityName, entityName, id).all<{ id: string | null; fields: string | null; entity_seq: number }>();
+  const marker = results[0]?.entity_seq ?? 0;
+  const values = new Set<string>(field === 'phone' ? phoneForms555(raw) : [raw]);
+  for (const row of results) {
+    if (row.id === null || row.fields === null) continue;
+    let fields: Fields;
+    try {
+      fields = JSON.parse(row.fields) as Fields;
+    } catch {
+      continue;
+    }
+    if (field === 'phone') {
+      if (typeof fields.phone !== 'string' || normalizePhone(fields.phone) !== phone) continue;
+      if (!isBinned555(fields) && fields.mergedInto == null && fields.anonymizedAt == null && fields.active !== false) return 'duplicate';
+      for (const form of phoneForms555(fields.phone)) values.add(form);
+    } else {
+      if (typeof fields.name !== 'string' || foldText555(fields.name) !== name) continue;
+      if (!isBinned555(fields) && fields.mergedInto == null && fields.anonymizedAt == null && fields.active !== false) return 'duplicate';
+      values.add(fields.name);
+    }
+  }
+  return { field, values: [...values], marker };
 }
 
 async function recordClientErasure(env: Env, op: Operation, at: string, retry = false): Promise<void> {

@@ -21,6 +21,7 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesBin555,
   changesDeliveryRules,
   formatFolio,
   isAppendOnly,
@@ -484,18 +485,73 @@ export class SyncEngine {
   }
 
   update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, photos, beforeCommit);
+  }
+
+  /**
+   * Deshacer of a move to the bin (#555): the write names the operation that moved the record as its predecessor, also
+   * when that operation already reached the server, so the server accepts it from this phone only while nothing else
+   * was written in between.
+   */
+  undoAfter555(entity: EntityName, id: string, patch: Fields, prevOpId: string, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, undefined, undefined, prevOpId);
+  }
+
+  /**
+   * Queues the real update that reactivates a cancelled order (#555) without projecting its patch on the visible record:
+   * the order keeps showing as cancelled in Agenda and the bin until the server answers with the canonical record. A
+   * conflict or rejection keeps that canonical record. A local phone without an account has no server to answer, so
+   * its local write is applied at once. A refund reactivation carries the atomic payload the Worker applies in the
+   * same batch: its expected revision is the one read, never chained on a previous op.
+   */
+  queueReactivation555(
+    id: string,
+    patch: Fields,
+    checkCurrent?: (existing: LocalRecord, pending?: string | null) => void,
+    reactivateRefund117?: Operation['reactivateRefund117'],
+  ): Promise<Operation> {
+    return this.updateWith(
+      'order', id, patch, checkCurrent, undefined, undefined, undefined,
+      this.identity.deviceCode === 'L0', reactivateRefund117,
+    );
+  }
+
+  private updateWith(
+    entity: EntityName,
+    id: string,
+    patch: Fields,
+    checkCurrent?: (existing: LocalRecord, pending?: string | null) => void,
+    photos?: ReadonlyMap<string, string>,
+    beforeCommit?: () => Promise<void>,
+    prevOverride?: string,
+    project = true,
+    reactivateRefund117?: Operation['reactivateRefund117'],
+  ): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-        ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
-        : {};
+      const chain = prevOverride !== undefined
+        ? { baseRevision: existing.revision, prevOpId: prevOverride }
+        : reactivateRefund117 !== undefined
+          ? { baseRevision: existing.revision, prevOpId: null }
+          : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+            || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch) || changesBin555(entity, patch)
+          ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
+          : {};
       const op = this.op(entity, id, 'update', patch, chain);
+      if (reactivateRefund117 !== undefined) {
+        op.reactivateRefund117 = {
+          confirmedCents: reactivateRefund117.confirmedCents,
+          reversals: reactivateRefund117.reversals.map(({ paymentId, reversalId }) => ({ paymentId, reversalId })),
+          effectiveDate: reactivateRefund117.effectiveDate,
+        };
+      }
       let meta: Record<string, string | null> = {};
-      const next = { ...existing, fields: { ...existing.fields, ...patch } };
+      const next = project
+        ? { ...existing, fields: { ...existing.fields, ...patch } }
+        : { ...existing, fields: { ...existing.fields } };
       if (entity === 'quote' && existing.fields.draft117 != null && patch.imageKeys !== undefined) {
         const oldImages = new Set([...referenceImages(existing.fields)]);
         const newImages = new Set([...referenceImages(next.fields)]);

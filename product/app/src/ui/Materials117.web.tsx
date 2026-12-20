@@ -11,6 +11,7 @@ import { Sheet117 } from './Sheet117.web';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
 import { materialStyle117 } from './materialStyle117';
+import { binStyle555, useBinMove555 } from './MoveToBin555.web';
 
 type Notice117 = { text: string; warn: boolean };
 
@@ -104,6 +105,7 @@ export function Materials117(props: MaterialsProps117) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [undo, setUndo] = useState<((live: SheetPort117) => Promise<void>) | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const bin = useBinMove555(props.bin);
 
   const normalizedQuery = normalizeName(query);
   const pendingItems: MaterialRecord[] = [];
@@ -197,7 +199,7 @@ export function Materials117(props: MaterialsProps117) {
 
   return (
     <div className="answer117 people117 stock117">
-      <style>{answerStyle117 + clientStyle117 + materialStyle117}</style>
+      <style>{answerStyle117 + clientStyle117 + materialStyle117 + binStyle555}</style>
       <div className="wrap">
         <div className="head">
           <button
@@ -238,6 +240,7 @@ export function Materials117(props: MaterialsProps117) {
           </button>
           <p>El precio de temporada se aplica hasta la fecha que elijas. Después vuelve el habitual.</p>
 
+          {bin.notice}
           {notice !== null && (
             <p className={notice.warn ? 'msg warn' : 'msg'} role="status">
               {notice.text}
@@ -293,8 +296,16 @@ export function Materials117(props: MaterialsProps117) {
             original={editing}
             close={closeForm}
             done={finishForm}
+            {...(bin.available && editing !== null ? {
+              toBin: () => {
+                const target = editing;
+                closeForm();
+                bin.open('material', target.id, target.name);
+              },
+            } : {})}
           />
         )}
+        {bin.sheet}
       </div>
     </div>
   );

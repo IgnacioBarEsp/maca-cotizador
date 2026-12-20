@@ -12,8 +12,11 @@ import { DEFAULT_PRICING_MODE, initializePrices, isPricingMode, normalizeHistori
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import type { FieldValue, Fields } from '../../../shared/src/protocol/types';
+import { isBinned555 } from '../../../shared/src/domain/bin555';
 
 export interface MaterialRecord extends Material {
+  /** In the bin since this instant (#555); while it is, the supply reads as inactive everywhere. */
+  binnedAt117?: string;
   notes: string | null;
   /** Key of the supply photo (images.ts), or null while it has none. */
   photoKey: string | null;
@@ -22,6 +25,8 @@ export interface MaterialRecord extends Material {
 }
 
 export interface ModelRecord extends Model {
+  /** In the bin since this instant (#555); while it is, the bouquet reads as inactive everywhere. */
+  binnedAt117?: string;
   description: string | null;
   /** Key of the bouquet photo (images.ts), or null while it has none. */
   photoKey: string | null;
@@ -116,7 +121,8 @@ function toMaterial(record: Pick<LocalRecord, 'id' | 'fields'>): MaterialRecord 
     ...(f.seasonUntil117 !== undefined ? { seasonUntil117: optionalStr(f.seasonUntil117) } : {}),
     ...(f.costChecked117 !== undefined ? { costChecked117: optionalStr(f.costChecked117) } : {}),
     applyFactor: f.applyFactor !== false,
-    active: f.active !== false,
+    active: f.active !== false && !isBinned555(f),
+    ...(isBinned555(f) ? { binnedAt117: String(f.binnedAt117) } : {}),
     notes: optionalStr(f.notes),
     photoKey: optionalStr(f.photoKey),
     createdBy: str(f.createdBy),
@@ -134,7 +140,8 @@ function toModel(record: LocalRecord): ModelRecord {
     recipe: list<RecipeLine>(f.recipe),
     variants: list<Variant>(f.variants),
     sizeName: optionalStr(f.sizeName),
-    active: f.active !== false,
+    active: f.active !== false && !isBinned555(f),
+    ...(isBinned555(f) ? { binnedAt117: String(f.binnedAt117) } : {}),
     ...(f.favorite117 === true ? { favorite: true } : {}),
     createdBy: str(f.createdBy),
     createdAt: str(f.createdAt),
