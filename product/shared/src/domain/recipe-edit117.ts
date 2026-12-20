@@ -27,7 +27,8 @@ const isLegacyQty = (v: unknown): v is string => typeof v === 'string' && LEGACY
 function isLine(v: unknown): v is QuoteMaterialLine {
   if (!isRec(v) || v.type !== 'material') return false;
   if (v.measure !== 'unidad' && v.measure !== 'paquete') return false;
-  if (!isLegacyQty(v.qty) || !isPositiveSafeInt(v.packagePriceCents) || !isPositiveSafeInt(v.unitsPerPackage)) return false;
+  if (!isLegacyQty(v.qty) || typeof v.packagePriceCents !== 'number' || !Number.isSafeInteger(v.packagePriceCents) || v.packagePriceCents < 0 || !isPositiveSafeInt(v.unitsPerPackage)) return false;
+  if (v.packagePriceCents === 0 && !isTrimmedNonBlank(v.presentationId)) return false;
   if (typeof v.applyFactor !== 'boolean' || typeof v.seasonApplied !== 'boolean') return false;
   if (v.presentationMissing !== undefined || !isTrimmedNonBlank(v.materialId)) return false;
   if (v.presentationId !== undefined && !isTrimmedNonBlank(v.presentationId)) return false;

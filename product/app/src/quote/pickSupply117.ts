@@ -5,6 +5,12 @@ import type { Supply117 } from '../../../shared/src/domain/bouquet-size117';
 import { sameCatalog117, type Binding117, type Catalog117 } from './openEditor117';
 import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import { editorPrice117 } from '../../../shared/src/domain/editor-price117';
+import {
+  isPendingPresentation,
+  isValidPresentation,
+  MAX_UNITS_PER_PACKAGE,
+  type MaterialPresentation,
+} from '../../../shared/src/domain/material-presentations';
 
 export type Choice117 = {
   scope: Scope117;
@@ -13,10 +19,20 @@ export type Choice117 = {
   name: string;
   kind: string;
   recipeUnit: string;
-  packagePriceCents: number;
-  unitsPerPackage: number;
+  packagePriceCents: number | null;
+  unitsPerPackage: number | null;
   seasonApplied: boolean;
   applyFactor: boolean;
+  presentationId?: string | null;
+  presentationLabel?: string;
+  presentationSize?: string;
+  colorId?: string | null;
+  pending?: boolean;
+  presentationPending?: boolean;
+  selectable?: boolean;
+  disabled?: boolean;
+  otherPriceCents?: number | null;
+  presentations?: readonly Choice117[];
 };
 
 
@@ -40,6 +56,14 @@ function sameScope117(a: Scope117, b: Scope117): boolean {
   );
 }
 
+function explicitPresentation117(line: QuoteLine117): boolean {
+  return (
+    typeof line.presentationId === 'string' &&
+    line.presentationId.trim().length > 0 &&
+    line.presentationId.trim() === line.presentationId
+  );
+}
+
 function safeLine117(
   line: QuoteLine117 | null | undefined,
 ): line is QuoteLine117 {
@@ -55,34 +79,146 @@ function safeLine117(
     line.measure === 'unidad' &&
     typeof line.packagePriceCents === 'number' &&
     Number.isSafeInteger(line.packagePriceCents) &&
-    line.packagePriceCents > 0 &&
+    line.packagePriceCents >= 0 &&
+    (line.packagePriceCents > 0 || explicitPresentation117(line)) &&
     typeof line.unitsPerPackage === 'number' &&
     Number.isSafeInteger(line.unitsPerPackage) &&
     line.unitsPerPackage > 0 &&
+    line.unitsPerPackage <= MAX_UNITS_PER_PACKAGE &&
     typeof line.seasonApplied === 'boolean' &&
-    typeof line.applyFactor === 'boolean'
+    typeof line.applyFactor === 'boolean' &&
+    line.presentationMissing !== true &&
+    (line.presentationId === undefined ||
+      line.presentationId === null ||
+      typeof line.presentationId === 'string') &&
+    (line.presentationLabel === undefined ||
+      typeof line.presentationLabel === 'string') &&
+    (line.presentationSize === undefined ||
+      typeof line.presentationSize === 'string') &&
+    (line.colorId === undefined ||
+      line.colorId === null ||
+      typeof line.colorId === 'string') &&
+    (line.otherPriceCents === undefined ||
+      line.otherPriceCents === null ||
+      (typeof line.otherPriceCents === 'number' &&
+        Number.isSafeInteger(line.otherPriceCents) &&
+        line.otherPriceCents >= 0))
   );
+}
+
+function configuredPresentations117(supply: Supply117): MaterialPresentation[] {
+  return Array.isArray(supply.presentations) ? supply.presentations : [];
+}
+
+function matchingPresentations117(
+  supply: Supply117,
+  presentationId: string,
+): MaterialPresentation[] {
+  return configuredPresentations117(supply).filter(
+    (presentation) =>
+      presentation !== null &&
+      presentation !== undefined &&
+      presentation.id === presentationId,
+  );
+}
+
+function validPresentationUnits117(presentation: MaterialPresentation): boolean {
+  return (
+    Number.isSafeInteger(presentation.unitsPerPackage) &&
+    presentation.unitsPerPackage >= 1 &&
+    presentation.unitsPerPackage <= MAX_UNITS_PER_PACKAGE
+  );
+}
+
+function activePresentationColor117(
+  supply: Supply117,
+  presentation: MaterialPresentation,
+): boolean {
+  if (presentation.colorId == null) return true;
+  return (
+    Array.isArray(supply.colors) &&
+    supply.colors.some(
+      (color) =>
+        color !== null &&
+        color !== undefined &&
+        color.id === presentation.colorId &&
+        color.active === true,
+    )
+  );
+}
+
+function visiblePresentation117(
+  supply: Supply117,
+  presentation: MaterialPresentation,
+): boolean {
+  if (presentation.active !== true) return false;
+  if (!activePresentationColor117(supply, presentation)) return false;
+  if (isValidPresentation(presentation)) return true;
+  return isPendingPresentation(presentation) && validPresentationUnits117(presentation);
 }
 
 function freshLine117(
   supply: Supply117,
   season: boolean,
+  presentationId: string | null = null,
+  colorId: string | null = null,
 ): QuoteLine117 | null {
   if (!supply.active || supply.pending === true) return null;
-  if (
-    !Number.isSafeInteger(supply.packagePriceCents) ||
-    supply.packagePriceCents < 0 ||
-    (supply.seasonPriceCents != null &&
-      (!Number.isSafeInteger(supply.seasonPriceCents) ||
-        supply.seasonPriceCents < 0))
-  ) {
-    return null;
+
+  const hasPresentations = configuredPresentations117(supply).length > 0;
+  let selectedPresentation: MaterialPresentation | null = null;
+  let effectiveColorId: string | null = colorId;
+
+  if (presentationId !== null) {
+    const matches = matchingPresentations117(supply, presentationId);
+    if (matches.length !== 1) return null;
+    const presentation = matches[0];
+    if (presentation === undefined) return null;
+    if (!visiblePresentation117(supply, presentation)) return null;
+    if (!isValidPresentation(presentation)) return null;
+    const expectedColor = presentation.colorId ?? null;
+    if (effectiveColorId !== expectedColor) return null;
+    selectedPresentation = presentation;
+    effectiveColorId = expectedColor;
+  } else {
+    if (hasPresentations) return null;
+    if (colorId !== null) return null;
+    if (
+      !Number.isSafeInteger(supply.packagePriceCents) ||
+      supply.packagePriceCents < 0 ||
+      (supply.seasonPriceCents != null &&
+        (!Number.isSafeInteger(supply.seasonPriceCents) ||
+          supply.seasonPriceCents < 0))
+    ) {
+      return null;
+    }
   }
 
   try {
-    const line = lineFromMaterial(supply, 'unidad', '1', season);
+    const line = lineFromMaterial(
+      supply,
+      'unidad',
+      '1',
+      season,
+      null,
+      presentationId,
+      effectiveColorId,
+    );
     if (!safeLine117(line)) return null;
     if (line.materialId !== supply.id) return null;
+
+    if (selectedPresentation !== null) {
+      if (line.presentationId !== selectedPresentation.id) return null;
+      if (line.presentationLabel !== selectedPresentation.label) return null;
+      if ((line.presentationSize ?? null) !== (selectedPresentation.size ?? null)) {
+        return null;
+      }
+      if ((line.colorId ?? null) !== (selectedPresentation.colorId ?? null)) {
+        return null;
+      }
+    } else if (line.presentationId != null) {
+      return null;
+    }
     return line;
   } catch {
     return null;
@@ -95,6 +231,7 @@ function choiceFromLine117(
   scope: Scope117,
   catalogKey: string,
 ): Choice117 {
+  const presentationId = line.presentationId ?? null;
   return {
     scope,
     catalogKey,
@@ -106,6 +243,71 @@ function choiceFromLine117(
     unitsPerPackage: line.unitsPerPackage,
     seasonApplied: line.seasonApplied,
     applyFactor: line.applyFactor,
+    presentationId,
+    ...(line.presentationLabel === undefined
+      ? {}
+      : { presentationLabel: line.presentationLabel }),
+    ...(line.presentationSize === undefined
+      ? {}
+      : { presentationSize: line.presentationSize }),
+    ...(presentationId === null ? {} : { colorId: line.colorId ?? null }),
+    otherPriceCents: line.otherPriceCents ?? null,
+    pending: false,
+    selectable: true,
+  };
+}
+
+function pendingChoice117(
+  supply: Supply117,
+  presentation: MaterialPresentation,
+  scope: Scope117,
+  catalogKey: string,
+): Choice117 {
+  return {
+    scope,
+    catalogKey,
+    id: supply.id,
+    name: supply.name,
+    kind: supply.kind,
+    recipeUnit: supply.recipeUnit,
+    packagePriceCents: null,
+    unitsPerPackage: presentation.unitsPerPackage,
+    seasonApplied: false,
+    applyFactor: supply.applyFactor,
+    presentationId: presentation.id,
+    presentationLabel: presentation.label,
+    ...(presentation.size === undefined ? {} : { presentationSize: presentation.size }),
+    colorId: presentation.colorId ?? null,
+    otherPriceCents: null,
+    pending: true,
+    presentationPending: true,
+    selectable: false,
+    disabled: true,
+  };
+}
+
+function presentationRow117(
+  supply: Supply117,
+  presentations: readonly Choice117[],
+  scope: Scope117,
+  catalogKey: string,
+): Choice117 {
+  return {
+    scope,
+    catalogKey,
+    id: supply.id,
+    name: supply.name,
+    kind: supply.kind,
+    recipeUnit: supply.recipeUnit,
+    packagePriceCents: null,
+    unitsPerPackage: null,
+    seasonApplied: false,
+    applyFactor: supply.applyFactor,
+    presentationId: null,
+    pending: false,
+    presentationPending: false,
+    selectable: false,
+    presentations,
   };
 }
 
@@ -113,6 +315,10 @@ function choiceMatchesLine117(
   choice: Choice117,
   line: QuoteLine117,
 ): boolean {
+  if (choice.pending === true || choice.presentationPending === true) return false;
+  if (choice.selectable === false || choice.disabled === true) return false;
+  if (typeof choice.packagePriceCents !== 'number') return false;
+  if (typeof choice.unitsPerPackage !== 'number') return false;
   return (
     line.materialId === choice.id &&
     line.name === choice.name &&
@@ -121,7 +327,13 @@ function choiceMatchesLine117(
     line.packagePriceCents === choice.packagePriceCents &&
     line.unitsPerPackage === choice.unitsPerPackage &&
     line.seasonApplied === choice.seasonApplied &&
-    line.applyFactor === choice.applyFactor
+    line.applyFactor === choice.applyFactor &&
+    id117(line.presentationId) === id117(choice.presentationId) &&
+    (line.presentationLabel ?? null) === (choice.presentationLabel ?? null) &&
+    (line.presentationSize ?? null) === (choice.presentationSize ?? null) &&
+    (line.colorId ?? null) === (choice.colorId ?? null) &&
+    (choice.otherPriceCents === undefined ||
+      (line.otherPriceCents ?? null) === (choice.otherPriceCents ?? null))
   );
 }
 
@@ -129,12 +341,39 @@ function id117(value: string | null | undefined): string | null {
   return value === null || value === undefined ? null : value;
 }
 
+function sameIdentity117(
+  a: Pick<QuoteLine117, 'materialId' | 'presentationId' | 'colorId'>,
+  b: Pick<QuoteLine117, 'materialId' | 'presentationId' | 'colorId'>,
+): boolean {
+  return (
+    a.materialId === b.materialId &&
+    id117(a.presentationId) === id117(b.presentationId) &&
+    id117(a.colorId) === id117(b.colorId)
+  );
+}
+
+function existingIdentityAllowed117(
+  supply: Supply117,
+  line: QuoteLine117,
+): boolean {
+  const presentationId = id117(line.presentationId);
+  const colorId = id117(line.colorId);
+  if (presentationId === null) return colorId === null;
+  const matches = matchingPresentations117(supply, presentationId);
+  const presentation = matches[0];
+  return (
+    matches.length === 1 &&
+    presentation !== undefined &&
+    (presentation.colorId ?? null) === colorId
+  );
+}
+
 function sameMaterialLine117(
   existing: QuoteLine117,
   fresh: QuoteLine117,
 ): boolean {
   return (
-    existing.materialId === fresh.materialId &&
+    sameIdentity117(existing, fresh) &&
     existing.name === fresh.name &&
     existing.kind === fresh.kind &&
     existing.recipeUnit === fresh.recipeUnit &&
@@ -144,11 +383,22 @@ function sameMaterialLine117(
     existing.applyFactor === fresh.applyFactor &&
     existing.measure === fresh.measure &&
     existing.measure === 'unidad' &&
-    id117(existing.presentationId) === id117(fresh.presentationId) &&
-    id117(existing.colorId) === id117(fresh.colorId) &&
+    (existing.presentationLabel ?? null) === (fresh.presentationLabel ?? null) &&
+    (existing.presentationSize ?? null) === (fresh.presentationSize ?? null) &&
+    (existing.colorLabel ?? null) === (fresh.colorLabel ?? null) &&
+    (existing.colorHex ?? null) === (fresh.colorHex ?? null) &&
     Boolean(existing.presentationMissing) ===
       Boolean(fresh.presentationMissing) &&
     (existing.otherPriceCents ?? null) === (fresh.otherPriceCents ?? null)
+  );
+}
+
+function onlyZeroRows117(
+  rows: readonly { readonly line: QuoteLine117 }[],
+): boolean {
+  return (
+    rows.length > 0 &&
+    rows.every((row) => row.line.packagePriceCents === 0)
   );
 }
 
@@ -182,6 +432,50 @@ export function findSupplies117(
     if (!supply.active || supply.pending === true) continue;
     if (!normalize117(supply.name).includes(needle)) continue;
 
+    const configured = configuredPresentations117(supply);
+    if (configured.length > 0) {
+      const options: Choice117[] = [];
+      const seen = new Set<string>();
+      for (const presentation of configured) {
+        if (
+          presentation === null ||
+          presentation === undefined ||
+          typeof presentation.id !== 'string' ||
+          presentation.id.trim().length === 0 ||
+          seen.has(presentation.id)
+        ) {
+          continue;
+        }
+        if (!visiblePresentation117(supply, presentation)) continue;
+        seen.add(presentation.id);
+
+        if (isPendingPresentation(presentation)) {
+          options.push(pendingChoice117(supply, presentation, expected, ctx.key));
+          continue;
+        }
+        if (!isValidPresentation(presentation)) continue;
+
+        const line = freshLine117(
+          supply,
+          ctx.data.season,
+          presentation.id,
+          presentation.colorId ?? null,
+        );
+        if (line === null) continue;
+        options.push(choiceFromLine117(line, supply, expected, ctx.key));
+      }
+
+      if (options.length === 0) continue;
+      if (options.length === 1) {
+        const only = options[0];
+        if (only === undefined) continue;
+        choices.push({ ...only, presentations: [only] });
+      } else {
+        choices.push(presentationRow117(supply, options, expected, ctx.key));
+      }
+      continue;
+    }
+
     const line = freshLine117(supply, ctx.data.season);
     if (line === null) continue;
 
@@ -212,7 +506,44 @@ export function insertSupply117(
   if (supply.id !== choice.id) return null;
   if (!supply.active || supply.pending === true) return null;
 
-  const line = freshLine117(supply, ctx.data.season);
+  if (choice.pending === true || choice.presentationPending === true) return null;
+  if (choice.selectable === false || choice.disabled === true) return null;
+  if (choice.presentations !== undefined && choice.presentations.length > 1) {
+    return null;
+  }
+
+  const configured = configuredPresentations117(supply);
+  let line: QuoteLine117 | null = null;
+
+  if (configured.length > 0) {
+    if (
+      typeof choice.presentationId !== 'string' ||
+      choice.presentationId.trim().length === 0
+    ) {
+      return null;
+    }
+    if (choice.presentationId.trim() !== choice.presentationId) return null;
+    const matches = matchingPresentations117(supply, choice.presentationId);
+    if (matches.length !== 1) return null;
+    const presentation = matches[0];
+    if (presentation === undefined) return null;
+    if (!visiblePresentation117(supply, presentation)) return null;
+    if (!isValidPresentation(presentation)) return null;
+    if ((choice.colorId ?? null) !== (presentation.colorId ?? null)) return null;
+    line = freshLine117(
+      supply,
+      ctx.data.season,
+      presentation.id,
+      presentation.colorId ?? null,
+    );
+  } else {
+    if (choice.presentationId !== undefined && choice.presentationId !== null) {
+      return null;
+    }
+    if (choice.colorId !== undefined && choice.colorId !== null) return null;
+    line = freshLine117(supply, ctx.data.season);
+  }
+
   if (line === null) return null;
   if (!choiceMatchesLine117(choice, line)) return null;
 
@@ -229,14 +560,21 @@ export function insertSupply117(
   const rows = part.recipe.rows;
   if (rows.length > 60) return null;
 
-  const sameMaterial = rows.filter((row) => row.line.materialId === choice.id);
-  if (sameMaterial.length > 1) return null;
+  const sameMaterial = rows.filter((row) => row.line.materialId === line.materialId);
+  const sameIdentity = sameMaterial.filter((row) => sameIdentity117(row.line, line));
+  if (sameIdentity.length > 1) return null;
 
-  if (sameMaterial.length === 1) {
-    const existing = sameMaterial[0];
-    if (existing === undefined) return null;
+  const existing = sameIdentity[0];
+  if (existing !== undefined) {
     if (!sameMaterialLine117(existing.line, line)) return null;
   } else if (rows.length >= 60) {
+    return null;
+  }
+  if (
+    sameMaterial.some(
+      (row) => row !== existing && !existingIdentityAllowed117(supply, row.line),
+    )
+  ) {
     return null;
   }
 
@@ -267,7 +605,12 @@ export function insertSupply117(
     nextPart.intent,
     nextPart.status,
   );
-  if (price === null || price === undefined) return null;
+  if (
+    (price === null || price === undefined) &&
+    !onlyZeroRows117(nextPart.recipe.rows)
+  ) {
+    return null;
+  }
 
   return {
     pair: nextPair,

@@ -1,8 +1,20 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { normalizeName } from '../../../shared/src/domain/catalog';
 import type { Fields } from '../../../shared/src/protocol/types';
-import { materialFields, readCatalog, type CatalogDeps, type MaterialRecord } from './repository';
-import { reviewSheet117, type SheetRow117 } from './sheet117';
-import { unitCostCents } from '../../../shared/src/domain/material-presentations';
+import {
+  materialFields,
+  readCatalog,
+  type CatalogDeps,
+  type MaterialInput,
+  type MaterialRecord,
+} from './repository';
+import {
+  canonicalSheetKind117,
+  isPresentationRow117,
+  reviewSheet117,
+  type SheetRow117,
+} from './sheet117';
+import { seasonPriceForUnits, unitCostCents } from '../../../shared/src/domain/material-presentations';
 
 declare const undoBrand117: unique symbol;
 export type UndoSheet117 = { readonly [undoBrand117]: true };
@@ -15,18 +27,67 @@ export type SheetPort117 = {
 };
 
 const MAX_TEXT117 = 500;
-const ROW_KEYS117 = ['name', 'unit', 'base', 'kind', 'skip'] as const;
+const LEGACY_ROW_KEYS117 = ['name', 'unit', 'base', 'kind', 'skip'] as const;
+const PRESENTATION_ROW_KEYS117 = [
+  'name',
+  'unit',
+  'base',
+  'kind',
+  'skip',
+  'presentation',
+  'pieces',
+  'packageCost',
+] as const;
 type Plan117 = { id: string; create: boolean; fields: Fields };
-type Before117 = { packagePriceCents: number; costChecked117: string | null };
-type Change117 = { id: string; created: boolean; before: Before117 | null; expected: Fields; active: boolean };
+type BeforeLegacy117 = { packagePriceCents: number; costChecked117: string | null };
+type BeforePresentation117 = { presentations: string | null };
+type Before117 = BeforeLegacy117 | BeforePresentation117;
+type Change117 = {
+  id: string;
+  created: boolean;
+  before: Before117 | null;
+  expected: Fields;
+  active: boolean;
+};
 type UndoData117 = { key: string; rows: SheetRow117[]; changes: Change117[] };
 
 function isRow117(value: unknown): value is SheetRow117 {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
   const obj = value as Record<string, unknown>;
   const keys = Object.keys(obj);
-  if (keys.length !== ROW_KEYS117.length) return false;
-  for (const key of keys) if (!(ROW_KEYS117 as readonly string[]).includes(key)) return false;
+  const isPresentation = keys.some(
+    (key) =>
+      key === 'presentation' || key === 'pieces' || key === 'packageCost',
+  );
+
+  if (isPresentation) {
+    if (keys.length !== PRESENTATION_ROW_KEYS117.length) return false;
+    for (const key of keys) {
+      if (!(PRESENTATION_ROW_KEYS117 as readonly string[]).includes(key)) {
+        return false;
+      }
+    }
+    for (const key of [
+      'name',
+      'unit',
+      'base',
+      'kind',
+      'presentation',
+      'pieces',
+      'packageCost',
+    ] as const) {
+      const text = obj[key];
+      if (typeof text !== 'string' || text.length > MAX_TEXT117) return false;
+    }
+    return typeof obj.skip === 'boolean';
+  }
+
+  if (keys.length !== LEGACY_ROW_KEYS117.length) return false;
+  for (const key of keys) {
+    if (!(LEGACY_ROW_KEYS117 as readonly string[]).includes(key)) return false;
+  }
   for (const key of ['name', 'unit', 'base', 'kind'] as const) {
     const text = obj[key];
     if (typeof text !== 'string' || text.length > MAX_TEXT117) return false;
@@ -35,11 +96,34 @@ function isRow117(value: unknown): value is SheetRow117 {
 }
 
 function isRows117(value: unknown): value is SheetRow117[] {
-  return Array.isArray(value) && value.length >= 1 && value.length <= 250 && value.every(isRow117);
+  if (!Array.isArray(value) || value.length < 1 || value.length > 250) {
+    return false;
+  }
+  if (!value.every(isRow117)) return false;
+  const first = value[0] as SheetRow117;
+  const presentation = isPresentationRow117(first);
+  return value.every(
+    (entry) => isPresentationRow117(entry as SheetRow117) === presentation,
+  );
 }
 
 function cloneRows117(rows: readonly SheetRow117[]): SheetRow117[] {
-  return rows.map((row) => ({ name: row.name, unit: row.unit, base: row.base, kind: row.kind, skip: row.skip }));
+  return rows.map((row) => {
+    const base: SheetRow117 = {
+      name: row.name,
+      unit: row.unit,
+      base: row.base,
+      kind: row.kind,
+      skip: row.skip,
+    };
+    if (!isPresentationRow117(row)) return base;
+    return {
+      ...base,
+      presentation: row.presentation ?? '',
+      pieces: row.pieces ?? '',
+      packageCost: row.packageCost ?? '',
+    };
+  });
 }
 
 function cloneFields117(fields: Fields): Fields {
@@ -98,7 +182,18 @@ function readUndo117(receipt: UndoSheet117): UndoData117 | null {
     const change = entry as Partial<Change117>;
     if (typeof change.id !== 'string' || typeof change.created !== 'boolean' || typeof change.active !== 'boolean') return null;
     if (change.expected === null || typeof change.expected !== 'object' || Array.isArray(change.expected)) return null;
-    if (change.before !== null && (typeof change.before !== 'object' || Array.isArray(change.before))) return null;
+    if (change.before !== null) {
+      if (typeof change.before !== 'object' || Array.isArray(change.before)) return null;
+      const before = change.before as Record<string, unknown>;
+      if (Object.prototype.hasOwnProperty.call(before, 'presentations')) {
+        if (before.presentations !== null && typeof before.presentations !== 'string') return null;
+      } else if (
+        typeof before.packagePriceCents !== 'number' ||
+        (before.costChecked117 !== null && typeof before.costChecked117 !== 'string')
+      ) {
+        return null;
+      }
+    }
   }
   return value as UndoData117;
 }
@@ -115,6 +210,104 @@ function createFields117(deps: CatalogDeps, row: SheetRow117, cents: number, che
   fields.createdAt = checkedAt;
   assertValid117(fields);
   return fields;
+}
+
+function createPresentationFields117(
+  deps: CatalogDeps,
+  name: string,
+  kind: string,
+  unit: string,
+  pieces: number,
+  packageCents: number,
+  presentations: NonNullable<MaterialInput['presentations']>,
+  checkedAt: string,
+): Fields {
+  const source = materialFields({
+    name,
+    kind,
+    recipeUnit: unit,
+    packagePriceCents: packageCents,
+    unitsPerPackage: pieces,
+    seasonPriceCents: null,
+    applyFactor: true,
+    synonyms: [],
+    notes: '',
+    active: true,
+    costChecked117: checkedAt,
+    presentations,
+  });
+  const fields: Fields = { ...source };
+  for (const key of Object.keys(fields)) {
+    if (fields[key] === null || fields[key] === undefined) delete fields[key];
+  }
+  fields.createdBy = deps.author;
+  fields.createdAt = checkedAt;
+  assertValid117(fields);
+  return fields;
+}
+
+function allocateMaterialId117(
+  deps: CatalogDeps,
+  usedIds: Set<string>,
+  records: readonly { id: string }[],
+): string {
+  const id = deps.newId();
+  if (
+    typeof id !== 'string' ||
+    id.trim() === '' ||
+    usedIds.has(id) ||
+    records.some((entry) => entry.id === id)
+  ) {
+    throw new Error('No se pudo generar un identificador único.');
+  }
+  usedIds.add(id);
+  return id;
+}
+
+function allocatePresentationId117(
+  deps: CatalogDeps,
+  usedIds: Set<string>,
+  existingPresentationIds: Set<string>,
+  records: readonly { id: string }[],
+): string {
+  const id = deps.newId();
+  if (
+    typeof id !== 'string' ||
+    !/^[A-Za-z0-9_-]{1,64}$/.test(id) ||
+    usedIds.has(id) ||
+    existingPresentationIds.has(id) ||
+    records.some((entry) => entry.id === id)
+  ) {
+    throw new Error('No se pudo generar un identificador único.');
+  }
+  usedIds.add(id);
+  return id;
+}
+
+function collectPresentationIds117(records: readonly { entity: string; deleted: boolean; fields: Fields }[]): Set<string> {
+  const ids = new Set<string>();
+  for (const record of records) {
+    if (record.entity !== 'material' || record.deleted) continue;
+    const raw = record.fields.presentations;
+    if (typeof raw !== 'string') continue;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) continue;
+      for (const entry of parsed) {
+        if (
+          entry !== null &&
+          typeof entry === 'object' &&
+          !Array.isArray(entry) &&
+          typeof (entry as Record<string, unknown>).id === 'string'
+        ) {
+          ids.add((entry as Record<string, unknown>).id as string);
+        }
+      }
+    } catch {
+      // Records reaching this point already passed validation.
+    }
+  }
+  return ids;
 }
 
 export async function loadSheet117(
@@ -148,19 +341,27 @@ export async function applySheet117(
   if (!isRows117(rows)) throw new Error('La revisión de la hoja no es válida.');
   const snapshot = cloneRows117(rows);
   const reviewed = reviewSheet117(snapshot, items);
-  if (reviewed.length !== snapshot.length || reviewed.some((entry) => entry.error !== '')) {
-    throw new Error('La hoja contiene errores de revisión.');
+  const reviewProblem = reviewed.find((entry) => entry.error !== '');
+  if (reviewed.length !== snapshot.length || reviewProblem !== undefined) {
+    throw new Error(
+      reviewProblem === undefined
+        ? 'La hoja contiene errores de revisión.'
+        : 'La hoja contiene errores de revisión: ' + reviewProblem.error,
+    );
   }
+  const presentationMode = snapshot.some((row) => isPresentationRow117(row));
   const active = reviewed.filter((entry, index) => {
     const row = snapshot[index];
     return row !== undefined && !row.skip;
   });
   if (active.length === 0) throw new Error('La hoja no contiene materiales para aplicar.');
-  const targets = new Set<string>();
-  for (const entry of active) {
-    if (entry.existing === null) continue;
-    if (targets.has(entry.existing.id)) throw new Error('La hoja contiene materiales duplicados.');
-    targets.add(entry.existing.id);
+  if (!presentationMode) {
+    const targets = new Set<string>();
+    for (const entry of active) {
+      if (entry.existing === null) continue;
+      if (targets.has(entry.existing.id)) throw new Error('La hoja contiene materiales duplicados.');
+      targets.add(entry.existing.id);
+    }
   }
   const checkedAt = deps.now();
   let receipt: UndoData117 | null = null;
@@ -170,6 +371,318 @@ export async function applySheet117(
     if (JSON.stringify(fresh) !== JSON.stringify(reviewed)) {
       throw new Error('La hoja está desactualizada; vuelva a revisarla.');
     }
+    if (presentationMode) {
+      const plan: Plan117[] = [];
+      const changes: Change117[] = [];
+      const usedIds = new Set<string>();
+      const groups = new Map<string, number[]>();
+      for (let index = 0; index < snapshot.length; index += 1) {
+        const row = snapshot[index];
+        const result = fresh[index];
+        if (row === undefined || result === undefined) {
+          throw new Error('La revisión de la hoja cambió.');
+        }
+        if (result.error !== '') throw new Error('La hoja contiene errores de revisión.');
+        if (row.skip) continue;
+        const groupKey = result.group;
+        if (typeof groupKey !== 'string' || groupKey === '') {
+          throw new Error('La hoja está desactualizada; vuelva a revisarla.');
+        }
+        const list = groups.get(groupKey);
+        if (list) list.push(index);
+        else groups.set(groupKey, [index]);
+      }
+      if (groups.size === 0) throw new Error('La hoja no contiene materiales para aplicar.');
+      const existingPresentationIds = collectPresentationIds117(records);
+
+      for (const indices of groups.values()) {
+        const firstIndex = indices[0];
+        if (firstIndex === undefined) continue;
+        const firstRow = snapshot[firstIndex];
+        const firstResult = fresh[firstIndex];
+        if (firstRow === undefined || firstResult === undefined) {
+          throw new Error('La revisión de la hoja cambió.');
+        }
+        const existing = firstResult.existing;
+
+        if (existing === null) {
+          const id = allocateMaterialId117(deps, usedIds, records);
+          const presentations: NonNullable<MaterialInput['presentations']> = [];
+          for (const index of indices) {
+            const row = snapshot[index];
+            const result = fresh[index];
+            if (row === undefined || result === undefined) {
+              throw new Error('La revisión de la hoja cambió.');
+            }
+            const presentationId = allocatePresentationId117(
+              deps,
+              usedIds,
+              existingPresentationIds,
+              records,
+            );
+            const label = result.presentation ?? (row.presentation ?? '');
+            const unit = result.recipeUnit ?? row.unit;
+            const pieces = result.unitsPerPackage;
+            const packageCents = result.packagePriceCents;
+            if (
+              label.trim() === '' ||
+              pieces === undefined ||
+              !Number.isSafeInteger(pieces) ||
+              pieces < 1 ||
+              packageCents === undefined ||
+              !Number.isSafeInteger(packageCents) ||
+              packageCents <= 0
+            ) {
+              throw new Error('La revisión de la hoja cambió.');
+            }
+            presentations.push({
+              id: presentationId,
+              label,
+              unitsPerPackage: pieces,
+              recipeUnit: unit,
+              packagePriceCents: packageCents,
+              active: true,
+            });
+          }
+          const kind = canonicalSheetKind117(firstRow.kind);
+          const basePieces = firstResult.unitsPerPackage;
+          const baseCents = firstResult.packagePriceCents;
+          const baseUnit = firstResult.recipeUnit ?? firstRow.unit;
+          if (
+            kind === null ||
+            basePieces === undefined ||
+            baseCents === undefined
+          ) {
+            throw new Error('La revisión de la hoja cambió.');
+          }
+          const fields = createPresentationFields117(
+            deps,
+            firstRow.name.trim(),
+            kind,
+            baseUnit,
+            basePieces,
+            baseCents,
+            presentations,
+            checkedAt,
+          );
+          plan.push({ id, create: true, fields });
+          changes.push({
+            id,
+            created: true,
+            before: null,
+            expected: cloneFields117(fields),
+            active: true,
+          });
+          continue;
+        }
+
+        const record = records.find(
+          (entry) =>
+            entry.entity === 'material' &&
+            !entry.deleted &&
+            entry.id === existing.id,
+        );
+        if (record === undefined) {
+          throw new Error('La hoja está desactualizada; vuelva a revisarla.');
+        }
+        const beforeFields = cloneFields117(record.fields);
+        let rawPresentations: unknown[] = [];
+        if (typeof beforeFields.presentations === 'string' && beforeFields.presentations !== '') {
+          try {
+            const parsed = JSON.parse(beforeFields.presentations) as unknown;
+            if (!Array.isArray(parsed)) {
+              throw new Error('Las presentaciones guardadas no son válidas.');
+            }
+            rawPresentations = parsed.map((entry) =>
+              entry !== null && typeof entry === 'object' && !Array.isArray(entry)
+                ? { ...(entry as Record<string, unknown>) }
+                : entry,
+            );
+          } catch {
+            throw new Error('Las presentaciones guardadas no son válidas.');
+          }
+        }
+
+        let legacyActualId: string | null = null;
+        if (rawPresentations.length === 0) {
+          const baseUnit = beforeFields.recipeUnit;
+          const basePieces = beforeFields.unitsPerPackage;
+          const baseCents = beforeFields.packagePriceCents;
+          if (
+            typeof baseUnit !== 'string' ||
+            baseUnit.trim() === '' ||
+            typeof basePieces !== 'number' ||
+            !Number.isSafeInteger(basePieces) ||
+            basePieces < 1 ||
+            basePieces > 100_000 ||
+            typeof baseCents !== 'number' ||
+            !Number.isSafeInteger(baseCents) ||
+            baseCents < 0
+          ) {
+            throw new Error('La compra actual no es válida para conservarla como Actual.');
+          }
+          const actualId = allocatePresentationId117(
+            deps,
+            usedIds,
+            existingPresentationIds,
+            records,
+          );
+          existingPresentationIds.add(actualId);
+          const baseSeason = beforeFields.seasonPriceCents;
+          rawPresentations.push({
+            id: actualId,
+            label: 'Actual',
+            unitsPerPackage: basePieces,
+            recipeUnit: baseUnit,
+            packagePriceCents: baseCents,
+            ...(typeof baseSeason === 'number' &&
+            Number.isSafeInteger(baseSeason) &&
+            baseSeason >= 0
+              ? { seasonPriceCents: baseSeason }
+              : {}),
+            active: beforeFields.active !== false,
+            base: true,
+          });
+          legacyActualId = actualId;
+        }
+
+        for (const index of indices) {
+          const row = snapshot[index];
+          const result = fresh[index];
+          if (row === undefined || result === undefined) {
+            throw new Error('La revisión de la hoja cambió.');
+          }
+          const label = result.presentation ?? (row.presentation ?? '');
+          const unit = result.recipeUnit ?? row.unit;
+          const pieces = result.unitsPerPackage;
+          const packageCents = result.packagePriceCents;
+          if (
+            label.trim() === '' ||
+            pieces === undefined ||
+            !Number.isSafeInteger(pieces) ||
+            pieces < 1 ||
+            packageCents === undefined ||
+            !Number.isSafeInteger(packageCents) ||
+            packageCents <= 0
+          ) {
+            throw new Error('La revisión de la hoja cambió.');
+          }
+
+          const resolvedPresentationId =
+            result.presentationId != null
+              ? result.presentationId
+              : legacyActualId !== null &&
+                  normalizeName(label) === normalizeName('Actual')
+                ? legacyActualId
+                : null;
+
+          if (resolvedPresentationId != null) {
+            const foundIndex = rawPresentations.findIndex(
+              (entry) =>
+                entry !== null &&
+                typeof entry === 'object' &&
+                !Array.isArray(entry) &&
+                (entry as Record<string, unknown>).id ===
+                  resolvedPresentationId,
+            );
+            if (foundIndex < 0) {
+              throw new Error('La hoja está desactualizada; vuelva a revisarla.');
+            }
+            const original = rawPresentations[foundIndex] as Record<string, unknown>;
+            const originalUnit =
+              typeof original.recipeUnit === 'string'
+                ? original.recipeUnit
+                : beforeFields.recipeUnit;
+            if (originalUnit !== unit) {
+              throw new Error(
+                'No se puede cambiar la unidad de la presentación «' +
+                  String(original.label ?? '') +
+                  '» (usa ' +
+                  String(originalUnit ?? '') +
+                  '). Conserva las compras previas.',
+              );
+            }
+            rawPresentations[foundIndex] = {
+              ...original,
+              label,
+              ...(typeof original.recipeUnit === 'string'
+                ? { recipeUnit: original.recipeUnit }
+                : {}),
+              unitsPerPackage: pieces,
+              packagePriceCents: packageCents,
+            };
+          } else {
+            const presentationId = allocatePresentationId117(
+              deps,
+              usedIds,
+              existingPresentationIds,
+              records,
+            );
+            existingPresentationIds.add(presentationId);
+            rawPresentations.push({
+              id: presentationId,
+              label,
+              unitsPerPackage: pieces,
+              recipeUnit: unit,
+              packagePriceCents: packageCents,
+              active: true,
+            });
+          }
+        }
+
+        const baseUnits = beforeFields.unitsPerPackage;
+        const baseSeason = beforeFields.seasonPriceCents;
+        for (let index = 0; index < rawPresentations.length; index += 1) {
+          const entry = rawPresentations[index];
+          if (
+            entry === null ||
+            typeof entry !== 'object' ||
+            Array.isArray(entry) ||
+            (entry as Record<string, unknown>).base !== true
+          ) {
+            continue;
+          }
+          const aligned: Record<string, unknown> = { ...(entry as Record<string, unknown>) };
+          delete aligned.seasonPriceCents;
+          if (
+            typeof aligned.packagePriceCents === 'number' &&
+            typeof baseSeason === 'number' &&
+            typeof baseUnits === 'number' &&
+            typeof aligned.unitsPerPackage === 'number'
+          ) {
+            const alignedSeason = seasonPriceForUnits(
+              baseSeason,
+              baseUnits,
+              aligned.unitsPerPackage,
+            );
+            if (alignedSeason !== null) aligned.seasonPriceCents = alignedSeason;
+          }
+          rawPresentations[index] = aligned;
+        }
+
+        const patch: Fields = { presentations: JSON.stringify(rawPresentations) };
+        const merged: Fields = { ...beforeFields, ...patch };
+        assertValid117(merged);
+        plan.push({ id: existing.id, create: false, fields: patch });
+        changes.push({
+          id: existing.id,
+          created: false,
+          before: {
+            presentations:
+              typeof beforeFields.presentations === 'string'
+                ? beforeFields.presentations
+                : null,
+          },
+          expected: cloneFields117(merged),
+          active: beforeFields.active === true,
+        });
+      }
+
+      if (plan.length === 0) throw new Error('La hoja no contiene materiales para aplicar.');
+      receipt = { key, rows: cloneRows117(snapshot), changes };
+      return plan;
+    }
+
     const plan: Plan117[] = [];
     const changes: Change117[] = [];
     const ids = new Set<string>();
@@ -249,9 +762,18 @@ export async function undoSheet117(
       let patch: Fields;
       if (change.created) {
         patch = { active: false };
+      } else if (
+        change.before !== null &&
+        Object.prototype.hasOwnProperty.call(change.before, 'presentations')
+      ) {
+        const before = change.before as BeforePresentation117;
+        patch = before.presentations === null
+          ? { presentations: null }
+          : { presentations: before.presentations };
       } else {
         if (change.before === null) throw new Error('El recibo no contiene el estado anterior.');
-        patch = { packagePriceCents: change.before.packagePriceCents, costChecked117: change.before.costChecked117 };
+        const before = change.before as BeforeLegacy117;
+        patch = { packagePriceCents: before.packagePriceCents, costChecked117: before.costChecked117 };
       }
       assertValid117({ ...currentFields, ...patch });
       plan.push({ id: change.id, create: false, fields: patch });
