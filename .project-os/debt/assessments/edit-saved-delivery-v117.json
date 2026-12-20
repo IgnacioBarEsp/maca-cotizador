@@ -1,0 +1,11 @@
+{
+  "exceptions": [],
+  "flow": "edit-saved-delivery-v117",
+  "schemaVersion": 1,
+  "notes": "E-622 comprueba la edición acotada, el aviso y reintento, los permisos de pedido y la preservación al restaurar. Activación separada bajo #628.",
+  "result": "clean",
+  "kind": "remediation",
+  "resolves": [],
+  "date": "2026-12-20",
+  "candidates": []
+}

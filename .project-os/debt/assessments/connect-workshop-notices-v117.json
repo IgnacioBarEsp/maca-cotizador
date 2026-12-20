@@ -1,0 +1,11 @@
+{
+  "exceptions": [],
+  "resolves": [],
+  "notes": "E-096 registra privacidad por ámbito, recuperación local, importe de la opción aceptada y revisión independiente.",
+  "candidates": [],
+  "result": "clean",
+  "kind": "remediation",
+  "date": "2026-12-20",
+  "flow": "connect-workshop-notices-v117",
+  "schemaVersion": 1
+}

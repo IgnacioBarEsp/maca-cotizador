@@ -188,22 +188,31 @@ function jsonArray117<T>(value: unknown): T[] | null {
   }
 }
 
-function acceptedAnswer117(value: unknown): boolean | null {
-  if (typeof value !== 'string' || value === '') return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-    const accepted = (parsed as { accepted?: unknown }).accepted;
-    return typeof accepted === 'boolean' ? accepted : null;
-  } catch {
-    return null;
-  }
+function scopeMatches117(
+  scope: { workshop?: unknown; session?: unknown; proposal?: unknown } | null | undefined,
+  owner: { workshop: string; session: string; proposal: string },
+): boolean {
+  return scope != null
+    && scope.workshop === owner.workshop
+    && scope.session === owner.session
+    && scope.proposal === owner.proposal;
+}
+
+function frozenAcceptedPrice117(
+  fields: Fields,
+  owner: { workshop: string; proposal: string; session: string },
+): number | null {
+  const agreed = agreedOrder117(fields, owner);
+  if (!agreed || typeof agreed.snapshot !== 'object' || agreed.snapshot === null) return null;
+  const price = (agreed.snapshot as Record<string, unknown>).itemsCents;
+  return typeof price === 'number' && Number.isSafeInteger(price) && price >= 0 ? price : null;
 }
 
 /**
- * Cotización cruda v1.17 (draft117 presente) que `repository.readQuote` no presenta como QuoteRecord. Se valida con
- * los lectores existentes de draft117 (readPaired117) y sent117 (readSentFields117), además del UID, el taller/sesión
- * vigentes, la propuesta y el estado de negocio (borrador o aceptada con respuesta afirmativa).
+ * Cotización cruda v1.17 (draft117 presente) que `repository.readQuote` no presenta como QuoteRecord. Se separa por
+ * estado canónico: un borrador se valida con readPaired117; una enviada con readSentFields117 y solo genera una
+ * presentación aceptada cuando su respuesta canónica es `accepted` (una rechazada o sin respuesta se descarta). Los
+ * campos salen del borrador canónico; el precio aceptado usa el congelado de la opción aceptada (`agreedOrder117`).
  */
 export function noticeQuoteCandidate117(
   id: string,
@@ -214,55 +223,71 @@ export function noticeQuoteCandidate117(
     if (!fields || typeof id !== 'string' || id === '') return null;
     if (fields.draft117 == null) return null;
     if (context.workshop.trim() === '' || context.sessionKey.trim() === '') return null;
-    const status = fields.status;
-    if (status !== 'borrador' && status !== 'aceptada') return null;
+    const rawStatus = fields.status;
+    if (rawStatus !== 'borrador' && rawStatus !== 'enviada') return null;
     const createdBy = str(fields.createdBy);
     if (createdBy === '') return null;
     if (context.author !== undefined && context.author !== '' && createdBy !== context.author) return null;
     if (fields.proposal117 !== undefined && fields.proposal117 !== id) return null;
     const owner = { workshop: context.workshop, proposal: id, session: context.sessionKey };
-    const pair = readPaired117(fields, owner);
-    if (pair === null) return null;
-    const scope = pair.scope as { workshop?: unknown; session?: unknown; proposal?: unknown } | undefined;
-    if (!scope || scope.workshop !== owner.workshop || scope.session !== owner.session || scope.proposal !== owner.proposal) return null;
-    if (status === 'aceptada') {
-      if (fields.sent117 == null || fields.answer117 == null) return null;
-      if (readSentFields117(fields, owner) === null) return null;
-      if (acceptedAnswer117(fields.answer117) !== true) return null;
-    } else if (fields.answer117 != null && acceptedAnswer117(fields.answer117) === true) {
-      return null;
+    let canonical: Fields;
+    let status: 'borrador' | 'aceptada';
+    let acceptedAt: string | null;
+    let finalPriceCents: number | null;
+    if (rawStatus === 'borrador') {
+      const pair = readPaired117(fields, owner);
+      if (pair === null || !scopeMatches117(pair.scope, owner)) return null;
+      canonical = fields;
+      status = 'borrador';
+      acceptedAt = optionalText117(fields.acceptedAt);
+      finalPriceCents = typeof canonical.finalPriceCents === 'number' ? canonical.finalPriceCents : null;
+    } else {
+      const sent = readSentFields117(fields, owner);
+      if (sent === null || !scopeMatches117(sent.pair.scope, owner)) return null;
+      if (!sent.answer || sent.answer.kind !== 'accepted') return null;
+      canonical = sent.draft;
+      status = 'aceptada';
+      acceptedAt = sent.answer.at;
+      const frozen = frozenAcceptedPrice117(fields, owner);
+      if (frozen !== null) {
+        finalPriceCents = frozen;
+      } else if (sent.answer.option === sent.pair.scope.option) {
+        // Solo la opción activa coincide con la aceptada: su precio canónico es el mismo congelado.
+        finalPriceCents = typeof canonical.finalPriceCents === 'number' ? canonical.finalPriceCents : null;
+      } else {
+        return null;
+      }
     }
-    const lines = jsonArray117<QuoteSnapshotLine>(fields.lines);
+    const lines = jsonArray117<QuoteSnapshotLine>(canonical.lines);
     if (lines === null) return null;
-    const references = jsonArray117<QuoteReference>(fields.references) ?? [];
-    const acceptedAt = optionalText117(fields.acceptedAt);
+    const references = jsonArray117<QuoteReference>(canonical.references) ?? [];
     return {
       id,
-      entry: (typeof fields.entry === 'string' ? fields.entry : 'modelo') as QuoteRecord['entry'],
-      modelId: optionalText117(fields.modelId),
-      variantId: optionalText117(fields.variantId),
-      clientId: optionalText117(fields.clientId),
-      title: str(fields.title),
+      entry: (typeof canonical.entry === 'string' ? canonical.entry : 'modelo') as QuoteRecord['entry'],
+      modelId: optionalText117(canonical.modelId),
+      variantId: optionalText117(canonical.variantId),
+      clientId: optionalText117(canonical.clientId),
+      title: str(canonical.title),
       lines,
-      useSeasonPrices: fields.useSeasonPrices === true,
-      costCents: typeof fields.costCents === 'number' ? fields.costCents : 0,
+      useSeasonPrices: canonical.useSeasonPrices === true,
+      costCents: typeof canonical.costCents === 'number' ? canonical.costCents : 0,
       references,
-      finalPriceCents: typeof fields.finalPriceCents === 'number' ? fields.finalPriceCents : null,
-      manualPriceReferenceCents: typeof fields.manualPriceReferenceCents === 'number' ? fields.manualPriceReferenceCents : null,
-      effectiveFactor: optionalText117(fields.effectiveFactor),
-      finalReason: optionalText117(fields.finalReason),
-      shareImage: fields.shareImage === true,
-      budgetCents: typeof fields.budgetCents === 'number' ? fields.budgetCents : null,
+      finalPriceCents,
+      manualPriceReferenceCents: typeof canonical.manualPriceReferenceCents === 'number' ? canonical.manualPriceReferenceCents : null,
+      effectiveFactor: optionalText117(canonical.effectiveFactor),
+      finalReason: optionalText117(canonical.finalReason),
+      shareImage: canonical.shareImage === true,
+      budgetCents: typeof canonical.budgetCents === 'number' ? canonical.budgetCents : null,
       status: status as QuoteStatus,
       createdBy,
-      createdAt: str(fields.createdAt),
-      sentAt: optionalText117(fields.sentAt),
-      validUntil: optionalText117(fields.validUntil),
-      shareDescription: optionalText117(fields.shareDescription),
-      shareDepositPercent: typeof fields.shareDepositPercent === 'number' ? fields.shareDepositPercent : null,
-      sharePhotoKey: optionalText117(fields.sharePhotoKey),
+      createdAt: str(canonical.createdAt),
+      sentAt: optionalText117(canonical.sentAt),
+      validUntil: optionalText117(canonical.validUntil),
+      shareDescription: optionalText117(canonical.shareDescription),
+      shareDepositPercent: typeof canonical.shareDepositPercent === 'number' ? canonical.shareDepositPercent : null,
+      sharePhotoKey: optionalText117(canonical.sharePhotoKey),
       acceptedAt,
-      closedAt: optionalText117(fields.closedAt),
+      closedAt: optionalText117(canonical.closedAt),
       fields,
     };
   } catch {

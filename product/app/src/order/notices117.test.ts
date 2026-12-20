@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountEntry } from '../../../shared/src/domain/accounts';
+import type { Answer117 } from '../../../shared/src/domain/answer117';
+import type { Confirmation117 } from '../../../shared/src/domain/confirmation117';
 import type { Dates547 } from '../../../shared/src/domain/dates117';
+import { pairedFields117, type Header117, type Origin117 } from '../../../shared/src/domain/paired-quote117';
+import type { Pair117, Part117 } from '../../../shared/src/domain/quote-options117';
+import type { Scope117 } from '../../../shared/src/domain/recipe-edit117';
+import { answerFields117, confirmFields117 } from '../../../shared/src/domain/sent-fields117';
 import type { FailedOp } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { QuoteRecord } from '../quote/repository';
@@ -44,33 +50,6 @@ vi.mock('../../../shared/src/domain/booking117', () => ({
   },
   matchesAgreed117: (fields: Record<string, unknown>, agreed: { proposal?: string }) =>
     fields.quoteId === agreed.proposal && typeof fields.booking117 === 'string' && fields.booking117.length > 0,
-}));
-
-// Lectores reales de los campos crudos v1.17; aquí se valida que Avisos los use con el alcance vigente.
-vi.mock('../../../shared/src/domain/paired-quote117', () => ({
-  readPaired117: (fields: Fields, owner: { workshop: string; session: string; proposal: string }) => {
-    if (typeof fields.draft117 !== 'string') return null;
-    try {
-      const raw = JSON.parse(fields.draft117) as { workshop?: unknown; session?: unknown; proposal?: unknown };
-      if (raw.workshop !== owner.workshop || raw.session !== owner.session || raw.proposal !== owner.proposal) return null;
-      return { scope: { ...owner, option: 'a' }, parts: [], details: undefined };
-    } catch {
-      return null;
-    }
-  },
-}));
-
-vi.mock('../../../shared/src/domain/sent-fields117', () => ({
-  readSentFields117: (fields: Fields, owner: { workshop: string; session: string; proposal: string }) => {
-    if (typeof fields.sent117 !== 'string') return null;
-    try {
-      const raw = JSON.parse(fields.sent117) as { workshop?: unknown; session?: unknown; proposal?: unknown };
-      if (raw.workshop !== owner.workshop || raw.session !== owner.session || raw.proposal !== owner.proposal) return null;
-      return {};
-    } catch {
-      return null;
-    }
-  },
 }));
 
 class MemoryStorage117 implements StorageLike117 {
@@ -160,6 +139,73 @@ const rawQuoteFields = (id: string): Fields => ({
   imageKeys: JSON.stringify([]),
   imageNotes: null,
 });
+
+const realRaw117Fixture = (proposal: string) => {
+  const owner: Origin117 = { workshop: 'taller-1', proposal, session: 's1' };
+  const scope = (option: string): Scope117 => ({ ...owner, option, revision: 0 });
+  const details = {
+    job: 'synthetic-job-117',
+    channel: 'WhatsApp' as const,
+    names: [{ option: 'a', name: 'Synthetic A' }, { option: 'b', name: 'Synthetic B' }],
+  };
+  const makePart = (id: string, intent: Part117['intent']): Part117 => ({
+    id,
+    model: null,
+    size: `size-${id}`,
+    recipe: {
+      scope: { ...owner, option: id, revision: 0 },
+      rows: [{
+        id: `row-${id}`,
+        line: {
+          type: 'material', measure: 'unidad', qty: '2', materialId: 'x', name: 'Rosa', kind: 'flor',
+          recipeUnit: 'pieza', packagePriceCents: 200, unitsPerPackage: 1, applyFactor: true, seasonApplied: false,
+        },
+      }],
+    },
+    intent,
+    status: 'ready',
+    description: `description-${id}`,
+    photoKey: null,
+  });
+  const pair: Pair117 = {
+    scope: scope('b'),
+    parts: [
+      makePart('a', { kind: 'auto' }),
+      makePart('b', { kind: 'fixed', cents: 900, source: 'typed', reason: 'reason-private' }),
+    ],
+    budget: 70000,
+    factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+  };
+  const header: Header117 = {
+    createdBy: 'uid-florista',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    entry: 'presupuesto',
+    useSeasonPrices: false,
+  };
+  const draft = pairedFields117(pair, pair.scope, header, details);
+  if (!draft) throw new Error('expected draft117');
+  const legacyDraft = pairedFields117(pair, pair.scope, header);
+  if (!legacyDraft) throw new Error('expected legacy draft117');
+  const confirmation: Confirmation117 = {
+    version: 'v1',
+    percent: 30,
+    terms: 'synthetic-terms-117',
+    how: 'En el mensaje',
+    folio: 'D1-0001',
+    options: [
+      { option: 'a', size: 'size-a', source: 'none', key: null },
+      { option: 'b', size: 'size-b', source: 'none', key: null },
+    ],
+  };
+  const sent = confirmFields117(draft, owner, confirmation, '2026-12-10T18:00:00.000Z', '2026-12-17');
+  if (!sent) throw new Error('expected sent117');
+  const acceptedAnswer: Answer117 = { version: 'v1', option: 'b', kind: 'accepted', at: '2026-12-11T18:00:00.000Z' };
+  const accepted = answerFields117(sent, owner, acceptedAnswer);
+  if (!accepted) throw new Error('expected accepted117');
+  const declined = answerFields117(sent, owner, { ...acceptedAnswer, kind: 'declined' });
+  if (!declined) throw new Error('expected declined117');
+  return { owner, draft, legacyDraft, sent, accepted, declined, acceptedAnswer, confirmation, details };
+};
 
 const realOrder = (id: string, quoteId: string, state: string, deliveryDate: string): OrderRecord => ({
   id,
@@ -533,25 +579,20 @@ describe('Avisos del taller · conteos, exclusión, día y orden v1.17', () => {
     }]);
   });
 
-  it('Falta apartar y Borrador derivan registros crudos v1.17 del store sin QuoteRecord legacy', () => {
+  it('Falta apartar y Borrador derivan registros crudos v1.17 reales del store sin QuoteRecord legacy', () => {
     const acceptedId = 'q-raw-aceptada';
     const draftId = 'q-raw-borrador';
-    const rawPaired = (id: string, status: 'aceptada' | 'borrador', overrides: Record<string, unknown> = {}): Fields => ({
-      ...rawQuoteFields(id),
-      status,
-      draft117: JSON.stringify({ workshop: 'taller-1', session: 's1', proposal: id, option: 'a' }),
-      ...overrides,
-    });
-    const accepted = rawPaired(acceptedId, 'aceptada');
-    const draft = rawPaired(draftId, 'borrador', {
-      sent117: null,
-      answer117: null,
-      acceptedAt: null,
-      lines: JSON.stringify([{
-        type: 'material', materialId: 'material-que-cambio', name: 'Rosa', kind: 'flor', measure: 'unidad', qty: '1',
-        unitsPerPackage: 1, packagePriceCents: 1000, applyFactor: true, recipeUnit: 'tallo', seasonApplied: false,
-      }]),
-    });
+    const acceptedFixture = realRaw117Fixture(acceptedId);
+    const draftFixture = realRaw117Fixture(draftId);
+    const accepted = acceptedFixture.accepted;
+    const draft = draftFixture.draft;
+    expect(accepted.status).toBe('enviada');
+    expect(JSON.parse(String(accepted.answer117)).kind).toBe('accepted');
+    expect(draft.status).toBe('borrador');
+    expect(draft.finalPriceCents).toBe(900);
+    const draftSchema = JSON.parse(String(draft.draft117));
+    expect(draftSchema.details).toEqual(acceptedFixture.details);
+
     const base = {
       workshop: 'taller-1', sessionKey: 's1', today: '2026-12-20', linkedCode: null, account: null,
       author: 'uid-florista',
@@ -561,19 +602,27 @@ describe('Avisos del taller · conteos, exclusión, día y orden v1.17', () => {
       materials: [], dates: null, people: [],
     };
     const notices = workshopNotices117(base);
-    expect(notices.find((notice) => notice.id === `pedido:falta-apartar:${acceptedId}`)?.target).toEqual({
-      kind: 'quotes', quoteId: acceptedId,
-    });
+    const waiting = notices.find((notice) => notice.id === `pedido:falta-apartar:${acceptedId}`);
+    expect(waiting?.target).toEqual({ kind: 'quotes', quoteId: acceptedId });
     expect(notices.find((notice) => notice.id === `cotizacion:borrador:${draftId}`)?.target).toEqual({
       kind: 'quotes', quoteId: draftId,
     });
 
     const context = { workshop: 'taller-1', sessionKey: 's1', author: 'uid-florista' };
-    expect(noticeQuoteCandidate117(acceptedId, accepted, context)?.status).toBe('aceptada');
+    const candidate = noticeQuoteCandidate117(acceptedId, accepted, context);
+    expect(candidate?.status).toBe('aceptada');
+    expect(candidate?.finalPriceCents).toBe(900);
+    expect(candidate?.acceptedAt).toBe(acceptedFixture.acceptedAnswer.at);
+    expect(noticeQuoteCandidate117(draftId, draft, context)?.status).toBe('borrador');
+    expect(noticeQuoteCandidate117(draftId, { ...draft, draft117: '{}' }, context)).toBeNull();
+    expect(noticeQuoteCandidate117(draftId, { ...draft, status: 'cancelada' }, context)).toBeNull();
+    expect(noticeQuoteCandidate117(draftId, { ...draft, finalPriceCents: 901 }, context)).toBeNull();
     expect(noticeQuoteCandidate117(acceptedId, accepted, { ...context, author: 'otra-uid' })).toBeNull();
     expect(noticeQuoteCandidate117(acceptedId, accepted, { ...context, workshop: 'otro-taller' })).toBeNull();
-    expect(noticeQuoteCandidate117(acceptedId, accepted, { ...context, sessionKey: 'otra-sesion' })).toBeNull();
+    expect(noticeQuoteCandidate117('q-otra-propuesta', accepted, context)).toBeNull();
     expect(noticeQuoteCandidate117(acceptedId, { ...accepted, status: 'cancelada' }, context)).toBeNull();
+    expect(noticeQuoteCandidate117(acceptedId, acceptedFixture.declined, context)).toBeNull();
+    expect(noticeQuoteCandidate117(acceptedId, acceptedFixture.sent, context)).toBeNull();
     expect(noticeQuoteCandidate117(acceptedId, { ...accepted, answer117: JSON.stringify({ accepted: false }) }, context)).toBeNull();
     expect(noticeQuoteCandidate117(acceptedId, { ...accepted, proposal117: 'otra-propuesta' }, context)).toBeNull();
   });

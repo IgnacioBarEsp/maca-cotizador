@@ -2642,3 +2642,36 @@ Public tracking SHALL stop answering when the order's tracking is turned off, on
 
 - **WHEN** a florist turns off the order's tracking
 - **THEN** the next request with the earlier folio and code gets the not-found response
+
+### Requirement: Edit delivery in the v1.17 order detail
+
+The web workshop SHALL show the delivery action and editor from the approved v1.17 design, with accessible delivery warnings and no changes committed merely by opening or leaving the editor.
+
+#### Scenario: Reopen an unfinished edit
+
+- **WHEN** a permitted editor changes an editable delivery field, returns to the same order, and reopens the editor
+- **THEN** the current session restores the draft, the order still shows its saved delivery, and focus returns to the delivery action on leaving
+
+#### Scenario: Explain a delivery rule override
+
+- **WHEN** a permitted editor selects a constrained delivery and tries to save without the required reason
+- **THEN** the rule is announced, the reason receives focus, and saving waits for an explicit reason
+
+### Requirement: Avisos del taller web
+
+La web SHALL mostrar avisos derivados de la sesión autorizada del taller en el diseño Avisos v1.17. La campana SHALL contar los mismos avisos que la lista.
+
+#### Scenario: Resumen y destinos reales
+
+- **WHEN** cambia el día o una operación sincronizada modifica pedidos, pagos, apartados, borradores o fechas
+- **THEN** los avisos se vuelven a calcular y la fila abre el destino vigente de la operación.
+
+#### Scenario: Cambio de permiso o sesión
+
+- **WHEN** se retira el permiso de pedidos o de administración, o cambia la cuenta o taller
+- **THEN** la bandeja y el contador dejan de presentar los datos del alcance anterior.
+
+#### Scenario: Descartar y volver a mostrar
+
+- **WHEN** la florista descarta un aviso, recarga el mismo navegador y elige «Recuperar avisos descartados»
+- **THEN** la lista restaura los avisos vigentes. Un cambio relevante del aviso permite que aparezca de nuevo.
