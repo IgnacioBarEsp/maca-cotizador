@@ -100,7 +100,7 @@ jobs:
           }
           # También avisa si la configuración o la llave pública dejaron de estar en GitHub: el próximo despliegue fallaría.
           # Solo valida; no arma la copia de despliegue.
-          if ! node scripts/produccion.mjs revisar-configuracion >/dev/null 2>&1; then
+          if ! node scripts/produccion.mjs revisar-configuracion-taller >/dev/null 2>&1; then
             alert 'ALERTA respaldo: la configuración del taller en GitHub está incompleta o falta QA_BACKUP_PUBLIC_JWK o no es válida'
           fi
           if [[ -z "${CLOUDFLARE_API_TOKEN//[[:space:]]/}" ]]; then
@@ -110,12 +110,21 @@ jobs:
           if ! node scripts/produccion.mjs configurar-lectura --salida "$config" >/dev/null 2>&1; then
             alert 'ALERTA respaldo: no se pudo armar la configuración de lectura de KV'
           fi
-          line=$(node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48)
-          status=$?
-          echo "$line" >> "$GITHUB_STEP_SUMMARY"
-          if (( status != 0 )); then alert "${line:-ALERTA respaldo: no se pudo revisar el respaldo}"; fi
-          echo "alerta=false" >> "$GITHUB_OUTPUT"
-          echo "mensaje=$line" >> "$GITHUB_OUTPUT"
+          if line=$(node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48 2>/dev/null); then
+            if [[ "$line" == "PASS respaldo: "* && "$line" != *$'\n'* && "$line" != *$'\r'* ]]; then
+              echo "$line" >> "$GITHUB_STEP_SUMMARY"
+              echo "alerta=false" >> "$GITHUB_OUTPUT"
+              echo "mensaje=$line" >> "$GITHUB_OUTPUT"
+            else
+              alert 'ALERTA respaldo: salida inválida del monitor de respaldo'
+            fi
+          else
+            if [[ "$line" == "ALERTA respaldo: "* && "$line" != *$'\n'* && "$line" != *$'\r'* ]]; then
+              alert "$line"
+            else
+              alert 'ALERTA respaldo: no se pudo revisar el respaldo'
+            fi
+          fi
 
   aviso:
     name: Abrir, actualizar o cerrar el issue del respaldo
