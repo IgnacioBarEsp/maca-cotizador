@@ -119,6 +119,9 @@ export const prefsStyle117: string = `
   font:400 16px/1.35 var(--ag-sans);
   accent-color:var(--blue);
 }
+.prefs548 select.prefs548-presentationView{
+  font-size:1rem;
+}
 .prefs548 label.toggle{
   display:flex;
   justify-content:space-between;
@@ -721,6 +724,13 @@ html.night .pin548-keypad:focus-visible{
 @media (max-width:420px){
   .prefs548 > .wrap{
     padding:16px;
+  }
+  .prefs548 label.field.prefs548-presentationField{
+    width:calc(100% - 8px);
+    max-width:calc(100% - 8px);
+    margin-left:4px;
+    margin-right:4px;
+    box-sizing:border-box;
   }
   .pin548-panel{
     padding:20px 16px 16px;
