@@ -366,3 +366,14 @@ Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3
 **F-04 · Por presupuesto (v1.17, P-92).** Desde Cotizar, un toque abre el panel con Volver. Escribir un monto o elegir un atajo actualiza el resultado en el mismo lugar. El tercer toque en la ruta rápida solicita la receta de un tamaño o el inicio libre con ese presupuesto. Si ninguno cabe, se ve lo que falta para alcanzar el mínimo y el editor recibe el precio ordinario. Cuando faltan costos se ofrece ir a insumos. Volver regresa al catálogo. Sin borrado, cobro ni escritura. Laboratorio hasta conectar el editor.
 
 **F-02 · Editor de cotización (v1.17, P-93).** Desde Cotizar se elige un ramo o se parte de un presupuesto. Dentro del borrador, tocar + junto a una línea cambia una cantidad. Tocar una referencia sigue su precio. Escribirlo lo fija y un toque recupera el automático. La segunda opción se elige aparte y puede retirarse. La foto es privada hasta una acción explícita. Al pie, Apartar pedido y Revisar mensaje abren recorridos distintos. Dos toques desde catálogo para entrar y sumar, cuatro desde presupuesto con atajo. En el ensayo el anfitrión recibe cada operación, incluido el retiro. Al conectar datos, retirar una línea, opción o foto exige deshacer. Ningún control cobra ni confirma un guardado en el ensayo.
+
+### P-123 · Elegir la presentación del insumo en la receta
+
+| Paso | Pantalla | Acción y lugar | Resultado |
+| --- | --- | --- | --- |
+| F-02 / F-11 | Receta de cotización o de ramo | Abrir «Añadir insumo» en la receta. | Aparece la hoja existente. |
+| F-02 / F-11 | Resultados de insumos | Tocar la fila para expandir debajo o añadir su única presentación con costo. | Conserva búsqueda. |
+| F-02 / F-11 | Fila expandida | Tocar presentación por nombre y costo. | Vuelve a la receta con el nombre y el costo por unidad. |
+| F-02 / F-11 | Receta | Quitar el renglón junto al dato y pulsar Deshacer si corresponde. | Recupera la referencia completa. |
+
+Un toque desde la búsqueda con una presentación, dos con varias. Cerrar no edita la receta. La elección A y la comparación están en [E-606](../evidence/E-606-eleccion-presentaciones-web.md).
