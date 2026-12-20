@@ -92,7 +92,7 @@ describe('Vigilar respaldo del taller', () => {
   it('captura el fallo del monitor con asignación condicional y valida la salida', () => {
     assert.match(
       text,
-      /^\s*if line=\$\(node scripts\/produccion\.mjs estado-respaldo --config "\$config" --max-horas 48 2>\/dev\/null\); then$/m,
+      /^\s*if line=\$\(node scripts\/produccion\.mjs estado-respaldo --config "\$config" --max-horas 48 --via-api-kv si 2>\/dev\/null\); then$/m,
       'la asignación debe ir condicionada para capturar el estado sin que bash -e aborte',
     );
     assert.ok(
