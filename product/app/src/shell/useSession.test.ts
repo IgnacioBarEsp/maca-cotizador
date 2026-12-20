@@ -74,6 +74,7 @@ vi.mock('../sync/identity', () => ({
     change() { return Promise.reject(new Error('sin red')); }
   },
   REQUEST_SENT: 'solicitud enviada',
+  REQUEST_WAITS: 'Tu cuenta todavía espera a que una administradora la apruebe.',
   SignUpError: class extends Error { code?: string; },
   SinAccesoError: state.SinAccesoError,
   requestAccess: (...args: unknown[]) => state.requestAccess(...args),
@@ -1033,5 +1034,96 @@ describe('#262 rerevisión 2 de 262b: el borrado diferido de lo perdido y el dis
     expect(probe.api!.pending).toBe(1);
     await settle();
     await unmount();
+  });
+});
+
+describe('#562 Sin acceso tras recarga: la marca local exacta habilita solo el borrado de la misma cuenta y taller', () => {
+  const key = 'maca-cuenta-vinculada-117';
+  let previousStorage: unknown;
+
+  function fakeStorage() {
+    const values = new Map<string, string>();
+    return {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (name: string) => values.get(name) ?? null,
+      setItem: (name: string, value: string) => { values.set(name, String(value)); },
+      removeItem: (name: string) => { values.delete(name); },
+      clear: () => { values.clear(); },
+      remaining: (name: string) => values.get(name) ?? null,
+    };
+  }
+
+  beforeEach(() => {
+    previousStorage = (globalThis as Record<string, unknown>).localStorage;
+    (globalThis as Record<string, unknown>).localStorage = fakeStorage();
+    vi.stubEnv('EXPO_PUBLIC_FIREBASE_API_KEY', 'clave-de-api-ficticia');
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'taller-uno');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'taller-uno');
+    vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://maca.example');
+  });
+
+  afterEach(() => {
+    if (previousStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+    else (globalThis as Record<string, unknown>).localStorage = previousStorage;
+  });
+
+  async function markLinkedOnPhone(uid = 'uid-ana') {
+    const first = await mount(async (store) => {
+      const { UID_META } = await import('./accountLink');
+      await store.setMeta({ [UID_META]: uid });
+    });
+    await first.until(() => first.probe.api?.phase === 'lista' && first.probe.api.session !== null);
+    await first.settle();
+    await first.unmount();
+  }
+
+  async function enterSinAcceso(uid: string, email = 'ana.ficticia@ejemplo.com') {
+    const mounted = await mount();
+    await mounted.until(() => mounted.probe.api?.phase === 'lista' && mounted.probe.api.session !== null);
+    state.signIn = async () => token(uid, email);
+    state.linkDevice = async () => { throw new state.SinAccesoError(); };
+    await mounted.act(async () => {
+      await mounted.probe.api!.link(email, 'clave-ficticia');
+    });
+    await mounted.until(() => mounted.probe.api?.sinAcceso === true);
+    return mounted;
+  }
+
+  it('la misma cuenta vinculada antes de recargar conserva su flujo de borrar', async () => {
+    await markLinkedOnPhone('uid-ana');
+    expect(JSON.parse((globalThis as unknown as { localStorage: { getItem(key: string): string | null } }).localStorage.getItem(key) ?? '{}'))
+      .toEqual({ 'taller-uno': 'uid-ana' });
+    const afterReload = await enterSinAcceso('uid-ana');
+    try {
+      expect(afterReload.probe.api!.sinAccesoCanDelete).toBe(true);
+    } finally {
+      await afterReload.settle();
+      await afterReload.unmount();
+    }
+  });
+
+  it('otro UID en el mismo taller no recibe el flujo de borrar', async () => {
+    await markLinkedOnPhone('uid-ana');
+    const other = await enterSinAcceso('uid-bety', 'bety.ficticia@ejemplo.com');
+    try {
+      expect(other.probe.api!.sinAccesoCanDelete).toBe(false);
+    } finally {
+      await other.settle();
+      await other.unmount();
+    }
+  });
+
+  it('la misma cuenta en otro taller no recibe el flujo de borrar', async () => {
+    await markLinkedOnPhone('uid-ana');
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'taller-dos');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'taller-dos');
+    const otherWorkshop = await enterSinAcceso('uid-ana');
+    try {
+      expect(otherWorkshop.probe.api!.sinAccesoCanDelete).toBe(false);
+    } finally {
+      await otherWorkshop.settle();
+      await otherWorkshop.unmount();
+    }
   });
 });

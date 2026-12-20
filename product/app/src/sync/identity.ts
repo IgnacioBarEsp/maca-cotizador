@@ -1,4 +1,4 @@
-import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
+import type { AccountAction, AccountEntry, AccountProfileInput, MyAccount } from '../../../shared/src/domain/accounts';
 import type { ErrorBody, LinkResponse } from '../../../shared/src/protocol/types';
 import { esSinAcceso117, SIN_ACCESO_TEXTO117 } from '../order/people117';
 
@@ -143,15 +143,24 @@ export class AccountClient {
     await this.call(`/api/v1/accounts/${encodeURIComponent(uid)}`, { method: 'POST', body: JSON.stringify(action) });
   }
 
+  /** Edits only her own profile; the Worker identifies the account by this device's session. */
+  updateProfile(profile: AccountProfileInput): Promise<MyAccount> {
+    const body: AccountProfileInput = { name: profile.name, bio: profile.bio, photo: profile.photo };
+    return this.call<MyAccount>('/api/v1/account/profile', { method: 'POST', body: JSON.stringify(body) });
+  }
+
   private async call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const credential = this.credential();
     if (!credential) throw new Error('Entra con tu cuenta primero.');
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const response = await reach(`${this.baseUrl}${path}`, {
       ...init, headers: { authorization: `Device ${credential}`, 'content-type': 'application/json' },
     });
     const body = (await response.json().catch(() => ({}))) as T & Partial<ErrorBody>;
     if (body.account === 'last_admin') throw new Error(LAST_ADMIN);
-    if (!response.ok) throw new Error(body.error === 'not_found' ? (body.message ?? NOT_SAVED) : NOT_SAVED);
+    if (!response.ok) {
+      const message = typeof body.message === 'string' && body.message.trim() !== '' ? body.message.trim() : NOT_SAVED;
+      throw new Error(message);
+    }
     return body;
   }
 }

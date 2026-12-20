@@ -85,7 +85,25 @@ function GateBody({ api }: { api: SessionApi }) {
     // #137 (P-32): the first time without an account, or from Ajustes › Ayuda, the welcome comes before the tabs.
     if (!locked && !api.welcomeReady) return <Loading label="Abriendo MACA…" />;
     if (!locked && api.sinAcceso) {
-      return <SinAcceso117 onSignOut={() => api.signOut()} busy={api.busy} />;
+      const canDelete = api.sinAccesoCanDelete;
+      return (
+        <SinAcceso117
+          onSignOut={() => api.signOut()}
+          busy={api.busy}
+          message={api.message}
+          pending={api.accountPending}
+          canDelete={canDelete}
+          {...(canDelete ? {
+            onDeleteAccount: async (password: string) => {
+              const ok = await api.deleteMyAccount(password);
+              if (!ok) {
+                throw new Error(api.accountActionError() || 'No pude borrar tu cuenta. Revisa tu contraseña e inténtalo de nuevo.');
+              }
+              return true;
+            },
+          } : {})}
+        />
+      );
     }
     if (policy117 && needsEntry117(policy117, api.welcomeOpen, Boolean(api.session.linkedCode))) {
       if (locked) return lockView;

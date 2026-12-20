@@ -378,3 +378,5 @@ Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3
 | F-02 / F-11 | Receta | Quitar el renglón junto al dato y pulsar Deshacer si corresponde. | Recupera la referencia completa. |
 
 Un toque desde la búsqueda con una presentación, dos con varias. Cerrar no edita la receta. La elección A y la comparación están en [E-606](../evidence/E-606-eleccion-presentaciones-web.md).
+
+**F-13b · Mi cuenta y Ayuda (#562).** Más o cabecera → Mi cuenta → Editar perfil o Mis permisos. Cerrar sesión confirma pendientes. Borrar mi cuenta confirma contraseña. Más o Preferencias → Ayuda y recorrido → tema o recorrido. Volver regresa al origen. Los cambios del perfil se guardan al confirmar y se descartan al cerrar la hoja.

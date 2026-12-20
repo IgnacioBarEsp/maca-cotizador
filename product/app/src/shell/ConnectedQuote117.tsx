@@ -41,6 +41,15 @@ import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { saveBouquet117, favorite117 } from '../catalog/bouquets117';
 import { useBouquetPhotos117 } from './useBouquetPhotos117';
 import { Preferences117 } from '../ui/Preferences117.web';
+import { Account117 } from '../ui/Account117.web';
+import {
+  Help117, HelpReplay117,
+  findHelpSeasons117, findHelpShifts117, formatHelpSeasons117, formatHelpShifts117,
+  type Help117FocusTarget, type Help117Preferences, type Help117Quote, type Help117Settings,
+} from '../ui/Help117.web';
+import { describeUnsent, summarizeUnsent } from './accountLink';
+import { DeviceScreen } from '../ui/DeviceScreen';
+import type { Account117Account, AccountProfileInput } from '../order/accountProfile117';
 import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
@@ -96,7 +105,236 @@ function readLastPinActivity(): number | null {
 
 const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people' | 'account' | 'help' | 'access';
+
+type Help117Data = {
+  settings: Help117Settings;
+  quote: Help117Quote;
+  preferences: Help117Preferences;
+  shifts: string[];
+  season: string | null;
+};
+
+type Help117ReadContext = {
+  /** Turnos reales de la sesión (`orderData.shifts`). */
+  shifts?: unknown;
+  /** Temporadas reales del contexto del catálogo (`ctx.data.season`). */
+  season?: unknown;
+};
+
+type Help117ReplayState = { kind: 'tour' | 'price'; step: number };
+
+type FocusReturn117 = { testId?: string; id?: string; ariaLabel?: string; text?: string };
+
+type ToolsState117 = {
+  session: NonNullable<SessionApi['session']>;
+  workshop: string;
+  page: ToolsPage117;
+  from: ToolsPage117;
+  stockFocusToken?: number;
+  helpReturn?: {
+    page: ToolsPage117;
+    from: ToolsPage117;
+    stockFocusToken?: number;
+  };
+  accessMode?: 'entrar' | 'crear';
+  accessSwitching?: boolean;
+};
+
+const HELP_DEPOSIT_KEYS = [
+  'depositpercent', 'depositpct', 'deposit', 'anticipopct', 'anticipopercent', 'anticipo',
+  'porcentajeanticipo', 'porcentajedeanticipo', 'anticipoporcentaje', 'advancepercent', 'advancepct', 'sena', 'senapct',
+];
+const HELP_ADVANCE_KEYS = [
+  'advancedays', 'leaddays', 'anticipationdays', 'diasanticipacion', 'diasdeanticipacion',
+  'anticipaciondias', 'anticipacion', 'diasanticipo', 'leadtimedays', 'diasminimos', 'advance',
+];
+const HELP_RETENTION_KEYS = [
+  'retentiondays', 'dataretentiondays', 'diasretencion', 'diasderetencion', 'retenciondias',
+  'retencion', 'retention', 'retenciondatos', 'diasretirodatos', 'diaspararetirardatos', 'diasdatosentrega', 'retirodatosdias',
+];
+const HELP_WEEK_KEYS = [
+  'weekdays', 'weekdays117', 'weekday', 'weekdayscount', 'weeklength', 'quoteweekdays', 'weekperioddays', 'periodosemana',
+  'semanadias', 'diasemana', 'diassemana', 'diasdelasemana', 'duracionsemana', 'semanavista', 'vistasemana',
+];
+const HELP_SEASON_KEYS = [
+  'seasondays', 'seasondays117', 'seasonwindow', 'seasonwindowdays', 'salesdays', 'seasonperioddays', 'seasonrange',
+  'temporadadias', 'diastemporada', 'diasdetemporada', 'ventastemporada', 'rangotemporada', 'diasseason',
+];
+const HELP_COUNTER_FULL_KEYS = [
+  'counterfullpayment', 'fullpayment', 'mostradorpagocompleto', 'pagocompletomostrador', 'pagoenmostrador',
+  'pagocompleto', 'anticipoenmostrador', 'mostradorsupuestopagocompleto',
+];
+const HELP_COUNTER_PICKUP_KEYS = [
+  'counterimmediatepickup', 'immediatepickup', 'mostradorrecogidainmediata', 'mostradorrecoleccioninmediata',
+  'recogidainmediatamostrador', 'recoleccioninmediatamostrador', 'recoleccioninmediata', 'recogerinmediato',
+];
+const HELP_PLATFORM_RECEIVED_KEYS = [
+  'platformseparatereceived', 'separatereceived', 'plataformarecibidoaparte', 'plataformarecibido',
+  'recibidoplataformaaparte', 'recibidoporapartado', 'recibidoaparte',
+];
+
+function normalizedKey(key: string): string {
+  return key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function collectHelpValues(
+  source: unknown,
+  numbers: Map<string, number>,
+  flags: Map<string, boolean>,
+  seen = new Set<unknown>(),
+): void {
+  if (source === null || source === undefined || typeof source !== 'object' || seen.has(source)) return;
+  seen.add(source);
+  if (Array.isArray(source)) {
+    for (const item of source) collectHelpValues(item, numbers, flags, seen);
+    return;
+  }
+  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+    const normalized = normalizedKey(key);
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      if (!numbers.has(normalized)) numbers.set(normalized, value);
+    } else if (typeof value === 'boolean') {
+      if (!flags.has(normalized)) flags.set(normalized, value);
+    } else if (typeof value === 'string') {
+      const clean = value.trim().toLowerCase();
+      if (clean !== '' && Number.isFinite(Number(clean))) {
+        if (!numbers.has(normalized)) numbers.set(normalized, Number(clean));
+      } else if (clean === 'true' || clean === 'si' || clean === 'sí' || clean === '1') {
+        if (!flags.has(normalized)) flags.set(normalized, true);
+      } else if (clean === 'false' || clean === 'no' || clean === '0') {
+        if (!flags.has(normalized)) flags.set(normalized, false);
+      }
+    } else if (value !== null && typeof value === 'object') {
+      collectHelpValues(value, numbers, flags, seen);
+    }
+  }
+}
+
+function pickHelpNumber(found: ReadonlyMap<string, number>, keys: readonly string[]): number | null {
+  for (const key of keys) {
+    const value = found.get(key);
+    if (value !== undefined) return value;
+  }
+  return null;
+}
+
+function pickHelpFlag(found: ReadonlyMap<string, boolean>, keys: readonly string[]): boolean | null {
+  for (const key of keys) {
+    const value = found.get(key);
+    if (value !== undefined) return value;
+  }
+  return null;
+}
+
+export function readHelpData117(
+  records: Awaited<ReturnType<NonNullable<SessionApi['session']>['store']['listRecords']>>,
+  large: boolean,
+  context?: Help117ReadContext,
+): Help117Data {
+  const numbers = new Map<string, number>();
+  const flags = new Map<string, boolean>();
+  const settingRecords = records.filter((record) => record.entity === 'setting' && !record.deleted);
+  const settingValues = settingRecords.map((record) => record.fields);
+  collectHelpValues(settingValues, numbers, flags);
+  let rulesValues: unknown = null;
+  try {
+    const rules = readRulesFromRecords117(records).values;
+    rulesValues = rules;
+    collectHelpValues(rules, numbers, flags);
+  } catch {
+    // Si las reglas guardadas no se pueden leer, quedan los campos reales de los ajustes.
+  }
+  // Sin valor real no se inventa un número: la ayuda dirá que ese supuesto no está configurado.
+  const depositPercent = pickHelpNumber(numbers, HELP_DEPOSIT_KEYS);
+  const advanceDays = pickHelpNumber(numbers, HELP_ADVANCE_KEYS);
+  const retentionDays = pickHelpNumber(numbers, HELP_RETENTION_KEYS);
+  const shiftList = Array.from(new Set([
+    ...formatHelpShifts117(context?.shifts),
+    ...findHelpShifts117(settingValues),
+    ...findHelpShifts117(rulesValues),
+  ]));
+  const seasonList = Array.from(new Set([
+    ...formatHelpSeasons117(context?.season),
+    ...findHelpSeasons117(settingValues),
+  ]));
+  return {
+    settings: { depositPercent, advanceDays, retentionDays },
+    quote: {
+      weekDays: pickHelpNumber(numbers, HELP_WEEK_KEYS),
+      seasonDays: pickHelpNumber(numbers, HELP_SEASON_KEYS),
+    },
+    preferences: {
+      counterFullPayment: pickHelpFlag(flags, HELP_COUNTER_FULL_KEYS) ?? true,
+      counterImmediatePickup: pickHelpFlag(flags, HELP_COUNTER_PICKUP_KEYS) ?? true,
+      platformSeparateReceived: pickHelpFlag(flags, HELP_PLATFORM_RECEIVED_KEYS) ?? true,
+      large,
+    },
+    shifts: shiftList,
+    season: seasonList.length > 0 ? seasonList.join('; ') : null,
+  };
+}
+
+function focusReturnFromActive(): FocusReturn117 | null {
+  if (typeof document === 'undefined') return null;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body || active === document.documentElement) return null;
+  const testId = active.getAttribute('data-testid') ?? undefined;
+  const id = active.id || undefined;
+  const ariaLabel = active.getAttribute('aria-label') ?? undefined;
+  const text = active.tagName === 'BUTTON' || active.getAttribute('role') === 'button' || active.tagName === 'A'
+    ? (active.textContent ?? '').replace(/\s+/g, ' ').trim() || undefined
+    : undefined;
+  if (!testId && !id && !ariaLabel && !text) return null;
+  return {
+    ...(testId ? { testId } : {}),
+    ...(id ? { id } : {}),
+    ...(ariaLabel ? { ariaLabel } : {}),
+    ...(text ? { text } : {}),
+  };
+}
+
+function focusReturnFromHelpButton(): FocusReturn117 | null {
+  if (typeof document === 'undefined') return null;
+  const buttons = Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"], a'));
+  const target = buttons.find((node) => /ayuda/i.test(node.textContent ?? '') && !node.hasAttribute('disabled'));
+  if (!target) return null;
+  const testId = target.getAttribute('data-testid') ?? undefined;
+  const id = target.id || undefined;
+  const ariaLabel = target.getAttribute('aria-label') ?? undefined;
+  const text = (target.textContent ?? '').replace(/\s+/g, ' ').trim() || undefined;
+  if (!testId && !id && !ariaLabel && !text) return null;
+  return {
+    ...(testId ? { testId } : {}),
+    ...(id ? { id } : {}),
+    ...(ariaLabel ? { ariaLabel } : {}),
+    ...(text ? { text } : {}),
+  };
+}
+
+function findFocusReturn(target: FocusReturn117): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  if (target.testId) {
+    const byTestId = Array.from(document.querySelectorAll<HTMLElement>('[data-testid]'))
+      .find((node) => node.getAttribute('data-testid') === target.testId);
+    if (byTestId) return byTestId;
+  }
+  if (target.id) {
+    const byId = document.getElementById(target.id);
+    if (byId instanceof HTMLElement) return byId;
+  }
+  if (target.ariaLabel) {
+    const byLabel = Array.from(document.querySelectorAll<HTMLElement>('[aria-label]'))
+      .find((node) => node.getAttribute('aria-label') === target.ariaLabel);
+    if (byLabel) return byLabel;
+  }
+  if (target.text) {
+    const byText = Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"], a'))
+      .find((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim() === target.text);
+    if (byText) return byText;
+  }
+  return null;
+}
 
 function writeLastPinActivity(value: number): void {
   try {
@@ -183,13 +421,16 @@ function rulesExample117(catalog: Catalog | null): { name: string; costCents: nu
   return null;
 }
 
-function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
+function Rules117Page({ api, port, canEdit, writeGuard, onBack, priceGuide, backLabel }: {
   api: SessionApi;
   port: Port117;
   canEdit: boolean;
   /** Guard de escritura del taller (#574): sesión, bloqueo por fase o PIN y permiso `catalogo`. */
   writeGuard: () => WriteGuard117;
   onBack: () => void;
+  /** P-39 abierto desde Ayuda: «Cómo sale el precio» queda desplegado. */
+  priceGuide?: boolean;
+  backLabel?: string;
 }) {
   const store = port.deps.store;
   const [loaded, setLoaded] = useState<{ values: Rules117Values; hasSetting: boolean } | null>(null);
@@ -367,6 +608,8 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
         setReload((value) => value + 1);
       }}
       onBack={onBack}
+      {...(backLabel !== undefined ? { backLabel } : {})}
+      {...(priceGuide === true ? { priceGuide: true } : {})}
       conflicto={conflicto}
       ramo={ejemplo}
       saving={saving}
@@ -387,13 +630,29 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const reducedMotion = applied.still;
   const textScale = applied.amplio ? 1.4 : 1;
   const { session } = api;
+  // La cuenta visible pertenece siempre a la sesión actual: un cambio de scope nunca arrastra el nombre anterior.
+  const account = session !== null && api.account && api.account.uid === session.author ? api.account : null;
+  const accountPending = typeof api.accountPending === 'number'
+    ? api.accountPending
+    : api.pending + (api.failed?.length ?? 0) + (api.conflicts?.length ?? 0);
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number }) | null>(null);
+  /** #562: la bienvenida repetida desde Ayuda vuelve a Ayuda (no a la última pestaña) y enfoca su botón. */
+  const welcomeHelpRef = useRef(api.welcomeReturn === 'help');
+  const firstResetRef = useRef(true);
+  const [tools, setTools] = useState<ToolsState117 | null>(() => (
+    welcomeHelpRef.current && session ? { session, workshop, page: 'help', from: 'more' } : null
+  ));
+  const [helpFocus, setHelpFocus] = useState<Help117FocusTarget>(() => (welcomeHelpRef.current ? 'welcome' : 'back'));
+  const [helpReplay, setHelpReplay] = useState<Help117ReplayState | null>(null);
+  const helpReplayReturn = useRef<ToolsState117 | null>(null);
+  const [guestSummary, setGuestSummary] = useState('');
+  const [helpData, setHelpData] = useState<Help117Data | null>(null);
+  const [helpError, setHelpError] = useState('');
   const [settingsState, setSettingsState] = useState<{
     counts: Record<ListaTaller117, number>;
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
@@ -427,6 +686,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
   const sessionNowRef = useRef<SessionApi['session']>(session);
   sessionNowRef.current = session;
+  const workshopNowRef = useRef(workshop);
+  workshopNowRef.current = workshop;
+  const helpOriginFocus = useRef<FocusReturn117 | null>(null);
+  const focusAfterPage = useRef<FocusReturn117 | null>(null);
   const accountRef = useRef<AccountRights | null>(null);
   const phaseRef = useRef(api.phase);
   phaseRef.current = api.phase;
@@ -465,9 +728,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [api.phase, api.viewStale, ctx, session]);
 
   useLayoutEffect(() => {
-    const a = session && api.account && api.account.uid === session.author ? api.account : null;
-    allowedRef.current = !!session && (!session.linkedCode || (a !== null && can(a, 'catalogo')));
-  }, [api.account, session]);
+    allowedRef.current = !!session && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
+  }, [account, session]);
 
   useEffect(() => {
     if (!notice) return;
@@ -477,16 +739,32 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [api.phase, notice]);
 
   useEffect(() => {
+    const preserveWelcomeHelp = firstResetRef.current && welcomeHelpRef.current;
+    firstResetRef.current = false;
+    welcomeHelpRef.current = false;
     stockFocusToken.current = 0;
     setAgenda(null);
     setClients(null);
     setPreset(null);
-    setTools(null);
+    if (!preserveWelcomeHelp) {
+      setTools(null);
+      setHelpFocus('back');
+      setHelpReplay(null);
+      helpReplayReturn.current = null;
+    }
+    setHelpData(null);
+    setHelpError('');
     setListOnOpen(false);
     setStartRecipe(undefined);
     setSavePart(null);
     setSavedNotice(null);
   }, [api.session, session?.dataScope, api.phase]);
+
+  useEffect(() => {
+    // La marca de regreso a Ayuda se consume una sola vez, ya montado el taller.
+    if (api.welcomeReturn === 'help') api.clearWelcomeReturn?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!savedNotice) return;
@@ -544,6 +822,47 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     if (!session || tools?.page !== 'workshopSettings') return;
     void readSettingsState(session).catch(() => undefined);
   }, [session, tools?.page, api.quoteData, api.catalog]);
+
+  useEffect(() => {
+    if (!session || tools?.page !== 'help') {
+      setHelpData(null);
+      setHelpError('');
+      return;
+    }
+    let live = true;
+    setHelpData(null);
+    setHelpError('');
+    void session.store.listRecords().then((records) => {
+      if (!live || sessionNowRef.current !== session || workshopNowRef.current !== workshop) return;
+      setHelpData(readHelpData117(records, applied.prefs.large, {
+        shifts: api.orderData?.shifts,
+        season: ctx?.data.season,
+      }));
+    }).catch((error: unknown) => {
+      if (!live || sessionNowRef.current !== session || workshopNowRef.current !== workshop) return;
+      setHelpError(error instanceof Error && error.message.trim() !== '' ? error.message : 'No pude abrir la ayuda.');
+    });
+    return () => { live = false; };
+  }, [session, tools?.page, workshop, applied.prefs.large, api.orderData, api.catalog, api.quoteData]);
+
+  useEffect(() => {
+    if (!session || session.linkedCode || tools?.page !== 'help' || api.pending === 0) {
+      setGuestSummary('');
+      return;
+    }
+    let live = true;
+    void summarizeUnsent(session.store)
+      .then((summary) => { if (live) setGuestSummary(describeUnsent(summary)); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [session, tools?.page, api.pending]);
+
+  useLayoutEffect(() => {
+    const target = focusAfterPage.current;
+    if (!target || !tools) return;
+    focusAfterPage.current = null;
+    findFocusReturn(target)?.focus();
+  }, [tools?.page, tools?.from]);
 
   useEffect(() => {
     if (editing) {
@@ -662,7 +981,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const pinOverlay = pinLocked ? (
     <>
       <PinLock117
-        name={api.account?.name ?? undefined}
+        name={account?.name ?? undefined}
         onUnlock={unlockPin}
         onForgot={() => setForgotPin(true)}
       />
@@ -677,7 +996,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   useEffect(() => () => { sessionNowRef.current = null; }, []);
 
-  const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
   accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
@@ -775,6 +1093,149 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     });
     setListOnOpen(false);
   };
+
+  const openHelp = (): void => {
+    if (!tools || tools.page === 'help') return;
+    helpOriginFocus.current = focusReturnFromActive() ?? focusReturnFromHelpButton();
+    focusAfterPage.current = null;
+    setHelpFocus('back');
+    setHelpReplay(null);
+    helpReplayReturn.current = null;
+    setTools((previous) => previous ? {
+      session: previous.session,
+      workshop: previous.workshop,
+      page: 'help',
+      from: previous.from,
+      ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
+      helpReturn: {
+        page: previous.page,
+        from: previous.from,
+        ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
+      },
+    } : previous);
+  };
+
+  const closeHelp = (): void => {
+    const back = tools?.helpReturn;
+    focusAfterPage.current = helpOriginFocus.current;
+    helpOriginFocus.current = null;
+    setHelpReplay(null);
+    helpReplayReturn.current = null;
+    setHelpFocus('back');
+    if (!back) {
+      openTools('more');
+      return;
+    }
+    setTools((previous) => {
+      if (!previous) return previous;
+      const next: ToolsState117 = {
+        session: previous.session,
+        workshop: previous.workshop,
+        page: back.page,
+        from: back.from,
+      };
+      if (back.stockFocusToken !== undefined) next.stockFocusToken = back.stockFocusToken;
+      return next;
+    });
+  };
+
+  /** #562 · Vuelve a la misma Ayuda de la que salió el recorrido, con el foco en el botón que lo abrió. */
+  const finishHelpReplay = (kind: 'tour' | 'price'): void => {
+    const saved = helpReplayReturn.current;
+    helpReplayReturn.current = null;
+    setHelpReplay(null);
+    setHelpFocus(kind === 'tour' ? 'tour' : 'price');
+    setEditing(false);
+    setPreset(null);
+    setSavePart(null);
+    setSavedNotice(null);
+    setAgenda(null);
+    setClients(null);
+    setListOnOpen(false);
+    if (saved) {
+      setTools({ ...saved, session, workshop, page: 'help' });
+    } else {
+      setTools({ session, workshop, page: 'help', from: 'more' });
+    }
+  };
+
+  /** #562 · Los recorridos reales reutilizan las pantallas de la app; nunca cambian datos del taller. */
+  const startHelpReplay = (kind: 'tour' | 'price'): void => {
+    if (!tools || tools.page !== 'help') return;
+    helpReplayReturn.current = tools;
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setListOnOpen(false);
+    setTools(null);
+    setHelpReplay({ kind, step: 0 });
+  };
+
+  const stepHelpReplay = (next: number): void => {
+    const replay = helpReplay;
+    if (!replay) return;
+    const clamped = Math.max(0, Math.min(3, Number.isFinite(next) ? Math.trunc(next) : 0));
+    if (replay.kind === 'price') {
+      setHelpReplay({ kind: 'price', step: clamped });
+      return;
+    }
+    setEditing(false);
+    setPreset(null);
+    setListOnOpen(false);
+    if (clamped === 0) {
+      setAgenda(null);
+      setClients(null);
+      setTools(null);
+    } else if (clamped === 1) {
+      openAgenda();
+    } else if (clamped === 2) {
+      openClients();
+    } else {
+      openTools('more');
+    }
+    setHelpReplay({ kind: 'tour', step: clamped });
+  };
+
+  const openPreferencesFromHelp = (): void => {
+    if (!tools) return;
+    setTools((previous) => previous ? { ...previous, page: 'preferences', from: 'help' } : previous);
+  };
+
+  const backFromPreferences = (): void => {
+    if (tools?.from === 'help') {
+      setHelpFocus('preferences');
+      focusAfterPage.current = null;
+      setTools((previous) => previous ? {
+        ...previous,
+        page: 'help',
+        from: previous.helpReturn?.from ?? 'more',
+      } : previous);
+      return;
+    }
+    openTools(tools?.from ?? 'more');
+  };
+
+  const openAccess = (mode: 'entrar' | 'crear', switching: boolean, from: ToolsPage117): void => {
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setListOnOpen(false);
+    setTools({
+      session,
+      workshop,
+      page: 'access',
+      from,
+      accessMode: mode,
+      accessSwitching: switching,
+    });
+  };
+
+  const accountScope = (captured: NonNullable<SessionApi['session']>) => ({
+    dataScope: captured.dataScope,
+    current: () => sessionNowRef.current === captured && workshopNowRef.current === workshop,
+  });
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
 
@@ -937,7 +1398,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       {toolsOn && tools !== null ? (
         <WorkshopFrame117
           current="more"
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
           onOpen={target => {
@@ -949,6 +1410,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
+            else if ((target as string) === 'account' || (target as string) === 'cuenta') openTools('account', 'more');
+            else if ((target as string) === 'help' || (target as string) === 'ayuda') openHelp();
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
@@ -981,6 +1444,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
+                else if ((target as string) === 'account' || (target as string) === 'cuenta') openTools('account', 'more');
+                else if ((target as string) === 'help' || (target as string) === 'ayuda') openHelp();
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
@@ -1028,17 +1493,18 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               onRules={() => openTools('rules', 'workshopSettings')}
               onPreferences={() => openTools('preferences', 'workshopSettings')}
+              onAccount={() => openTools('account', 'workshopSettings')}
+              onHelp={openHelp}
             />
           ) : tools.page === 'people' ? (
             <People117
               admin={account?.role === 'admin'}
-              account={api.account ? { uid: api.account.uid, name: api.account.name } : null}
+              account={account ? { uid: account.uid, name: account.name } : null}
               people={api.people}
               busy={api.busy}
               message={api.message}
               back={() => openTools('more')}
-              // TODO(#562): abrir «Mi cuenta» cuando exista; mientras tanto, una colaboradora vuelve a Ajustes del taller.
-              onAccount={() => openTools('workshopSettings')}
+              onAccount={() => openTools('account', 'people')}
               loadPeople={api.loadPeople}
               changePerson={api.changePerson}
               holdRemoval={process.env.EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117 === 'true'}
@@ -1115,8 +1581,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           ) : tools.page === 'preferences' ? (
             <Preferences117
-              onBack={() => openTools(tools.from)}
-              onGuide={() => setNotice(UNAVAILABLE117)}
+              onBack={backFromPreferences}
+              onGuide={openHelp}
               onLockNow={lockNow}
             />
           ) : tools.page === 'rules' ? (
@@ -1126,6 +1592,86 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               canEdit={canEdit}
               writeGuard={writeGuard}
               onBack={() => openTools(tools.from)}
+            />
+          ) : tools.page === 'account' ? (
+            <Account117
+              key={`${workshop}|${session.dataScope}|account`}
+              account={session.linkedCode && account ? { ...account, email: api.accountEmail } : null}
+              linked={Boolean(session.linkedCode)}
+              profileLoading={api.profileLoading === true}
+              profileOffline={api.profileOffline === true}
+              onRetryProfile={() => api.refreshAccount()}
+              pending={accountPending}
+              busy={api.busy}
+              message={api.message}
+              notice={api.accountNote}
+              onSignIn={() => openAccess('entrar', false, 'account')}
+              onCreateAccount={() => openAccess('crear', false, 'account')}
+              onSwitchAccount={() => openAccess('entrar', true, 'account')}
+              onSaveProfile={async (profile: AccountProfileInput) => {
+                await api.updateMyProfile(profile, accountScope(session));
+                return true;
+              }}
+              onChangePassword={async (currentPwd, nextPwd) => {
+                const result = await api.changeMyPassword(currentPwd, nextPwd, accountScope(session));
+                if (!result.ok && !accountScope(session).current()) {
+                  throw new Error('Tu cuenta o el taller cambió. Vuelve a intentarlo.');
+                }
+                return result;
+              }}
+              onDeleteAccount={async (password) => {
+                if (!accountScope(session).current()) throw new Error('Tu cuenta o el taller cambió. Vuelve a intentarlo.');
+                const ok = await api.deleteMyAccount(password, accountScope(session));
+                if (!ok) throw new Error(api.accountActionError() || 'No pude borrar tu cuenta. Revisa tu contraseña e inténtalo de nuevo.');
+                return true;
+              }}
+              onSignOut={async () => {
+                if (!accountScope(session).current()) throw new Error('Tu cuenta o el taller cambió. Vuelve a intentarlo.');
+                const ok = await api.signOut(accountScope(session));
+                if (!ok) throw new Error(api.accountActionError() || 'No pude cerrar la sesión. Inténtalo de nuevo.');
+                return true;
+              }}
+              onHelp={openHelp}
+            />
+          ) : tools.page === 'help' ? (
+            helpError ? (
+              <View style={{ flex: 1, padding: 20, gap: 12 }}>
+                <Text accessibilityRole="alert">{helpError}</Text>
+                <Pressable accessibilityRole="button" onPress={closeHelp}><Text>Volver</Text></Pressable>
+              </View>
+            ) : helpData === null ? (
+              <Loading label="Cargando ayuda…" />
+            ) : (
+              <Help117
+                key={`${workshop}|${session.dataScope}|help`}
+                initialFocus={helpFocus}
+                onBack={closeHelp}
+                onReplayTour={() => startHelpReplay('tour')}
+                onReplayWelcome={() => { helpOriginFocus.current = null; api.replayWelcome('help'); }}
+                onReplayPrice={() => startHelpReplay('price')}
+                onStartQuote={() => { helpOriginFocus.current = null; setHelpFocus('back'); home(); }}
+                onPreferences={openPreferencesFromHelp}
+                settings={helpData.settings}
+                quote={helpData.quote}
+                preferences={helpData.preferences}
+                shifts={helpData.shifts}
+                season={helpData.season}
+                guestEraseSummary={guestSummary}
+                guest={!session.linkedCode}
+              />
+            )
+          ) : tools.page === 'access' ? (
+            <DeviceScreen
+              key={`${workshop}|${session.dataScope}|access|${tools.accessMode ?? 'entrar'}|${tools.accessSwitching ? '1' : '0'}`}
+              api={api}
+              active={tools.workshop === workshop && api.phase === 'lista'}
+              backLabel="Volver"
+              onBack={() => openTools(tools.from === 'access' ? 'account' : tools.from)}
+              initialMode={tools.accessMode ?? 'entrar'}
+              initialSwitching={tools.accessSwitching === true}
+              onOpenPeople={() => openTools('people')}
+              onOpenPassword={() => openTools('account')}
+              onOpenSaved={() => openTools('account')}
             />
           ) : (
             <Materials117
@@ -1170,6 +1716,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           )}
         </WorkshopFrame117>
+      ) : helpReplay?.kind === 'price' ? (
+        <Rules117Page
+          api={api}
+          port={port}
+          canEdit={false}
+          writeGuard={writeGuard}
+          onBack={() => finishHelpReplay('price')}
+          priceGuide
+          backLabel="Volver a Ayuda"
+        />
       ) : clientsOn && clients !== null && people !== null ? (
         <WorkshopFrame117
           current="clients"
@@ -1178,6 +1734,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') setClients({ session, workshop });
             else if (target === 'more') openTools('more');
+            else if ((target as string) === 'account' || (target as string) === 'cuenta') openTools('account', 'more');
+            else if ((target as string) === 'help' || (target as string) === 'ayuda') openHelp();
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
@@ -1186,7 +1744,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
         >
@@ -1213,6 +1771,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
+            else if ((target as string) === 'account' || (target as string) === 'cuenta') openTools('account', 'more');
+            else if ((target as string) === 'help' || (target as string) === 'ayuda') openHelp();
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
@@ -1221,7 +1781,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
         >
@@ -1245,7 +1805,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           } : {})}
           commit={commitForSession117(api, writeGuard(), port, photos)}
           locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts} late={0}
           head={{ job: '', channel: 'Instagram', clientName: null, channels: ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] }}
           nextId={Crypto.randomUUID} onSuspend={() => {}}
@@ -1264,6 +1824,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               } else if (h.input.target === 'alerts') {
                 if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openTools('alerts');
+              } else if ((h.input.target as string) === 'account' || (h.input.target as string) === 'cuenta') {
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
+                openTools('account', 'more');
+              } else if ((h.input.target as string) === 'help' || (h.input.target as string) === 'ayuda') {
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
+                openHelp();
               } else { setNotice(UNAVAILABLE117); return; }
               // #597 · Al salir del borrador por la barra llega guardado: se avisa en la pantalla de destino.
               if (h.notice117 !== undefined) setNotice(h.notice117);
@@ -1329,6 +1895,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         </View>
       ) : null}
       </ShellSurface>
+      {helpReplay !== null && helpReplay.kind === 'tour' && !pinLocked ? (
+        <HelpReplay117
+          kind={helpReplay.kind}
+          step={helpReplay.step}
+          onStep={stepHelpReplay}
+          onBack={() => finishHelpReplay(helpReplay.kind)}
+        />
+      ) : null}
       {pinOverlay}
     </View>
   );

@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
+import { ProfileSchemaUnavailableError, updateOwnProfile117 } from './account-profile117';
 import { changeAccount, deleteOwnAccount, listAccounts, myAccount, requestAccess } from './accounts';
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
@@ -126,6 +127,14 @@ export default {
       }
 
       if (request.method === 'GET' && url.pathname === '/api/v1/account') return json(await myAccount(env, device));
+      if (request.method === 'POST' && url.pathname === '/api/v1/account/profile') {
+        try {
+          return json(await updateOwnProfile117(env, device, await readJson<unknown>(request)));
+        } catch (error) {
+          if (error instanceof ProfileSchemaUnavailableError) return json({ error: error.code, ...error.extra }, error.status);
+          throw error;
+        }
+      }
       if (request.method === 'GET' && url.pathname === '/api/v1/accounts') return json(await listAccounts(env, device));
       const accountMatch = ACCOUNT_PATH.exec(url.pathname);
       if (request.method === 'POST' && accountMatch?.[1]) {

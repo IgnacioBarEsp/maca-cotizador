@@ -62,6 +62,8 @@ export type WorkshopSettings117Props = {
   focusStockSignal?: number;
   onRules: () => void;
   onPreferences: () => void;
+  onAccount?: () => void;
+  onHelp?: () => void;
 };
 
 type Sheet117 = { list: ListaTaller117; mode: ModoLista117 | null };
@@ -388,6 +390,38 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
                 ›
               </span>
             </button>
+            {props.onAccount || props.onHelp ? (
+              <>
+                {props.onAccount ? (
+                  <button type="button" className="rowButton" data-testid="settings-account" onClick={(event) => {
+                    event.currentTarget.focus();
+                    props.onAccount?.();
+                  }}>
+                    <span className="rowCopy">
+                      <strong>Mi cuenta</strong>
+                      <small>Perfil, contraseña y sesión</small>
+                    </span>
+                    <span className="next" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ) : null}
+                {props.onHelp ? (
+                  <button type="button" className="rowButton" data-testid="settings-help" onClick={(event) => {
+                    event.currentTarget.focus();
+                    props.onHelp?.();
+                  }}>
+                    <span className="rowCopy">
+                      <strong>Ayuda y recorrido</strong>
+                      <small>Guía y supuestos de operación</small>
+                    </span>
+                    <span className="next" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ) : null}
+              </>
+            ) : null}
           </section>
         </div>
       </div>

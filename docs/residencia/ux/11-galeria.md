@@ -384,3 +384,5 @@ Por delegación (Claude, 14 de diciembre):
   Ayuda sigue sin captura: el fixture no tiene esa ruta, y lo cubren `firstRun.test.ts` y la prueba unitaria de la línea.
 
 Confirmación de paridad de P-117 para [#603](https://github.com/IgnacioBarEsp/maca-cotizador/issues/603). Se conserva «Ajustes del taller» del HTML v1.17 elegido por Ignacio. «Ver existencias y faltantes» abre Compras desde la fila existente. Evidencia base y criterios de [E-603](../evidence/E-603-ajustes-abre-compras.md).
+
+**P-126 · Cuenta y Ayuda (#562).** Mi cuenta y Ayuda y recorrido de v1.17. Ignacio eligió el HTML. Se conectan los destinos y las políticas reales. [E-562](../evidence/E-562-cuenta-ayuda-v117.md).
