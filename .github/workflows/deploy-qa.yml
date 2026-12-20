@@ -20,6 +20,15 @@ name: Publicar taller (producción)
 
 on:
   workflow_dispatch:
+    # Auditoría de publicación (19 dic, M1): con migraciones pendientes, la publicación exige el respaldo cifrado en ok
+    # y de menos de 26 h, como deploy-produccion.yml. Esta casilla solo existe para cuando ese respaldo todavía no
+    # puede estar en ok (por ejemplo, la primera publicación con QA_BACKUP_PUBLIC_JWK): entonces migra solo con el
+    # punto de regreso de Time Travel anotado en el resumen. Nunca salta el punto de regreso.
+    inputs:
+      migrar_sin_respaldo_cifrado:
+        description: 'Migrar aunque el respaldo cifrado no esté en ok (solo con el punto de Time Travel anotado)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,6 +91,9 @@ jobs:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
       EXPO_NO_TELEMETRY: '1'
+      # Auditoría de publicación (m2): dirección https del aviso de privacidad aprobado (gate approved-privacy-notice).
+      # Es una variable (no secreto) del entorno «qa» o del repositorio. Vacía, la web no dibuja la fila del aviso.
+      EXPO_PUBLIC_PRIVACY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,6 +149,7 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
           QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
+          MIGRAR_SIN_RESPALDO_CIFRADO: ${{ inputs.migrar_sin_respaldo_cifrado }}
         shell: bash
         run: |
           umask 077
@@ -181,7 +194,7 @@ jobs:
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
           # Paquete de JavaScript de esta exportación: la sonda exige que la página sirva este y no el anterior.
           if ! bundle=$(node scripts/produccion.mjs revisar-exportacion --dist ../app/dist); then
-            echo "::error::La exportación web no tiene raíz o paquete de JavaScript. No se migró nada."
+            echo "::error::La exportación web no tiene raíz o paquete de JavaScript, o trae mapas de código fuente. No se migró nada."
             exit 1
           fi
           bundle=${bundle#paquete=}
@@ -226,6 +239,25 @@ jobs:
                 echo "::warning::Migración destructiva aprobada explícitamente: $migration"
               fi
             done <<< "$pending"
+          elif ! grep -q 'No migrations to apply' "$temporary/migrations"; then
+            echo "::error::Wrangler no dijo si hay migraciones pendientes. No se aplicó ninguna migración."
+            exit 1
+          fi
+          # Auditoría de publicación (M1): con migraciones pendientes, primero el punto de regreso de Time Travel (siempre
+          # obligatorio) y luego el mismo control de respaldo que deploy-produccion.yml. La salida va al resumen y solo
+          # lleva PASS o FAIL, el bookmark y la fecha del respaldo: ningún secreto.
+          if [[ -n "${pending:-}" ]]; then
+            if ! node scripts/produccion.mjs punto-de-regreso --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
+              echo "::error::No se obtuvo el punto de regreso de Time Travel de D1. No se aplicó ninguna migración."
+              exit 1
+            fi
+            if ! node scripts/produccion.mjs respaldo-antes-de-migrar --config "$config" >>"$GITHUB_STEP_SUMMARY"; then
+              if [[ "$MIGRAR_SIN_RESPALDO_CIFRADO" != 'true' ]]; then
+                echo "::error::El respaldo cifrado no está en ok o tiene más de 26 h (el motivo está en el resumen). No se aplicó ninguna migración."
+                exit 1
+              fi
+              echo "::warning::Se migra sin respaldo cifrado en ok, por la casilla migrar_sin_respaldo_cifrado. El punto de regreso es el bookmark de Time Travel del resumen."
+            fi
           fi
           if ! wrangler d1 migrations apply DB --remote >"$temporary/migrate" 2>&1; then
             echo "::error::Fallaron las migraciones D1 de QA. El Worker no se publicó."
