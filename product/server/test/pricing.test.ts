@@ -41,7 +41,7 @@ function legacyUpdate(client: TestClient): Operation {
   };
 }
 
-describe('configuración de precios en el Worker v6', () => {
+describe('configuración de precios en el Worker v7', () => {
   it('acepta una edición de precios en cola creada con protocolVersion 3', async () => {
     const client = await device();
     const current = (await readLocal(client))!;
@@ -52,7 +52,7 @@ describe('configuración de precios en el Worker v6', () => {
     expect(JSON.parse(String((await readServer())?.fields))).toMatchObject(fields);
   });
 
-  it('acepta bajo el transporte 6 una edición de precios en cola creada con protocolVersion 4 una vez y la replica como duplicado', async () => {
+  it('acepta bajo el transporte actual una edición de precios en cola creada con protocolVersion 4 una vez y la replica como duplicado', async () => {
     const client = await device();
     const current = (await readLocal(client))!;
     const fields = pair('independent', '1.6');
@@ -72,7 +72,21 @@ describe('configuración de precios en el Worker v6', () => {
       .bind(queued.opId).first<{ total: number }>())?.total).toBe(1);
   });
 
-  it('mantiene en conflicto una edición de precios v4 con base vencida y valida el par bajo el transporte 6', async () => {
+  it('acepta una edición de precios en cola creada con protocolVersion 6 una vez y la replica como duplicado', async () => {
+    const client = await device();
+    const current = (await readLocal(client))!;
+    const fields = pair('independent', '1.6');
+    const queued: Operation = { ...legacyUpdate(client), protocolVersion: 6, baseRevision: current.revision, fields };
+    const response = await send(client, [queued]);
+    expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
+    const appliedRecord = await readServer();
+    expect(JSON.parse(String(appliedRecord?.fields))).toMatchObject(fields);
+    const replay = await send(client, [queued]);
+    expect((replay.body as PushResponse).results[0]).toMatchObject({ opId: queued.opId, status: 'duplicate' });
+    expect(await readServer()).toEqual(appliedRecord);
+  });
+
+  it('mantiene en conflicto una edición de precios v4 con base vencida y valida el par bajo el transporte actual', async () => {
     const client = await device();
     const second = await device();
     const before = (await readLocal(client))!;
@@ -222,10 +236,10 @@ describe('configuración de precios en el Worker v6', () => {
     await env.DB.prepare(
       'INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)',
     ).bind(one.opId, one.deviceId, one.entity, one.entityId, '2026-11-29T23:59:59Z').run();
-    for (const version of [1, 2, 4, 5]) {
+    for (const version of [1, 2, 4, 5, 6]) {
       old.transport.pullVersion = version;
-      expect(await old.transport.pull(0, old.link.epoch)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 6 } });
-      expect(await send(old, [two], version)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: 6 } });
+      expect(await old.transport.pull(0, old.link.epoch)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } });
+      expect(await send(old, [two], version)).toMatchObject({ status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION } });
     }
     expect(await readServer()).toEqual(before);
     const state = pair('independent', '1.9');
@@ -396,7 +410,7 @@ describe('#615 presentaciones en dos fases', () => {
   });
 
   it('solo el valor exacto de HOLD_MATERIAL_PRESENTATIONS117 activa el hold', () => {
-    expect(PROTOCOL_VERSION).toBe(6);
+    expect(PROTOCOL_VERSION).toBe(7);
     expect(presentationWriterHeld(env)).toBe(false);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'true' })).toBe(true);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'false' })).toBe(false);

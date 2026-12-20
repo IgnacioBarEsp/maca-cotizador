@@ -1,7 +1,7 @@
 // Sync protocol shared by the Worker, the convergence simulator and the app (D-035, 10-data-model §8).
 // Ported from the ADR-001 spike; the product deltas are listed in docs/residencia/10-data-model.md §8.
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
