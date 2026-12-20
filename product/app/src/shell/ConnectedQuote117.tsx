@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
 import { useCatalog117 } from './useCatalog117';
@@ -19,7 +19,6 @@ import { canWriteAccount117, NO_PEDIDOS_PERMISSION117, writeChange117, writeLive
 import { clubProblem117, loadClub117, redeemClub117, undoClub117, type ClubData117, type ClubResult117 } from '../club/club117';
 import { datesChange117 } from './datesWrite117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
-import { alerts547 } from '../order/dateRules117';
 import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
 import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
@@ -104,6 +103,9 @@ import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
 import { modelCost, type Catalog } from '../catalog/repository';
 import type { Fields } from '../../../shared/src/protocol/types';
+import { Notices117, useNoticesDismissals117 } from '../ui/Notices117';
+import { noticeAccountKey117, noticeQuoteCandidate117, noticeRights117, noticesStorageKey117, workshopNotices117, type WorkshopNotice117 } from '../order/notices117';
+import { alerts547 } from '../order/dateRules117';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
@@ -121,7 +123,16 @@ function readLastPinActivity(): number | null {
 
 const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review' | 'account' | 'help' | 'access';
+type MoreFocus117 = 'review' | 'alerts';
+type QuoteNoticeState117 = {
+  quoteId: string;
+  action: 'draft' | 'book';
+  token: number;
+};
+type NoticesReturn117 =
+  | { kind: 'frame'; agenda: AgendaState117 | null; clients: ClientsState117 | null; tools: ToolsState117 | null; listOnOpen: boolean; editing: boolean; preset: PresetState117 | null }
+  | { kind: 'more-row' };
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'notices' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review' | 'account' | 'help' | 'access';
 
 type Help117Data = {
   settings: Help117Settings;
@@ -149,12 +160,24 @@ type ToolsState117 = {
   from: ToolsPage117;
   stockFocusToken?: number;
   /** #605: al volver desde la bandeja de pagos por revisar, el foco regresa a su fila en Más. */
-  moreFocus?: { target: 'review'; token: number };
+  moreFocus?: { target: MoreFocus117; token: number };
+  /** Aviso al que se vuelve al salir de un destino abierto desde Avisos. */
+  noticeReturnId?: string;
+  /** Fila de Pagos por revisar abierta desde Avisos: se enfoca por pedido y pago. */
+  reviewTarget?: { orderId?: string; paymentId?: string };
+  /** Persona concreta abierta desde una solicitud de Avisos. */
+  initialPersonUid?: string;
+  /** En Android, la campana conserva Fechas en modo alertsOnly. */
+  alertsOnly?: boolean;
   helpReturn?: {
     page: ToolsPage117;
     from: ToolsPage117;
     stockFocusToken?: number;
-    moreFocus?: { target: 'review'; token: number };
+    moreFocus?: { target: MoreFocus117; token: number };
+    noticeReturnId?: string;
+    reviewTarget?: { orderId?: string; paymentId?: string };
+    initialPersonUid?: string;
+    alertsOnly?: boolean;
   };
   accessMode?: 'entrar' | 'crear';
   accessSwitching?: boolean;
@@ -417,6 +440,51 @@ function findFocusReturn(target: FocusReturn117): HTMLElement | null {
   return null;
 }
 
+function msUntilNextShopDay117(now: Date): number {
+  const today = localDate(now);
+  let low = 1;
+  let high = 26 * 60 * 60 * 1000;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (localDate(new Date(now.getTime() + middle)) === today) low = middle + 1;
+    else high = middle;
+  }
+  return low + 50;
+}
+
+/** Día del taller para Avisos: se relee al cambiar la fecha y al volver a primer plano. */
+function useToday117(): string {
+  const [today, setToday] = useState(() => localDate(new Date()));
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const read = () => {
+      const next = localDate(new Date());
+      setToday((previous) => (previous === next ? previous : next));
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(read, msUntilNextShopDay117(new Date()));
+    };
+    timer = setTimeout(read, msUntilNextShopDay117(new Date()));
+    const interval = setInterval(read, 60_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') read();
+    });
+    if (Platform.OS === 'web') {
+      document.addEventListener('visibilitychange', read);
+      window.addEventListener('focus', read);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+      clearInterval(interval);
+      subscription.remove();
+      if (Platform.OS === 'web') {
+        document.removeEventListener('visibilitychange', read);
+        window.removeEventListener('focus', read);
+      }
+    };
+  }, []);
+  return today;
+}
+
 function writeLastPinActivity(value: number): void {
   try {
     if (typeof sessionStorage === 'undefined') return;
@@ -581,6 +649,8 @@ type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
   initialId?: string;
+  /** Abierto desde Avisos: al volver, regresa a la bandeja con el foco en ese aviso. */
+  fromNotice?: boolean;
   followOpen?: boolean;
 };
 
@@ -868,11 +938,25 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     guestAccess: false,
   });
   const [listOnOpen, setListOnOpen] = useState<boolean>(false);
+  const [quoteNotice, setQuoteNotice] = useState<QuoteNoticeState117 | null>(null);
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
   const leaveRef = useRef<(() => void) | null>(null);
   const stockFocusToken = useRef(0);
   const moreFocusToken = useRef(0);
+  const noticesFocusToken = useRef(0);
+  const shellFocusToken = useRef(0);
+  const quoteNoticeToken = useRef(0);
+  const pendingNoticeIdRef = useRef<string | null>(null);
+  const noticesReturnRef = useRef<NoticesReturn117 | null>(null);
+  const peopleLoadRef = useRef<string | null>(null);
+  const [noticeQuoteFields, setNoticeQuoteFields] = useState<{
+    session: NonNullable<SessionApi['session']>;
+    source: SessionApi['quoteData'];
+    fields: ReadonlyMap<string, Fields>;
+  } | null>(null);
+  const [noticesFocus, setNoticesFocus] = useState<{ id: string | null; token: number }>({ id: null, token: 0 });
+  const [shellFocus, setShellFocus] = useState<{ target: 'bell' | 'more-alerts'; token: number } | null>(null);
   const settingsMetaRef = useRef<MetaLotes117>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [locked, setLocked] = useState<boolean>(() => {
@@ -916,7 +1000,83 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const bouquetPhotos = useBouquetPhotos117(photos, api.catalog?.models, api.phase === 'lista' && !api.viewStale);
   const dates547 = useMemo(() => readDates547(api.catalog?.rawDates547), [api.catalog?.rawDates547]);
   const offerDates = useMemo(() => offerDates547(api.catalog?.rawDates547, api.conflicts), [api.catalog?.rawDates547, api.conflicts]);
-  const dateAlerts = useMemo(() => dates547 ? alerts547(dates547, localDate(new Date())).length : 0, [dates547, localDate(new Date())]);
+  const today117 = useToday117();
+  const liveAccount117 = useMemo(
+    () => session && api.account && api.account.uid === session.author ? api.account : null,
+    [api.account, session],
+  );
+  const noticeRights = useMemo(
+    () => noticeRights117(session ? session.linkedCode : undefined, liveAccount117),
+    [liveAccount117, session],
+  );
+  const noticeAccountKey = noticeAccountKey117(
+    session ? session.linkedCode : undefined,
+    liveAccount117?.uid ?? session?.author ?? null,
+  );
+  const noticeStorageKey = noticesStorageKey117(workshop, noticeAccountKey);
+  // Avisos lee el Acuerdo de Agenda con los campos crudos de la cotización, los mismos que lee Agenda.
+  useEffect(() => {
+    if (!session) {
+      setNoticeQuoteFields(null);
+      return;
+    }
+    let cancelled = false;
+    const source = api.quoteData;
+    void session.store.listRecords().then((records) => {
+      if (cancelled) return;
+      const fields = new Map<string, Fields>();
+      for (const record of records) {
+        if (record.entity === 'quote' && !record.deleted) fields.set(record.id, record.fields);
+      }
+      setNoticeQuoteFields({ session, source, fields });
+    }).catch(() => {
+      if (cancelled) return;
+      setNoticeQuoteFields((previous) => ({
+        session,
+        source,
+        fields: previous !== null && previous.session === session && previous.source === source ? previous.fields : new Map(),
+      }));
+    });
+    return () => { cancelled = true; };
+  }, [api.quoteData, session]);
+  const rawNoticeQuoteFields = noticeQuoteFields !== null
+    && noticeQuoteFields.session === session
+    && noticeQuoteFields.source === api.quoteData
+    ? noticeQuoteFields.fields
+    : undefined;
+  const allNotices = useMemo(() => {
+    if (Platform.OS !== 'web') return [];
+    return workshopNotices117({
+      workshop,
+      sessionKey: ctx?.data.sessionKey ?? '',
+      today: today117,
+      linkedCode: session ? session.linkedCode : 'none',
+      account: liveAccount117,
+      active: session !== null,
+      orders: api.orderData?.orders ?? [],
+      payments: api.orderData?.payments ?? [],
+      quotes: api.quoteData?.quotes ?? [],
+      quoteFields: rawNoticeQuoteFields,
+      ...(session ? { author: session.author } : {}),
+      materials: api.catalog?.materials ?? [],
+      failed: api.failed,
+      conflicts: api.conflicts,
+      dates: dates547,
+      people: api.people,
+      pendingRequests: liveAccount117?.role === 'admin' ? api.account?.pending ?? 0 : 0,
+    });
+  }, [
+    api.account?.pending, api.catalog?.materials, api.conflicts, api.failed, api.orderData, api.people,
+    api.quoteData, api.report, ctx?.data.sessionKey, dates547, liveAccount117, rawNoticeQuoteFields, session, today117, workshop,
+  ]);
+  const noticesDismissals = useNoticesDismissals117(Platform.OS === 'web' ? noticeStorageKey : '', allNotices);
+  const visibleNotices = noticesDismissals.visible;
+  const dateAlertsCount = useMemo(
+    () => (Platform.OS !== 'web' && dates547 ? alerts547(dates547, today117).length : 0),
+    [dates547, today117],
+  );
+  const noticesCount = Platform.OS === 'web' ? visibleNotices.length : dateAlertsCount;
+  const lateCount = Platform.OS === 'web' ? visibleNotices.filter((entry) => entry.late).length : 0;
   const offers = useMemo(() => {
     if (!ctx || !offerDates || api.viewStale) return undefined;
     return {
@@ -961,6 +1121,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     welcomeHelpRef.current = false;
     stockFocusToken.current = 0;
     moreFocusToken.current = 0;
+    noticesFocusToken.current = 0;
+    shellFocusToken.current = 0;
+    pendingNoticeIdRef.current = null;
+    noticesReturnRef.current = null;
+    peopleLoadRef.current = null;
+    setNoticesFocus({ id: null, token: 0 });
+    setShellFocus(null);
     setAgenda(null);
     setClients(null);
     setPreset(null);
@@ -972,6 +1139,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       helpEntry.current = null;
       helpOriginFocus.current = null;
     }
+    setQuoteNotice(null);
     accountOriginFocus.current = null;
     accountReturn.current = null;
     setHelpData(null);
@@ -982,12 +1150,30 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setSavedNotice(null);
   }, [api.session, session?.dataScope, api.phase, workshop]);
 
-  // Más › Pagos por revisar (#605): al volver desde la bandeja global, el foco regresa a su fila.
+  // Solicitudes de administración: usa la lectura ya autorizada de Personas, solo mientras haya pendientes.
+  useEffect(() => {
+    if (!session || session.linkedCode === null || !noticeRights.admin) {
+      peopleLoadRef.current = null;
+      return;
+    }
+    const pending = api.account?.pending ?? 0;
+    const uid = liveAccount117?.uid ?? '';
+    if (pending <= 0 || uid === '') return;
+    const key = `${session.dataScope}\u0002${uid}\u0002${pending}`;
+    if (peopleLoadRef.current === key) return;
+    peopleLoadRef.current = key;
+    void Promise.resolve(api.loadPeople()).catch(() => undefined);
+  }, [api.account?.pending, api.loadPeople, liveAccount117?.uid, noticeRights.admin, session]);
+
+  // Más › Pagos por revisar (#605) y Avisos: al volver desde la bandeja global, el foco regresa a su fila.
   useEffect(() => {
     if (tools?.page !== 'more' || !tools.moreFocus || typeof document === 'undefined') return;
+    const selector = tools.moreFocus.target === 'alerts'
+      ? '[data-testid="more-host"] [data-testid="more-alerts"]'
+      : '[data-testid="more-host"] [data-testid="more-review"]';
     const focusRow = (): boolean => {
       if (typeof document.querySelector !== 'function') return false;
-      const row = document.querySelector<HTMLElement>('[data-testid="more-host"] [data-testid="more-review"]');
+      const row = document.querySelector<HTMLElement>(selector);
       if (!row || typeof row.focus !== 'function') return false;
       row.focus();
       return true;
@@ -996,6 +1182,31 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     const timer = setTimeout(() => { focusRow(); }, 0);
     return () => clearTimeout(timer);
   }, [tools?.page, tools?.moreFocus]);
+
+  // Al salir de Avisos, el foco vuelve a la campana o a la fila «Avisos» de Más, nunca al vacío.
+  useEffect(() => {
+    if (!shellFocus || typeof document === 'undefined') return;
+    const selectors = shellFocus.target === 'bell'
+      ? ['[data-testid="workshop-alerts"]']
+      : ['[data-testid="more-host"] [data-testid="more-alerts"]', '[data-testid="workshop-alerts"]'];
+    const focusTarget = (): boolean => {
+      if (typeof document.querySelector !== 'function') return false;
+      for (const selector of selectors) {
+        const node = document.querySelector<HTMLElement>(selector);
+        if (!node || typeof node.focus !== 'function') continue;
+        try { node.focus(); return true; } catch { /* prueba el siguiente */ }
+      }
+      return false;
+    };
+    if (focusTarget()) {
+      setShellFocus(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (focusTarget()) setShellFocus(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [shellFocus, tools?.page, agenda, clients, editing]);
 
   useEffect(() => {
     // La marca de regreso a Ayuda se consume una sola vez, ya montado el taller.
@@ -1321,35 +1532,68 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   });
 
   const home = (): void => {
+    pendingNoticeIdRef.current = null;
+    noticesReturnRef.current = null;
     setAgenda(null);
     setClients(null);
     setTools(null);
+    setQuoteNotice(null);
     setListOnOpen(false);
   };
 
-  const openAgenda = (id?: string, followOpen?: boolean): void => {
+  const openAgenda = (id?: string, followOpen?: boolean, fromNotice = false): void => {
+    if (!fromNotice) {
+      pendingNoticeIdRef.current = null;
+      noticesReturnRef.current = null;
+    }
     setEditing(false);
     setPreset(null);
     setClients(null);
     setTools(null);
+    setQuoteNotice(null);
     setListOnOpen(false);
-    setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id, ...(followOpen ? { followOpen: true } : {}) });
+    setAgenda(id === undefined
+      ? { session, workshop, ...(fromNotice ? { fromNotice: true } : {}) }
+      : {
+          session,
+          workshop,
+          initialId: id,
+          ...(fromNotice ? { fromNotice: true } : {}),
+          ...(followOpen ? { followOpen: true } : {}),
+        });
   };
 
   const openClients = (): void => {
+    pendingNoticeIdRef.current = null;
+    noticesReturnRef.current = null;
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setTools(null);
+    setQuoteNotice(null);
     setListOnOpen(false);
     setClients({ session, workshop });
   };
 
-  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more', focusStock = 0, focusMore: 'review' | null = null): void => {
+  const openTools = (
+    page: ToolsPage117,
+    from: ToolsPage117 = 'more',
+    focusStock = 0,
+    focusMore: MoreFocus117 | null = null,
+    noticeReturnId?: string,
+    alertsOnly = false,
+    initialPersonUid?: string,
+    reviewTarget?: { orderId?: string; paymentId?: string },
+  ): void => {
+    if (!noticeReturnId) {
+      pendingNoticeIdRef.current = null;
+      noticesReturnRef.current = null;
+    }
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
+    setQuoteNotice(null);
     if (focusMore) moreFocusToken.current += 1;
     setTools({
       session,
@@ -1358,8 +1602,120 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       from,
       ...(focusStock > 0 ? { stockFocusToken: focusStock } : {}),
       ...(focusMore ? { moreFocus: { target: focusMore, token: moreFocusToken.current } } : {}),
+      ...(noticeReturnId ? { noticeReturnId } : {}),
+      ...(reviewTarget ? { reviewTarget } : {}),
+      ...(initialPersonUid !== undefined ? { initialPersonUid } : {}),
+      ...(alertsOnly ? { alertsOnly: true } : {}),
     });
     setListOnOpen(false);
+  };
+
+  /** Vuelve a Avisos desde un destino abierto en una fila, con el foco en ese aviso. Conserva el origen de Avisos. */
+  const returnToNotices = (): void => {
+    const id = pendingNoticeIdRef.current;
+    pendingNoticeIdRef.current = null;
+    noticesFocusToken.current += 1;
+    setNoticesFocus({ id, token: noticesFocusToken.current });
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setQuoteNotice(null);
+    setListOnOpen(false);
+    setTools({ session, workshop, page: 'notices', from: 'more' });
+  };
+
+  /** La campana abre Avisos; si ya se estaba en un destino abierto desde Avisos, regresa a él. */
+  const openNoticesFromBell = (): void => {
+    if (Platform.OS !== 'web') {
+      openTools('dates', 'more', 0, null, undefined, true);
+      return;
+    }
+    if (tools?.page === 'notices') return;
+    if (noticesReturnRef.current && pendingNoticeIdRef.current) {
+      returnToNotices();
+      return;
+    }
+    pendingNoticeIdRef.current = null;
+    noticesReturnRef.current = {
+      kind: 'frame', agenda, clients, tools, listOnOpen: false, editing, preset,
+    };
+    noticesFocusToken.current += 1;
+    setNoticesFocus({ id: null, token: noticesFocusToken.current });
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setQuoteNotice(null);
+    setListOnOpen(false);
+    setTools({ session, workshop, page: 'notices', from: 'more' });
+  };
+
+  /** La fila «Avisos» de Más: al salir de la bandeja el foco vuelve a esa fila. */
+  const openNoticesFromMoreRow = (): void => {
+    if (Platform.OS !== 'web') {
+      openTools('dates', 'more', 0, null, undefined, true);
+      return;
+    }
+    if (tools?.page === 'notices') return;
+    pendingNoticeIdRef.current = null;
+    noticesReturnRef.current = { kind: 'more-row' };
+    noticesFocusToken.current += 1;
+    setNoticesFocus({ id: null, token: noticesFocusToken.current });
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setQuoteNotice(null);
+    setListOnOpen(false);
+    setTools({ session, workshop, page: 'notices', from: 'more' });
+  };
+
+  /** «Volver» de Avisos: restaura la pantalla de origen y devuelve el foco a la campana o a la fila de Más. */
+  const closeNotices = (): void => {
+    const origin = noticesReturnRef.current;
+    noticesReturnRef.current = null;
+    pendingNoticeIdRef.current = null;
+    if (origin?.kind === 'frame') {
+      setEditing(origin.editing);
+      setPreset(origin.preset);
+      setAgenda(origin.agenda);
+      setClients(origin.clients);
+      setTools(origin.tools);
+      setQuoteNotice(null);
+      setListOnOpen(origin.listOnOpen);
+      shellFocusToken.current += 1;
+      setShellFocus({ target: 'bell', token: shellFocusToken.current });
+      return;
+    }
+    if (origin?.kind === 'more-row') {
+      setEditing(false);
+      setPreset(null);
+      setAgenda(null);
+      setClients(null);
+      setQuoteNotice(null);
+      setListOnOpen(false);
+      moreFocusToken.current += 1;
+      setTools({
+        session,
+        workshop,
+        page: 'more',
+        from: 'more',
+        moreFocus: { target: 'alerts', token: moreFocusToken.current },
+      });
+      shellFocusToken.current += 1;
+      setShellFocus({ target: 'more-alerts', token: shellFocusToken.current });
+      return;
+    }
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setTools(null);
+    setQuoteNotice(null);
+    setListOnOpen(false);
+    shellFocusToken.current += 1;
+    setShellFocus({ target: 'bell', token: shellFocusToken.current });
   };
 
   const openHelp = (): void => {
@@ -1369,6 +1725,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setHelpFocus('back');
     setHelpReplay(null);
     helpReplayReturn.current = null;
+    setQuoteNotice(null);
     helpEntry.current = tools
       ? null
       : agenda
@@ -1386,11 +1743,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         from: previous.from,
         ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
         ...(previous.moreFocus !== undefined ? { moreFocus: previous.moreFocus } : {}),
+        ...(previous.noticeReturnId !== undefined ? { noticeReturnId: previous.noticeReturnId } : {}),
+        ...(previous.reviewTarget !== undefined ? { reviewTarget: previous.reviewTarget } : {}),
+        ...(previous.initialPersonUid !== undefined ? { initialPersonUid: previous.initialPersonUid } : {}),
+        ...(previous.alertsOnly !== undefined ? { alertsOnly: previous.alertsOnly } : {}),
         helpReturn: {
           page: previous.page,
           from: previous.from,
           ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
           ...(previous.moreFocus !== undefined ? { moreFocus: previous.moreFocus } : {}),
+          ...(previous.noticeReturnId !== undefined ? { noticeReturnId: previous.noticeReturnId } : {}),
+          ...(previous.reviewTarget !== undefined ? { reviewTarget: previous.reviewTarget } : {}),
+          ...(previous.initialPersonUid !== undefined ? { initialPersonUid: previous.initialPersonUid } : {}),
+          ...(previous.alertsOnly !== undefined ? { alertsOnly: previous.alertsOnly } : {}),
         },
       };
     });
@@ -1435,6 +1800,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       };
       if (back.stockFocusToken !== undefined) next.stockFocusToken = back.stockFocusToken;
       if (back.moreFocus !== undefined) next.moreFocus = back.moreFocus;
+      if (back.noticeReturnId !== undefined) next.noticeReturnId = back.noticeReturnId;
+      if (back.reviewTarget !== undefined) next.reviewTarget = back.reviewTarget;
+      if (back.initialPersonUid !== undefined) next.initialPersonUid = back.initialPersonUid;
+      if (back.alertsOnly !== undefined) next.alertsOnly = back.alertsOnly;
       return next;
     });
   };
@@ -1531,7 +1900,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             : { kind: 'home', listOnOpen },
       };
     }
-    openTools('account', from);
+    openTools('account', from, 0, null, tools?.noticeReturnId);
   };
 
   const closeAccount = (): void => {
@@ -1579,6 +1948,101 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     dataScope: captured.dataScope,
     current: () => sessionNowRef.current === captured && workshopNowRef.current === workshop,
   });
+
+  /** Abre el destino real de una fila; el aviso queda recordado para el foco al regresar. */
+  const openNoticeDestination = (notice: WorkshopNotice117): void => {
+    if (!session || !port.current(ctx) || !canStart.current) return;
+    if (!visibleNotices.some((entry) => entry.id === notice.id && entry.version === notice.version)) return;
+    const unavailable = (message: string): void => { setNotice(message); };
+    const target = notice.target;
+    if (target.kind === 'order') {
+      if (!noticeRights.pedidos) return;
+      if (!(api.orderData?.orders ?? []).some((order) => order.id === target.orderId)) {
+        unavailable('Este pedido ya no está disponible.');
+        return;
+      }
+      pendingNoticeIdRef.current = notice.id;
+      openAgenda(target.orderId, false, true);
+      return;
+    }
+    if (target.kind === 'review') {
+      if (!noticeRights.pedidos) return;
+      pendingNoticeIdRef.current = notice.id;
+      const reviewTarget = target.orderId || target.paymentId
+        ? {
+            ...(target.orderId ? { orderId: target.orderId } : {}),
+            ...(target.paymentId ? { paymentId: target.paymentId } : {}),
+          }
+        : undefined;
+      openTools('review', 'more', 0, 'review', notice.id, false, undefined, reviewTarget);
+      return;
+    }
+    if (target.kind === 'dates') {
+      if (!noticeRights.dates || !noticeRights.admin) return;
+      pendingNoticeIdRef.current = notice.id;
+      openTools('dates', 'more', 0, null, notice.id);
+      return;
+    }
+    if (target.kind === 'people') {
+      if (!noticeRights.people || !noticeRights.admin) return;
+      if (target.uid !== undefined && api.people !== null && !api.people.some((person) => person.uid === target.uid)) {
+        unavailable('Esta solicitud ya no está disponible.');
+        return;
+      }
+      pendingNoticeIdRef.current = notice.id;
+      openTools('people', 'more', 0, null, notice.id, false, target.uid);
+      return;
+    }
+    if (target.kind === 'quotes') {
+      const quoteId = target.quoteId;
+      if (!quoteId) {
+        unavailable('Esta cotización ya no está disponible.');
+        return;
+      }
+      const action = notice.kind === 'falta-apartar' ? 'book' : 'draft';
+      if (action === 'book' && !noticeRights.pedidos) return;
+      const rawFields = rawNoticeQuoteFields?.get(quoteId);
+      const rawQuote = rawFields !== undefined
+        ? noticeQuoteCandidate117(quoteId, rawFields, {
+            workshop,
+            sessionKey: ctx?.data.sessionKey ?? '',
+            ...(session?.author ? { author: session.author } : {}),
+          })
+        : null;
+      const quote = rawQuote ?? (api.quoteData?.quotes ?? []).find((entry) => entry.id === quoteId);
+      if (!quote || quote.status === 'cancelada' || quote.status === 'rechazada') {
+        unavailable('Esta cotización ya no está disponible.');
+        return;
+      }
+      if (action === 'draft' && quote.status !== 'borrador') {
+        unavailable('Este borrador ya no está disponible.');
+        return;
+      }
+      if (action === 'book') {
+        if (quote.status !== 'aceptada') {
+          unavailable('Esta cotización ya no está lista para apartar.');
+          return;
+        }
+        if ((api.orderData?.orders ?? []).some((order) => order.quoteId === quoteId)) {
+          unavailable('Este pedido ya fue apartado.');
+          return;
+        }
+      }
+      pendingNoticeIdRef.current = notice.id;
+      quoteNoticeToken.current += 1;
+      setEditing(false);
+      setPreset(null);
+      setAgenda(null);
+      setClients(null);
+      setTools(null);
+      setListOnOpen(false);
+      setQuoteNotice({ quoteId, action, token: quoteNoticeToken.current });
+      return;
+    }
+    if (!noticeRights.pedidos) return;
+    pendingNoticeIdRef.current = notice.id;
+    openAgenda(undefined, false, true);
+  };
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
 
@@ -1985,7 +2449,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const clientsOn = clients !== null && clients.session === session && clients.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale && photos !== undefined;
 
-  const toolsOn = tools !== null && tools.session === session && tools.workshop === workshop && Platform.OS === 'web' && api.phase === 'lista' && !api.viewStale;
+  const toolsOn = tools !== null && tools.session === session && tools.workshop === workshop
+    && (Platform.OS === 'web' || tools.page === 'dates') && api.phase === 'lista' && !api.viewStale;
 
   const presetClient = preset !== null && preset.session === session && preset.workshop === workshop && isCurrent() && directoryClients.some(c => c.id === preset.id) ? preset.id : undefined;
 
@@ -2007,6 +2472,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
     ...orderBaseProps,
+    ...(agenda.fromNotice ? { home: returnToNotices, onNoticeBack: returnToNotices } : {}),
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
     ...(agenda.followOpen === true ? { followOpen: true } : {}),
   } : null;
@@ -2016,7 +2482,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const reviewOrdersProps: OrdersProps117 | null = toolsOn && tools?.page === 'review' ? {
     ...orderBaseProps,
     reviewInbox: true,
-    onReviewBack: () => openTools('more', 'more', 0, 'review'),
+    ...(tools?.reviewTarget ? { reviewTarget: tools.reviewTarget } : {}),
+    onReviewBack: () => tools?.noticeReturnId ? returnToNotices() : openTools('more', 'more', 0, 'review'),
   } : null;
 
   const trackSettings117: TrackSettingsSection117Props | undefined = orderExtensions117Enabled() ? {
@@ -2050,8 +2517,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         <WorkshopFrame117
           current="more"
           accountName={session.linkedCode ? account?.name ?? null : null}
-          alerts={dateAlerts}
-          late={0}
+          alerts={noticesCount}
+          late={lateCount}
           onOpen={target => {
             if (toolsPage === 'catalog' && leaveRef.current) {
               leaveRef.current();
@@ -2063,9 +2530,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'more') openTools('more');
             else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'header');
             else if (isHelpTarget117(target)) openHelp();
-            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+            else if ((target as string) === 'dates') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
-              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+              openTools('dates');
+            } else if ((target as string) === 'alerts') {
+              if (editing) { setNotice(UNAVAILABLE117); return; }
+              openNoticesFromBell();
             } else setNotice(UNAVAILABLE117);
           }}
           night={night}
@@ -2095,7 +2565,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'preferences') openTools('preferences');
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if ((target as string) === 'dates') openTools('dates');
-                else if ((target as string) === 'alerts') openTools('alerts');
+                else if ((target as string) === 'alerts') openNoticesFromMoreRow();
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
                 else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'more');
@@ -2109,6 +2579,21 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
             />
             </View>
+          ) : toolsPage === 'notices' && Platform.OS === 'web' ? (
+            <Notices117
+              key={`${screenScopeKey}|notices|${noticeAccountKey}`}
+              notices={visibleNotices}
+              hiddenCount={noticesDismissals.hiddenCount}
+              lastDismissed={noticesDismissals.lastDismissed}
+              onDismiss={noticesDismissals.dismiss}
+              onUndo={noticesDismissals.undo}
+              onRecover={noticesDismissals.recover}
+              onOpen={openNoticeDestination}
+              onAgenda={() => openAgenda()}
+              onBack={closeNotices}
+              focusNoticeId={noticesFocus.id}
+              focusToken={noticesFocus.token}
+            />
           ) : toolsPage === 'workshopSettings' ? (
             <WorkshopSettings117
               admin={account?.role === 'admin'}
@@ -2161,7 +2646,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               people={api.people}
               busy={api.busy}
               message={api.message}
-              back={() => openTools('more')}
+              initialUid={tools.initialPersonUid}
+              back={() => tools?.noticeReturnId ? returnToNotices() : openTools('more')}
+              {...(tools.noticeReturnId ? { onNoticeBack: returnToNotices } : {})}
               onAccount={() => openAccount('people', 'people')}
               loadPeople={api.loadPeople}
               changePerson={api.changePerson}
@@ -2174,10 +2661,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               load={() => readSales117({ port: { ...port, current: () => ordersCurrent() }, ctx, current: ordersCurrent })}
               back={() => openTools('more')}
             />
-          ) : toolsPage === 'dates' || toolsPage === 'alerts' ? (
+          ) : toolsPage === 'dates' ? (
             <Dates117
               key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${toolsPage}`}
-              today={localDate(new Date())}
+              today={today117}
               canEdit={canEdit}
               load={() => {
                 const guard = writeGuard();
@@ -2188,9 +2675,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (saved === null) throw new Error('No autorizado');
                 return saved;
               }}
-              back={() => openTools('more')}
+              back={() => tools?.noticeReturnId ? returnToNotices() : openTools('more')}
               newId={Crypto.randomUUID}
-              alertsOnly={toolsPage === 'alerts'}
+              alertsOnly={tools.alertsOnly === true}
               openDates={() => openTools('dates')}
               questions={api.deliveryQuestions.filter(question =>
                 question.conflict.kind === 'dates'
@@ -2423,17 +2910,20 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'more') openTools('more');
             else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'header');
             else if (isHelpTarget117(target)) openHelp();
-            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+            else if ((target as string) === 'dates') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
-              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+              openTools('dates');
+            } else if ((target as string) === 'alerts') {
+              if (editing) { setNotice(UNAVAILABLE117); return; }
+              openNoticesFromBell();
             } else setNotice(UNAVAILABLE117);
           }}
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
           accountName={session.linkedCode ? account?.name ?? null : null}
-          alerts={dateAlerts}
-          late={0}
+          alerts={noticesCount}
+          late={lateCount}
         >
           <Clients117
             key={screenScopeKey}
@@ -2460,23 +2950,32 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'more') openTools('more');
             else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'header');
             else if (isHelpTarget117(target)) openHelp();
-            else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+            else if ((target as string) === 'dates') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
-              openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+              openTools('dates');
+            } else if ((target as string) === 'alerts') {
+              if (editing) { setNotice(UNAVAILABLE117); return; }
+              openNoticesFromBell();
             } else setNotice(UNAVAILABLE117);
           }}
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
           accountName={session.linkedCode ? account?.name ?? null : null}
-          alerts={dateAlerts}
-          late={0}
+          alerts={noticesCount}
+          late={lateCount}
         >
           <Orders117 key={screenScopeKey + (agenda.initialId ?? '')} {...ordersProps} />
         </WorkshopFrame117>
       ) : (
         <QuoteDesk117
+          key={quoteNotice !== null ? `notice-quote|${quoteNotice.token}` : 'quote-desk'}
           port={port} ctx={ctx} photos={photos} initialList={listOnOpen}
+          {...(quoteNotice !== null ? {
+            initialQuoteId: quoteNotice.quoteId,
+            initialQuoteAction: quoteNotice.action,
+            onNoticeBack: returnToNotices,
+          } : {})}
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           {...(Platform.OS === 'web' ? {
@@ -2493,7 +2992,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           commit={commitForSession117(api, writeGuard(), port, photos)}
           locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
           accountName={session.linkedCode ? account?.name ?? null : null}
-          alerts={dateAlerts} late={0}
+          alerts={noticesCount} late={lateCount}
           head={{ job: '', channel: 'Instagram', clientName: null, channels: ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] }}
           nextId={Crypto.randomUUID} onSuspend={() => {}}
           onEditing117={setEditing}
@@ -2510,7 +3009,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 openClients();
               } else if (h.input.target === 'alerts') {
                 if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
-                openTools('alerts');
+                openNoticesFromBell();
               } else if ((h.input.target as string) === 'account' || (h.input.target as string) === 'cuenta') {
                 if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openAccount('more', 'header');

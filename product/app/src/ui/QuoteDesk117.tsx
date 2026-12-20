@@ -22,10 +22,20 @@ import { sameReviewScope117, type ReviewFactory117 } from '../shell/reviewFactor
 import { acceptFromEditor117, undoFromEditor117 } from '../quote/bookFromEditor117';
 import type { WorkshopTarget117 } from './workshopNav117';
 
-type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117; initialList?: boolean };
+type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
+  port: Port117;
+  commit?: typeof saveWorkspace117;
+  reviewFactory?: ReviewFactory117;
+  initialList?: boolean;
+  /** Avisos (F-24): abre directamente la cotización concreta en lugar de «Mis cotizaciones». */
+  initialQuoteId?: string;
+  initialQuoteAction?: 'draft' | 'book';
+  /** «Volver» de un borrador o Apartar abiertos desde Avisos regresa a la bandeja con el foco en el aviso. */
+  onNoticeBack?: () => void;
+};
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
-type Origin117 = { kind: 'home' } | { kind: 'list'; mode: ListMode117 } | { kind: 'clients' };
+type Origin117 = { kind: 'home' } | { kind: 'list'; mode: ListMode117 } | { kind: 'clients' } | { kind: 'notices' };
 /** #597 · A dónde lleva salir del borrador: «Volver» (su origen) o una pestaña. */
 type Leave117 = WorkshopTarget117 | 'back';
 type LeaveAsk117 = { leave: Leave117; fresh: boolean; incomplete: boolean };
@@ -77,7 +87,9 @@ export function QuoteDesk117(props: QuoteDeskProps117) {
 
 function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; fontsLoaded: boolean }) {
   const props = desk;
-  const [list, setList] = useState<ListMode117 | null>(props.initialList ? { back: true, waiting: false } : null);
+  const [list, setList] = useState<ListMode117 | null>(
+    props.initialQuoteId !== undefined ? null : props.initialList ? { back: true, waiting: false } : null,
+  );
   const [opened, setOpened] = useState<Opened117 | null>(null);
   const [editorSeq, setEditorSeq] = useState(0);
   const [rowsState, setRowsState] = useState<Feed117 | null>(null);
@@ -92,7 +104,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const rootRef = useRef<View>(null);
   const listRef = useRef(list);
   listRef.current = list;
-  const originRef = useRef<Origin117>(props.presetClient !== undefined ? { kind: 'clients' } : { kind: 'home' });
+  const originRef = useRef<Origin117>(
+    props.initialQuoteId !== undefined ? { kind: 'notices' } : props.presetClient !== undefined ? { kind: 'clients' } : { kind: 'home' },
+  );
+  const onNoticeBackRef = useRef(props.onNoticeBack);
+  onNoticeBackRef.current = props.onNoticeBack;
+  const initialNoticeOpenedRef = useRef<string | null>(null);
   const bookDraftRef = useRef<NonNullable<ReviewProps117['bookDraft']>['current']>(null);
   const bookOptionRef = useRef<string | null>(null);
   const focusRef = useRef<Focus117 | null>(null);
@@ -209,6 +226,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       if (!active()) return;
       reviewTokenRef.current += 1;
       setReview(null);
+      if (originRef.current.kind === 'notices' && onNoticeBackRef.current) {
+        onNoticeBackRef.current();
+        return;
+      }
       if (result === 'sent') openList(false, true);
       else if (result === 'undo' || result === 'answered') openList(false, false);
     };
@@ -318,6 +339,50 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     originRef.current = { kind: 'home' };
   }, [setOpenedSafe]);
 
+  // Avisos (F-24): abrir la cotización concreta (borrador) o su Apartar (aceptada) sin pasar por Mis cotizaciones.
+  useEffect(() => {
+    const id = props.initialQuoteId;
+    if (id === undefined || id.length === 0 || props.locked) return;
+    if (initialNoticeOpenedRef.current === id) return;
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+    if (!portRef.current.current(ctxRef.current)) return;
+    initialNoticeOpenedRef.current = id;
+    originRef.current = { kind: 'notices' };
+    if (props.initialQuoteAction !== 'book') {
+      if (!openDraft(id, true)) initialNoticeOpenedRef.current = null;
+      return;
+    }
+    const key = ctxRef.current.key;
+    const port = portRef.current;
+    const generation = generationRef.current;
+    const ticket = ++ticketRef.current;
+    busyRef.current = true;
+    setBusy(true);
+    void (async () => {
+      let sentBase: ReviewProps117['base'] | null = null;
+      try {
+        sentBase = await loadSentBase117(port, ctxRef.current, id);
+      } catch {
+        sentBase = null;
+      }
+      if (ticketRef.current !== ticket) return;
+      if (!mountedRef.current || lockedRef.current) return;
+      const nowCtx = ctxRef.current;
+      const nowPort = portRef.current;
+      if (generationRef.current !== generation || nowCtx.key !== key || nowPort !== port) return;
+      busyRef.current = false;
+      setBusy(false);
+      if (!nowPort.current(nowCtx)) return;
+      const factory = reviewFactoryRef.current;
+      if (factory !== undefined && sentBase !== null && openReview(factory, id, sentBase, nowCtx, nowPort, generation, key)) {
+        setLastId(id);
+        return;
+      }
+      initialNoticeOpenedRef.current = null;
+      if (!openDraft(id, true)) showToast('No se pudo abrir el apartado.');
+    })();
+  }, [openDraft, openReview, props.initialQuoteAction, props.initialQuoteId, props.locked, showToast]);
+
   /**
    * #597 · Sale del borrador (o de Apartar abierto desde él) hacia `leave`. «Volver» regresa al origen del borrador:
    * Mis cotizaciones con su filtro, la ficha de clientes o el inicio de Cotizar. `filter` abre la lista donde quedó la
@@ -326,6 +391,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const goLeave = useCallback((leave: Leave117, notice: string | null, filter?: DraftFilter117): void => {
     if (!mountedRef.current || lockedRef.current) return;
     const origin = originRef.current;
+    if (leave === 'back' && origin.kind === 'notices') {
+      onNoticeBackRef.current?.();
+      return;
+    }
     if (leave === 'back' && origin.kind === 'list') {
       openList(origin.mode.back, origin.mode.waiting, filter ?? origin.mode.filter);
       focusRef.current = 'heading';

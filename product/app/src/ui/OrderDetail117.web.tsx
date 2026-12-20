@@ -69,7 +69,27 @@ export function OrderDetail117({
   const triggerRef = useRef<HTMLElement | null>(null);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
+  const noticeFocusDoneRef = useRef(false);
+  const fromNotice = props.onNoticeBack !== undefined;
+  // F-24: un pedido abierto desde Avisos enfoca su resumen al montar, igual que al volver se enfoca el aviso.
   useEffect(() => {
+    if (fromNotice) {
+      if (noticeFocusDoneRef.current) return;
+      noticeFocusDoneRef.current = true;
+      const apply = (): boolean => {
+        const ref = summaryRef.current;
+        const byRef = ref && typeof ref.focus === 'function' && ref.isConnected !== false ? ref : null;
+        const bySelector = !byRef && typeof document !== 'undefined' && typeof document.querySelector === 'function'
+          ? document.querySelector<HTMLElement>('[data-testid="order-summary"]')
+          : null;
+        const node = byRef ?? bySelector;
+        if (!node || typeof node.focus !== 'function' || node.isConnected === false) return false;
+        try { node.focus(); return true; } catch { return false; }
+      };
+      if (apply()) return;
+      const timer = setTimeout(() => { apply(); }, 0);
+      return () => clearTimeout(timer);
+    }
     const queried = typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
       : null;
@@ -77,7 +97,7 @@ export function OrderDetail117({
     if (summary && typeof summary.focus === 'function' && summary.isConnected !== false) {
       try { summary.focus(); } catch { /* Sin DOM enfocable. */ }
     }
-  }, [order.id]);
+  }, [fromNotice, order.id]);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!confirmId || !dialog) return;
@@ -215,11 +235,16 @@ export function OrderDetail117({
     const reason = str(c.reason);
     return <p key={`${c.at}-${i}`}>{label(c.from)} → {label(c.to)}<small>{by ? `${by} · ` : ''}{fwhen(c.at)}{reason ? ` · ${reason}` : ''}</small></p>;
   }) : <p>Sin cambios recientes.</p>;
+  const contextualBackLabel = props.onNoticeBack ? 'Avisos' : backLabel;
+  const goBack = (): void => {
+    if (props.onNoticeBack) props.onNoticeBack();
+    else h.back();
+  };
   return (
     <div className="stack" data-testid="order-detail">
-      <div className="spread" data-testid="order-summary" tabIndex={-1}>
+      <div className="spread" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
         <div className="row">
-          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label={backLabel ? `Volver a ${backLabel}` : 'Volver a la agenda'}>{backLabel ?? 'Agenda'}</button>
+          <button type="button" className="link back" onClick={goBack} data-testid="order-agenda" aria-label={contextualBackLabel ? `Volver a ${contextualBackLabel}` : 'Volver a la agenda'}>{contextualBackLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
         </div>
         <div className="row">

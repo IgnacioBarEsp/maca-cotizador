@@ -60,6 +60,7 @@ export const FLOWS: FlowRegistry = {
     TrackSettings117: { file: 'src/ui/TrackSettings117.web.tsx', name: 'Ajustes del taller · Seguimiento de pedidos' },
     PublicTrack117: { file: 'src/ui/PublicTrack117.web.tsx', name: '¿Cómo va tu ramo? (consulta pública)' },
     Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
+    Notices117: { file: 'src/ui/Notices117.web.tsx', name: 'Avisos del taller' },
   },
   flows: [
     {
@@ -491,6 +492,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'Quien tiene el enlace y el folio ve cómo va su ramo sin preguntar por mensaje, hasta que se apaga o vence el plazo de Reglas y precios',
     },
     {
+      id: 'F-31', name: 'Avisos del taller', tab: 'pedidos',
+      trigger: 'Campana de la cabecera; «Avisos» en Más. Fechas y recordatorios y solicitudes solo para administración',
+      steps: [
+        { screen: 'Notices117', action: 'Tocar la campana o «Avisos»: abrir la bandeja P-130 de v1.17', result: 'Los avisos reales agrupados en Pedidos y apartados, Cobros, Cotizaciones, Fechas y recordatorios y Personas del taller; dentro de Pedidos: vencido, falta apartar, hoy, mañana y resumen', place: 'pantalla' },
+        { screen: 'Notices117', action: 'Tocar una fila', result: 'Abre el dato vigente: pedido en Agenda, Pagos por revisar, el borrador concreto en Cotizar, el Apartar del pedido de una cotización aceptada, Fechas o la persona concreta de una solicitud; al volver, el foco regresa al aviso', place: 'dato' },
+        { screen: 'Notices117', action: '«Descartar» en una fila', result: 'El aviso sale de la bandeja y del contador; «Deshacer» recibe el foco de inmediato y lo recupera; si no se pudo guardar el descarte, el aviso se conserva', place: 'dato' },
+        { screen: 'Notices117', action: 'Sin avisos, «Ir a Agenda»; con descartes vigentes, «Recuperar avisos descartados»', result: 'El vacío dice «Estás al día. La agenda sigue disponible.»; recuperar restaura los avisos vigentes y anuncia cuántos', place: 'pantalla' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'Solo el ID y la versión de cada aviso descartado, por cuenta y taller, en este navegador; un cambio relevante del aviso lo muestra de nuevo',
+      exit: '«Volver» regresa a la pantalla de origen y devuelve el foco a la campana o a la fila de Avisos; «Deshacer» recupera el último aviso descartado',
+      endState: 'La bandeja y la campana con los mismos avisos vigentes del taller',
+    },
+    {
       id: 'F-25', name: 'Ajustes del taller y Personas', tab: 'ajustes',
       trigger: 'Más › «Ajustes del taller»; Más › «Personas del taller» solo para administración',
       steps: [
@@ -632,5 +647,6 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Desactivar seguimiento de …', file: 'src/ui/TrackSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de esa misma confirmación' },
     { label: 'Desactivar seguimiento', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'En el pedido, apagar «Activar para este pedido» abre la misma pregunta; «Cancelar» lo deja encendido' },
     { label: 'Desactivar seguimiento de este pedido', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de la confirmación del pedido' },
+    { label: 'Descartar …', file: 'src/ui/Notices117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 96, how: 'Solo descarta el aviso de la bandeja personal en este navegador por cuenta y taller; «Deshacer» recibe el foco de inmediato y recupera el último aviso descartado. Si no se pudo guardar, el aviso se conserva' },
   ],
 };

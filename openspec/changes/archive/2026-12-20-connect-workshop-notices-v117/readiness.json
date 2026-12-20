@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 96,
+  "change": "connect-workshop-notices-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "auth-security"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Comprobaciones de repositorio, casos de permisos y reflujo documentados en E-096.",
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/96",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "harness-tooling"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096.",
+      "profileCondition": "auth-security"
+    },
+    {
+      "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "status": "verified",
+      "kind": "manual",
+      "justification": "Recorrido, recuperación y revisión independiente documentados en E-096."
+    }
+  ],
+  "rollback": {
+    "evidence": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+    "status": "verified",
+    "justification": "La bandeja no modifica pedidos ni pagos. Se comprobó recuperación de descartes por ámbito.",
+    "strategy": "Volver a la campana y las fechas de la versión anterior."
+  },
+  "adversarialReview": {
+    "majors": 0,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-096-avisos-web-v117.md",
+    "blockers": 0
+  },
+  "exceptions": []
+}
