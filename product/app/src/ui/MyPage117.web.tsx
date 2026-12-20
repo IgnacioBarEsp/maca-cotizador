@@ -417,7 +417,7 @@ export function MyPage117(props: MyPageProps117) {
     }
   }
 
-  async function useMine(): Promise<void> {
+  async function keepMine(): Promise<void> {
     const current = conflict;
     if (!current || busyRef.current || !canEditRef.current) return;
     busyRef.current = true;
@@ -1606,7 +1606,7 @@ export function MyPage117(props: MyPageProps117) {
               <button type="button" className="link" disabled={ro} onClick={() => { void keepTheirs(); }}>
                 Conservar la otra
               </button>
-              <button type="button" className="link" disabled={ro} onClick={() => { void useMine(); }}>
+              <button type="button" className="link" disabled={ro} onClick={() => { void keepMine(); }}>
                 Usar la mía
               </button>
             </div>
