@@ -56,6 +56,7 @@ export const FLOWS: FlowRegistry = {
     SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
     TrackSettings117: { file: 'src/ui/TrackSettings117.web.tsx', name: 'Ajustes del taller · Seguimiento de pedidos' },
     PublicTrack117: { file: 'src/ui/PublicTrack117.web.tsx', name: '¿Cómo va tu ramo? (consulta pública)' },
+    Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
   },
   flows: [
     {
@@ -453,15 +454,16 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-23', name: 'Pagos por revisar', tab: 'pedidos',
-      trigger: 'Pedidos › detalle del pedido › «Revisar pago», y «Pagos por revisar»',
+      trigger: 'Pedidos › detalle del pedido › «Revisar pago»; Más › «Pagos por revisar» (#605); y «Pagos por revisar»',
       steps: [
         { screen: 'OrderDetail', action: '«Revisar pago», elegir el motivo y «Dejar por revisar»', result: 'El pago marcado con su motivo en el pedido', place: 'hoja' },
-        { screen: 'PaymentReview117', action: 'Abrir «Pagos por revisar» y elegir un pago marcado', result: 'El detalle del pago con su motivo y sus acciones', place: 'pantalla' },
-        { screen: 'PaymentReview117', action: '«El pago está bien», «Corregir fecha» o «Anular pago» con confirmación', result: 'El pago resuelto sale de la lista y el historial conserva el original', place: 'hoja' },
+        { screen: 'PaymentReview117', action: 'Más › «Pagos por revisar» (o «Pagos por revisar» desde el pedido): abrir la bandeja global P-115 y elegir un pago marcado', result: 'Los pagos marcados del taller o «Todos los pagos están revisados.» si no hay pendientes; «Volver» regresa a Más o al pedido según el origen', place: 'pantalla' },
+        { screen: 'PaymentReview117', action: '«El pago está bien», «Corregir fecha» o «Anular pago» con confirmación; desde una fila, «Ver pedido» abre el detalle correcto', result: 'El pago resuelto sale de la lista y el historial conserva el original; el detalle vuelve a la bandeja', place: 'hoja' },
+        { screen: 'PaymentReview117', action: 'Sin permiso de pedidos, abrir «Pagos por revisar»', result: 'Explica el permiso en v1.17 sin mostrar pagos ni acciones', place: 'pantalla' },
       ],
       taps: { usual: 3, long: 5, source: 'codigo' },
       remember: 'El pago marcado y su motivo; el pedido sigue disponible desde la agenda',
-      exit: '«Volver» regresa al pedido; «Anular pago» pide confirmación con «Volver» para cerrarla sin anular; corregir fecha pide una fecha pasada distinta',
+      exit: '«Volver» regresa a Más si la bandeja se abrió desde Más, o al pedido si se abrió desde el detalle; «Anular pago» pide confirmación con «Volver» para cerrarla sin anular; corregir fecha pide una fecha pasada distinta',
       endState: 'El pago confirmado, anulado o corregido, con el saldo y el historial actualizados',
     },
     {
@@ -491,10 +493,29 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'La lista abierta y el último lote de cada lista en este teléfono; el detalle de la persona abierta',
       exit: '«← Volver» regresa a Más; «Cancelar» cierra la confirmación sin mover la lista ni quitar el acceso',
       endState: 'La apariencia, la entrada sin cuenta, las listas y las personas con su acceso al día',
+    },
+    {
+      id: 'F-27', name: 'Papelera', tab: 'ajustes',
+      trigger: 'En la ficha de un cliente, ramo o insumo: «Mover a la papelera»; Más › «Papelera» (P-121)',
+      steps: [
+        { screen: 'Bin555', action: 'Más › «Papelera»: filtrar por tipo o buscar por nombre o folio', result: 'Los clientes, ramos e insumos en la papelera y los pedidos cancelados del taller', place: 'pantalla' },
+        { screen: 'Bin555', action: '«Recuperar» (solo administradora)', result: 'El registro vuelve a su lista con todos sus campos, o el aviso de duplicado activo sin escribir', place: 'dato' },
+        { screen: 'Bin555', action: '«Reactivar» un pedido cancelado y confirmar', result: 'El pedido vuelve a su estado anterior y a Agenda con su fecha; la confirmación nombra el reembolso o crédito', place: 'hoja' },
+      ],
+      taps: { usual: 3, long: 5, source: 'codigo' },
+      remember: 'Mover a la papelera (hoja con «Conservar …» y el enlace rojo) no borra: el registro sale de las listas activas, el aviso «En Más → Papelera.» ofrece «Deshacer» y pedidos, pagos y cotizaciones lo siguen mostrando',
+      exit: '«Conservar …» cierra la hoja sin escribir; «Deshacer» devuelve el registro movido; «Conservar cancelado» cierra la confirmación',
+      endState: 'El registro en la papelera o de vuelta en su lista; el pedido reactivado en Agenda',
     }
   ],
   guarded: [
     { label: 'Salir sin guardar', file: 'src/ui/LeaveSheet117.tsx', kind: 'borra', guard: 'confirmar', issue: 597, how: 'Solo aparece cuando el borrador no se pudo guardar al salir; «Seguir editando» es la acción principal y conserva todo lo escrito' },
+    { label: 'Mover a la papelera', file: 'src/ui/MoveToBin555.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'La hoja abre con el foco en «Conservar …»; mover no borra y el aviso «En Más → Papelera.» ofrece «Deshacer»' },
+    { label: 'Mover a la papelera', file: 'src/ui/ClientProfile117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Mover a la papelera', file: 'src/ui/Bouquets117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Mover a la papelera', file: 'src/ui/MaterialForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que nombra los ramos que quedan por revisar; después el aviso ofrece «Deshacer»' },
+    { label: 'Reactivar', file: 'src/ui/Bin555.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 555, how: 'Abre la confirmación que dice a qué estado vuelve y nombra el reembolso o crédito; «Conservar cancelado» no escribe' },
+    { label: 'Reactivar pedido …', file: 'src/ui/Bin555.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 555, how: 'Es el nombre accesible de «Reactivar» con el folio; abre la misma confirmación' },
     { label: 'Quitar …', file: 'src/ui/Additions117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 545, how: 'El anfitrión restaura el detalle quitado en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar fecha', file: 'src/ui/Annual117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'El anfitrión restaura la fecha quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/Dates117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'Deshacer restaura la fecha fuerte o la promoción si el calendario no cambió' },

@@ -6,7 +6,15 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { buildPublicTrack117, shiftNames117, type PublicTrack117 as PublicTrackData117, type Track117 } from '../../../shared/src/domain/tracking117';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
-import { orderTrack117, saveOrderTrack117, trackLink117, trackPhotos117 } from '../order/track117';
+import {
+  orderTrack117,
+  saveOrderTrack117,
+  trackCanShare117,
+  trackChoice117,
+  trackPending117,
+  trackPhotos117,
+  trackShareLink117,
+} from '../order/track117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { PUBLIC_TRACK_CSS117, TrackCard117 } from './PublicTrack117.web';
 
@@ -137,6 +145,12 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
     };
   }, [shown, props.photos]);
 
+  // Apagar y volver a encender invalida el enlace anterior: no se conserva el aviso ni el enlace manual.
+  useEffect(() => {
+    setCopied(false);
+    setManual(null);
+  }, [order.id, track.on, track.code]);
+
   useEffect(() => {
     if (!preview) return;
     const dialog = dialogRef.current;
@@ -186,8 +200,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
       setConfirmOff(true);
       return;
     }
-    const photoKey = shown;
-    void write(photoKey ? { on: true, photoKey } : { on: true });
+    void write(trackChoice117(true, shown));
   };
 
   const choose = (value: string): void => {
@@ -196,12 +209,13 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
       return;
     }
     const photoKey = value === BOUQUET ? bouquet : null;
-    void write(photoKey ? { on: track.on, photoKey } : { on: track.on });
+    void write(trackChoice117(track.on, photoKey));
   };
 
   const copy = async (): Promise<void> => {
-    if (!canOrders || !track.on || !track.code) return;
-    const url = trackLink117(origin117(), track.code);
+    if (!canOrders) return;
+    const url = trackShareLink117(origin117(), track);
+    if (url === null) return;
     let ok = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -260,7 +274,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
                 disabled={busy}
                 onClick={() => {
                   void (async () => {
-                    const ok = await write(shown ? { on: false, photoKey: shown } : { on: false });
+                    const ok = await write(trackChoice117(false, shown));
                     if (ok && alive.current) setConfirmOff(false);
                   })();
                 }}
@@ -303,14 +317,14 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
             <Icon d={ARROW} />
             Ver como cliente
           </button>
-          {canOrders && track.on && track.code ? (
+          {canOrders && trackCanShare117(track) ? (
             <button type="button" className="link" data-testid="track-order-copy" onClick={() => { void copy(); }}>
               <Icon d={COPY} />
               Copiar enlace
             </button>
           ) : null}
         </div>
-        {track.on && !track.code ? <small data-testid="track-order-pending">El enlace estará listo cuando el pedido llegue al taller.</small> : null}
+        {trackPending117(track) ? <small data-testid="track-order-pending">El enlace estará listo cuando el pedido llegue al taller.</small> : null}
         {copied ? <span role="status" data-testid="track-order-copied">Enlace copiado · Comparte también el folio</span> : null}
         {manual ? (
           <label>

@@ -1,4 +1,5 @@
 import {
+  clone,
   fromRemote,
   opRecordKey,
   recordKey,
@@ -9,7 +10,9 @@ import {
   type PendingOp,
   type RecordStore,
 } from './store';
+import { MemoryRecordStore } from './memory-store';
 import { agreedOrder117, matchesAgreed117 } from '../domain/booking117';
+import { REFUND_NOTE555, refundablePayments555 } from '../domain/bin555';
 import { validExtrasCatalog545 } from '../domain/addition-catalog117';
 import { localDate } from '../domain/quote';
 import { readBooking117 } from '../domain/booking-fields117';
@@ -23,6 +26,7 @@ import {
   changesPresentations,
   changesShelf541,
   changesDates547,
+  changesBin555,
   changesDeliveryRules,
   formatFolio,
   isAppendOnly,
@@ -52,7 +56,8 @@ import {
   referenceImages,
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
-import { anonymizeFields, validateRecord } from '../domain/dictionary';
+import { anonymizeFields, changesTrackNew117, validateRecord } from '../domain/dictionary';
+import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 
 export class NetworkError extends Error {
   constructor(message = 'Sin internet por ahora.') {
@@ -509,6 +514,48 @@ export class SyncEngine {
   }
 
   update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, photos, beforeCommit);
+  }
+
+  /**
+   * Deshacer of a move to the bin (#555): the write names the operation that moved the record as its predecessor, also
+   * when that operation already reached the server, so the server accepts it from this phone only while nothing else
+   * was written in between.
+   */
+  undoAfter555(entity: EntityName, id: string, patch: Fields, prevOpId: string, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, undefined, undefined, prevOpId);
+  }
+
+  /**
+   * Queues the real update that reactivates a cancelled order (#555) without projecting its patch on the visible record:
+   * the order keeps showing as cancelled in Agenda and the bin until the server answers with the canonical record. A
+   * conflict or rejection keeps that canonical record. A local phone without an account has no server to answer, so
+   * its local write is applied at once. A refund reactivation carries the atomic payload the Worker applies in the
+   * same batch: its expected revision is the one read, never chained on a previous op.
+   */
+  queueReactivation555(
+    id: string,
+    patch: Fields,
+    checkCurrent?: (existing: LocalRecord, pending?: string | null) => void,
+    reactivateRefund117?: Operation['reactivateRefund117'],
+  ): Promise<Operation> {
+    return this.updateWith(
+      'order', id, patch, checkCurrent, undefined, undefined, undefined,
+      this.identity.deviceCode === 'L0', reactivateRefund117,
+    );
+  }
+
+  private updateWith(
+    entity: EntityName,
+    id: string,
+    patch: Fields,
+    checkCurrent?: (existing: LocalRecord, pending?: string | null) => void,
+    photos?: ReadonlyMap<string, string>,
+    beforeCommit?: () => Promise<void>,
+    prevOverride?: string,
+    project = true,
+    reactivateRefund117?: Operation['reactivateRefund117'],
+  ): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
@@ -517,21 +564,41 @@ export class SyncEngine {
       const presentations = changesPresentations(entity, patch);
       const pureSettingShelf = entity === 'setting' && id === SETTING_ID
         && Object.keys(patch).length === 1 && Object.hasOwn(patch, 'shelf117');
-      const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-        || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-        || presentations
-        ? {
-            baseRevision: presentations
-              ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
-              : pureSettingShelf
-                ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
-                : existing.revision,
-            prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
-          }
-        : {};
+      const chain = prevOverride !== undefined
+        ? { baseRevision: existing.revision, prevOpId: prevOverride }
+        : reactivateRefund117 !== undefined
+          ? { baseRevision: existing.revision, prevOpId: null }
+          : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+            || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
+            || changesBin555(entity, patch) || presentations || changesTrackNew117(entity, patch)
+          ? {
+              baseRevision: presentations
+                ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
+                : pureSettingShelf
+                  ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
+                  : existing.revision,
+              prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
+            }
+          : {};
       const op = this.op(entity, id, 'update', patch, chain);
+      if (reactivateRefund117 !== undefined) {
+        op.reactivateRefund117 = {
+          confirmedCents: reactivateRefund117.confirmedCents,
+          reversals: reactivateRefund117.reversals.map(({ paymentId, reversalId }) => ({ paymentId, reversalId })),
+          effectiveDate: reactivateRefund117.effectiveDate,
+        };
+      }
       let meta: Record<string, string | null> = {};
-      const next = { ...existing, fields: { ...existing.fields, ...patch } };
+      const nextFields: Fields = { ...existing.fields, ...patch };
+      // #560: turning tracking back on locally invalidates the previous activation's code; only a new Worker ACK brings the next one.
+      if (project && entity === 'order' && patch.track117 !== undefined
+        && trackSwitch117(readTrack117(existing.fields.track117), readTrack117(patch.track117)) === 'enciende') {
+        delete nextFields.trackCode117;
+        delete nextFields.trackSince117;
+      }
+      const next = project
+        ? { ...existing, fields: nextFields }
+        : { ...existing, fields: { ...existing.fields } };
       if (entity === 'quote' && existing.fields.draft117 != null && patch.imageKeys !== undefined) {
         const oldImages = new Set([...referenceImages(existing.fields)]);
         const newImages = new Set([...referenceImages(next.fields)]);
@@ -547,10 +614,106 @@ export class SyncEngine {
         throw new Error('Esta cotización ya tiene un pedido y no se puede editar.');
       }
       if (beforeCommit) await beforeCommit();
+      if (reactivateRefund117 !== undefined && project) {
+        const entries = await this.localReactivationEntries117(id, existing, patch, next, op, reactivateRefund117);
+        const save = this.store.saveBatch117;
+        if (save) {
+          const check = () => {
+            this.assertWritable();
+            checkCurrent?.(existing, op.prevOpId ?? null);
+          };
+          check();
+          await save.call(this.store, entries, meta, check);
+          return op;
+        }
+        if (reactivateRefund117.reversals.length > 0) throw new Error('Aquí no se pueden guardar varios cambios.');
+        checkCurrent?.(existing, op.prevOpId ?? null);
+        await this.store.saveLocalMutation(next, op, meta);
+        return op;
+      }
       checkCurrent?.(existing, op.prevOpId ?? null);
       await this.store.saveLocalMutation(next, op, meta);
       return op;
     });
+  }
+
+  /**
+   * Local guest (#555): without a server the reactivation and the reversals of the confirmed refund snapshot land
+   * together in one transaction, exactly as the Worker would write them. The order operation keeps the same snapshot;
+   * when this work is copied to an account, sync sends the atomic operation and suppresses its materialized reversals so
+   * they are never applied twice.
+   */
+  private async localReactivationEntries117(
+    orderId: string,
+    existing: LocalRecord,
+    patch: Fields,
+    next: LocalRecord,
+    orderOp: Operation,
+    payload: NonNullable<Operation['reactivateRefund117']>,
+  ): Promise<Array<{ record: LocalRecord; op: Operation }>> {
+    const records = await this.store.listRecords();
+    const payments = records.flatMap(({ entity, id, deleted, fields }) => {
+      if (entity !== 'payment' || deleted || validateRecord('payment', fields)) return [];
+      return [{
+        id,
+        orderId: String(fields.orderId),
+        amountCents: Number(fields.amountCents),
+        method: String(fields.method),
+        reverses: typeof fields.reverses === 'string' ? fields.reverses : null,
+        replaces: typeof fields.replaces === 'string' ? fields.replaces : null,
+      }];
+    });
+    const effective = refundablePayments555(orderId, payments);
+    const effectiveById = new Map(effective.map((payment) => [payment.id, payment] as const));
+    let history: unknown = null;
+    try {
+      const parsed = JSON.parse(String(patch.stateHistory ?? '[]')) as unknown;
+      history = Array.isArray(parsed) ? parsed[parsed.length - 1] : null;
+    } catch {
+      history = null;
+    }
+    const stamped = history && typeof history === 'object' ? history as { at?: unknown; by?: unknown } : null;
+    const createdAt = stamped && typeof stamped.at === 'string'
+      ? stamped.at
+      : String(existing.fields.cancelledAt ?? new Date().toISOString());
+    const createdBy = stamped && typeof stamped.by === 'string'
+      ? stamped.by
+      : String(existing.fields.createdBy ?? this.identity.deviceCode);
+    const seenPayments = new Set<string>();
+    const seenReversals = new Set<string>();
+    let total = 0;
+    const entries: Array<{ record: LocalRecord; op: Operation }> = [];
+    for (const { paymentId, reversalId } of payload.reversals) {
+      const original = effectiveById.get(paymentId);
+      if (!paymentId || !reversalId || paymentId === reversalId || !original
+        || seenPayments.has(paymentId) || seenReversals.has(reversalId)
+        || records.some((record) => record.entity === 'payment' && record.id === reversalId)) {
+        throw new Error('Los pagos de este pedido cambiaron. Vuelve a intentarlo.');
+      }
+      if (!original.method) throw new Error('Los pagos de este pedido cambiaron. Vuelve a intentarlo.');
+      seenPayments.add(paymentId);
+      seenReversals.add(reversalId);
+      total += original.amountCents;
+      const fields: Fields = {
+        orderId,
+        amountCents: -original.amountCents,
+        method: original.method,
+        effectiveDate: payload.effectiveDate,
+        reverses: paymentId,
+        note: REFUND_NOTE555,
+        createdAt,
+        createdBy,
+      };
+      entries.push({
+        record: this.localRecord('payment', reversalId, fields),
+        op: this.op('payment', reversalId, 'append', fields),
+      });
+    }
+    if (total !== payload.confirmedCents || seenPayments.size !== effective.length) {
+      throw new Error('Los pagos de este pedido cambiaron. Vuelve a intentarlo.');
+    }
+    entries.push({ record: next, op: orderOp });
+    return entries;
   }
 
   private async photoMeta(fields: Fields, photos: ReadonlyMap<string, string>, queueOverride?: string | null): Promise<Record<string, string | null>> {
@@ -792,8 +955,22 @@ export class SyncEngine {
       const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
         .map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
       const ordersEnabled = await this.ordersEnabled();
+      // Guest refund reactivation work copied to an account already carries its reversals as local payment ops. The
+      // atomic order op with reactivateRefund117 creates those same reversal ids on the Worker, so the materialized
+      // ops must not be pushed too or the refund would be applied twice.
+      const materialized = new Set<string>();
+      for (const { op } of pending) {
+        const payload = op.entity === 'order' && op.kind === 'update' && op.reactivateRefund117;
+        if (!payload || payload.reversals.length === 0) continue;
+        for (const reversal of payload.reversals) {
+          const match = pending.find(({ op: other }) => other.opId !== op.opId && other.entity === 'payment'
+            && other.kind === 'append' && other.entityId === reversal.reversalId && other.fields.reverses === reversal.paymentId);
+          if (match) materialized.add(match.op.opId);
+        }
+      }
       const batch = pending.filter(({ op }) => {
         if (!ordersEnabled && isOrderWrite(op.entity)) return false;
+        if (materialized.has(op.opId)) return false;
         const key = recordKey(op.entity, op.entityId);
         if (held.has(key)) return false;
         const hold = heldInPass.get(key);
@@ -806,9 +983,13 @@ export class SyncEngine {
         return !adjustmentFingerprints(op).some((fingerprint) => hold.has(fingerprint));
       }).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
+      // An atomic refund reactivation always carries the exact revision it read. For work copied from a guest
+      // phone, earlier pending mutations of the same record run first in this push (or are duplicates on retry),
+      // so their count plus the last confirmed revision is the exact CAS revision the Worker expects.
+      const opsForPush = await Promise.all(batch.map((entry) => this.withExactRefundRevision117(entry, pending)));
       let response: TransportResponse<PushResponse>;
       try {
-        response = await this.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
+        response = await this.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: opsForPush });
       } catch (error) {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
@@ -936,6 +1117,18 @@ export class SyncEngine {
   }
 
   private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<{ held: Map<string, Set<string> | null> }> {
+    // Reversal ops materialized beside a guest reactivation follow the order operation that owns their reversal ids.
+    const pairedByOrder = new Map<string, PendingOp[]>();
+    for (const entry of batch) {
+      const payload = entry.op.entity === 'order' && entry.op.kind === 'update' ? entry.op.reactivateRefund117 : undefined;
+      if (!payload || payload.reversals.length === 0) continue;
+      const matches = pendingBefore.filter((candidate) => candidate.op.opId !== entry.op.opId
+        && candidate.op.entity === 'payment' && candidate.op.kind === 'append'
+        && payload.reversals.some(({ paymentId, reversalId }) =>
+          candidate.op.entityId === reversalId && candidate.op.fields.reverses === paymentId));
+      if (matches.length === 0) continue;
+      pairedByOrder.set(entry.op.opId, matches);
+    }
     const removeOpIds: string[] = [];
     const conflicts: Conflict[] = [];
     const failed: FailedOp[] = [];
@@ -1012,6 +1205,33 @@ export class SyncEngine {
     });
 
     const resolved = new Set(results.filter((result) => !heldOpIds.has(result.opId)).map((result) => result.opId));
+    for (const [orderOpId, matches] of pairedByOrder) {
+      // A held order op keeps both it and its materialized reversals in the outbox for the next pass.
+      if (heldOpIds.has(orderOpId)) continue;
+      const result = results.find((entry) => entry.opId === orderOpId);
+      const rejected = result === undefined || (result.status !== 'applied' && result.status !== 'duplicate');
+      for (const match of matches) {
+        resolved.add(match.op.opId);
+        if (!removeOpIds.includes(match.op.opId)) removeOpIds.push(match.op.opId);
+        if (rejected) latest.set(recordKey(match.op.entity, match.op.entityId), tombstone(match.op.entity, match.op.entityId));
+      }
+      if (!rejected) continue;
+      const orderEntry = batch.find((entry) => entry.op.opId === orderOpId);
+      if (!orderEntry) continue;
+      const orderKey = recordKey(orderEntry.op.entity, orderEntry.op.entityId);
+      if (latest.has(orderKey)) continue;
+      // No canonical record came back: undo the optimistic local projection of the copied guest write.
+      const local = await this.store.getRecord(orderEntry.op.entity, orderEntry.op.entityId);
+      if (!local) continue;
+      const fields: Fields = { ...local.fields, state: 'cancelado' };
+      try {
+        const history = JSON.parse(String(orderEntry.op.fields.stateHistory ?? '[]')) as unknown;
+        if (Array.isArray(history) && history.length > 0) fields.stateHistory = JSON.stringify(history.slice(0, -1));
+      } catch {
+        // Keep the stored history when it is not readable.
+      }
+      latest.set(orderKey, { ...local, fields });
+    }
     const stillPending = new Set(
       pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).flatMap(({ op }) => mutationKeys(op)),
     );
@@ -1407,6 +1627,22 @@ export class SyncEngine {
     return report;
   }
 
+  private async withExactRefundRevision117(entry: PendingOp, pending: readonly PendingOp[]): Promise<Operation> {
+    const { op } = entry;
+    if (!op.reactivateRefund117) return op;
+    const local = await this.store.getRecord(op.entity, op.entityId);
+    if (!local) return op;
+    const key = recordKey(op.entity, op.entityId);
+    let revision = local.revision;
+    for (const other of pending) {
+      if (other.localSeq >= entry.localSeq) continue;
+      const prior = other.op;
+      if (recordKey(prior.entity, prior.entityId) !== key) continue;
+      if (prior.kind === 'create' || prior.kind === 'update' || prior.kind === 'delete') revision += 1;
+    }
+    return { ...op, baseRevision: revision };
+  }
+
   private async lastPendingOpId(entity: EntityName, id: string, onlyShelf541 = false): Promise<string | null> {
     const key = recordKey(entity, id);
     const pending = (await this.store.listPending()).filter((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
@@ -1482,6 +1718,140 @@ function mutationKeys(op: Operation): string[] {
     ...(op.counterQuote ? [recordKey('quote', String(op.fields.quoteId))] : []),
     ...(op.initialPayment ? [recordKey('payment', op.initialPayment.id)] : []),
   ];
+}
+
+export interface CarriedWork117 {
+  ops: Operation[];
+  records: LocalRecord[];
+  /** Only the work «Llevarlo a mi cuenta» copied here; older parked work of the account stays out. */
+  carried?: { opIds: readonly string[] };
+}
+
+export type CarriedRefusal = Operation & { reason: string };
+
+export interface CarriedSend117 {
+  refused: CarriedRefusal[];
+  pending: Operation[];
+  records: LocalRecord[];
+}
+
+/**
+ * Sends the work copied from a guest phone to its account through the same engine rules as a linked device: pending
+ * order, protected CAS revisions, the atomic refund payload and its materialized reversals are handled together, and
+ * each result is taken from the Worker's canonical ACK. It works on a scratch store before the phone is wiped, so a
+ * refusal or failure leaves the guest work untouched. Only when every operation was acknowledged (or paired with its
+ * atomic order ACK) does it return the canonical records with nothing left to push.
+ */
+export async function sendCarriedWork117(
+  carried: CarriedWork117,
+  epoch: string,
+  identity: EngineIdentity,
+  transport: Transport,
+  newId: () => string,
+): Promise<CarriedSend117> {
+  // A parked copy of the account can also hold older pending work (saved when signing out): only what «Llevarlo a mi
+  // cuenta» copied travels here, in its saved order, with the materialized reversals of its atomic reactivations.
+  const ids = new Set(carried.carried?.opIds ?? []);
+  const paired = new Set<string>();
+  for (const op of carried.ops) {
+    if (!ids.has(op.opId)) continue;
+    const payload = op.entity === 'order' && op.kind === 'update' ? op.reactivateRefund117 : undefined;
+    if (!payload || payload.reversals.length === 0) continue;
+    for (const other of carried.ops) {
+      if (other.opId === op.opId || other.entity !== 'payment' || other.kind !== 'append') continue;
+      if (payload.reversals.some(({ paymentId, reversalId }) =>
+        other.entityId === reversalId && other.fields.reverses === paymentId)) paired.add(other.opId);
+    }
+  }
+  const ops = carried.ops.filter((op) => ids.has(op.opId) || paired.has(op.opId));
+  const seedKeys = new Set<string>();
+  for (const op of ops) {
+    seedKeys.add(recordKey(op.entity, op.entityId));
+    if (op.initialPayment) seedKeys.add(recordKey('payment', op.initialPayment.id));
+    if (op.counterQuote) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
+  }
+  const scratch = new MemoryRecordStore();
+  await scratch.setMeta({
+    deviceId: identity.deviceId,
+    deviceCode: identity.deviceCode,
+    [META.epoch]: epoch,
+    [META.ordersCapability]: ORDERS_CAPABILITY,
+  });
+  const records = new Map<string, LocalRecord>();
+  for (const record of carried.records) {
+    const key = recordKey(record.entity, record.id);
+    if (seedKeys.has(key)) records.set(key, clone(record));
+  }
+  if (records.size > 0) await scratch.applyPullPage([...records.values()], {});
+  for (const op of ops) {
+    const record = records.get(recordKey(op.entity, op.entityId)) ?? {
+      entity: op.entity,
+      id: op.entityId,
+      revision: 0,
+      lastOpId: null,
+      updatedBy: null,
+      seq: 0,
+      deleted: false,
+      fields: { ...op.fields },
+    };
+    await scratch.saveLocalMutation(clone(record), clone(op));
+  }
+  const conflictReasons = new Map<string, string>();
+  const pushOnly: Transport = {
+    push: async (request) => {
+      const response = await transport.push(request);
+      if (response.status === 200) {
+        const body = response.body as PushResponse;
+        if (Array.isArray(body.results)) {
+          for (const result of body.results) {
+            if (result.status === 'conflict' && typeof result.reason === 'string') conflictReasons.set(result.opId, result.reason);
+          }
+        }
+      }
+      return response;
+    },
+    pull: async () => ({
+      status: 200,
+      body: { epoch, records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] },
+    }),
+  };
+  const engine = new SyncEngine(scratch, pushOnly, identity, newId);
+  const report = await engine.sync();
+  if (report.state !== 'synced' && report.state !== 'backoff') {
+    throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
+  }
+  const pending = (await scratch.listPending()).map((entry) => entry.op);
+  const failed = await scratch.listFailed();
+  const conflicts = await scratch.listConflicts();
+  const reasons = new Map<string, string>();
+  const operations = new Map<string, Operation>();
+  for (const entry of failed) {
+    reasons.set(entry.op.opId, entry.reason);
+    operations.set(entry.op.opId, entry.op);
+  }
+  for (const conflict of conflicts) {
+    if (!operations.has(conflict.opId)) operations.set(conflict.opId, conflict.op);
+    if (!reasons.has(conflict.opId)) reasons.set(conflict.opId, conflictReasons.get(conflict.opId) ?? 'conflict');
+  }
+  if (report.state === 'backoff') {
+    for (const op of pending) {
+      if (!operations.has(op.opId)) operations.set(op.opId, op);
+      if (!reasons.has(op.opId)) reasons.set(op.opId, 'sin_respuesta');
+    }
+  }
+  const refused = [...new Set([...ops.map((op) => op.opId), ...operations.keys()])]
+    .filter((opId) => reasons.has(opId) && operations.has(opId))
+    .map((opId) => ({ ...operations.get(opId)!, reason: reasons.get(opId)! }));
+  if (refused.length > 0) {
+    return { refused, pending, records: carried.records };
+  }
+  if (report.state !== 'synced') {
+    throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
+  }
+  if (pending.length > 0) {
+    throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
+  }
+  return { refused: [], pending, records: await scratch.listRecords() };
 }
 
 /**

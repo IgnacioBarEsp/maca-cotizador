@@ -8,6 +8,9 @@ import {
   NO_CATALOGO_PERMISSION117,
   findTrackOrder117,
   orderTrack117,
+  trackCanShare117,
+  trackChoice117,
+  trackPending117,
   trackStateLabel117,
   trackViewLink117,
   type TrackSetting117,
@@ -140,7 +143,7 @@ export function TrackSettings117(props: TrackSettingsProps117) {
       return;
     }
     void run(async () => {
-      await props.saveOrder(order, current.photoKey ? { on: true, photoKey: current.photoKey } : { on: true });
+      await props.saveOrder(order, trackChoice117(true, current.photoKey));
     });
   };
 
@@ -152,7 +155,7 @@ export function TrackSettings117(props: TrackSettingsProps117) {
     }
     const current = orderTrack117(order.fields, recipientDays, props.now());
     void run(async () => {
-      await props.saveOrder(order, current.photoKey ? { on: false, photoKey: current.photoKey } : { on: false });
+      await props.saveOrder(order, trackChoice117(false, current.photoKey));
       if (alive.current) setConfirmOff(null);
     });
   };
@@ -205,13 +208,13 @@ export function TrackSettings117(props: TrackSettingsProps117) {
                 </div>
               </div>
             ) : null}
-            {track.on && track.code ? (
+            {trackCanShare117(track) ? (
               <button type="button" className="link guide" data-testid="track-view" onClick={() => props.openTracker(found.folio, track.code)}>
                 <Icon d={ARROW} />
                 Ver seguimiento de {found.folio}
               </button>
             ) : null}
-            {track.on && !track.code ? <small data-testid="track-pending">El enlace estará listo cuando el pedido llegue al taller.</small> : null}
+            {trackPending117(track) ? <small data-testid="track-pending">El enlace estará listo cuando el pedido llegue al taller.</small> : null}
             <button type="button" className="link guide" data-testid="track-order" onClick={() => props.openOrder(found.id)}>
               <Icon d={CAMERA} />
               Ver pedido y elegir foto

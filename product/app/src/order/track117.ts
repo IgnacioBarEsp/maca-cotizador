@@ -100,6 +100,27 @@ export function orderTrack117(fields: Fields, recipientDays: number | null, now:
   };
 }
 
+/** Valor de `track117` para encender o apagar conservando la foto elegida, si existe. */
+export function trackChoice117(on: boolean, photoKey: string | null): Track117 {
+  return photoKey ? { on, photoKey } : { on };
+}
+
+/** El enlace solo se muestra o copia con seguimiento encendido y código devuelto por el Worker para este encendido. */
+export function trackCanShare117(track: Pick<OrderTrack117, 'on' | 'code'>): boolean {
+  return track.on && track.code !== null;
+}
+
+/** Encendido localmente, esperando el código nuevo del Worker. */
+export function trackPending117(track: Pick<OrderTrack117, 'on' | 'code'>): boolean {
+  return track.on && track.code === null;
+}
+
+/** Enlace listo para compartir, o null mientras falte el código del Worker. */
+export function trackShareLink117(origin: string, track: Pick<OrderTrack117, 'on' | 'code'>): string | null {
+  const code = track.code;
+  return track.on && code !== null ? trackLink117(origin, code) : null;
+}
+
 /** Enciende o apaga el seguimiento de un pedido, o cambia su foto. Pide «Gestionar pedidos y pagos». */
 export async function saveOrderTrack117(deps: CatalogDeps, live: () => boolean, order: OrderRecord, next: Track117): Promise<true> {
   if (!live()) throw new Error(SESSION_CHANGED);

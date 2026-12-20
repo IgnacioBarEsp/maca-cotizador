@@ -34,7 +34,7 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
-export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProps117; h: H117; item: AgendaItem117; onReview?: () => void }) {
+export function OrderDetail117({ props, h, item, onReview, backLabel }: { props: OrdersProps117; h: H117; item: AgendaItem117; onReview?: () => void; backLabel?: string }) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
   const [mode, setMode] = useState<Mode117 | null>(null);
   const [receipt, setReceipt] = useState(false);
@@ -68,6 +68,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
+  const holdTracking117 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const collect = !cancel && step >= 2 && balance > 0;
   const disabled = blocked || h.busy || Boolean(item.reloading) || directUndo.pending;
   const address = str(fields['address']);
@@ -176,7 +177,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
     <div className="stack" data-testid="order-detail">
       <div className="spread" data-testid="order-summary" tabIndex={-1}>
         <div className="row">
-          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label="Volver a la agenda">Agenda</button>
+          <button type="button" className="link back" onClick={h.back} data-testid="order-agenda" aria-label={backLabel ? `Volver a ${backLabel}` : 'Volver a la agenda'}>{backLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
         </div>
         <div className="row">
@@ -194,7 +195,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
         {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
         {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
       </div>
-      {!order.practice ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
+      {!order.practice && !holdTracking117 ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
       <div className="split">
         <div className="stack">
           <div className="panel stack">

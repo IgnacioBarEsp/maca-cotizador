@@ -65,6 +65,11 @@ export function writesPersonalField(entity: EntityName, patch: Fields): boolean 
   return (PERSONAL_FIELDS[entity] ?? []).some((key) => patch[key] !== undefined && patch[key] !== null);
 }
 
+/** #560: a setting write that touches «Activar en pedidos nuevos»; the Worker requires the current revision. */
+export function changesTrackNew117(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && Object.hasOwn(fields, 'trackNew117');
+}
+
 /**
  * The record without its personal fields and with `anonymizedAt`, the only way the product anonymizes: the daily
  * retention and the monthly backup both use it. An already anonymized record keeps its first instant.

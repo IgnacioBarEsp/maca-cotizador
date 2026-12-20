@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Agenda117 } from './Agenda117.web';
 import { OrderDetail117 } from './OrderDetail117.web';
-import { PaymentReview117 } from './PaymentReview117.web';
+import { PaymentReview117, type ReviewFocusReturn117 } from './PaymentReview117.web';
 import { PendingPayment117 } from './PendingPayment117.web';
 import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
@@ -13,11 +13,53 @@ import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
 import { trackStyle117 } from './trackStyle117';
 
+const REVIEW_INBOX_PERMISSION117 = 'No tienes permiso de pedidos para abrir «Pagos por revisar». Pide acceso a una administradora.';
+
+function OrdersPermission117({ back }: { back: () => void }) {
+  return (
+    <div className="answer117 book117 orders117" data-testid="orders-shell">
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117}</style>
+      <div className="wrap">
+        <div className="panel stack" data-testid="review-permission">
+          <div className="row">
+            <button type="button" className="link back" data-testid="review-back" onClick={back}>
+              Volver
+            </button>
+            <h1>Pagos por revisar</h1>
+          </div>
+          <p className="msg warn" role="alert">{REVIEW_INBOX_PERMISSION117}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Orders117(props: OrdersProps117) {
+  const inbox = props.reviewInbox === true;
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
+  // La restricción de lectura nueva es solo para la bandeja global desde Más (#605, v1.17).
+  // La agenda y el detalle regulares conservan la lectura sin permiso de pedidos; las mutaciones las bloquea la política existente.
+  if (inbox && !canOrders) {
+    return (
+      <OrdersPermission117
+        back={() => { if (props.onReviewBack) props.onReviewBack(); else props.home(); }}
+      />
+    );
+  }
+  return <OrdersBody117 {...props} />;
+}
+
+function OrdersBody117(props: OrdersProps117) {
   const h = useOrders117(props);
   const [review, setReview] = useState(false);
+  const [reviewFocus, setReviewFocus] = useState<ReviewFocusReturn117 | null>(null);
+  const inboxReturnRef = useRef<{ orderId: string; paymentId?: string } | null>(null);
+  const reviewFocusToken = useRef(0);
+  const hadDetailRef = useRef(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
+  const inbox = props.reviewInbox === true;
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const openPending = (intent: PendingNotice117): void => {
     if (h.busy) return;
     const item = h.selected?.order.id === intent.orderId
@@ -28,11 +70,31 @@ export function Orders117(props: OrdersProps117) {
     setPendingConfirm({ intent, item, payment });
   };
   const initialLoading = h.busy && h.rows.length === 0 && h.error === '';
-  const hideAgenda = h.selected !== null || initialLoading || (h.error !== '' && h.rows.length === 0);
-  const showReview = review && h.selected !== null && (props.canWrite ? props.canWrite('pedidos') : true);
+  const loadFailed = h.error !== '' && h.rows.length === 0;
+  const hideAgenda = h.selected !== null || initialLoading || loadFailed;
+  // Bandeja global desde Más (#605): sin pedido seleccionado también se muestra. Desde el detalle, Volver sigue yendo al pedido.
+  // El vacío solo aparece tras una lectura correcta; un error de carga conserva su aviso y Reintentar.
+  const showReview = canOrders && !initialLoading && !loadFailed && (inbox ? (h.selected === null || review) : review && h.selected !== null);
+  const leaveReview = (): void => {
+    if (inbox && h.selected === null && props.onReviewBack) props.onReviewBack();
+    else setReview(false);
+  };
   useEffect(() => {
     if (h.selected === null) setReview(false);
   }, [h.selected]);
+  useEffect(() => {
+    const detailOpen = h.selected !== null;
+    const hadDetail = hadDetailRef.current;
+    hadDetailRef.current = detailOpen;
+    if (!inbox || !showReview || detailOpen || !hadDetail) return;
+    // Volver del detalle a la bandeja global (#605): se enfoca la fila recién montada por sus IDs, nunca el nodo viejo.
+    reviewFocusToken.current += 1;
+    const target = inboxReturnRef.current;
+    setReviewFocus({
+      ...(target ? { orderId: target.orderId, ...(target.paymentId ? { paymentId: target.paymentId } : {}) } : {}),
+      token: reviewFocusToken.current,
+    });
+  }, [inbox, showReview, h.selected]);
 
   return (
     <div className="answer117 book117 orders117" data-testid="orders-shell">
@@ -45,6 +107,11 @@ export function Orders117(props: OrdersProps117) {
               <button type="button" className="btn light" onClick={h.refresh} disabled={h.busy}>
                 Reintentar
               </button>
+              {inbox ? (
+                <button type="button" className="btn light" data-testid="review-back" onClick={leaveReview}>
+                  Volver
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -123,8 +190,11 @@ export function Orders117(props: OrdersProps117) {
             author={props.recorder}
             authorId={props.port.deps.author}
             lastError={() => h.lastError()}
-            onBack={() => setReview(false)}
-            onOpenOrder={(id) => {
+            focusReturn={reviewFocus}
+            onBack={leaveReview}
+            onOpenOrder={(id, paymentId) => {
+              if (inbox) inboxReturnRef.current = { orderId: id, ...(paymentId ? { paymentId } : {}) };
+              setReviewFocus(null);
               if (h.selected?.order.id !== id) h.open(id);
               setReview(false);
             }}
@@ -138,7 +208,7 @@ export function Orders117(props: OrdersProps117) {
         ) : (
           <>
             {h.selected !== null ? (
-              <OrderDetail117 key={h.selected.order.id} props={props} h={h} item={h.selected} onReview={() => setReview(true)} />
+              <OrderDetail117 key={h.selected.order.id} props={props} h={h} item={h.selected} onReview={() => setReview(true)} backLabel={inbox ? 'Pagos por revisar' : undefined} />
             ) : null}
 
             <div hidden={hideAgenda} style={hideAgenda ? { display: 'none' } : undefined} aria-hidden={hideAgenda || undefined}>

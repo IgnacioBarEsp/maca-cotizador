@@ -13,6 +13,8 @@ export type MaterialsProps117 = {
   /** Current `ctx.data.season` of the quote engine; omitted falls back to false. */
   season?: boolean;
   sheet: import('./sheetService117').SheetPort117 | null;
+  /** Papelera (#555): move a supply to the bin and undo it. */
+  bin?: import('./bin555').BinPort555;
 };
 
 export type MoreProps117 = {
@@ -25,5 +27,7 @@ export type MoreProps117 = {
 export type MaterialFormProps117 = MaterialsProps117 & {
   original: MaterialRecord | null;
   close: () => void;
+  /** Opens the sheet «Mover a la papelera» for this supply (#555). */
+  toBin?: () => void;
   done: () => void;
 };
