@@ -30,7 +30,7 @@ import { passwordField, type PasswordChange } from '../ui/passwordForm';
 import { networkStatus } from '../ui/useSavingSummary';
 import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type WelcomeState } from './firstRun';
 import {
-  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, signUpWithPassword,
+  AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, SinAccesoError, signUpWithPassword,
 } from '../sync/identity';
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
@@ -60,11 +60,12 @@ function nativeApiBase(value: string | undefined): string | null {
   }
 }
 
-const connected117 = entryPolicy117(
+const policy117 = entryPolicy117(
   process.env.EXPO_PUBLIC_WORKSHOP_ID,
   process.env.EXPO_PUBLIC_ENTRY_WORKSHOP,
   process.env.EXPO_PUBLIC_GUEST_WORKSHOP,
-) !== null;
+);
+const connected117 = policy117 !== null;
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : nativeApiBase(process.env.EXPO_PUBLIC_API_URL);
 const ACCOUNT_UNAVAILABLE = 'No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.';
@@ -88,6 +89,13 @@ const ACCOUNT_POLL_MS = 5 * 60 * 1000;
 /** D-054: the account left MACA, not the phone: only its data went. */
 export const ACCOUNT_REMOVED = 'Tu cuenta ya no tiene acceso a MACA y se borró lo suyo de este teléfono.';
 export const ACCOUNT_REMOVED_ASIDE = ' Lo de otras cuentas sigue aquí, en «Sigue solo en este teléfono».';
+/** #557 m4: the account was deleted (from another phone), not removed by an administrator: nothing to give back. */
+export const ACCOUNT_DELETED_ELSEWHERE = 'Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.';
+// #557 n1 (re-revisión v3): sin modo sin cuenta (la web publicada, #592) no se ofrece «seguir sin cuenta».
+export const ACCOUNT_DELETED_ELSEWHERE_NO_GUEST = 'Tu cuenta se borró. Puedes crear una nueva.';
+export function accountDeletedMessage117(policy: { allowGuest: boolean } | null): string {
+  return policy !== null && !policy.allowGuest ? ACCOUNT_DELETED_ELSEWHERE_NO_GUEST : ACCOUNT_DELETED_ELSEWHERE;
+}
 /** D-054: the parked work of the account entering belonged to a device revoked meanwhile; it went, as D-053 says. */
 export const ASIDE_REVOKED = 'Este teléfono se había desconectado de tu cuenta, así que se borró lo tuyo que seguía solo aquí. Ya entraste con tu cuenta.';
 /** The e-mail saved with the parked work now opens another account (a deleted and created again account, Q1). */
@@ -242,6 +250,8 @@ export function useSession() {
   /** This device's account (P-21): role, permissions and, for an administrator, how many requests wait. */
   const [account, setAccount] = useState<MyAccount | null>(null);
   const [people, setPeople] = useState<AccountEntry[] | null>(null);
+  /** La cuenta quedó en «Sin acceso»: la pantalla explicativa reemplaza la app hasta «Cerrar sesión». */
+  const [sinAcceso, setSinAcceso] = useState(false);
   /**
    * Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. Only
    * how much waits and a masked e-mail: the account signing in has not proved it is the previous one (#262, Codex).
@@ -628,6 +638,7 @@ export function useSession() {
       // account switch must not turn that success into a false failure.
       if (!completed && dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
+        if (result.error instanceof SinAccesoError) setSinAcceso(true);
         if (result.error instanceof LocalWriteScopeError) {
           if (dataScope !== undefined) throw result.error;
           return false;
@@ -681,9 +692,15 @@ export function useSession() {
             const othersAside = accountOnly && (await readParked(current.store)).length > 0;
             if (!(await replaceSession(current))) return;
             await updateReminders(false, []);
-            setMessage(accountOnly
-              ? `${ACCOUNT_REMOVED}${othersAside ? ACCOUNT_REMOVED_ASIDE : ''}`
-              : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+            // #557 m4: a deleted account is not «Sin acceso»: nobody can give it back, so no screen asks for that.
+            const deleted = accountOnly && report.revokedReason === 'deleted';
+            const aside = othersAside ? ACCOUNT_REMOVED_ASIDE : '';
+            setMessage(deleted
+              ? `${accountDeletedMessage117(policy117)}${aside}`
+              : accountOnly
+                ? `${ACCOUNT_REMOVED}${aside}`
+                : 'Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
+            if (accountOnly && !deleted) setSinAcceso(true);
           } catch {
             invalidateSession(current);
             throw new Error('No pude abrir la cuenta. Vuelve a abrir MACA.');
@@ -986,6 +1003,7 @@ export function useSession() {
             throw error;
           }
           if (!(await replaceSession(current, dataScope))) throw new LocalWriteScopeError();
+          setSinAcceso(false);
           syncSoon();
           if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
           // Gemini M-4: a folio she may have shared changed; she reads the new one once.
@@ -1148,6 +1166,7 @@ export function useSession() {
       }
       status = await requestAccess(apiBase, idToken, name);
     } catch (error) {
+      if (error instanceof SinAccesoError) setSinAcceso(true);
       if (!onEntryFailure) setMessage(floristError(error, 'No pude crear tu cuenta.'));
       onEntryFailure?.(floristError(error, 'No pude crear tu cuenta.'));
       return false;
@@ -1203,7 +1222,14 @@ export function useSession() {
     }
   }, [run, replaceSession]);
 
-  const signOut = useCallback(() => leaveAccount('sign-out'), [leaveAccount]);
+  const signOut = useCallback(async () => {
+    const ok = await leaveAccount('sign-out');
+    if (ok) {
+      setSinAcceso(false);
+      setMessage('');
+    }
+    return ok;
+  }, [leaveAccount]);
 
   /**
    * «Borrar mi cuenta» (P-21): her password again, then the Worker forgets her and disconnects her phones, this phone
@@ -1355,6 +1381,7 @@ export function useSession() {
     clearAccountNote: () => setAccountNote(''),
     account,
     people,
+    sinAcceso,
     refreshAccount,
     loadPeople,
     changePerson,

@@ -48,6 +48,7 @@ export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
 const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.
 const DAY_MS = 24 * 60 * 60 * 1000;
+const isBinEntity117 = (entity: EntityName): boolean => entity === 'client' || entity === 'model' || entity === 'material';
 const MAX_ATTEMPTS = 5;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Exact shape of a folio a device requests: its code and a number. It also bounds the LIKE pattern (D1 allows 50 bytes). */
@@ -94,7 +95,7 @@ const RETRY = Symbol('retry');
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
-const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL)";
+const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
@@ -238,7 +239,7 @@ async function applyOperation(
                 FROM devices d
                 JOIN accounts a ON a.uid=d.uid
                 JOIN allowlist l ON l.uid=d.uid
-                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.role='admin'
+                WHERE d.id=? AND d.uid=? AND d.revoked_at IS NULL AND a.status='activa' AND a.removed_at IS NULL AND a.role='admin'
               )
               OR NOT EXISTS (SELECT 1 FROM meta WHERE key='epoch' AND value=?)
               OR NOT EXISTS (SELECT 1 FROM meta WHERE key='workshop_id' AND value=?)
@@ -358,6 +359,14 @@ async function planOperation(
     case 'create': {
       if (current && (!op.redemption || current.deleted_at)) {
         return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      }
+      // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
+      if (
+        isBinEntity117(op.entity) &&
+        (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117')) &&
+        device.role !== 'admin'
+      ) {
+        return invalid(op, 'forbidden', null);
       }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
@@ -535,6 +544,14 @@ async function planOperation(
       const merged = { ...before, ...op.fields };
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
+      }
+      // #557: el servidor veta cualquier escritura de campos de papelera a quien no es admin.
+      if (
+        isBinEntity117(op.entity) &&
+        (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117')) &&
+        device.role !== 'admin'
+      ) {
+        return invalid(op, 'forbidden', current);
       }
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.

@@ -85,8 +85,23 @@ describe('Vigilar respaldo del taller', () => {
     assert.ok(!/secrets\.(PROD_)?CLOUDFLARE_API_TOKEN \}\}/.test(text), 'no usa el token de despliegue');
     assert.match(text, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.QA_CLOUDFLARE_API_TOKEN_LECTURA_KV \}\}/);
     assert.match(text, /produccion\.mjs configurar-lectura/);
-    assert.match(text, /produccion\.mjs revisar-configuracion/);
+    assert.match(text, /produccion\.mjs revisar-configuracion-taller(?=\s|$)/);
     assert.ok(!/produccion\.mjs configurar --salida/.test(text));
+  });
+
+  it('captura el fallo del monitor con asignación condicional y valida la salida', () => {
+    assert.match(
+      text,
+      /^\s*if line=\$\(node scripts\/produccion\.mjs estado-respaldo --config "\$config" --max-horas 48 --via-api-kv si 2>\/dev\/null\); then$/m,
+      'la asignación debe ir condicionada para capturar el estado sin que bash -e aborte',
+    );
+    assert.ok(
+      !/^\s*line=\$\(node scripts\/produccion\.mjs estado-respaldo[^\n]*\)\n\s*status=\$\?/m.test(text),
+      'no debe capturar el estado con status=$? tras una asignación sin proteger',
+    );
+    assert.match(text, /\[\[ "\$line" == "PASS respaldo: "\* && "\$line" != \*\$'\\n'\* && "\$line" != \*\$'\\r'\* \]\]/);
+    assert.match(text, /\[\[ "\$line" == "ALERTA respaldo: "\* && "\$line" != \*\$'\\n'\* && "\$line" != \*\$'\\r'\* \]\]/);
+    assert.match(text, /if \[\[ "\$line" == "ALERTA respaldo: "\* && "\$line" != \*\$'\\n'\* && "\$line" != \*\$'\\r'\* \]\]; then\n\s*alert "\$line"\n\s*else\n\s*alert 'ALERTA respaldo: no se pudo revisar el respaldo'/);
   });
 
   it('busca el issue en todas las páginas', () => {

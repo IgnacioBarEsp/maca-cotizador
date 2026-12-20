@@ -257,6 +257,14 @@ El orden, los campos y los textos siguen el HTML v1.17; turnos y zonas son filas
 
 v1.17 anulaba sin confirmar y no tenía «Deshacer»; aquí se confirma y se agrega «Deshacer» durante 8 s antes de encolar la operación, por la regla 9 y el §1 de ux/08. Los pagos siguen siendo solo de agregar: el motivo y el resultado de la revisión se guardan en el pedido (`paymentChecks117`) y no en el pago. Anular conserva la reversa y el original en el historial; corregir la fecha es un solo pago nuevo con `replaces`, atómico en el servidor, y sin cobro doble. La app vieja recibe el aviso de actualizar por la versión de protocolo.
 
+### #557 · Ajustes del taller y Personas
+
+El HTML v1.17 ofrece en Ajustes del taller «Restablecer registros iniciales», que vuelve a cargar los datos de ejemplo de la demo. Se descarta en la aplicación conectada porque mezclaría datos ficticios con los del taller. Vaciar y recuperar listas se hace por lote sobre la Papelera ([#555](https://github.com/IgnacioBarEsp/maca-cotizador/issues/555)), que todavía no existe: la sección de borrado en lote de «Datos del taller» queda oculta tras `BATCH_BIN_ENABLED117 = false` («se enciende en #555») y «Borrar todos» no se ofrece; el resto de la pantalla sigue igual. El servidor conserva el veto de `binBatch117` no nulo a quien no es administradora, y la copia de la regla de `binnedAt117` en `product/server/src/sync.ts` queda marcada como pendiente de #555. «Seguimiento de pedidos» sale a su propio SDD.
+
+En Personas del taller, el HTML confirma «Rechazar solicitud» con «Podrás devolverle el acceso.». La aplicación conectada sigue olvidando una solicitud rechazada, así que esa frase no se muestra al rechazar. Solo una cuenta quitada pasa a «Sin acceso», y se olvida a los 90 días. Personas web v1.17 gestiona solo colaboradoras: no hay selector de rol ni acciones sobre una administradora activa, así que `last_admin` no se alcanza desde esa pantalla; queda cubierto por las pruebas de servidor de `product/server/test/accounts.test.ts` (rechazo sobre la propia cuenta y carrera de dos bajas en taller estricto).
+
+En producción, la primera publicación conserva Quitar acceso desactivado con `preparar_reversion_personas=true`. La segunda exige que el Worker guardado para reversión reconozca las cuentas retiradas. Con texto al 200 %, la hoja de confirmación se desplaza y conserva el foco en Cancelar.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.

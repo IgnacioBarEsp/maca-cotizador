@@ -84,6 +84,8 @@ export function cleanName(value: unknown): string | null {
 export const PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Most pending requests at once, so a public link cannot fill the list. */
 export const PENDING_LIMIT = 20;
+/** A removed account stays in «Sin acceso» for 90 days to be given access back; then it is forgotten. */
+export const SIN_ACCESO_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 /** One account as an administrator sees it in «Personas». */
 export interface AccountEntry {
@@ -92,9 +94,11 @@ export interface AccountEntry {
   email: string | null;
   emailVerified: boolean;
   role: Role;
-  status: 'pendiente' | 'activa';
+  status: 'pendiente' | 'activa' | 'sin_acceso';
   permissions: Permission[];
   requestedAt: string | null;
+  /** Instant the account was removed, only for `sin_acceso`; kept until it is given back or forgotten. */
+  removedAt?: string | null;
 }
 
 /** GET /api/v1/account: the account of this device. `pending` only for administrators. */
@@ -109,4 +113,5 @@ export type AccountAction =
   | { action: 'aprobar'; role: Role; permissions: Permission[] }
   | { action: 'rechazar' }
   | { action: 'cambiar'; role: Role; permissions: Permission[] }
-  | { action: 'quitar' };
+  | { action: 'quitar' }
+  | { action: 'devolver' };

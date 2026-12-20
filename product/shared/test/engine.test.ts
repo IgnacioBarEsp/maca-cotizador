@@ -134,6 +134,19 @@ describe('vigencia de las escrituras del motor', () => {
     expect(await store.getAside()).toBe('lo-apartado-de-ana');
     // A second pass on the same engine keeps the scope.
     await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked', revoked: 'account' });
+    expect((await engine.sync()).revokedReason).toBeUndefined();
+  });
+
+  it('una cuenta borrada desde otro teléfono llega con revokedReason deleted y lo conserva (#557 m4)', async () => {
+    const store = new MemoryRecordStore();
+    const deleted = { status: 401, body: { error: 'device_revoked', revoked: 'account', reason: 'deleted' } } as const;
+    const engine = new SyncEngine(store, { push: async () => deleted, pull: async () => deleted }, { deviceId: 'linked-fixture', deviceCode: 'A1' }, () => 'fixture-op');
+    await engine.create('quote', 'borrador-de-bety', {});
+    await store.setAside('lo-apartado-de-ana');
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked', revoked: 'account', revokedReason: 'deleted' });
+    expect(await store.getAside()).toBe('lo-apartado-de-ana');
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked', revoked: 'account', revokedReason: 'deleted' });
   });
 
   it('un dispositivo revocado borra también lo apartado (D-053)', async () => {
