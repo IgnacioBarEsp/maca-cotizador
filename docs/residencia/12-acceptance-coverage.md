@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**513 de 1117 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**520 de 1124 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -394,6 +394,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 
 | Planificar una unión de insumos sin mutar el catálogo | Unir compras de dos fichas con identificadores repetidos | Vitest `product/shared/test/merge-presentations117.test.ts` “resuelve colisiones de IDs con destino inequívoco y mapeo por material, presentación y color” |
 | Planificar una unión de insumos sin mutar el catálogo | Detectar una referencia que no puede preservarse | Vitest `product/shared/test/merge-presentations117.test.ts` “diagnostica temporada base:true fuera de entero seguro sin lanzar ni devolver plan” |
+| Igualdad de identidades entre las vistas de catálogo | Elegir presentación o tamaño | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Desde Más se elige Por separado, se recarga, se selecciona la misma presentación desde la receta y se abre el tamaño Grande real desde Inicio.” |
+| Igualdad de identidades entre las vistas de catálogo | Búsqueda compuesta | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Las opciones sin precio se indican como pendientes y las búsquedas compuestas conservan sus coincidencias.” |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -849,6 +851,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 
 | Faltantes, apartados y existencias por presentación | Dos presentaciones con la misma unidad en pedidos | Vitest `product/app/src/order/purchases117.test.ts` “separates two presentations of the same material and unit, keeping legacy balance on its own key”<br>Edge `docs/residencia/evidence/E-612-existencias-presentaciones.md` “Cambiar el saldo de uno conservó el otro y ajustó solo su faltante.” |
 | Faltantes, apartados y existencias por presentación | Extras y compra anterior | Vitest `product/app/src/order/purchases117.test.ts` “keeps an old order line in legacy and preserves presentation ID and label in extras” |
+| Preferencia local de vista de insumos y ramos | Cambiar y recargar | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Volver a Agrupadas comprueba la reversión.” |
+| Preferencia local de vista de insumos y ramos | Dos navegadores | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Dos contextos del mismo taller prueban independencia y alternancia sin conexión.” |
+| Recuperación dentro de la entrada web v1.17 | Reingresar con pendientes | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Reingresar con la misma cuenta después de un 401 conserva el mismo almacenamiento y restaura el taller.” |
+| Recuperación dentro de la entrada web v1.17 | Necesitar una versión compatible | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “Actualizar recarga el mismo origen y ejecuta un bundle distinto.” |
+| Recuperación dentro de la entrada web v1.17 | Revocación | Edge `docs/residencia/evidence/E-594-entrada-compatible-v117.md` “En ambas revocaciones el taller queda cerrado y no se envían cambios.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

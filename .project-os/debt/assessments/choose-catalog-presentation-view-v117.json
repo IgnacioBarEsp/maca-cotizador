@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "choose-catalog-presentation-view-v117",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Preferencia reversible por navegador. No se detectó deuda nueva. La barra a texto doble conserva la observación existente #392."
+}

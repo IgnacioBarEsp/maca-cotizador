@@ -2212,3 +2212,36 @@ La web v1.17 SHALL separar la demanda y las existencias de las presentaciones id
 
 - **WHEN** se consulta un pedido anterior sin ID de presentación y otro cuyos extras guardan el ID
 - **THEN** el primero sigue en su clave de legado y el segundo conserva los extras en la presentación correspondiente
+
+### Requirement: Preferencia local de vista de insumos y ramos
+
+La web v1.17 SHALL ofrecer una preferencia reversible para agrupar variantes bajo su ficha o mostrar una fila por presentación o tamaño. SHALL usar Agrupadas si el navegador todavía no eligió.
+
+#### Scenario: Cambiar y recargar
+
+- **WHEN** una florista elige Por separado, abre el catálogo o la receta y vuelve a cargar la web
+- **THEN** el navegador conserva su elección. Cambiar a Agrupadas restaura la vista agrupada sin modificar registros
+
+#### Scenario: Dos navegadores
+
+- **WHEN** se cambia la vista en un navegador y otra persona usa otro navegador del mismo taller
+- **THEN** se conserva la elección de cada navegador.
+
+### Requirement: Recuperación dentro de la entrada web v1.17
+
+El taller web v1.17 SHALL mostrar su entrada correspondiente cuando la cuenta requiera credencial, actualización o acceso restablecido y mantener intactos los pendientes mientras se intenta recuperar.
+
+#### Scenario: Reingresar con pendientes
+
+- **WHEN** la cuenta requiere contraseña o no tiene credencial
+- **THEN** se puede reingresar con la misma cuenta en la entrada v1.17 y el trabajo pendiente se conserva
+
+#### Scenario: Necesitar una versión compatible
+
+- **WHEN** el taller responde que hace falta una actualización
+- **THEN** presenta una acción web de actualización y conserva la cola local
+
+#### Scenario: Revocación
+
+- **WHEN** se revoca el dispositivo o la cuenta
+- **THEN** se distingue reingreso de retiro de acceso y no se abre el taller sin la autorización que corresponda
