@@ -905,7 +905,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Open help and the walkthrough | Replay a walkthrough | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “«Recorrer el taller» y «Cómo sale el precio» abren los recorridos reales.” |
 | Open help and the walkthrough | Read the operating assumptions | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “Los supuestos de anticipo, anticipación y retención se leen de Reglas y Ajustes.” |
 | Open help and the walkthrough | Keep the workshop sign-in boundary | Manual `docs/residencia/evidence/E-562-cuenta-ayuda-v117.md` “La entrada del taller sigue exigiendo cuenta según #594.” |
-| Open help and the walkthrough | Read the version | Vitest `product/app/src/ui/appVersion.test.ts` “Ayuda muestra la misma versión que app.json y package.json” |
+| Open help and the walkthrough | Read the version | Vitest `product/app/src/ui/appVersion.test.ts` “Ayuda web y nativa derivan la versión de app.json, igual a package.json” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
