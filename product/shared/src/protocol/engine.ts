@@ -53,6 +53,12 @@ import {
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
 import { anonymizeFields, validateRecord } from '../domain/dictionary';
+import {
+  counterSaleQuoteAfter117,
+  readCounterSaleMarker117,
+  sameFields117,
+  type CounterSaleMarkerDraft117,
+} from '../domain/counter-quote117';
 
 export class NetworkError extends Error {
   constructor(message = 'Sin internet por ahora.') {
@@ -118,6 +124,20 @@ export interface EngineIdentity {
   deviceCode: string;
 }
 
+export interface CreateCounterSale117 {
+  baseRevision: number;
+  deliverNow: boolean;
+  marker: CounterSaleMarkerDraft117;
+}
+
+export interface ReverseCounterSale117 {
+  orderId: string;
+  orderPatch: Fields;
+  payment: { id: string; fields: Fields };
+  quote: { id: string; fields: Fields };
+  reason?: string;
+}
+
 export interface RecoveredRecord {
   entity: EntityName;
   id: string;
@@ -127,6 +147,73 @@ export interface RecoveredRecord {
 
 function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
+}
+
+/**
+ * A counter sale is only acknowledged when the account confirms the canonical order, its single full payment and
+ * the paired draft carrying the matching sale marker. A generic "applied" without those records is not a real ACK.
+ */
+function counterSaleAckProblem117(op: Operation, result: OpResult): string | null {
+  const counterSale = op.counterSale117;
+  const initialPayment = op.initialPayment;
+  if (!counterSale || !initialPayment || !result.record) return 'missing_counter_sale_ack';
+  const order = result.record;
+  if (order.entity !== 'order' || order.id !== op.entityId || order.deleted || order.seq <= 0) return 'missing_counter_sale_ack';
+  const amount = Number(initialPayment.fields.amountCents);
+  if (!Number.isSafeInteger(amount) || amount <= 0) return 'missing_counter_sale_ack';
+  const quoteId = String(op.fields.quoteId ?? '');
+  const folio = typeof order.fields.folio === 'string' ? order.fields.folio : '';
+  if (!quoteId || !folio || order.fields.quoteId !== quoteId || order.fields.origin !== 'propio'
+    || order.fields.modality !== 'recoleccion' || Number(order.fields.totalCents) !== amount
+    || Number(order.fields.itemsCents) !== amount || Number(order.fields.shippingCents) !== 0) {
+    return 'missing_counter_sale_ack';
+  }
+  const related = result.related ?? [];
+  const payment = related.find((record) => record.entity === 'payment' && record.id === initialPayment.id);
+  if (!payment || payment.deleted || payment.seq <= 0 || payment.fields.orderId !== op.entityId
+    || Number(payment.fields.amountCents) !== amount || payment.fields.method !== initialPayment.fields.method
+    || payment.fields.createdAt !== initialPayment.fields.createdAt || payment.fields.createdBy !== initialPayment.fields.createdBy) {
+    return 'missing_counter_sale_ack';
+  }
+  const quote = related.find((record) => record.entity === 'quote' && record.id === quoteId);
+  if (!quote || quote.deleted || quote.seq <= 0 || quote.fields.draft117 == null || quote.fields.status !== 'borrador') {
+    return 'missing_counter_sale_ack';
+  }
+  const marker = readCounterSaleMarker117(quote.fields);
+  if (!marker || marker.orderId !== op.entityId || marker.paymentId !== initialPayment.id
+    || marker.folio !== folio || marker.deliverNow !== counterSale.deliverNow
+    || marker.method !== initialPayment.fields.method || marker.amountCents !== amount
+    || marker.createdAt !== String(op.fields.createdAt ?? '')) {
+    return 'missing_counter_sale_ack';
+  }
+  return null;
+}
+
+/** An undo is only acknowledged when the account confirms the cancelled order, its reversal payment and the restored draft. */
+function counterReversalAckProblem117(op: Operation, result: OpResult): string | null {
+  const reversal = op.counterReversal117;
+  if (!reversal || !result.record) return 'missing_counter_reversal_ack';
+  const order = result.record;
+  if (order.entity !== 'order' || order.id !== op.entityId || order.deleted || order.seq <= 0 || order.fields.state !== 'cancelado') {
+    return 'missing_counter_reversal_ack';
+  }
+  const related = result.related ?? [];
+  const payment = related.find((record) => record.entity === 'payment' && record.id === reversal.payment.id);
+  if (!payment || payment.deleted || payment.seq <= 0 || payment.fields.orderId !== op.entityId
+    || Number(payment.fields.amountCents) !== Number(reversal.payment.fields.amountCents)
+    || payment.fields.reverses !== reversal.payment.fields.reverses
+    || payment.fields.method !== reversal.payment.fields.method
+    || payment.fields.createdAt !== reversal.payment.fields.createdAt
+    || payment.fields.createdBy !== reversal.payment.fields.createdBy) {
+    return 'missing_counter_reversal_ack';
+  }
+  const quote = related.find((record) => record.entity === 'quote' && record.id === reversal.quote.id);
+  if (!quote || quote.deleted || quote.seq <= 0 || Object.hasOwn(quote.fields, 'counterSale117')
+    || readCounterSaleMarker117(quote.fields) != null || quote.fields.draft117 == null
+    || !sameFields117(quote.fields, reversal.quote.fields)) {
+    return 'missing_counter_reversal_ack';
+  }
+  return null;
 }
 
 /** The keys in META.recoveredHidden, or none when it is missing or unreadable (P-19). */
@@ -361,16 +448,49 @@ export class SyncEngine {
   }
 
   /** Assigns the display folio in the same local transaction that creates the order. */
-  createOrder(id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment'], booking?: { workshop: string; current: () => boolean }): Promise<Operation> {
+  createOrder(
+    id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment'],
+    booking?: { workshop: string; current: () => boolean }, counterSale?: CreateCounterSale117,
+  ): Promise<Operation> {
     return this.serializeMutation(async () => {
       await this.requireOrders('order');
       const existing = await this.store.getRecord('order', id);
-      if (existing) throw new Error('Este pedido ya estaba guardado.');
+      // A tombstone left by a refused attempt (stale revision, conflict) does not own the id: the same attempt can retry.
+      if (existing && !existing.deleted) throw new Error('Este pedido ya estaba guardado.');
       const quoteId = String(fields.quoteId);
       const existingQuote = await this.store.getRecord('quote', quoteId);
-      const paired = existingQuote?.fields.draft117 != null || fields.booking117 != null || booking != null;
+      const pairedDraft = existingQuote?.fields.draft117 != null;
+      if (counterSale) {
+        if (counterQuote || booking || fields.booking117 != null) throw new Error('Revisa la cotización antes de guardar.');
+        if (!existingQuote || existingQuote.deleted || !pairedDraft) throw new Error('Abre un borrador v1.17 propio para vender.');
+        const quote = existingQuote.fields;
+        if (quote.status !== 'borrador' || quote.entry === 'mostrador'
+          || quote.sent117 != null || quote.answer117 != null || quote.sentAt != null || quote.validUntil != null
+          || quote.counterSale117 != null) {
+          throw new Error('Este borrador ya no está disponible para venta.');
+        }
+        if (existingQuote.revision !== counterSale.baseRevision) {
+          throw new Error('La cotización cambió. Vuelve a abrirla para vender.');
+        }
+        if (counterSale.marker.orderId !== id || counterSale.marker.paymentId !== initialPayment?.id
+          || counterSale.marker.deliverNow !== counterSale.deliverNow) {
+          throw new Error('Revisa la venta antes de guardar.');
+        }
+        const total = quote.finalPriceCents;
+        if (typeof total !== 'number' || !Number.isSafeInteger(total) || total <= 0) {
+          throw new Error('Revisa el precio de la venta antes de guardarla.');
+        }
+        if (!initialPayment || Number(initialPayment.fields.amountCents) !== total) {
+          throw new Error('Revisa el pago antes de guardar.');
+        }
+        if (fields.origin !== 'propio' || fields.modality !== 'recoleccion' || Number(fields.shippingCents) !== 0
+          || fields.itemsCents !== total || fields.totalCents !== total) {
+          throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+        }
+      }
+      const paired = pairedDraft || fields.booking117 != null || booking != null;
       let agreed: ReturnType<typeof agreedOrder117> = null;
-      if (paired) {
+      if (paired && !counterSale) {
         if (!booking || !booking.current()) throw new Error('La reserva ya no está disponible.');
         if (counterQuote) throw new Error('Esta venta ya se guardó.');
         if (!existingQuote || existingQuote.deleted) throw new Error('Esta cotización ya no existe.');
@@ -378,7 +498,8 @@ export class SyncEngine {
         if (!agreed) throw new Error('Revisa la cotización antes de guardar.');
       }
       const duplicate = (await this.store.listRecords()).some((entry) =>
-        entry.entity === 'order' && !entry.deleted && entry.fields.quoteId === quoteId);
+        entry.entity === 'order' && !entry.deleted && entry.fields.quoteId === quoteId
+        && !(counterSale && entry.fields.state === 'cancelado'));
       const reserved = (await this.store.listConflicts()).some(({ op, current }) =>
         op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === quoteId && current?.id !== op.entityId);
       if (duplicate || reserved) throw new Error('Esta cotización ya se convirtió en pedido.');
@@ -388,7 +509,8 @@ export class SyncEngine {
       const agreedFolio = agreed?.folio ?? null;
       const next = agreedFolio != null ? localHigh : Math.max(localHigh, serverHigh) + 1;
       const withFolio: Fields = { ...fields, folio: agreedFolio ?? formatFolio(this.identity.deviceCode, next) };
-      if (paired) {
+      let counterSaleQuote: Fields | undefined;
+      if (paired && !counterSale) {
         if (!agreed || !matchesAgreed117(withFolio, agreed)) throw new Error('Revisa la reserva antes de guardar.');
         const parsed = readBooking117(withFolio.booking117);
         if (!parsed) throw new Error('Revisa los datos de la reserva.');
@@ -402,21 +524,41 @@ export class SyncEngine {
         } else if (parsed.paidAt != null) {
           throw new Error('Revisa el pago antes de guardar.');
         }
+      } else if (counterSale && existingQuote) {
+        const marker = { ...counterSale.marker, folio: String(withFolio.folio) };
+        counterSaleQuote = counterSaleQuoteAfter117(existingQuote.fields, marker);
+        const written = readCounterSaleMarker117(counterSaleQuote);
+        const markerProblem = !written
+          || written.orderId !== id
+          || written.paymentId !== String(initialPayment?.id ?? '')
+          || written.folio !== String(withFolio.folio)
+          || written.createdAt !== counterSale.marker.createdAt
+          || counterSale.marker.createdAt !== fields.createdAt
+          || written.deliverNow !== counterSale.deliverNow
+          || written.method !== initialPayment?.fields.method
+          || written.amountCents !== Number(existingQuote.fields.finalPriceCents);
+        if (markerProblem) throw new Error('Revisa la venta antes de guardar.');
       }
-      if (validateRecord('order', withFolio) || (counterQuote && validateRecord('quote', counterQuote))) {
+      if (validateRecord('order', withFolio) || (counterQuote && validateRecord('quote', counterQuote))
+        || (counterSaleQuote && validateRecord('quote', counterSaleQuote))) {
         throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
       }
+      const existingPayment = initialPayment ? await this.store.getRecord('payment', initialPayment.id) : null;
       if (initialPayment && (validateRecord('payment', initialPayment.fields)
         || initialPayment.fields.orderId !== id || initialPayment.fields.reverses || initialPayment.fields.replaces || fields.state !== 'confirmado'
-        || await this.store.getRecord('payment', initialPayment.id))) {
+        || (existingPayment && !existingPayment.deleted))) {
         throw new Error('Revisa el pago antes de guardar.');
       }
-      if (paired && (!booking || !booking.current())) throw new Error('La reserva ya no está disponible.');
+      if (paired && !counterSale && (!booking || !booking.current())) throw new Error('La reserva ya no está disponible.');
       const op = this.op('order', id, 'create', withFolio, { baseRevision: 0, prevOpId: null });
       const companions: LocalRecord[] = [];
       if (counterQuote) {
         op.counterQuote = { fields: counterQuote, baseRevision: 0 };
         companions.push(this.localRecord('quote', quoteId, counterQuote));
+      } else if (counterSale && counterSaleQuote && existingQuote) {
+        const prevOpId = await this.lastPendingMutationOpId(recordKey('quote', quoteId));
+        op.counterSale117 = { fields: counterSaleQuote, baseRevision: existingQuote.revision, prevOpId, deliverNow: counterSale.deliverNow };
+        companions.push({ ...existingQuote, fields: counterSaleQuote });
       }
       if (initialPayment) {
         op.initialPayment = initialPayment;
@@ -425,6 +567,56 @@ export class SyncEngine {
       await this.store.saveLocalMutation(this.localRecord('order', id, withFolio), op, agreedFolio != null ? {} : {
         [META.folioLocalHigh]: String(next),
       }, companions);
+      return op;
+    });
+  }
+
+  /**
+   * #624: writes the cancellation, the payment reversal and the restored draft in one local transaction and one queued
+   * operation, so a failed write leaves none of the three behind and a retry keeps the same operation.
+   */
+  reverseCounterSale117(input: ReverseCounterSale117): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('order');
+      const order = await this.store.getRecord('order', input.orderId);
+      if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
+      if (input.quote.id !== String(order.fields.quoteId)) throw new Error('Esta cotización ya no está disponible.');
+      const quote = await this.store.getRecord('quote', input.quote.id);
+      if (!quote || quote.deleted) throw new Error('Esta cotización ya no está disponible.');
+      if (Object.hasOwn(input.quote.fields, 'counterSale117') || readCounterSaleMarker117(input.quote.fields)) {
+        throw new Error('Revisa la cotización antes de deshacer la venta.');
+      }
+      if (await this.store.getRecord('payment', input.payment.id)) throw new Error('Este pago ya estaba guardado.');
+      const orderFields = { ...order.fields, ...input.orderPatch };
+      if (validateRecord('order', orderFields)) throw new Error('Revisa el pedido antes de deshacer la venta.');
+      if (validateRecord('quote', input.quote.fields)) throw new Error('Revisa la cotización antes de deshacer la venta.');
+      if (validateRecord('payment', input.payment.fields)) throw new Error('Revisa el pago antes de deshacer la venta.');
+      const op = this.op('order', input.orderId, 'update', input.orderPatch, {
+        baseRevision: order.revision,
+        prevOpId: await this.lastPendingOpId('order', input.orderId),
+      });
+      const quotePrevOpId = await this.lastPendingMutationOpId(recordKey('quote', input.quote.id));
+      op.counterReversal117 = {
+        payment: input.payment,
+        quote: {
+          id: input.quote.id,
+          fields: input.quote.fields,
+          baseRevision: quote.revision,
+          prevOpId: quotePrevOpId,
+        },
+        ...(input.reason ? { reason: input.reason } : {}),
+        previousQuoteFields: { ...quote.fields },
+        previousOrderFields: { ...order.fields },
+      };
+      await this.store.saveLocalMutation(
+        { ...order, fields: orderFields },
+        op,
+        {},
+        [
+          { ...quote, fields: input.quote.fields },
+          this.localRecord('payment', input.payment.id, input.payment.fields),
+        ],
+      );
       return op;
     });
   }
@@ -941,6 +1133,9 @@ export class SyncEngine {
     const failed: FailedOp[] = [];
     const latest = new Map<string, LocalRecord>();
     const rejectedPresentations = new Set<string>();
+    const rejectedCounterSales = new Set<string>();
+    const authoritativeQuotes = new Set<string>();
+    const failedReversals: Operation[] = [];
     const heldOpIds = new Set<string>();
     const held = new Map<string, Set<string> | null>();
 
@@ -961,6 +1156,27 @@ export class SyncEngine {
           } else {
             held.set(key, null);
           }
+        }
+        return;
+      }
+      const counterSale = entry.op.counterSale117;
+      const counterReversal = entry.op.counterReversal117;
+      const counterSaleAckProblem = counterSale && (result.status === 'applied' || result.status === 'duplicate')
+        ? counterSaleAckProblem117(entry.op, result) : null;
+      const counterReversalAckProblem = counterReversal && (result.status === 'applied' || result.status === 'duplicate')
+        ? counterReversalAckProblem117(entry.op, result) : null;
+      if (counterSaleAckProblem || counterReversalAckProblem) {
+        // Without the canonical records the account did not confirm the charge (or the undo). Keep the capture in
+        // the failed list and roll the optimistic local projection back to what the florist had before.
+        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: counterSaleAckProblem ?? counterReversalAckProblem!, record: result.record });
+        report.failed += 1;
+        if (counterSale) {
+          rejectedCounterSales.add(String(entry.op.fields.quoteId));
+          latest.set(recordKey('order', entry.op.entityId), tombstone('order', entry.op.entityId));
+          if (entry.op.initialPayment) latest.set(recordKey('payment', entry.op.initialPayment.id), tombstone('payment', entry.op.initialPayment.id));
+        } else if (counterReversal) {
+          latest.set(recordKey('payment', counterReversal.payment.id), tombstone('payment', counterReversal.payment.id));
+          failedReversals.push(entry.op);
         }
         return;
       }
@@ -991,7 +1207,10 @@ export class SyncEngine {
         }
       }
       if (result.record) latest.set(recordKey(result.record.entity, result.record.id), fromRemote(result.record));
-      for (const related of result.related ?? []) latest.set(recordKey(related.entity, related.id), fromRemote(related));
+      for (const related of result.related ?? []) {
+        latest.set(recordKey(related.entity, related.id), fromRemote(related));
+        if (related.entity === 'quote' && !related.deleted) authoritativeQuotes.add(related.id);
+      }
       // A create the server never stored (the quote already has an order, the parent was deleted)
       // leaves a local tombstone instead of an orphan record that would never synchronize.
       const neverStored = (result.status === 'conflict' || result.status === 'gone') && result.record?.id !== entry.op.entityId;
@@ -1005,11 +1224,46 @@ export class SyncEngine {
         const quoteId = String(entry.op.fields.quoteId);
         latest.set(recordKey('quote', quoteId), tombstone('quote', quoteId));
       }
+      if (counterSale && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        rejectedCounterSales.add(String(entry.op.fields.quoteId));
+      }
+      if (counterReversal && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        if (!result.related?.some((item) => item.entity === 'payment' && item.id === counterReversal.payment.id)
+          && !latest.has(recordKey('payment', counterReversal.payment.id))) {
+          latest.set(recordKey('payment', counterReversal.payment.id), tombstone('payment', counterReversal.payment.id));
+        }
+        failedReversals.push(entry.op);
+      }
       if (initialPayment && (missingInitialPayment || ['invalid', 'conflict', 'gone'].includes(result.status))
         && !latest.has(recordKey('payment', initialPayment.id))) {
         latest.set(recordKey('payment', initialPayment.id), tombstone('payment', initialPayment.id));
       }
     });
+    for (const quoteId of rejectedCounterSales) {
+      // An authoritative quote returned by the account wins (it may already carry another sale's marker).
+      if (authoritativeQuotes.has(quoteId)) continue;
+      const key = recordKey('quote', quoteId);
+      const local = await this.store.getRecord('quote', quoteId);
+      if (local && !local.deleted) {
+        const fields: Fields = { ...local.fields };
+        delete fields.counterSale117;
+        latest.set(key, { ...local, fields });
+      }
+    }
+    for (const op of failedReversals) {
+      const reversal = op.counterReversal117;
+      if (!reversal) continue;
+      const quoteKey = recordKey('quote', reversal.quote.id);
+      if (!latest.has(quoteKey) && reversal.previousQuoteFields) {
+        const local = await this.store.getRecord('quote', reversal.quote.id);
+        if (local && !local.deleted) latest.set(quoteKey, { ...local, fields: { ...reversal.previousQuoteFields } });
+      }
+      const orderKey = recordKey('order', op.entityId);
+      if (!latest.has(orderKey) && reversal.previousOrderFields) {
+        const local = await this.store.getRecord('order', op.entityId);
+        if (local && !local.deleted) latest.set(orderKey, { ...local, fields: { ...reversal.previousOrderFields } });
+      }
+    }
 
     const resolved = new Set(results.filter((result) => !heldOpIds.has(result.opId)).map((result) => result.opId));
     const stillPending = new Set(
@@ -1419,6 +1673,12 @@ export class SyncEngine {
     return latest.op.opId;
   }
 
+  /** Last queued op that also writes the record (including counterSale117/counterReversal117 companions). */
+  private async lastPendingMutationOpId(key: string): Promise<string | null> {
+    const pending = (await this.store.listPending()).filter((entry) => mutationKeys(entry.op).includes(key));
+    return pending.at(-1)?.op.opId ?? null;
+  }
+
   /** Original base of the pending chain (#611), not a revision elevated by a partial ACK, pull refresh or conflict prefix. */
   private async pendingChainBaseRevision(
     entity: EntityName,
@@ -1477,10 +1737,16 @@ export class SyncEngine {
 }
 
 function mutationKeys(op: Operation): string[] {
+  const counterReversal = op.counterReversal117;
   return [
     recordKey(op.entity, op.entityId),
     ...(op.counterQuote ? [recordKey('quote', String(op.fields.quoteId))] : []),
+    ...(op.counterSale117 ? [recordKey('quote', String(op.fields.quoteId))] : []),
     ...(op.initialPayment ? [recordKey('payment', op.initialPayment.id)] : []),
+    ...(counterReversal ? [
+      recordKey('payment', counterReversal.payment.id),
+      recordKey('quote', counterReversal.quote.id),
+    ] : []),
   ];
 }
 

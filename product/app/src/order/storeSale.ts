@@ -118,3 +118,14 @@ export async function continueStoreSale(deps: CatalogDeps, sale: Pick<OrderRecor
   await unmarkStoreSale(deps.store, id);
   return delivered;
 }
+
+// #624: v1.17 paired-draft counter sale, exposed next to the preserved legacy registerStoreSale call.
+export {
+  COUNTER_SALE_117_CONFIRMATIONS, acknowledgeCounterQuoteSale117, canSellCounterQuote117,
+  confirmCounterQuoteSale117, continueCounterQuoteSale117, counterQuoteSaleInfo117,
+  counterSale117ConflictFeedback, registerCounterQuote117, undoCounterQuote117, undoCounterQuoteSale117,
+} from './counterQuote117';
+export type {
+  CounterReversal117Input, CounterSale117Ack, CounterSale117Confirmation, CounterSale117ConfirmResult,
+  CounterSale117Info, CounterSale117Input, CounterSale117Retained, CounterSale117Sheet, CounterSale117UndoResult,
+} from './counterQuote117';

@@ -23,6 +23,26 @@ export type Fields = Record<string, FieldValue>;
 
 export type OperationKind = 'create' | 'update' | 'append' | 'delete' | 'accept_merge';
 
+export interface CounterSale117Operation {
+  /** Paired v1.17 quote with its sale marker, written in the same batch as the order and payment. */
+  fields: Fields;
+  baseRevision: number;
+  prevOpId?: string | null;
+  deliverNow: boolean;
+}
+
+export interface CounterReversal117Operation {
+  payment: { id: string; fields: Fields };
+  quote: { id: string; fields: Fields; baseRevision: number; prevOpId?: string | null };
+  reason?: string;
+  /**
+   * Local snapshots for rolling back an unacknowledged reversal. They are not read by the server and keep
+   * the sold marker/order visible locally when the account refuses the reversal (for example, stale revision).
+   */
+  previousQuoteFields?: Fields;
+  previousOrderFields?: Fields;
+}
+
 export interface Operation {
   opId: string;
   deviceId: string;
@@ -35,8 +55,12 @@ export interface Operation {
   baseRevision?: number;
   /** Protected entities: the previous still-pending op of this device on the same record. */
   prevOpId?: string | null;
-  /** Complete accepted snapshot for an atomic counter sale, and its draft revision (0 for a new quote). */
+  /** Legacy accepted-quote counter sale, kept separate from the paired v1.17 contract. */
   counterQuote?: { fields: Fields; baseRevision: number; prevOpId?: string | null };
+  /** #624: sale from an own paired v1.17 draft. Keeps drafts made by an older app untouched. */
+  counterSale117?: CounterSale117Operation;
+  /** #624: atomic compensatory reversal (order cancelled, payment reversed, draft/folio restored). */
+  counterReversal117?: CounterReversal117Operation;
   /** Optional payment captured together with the sale confirmation. */
   initialPayment?: { id: string; fields: Fields };
   protocolVersion: number;

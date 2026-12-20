@@ -378,3 +378,7 @@ Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3
 | F-02 / F-11 | Receta | Quitar el renglón junto al dato y pulsar Deshacer si corresponde. | Recupera la referencia completa. |
 
 Un toque desde la búsqueda con una presentación, dos con varias. Cerrar no edita la receta. La elección A y la comparación están en [E-606](../evidence/E-606-eleccion-presentaciones-web.md).
+
+### F-08 · Venta en mostrador P-129
+
+Cotización propia en borrador → ⋮ → Venta en mostrador → elegir método si cambia Efectivo → confirmar entrega inmediata o recogida posterior → abrir el pedido en Agenda. Tres acciones hasta confirmar, cuatro con otro método. Deshacer está junto al resultado, restituye cotización e inventario y vuelve al menú. [E-624](../evidence/E-624-venta-mostrador-v117.md).

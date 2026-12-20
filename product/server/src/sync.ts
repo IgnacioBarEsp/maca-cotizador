@@ -15,6 +15,8 @@ import {
   folioNumber,
   isProtected,
   normalizePhone,
+  type CounterReversal117Operation,
+  type CounterSale117Operation,
   type EntityName,
   type Fields,
   type OpResult,
@@ -22,6 +24,15 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
+import {
+  counterSaleEligibilityProblem117,
+  counterSaleOrderPatch117,
+  counterSaleQuoteUpdateProblem117,
+  counterSaleRestoredQuoteFields117,
+  counterSaleReversalProblem117,
+  readCounterSaleMarker117,
+  sameFields117,
+} from '../../shared/src/domain/counter-quote117';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
@@ -89,7 +100,11 @@ interface RecordRow {
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
+  returnedRecords?: number[];
 }
+
+const counterSaleOf = (op: Operation): CounterSale117Operation | undefined => op.counterSale117;
+const counterReversalOf = (op: Operation): CounterReversal117Operation | undefined => op.counterReversal117;
 
 const RETRY = Symbol('retry');
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
@@ -237,7 +252,7 @@ async function applyOperation(
   if (problem) {
     // The rejection carries the current server state, so the device can restore its view (review A11).
     const readable = ENTITIES.includes(op.entity) && typeof op.entityId === 'string' && ID_PATTERN.test(op.entityId);
-    return { opId: op.opId, status: 'invalid', record: readable ? await readRecord(env, op.entity, op.entityId) : null, reason: problem };
+    return withCounterRelated117(env, op, { opId: op.opId, status: 'invalid', record: readable ? await readRecord(env, op.entity, op.entityId) : null, reason: problem });
   }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
@@ -247,9 +262,22 @@ async function applyOperation(
         await recordClientErasure(env, op, row.deleted_at, true);
       }
       const record = row ? toRemote(row) : null;
+      const relatedRecords: RemoteRecord[] = [];
       const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
-      const related = payment?.lastOpId === op.opId ? [payment] : undefined;
-      return { opId: op.opId, status: 'duplicate', record, ...(related && { related }) };
+      if (payment?.lastOpId === op.opId) relatedRecords.push(payment);
+      const counterSale = counterSaleOf(op);
+      if (counterSale) {
+        const quote = await readRecord(env, 'quote', String(op.fields.quoteId));
+        if (quote?.lastOpId === op.opId) relatedRecords.push(quote);
+      }
+      const counterReversal = counterReversalOf(op);
+      if (counterReversal) {
+        const reversal = await readRecord(env, 'payment', counterReversal.payment.id);
+        if (reversal?.lastOpId === op.opId) relatedRecords.push(reversal);
+        const quote = await readRecord(env, 'quote', counterReversal.quote.id);
+        if (quote?.lastOpId === op.opId) relatedRecords.push(quote);
+      }
+      return { opId: op.opId, status: 'duplicate', record, ...(relatedRecords.length ? { related: relatedRecords } : {}) };
     }
     let current: RecordRow | null;
     if (op.initialPayment) {
@@ -265,7 +293,7 @@ async function applyOperation(
     // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     if (heldPresentationWrite(env, op, current ? parseFields(current) : null)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     const plan = await planOperation(env, device, op, current, nowIso);
-    if (!('statements' in plan)) return plan;
+    if (!('statements' in plan)) return withCounterRelated117(env, op, plan);
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
       const guard = seed
@@ -304,11 +332,20 @@ async function applyOperation(
           ]
         : [];
       if (seed && plan.returnedRecord !== undefined) plan.returnedRecord += 1;
+      if (seed && plan.returnedRecords) plan.returnedRecords = plan.returnedRecords.map((index) => index + 1);
       const results = await env.DB.batch<RecordRow>([...guard, ...plan.statements]);
-      if (plan.returnedRecord !== undefined) {
-        const rows = results[plan.returnedRecord]?.results ?? [];
+      if (plan.returnedRecord !== undefined || plan.returnedRecords) {
+        const indices = [...(plan.returnedRecord !== undefined ? [plan.returnedRecord] : []), ...(plan.returnedRecords ?? [])];
+        const rows = indices.flatMap((index) => results[index]?.results ?? []);
         const row = rows.find(({ entity }) => entity === op.entity);
-        const related = rows.filter(({ entity }) => entity !== op.entity).map(toRemote);
+        const seen = new Set<string>();
+        const related = rows.filter(({ entity, id }) => {
+          if (entity === op.entity) return false;
+          const key = `${entity}:${id}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).map(toRemote);
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
@@ -428,7 +465,13 @@ async function planOperation(
           receivedInstants('order', null, order.fields, null, nowIso),
         );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
-        return { statements: [...prefix, checkout, ...order.extra], returnedRecord: prefix.length };
+        const checkoutIndex = prefix.length;
+        return {
+          statements: [...prefix, checkout, ...order.extra],
+          ...(order.counterSale
+            ? { returnedRecords: [checkoutIndex, order.quoteWrites.length] }
+            : { returnedRecord: checkoutIndex }),
+        };
       }
       const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
       return {
@@ -619,8 +662,103 @@ async function planOperation(
         if (problem) return invalid(op, problem, current);
       }
       if (op.entity === 'order') {
-        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
+        const problem = await validateOrderChange(
+          env, op.entityId, before, merged, device.uid, Date.parse(nowIso), op.entity === 'order' && counterReversalOf(op) !== undefined,
+        );
         if (problem) return invalid(op, problem, current);
+      }
+      const counterReversal = op.entity === 'order' ? counterReversalOf(op) : undefined;
+      if (counterReversal) {
+        if (merged.state !== 'cancelado'
+          || Object.keys(op.fields).some((key) => !['state', 'stateHistory', 'cancelledAt', 'cancelOutcome', 'cancelNote'].includes(key))) {
+          return invalid(op, 'bad_conversion', current);
+        }
+        const quoteId = typeof before.quoteId === 'string' ? before.quoteId : '';
+        if (!quoteId || counterReversal.quote.id !== quoteId) return invalid(op, 'bad_conversion', current);
+        const quoteRow = await readRow(env, 'quote', quoteId);
+        if (!quoteRow || quoteRow.deleted_at) return invalid(op, 'unknown_quote', current);
+        const quoteFields = parseFields(quoteRow);
+        const marker = readCounterSaleMarker117(quoteFields);
+        if (!marker || marker.orderId !== op.entityId) return invalid(op, 'venta_no_encontrada', current);
+        const quoteChained = counterReversal.quote.prevOpId != null
+          && quoteRow.last_op_id === counterReversal.quote.prevOpId && quoteRow.updated_by === device.code;
+        if (quoteRow.revision !== counterReversal.quote.baseRevision && !quoteChained) {
+          return invalid(op, 'stale_quote_revision', current);
+        }
+        if (Object.hasOwn(counterReversal.quote.fields, 'counterSale117')
+          || !sameFields117(counterReversal.quote.fields, counterSaleRestoredQuoteFields117(quoteFields))) {
+          return invalid(op, 'bad_fields:counterSale117:datos', current);
+        }
+        const quoteProblem = validateRecord('quote', counterReversal.quote.fields)
+          ?? newImpossibleInstant('quote', quoteFields, counterReversal.quote.fields);
+        if (quoteProblem) return invalid(op, quoteProblem, current);
+        const originalRow = await readRow(env, 'payment', marker.paymentId);
+        if (!originalRow || originalRow.deleted_at) return invalid(op, 'unknown_payment', current);
+        const originalFields = parseFields(originalRow);
+        const { results: paymentRows } = await env.DB.prepare(
+          "SELECT id, fields FROM records WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.orderId') = ?",
+        ).bind(op.entityId).all<{ id: string; fields: string }>();
+        const existingReversal = paymentRows.some((row) => {
+          const fields = JSON.parse(row.fields) as Fields;
+          return fields.reverses === marker.paymentId;
+        });
+        const registeredReversal = await env.DB.prepare('SELECT payment_id FROM payment_reversal WHERE reverses = ?')
+          .bind(marker.paymentId).first();
+        if (existingReversal || registeredReversal) return conflict(op, current, 'already_reversed');
+        if (paymentRows.length !== 1 || paymentRows[0]!.id !== marker.paymentId) return invalid(op, 'pago_invalido', current);
+        if (await readRow(env, 'payment', counterReversal.payment.id)) return invalid(op, 'payment_id_in_use', current);
+        const reversalFields = counterReversal.payment.fields;
+        const paymentFieldsProblem = paymentProblem(reversalFields, device.uid, nowIso);
+        if (paymentFieldsProblem) return invalid(op, paymentFieldsProblem, current);
+        if (reversalFields.orderId !== op.entityId || reversalFields.reverses !== marker.paymentId
+          || reversalFields.replaces != null || Number(reversalFields.amountCents) >= 0
+          || Number(reversalFields.amountCents) !== -Number(originalFields.amountCents)
+          || reversalFields.method !== originalFields.method
+          || !reversalMatches(reversalFields, originalFields)) {
+          return invalid(op, 'reversal_mismatch', current);
+        }
+        const reversalProblem = counterSaleReversalProblem117({
+          orderId: op.entityId, quoteId, orderFields: before, quoteFields,
+          payments: [{ id: marker.paymentId, fields: originalFields }],
+          actor: device.uid, canSell: can(device, permissionFor('order')),
+        });
+        if (reversalProblem) return invalid(op, reversalProblem, current);
+        const statements: D1PreparedStatement[] = [applied];
+        statements.push(log('payment', counterReversal.payment.id, 'append'));
+        statements.push(env.DB.prepare(
+          `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+           VALUES ('payment', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?) RETURNING *`,
+        ).bind(
+          counterReversal.payment.id, op.opId, device.code, JSON.stringify(reversalFields),
+          receivedInstants('payment', null, reversalFields, null, nowIso),
+        ));
+        const paymentIndex = statements.length - 1;
+        statements.push(env.DB.prepare('INSERT INTO payment_reversal (reverses, payment_id) VALUES (?, ?)')
+          .bind(marker.paymentId, counterReversal.payment.id));
+        statements.push(log('quote', quoteId, 'update'));
+        statements.push(env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+           WHERE entity = 'quote' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+        ).bind(
+          JSON.stringify(counterReversal.quote.fields),
+          receivedInstants('quote', quoteFields, counterReversal.quote.fields, quoteRow.received, nowIso, quoteRow.received_fallback ?? null, quoteRow.last_write ?? null),
+          op.opId, device.code, quoteId, quoteRow.revision,
+        ));
+        const quoteIndex = statements.length - 1;
+        statements.push(guard());
+        statements.push(env.DB.prepare('DELETE FROM order_quote WHERE quote_id = ? AND order_id = ?').bind(quoteId, op.entityId));
+        statements.push(log('order', op.entityId, 'update'));
+        statements.push(env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+           WHERE entity = 'order' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+        ).bind(
+          JSON.stringify(merged),
+          receivedInstants('order', before, merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+          op.opId, device.code, op.entityId, current.revision,
+        ));
+        const orderIndex = statements.length - 1;
+        statements.push(guard());
+        return { statements, returnedRecords: [paymentIndex, quoteIndex, orderIndex] };
       }
       const removedImageStatements = (() => {
         if (op.entity !== 'quote' || before.draft117 == null) return [];
@@ -793,9 +931,11 @@ async function prepareOrder(
   op: Operation,
   nowIso: string,
   log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
-): Promise<{ fields: Fields; extra: D1PreparedStatement[]; quoteWrites: D1PreparedStatement[]; quoteRevision: number } | OpResult> {
+): Promise<{ fields: Fields; extra: D1PreparedStatement[]; quoteWrites: D1PreparedStatement[]; quoteRevision: number; counterSale?: boolean } | OpResult> {
   const { quoteId, folio: requested, state, origin } = op.fields;
   const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
+  const counterSale = counterSaleOf(op);
+  const counterFlow = counterSale !== undefined;
   if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
@@ -817,7 +957,7 @@ async function prepareOrder(
   if (op.fields.booking117 != null && (before == null || quote?.deleted_at)) {
     return invalid(op, 'bad_fields:booking117:datos', null);
   }
-  if (before?.draft117 != null) {
+  if (before?.draft117 != null && !counterFlow) {
     const workshop = env.isolatedWorkshop?.id;
     if (typeof workshop !== 'string' || !readSentFields117(before, { workshop, proposal: quoteId, session: 'server' })) {
       return invalid(op, 'bad_fields:booking117:datos', null);
@@ -831,7 +971,7 @@ async function prepareOrder(
     if (winner) return conflict(op, winner, 'order_exists');
   }
   if (quote?.deleted_at) return gone(op, null);
-  const bookingFlow = before?.draft117 != null || incomingBookingRaw != null;
+  const bookingFlow = !counterFlow && (before?.draft117 != null || incomingBookingRaw != null);
   const incomingBooking = incomingBookingRaw != null ? readBooking117(incomingBookingRaw) : null;
   if (bookingFlow && (before?.draft117 == null || incomingBookingRaw == null || incomingBooking == null)) {
     return invalid(op, 'bad_fields:booking117:datos', null);
@@ -840,6 +980,37 @@ async function prepareOrder(
   let accepted = before;
   let quoteRevision = quote?.revision ?? 0;
   const quoteWrites: D1PreparedStatement[] = [];
+  if (counterFlow) {
+    if (!counterSale || !before || !quote || before.draft117 == null) return invalid(op, 'bad_fields:draft117:datos', null);
+    if (op.counterQuote || incomingBookingRaw != null || op.fields.booking117 != null) return invalid(op, 'bad_fields:booking117:datos', null);
+    if (origin !== 'propio' || before.entry === 'mostrador') return invalid(op, 'bad_quote_origin', null);
+    if (before.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
+    if (before.createdBy !== device.uid) return invalid(op, 'bad_fields:createdBy:autor', null);
+    if (before.anonymizedAt) return invalid(op, 'anonymized', null);
+    if (before.sent117 != null || before.answer117 != null || before.sentAt != null || before.validUntil != null) {
+      return invalid(op, 'bad_fields:draft117:estado', null);
+    }
+    if (before.counterSale117 != null) return invalid(op, 'already_sold', null);
+    const chained = counterSale.prevOpId != null && quote.last_op_id === counterSale.prevOpId && quote.updated_by === device.code;
+    if (counterSale.baseRevision !== quoteRevision && !chained) return invalid(op, 'stale_quote_revision', null);
+    accepted = { ...counterSale.fields };
+    if (counterSaleQuoteUpdateProblem117(before, accepted)) return invalid(op, 'bad_fields:counterSale117:datos', null);
+    const marker = readCounterSaleMarker117(accepted);
+    if (!marker || marker.createdAt !== op.fields.createdAt
+      || marker.orderId !== op.entityId || marker.deliverNow !== counterSale.deliverNow
+      || marker.paymentId !== op.initialPayment?.id || marker.amountCents !== Number(accepted.finalPriceCents)
+      || marker.method !== op.initialPayment?.fields.method || marker.folio !== requested) {
+      return invalid(op, 'bad_fields:counterSale117:datos', null);
+    }
+    const saleProblem = validateRecord('quote', accepted)
+      ?? newImpossibleInstant('quote', before, accepted)
+      ?? validateQuoteUpdate(before, accepted, now);
+    if (saleProblem) return invalid(op, saleProblem, null);
+    const eligibility = counterSaleEligibilityProblem117({
+      quoteId, fields: before, actor: device.uid, canSell: can(device, permissionFor('order')),
+    });
+    if (eligibility) return invalid(op, eligibility === 'borrador_ya_vendido' ? 'already_sold' : 'bad_fields:counterSale117:datos', null);
+  }
   if (op.counterQuote) {
     if (origin !== 'mostrador') return invalid(op, 'bad_quote_origin', null);
     const counter = op.counterQuote;
@@ -881,7 +1052,7 @@ async function prepareOrder(
     quoteRevision += 1;
   }
   if (!accepted) return invalid(op, 'unknown_quote', null);
-  if (!bookingFlow && accepted.status !== 'aceptada') return invalid(op, 'quote_not_accepted', null);
+  if (!bookingFlow && !counterFlow && accepted.status !== 'aceptada') return invalid(op, 'quote_not_accepted', null);
   if ((accepted.entry === 'mostrador') !== (origin === 'mostrador')) return invalid(op, 'bad_quote_origin', null);
   let agreed: ReturnType<typeof agreedOrder117> = null;
   if (bookingFlow) {
@@ -928,6 +1099,17 @@ async function prepareOrder(
       }
     } else {
       return invalid(op, 'bad_fields:booking117:datos', null);
+    }
+  } else if (counterFlow) {
+    if (state !== 'confirmado') return invalid(op, 'bad_state_transition', null);
+    if (!op.initialPayment) return invalid(op, 'bad_initial_payment', null);
+    const total = Number(accepted.finalPriceCents);
+    if (Number(op.fields.totalCents) !== total || Number(op.fields.itemsCents) !== total || Number(op.fields.shippingCents) !== 0
+      || op.fields.modality !== 'recoleccion' || origin !== 'propio') {
+      return invalid(op, 'quote_snapshot:totalCents', null);
+    }
+    if (Number(op.initialPayment.fields.amountCents) !== total || total <= 0 || !Number.isSafeInteger(total)) {
+      return invalid(op, 'bad_initial_payment', null);
     }
   }
   const snapshot: Fields = agreed ? { ...agreed.snapshot } : orderQuoteSnapshot(accepted);
@@ -980,10 +1162,43 @@ async function prepareOrder(
     if (!suffix) return invalid(op, 'folio_exhausted', null);
     folio = `${requested}-${suffix}`;
   }
+  if (counterFlow) {
+    const marker = readCounterSaleMarker117(accepted);
+    if (!marker || marker.orderId !== op.entityId || marker.paymentId !== op.initialPayment?.id
+      || marker.deliverNow !== counterSale!.deliverNow || marker.method !== op.initialPayment!.fields.method
+      || marker.amountCents !== Number(accepted.finalPriceCents)) {
+      return invalid(op, 'bad_fields:counterSale117:datos', null);
+    }
+    accepted.counterSale117 = JSON.stringify({ ...marker, folio });
+    const finalMarker = readCounterSaleMarker117(accepted);
+    if (!finalMarker || finalMarker.folio !== folio || finalMarker.orderId !== op.entityId
+      || finalMarker.paymentId !== op.initialPayment?.id || finalMarker.deliverNow !== counterSale!.deliverNow
+      || finalMarker.method !== op.initialPayment!.fields.method || finalMarker.amountCents !== Number(accepted.finalPriceCents)) {
+      return invalid(op, 'bad_fields:counterSale117:datos', null);
+    }
+    const finalQuoteProblem = validateRecord('quote', accepted) ?? newImpossibleInstant('quote', before, accepted);
+    if (finalQuoteProblem) return invalid(op, finalQuoteProblem, null);
+    quoteWrites.push(log('quote', quoteId, 'update'));
+    quoteWrites.push(env.DB.prepare(
+      `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+       WHERE entity = 'quote' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+    ).bind(
+      JSON.stringify(accepted),
+      receivedInstants('quote', before, accepted, quote!.received, nowIso, quote!.received_fallback ?? null, quote!.last_write ?? null),
+      op.opId, device.code, quoteId, quoteRevision,
+    ));
+    quoteRevision += 1;
+  }
+  const finalOrderFields = { ...orderFields, ...snapshot, folio, folioReview: review };
+  if (counterFlow) {
+    const orderProblem = validateRecord('order', finalOrderFields) ?? newImpossibleInstant('order', null, finalOrderFields);
+    if (orderProblem) return invalid(op, orderProblem, null);
+  }
   return {
-    fields: { ...orderFields, ...snapshot, folio, folioReview: review },
+    fields: finalOrderFields,
     quoteRevision,
     quoteWrites,
+    ...(counterFlow ? { counterSale: true } : {}),
     extra: [
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
@@ -998,6 +1213,11 @@ function validate(op: Operation, device: DeviceContext): string | null {
   // P-21: a collaborator writes only what an administrator allowed her. The record stays as the server has it.
   if (!can(device, permissionFor(op.entity))) return 'sin_permiso';
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
+  const allowedOperationKeys = new Set([
+    'opId', 'deviceId', 'entity', 'entityId', 'kind', 'fields', 'baseRevision', 'prevOpId',
+    'counterQuote', 'counterSale117', 'counterReversal117', 'initialPayment', 'protocolVersion',
+  ]);
+  if (Object.keys(op).some((key) => !allowedOperationKeys.has(key))) return 'bad_conversion';
   const problem = validatePatch(op.fields, op.entity);
   if (problem) return problem;
   if (op.counterQuote !== undefined) {
@@ -1012,6 +1232,33 @@ function validate(op: Operation, device: DeviceContext): string | null {
     const paymentFields = validatePatch(payment.fields, 'payment');
     if (paymentFields) return paymentFields;
   }
+  const counterSale = counterSaleOf(op);
+  if (counterSale !== undefined) {
+    if (op.entity !== 'order' || op.kind !== 'create' || op.counterQuote !== undefined
+      || !counterSale || !Number.isSafeInteger(counterSale.baseRevision) || counterSale.baseRevision < 0
+      || typeof counterSale.deliverNow !== 'boolean'
+      || (counterSale.prevOpId !== undefined && counterSale.prevOpId !== null && typeof counterSale.prevOpId !== 'string')) {
+      return 'bad_conversion';
+    }
+    const quoteFields = validatePatch(counterSale.fields, 'quote');
+    if (quoteFields) return quoteFields;
+  }
+  const counterReversal = counterReversalOf(op);
+  if (counterReversal !== undefined) {
+    if (op.entity !== 'order' || op.kind !== 'update'
+      || !counterReversal?.payment || typeof counterReversal.payment.id !== 'string' || !ID_PATTERN.test(counterReversal.payment.id)
+      || !counterReversal.quote || typeof counterReversal.quote.id !== 'string' || !ID_PATTERN.test(counterReversal.quote.id)
+      || !Number.isSafeInteger(counterReversal.quote.baseRevision) || counterReversal.quote.baseRevision < 0
+      || (counterReversal.quote.prevOpId !== undefined && counterReversal.quote.prevOpId !== null && typeof counterReversal.quote.prevOpId !== 'string')
+      || (counterReversal.reason !== undefined && typeof counterReversal.reason !== 'string')) {
+      return 'bad_conversion';
+    }
+    const paymentFields = validatePatch(counterReversal.payment.fields, 'payment');
+    if (paymentFields) return paymentFields;
+    const quoteFields = validatePatch(counterReversal.quote.fields, 'quote');
+    if (quoteFields) return quoteFields;
+  }
+  if (op.counterSale117 !== undefined && op.counterReversal117 !== undefined) return 'bad_conversion';
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
   return null;
@@ -1191,21 +1438,54 @@ async function paymentChecksProblem(
   return null;
 }
 
-async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
+async function validateOrderChange(
+  env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, counterReversal = false,
+): Promise<string | null> {
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
   const previousHistory = historyOf(before);
   const nextHistory = historyOf(after);
   const stateChanged = before.state !== after.state;
-  if (!preservesPrefix(previousHistory, nextHistory) || nextHistory.length !== previousHistory.length + Number(stateChanged)) {
+  const added = nextHistory.slice(previousHistory.length);
+  const reversalChain = counterReversal && stateChanged && after.state === 'cancelado' && added.length >= 1 && added.length <= 4;
+  const allowedAdded = reversalChain ? added.length : Number(stateChanged);
+  if (!preservesPrefix(previousHistory, nextHistory) || nextHistory.length !== previousHistory.length + allowedAdded) {
     return 'bad_fields:stateHistory:auditoria';
   }
+  if (reversalChain) {
+    let expected: StateChange[];
+    try {
+      const patch = counterSaleOrderPatch117(before, {
+        actor: uid, at: String(after.cancelledAt ?? after.createdAt ?? ''),
+        ...(typeof after.cancelNote === 'string' ? { reason: after.cancelNote } : {}),
+      });
+      expected = (JSON.parse(String(patch.stateHistory)) as StateChange[]).slice(previousHistory.length);
+    } catch {
+      return 'bad_state_transition';
+    }
+    if (added.length !== expected.length || added.some((change, index) =>
+      change.from !== expected[index]?.from || change.to !== expected[index]?.to)) {
+      return 'bad_state_transition';
+    }
+  }
   if (stateChanged) {
-    const latest = nextHistory.at(-1);
-    const kind = orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
-    if (!kind || !latest || latest.from !== before.state || latest.to !== after.state) return 'bad_state_transition';
-    if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
+    if (reversalChain && added.length > 1) {
+      let from = before.state as OrderState;
+      for (const change of added) {
+        if (change.from !== from || !orderTransition(from, change.to, after.modality as DeliveryMode)) return 'bad_state_transition';
+        if (change.by !== uid || Date.parse(change.at) > now + FUTURE_DATE_MARGIN_MS) {
+          return 'bad_fields:stateHistory:auditoria';
+        }
+        from = change.to;
+      }
+      if (from !== after.state) return 'bad_state_transition';
+    } else {
+      const latest = nextHistory.at(-1);
+      const kind = orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
+      if (!kind || !latest || latest.from !== before.state || latest.to !== after.state) return 'bad_state_transition';
+      if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
+    }
     if (after.state === 'confirmado' && before.state === 'pendiente_anticipo' && !hasAdvanceOverride(overridesOf(before), overridesOf(after))) {
       const paid = await env.DB.prepare(
         `SELECT 1 FROM records p WHERE p.entity = 'payment' AND p.deleted_at IS NULL
@@ -1402,6 +1682,34 @@ function toRemote(row: RecordRow): RemoteRecord {
     deleted: row.deleted_at !== null,
     fields: row.deleted_at ? {} : parseFields(row),
   };
+}
+
+/**
+ * #624: when a counter sale or its undo is refused, the device also needs the account's current paired draft and
+ * payment so it can restore the sold marker/restored draft without losing what the florist captured.
+ */
+async function withCounterRelated117(env: Env, op: Operation, result: OpResult): Promise<OpResult> {
+  if ((!op.counterSale117 && !op.counterReversal117) || result.status === 'applied' || result.status === 'duplicate') return result;
+  const related = [...(result.related ?? [])];
+  const seen = new Set(related.map((record) => `${record.entity}:${record.id}`));
+  const add = async (entity: EntityName, id: unknown) => {
+    if (typeof id !== 'string' || !ID_PATTERN.test(id)) return;
+    const key = `${entity}:${id}`;
+    if (seen.has(key)) return;
+    const record = await readRecord(env, entity, id);
+    if (!record) return;
+    seen.add(key);
+    related.push(record);
+  };
+  if (op.counterSale117) {
+    await add('quote', op.fields.quoteId);
+    if (op.initialPayment) await add('payment', op.initialPayment.id);
+  }
+  if (op.counterReversal117) {
+    await add('quote', op.counterReversal117.quote?.id);
+    await add('payment', op.counterReversal117.payment?.id);
+  }
+  return related.length > 0 ? { ...result, related } : result;
 }
 
 function invalid(op: Operation, reason: string, row: RecordRow | null): OpResult {

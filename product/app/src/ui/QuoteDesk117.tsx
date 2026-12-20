@@ -21,8 +21,25 @@ import type { ReviewProps117 } from './reviewProps117';
 import { sameReviewScope117, type ReviewFactory117 } from '../shell/reviewFactory117';
 import { acceptFromEditor117, undoFromEditor117 } from '../quote/bookFromEditor117';
 import type { WorkshopTarget117 } from './workshopNav117';
+import type { CatalogDeps } from '../catalog/repository';
+import {
+  canSellCounterQuote117,
+  counterQuoteSaleInfo117,
+  type CounterSale117Info,
+} from '../order/counterQuote117';
+import { CounterSale117 } from './CounterSale117';
+import { counterSale117EntryEnabled } from './counterSale117Contract';
+import { counterSale117EligibilityMessage } from './useCounterSale117';
 
-type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117; initialList?: boolean };
+type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
+  port: Port117;
+  commit?: typeof saveWorkspace117;
+  reviewFactory?: ReviewFactory117;
+  initialList?: boolean;
+  /** #624 · P-129: permiso de pedidos y ejecutor con el guard de escritura de la sesión. */
+  canCounterSale117?: boolean;
+  runCounterSale117?: <T>(work: (deps: CatalogDeps) => Promise<T>) => Promise<T | null>;
+};
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
 type Origin117 = { kind: 'home' } | { kind: 'list'; mode: ListMode117 } | { kind: 'clients' };
@@ -31,7 +48,7 @@ type Leave117 = WorkshopTarget117 | 'back';
 type LeaveAsk117 = { leave: Leave117; fresh: boolean; incomplete: boolean };
 
 /** #597 · Qué recibe el foco después de una transición (web). */
-type Focus117 = 'book' | 'editor' | 'heading';
+type Focus117 = 'book' | 'editor' | 'heading' | 'menu';
 type Opened117 = {
   state: Workspace117;
   base: SavedWorkspace117['base'];
@@ -53,6 +70,7 @@ const FOCUS117: Record<Focus117, string> = {
   book: '[data-testid="book-page"] h1',
   editor: '[data-testid="editor-book"], [data-testid="editor-preview"]',
   heading: 'h1, [role="heading"]',
+  menu: '[data-testid="quote-menu-117"], [data-testid="counter-sale-117-menu-entry"], [data-testid="quote-menu-panel-117"], [role="heading"], h1',
 };
 /** #597 · Destinos que la entrada sabe abrir; salir del borrador hacia ellos lo guarda primero. */
 const LEAVE_TARGETS117: ReadonlySet<WorkshopTarget117> = new Set<WorkshopTarget117>(['home', 'agenda', 'clients', 'more', 'alerts']);
@@ -89,6 +107,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [review, setReview] = useState<ReviewProps117 | null>(null);
   const [toastBottom, setToastBottom] = useState<number | null>(null);
   const [leaveAsk, setLeaveAsk] = useState<LeaveAsk117 | null>(null);
+  const [counterSale, setCounterSale] = useState<{ key: number; quoteId: string } | null>(null);
+  const [counterSaleRefreshKey, setCounterSaleRefreshKey] = useState(0);
   const rootRef = useRef<View>(null);
   const listRef = useRef(list);
   listRef.current = list;
@@ -99,6 +119,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const bookLeaveRef = useRef<((target: WorkshopTarget117) => void) | null>(null);
   const canBookRef = useRef(props.canBook117);
   canBookRef.current = props.canBook117;
+  const canCounterSaleRef = useRef(props.canCounterSale117);
+  canCounterSaleRef.current = props.canCounterSale117;
+  const counterSaleOriginRef = useRef<HTMLElement | null>(null);
+  const counterSaleSeqRef = useRef(0);
 
   const ctxRef = useRef(props.ctx);
   const portRef = useRef(props.port);
@@ -131,6 +155,34 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     const id = ++toastSeqRef.current;
     setToast({ id, text });
   }, []);
+
+  /** #624 · Abre la hoja P-129 sobre el borrador sin desmontar el menú de origen. */
+  const openCounterSale = useCallback((quoteId: string, info?: CounterSale117Info): void => {
+    if (!counterSale117EntryEnabled()) return;
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+    if (quoteId.length === 0) return;
+    if (!portRef.current.current(ctxRef.current)) return;
+    if (info !== undefined && !canSellCounterQuote117(info)) return;
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const active = document.activeElement;
+      counterSaleOriginRef.current = active instanceof HTMLElement ? active : null;
+    }
+    setToast(null);
+    setCounterSale((previous) => {
+      if (previous !== null) return previous;
+      counterSaleSeqRef.current += 1;
+      return { key: counterSaleSeqRef.current, quoteId };
+    });
+  }, []);
+
+  /** #624 · Cierra P-129, avisa si hubo reversión y devuelve el foco al menú de origen. */
+  const closeCounterSale = useCallback((notice?: string): void => {
+    counterSaleOriginRef.current = null;
+    setCounterSale(null);
+    setCounterSaleRefreshKey((key) => key + 1);
+    if (notice !== undefined && notice.trim().length > 0) showToast(notice);
+    focusRef.current = 'menu';
+  }, [showToast]);
 
   const loadDrafts = useCallback(async (): Promise<void> => {
     const read = ++readSeqRef.current;
@@ -517,6 +569,41 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const receive = useCallback((handoff: Handoff117, current: () => Workspace117 | null): void => {
     if (!mountedRef.current || lockedRef.current) return;
     const input = handoff.input;
+    const editorEventKind = input.kind === 'editor'
+      ? String((input.event as { kind?: unknown }).kind ?? '')
+      : '';
+    if (counterSale117EntryEnabled() && input.kind === 'editor' && /counter|mostrador|store.?sale/i.test(editorEventKind)) {
+      if (busyRef.current) return;
+      if (canCounterSaleRef.current === false) {
+        showToast('Tu cuenta no puede vender en mostrador.');
+        return;
+      }
+      const quoteId = handoff.state.binding?.pair.scope.proposal
+        ?? openedRef.current?.state.binding?.pair.scope.proposal
+        ?? '';
+      if (quoteId.length > 0) {
+        const deps = portRef.current.deps;
+        void (async () => {
+          try {
+            const info = await counterQuoteSaleInfo117(deps, quoteId, {
+              permission: canCounterSaleRef.current !== false,
+            });
+            if (!mountedRef.current || lockedRef.current) return;
+            if (!canSellCounterQuote117(info)) {
+              showToast(counterSale117EligibilityMessage(info.reason));
+              return;
+            }
+            openCounterSale(quoteId, info);
+          } catch (error) {
+            if (!mountedRef.current || lockedRef.current) return;
+            showToast(error instanceof Error && error.message.trim()
+              ? error.message
+              : counterSale117EligibilityMessage(null));
+          }
+        })();
+      }
+      return;
+    }
     if (input.kind === 'home') {
       const action = input.action;
       if (action.kind === 'quotes' || action.kind === 'waiting') {
@@ -639,7 +726,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       return;
     }
     onHandoffRef.current(handoff);
-  }, [goLeave, loadDrafts, openDraft, openList, openReview, rowsState, setOpenedSafe, showToast, startBook]);
+  }, [goLeave, loadDrafts, openCounterSale, openDraft, openList, openReview, rowsState, setOpenedSafe, showToast, startBook]);
 
   useLayoutEffect(() => {
     mountedRef.current = true;
@@ -715,6 +802,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setBusy(false);
       setToast(null);
       setLeaveAsk(null);
+      setCounterSale(null);
+      counterSaleOriginRef.current = null;
       setLoading(false);
       setFailed(false);
       setRowsState(null);
@@ -753,25 +842,40 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   // #597 · Regla 9: el foco va a la pantalla nueva (Apartar, el borrador o el título del destino) y no al inicio.
   useEffect(() => {
     const want = focusRef.current;
-    if (want === null || props.locked || Platform.OS !== 'web' || typeof requestAnimationFrame !== 'function') return;
+    if (want === null || props.locked || Platform.OS !== 'web') return;
+    const hasRaf = typeof requestAnimationFrame === 'function';
     let frames = 0;
     let frame = 0;
     const tick = (): void => {
       if (focusRef.current !== want) return;
       const root = rootRef.current as unknown as HTMLElement | null;
-      const el = root !== null && typeof root.querySelector === 'function' ? root.querySelector<HTMLElement>(FOCUS117[want]) : null;
+      let el: HTMLElement | null = null;
+      if (want === 'menu') {
+        const origin = counterSaleOriginRef.current;
+        if (origin !== null && origin.isConnected) el = origin;
+      }
+      if (el === null && root !== null && typeof root.querySelector === 'function') {
+        el = root.querySelector<HTMLElement>(FOCUS117[want]);
+      }
       if (el !== null) {
         focusRef.current = null;
-        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        if (want === 'menu') counterSaleOriginRef.current = null;
+        const originControl = want === 'menu' && (
+          el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'INPUT'
+          || el.tagName === 'TEXTAREA' || el.getAttribute('role') === 'button'
+        );
+        if (!originControl && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
         el.focus();
         return;
       }
       frames += 1;
-      if (frames < 60) frame = requestAnimationFrame(tick);
+      if (frames < 60 && hasRaf) frame = requestAnimationFrame(tick);
       else focusRef.current = null;
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    tick();
+    return () => {
+      if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    };
   });
 
   const rows = rowsState !== null && rowsState.key === props.ctx.key && rowsState.port === props.port
@@ -859,6 +963,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           initialEditor={opened?.state}
           busy={busy}
           drafts={rows}
+          counterSalePort={props.port}
+          canCounterSale117={props.canCounterSale117}
+          counterSaleRefreshKey={counterSaleRefreshKey}
+          onCounterSale117={openCounterSale}
           onDesk={receive}
         />
       )}
@@ -907,6 +1015,22 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
             {toast.text}
           </Text>
         </View>
+      ) : null}
+      {counterSale117EntryEnabled() && counterSale !== null && !props.locked ? (
+        <CounterSale117
+          key={`${counterSale.quoteId}:${counterSale.key}`}
+          port={props.port}
+          quoteId={counterSale.quoteId}
+          permission={props.canCounterSale117 !== false}
+          scope={`${props.ctx.data.workshop}:${props.ctx.data.sessionKey}`.length > 0
+            ? `${props.ctx.data.workshop}:${props.ctx.data.sessionKey}`.slice(0, 120)
+            : 'default'}
+          nextId={props.nextId}
+          {...(props.runCounterSale117 !== undefined ? { run: props.runCounterSale117 } : {})}
+          night={props.night}
+          textScale={props.textScale ?? 1}
+          onClose={closeCounterSale}
+        />
       ) : null}
     </View>
   );

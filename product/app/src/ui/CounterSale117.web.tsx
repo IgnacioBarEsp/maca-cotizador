@@ -1,0 +1,399 @@
+import { useEffect, useRef, useState } from 'react';
+import { formatMoney } from '../catalog/format';
+import { PAYMENT_NAMES } from '../order/payments';
+import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_SCREEN } from './counterSale117Contract';
+import {
+  counterSaleLayout117,
+  useCounterSale117,
+  type CounterSale117Props,
+  type CounterSale117Tone,
+} from './useCounterSale117';
+
+export type { CounterSale117Props } from './useCounterSale117';
+export { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_SCREEN, COUNTER_SALE_117_SCREEN_NAMES, COUNTER_SALE_117_ACTION_NAMES, COUNTER_SALE_117_ACTIONS, COUNTER_SALE_117_MENU } from './counterSale117Contract';
+
+const CSS_117 = `
+.cs117-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(19,46,82,.5);overflow:hidden}
+.cs117-overlay.night{background:rgba(0,0,0,.72)}
+.cs117-overlay *{box-sizing:border-box}
+.cs117-sheet{width:100%;max-width:480px;max-height:calc(100dvh - 40px);overflow-y:auto;overflow-x:hidden;padding:20px;border-radius:24px;border:1px solid #5B6B7E;background:#FFF9EF;color:#153253;overflow-wrap:anywhere;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.cs117-overlay.night .cs117-sheet{border-color:#94A3B8;background:#101C2C;color:#FFF9EF}
+.cs117-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.cs117-title{margin:0;flex:1 1 180px;min-width:0;line-height:1.2}
+.cs117-scroll{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cs117-summary{display:flex;flex-direction:column;gap:10px;border:1px solid #5B6B7E;border-radius:16px;padding:14px;background:#fff}
+.cs117-overlay.night .cs117-summary{border-color:#94A3B8;background:#16263A}
+.cs117-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.cs117-methods{display:flex;flex-wrap:wrap;gap:8px}
+.cs117-btn{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;border-radius:16px;border:1px solid #153253;background:#153253;color:#fff;padding:12px 16px;font-weight:700;line-height:1.35;text-align:center;cursor:pointer;white-space:normal}
+.cs117-btn:disabled{opacity:.5;cursor:default}
+.cs117-btn.secondary{background:#fff;color:#153253;border-color:#5B6B7E}
+.cs117-overlay.night .cs117-btn.secondary{background:#1B2A3D;color:#FFF9EF;border-color:#94A3B8}
+.cs117-chip{min-height:48px;border-radius:16px;border:1px solid #5B6B7E;background:#fff;color:#153253;padding:10px 16px;font-weight:600;line-height:1.35;cursor:pointer;max-width:100%}
+.cs117-chip[aria-checked="true"]{background:#153253;border-color:#153253;color:#fff;font-weight:700}
+.cs117-overlay.night .cs117-chip{background:#16263A;border-color:#94A3B8;color:#FFF9EF}
+.cs117-overlay.night .cs117-chip[aria-checked="true"]{background:#FFF9EF;border-color:#FFF9EF;color:#153253}
+.cs117-chip:disabled{opacity:.55;cursor:default}
+.cs117-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cs117-input{width:100%;max-width:100%;min-height:48px;border:1px solid #5B6B7E;border-radius:16px;padding:10px 14px;background:#fff;color:#153253;font:inherit;line-height:1.4}
+.cs117-input:disabled{opacity:.55}
+textarea.cs117-input{min-height:84px;resize:vertical}
+.cs117-overlay.night .cs117-input{border-color:#94A3B8;background:#16263A;color:#FFF9EF}
+.cs117-notice{display:flex;flex-direction:column;gap:10px;border-width:1px;border-style:solid;border-radius:16px;padding:14px}
+.cs117-notice .cs117-btn{align-self:flex-start;width:auto;max-width:100%}
+.cs117-actions{display:flex;flex-direction:column;gap:10px}
+button.cs117-btn:focus-visible,.cs117-chip:focus-visible,.cs117-input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+@media (max-width:560px){
+  .cs117-overlay{align-items:flex-end;padding:20px 0 0}
+  .cs117-sheet{max-height:calc(100dvh - 20px);border-radius:24px 24px 0 0;padding:20px}
+}
+@media (prefers-reduced-motion:reduce){.cs117-overlay *{transition:none!important;animation:none!important}}
+`;
+
+const TONE: Record<CounterSale117Tone, { bg: string; border: string; text: string; nightBg: string; nightBorder: string; nightText: string }> = {
+  verde: { bg: '#DCFCE7', border: '#166534', text: '#14532D', nightBg: '#123B2A', nightBorder: '#4ADE80', nightText: '#ECFDF5' },
+  terracota: { bg: '#FDE8E2', border: '#9A3412', text: '#7A271A', nightBg: '#4A1F18', nightBorder: '#FCA5A5', nightText: '#FFF1EC' },
+  ocre: { bg: '#FEF3C7', border: '#92400E', text: '#5C3B00', nightBg: '#4A3406', nightBorder: '#FCD34D', nightText: '#FFF8E1' },
+};
+
+/** P-129 · Renderer web responsive v1.17 (360 × 800, texto 100–200 %, controles de 48 px). */
+export function CounterSale117(props: CounterSale117Props) {
+  const rawScale = props.textScale ?? 1;
+  const scale = Math.min(2, Math.max(1, Number.isFinite(rawScale) ? rawScale : 1));
+  const night = props.night === true;
+  const [width, setWidth] = useState<number>(() => (typeof window !== 'undefined' ? window.innerWidth : 360));
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const onResize = (): void => setWidth(window.innerWidth);
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const layout = counterSaleLayout117(width, scale);
+  const px = (size: number): string => `${size * scale}px`;
+
+  const {
+    info,
+    loading,
+    loadError,
+    status,
+    feedback,
+    busy,
+    checkingAck,
+    undoBusy,
+    method,
+    name,
+    note,
+    knownOrderId,
+    selectedMethods,
+    confirmations,
+    eligible,
+    canConfirm,
+    canReviewAck,
+    canClose,
+    undoAction,
+    undoVisible,
+    undoExpired,
+    undoFocusToken,
+    totalCents,
+    bouquet,
+    size,
+    ineligibleMessage,
+    reloadInfo,
+    setMethod,
+    setName,
+    setNote,
+    submit,
+    checkAck,
+    undo,
+    close,
+  } = useCounterSale117(props);
+
+  const undoRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (undoFocusToken === 0 || !undoVisible || busy || undoBusy) return;
+    let cancelled = false;
+    let frame = 0;
+    const focusUndo = (): void => {
+      if (!cancelled) undoRef.current?.focus();
+    };
+    focusUndo();
+    if (typeof requestAnimationFrame === 'function') {
+      frame = requestAnimationFrame(focusUndo);
+      return () => {
+        cancelled = true;
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+      };
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [undoFocusToken, undoVisible, busy, undoBusy]);
+
+  // La hoja no aparece en borradores externos, enviados o con apartado vigente.
+  if (!loading && info !== null && !eligible && status === 'idle' && !busy && !undoBusy) return null;
+
+  const ink = night ? '#FFF9EF' : '#153253';
+  const muted = night ? '#CBD5E1' : '#465568';
+  const fieldsEditable = eligible && !busy && !undoBusy && status !== 'pending_ack' && status !== 'confirmed';
+  const showConfirmations = info !== null && (eligible || status !== 'idle' || busy || undoBusy);
+  const showAck = canReviewAck && knownOrderId !== null;
+  const totalLabel = totalCents === null ? 'Sin precio' : formatMoney(totalCents);
+  const tone = feedback ? TONE[feedback.tone] : null;
+  const noticeStyle = tone
+    ? {
+        backgroundColor: night ? tone.nightBg : tone.bg,
+        borderColor: night ? tone.nightBorder : tone.border,
+        color: night ? tone.nightText : tone.text,
+      }
+    : undefined;
+
+  return (
+    <div
+      className={`cs117-overlay${night ? ' night' : ''}`}
+      data-workshop-screen={COUNTER_SALE_117_SCREEN}
+      data-testid="counter-sale-117-sheet"
+      data-layout={layout.compact ? 'compact' : 'wide'}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="counterSale117Title"
+    >
+      <style>{CSS_117}</style>
+      <div
+        className="cs117-sheet"
+        style={{ maxWidth: layout.sheetMaxWidth, padding: layout.gutter }}
+      >
+        <div className="cs117-scroll">
+          <div className="cs117-header">
+            <h2
+              id="counterSale117Title"
+              data-testid="counter-sale-117-title"
+              className="cs117-title"
+              style={{ color: ink, fontSize: px(24) }}
+            >
+              {COUNTER_SALE_117_LABELS.title}
+            </h2>
+            <button
+              type="button"
+              className="cs117-btn secondary"
+              data-testid="counter-sale-117-close"
+              aria-label={COUNTER_SALE_117_LABELS.close}
+              disabled={!canClose}
+              onClick={close}
+              style={{ width: 'auto', minHeight: layout.minTarget, color: ink, fontSize: px(14) }}
+            >
+              {COUNTER_SALE_117_LABELS.close}
+            </button>
+          </div>
+
+          {loading ? (
+            <p data-testid="counter-sale-117-loading" role="status" style={{ color: muted, fontSize: px(15), margin: 0 }}>
+              {COUNTER_SALE_117_LABELS.loading}
+            </p>
+          ) : null}
+
+          {loadError !== null ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p data-testid="counter-sale-117-error" role="alert" style={{ color: night ? '#FCA5A5' : '#7A271A', fontSize: px(15), margin: 0 }}>
+                {loadError}
+              </p>
+              <button
+                type="button"
+                className="cs117-btn"
+                data-testid="counter-sale-117-retry"
+                onClick={reloadInfo}
+                style={{ minHeight: layout.minTarget, fontSize: px(15) }}
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : null}
+
+          {!loading && info !== null ? (
+            <>
+              <div className="cs117-summary" data-testid="counter-sale-117-summary">
+                <div className="cs117-row">
+                  <span style={{ color: muted, fontSize: px(14) }}>{COUNTER_SALE_117_LABELS.bouquet}</span>
+                  <strong style={{ color: ink, fontSize: px(16) }}>{bouquet || 'Ramo'}</strong>
+                </div>
+                <div className="cs117-row">
+                  <span style={{ color: muted, fontSize: px(14) }}>{COUNTER_SALE_117_LABELS.size}</span>
+                  <strong style={{ color: ink, fontSize: px(16) }}>{size || 'Original'}</strong>
+                </div>
+                <div className="cs117-row" style={{ alignItems: 'flex-end' }}>
+                  <span style={{ color: muted, fontSize: px(14) }}>{COUNTER_SALE_117_LABELS.total}</span>
+                  <strong style={{ color: ink, fontSize: px(26), lineHeight: 1.2 }}>{totalLabel}</strong>
+                </div>
+              </div>
+
+              {!eligible && status !== 'pending_ack' && status !== 'confirmed' ? (
+                <p data-testid="counter-sale-117-ineligible" role="alert" style={{ color: night ? '#FCA5A5' : '#7A271A', fontSize: px(15), margin: 0 }}>
+                  {ineligibleMessage ?? 'No se puede vender este borrador en mostrador.'}
+                </p>
+              ) : null}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ color: ink, fontSize: px(15), fontWeight: 600 }}>{COUNTER_SALE_117_LABELS.method}</span>
+                <div className="cs117-methods" role="radiogroup" aria-label={COUNTER_SALE_117_LABELS.method}>
+                  {selectedMethods.map((item) => {
+                    const selected = method === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={PAYMENT_NAMES[item]}
+                        data-testid={`counter-sale-117-method-${item}`}
+                        className="cs117-chip"
+                        disabled={!fieldsEditable}
+                        onClick={() => setMethod(item)}
+                        style={{ minHeight: layout.minTarget, fontSize: px(15) }}
+                      >
+                        {PAYMENT_NAMES[item]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="cs117-field">
+                <span style={{ color: ink, fontSize: px(14), fontWeight: 600 }}>{COUNTER_SALE_117_LABELS.recipient}</span>
+                <input
+                  className="cs117-input"
+                  data-testid="counter-sale-117-recipient"
+                  aria-label={COUNTER_SALE_117_LABELS.recipient}
+                  value={name}
+                  disabled={!fieldsEditable}
+                  maxLength={120}
+                  autoCapitalize="words"
+                  autoComplete="off"
+                  placeholder="Opcional"
+                  onChange={(event) => setName(event.currentTarget.value)}
+                  style={{ minHeight: layout.minTarget, fontSize: px(16) }}
+                />
+              </label>
+
+              <label className="cs117-field">
+                <span style={{ color: ink, fontSize: px(14), fontWeight: 600 }}>{COUNTER_SALE_117_LABELS.note}</span>
+                <textarea
+                  className="cs117-input"
+                  data-testid="counter-sale-117-note"
+                  aria-label={COUNTER_SALE_117_LABELS.note}
+                  value={note}
+                  disabled={!fieldsEditable}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="Opcional"
+                  onChange={(event) => setNote(event.currentTarget.value)}
+                  style={{ fontSize: px(16) }}
+                />
+              </label>
+
+              {feedback !== null && noticeStyle !== undefined ? (
+                <div
+                  className="cs117-notice"
+                  data-testid={status === 'pending_ack' ? 'counter-sale-117-pending' : 'counter-sale-117-notice'}
+                  role="alert"
+                  aria-live="assertive"
+                  style={noticeStyle}
+                >
+                  <strong style={{ fontSize: px(15) }}>{feedback.message}</strong>
+                  {status === 'pending_ack' ? (
+                    <span style={{ fontSize: px(14) }}>
+                      El cobro aún no se confirma en la cuenta. Revisa el cobro antes de intentar otro.
+                    </span>
+                  ) : null}
+                  {undoVisible && undoAction !== null ? (
+                    <button
+                      ref={undoRef}
+                      type="button"
+                      className="cs117-btn"
+                      data-testid="counter-sale-117-undo"
+                      aria-label={undoAction.label}
+                      disabled={busy || undoBusy}
+                      onClick={() => { void undo(); }}
+                      style={{ minHeight: layout.minTarget, fontSize: px(15) }}
+                    >
+                      {undoBusy ? COUNTER_SALE_117_LABELS.undoing : undoAction.label}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {busy || undoBusy ? (
+                <p data-testid="counter-sale-117-busy" role="status" style={{ color: muted, fontSize: px(14), margin: 0 }}>
+                  {busy
+                    ? checkingAck ? COUNTER_SALE_117_LABELS.reviewingAck : COUNTER_SALE_117_LABELS.busy
+                    : COUNTER_SALE_117_LABELS.undoing}
+                </p>
+              ) : null}
+
+              {showAck ? (
+                <button
+                  type="button"
+                  className="cs117-btn"
+                  data-testid="counter-sale-117-check-ack"
+                  aria-label={COUNTER_SALE_117_LABELS.reviewAck}
+                  disabled={busy || undoBusy}
+                  onClick={() => { void checkAck(); }}
+                  style={{ minHeight: layout.minTarget, fontSize: px(16) }}
+                >
+                  {checkingAck ? COUNTER_SALE_117_LABELS.reviewingAck : COUNTER_SALE_117_LABELS.reviewAck}
+                </button>
+              ) : null}
+
+              {showConfirmations ? (
+                <div className="cs117-actions">
+                  {confirmations.map((confirmation) => {
+                    const isDeliver = confirmation.deliverNow === true;
+                    const label = isDeliver
+                      ? COUNTER_SALE_117_LABELS.confirmDeliver
+                      : COUNTER_SALE_117_LABELS.confirmReady;
+                    const disabled = !canConfirm;
+                    return (
+                      <button
+                        key={String(confirmation.deliverNow)}
+                        type="button"
+                        className={`cs117-btn${isDeliver ? '' : ' secondary'}`}
+                        data-testid={isDeliver ? 'counter-sale-117-confirm-deliver' : 'counter-sale-117-confirm-ready'}
+                        aria-label={label}
+                        disabled={disabled}
+                        aria-busy={busy && !checkingAck}
+                        onClick={() => { void submit(confirmation.deliverNow); }}
+                        style={{
+                          minHeight: layout.minTarget,
+                          fontSize: px(16),
+                          ...(isDeliver ? {} : { color: ink }),
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {status === 'confirmed' && undoExpired ? (
+                <button
+                  type="button"
+                  className="cs117-btn secondary"
+                  data-testid="counter-sale-117-return"
+                  aria-label={COUNTER_SALE_117_LABELS.returnToMenu}
+                  disabled={!canClose}
+                  onClick={close}
+                  style={{ minHeight: layout.minTarget, color: ink, fontSize: px(15) }}
+                >
+                  {COUNTER_SALE_117_LABELS.returnToMenu}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const CounterSale117Sheet = CounterSale117;
+export const P129CounterSale117 = CounterSale117;

@@ -79,6 +79,15 @@ import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
 import { modelCost, type Catalog } from '../catalog/repository';
 import type { Fields } from '../../../shared/src/protocol/types';
+import { counterSale117EntryEnabled } from '../ui/counterSale117Contract';
+
+export {
+  COUNTER_SALE_117_ACTION_NAMES,
+  COUNTER_SALE_117_ACTIONS,
+  COUNTER_SALE_117_LABELS,
+  COUNTER_SALE_117_SCREEN,
+  COUNTER_SALE_117_SCREEN_NAMES,
+} from '../ui/counterSale117Contract';
 
 const PIN_ACTIVITY_KEY = 'maca-device-pin-last-active-v1';
 
@@ -794,6 +803,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return await writeChange117(api, guard, permission, work);
   };
 
+  const counterSaleEntryEnabled117 = counterSale117EntryEnabled();
+  const canCounterSale117 = counterSaleEntryEnabled117 && canWritePermission('pedidos');
+  const runCounterSale117 = counterSaleEntryEnabled117
+    ? <T,>(work: (deps: CatalogDeps) => Promise<T>): Promise<T | null> =>
+        mutateOrders('pedidos', (deps) => work(deps))
+    : undefined;
+
   const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
     // TODO(#555): el lote cuenta lo encolado en local, no lo que confirma el servidor, y hace un api.change por registro.
     const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
@@ -1232,6 +1248,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           port={port} ctx={ctx} photos={photos} initialList={listOnOpen}
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
+          canCounterSale117={canCounterSale117}
+          {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, {
               can: canWritePermission,

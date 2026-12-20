@@ -49,7 +49,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
+  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117', 'counterSale117'],
   order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes', 'booking117'],
 };
 
@@ -185,6 +185,34 @@ const draft117Check: Check = (value) => {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
   const version = (parsed as { version?: unknown }).version;
   if (typeof version !== 'number' || version !== 1) return 'version';
+  return null;
+};
+
+const counterSale117Check: Check = (value) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
+  const entry = parsed as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  const allowed = ['version', 'orderId', 'paymentId', 'folio', 'deliverNow', 'method', 'amountCents', 'createdAt', 'attemptId', 'scope'];
+  if (keys.some((key) => !allowed.includes(key))) return 'campos';
+  if (entry.version !== 1) return 'version';
+  if (typeof entry.orderId !== 'string' || !ID.test(entry.orderId)) return 'orderId';
+  if (typeof entry.paymentId !== 'string' || !ID.test(entry.paymentId)) return 'paymentId';
+  if (typeof entry.folio !== 'string' || !/^(?:L0-\d{4,9}|D\d{1,9}-\d{4,9}(?:-[B-Z])?)$/.test(entry.folio)) return 'folio';
+  if (typeof entry.deliverNow !== 'boolean') return 'deliverNow';
+  if (typeof entry.method !== 'string' || !(PAYMENT_METHODS as readonly string[]).includes(entry.method)) return 'method';
+  if (typeof entry.amountCents !== 'number' || !Number.isSafeInteger(entry.amountCents) || entry.amountCents <= 0) return 'amountCents';
+  const createdAt = entry.createdAt;
+  if (typeof createdAt !== 'string' || auditInstant(createdAt, {}) !== null) return 'createdAt';
+  if (entry.attemptId !== undefined && (typeof entry.attemptId !== 'string' || !ID.test(entry.attemptId))) return 'attemptId';
+  if (entry.scope !== undefined && (typeof entry.scope !== 'string' || entry.scope.length === 0 || entry.scope.length > 120)) return 'scope';
   return null;
 };
 
@@ -478,6 +506,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
     useSeasonPrices: req(bool),
     draft117: opt(draft117Check),
+    counterSale117: opt(counterSale117Check),
     sent117: opt(sent117Check),
     answer117: opt((value, fields) => {
       if (value == null) return null;
@@ -619,6 +648,9 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
       const absent = markers.every((v) => v === undefined);
       const allNull = markers.every((v) => v === null);
       if (!absent && !allNull) return 'bad_fields:sent117:borrador';
+    }
+    if (fields.counterSale117 != null && (!paired117 || status !== 'borrador' || fields.sent117 != null)) {
+      return 'bad_fields:counterSale117:estado';
     }
     if (pairedSent117) {
       if (status !== 'enviada') return 'bad_fields:sent117:estado';
