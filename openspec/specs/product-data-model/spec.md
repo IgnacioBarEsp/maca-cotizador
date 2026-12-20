@@ -355,3 +355,31 @@ The dictionary SHALL permit a bounded private draft field for a complete proposa
 #### Scenario: Respect retention and recovery
 - **WHEN** a private copy is restored in the authorized workshop or retention anonymizes the quote
 - **THEN** authorized recovery preserves complete options, anonymization removes the private field, and a later update cannot reintroduce it.
+
+### Requirement: Revisar actualizaciones de presentaciones de un insumo existente
+
+El cliente y el Worker SHALL proteger cambios a la lista de presentaciones con revisión vigente, tanto en ficha como en Excel, dejando el estado del servidor intacto ante una revisión obsoleta.
+
+#### Scenario: Dos dispositivos editan la misma lista
+
+- **WHEN** dos usuarios con permiso cambian presentaciones a partir de la misma revisión
+- **THEN** el segundo cambio obsoleto se rechaza y conserva intacta la edición aplicada
+
+#### Scenario: Dos operaciones encadenadas desde el mismo dispositivo
+
+- **WHEN** el insumo recibe dos cambios locales de presentaciones antes de sincronizar
+- **THEN** el motor conserva la cadena correcta y repetir el envío no pierde ni duplica presentaciones
+
+#### Scenario: Rechazar una actualización sin revisión
+
+- **WHEN** un cambio a presentaciones existentes llega sin revisión o antecedente válido
+- **THEN** se rechaza el cambio sin modificar la lista almacenada
+
+### Requirement: Identidad de existencia por presentación
+
+El dominio de existencias SHALL distinguir material, unidad y presentación cuando se conoce su ID, conservando las claves antiguas para importes sin identificación.
+
+#### Scenario: Leer un saldo guardado con formato anterior
+
+- **WHEN** se lee una existencia con clave de material y unidad sin ID de presentación
+- **THEN** se conserva la cantidad bajo la identidad anterior sin asignarla simultáneamente a otras presentaciones

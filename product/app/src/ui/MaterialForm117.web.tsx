@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, SyntheticEvent } from "react";
 import {
   beginForm117,
+  newPresentation117,
   packageUnit117,
   prepareForm117,
+  presentationUnitCost117,
   price117,
 } from "../catalog/materialForm117";
-import type { Form117 } from "../catalog/materialForm117";
+import type { Form117, PresentationForm117 } from "../catalog/materialForm117";
 import { formatMoney, moneyInput } from "../catalog/format";
 import type { MaterialFormProps117 } from "../catalog/materialTypes117";
 import { materialInputOf } from "../catalog/repository";
@@ -31,13 +33,45 @@ const BASE_UNITS = [
   "cuadro",
 ] as const;
 
-export function MaterialForm117(props: MaterialFormProps117) {
+const PRESENTATION_UNITS = [
+  "tallo",
+  "pieza",
+  "varita",
+  "manojo",
+  "pliego",
+  "cuadro",
+  "metro",
+  "paquete",
+  "caja",
+] as const;
+
+type UnitOffer117 = { index: number; unit: string };
+
+type MaterialForm117Props = MaterialFormProps117 & {
+  /** Listing row that opened the form: only focus/scroll, never changes the form data. */
+  focusPresentationId?: string | null;
+  presentationId?: string | null;
+  initialPresentationId?: string | null;
+};
+
+export function MaterialForm117(props: MaterialForm117Props) {
   const originalRef = useRef<MaterialRecord | null>(props.original);
   const original = originalRef.current;
+  const presentationRefs = useRef(new Map<string, HTMLElement>());
+  const focusPresentationId =
+    props.focusPresentationId ??
+    props.presentationId ??
+    props.initialPresentationId ??
+    null;
   const [v, setV] = useState<Form117>(() =>
     beginForm117(original, props.today),
   );
   const [error, setError] = useState("");
+  const [unitOffer, setUnitOffer] = useState<UnitOffer117 | null>(null);
+  const [removedPresentation, setRemovedPresentation] = useState<{
+    row: PresentationForm117;
+    index: number;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
@@ -57,11 +91,126 @@ export function MaterialForm117(props: MaterialFormProps117) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!focusPresentationId) return;
+    const target = presentationRefs.current.get(focusPresentationId);
+    if (!target) return;
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center' });
+    }
+    target.focus({ preventScroll: true });
+  }, [focusPresentationId]);
+
   const patch = (changes: Partial<Form117>): void => {
     setV((prev) => ({ ...prev, ...changes }));
+    setUnitOffer(null);
     if (error !== "") {
       setError("");
     }
+  };
+
+  const patchPresentation = (
+    index: number,
+    changes: Partial<PresentationForm117>,
+  ): void => {
+    setV((prev) => ({
+      ...prev,
+      presentations: prev.presentations.map((entry, i) =>
+        i === index ? { ...entry, ...changes } : entry,
+      ),
+    }));
+    if (error !== "") {
+      setError("");
+    }
+  };
+
+  const addPresentation = (
+    values: Partial<
+      Pick<PresentationForm117, "label" | "unit" | "packN" | "packCost">
+    > = {},
+  ): void => {
+    const { unit, ...rest } = values;
+    setV((prev) => ({
+      ...prev,
+      presentations: [
+        ...prev.presentations,
+        newPresentation117(unit ?? (prev.unit || "tallo"), prev.presentations, rest),
+      ],
+    }));
+    setUnitOffer(null);
+    if (error !== "") {
+      setError("");
+    }
+  };
+
+  const removePresentation = (index: number): void => {
+    const row = v.presentations[index];
+    if (!row || row.source !== "new") return;
+    setV((prev) => {
+      const current = prev.presentations[index];
+      if (!current || current.id !== row.id || current.source !== "new") {
+        return prev;
+      }
+      return {
+        ...prev,
+        presentations: prev.presentations.filter((_, i) => i !== index),
+      };
+    });
+    setRemovedPresentation({ row: { ...row }, index });
+    setUnitOffer(null);
+    if (error !== "") {
+      setError("");
+    }
+  };
+
+  const undoRemovePresentation = (): void => {
+    if (!removedPresentation || busyRef.current) return;
+    const { row, index } = removedPresentation;
+    setV((prev) => {
+      if (prev.presentations.some((entry) => entry.id === row.id)) return prev;
+      const presentations = [...prev.presentations];
+      const target = Math.max(0, Math.min(index, presentations.length));
+      presentations.splice(target, 0, row);
+      return { ...prev, presentations };
+    });
+    setRemovedPresentation(null);
+    setUnitOffer(null);
+    if (error !== "") {
+      setError("");
+    }
+  };
+
+  const changePresentationUnit = (index: number, nextUnit: string): void => {
+    const row = v.presentations[index];
+    if (!row || row.unit === nextUnit) return;
+    if (row.source !== "new") {
+      setUnitOffer({ index, unit: nextUnit });
+      if (error !== "") setError("");
+      return;
+    }
+    setUnitOffer(null);
+    patchPresentation(index, { unit: nextUnit });
+  };
+
+  const addAlternativePresentation = (index: number, unit: string): void => {
+    const row = v.presentations[index];
+    if (!row) return;
+    const taken = new Set(
+      v.presentations.map((entry) => entry.label.trim().toLocaleLowerCase("es")),
+    );
+    const baseLabel = `${row.label.trim() || "Presentación"} (${unit})`;
+    let label = baseLabel;
+    let suffix = 2;
+    while (taken.has(label.toLocaleLowerCase("es"))) {
+      label = `${baseLabel} ${suffix}`;
+      suffix += 1;
+    }
+    addPresentation({
+      label,
+      unit,
+      packN: row.packN,
+      packCost: row.packCost,
+    });
   };
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>): void => {
@@ -294,6 +443,178 @@ export function MaterialForm117(props: MaterialFormProps117) {
             </button>
           </div>
         </details>
+
+        <section className="stack" aria-label="Presentaciones">
+          <b>Presentaciones</b>
+          <small>
+            Cada presentación conserva su nombre, unidad y paquete. Deja vacío
+            el costo del paquete para marcarlo como pendiente; no se podrá usar
+            hasta capturarlo.
+          </small>
+          {v.presentations.map((presentation, index) => {
+            const pending = presentation.packCost.trim() === "";
+            const unitCents = presentationUnitCost117(
+              presentation.packN,
+              presentation.packCost,
+            );
+            const presentationUnits: string[] = [...PRESENTATION_UNITS];
+            if (
+              presentation.unit !== "" &&
+              !presentationUnits.includes(presentation.unit)
+            ) {
+              presentationUnits.push(presentation.unit);
+            }
+            return (
+              <section
+                className="panel stack"
+                key={presentation.id}
+                data-testid={`presentation-${index}`}
+                data-presentation-id={presentation.id}
+                tabIndex={-1}
+                ref={(node) => {
+                  if (node) {
+                    presentationRefs.current.set(presentation.id, node);
+                  } else {
+                    presentationRefs.current.delete(presentation.id);
+                  }
+                }}
+              >
+                <div className="spread">
+                  <b>
+                    {presentation.source === "legacy"
+                      ? "Presentación Actual"
+                      : `Presentación ${index + 1}`}
+                  </b>
+                  {presentation.source === "new" && (
+                    <button
+                      type="button"
+                      className="link"
+                      data-testid={`presentation-remove-${index}`}
+                      disabled={busy}
+                      onClick={() => removePresentation(index)}
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </div>
+
+                <label htmlFor={`presentation-label-${index}`}>Nombre</label>
+                <input
+                  id={`presentation-label-${index}`}
+                  data-testid={`presentation-label-${index}`}
+                  type="text"
+                  value={presentation.label}
+                  onChange={(event) =>
+                    patchPresentation(index, { label: event.target.value })
+                  }
+                />
+
+                <label htmlFor={`presentation-unit-${index}`}>Unidad</label>
+                <select
+                  id={`presentation-unit-${index}`}
+                  data-testid={`presentation-unit-${index}`}
+                  value={presentation.unit}
+                  onChange={(event) =>
+                    changePresentationUnit(index, event.target.value)
+                  }
+                >
+                  {presentationUnits.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
+                </select>
+
+                <label htmlFor={`presentation-count-${index}`}>
+                  Piezas por paquete
+                </label>
+                <input
+                  id={`presentation-count-${index}`}
+                  data-testid={`presentation-count-${index}`}
+                  type="text"
+                  inputMode="numeric"
+                  value={presentation.packN}
+                  onChange={(event) =>
+                    patchPresentation(index, { packN: event.target.value })
+                  }
+                />
+
+                <label htmlFor={`presentation-cost-${index}`}>
+                  Costo del paquete
+                </label>
+                <input
+                  id={`presentation-cost-${index}`}
+                  data-testid={`presentation-cost-${index}`}
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Pendiente"
+                  value={presentation.packCost}
+                  onChange={(event) =>
+                    patchPresentation(index, { packCost: event.target.value })
+                  }
+                />
+
+                <small data-testid={`presentation-unit-cost-${index}`}>
+                  {pending
+                    ? "Costo pendiente · no se podrá usar hasta capturarlo."
+                    : unitCents !== null
+                      ? `Costo unitario calculado: ${formatMoney(unitCents)} por ${presentation.unit}`
+                      : "Revisa las piezas por paquete y el costo del paquete."}
+                </small>
+
+                {unitOffer?.index === index && (
+                  <div
+                    className="msg warn"
+                    role="status"
+                    data-testid={`presentation-unit-offer-${index}`}
+                  >
+                    <span>
+                      {`Esta presentación ya está en uso. Conserva su unidad (${presentation.unit}) y su identificador; crea otra presentación en ${unitOffer.unit}.`}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn"
+                      data-testid={`presentation-copy-${index}`}
+                      disabled={busy}
+                      onClick={() =>
+                        addAlternativePresentation(index, unitOffer.unit)
+                      }
+                    >
+                      Crear otra presentación
+                    </button>
+                  </div>
+                )}
+              </section>
+            );
+          })}
+          {removedPresentation !== null && (
+            <div
+              className="msg"
+              role="status"
+              data-testid="presentation-undo-notice"
+            >
+              <span>Presentación quitada.</span>{" "}
+              <button
+                type="button"
+                className="link"
+                data-testid="presentation-undo"
+                disabled={busy}
+                onClick={undoRemovePresentation}
+              >
+                Deshacer
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn light"
+            data-testid="presentation-add"
+            disabled={busy}
+            onClick={() => addPresentation()}
+          >
+            Añadir presentación
+          </button>
+        </section>
 
         <label htmlFor="stock-season">Precio de temporada (opcional)</label>
         <input

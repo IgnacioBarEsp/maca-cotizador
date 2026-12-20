@@ -5,13 +5,18 @@ import { formatMoney } from '../catalog/format';
 import { price117 } from '../catalog/materialForm117';
 import type { SheetPort117 } from '../catalog/sheetService117';
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import { unitCostCents } from '../../../shared/src/domain/material-presentations';
+import { isPendingPresentation, unitCostCents } from '../../../shared/src/domain/material-presentations';
 import { MaterialForm117 } from './MaterialForm117.web';
 import { Sheet117 } from './Sheet117.web';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
 import { materialStyle117 } from './materialStyle117';
 import { binStyle555, useBinMove555 } from './MoveToBin555.web';
+import { usePresentationView117 } from './usePresentationView117';
+import {
+  materialListRows117,
+  type MaterialListRow117,
+} from '../quote/catalog117';
 
 type Notice117 = { text: string; warn: boolean };
 
@@ -94,12 +99,56 @@ function summary117(m: MaterialRecord, today: string): string {
     chunks.push('Se cobra a su precio');
   }
 
+  const pendingPresentations = (m.presentations ?? []).filter(isPendingPresentation);
+  if (pendingPresentations.length > 0) {
+    const labels = pendingPresentations.map(
+      (presentation) => presentation.label.trim() || 'Sin nombre',
+    );
+    chunks.push(`Costo pendiente: ${labels.join(', ')}`);
+  }
+
   return chunks.join(' · ');
+}
+
+function presentationSummary117(
+  row: MaterialListRow117<MaterialRecord>,
+): string {
+  const chunks: string[] =
+    row.packageCostCents === null
+      ? [row.pending ? 'Costo pendiente' : 'Costo por revisar']
+      : [
+          ...(row.unitCostCents !== null
+            ? [`${formatMoney(row.unitCostCents)} / ${row.unit}`]
+            : []),
+          `${formatMoney(row.packageCostCents)} por paquete de ${row.unitsPerPackage}`,
+        ];
+
+  if (row.packageCostCents === null) {
+    chunks.push(`${row.unitsPerPackage} ${row.unit} por paquete`);
+  }
+  if (row.seasonApplied) {
+    const until =
+      row.presentation?.base === true ? row.material.seasonUntil117 : null;
+    chunks.push(
+      typeof until === 'string' && until.trim() !== ''
+        ? `Temporada hasta ${until}`
+        : 'Temporada',
+    );
+  }
+  if (!row.material.applyFactor) {
+    chunks.push('Se cobra a su precio');
+  }
+
+  const summary = chunks.join(' · ');
+  return row.qualifier ? `${row.qualifier} · ${summary}` : summary;
 }
 
 export function Materials117(props: MaterialsProps117) {
   const { items, today, back, purchase } = props;
+  const season = props.season ?? false;
+  const presentationView = usePresentationView117();
   const [editing, setEditing] = useState<MaterialRecord | null | undefined>(undefined);
+  const [focusPresentationId, setFocusPresentationId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<Notice117 | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -108,29 +157,32 @@ export function Materials117(props: MaterialsProps117) {
   const bin = useBinMove555(props.bin);
 
   const normalizedQuery = normalizeName(query);
-  const pendingItems: MaterialRecord[] = [];
-  const foundItems: MaterialRecord[] = [];
+  const rows = materialListRows117(items, presentationView, query, {
+    today,
+    season,
+  });
+  const pendingRows: MaterialListRow117<MaterialRecord>[] = [];
+  const foundRows: MaterialListRow117<MaterialRecord>[] = [];
 
-  for (const item of items) {
-    if (!item.active) {
-      continue;
-    }
-    if (normalizedQuery.length > 0 && !normalizeName(item.name).includes(normalizedQuery)) {
-      continue;
-    }
-    if (price117(item, today) === 0) {
-      pendingItems.push(item);
+  for (const row of rows) {
+    // The Excel review section is for legacy imported rows with a zero base
+    // price. A presentation's real pending cost (null) stays on its own row.
+    const pending = row.presentation ? false : price117(row.material, today) === 0;
+    if (pending) {
+      pendingRows.push(row);
     } else {
-      foundItems.push(item);
+      foundRows.push(row);
     }
   }
 
   const closeForm = () => {
     setEditing(undefined);
+    setFocusPresentationId(null);
   };
 
   const finishForm = () => {
     setEditing(undefined);
+    setFocusPresentationId(null);
     setQuery('');
     setNotice({ text: 'Precio guardado · Revisa los borradores afectados', warn: false });
   };
@@ -159,9 +211,13 @@ export function Materials117(props: MaterialsProps117) {
       setUndoing(false);
     }
   };
-  const startEdit = (next: MaterialRecord | null) => {
+  const startEdit = (
+    next: MaterialRecord | null,
+    presentationId: string | null = null,
+  ) => {
     if (undoing) return;
     setUndo(null);
+    setFocusPresentationId(next ? presentationId : null);
     setEditing(next);
   };
   if (sheetOpen && props.sheet) return (
@@ -178,24 +234,38 @@ export function Materials117(props: MaterialsProps117) {
     </div>
   );
 
-  const rowFor = (m: MaterialRecord, pending: boolean) => (
-    <button
-      disabled={undoing}
-      key={m.id}
-      type="button"
-      className="clientRow"
-      data-testid="stock-row"
-      data-material-id={m.id}
-      onClick={() => startEdit(m)}
-    >
-      {stockGlyph117(!pending && !m.applyFactor)}
-      <span className="clientCopy">
-        <strong>{m.name}</strong>
-        <small>{pending ? 'Sin confirmar' : summary117(m, today)}</small>
-      </span>
-      <span className="next" aria-hidden="true">›</span>
-    </button>
-  );
+  const rowFor = (row: MaterialListRow117<MaterialRecord>, pending: boolean) => {
+    const m = row.material;
+    const presentation = row.presentation;
+    return (
+      <button
+        disabled={undoing}
+        key={row.key}
+        type="button"
+        className="clientRow"
+        data-testid="stock-row"
+        data-material-id={m.id}
+        data-presentation-id={presentation?.id}
+        data-presentation-view={
+          presentationView === 'separate' ? 'separate' : undefined
+        }
+        onClick={() => startEdit(m, presentation?.id ?? null)}
+      >
+        {stockGlyph117(!pending && !m.applyFactor)}
+        <span className="clientCopy">
+          <strong>{m.name}</strong>
+          <small>
+            {presentation
+              ? presentationSummary117(row)
+              : pending
+                ? 'Sin confirmar'
+                : summary117(m, today)}
+          </small>
+        </span>
+        <span className="next" aria-hidden="true">›</span>
+      </button>
+    );
+  };
 
   return (
     <div className="answer117 people117 stock117">
@@ -268,18 +338,23 @@ export function Materials117(props: MaterialsProps117) {
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
 
-          <div id="results">
-            {foundItems.map((m) => rowFor(m, false))}
+          <div
+            id="results"
+            data-presentation-view={
+              presentationView === 'separate' ? 'separate' : undefined
+            }
+          >
+            {foundRows.map((row) => rowFor(row, false))}
 
-            {pendingItems.length > 0 && (
+            {pendingRows.length > 0 && (
               <details open={normalizedQuery.length > 0}>
-                <summary>{`Del Excel por revisar · ${pendingItems.length}`}</summary>
+                <summary>{`Del Excel por revisar · ${pendingRows.length}`}</summary>
                 <p>Confirma la unidad y el costo antes de usarlos. Algunos nombres pueden ser variantes de otro insumo.</p>
-                {pendingItems.map((m) => rowFor(m, true))}
+                {pendingRows.map((row) => rowFor(row, true))}
               </details>
             )}
 
-            {foundItems.length === 0 && pendingItems.length === 0 && (
+            {foundRows.length === 0 && pendingRows.length === 0 && (
               <p className="empty">
                 No se encontró.{' '}
                 <button type="button" className="link" onClick={() => startEdit(null)}>
@@ -294,6 +369,7 @@ export function Materials117(props: MaterialsProps117) {
           <MaterialForm117
             {...props}
             original={editing}
+            focusPresentationId={focusPresentationId}
             close={closeForm}
             done={finishForm}
             {...(bin.available && editing !== null ? {

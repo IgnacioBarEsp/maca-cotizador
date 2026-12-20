@@ -514,6 +514,48 @@ describe('catálogo de la app', () => {
     expect((await d.store.listPending())).toHaveLength(1);
   });
 
+  it('lee icon y color como null por ausencia y conserva decoración, presentaciones y unidad al editar (#607)', async () => {
+    const d = deps();
+    await d.store.applyPullPage([{
+      entity: 'material', id: 'mat-previo', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
+      fields: {
+        createdBy: 'florista', createdAt: '2026-11-01T00:00:00Z',
+        name: 'Listón previo', kind: 'insumo', recipeUnit: 'metro',
+        packagePriceCents: 9000, unitsPerPackage: 30, applyFactor: true, active: true,
+      },
+    }], {});
+    const legacy = (await loadCatalog(d.store)).materials.find((item) => item.id === 'mat-previo');
+    expect(legacy).toMatchObject({ icon: null, color: null });
+    if (!legacy) throw new Error('material previo no encontrado');
+    const legacyInput = materialInputOf(legacy);
+    await saveMaterial(d, legacy.id, { ...legacyInput, packagePriceCents: 9500 }, legacyInput);
+    expect((await d.store.listPending()).at(-1)?.op.fields).toEqual({ packagePriceCents: 9500 });
+    const legacyEdited = (await loadCatalog(d.store)).materials.find((item) => item.id === legacy.id);
+    expect(legacyEdited).toMatchObject({ icon: null, color: null, packagePriceCents: 9500 });
+
+    const presentations = [{ id: 'p-caja', label: 'Caja ficticia', unitsPerPackage: 10, recipeUnit: 'caja', packagePriceCents: 10000, active: true }];
+    const created = await saveMaterial(d, null, material({ name: 'Rosa decorada', icon: 'flor', color: '#AABBCC', presentations }));
+    const saved = (await loadCatalog(d.store)).materials.find((item) => item.id === created.id)!;
+    expect(saved).toMatchObject({ icon: 'flor', color: '#AABBCC', presentations });
+
+    const input = materialInputOf(saved);
+    await saveMaterial(d, created.id, { ...input, packagePriceCents: 30000 }, input);
+    const updated = (await loadCatalog(d.store)).materials.find((item) => item.id === created.id)!;
+    expect(updated).toMatchObject({ icon: 'flor', color: '#AABBCC', packagePriceCents: 30000, presentations });
+    expect(updated.presentations?.[0]?.recipeUnit).toBe('caja');
+
+    await saveMaterial(d, created.id, material({ name: 'Rosa decorada', packagePriceCents: 31000 }));
+    const kept = (await loadCatalog(d.store)).materials.find((item) => item.id === created.id)!;
+    expect(kept).toMatchObject({ icon: 'flor', color: '#AABBCC', presentations });
+
+    const current = materialInputOf(kept);
+    await expect(saveMaterial(d, created.id, {
+      ...current,
+      presentations: [{ ...presentations[0]!, recipeUnit: 'kilo' }],
+    })).rejects.toBeInstanceOf(ValidationError);
+    expect((await loadCatalog(d.store)).materials.find((item) => item.id === created.id)).toEqual(kept);
+  });
+
   it('guarda, cambia y quita la foto opcional de un insumo sin romper registros previos', async () => {
     const d = deps();
     await d.store.applyPullPage([{

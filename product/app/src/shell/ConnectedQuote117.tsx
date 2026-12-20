@@ -1251,6 +1251,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : (
             <Materials117
               today={localDate(new Date())}
+              season={ctx.data.season}
               items={(api.catalog?.materials ?? []).filter((item) => item.binnedAt117 === undefined)}
               {...(canEdit ? { bin: binPort('catalogo') } : {})}
               sheet={canEdit ? {

@@ -49,6 +49,7 @@ describe('prefs117', () => {
       reduceMotion: WEB_DEFAULT_PREFERENCES.motion === 'reducido',
       large: false,
       pin: false,
+      presentationView: 'grouped',
     });
     expect(DEFAULT_PREFS117.audio).toBe(WEB_DEFAULT_PREFERENCES.sounds);
     expect(DEFAULT_PREFS117.vibration).toBe(WEB_DEFAULT_PREFERENCES.vibration);
@@ -97,6 +98,7 @@ describe('prefs117', () => {
       reduceMotion: true,
       large: true,
       pin: true,
+      presentationView: 'separate',
     })).toEqual<Prefs117>({
       appearance: 'device',
       audio: false,
@@ -104,6 +106,7 @@ describe('prefs117', () => {
       reduceMotion: true,
       large: true,
       pin: true,
+      presentationView: 'separate',
     });
   });
 
@@ -115,6 +118,7 @@ describe('prefs117', () => {
       reduceMotion: true,
       large: true,
       pin: true,
+      presentationView: 'grouped',
     });
     expect(readPrefs117({ sounds: false, vibration: false, motion: 'reducido' })).toEqual({
       ...DEFAULT_PREFS117,
@@ -122,6 +126,57 @@ describe('prefs117', () => {
       vibration: false,
       reduceMotion: true,
     });
+  });
+
+  it('la vista de presentaciones usa Agrupadas para settings viejos y valores inválidos', () => {
+    expect(readPrefs117({ appearance: 'night', audio: true }).presentationView).toBe('grouped');
+    expect(readPrefs117('{"appearance":"night","sounds":true}').presentationView).toBe('grouped');
+    for (const presentationView of ['', 'grid', 'GROUPED', 'separate ', null, 0, 1, true, {}, []]) {
+      expect(readPrefs117({ presentationView }).presentationView).toBe('grouped');
+    }
+    expect(readPrefs117({ presentationView: 'grouped' }).presentationView).toBe('grouped');
+    expect(readPrefs117({ presentationView: 'separate' }).presentationView).toBe('separate');
+
+    const input = { appearance: 'night', presentationView: 'separate', otroAjuste: 'se conserva' };
+    const snapshot = { ...input };
+    const read = readPrefs117(input);
+    expect(read.presentationView).toBe('separate');
+    expect(read.appearance).toBe('night');
+    expect(input).toEqual(snapshot);
+  });
+
+  it('guarda la vista sin pisar otros ajustes, recarga al día y notifica', () => {
+    const store = memoryStorage();
+    vi.stubGlobal('localStorage', store);
+    store.setItem(PREFERENCES_KEY, JSON.stringify({
+      appearance: 'night',
+      audio: true,
+      otroAjuste: 'se conserva',
+    }));
+    expect(loadPrefs117()).toMatchObject({
+      appearance: 'night',
+      audio: true,
+      presentationView: 'grouped',
+    });
+
+    let notified = 0;
+    const unsubscribe = subscribePrefs117(() => { notified += 1; });
+    savePrefs117({ ...loadPrefs117(), presentationView: 'separate' });
+    expect(notified).toBe(1);
+    expect(JSON.parse(store.getItem(PREFERENCES_KEY) ?? '{}')).toMatchObject({
+      appearance: 'night',
+      audio: true,
+      presentationView: 'separate',
+      otroAjuste: 'se conserva',
+    });
+    expect(loadPrefs117().presentationView).toBe('separate');
+
+    savePrefs117({ ...loadPrefs117(), presentationView: 'grouped' });
+    expect(notified).toBe(2);
+    expect(loadPrefs117().presentationView).toBe('grouped');
+    unsubscribe();
+    savePrefs117({ ...loadPrefs117(), presentationView: 'separate' });
+    expect(notified).toBe(2);
   });
 
   it('resolveTheme117 resuelve dispositivo según el sistema', () => {
@@ -147,6 +202,7 @@ describe('prefs117', () => {
       reduceMotion: true,
       large: true,
       pin: true,
+      presentationView: 'separate',
     };
     savePrefs117(saved);
     expect(notified).toBe(1);
@@ -157,6 +213,7 @@ describe('prefs117', () => {
       reduceMotion: true,
       large: true,
       pin: true,
+      presentationView: 'separate',
       sounds: false,
       motion: 'reducido',
     });

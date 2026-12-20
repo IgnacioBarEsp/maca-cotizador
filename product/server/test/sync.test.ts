@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { consumedCostCents } from '../../shared/src/domain/material-presentations';
+import { NetworkError, SyncEngine, type Transport } from '../../shared/src/protocol/index';
 import { PROTOCOL_VERSION, type Fields, type Operation, type PushResponse } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
@@ -545,5 +546,582 @@ describe('protocolo v1 contra el Worker', () => {
     const secondRecord = await a.store.getRecord('order', second);
     expect(secondRecord?.fields.folio).toBe(`${firstFolio}-B`);
     expect(secondRecord?.fields.folioReview).toBe(true);
+  });
+
+  describe('presentaciones de material con revisión (#611)', () => {
+    const fixture = (colorId: string, label: string) => ({
+      name: 'Material ficticio',
+      colors: JSON.stringify([{ id: colorId, label: 'Rojo ficticio', hex: '#cc0000', active: true }]),
+      presentations: JSON.stringify([{
+        id: id('pre'),
+        label,
+        size: 'Grande',
+        colorId,
+        active: true,
+        unitsPerPackage: 10,
+        packagePriceCents: 2500,
+      }]),
+    });
+
+    it('acepta dos cambios pendientes encadenados del mismo dispositivo', async () => {
+      const a = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+      const first = fixture(colorId, 'Lista ficticia uno');
+      const second = fixture(colorId, 'Lista ficticia dos');
+      await a.engine.update('material', material, { presentations: first.presentations });
+      await a.engine.update('material', material, { presentations: second.presentations });
+      const [one, two] = await a.store.listPending();
+      expect(one?.op).toMatchObject({ baseRevision: 1, prevOpId: null });
+      expect(two?.op).toMatchObject({ baseRevision: 1, prevOpId: one?.op.opId });
+      const report = await a.engine.sync();
+      expect(report).toMatchObject({ state: 'synced', conflicts: 0, pending: 0 });
+      const stored = JSON.parse((await serverRecord('material', material))?.fields ?? '{}') as Fields;
+      expect(JSON.parse(String(stored.presentations))).toEqual(JSON.parse(second.presentations));
+    });
+
+    it('rechaza el segundo cambio con la misma base sin borrar la lista anterior', async () => {
+      const a = await newClient();
+      const b = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+      await b.engine.sync();
+      const listA = fixture(colorId, 'Lista ficticia A');
+      const listB = fixture(colorId, 'Lista ficticia B');
+      await a.engine.update('material', material, { presentations: listA.presentations });
+      await b.engine.update('material', material, { presentations: listB.presentations });
+      expect((await a.engine.sync()).state).toBe('synced');
+      const report = await b.engine.sync();
+      expect(report.conflicts).toBe(1);
+      const row = await env.DB.prepare('SELECT revision, updated_by, fields FROM records WHERE entity = ? AND id = ?')
+        .bind('material', material).first<{ revision: number; updated_by: string | null; fields: string }>();
+      expect(row?.revision).toBe(2);
+      expect(row?.updated_by).toBe(a.link.deviceCode);
+      expect(JSON.parse(String((JSON.parse(row?.fields ?? '{}') as Fields).presentations))).toEqual(JSON.parse(listA.presentations));
+      expect(JSON.parse(String((await b.store.getRecord('material', material))?.fields.presentations))).toEqual(JSON.parse(listA.presentations));
+    });
+
+    it('rechaza una actualización de presentaciones sin revisión base, incluso null', async () => {
+      const a = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+      const before = await serverRecord('material', material);
+      for (const presentations of [null, fixture(colorId, 'Lista ficticia sin revisión').presentations]) {
+        const outcome = await push(env, deviceOf(a), [{
+          opId: crypto.randomUUID(),
+          deviceId: a.link.deviceId,
+          entity: 'material',
+          entityId: material,
+          kind: 'update',
+          fields: { presentations },
+          protocolVersion: PROTOCOL_VERSION,
+        }], new QueryBudget());
+        expect(outcome.results[0]).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
+        const after = await serverRecord('material', material);
+        expect(after?.revision).toBe(before?.revision);
+        expect(after?.fields).toBe(before?.fields);
+      }
+    });
+
+    it('rechaza la lista encadenada a un renombre ordinario y conserva la lista de B', async () => {
+      const a = await newClient();
+      const b = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+      const listA = fixture(colorId, 'Lista ficticia A');
+      const listB = fixture(colorId, 'Lista ficticia B');
+      const bOutcome = await push(env, deviceOf(b), [{
+        opId: crypto.randomUUID(),
+        deviceId: b.link.deviceId,
+        entity: 'material',
+        entityId: material,
+        kind: 'update',
+        fields: { presentations: listB.presentations },
+        baseRevision: 1,
+        protocolVersion: PROTOCOL_VERSION,
+      }], new QueryBudget());
+      expect(bOutcome.results[0]).toMatchObject({ status: 'applied' });
+      expect((await serverRecord('material', material))?.revision).toBe(2);
+
+      const renameOpId = crypto.randomUUID();
+      const outcome = await push(env, deviceOf(a), [
+        {
+          opId: renameOpId,
+          deviceId: a.link.deviceId,
+          entity: 'material',
+          entityId: material,
+          kind: 'update',
+          fields: { name: 'Material ficticio renombrado' },
+          protocolVersion: PROTOCOL_VERSION,
+        },
+        {
+          opId: crypto.randomUUID(),
+          deviceId: a.link.deviceId,
+          entity: 'material',
+          entityId: material,
+          kind: 'update',
+          fields: { presentations: listA.presentations },
+          baseRevision: 1,
+          prevOpId: renameOpId,
+          protocolVersion: PROTOCOL_VERSION,
+        },
+      ], new QueryBudget());
+      expect(outcome.results[0]).toMatchObject({ status: 'applied' });
+      expect(outcome.results[1]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+      const row = await serverRecord('material', material);
+      expect(row?.revision).toBe(3);
+      const writer = await env.DB.prepare('SELECT updated_by FROM records WHERE entity = ? AND id = ?')
+        .bind('material', material).first<{ updated_by: string | null }>();
+      expect(writer?.updated_by).toBe(a.link.deviceCode);
+      const stored = JSON.parse(String(row?.fields ?? '{}')) as Fields;
+      expect(stored.name).toBe('Material ficticio renombrado');
+      expect(JSON.parse(String(stored.presentations))).toEqual(JSON.parse(listB.presentations));
+    });
+
+    it('rechaza un prev ordinario aunque la base sea la revisión inmediata anterior', async () => {
+      const a = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      const listA = fixture(colorId, 'Lista ficticia A');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+      const renameOpId = crypto.randomUUID();
+      const renamed = await push(env, deviceOf(a), [{
+        opId: renameOpId,
+        deviceId: a.link.deviceId,
+        entity: 'material',
+        entityId: material,
+        kind: 'update',
+        fields: { name: 'Material ficticio renombrado' },
+        protocolVersion: PROTOCOL_VERSION,
+      }], new QueryBudget());
+      expect(renamed.results[0]).toMatchObject({ status: 'applied' });
+      expect((await serverRecord('material', material))?.revision).toBe(2);
+
+      for (const prevOpId of [renameOpId, crypto.randomUUID()]) {
+        const outcome = await push(env, deviceOf(a), [{
+          opId: crypto.randomUUID(),
+          deviceId: a.link.deviceId,
+          entity: 'material',
+          entityId: material,
+          kind: 'update',
+          fields: { presentations: listA.presentations },
+          baseRevision: 1,
+          prevOpId,
+          protocolVersion: PROTOCOL_VERSION,
+        }], new QueryBudget());
+        expect(outcome.results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+        const row = await serverRecord('material', material);
+        expect(row?.revision).toBe(2);
+        const stored = JSON.parse(String(row?.fields ?? '{}')) as Fields;
+        expect(JSON.parse(String(stored.presentations))).toEqual(JSON.parse(initial.presentations));
+      }
+    });
+
+    it('acepta alta local y dos ediciones offline encadenadas antes del primer sync; el reintento no duplica', async () => {
+      const a = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      const first = fixture(colorId, 'Lista ficticia uno');
+      const second = fixture(colorId, 'Lista ficticia dos');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.update('material', material, { presentations: first.presentations });
+      await a.engine.update('material', material, { presentations: second.presentations });
+      const pending = await a.store.listPending();
+      expect(pending).toHaveLength(3);
+      expect(pending[0]?.op).toMatchObject({ kind: 'create' });
+      expect(pending[1]?.op).toMatchObject({ baseRevision: 0, prevOpId: pending[0]?.op.opId });
+      expect(pending[2]?.op).toMatchObject({ baseRevision: 0, prevOpId: pending[1]?.op.opId });
+      expect((await a.store.getRecord('material', material))?.revision).toBe(0);
+
+      a.transport.faults = { beforeSend: 0, afterResponse: 1 };
+      expect((await a.engine.sync()).state).toBe('offline');
+      a.transport.faults = { beforeSend: 0, afterResponse: 0 };
+      const report = await a.engine.sync();
+      expect(report).toMatchObject({ state: 'synced', conflicts: 0, pending: 0 });
+      const row = await serverRecord('material', material);
+      expect(row?.revision).toBe(3);
+      const stored = JSON.parse(String(row?.fields ?? '{}')) as Fields;
+      expect(JSON.parse(String(stored.presentations))).toEqual(JSON.parse(second.presentations));
+      const applied = await env.DB.prepare('SELECT COUNT(*) AS n FROM applied_ops WHERE entity = ? AND entity_id = ?')
+        .bind('material', material).first<{ n: number }>();
+      expect(applied?.n).toBe(3);
+    });
+
+    it('rechaza una lista con prev no válido aunque la base iguale la revisión vigente', async () => {
+      const a = await newClient();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+
+      const renameOpId = crypto.randomUUID();
+      const renamed = await push(env, deviceOf(a), [{
+        opId: renameOpId,
+        deviceId: a.link.deviceId,
+        entity: 'material',
+        entityId: material,
+        kind: 'update',
+        fields: { name: 'Material ficticio renombrado' },
+        protocolVersion: PROTOCOL_VERSION,
+      }], new QueryBudget());
+      expect(renamed.results[0]).toMatchObject({ status: 'applied' });
+
+      const snapshot = await serverRecord('material', material);
+      expect(snapshot?.revision).toBe(2);
+      const failedOpId = crypto.randomUUID();
+      const failed = await push(env, deviceOf(a), [{
+        opId: failedOpId,
+        deviceId: a.link.deviceId,
+        entity: 'material',
+        entityId: material,
+        kind: 'update',
+        fields: { presentations: fixture(colorId, 'Lista ficticia fallida').presentations },
+        protocolVersion: PROTOCOL_VERSION,
+      }], new QueryBudget());
+      expect(failed.results[0]).toMatchObject({ status: 'invalid', reason: 'missing_revision' });
+
+      for (const prevOpId of [renameOpId, failedOpId]) {
+        const outcome = await push(env, deviceOf(a), [{
+          opId: crypto.randomUUID(),
+          deviceId: a.link.deviceId,
+          entity: 'material',
+          entityId: material,
+          kind: 'update',
+          fields: { presentations: fixture(colorId, 'Lista ficticia rechazada').presentations },
+          baseRevision: snapshot?.revision,
+          prevOpId,
+          protocolVersion: PROTOCOL_VERSION,
+        }], new QueryBudget());
+        expect(outcome.results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+        const after = await serverRecord('material', material);
+        expect(after?.revision).toBe(snapshot?.revision);
+        expect(after?.fields).toBe(snapshot?.fields);
+      }
+    });
+
+    it('acepta el reintento de un update normal como duplicado', async () => {
+      const a = await newClient();
+      const material = id('mat');
+      await a.engine.create('material', material, materialFields({ name: 'Material ficticio' }));
+      await a.engine.sync();
+      const repeated: Operation = {
+        opId: crypto.randomUUID(),
+        deviceId: a.link.deviceId,
+        entity: 'material',
+        entityId: material,
+        kind: 'update',
+        fields: { name: 'Material ficticio actualizado' },
+        protocolVersion: PROTOCOL_VERSION,
+      };
+      expect((await push(env, deviceOf(a), [repeated], new QueryBudget())).results[0]).toMatchObject({ status: 'applied' });
+      expect((await push(env, deviceOf(a), [repeated], new QueryBudget())).results[0]).toMatchObject({ status: 'duplicate' });
+      const row = await serverRecord('material', material);
+      expect(row?.revision).toBe(2);
+      const stored = JSON.parse(String(row?.fields ?? '{}')) as Fields;
+      expect(stored.name).toBe('Material ficticio actualizado');
+    });
+
+    it.each(['normal', 'batch'] as const)(
+      'reconstruye la lista autoritativa tras ACK perdido y prefijo sin autorizar la base optimista (%s)',
+      async (mode) => {
+        const a = await newClient();
+        const b = await newClient();
+        const base = a.transport;
+        let nextPush: 'normal' | 'prefix' | 'offline' = 'normal';
+        const transport: Transport = {
+          async push(request) {
+            if (nextPush === 'offline') throw new NetworkError();
+            if (nextPush === 'prefix') {
+              nextPush = 'offline';
+              return base.push({ ...request, ops: request.ops.slice(0, 1) });
+            }
+            return base.push(request);
+          },
+          pull: (cursor, epoch, receipts) => base.pull(cursor, epoch, receipts),
+        };
+        const engine = new SyncEngine(
+          a.store,
+          transport,
+          { deviceId: a.link.deviceId, deviceCode: a.link.deviceCode },
+          () => crypto.randomUUID(),
+        );
+        const material = id('mat');
+        const colorId = id('col');
+        const initial = fixture(colorId, 'Lista ficticia inicial');
+        const listP1 = fixture(colorId, 'Lista ficticia P1');
+        const listB = fixture(colorId, 'Lista ficticia B');
+        const listP2 = fixture(colorId, 'Lista ficticia P2');
+        await engine.create('material', material, materialFields(initial));
+        await engine.sync();
+        await b.engine.sync();
+
+        await engine.update('material', material, { presentations: listP1.presentations });
+        const rename = await engine.update('material', material, { name: 'Material ficticio renombrado' });
+        await b.engine.update('material', material, { presentations: listB.presentations });
+        expect((await b.engine.sync()).state).toBe('synced');
+
+        // P1 conflicts and R applies rev3 on the Worker, but the ACK is lost.
+        a.transport.faults = { beforeSend: 0, afterResponse: 1 };
+        expect((await engine.sync()).state).toBe('offline');
+        a.transport.faults = { beforeSend: 0, afterResponse: 0 };
+        expect((await serverRecord('material', material))?.revision).toBe(3);
+
+        // Retry answers only P1's conflict as a prefix; the next push fails before retrying R.
+        nextPush = 'prefix';
+        expect((await engine.sync()).state).toBe('offline');
+        expect((await a.store.listPending()).map(({ op }) => op.opId)).toEqual([rename.opId]);
+        expect(await a.store.getRecord('material', material)).toMatchObject({
+          revision: 3,
+          fields: { name: 'Material ficticio renombrado', presentations: listB.presentations },
+        });
+
+        let nextOp: Operation;
+        if (mode === 'normal') {
+          nextOp = await engine.update('material', material, { presentations: listP2.presentations });
+        } else {
+          await engine.materialBatch117(
+            () => [{ id: material, create: false, fields: { presentations: listP2.presentations } }],
+            {},
+            () => true,
+          );
+          nextOp = (await a.store.listPending()).at(-1)!.op;
+        }
+        // A pending rename is kept as the predecessor; the Worker refuses the unproven chain even with base 3.
+        expect(nextOp).toMatchObject({ baseRevision: 3, prevOpId: rename.opId });
+        nextPush = 'normal';
+        expect((await engine.sync()).state).toBe('synced');
+        expect(await a.store.listPending()).toEqual([]);
+        const kept = await serverRecord('material', material);
+        expect(kept?.revision).toBe(3);
+        const keptFields = JSON.parse(String(kept?.fields ?? '{}')) as Fields;
+        expect(JSON.parse(String(keptFields.presentations))).toEqual(JSON.parse(listB.presentations));
+        expect(await a.store.getRecord('material', material)).toMatchObject({
+          revision: 3,
+          fields: { presentations: listB.presentations },
+        });
+        const conflicts = await a.store.listConflicts();
+        expect(conflicts.find(({ opId }) => opId === nextOp.opId)).toMatchObject({
+          op: { opId: nextOp.opId, fields: { presentations: listP2.presentations } },
+        });
+
+        // Seeing the remote state without pending ops allows a new list from the authoritative revision.
+        const listP3 = fixture(colorId, 'Lista ficticia P3');
+        let acceptedOp: Operation;
+        if (mode === 'normal') {
+          acceptedOp = await engine.update('material', material, { presentations: listP3.presentations });
+        } else {
+          await engine.materialBatch117(
+            () => [{ id: material, create: false, fields: { presentations: listP3.presentations } }],
+            {},
+            () => true,
+          );
+          acceptedOp = (await a.store.listPending()).at(-1)!.op;
+        }
+        expect(acceptedOp).toMatchObject({ baseRevision: 3, prevOpId: null });
+        expect((await engine.sync()).state).toBe('synced');
+        expect(await a.store.listPending()).toEqual([]);
+        const row = await serverRecord('material', material);
+        expect(row?.revision).toBe(4);
+        const stored = JSON.parse(String(row?.fields ?? '{}')) as Fields;
+        expect(JSON.parse(String(stored.presentations))).toEqual(JSON.parse(listP3.presentations));
+      },
+    );
+
+    it.each([
+      ['normal', 'duplicate'],
+      ['normal', 'invalid'],
+      ['batch', 'duplicate'],
+      ['batch', 'invalid'],
+    ] as const)(
+      'reintento de prefijos conserva la lista B y deja P3 en conflicto con su parche (%s, R2 %s)',
+      async (mode, r2Mode) => {
+        const a = await newClient();
+        const b = await newClient();
+        const base = a.transport;
+        let phase: 'normal' | 'lost' | 'prefix1' | 'prefix2' | 'offline' = 'normal';
+        const transport: Transport = {
+          async push(request) {
+            if (phase === 'lost') {
+              await base.push(request);
+              throw new NetworkError();
+            }
+            if (phase === 'prefix1') {
+              phase = 'prefix2';
+              return base.push({ ...request, ops: request.ops.slice(0, 1) });
+            }
+            if (phase === 'prefix2') {
+              phase = 'offline';
+              return base.push({ ...request, ops: request.ops.slice(0, 1) });
+            }
+            if (phase === 'offline') throw new NetworkError();
+            return base.push(request);
+          },
+          pull: (cursor, epoch, receipts) => base.pull(cursor, epoch, receipts),
+        };
+        const engine = new SyncEngine(
+          a.store,
+          transport,
+          { deviceId: a.link.deviceId, deviceCode: a.link.deviceCode },
+          () => crypto.randomUUID(),
+        );
+        const material = id('mat');
+        const colorId = id('col');
+        const initial = fixture(colorId, 'Lista ficticia inicial');
+        const listP1 = fixture(colorId, 'Lista ficticia P1');
+        const listP2 = fixture(colorId, 'Lista ficticia P2');
+        const listP3 = fixture(colorId, 'Lista ficticia P3');
+        const listP4 = fixture(colorId, 'Lista ficticia P4');
+        const listB = fixture(colorId, 'Lista ficticia B');
+        await engine.create('material', material, materialFields(initial));
+        await engine.sync();
+        await b.engine.sync();
+
+        const p1 = await engine.update('material', material, { presentations: listP1.presentations });
+        const r1 = await engine.update('material', material, { name: 'Material ficticio R1' });
+        const p2 = await engine.update('material', material, { presentations: listP2.presentations });
+        const r2 = await engine.update('material', material, r2Mode === 'duplicate' ? { notes: 'Nota R2' } : { notes: 'x'.repeat(501) });
+        expect(p1).toMatchObject({ baseRevision: 1, prevOpId: null });
+        expect(p2).toMatchObject({ baseRevision: 1, prevOpId: r1.opId });
+        const pendingBefore = await a.store.listPending();
+        expect(pendingBefore.map(({ op }) => op.opId)).toEqual([p1.opId, r1.opId, p2.opId, r2.opId]);
+
+        // B wins revision 2 with its own list.
+        await b.engine.update('material', material, { presentations: listB.presentations });
+        expect((await b.engine.sync()).state).toBe('synced');
+        expect((await serverRecord('material', material))?.revision).toBe(2);
+
+        // A's first push applies R1/R2 and rejects P1/P2 on the Worker, but its ACK is lost.
+        phase = 'lost';
+        expect((await engine.sync()).state).toBe('offline');
+        // Retry receives only P1's conflict, then only R1's duplicate, then fails before P2/R2.
+        phase = 'prefix1';
+        expect((await engine.sync()).state).toBe('offline');
+        expect((await a.store.listPending()).map(({ op }) => op.opId)).toEqual([p2.opId, r2.opId]);
+        expect(await a.store.getRecord('material', material)).toMatchObject({ revision: 1 });
+
+        // A adds P3 from the old view while R2 is still pending.
+        let p3: Operation;
+        if (mode === 'normal') {
+          p3 = await engine.update('material', material, { presentations: listP3.presentations });
+        } else {
+          await engine.materialBatch117(
+            () => [{ id: material, create: false, fields: { presentations: listP3.presentations } }],
+            {},
+            () => true,
+          );
+          p3 = (await a.store.listPending()).at(-1)!.op;
+        }
+        expect(p3).toMatchObject({ baseRevision: 1, prevOpId: r2.opId });
+
+        phase = 'normal';
+        expect((await engine.sync()).state).toBe('synced');
+        expect(await a.store.listPending()).toEqual([]);
+        const authoritative = r2Mode === 'duplicate' ? 4 : 3;
+        const kept = await serverRecord('material', material);
+        expect(kept?.revision).toBe(authoritative);
+        const keptFields = JSON.parse(String(kept?.fields ?? '{}')) as Fields;
+        expect(JSON.parse(String(keptFields.presentations))).toEqual(JSON.parse(listB.presentations));
+        expect(await a.store.getRecord('material', material)).toMatchObject({
+          revision: authoritative,
+          fields: { presentations: listB.presentations },
+        });
+        expect((await a.store.listConflicts()).find(({ opId }) => opId === p3.opId)).toMatchObject({
+          op: { opId: p3.opId, fields: { presentations: listP3.presentations } },
+        });
+        if (r2Mode === 'invalid') {
+          expect(await a.store.listFailed()).toMatchObject([{ op: { opId: r2.opId } }]);
+          await engine.discardFailed(r2.opId);
+          expect(await a.store.listFailed()).toEqual([]);
+        } else {
+          expect(await a.store.listFailed()).toEqual([]);
+        }
+
+        // Seeing the remote state with nothing pending accepts a new list from the authoritative revision.
+        let p4: Operation;
+        if (mode === 'normal') {
+          p4 = await engine.update('material', material, { presentations: listP4.presentations });
+        } else {
+          await engine.materialBatch117(
+            () => [{ id: material, create: false, fields: { presentations: listP4.presentations } }],
+            {},
+            () => true,
+          );
+          p4 = (await a.store.listPending()).at(-1)!.op;
+        }
+        expect(p4).toMatchObject({ baseRevision: authoritative, prevOpId: null });
+        expect((await engine.sync()).state).toBe('synced');
+        expect(await a.store.listPending()).toEqual([]);
+        const applied = await serverRecord('material', material);
+        expect(applied?.revision).toBe(authoritative + 1);
+        const appliedFields = JSON.parse(String(applied?.fields ?? '{}')) as Fields;
+        expect(JSON.parse(String(appliedFields.presentations))).toEqual(JSON.parse(listP4.presentations));
+      },
+    );
+
+    it('prueba la cadena con la fila de change_log anclada al registro y sin meta por insumo', async () => {
+      const a = await newClient();
+      const metaBefore = await env.DB.prepare('SELECT key, value FROM meta ORDER BY key').all<{ key: string; value: string }>();
+      const material = id('mat');
+      const colorId = id('col');
+      const initial = fixture(colorId, 'Lista ficticia inicial');
+      await a.engine.create('material', material, materialFields(initial));
+      await a.engine.sync();
+      const logAt = async () => {
+        const record = await env.DB.prepare('SELECT seq FROM records WHERE entity = ? AND id = ?')
+          .bind('material', material).first<{ seq: number }>();
+        const log = await env.DB.prepare('SELECT seq, entity, entity_id, actor, kind FROM change_log WHERE seq = ?')
+          .bind(record?.seq).first<{ seq: number; entity: string; entity_id: string; actor: string; kind: string }>();
+        return { record, log };
+      };
+      let anchored = await logAt();
+      expect(anchored.log).toEqual({
+        seq: anchored.record?.seq,
+        entity: 'material',
+        entity_id: material,
+        actor: a.link.deviceCode,
+        kind: 'create',
+      });
+
+      await a.engine.update('material', material, { name: 'Material ficticio renombrado' });
+      await a.engine.sync();
+      anchored = await logAt();
+      expect(anchored.log?.kind).toBe('update');
+
+      const listed = fixture(colorId, 'Lista ficticia actualizada');
+      await a.engine.update('material', material, { presentations: listed.presentations });
+      await a.engine.sync();
+      anchored = await logAt();
+      expect(anchored.log).toEqual({
+        seq: anchored.record?.seq,
+        entity: 'material',
+        entity_id: material,
+        actor: a.link.deviceCode,
+        kind: 'update_presentations',
+      });
+      const rawLog = await env.DB.prepare('SELECT * FROM change_log WHERE seq = ?').bind(anchored.record?.seq).first();
+      expect(JSON.stringify(rawLog ?? {})).not.toContain('Lista ficticia actualizada');
+      expect(JSON.stringify(rawLog ?? {})).not.toContain(String(listed.presentations));
+      const metaAfter = await env.DB.prepare('SELECT key, value FROM meta ORDER BY key').all<{ key: string; value: string }>();
+      expect(metaAfter.results).toEqual(metaBefore.results);
+      const oldProof = await env.DB.prepare('SELECT COUNT(*) AS n FROM meta WHERE key = ?')
+        .bind(`material_presentations_117:${material}`).first<{ n: number }>();
+      expect(oldProof?.n).toBe(0);
+    });
   });
 });

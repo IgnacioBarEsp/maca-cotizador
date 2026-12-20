@@ -154,6 +154,11 @@ export function changesPricing(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && (Object.hasOwn(fields, 'factors') || Object.hasOwn(fields, 'pricingMode'));
 }
 
+/** Material presentations are a shared list: a stale edit must not erase another device's change (#611). */
+export function changesPresentations(entity: EntityName, fields: Fields): boolean {
+  return entity === 'material' && Object.hasOwn(fields, 'presentations');
+}
+
 export function changesShelf541(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'shelf117');
 }

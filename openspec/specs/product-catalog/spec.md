@@ -416,3 +416,70 @@ The catalog reader SHALL support explicit recipes per size alongside the existin
 #### Scenario: Review unavailable materials
 - **WHEN** a referenced material is missing, pending or unpriced in any size
 - **THEN** the reader withholds an incomplete card price and recalculates filters and prices after the catalog is corrected.
+
+### Requirement: Unidad de la presentación y decoración del insumo
+
+El catálogo SHALL admitir una unidad propia opcional por presentación de compra y metadatos opcionales `icon` y `color` por insumo. Las presentaciones antiguas heredan la unidad base. Los metadatos ausentes se leen como null.
+
+#### Scenario: Usar una presentación con unidad específica
+
+- **WHEN** una receta de ramo o cotización usa una presentación activa que declara unidad propia
+- **THEN** el renglón usa esa unidad y el costo exacto de su paquete y conserva el ID de presentación
+
+#### Scenario: Leer una receta y una ficha anteriores
+
+- **WHEN** se carga un material sin metadatos y la receta usa la compra base o una presentación antigua sin unidad
+- **THEN** se conservan unidad, precios e historial anteriores y los metadatos ausentes se leen como null
+
+#### Scenario: Conservar decoración al editar otro campo
+
+- **WHEN** se edita un insumo que guarda `icon`, `color` y una o más presentaciones
+- **THEN** su guardado preserva esos campos y las referencias vigentes cuando no se cambian
+
+#### Scenario: Rechazar una unidad inválida
+
+- **WHEN** el diccionario recibe una unidad de presentación fuera de las unidades del catálogo
+- **THEN** rechaza el cambio sin modificar el material
+
+### Requirement: Gestionar presentaciones en ficha web y Excel
+
+La ficha y el pegado desde Excel SHALL permitir guardar presentaciones de la misma flor o insumo, con identidad diferenciada y preservación de los datos anteriores.
+
+#### Scenario: Revisar una ficha con varias presentaciones
+
+- **WHEN** se edita una ficha con presentaciones o metadata decorativa
+- **THEN** se preservan los IDs y los campos fuera de la edición, y los costos pendientes se señalan por presentación
+
+#### Scenario: Pegar varias filas para el mismo insumo
+
+- **WHEN** varias filas válidas en Excel comparten su agrupador Insumo
+- **THEN** la revisión previa agrupa las filas bajo el mismo insumo y muestra una presentación por fila
+- **AND** el formato anterior de una fila por insumo todavía se puede importar
+
+### Requirement: Planificar una unión de insumos sin mutar el catálogo
+
+El dominio SHALL calcular un plan verificable de unión de dos fichas sin aplicar escrituras ni modificar el historial público o privado de pedidos y cotizaciones.
+
+#### Scenario: Unir compras de dos fichas con identificadores repetidos
+
+- **WHEN** se previsualiza unir dos insumos compatibles con compras de identificación igual bajo insumos distintos
+- **THEN** cada compra tiene su destino no ambiguo, conserva unidad y costo y las recetas y tamaños mantienen cantidad y medida con las nuevas referencias
+
+#### Scenario: Detectar una referencia que no puede preservarse
+
+- **WHEN** un factor, costo de temporada, color o referencia no puede conservarse inequívocamente
+- **THEN** el plan identifica qué requiere revisión y no cambia el catálogo original
+
+### Requirement: Igualdad de identidades entre las vistas de catálogo
+
+Por separado SHALL proyectar opciones de los mismos registros que Agrupadas. El nombre de ficha y opción SHALL ser buscable en ambos modos. Cada presentación sin costo SHALL identificar esa condición y no se puede añadir con costo inventado.
+
+#### Scenario: Elegir presentación o tamaño
+
+- **WHEN** se elige la fila separada de un insumo o tamaño de ramo
+- **THEN** se usa la misma identidad y costo que al elegir la opción dentro de su ficha. Compras, existencias e historial conservan los datos
+
+#### Scenario: Búsqueda compuesta
+
+- **WHEN** se busca por nombre de ficha y opción en ambos modos
+- **THEN** se obtienen las mismas coincidencias representadas según el modo.

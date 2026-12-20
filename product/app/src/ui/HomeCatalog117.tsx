@@ -15,6 +15,7 @@ import {
   catalog117,
   type Filter117,
 } from '../../../shared/src/domain/bouquet-filter117';
+import { usePresentationView117 } from './usePresentationView117';
 
 export function HomeCatalog117({
   look,
@@ -31,7 +32,8 @@ export function HomeCatalog117({
   const [filter, setFilter] = React.useState<Filter117>({ kind: 'all' });
   const [flowerOpen, setFlowerOpen] = React.useState(false);
   const [focused, setFocused] = React.useState<string | null>(null);
-
+  const presentationView = usePresentationView117();
+  const separate = presentationView === 'separate';
   const result = catalog117(
     data.bouquets,
     data.supplies,
@@ -39,6 +41,7 @@ export function HomeCatalog117({
     data.season,
     filter,
     search,
+    separate ? { view: 'separate' } : undefined,
   );
 
   const appliedFilter = result.filter;
