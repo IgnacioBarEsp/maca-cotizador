@@ -56,6 +56,15 @@ import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { saveBouquet117, favorite117 } from '../catalog/bouquets117';
 import { useBouquetPhotos117 } from './useBouquetPhotos117';
 import { Preferences117 } from '../ui/Preferences117.web';
+import { Account117 } from '../ui/Account117.web';
+import {
+  Help117, HelpReplay117,
+  findHelpSeasons117, findHelpShifts117, formatHelpSeasons117, formatHelpShifts117,
+  type Help117FocusTarget, type Help117Preferences, type Help117Quote, type Help117Settings,
+} from '../ui/Help117.web';
+import { describeUnsent, summarizeUnsent } from './accountLink';
+import { DeviceScreen } from '../ui/DeviceScreen';
+import type { Account117Account, AccountProfileInput } from '../order/accountProfile117';
 import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
@@ -113,7 +122,304 @@ function readLastPinActivity(): number | null {
 
 const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review' | 'account' | 'help' | 'access';
+
+type Help117Data = {
+  settings: Help117Settings;
+  quote: Help117Quote;
+  preferences: Help117Preferences;
+  shifts: string[];
+  season: string | null;
+};
+
+type Help117ReadContext = {
+  /** Turnos reales de la sesión (`orderData.shifts`). */
+  shifts?: unknown;
+  /** Temporadas reales del contexto del catálogo (`ctx.data.season`). */
+  season?: unknown;
+};
+
+type Help117ReplayState = { kind: 'tour' | 'price'; step: number };
+
+type FocusReturn117 = { testId?: string; id?: string; ariaLabel?: string; text?: string };
+
+type ToolsState117 = {
+  session: NonNullable<SessionApi['session']>;
+  workshop: string;
+  page: ToolsPage117;
+  from: ToolsPage117;
+  /** #565: reseña o publicación de Mi página que se está editando en «manage». */
+  pageEditId?: string | null;
+  stockFocusToken?: number;
+  /** #605: al volver desde la bandeja de pagos por revisar, el foco regresa a su fila en Más. */
+  moreFocus?: { target: 'review'; token: number };
+  helpReturn?: {
+    page: ToolsPage117;
+    from: ToolsPage117;
+    pageEditId?: string | null;
+    stockFocusToken?: number;
+    moreFocus?: { target: 'review'; token: number };
+  };
+  accessMode?: 'entrar' | 'crear';
+  accessSwitching?: boolean;
+};
+
+type ScreenReturn117 =
+  | { kind: 'home'; listOnOpen: boolean }
+  | { kind: 'agenda'; agenda: AgendaState117 }
+  | { kind: 'clients'; clients: ClientsState117 };
+
+type WelcomeHelpOrigin117 = {
+  workshop: string;
+  dataScope: unknown;
+  tools: ToolsState117;
+  entry: ScreenReturn117 | null;
+  focus: FocusReturn117 | null;
+};
+
+/** Conserva el origen real de Ayuda mientras la bienvenida repetida desmonta el taller. */
+let welcomeHelpOrigin117: WelcomeHelpOrigin117 | null = null;
+
+function isHelpTarget117(target: unknown): boolean {
+  return target === 'help' || target === 'ayuda' || target === 'guide';
+}
+
+const HELP_DEPOSIT_KEYS = [
+  'depositpercent', 'depositpct', 'deposit', 'anticipopct', 'anticipopercent', 'anticipo',
+  'porcentajeanticipo', 'porcentajedeanticipo', 'anticipoporcentaje', 'advancepercent', 'advancepct', 'sena', 'senapct',
+];
+const HELP_ADVANCE_KEYS = [
+  'advancedays', 'leaddays', 'anticipationdays', 'diasanticipacion', 'diasdeanticipacion',
+  'anticipaciondias', 'anticipacion', 'diasanticipo', 'leadtimedays', 'diasminimos', 'advance',
+];
+const HELP_RETENTION_KEYS = [
+  'retentiondays', 'dataretentiondays', 'diasretencion', 'diasderetencion', 'retenciondias',
+  'retencion', 'retention', 'retenciondatos', 'diasretirodatos', 'diaspararetirardatos', 'diasdatosentrega', 'retirodatosdias',
+];
+const HELP_WEEK_KEYS = [
+  'weekdays', 'weekdays117', 'weekday', 'weekdayscount', 'weeklength', 'quoteweekdays', 'weekperioddays', 'periodosemana',
+  'semanadias', 'diasemana', 'diassemana', 'diasdelasemana', 'duracionsemana', 'semanavista', 'vistasemana',
+];
+const HELP_SEASON_KEYS = [
+  'seasondays', 'seasondays117', 'seasonwindow', 'seasonwindowdays', 'salesdays', 'seasonperioddays', 'seasonrange',
+  'temporadadias', 'diastemporada', 'diasdetemporada', 'ventastemporada', 'rangotemporada', 'diasseason',
+];
+const HELP_COUNTER_FULL_KEYS = [
+  'counterfullpayment', 'fullpayment', 'mostradorpagocompleto', 'pagocompletomostrador', 'pagoenmostrador',
+  'pagocompleto', 'anticipoenmostrador', 'mostradorsupuestopagocompleto',
+];
+const HELP_COUNTER_PICKUP_KEYS = [
+  'counterimmediatepickup', 'immediatepickup', 'mostradorrecogidainmediata', 'mostradorrecoleccioninmediata',
+  'recogidainmediatamostrador', 'recoleccioninmediatamostrador', 'recoleccioninmediata', 'recogerinmediato',
+];
+const HELP_PLATFORM_RECEIVED_KEYS = [
+  'platformseparatereceived', 'separatereceived', 'plataformarecibidoaparte', 'plataformarecibido',
+  'recibidoplataformaaparte', 'recibidoporapartado', 'recibidoaparte',
+];
+
+function normalizedKey(key: string): string {
+  return key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function collectHelpValues(
+  source: unknown,
+  numbers: Map<string, number>,
+  flags: Map<string, boolean>,
+  seen = new Set<unknown>(),
+): void {
+  if (source === null || source === undefined || typeof source !== 'object' || seen.has(source)) return;
+  seen.add(source);
+  if (Array.isArray(source)) {
+    for (const item of source) collectHelpValues(item, numbers, flags, seen);
+    return;
+  }
+  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+    const normalized = normalizedKey(key);
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      if (!numbers.has(normalized)) numbers.set(normalized, value);
+    } else if (typeof value === 'boolean') {
+      if (!flags.has(normalized)) flags.set(normalized, value);
+    } else if (typeof value === 'string') {
+      const clean = value.trim().toLowerCase();
+      if (clean !== '' && Number.isFinite(Number(clean))) {
+        if (!numbers.has(normalized)) numbers.set(normalized, Number(clean));
+      } else if (clean === 'true' || clean === 'si' || clean === 'sí' || clean === '1') {
+        if (!flags.has(normalized)) flags.set(normalized, true);
+      } else if (clean === 'false' || clean === 'no' || clean === '0') {
+        if (!flags.has(normalized)) flags.set(normalized, false);
+      }
+    } else if (value !== null && typeof value === 'object') {
+      collectHelpValues(value, numbers, flags, seen);
+    }
+  }
+}
+
+function pickHelpNumber(found: ReadonlyMap<string, number>, keys: readonly string[]): number | null {
+  for (const key of keys) {
+    const value = found.get(key);
+    if (value !== undefined) return value;
+  }
+  return null;
+}
+
+function pickHelpFlag(found: ReadonlyMap<string, boolean>, keys: readonly string[]): boolean | null {
+  for (const key of keys) {
+    const value = found.get(key);
+    if (value !== undefined) return value;
+  }
+  return null;
+}
+
+export function readHelpData117(
+  records: Awaited<ReturnType<NonNullable<SessionApi['session']>['store']['listRecords']>>,
+  large: boolean,
+  context?: Help117ReadContext,
+): Help117Data {
+  const numbers = new Map<string, number>();
+  const flags = new Map<string, boolean>();
+  const settingRecords = records.filter((record) => record.entity === 'setting' && !record.deleted);
+  const settingValues = settingRecords.map((record) => record.fields);
+  collectHelpValues(settingValues, numbers, flags);
+  let rulesValues: unknown = null;
+  try {
+    const rules = readRulesFromRecords117(records).values;
+    rulesValues = rules;
+    collectHelpValues(rules, numbers, flags);
+  } catch {
+    // Si las reglas guardadas no se pueden leer, quedan los campos reales de los ajustes.
+  }
+  // Sin valor real no se inventa un número: la ayuda dirá que ese supuesto no está configurado.
+  const depositPercent = pickHelpNumber(numbers, HELP_DEPOSIT_KEYS);
+  const advanceDays = pickHelpNumber(numbers, HELP_ADVANCE_KEYS);
+  const retentionDays = pickHelpNumber(numbers, HELP_RETENTION_KEYS);
+  const shiftList = Array.from(new Set([
+    ...formatHelpShifts117(context?.shifts),
+    ...findHelpShifts117(settingValues),
+    ...findHelpShifts117(rulesValues),
+  ]));
+  const seasonList = Array.from(new Set([
+    ...formatHelpSeasons117(context?.season),
+    ...findHelpSeasons117(settingValues),
+  ]));
+  return {
+    settings: { depositPercent, advanceDays, retentionDays },
+    quote: {
+      weekDays: pickHelpNumber(numbers, HELP_WEEK_KEYS),
+      seasonDays: pickHelpNumber(numbers, HELP_SEASON_KEYS),
+    },
+    preferences: {
+      counterFullPayment: pickHelpFlag(flags, HELP_COUNTER_FULL_KEYS) ?? true,
+      counterImmediatePickup: pickHelpFlag(flags, HELP_COUNTER_PICKUP_KEYS) ?? true,
+      platformSeparateReceived: pickHelpFlag(flags, HELP_PLATFORM_RECEIVED_KEYS) ?? true,
+      large,
+    },
+    shifts: shiftList,
+    season: seasonList.length > 0 ? seasonList.join('; ') : null,
+  };
+}
+
+function focusReturnFromNode(node: Element | null): FocusReturn117 | null {
+  if (!node || typeof node !== 'object') return null;
+  const element = node as HTMLElement;
+  if (typeof element.getAttribute !== 'function') return null;
+  const testId = element.getAttribute('data-testid') ?? undefined;
+  const id = element.id || undefined;
+  const ariaLabel = element.getAttribute('aria-label') ?? undefined;
+  const role = element.getAttribute('role');
+  const text = element.tagName === 'BUTTON' || role === 'button' || element.tagName === 'A'
+    ? (element.textContent ?? '').replace(/\s+/g, ' ').trim() || undefined
+    : undefined;
+  if (!testId && !id && !ariaLabel && !text) return null;
+  return {
+    ...(testId ? { testId } : {}),
+    ...(id ? { id } : {}),
+    ...(ariaLabel ? { ariaLabel } : {}),
+    ...(text ? { text } : {}),
+  };
+}
+
+function focusReturnFromActive(): FocusReturn117 | null {
+  if (typeof document === 'undefined') return null;
+  const active = document.activeElement;
+  if (!active || active === document.body || active === document.documentElement) return null;
+  return focusReturnFromNode(active);
+}
+
+function focusableNodes(): HTMLElement[] {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return [];
+  return Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"], a'));
+}
+
+function focusReturnFromHelpButton(): FocusReturn117 | null {
+  const target = focusableNodes().find((node) => /ayuda/i.test(node.textContent ?? '') && !node.hasAttribute('disabled'));
+  return focusReturnFromNode(target ?? null);
+}
+
+type AccountTrigger117 = 'more' | 'header' | 'settings' | 'people' | 'other';
+
+function matchesAccountButton(node: HTMLElement): boolean {
+  if (node.hasAttribute('disabled')) return false;
+  const testId = node.getAttribute('data-testid') ?? '';
+  const ariaLabel = node.getAttribute('aria-label') ?? '';
+  const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return /(^|[-_])account($|[-_])|more-cuenta/.test(testId) || /cuenta/i.test(ariaLabel) || /^mi cuenta/i.test(text);
+}
+
+function matchesAccountHint(node: HTMLElement, hint: AccountTrigger117): boolean {
+  const testId = node.getAttribute('data-testid') ?? '';
+  const ariaLabel = node.getAttribute('aria-label') ?? '';
+  if (hint === 'more') return testId.startsWith('more-');
+  if (hint === 'header') return !testId.startsWith('more-') && /cuenta/i.test(ariaLabel);
+  if (hint === 'settings') return /settings/i.test(testId) || /ajustes/i.test(testId);
+  if (hint === 'people') return /people|persona/i.test(testId);
+  return true;
+}
+
+function focusReturnFromAccountButton(hint?: AccountTrigger117): FocusReturn117 | null {
+  const nodes = focusableNodes().filter(matchesAccountButton);
+  const target = (hint ? nodes.find((node) => matchesAccountHint(node, hint)) : undefined) ?? nodes[0];
+  return focusReturnFromNode(target ?? null);
+}
+
+function allFocusNodes<T extends Element>(selector: string): T[] {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return [];
+  return Array.from(document.querySelectorAll<T>(selector));
+}
+
+function selectorAttribute117(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function findFocusReturn(target: FocusReturn117): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  const byQuery = (selector: string): HTMLElement | null => {
+    if (typeof document.querySelector !== 'function') return null;
+    const node = document.querySelector(selector);
+    return node && typeof (node as HTMLElement).focus === 'function' ? node as HTMLElement : null;
+  };
+  if (target.testId) {
+    const byTestId = allFocusNodes<HTMLElement>('[data-testid]')
+      .find((node) => node.getAttribute('data-testid') === target.testId)
+      ?? byQuery(`[data-testid="${selectorAttribute117(target.testId)}"]`);
+    if (byTestId) return byTestId;
+  }
+  if (target.id) {
+    const byId = typeof document.getElementById === 'function' ? document.getElementById(target.id) : null;
+    if (byId && typeof (byId as HTMLElement).focus === 'function') return byId as HTMLElement;
+  }
+  if (target.ariaLabel) {
+    const byLabel = allFocusNodes<HTMLElement>('[aria-label]')
+      .find((node) => node.getAttribute('aria-label') === target.ariaLabel)
+      ?? byQuery(`[aria-label="${selectorAttribute117(target.ariaLabel)}"]`);
+    if (byLabel) return byLabel;
+  }
+  if (target.text) {
+    const byText = focusableNodes()
+      .find((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim() === target.text);
+    if (byText) return byText;
+  }
+  return null;
+}
 
 function writeLastPinActivity(value: number): void {
   try {
@@ -303,13 +609,16 @@ function rulesExample117(catalog: Catalog | null): { name: string; costCents: nu
   return null;
 }
 
-function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
+function Rules117Page({ api, port, canEdit, writeGuard, onBack, priceGuide, backLabel }: {
   api: SessionApi;
   port: Port117;
   canEdit: boolean;
   /** Guard de escritura del taller (#574): sesión, bloqueo por fase o PIN y permiso `catalogo`. */
   writeGuard: () => WriteGuard117;
   onBack: () => void;
+  /** P-39 abierto desde Ayuda: «Cómo sale el precio» queda desplegado. */
+  priceGuide?: boolean;
+  backLabel?: string;
 }) {
   const store = port.deps.store;
   const [loaded, setLoaded] = useState<{ values: Rules117Values; hasSetting: boolean } | null>(null);
@@ -487,6 +796,8 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
         setReload((value) => value + 1);
       }}
       onBack={onBack}
+      {...(backLabel !== undefined ? { backLabel } : {})}
+      {...(priceGuide === true ? { priceGuide: true } : {})}
       conflicto={conflicto}
       ramo={ejemplo}
       saving={saving}
@@ -510,13 +821,42 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const reducedMotion = applied.still;
   const textScale = applied.amplio ? 1.4 : 1;
   const { session } = api;
+  // La cuenta visible pertenece siempre a la sesión actual: un cambio de scope nunca arrastra el nombre anterior.
+  const sessionAuthor = session?.author;
+  const account = session !== null && api.account && api.account.uid === sessionAuthor ? api.account : null;
+  const accountPending = typeof api.accountPending === 'number'
+    ? api.accountPending
+    : api.pending + (api.failed?.length ?? 0) + (api.conflicts?.length ?? 0);
   const [retry, setRetry] = useState<number>(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; pageEditId?: string | null; stockFocusToken?: number; moreFocus?: { target: 'review'; token: number } }) | null>(null);
+  /** #562: la bienvenida repetida desde Ayuda vuelve a Ayuda (no a la última pestaña) y enfoca su botón. */
+  const welcomeHelpRef = useRef(api.welcomeReturn === 'help');
+  const welcomeRestoreRef = useRef<WelcomeHelpOrigin117 | null | undefined>(undefined);
+  if (welcomeRestoreRef.current === undefined) {
+    welcomeRestoreRef.current = welcomeHelpRef.current && session && welcomeHelpOrigin117 !== null
+      && welcomeHelpOrigin117.workshop === workshop
+      && welcomeHelpOrigin117.dataScope === session.dataScope
+      ? welcomeHelpOrigin117
+      : null;
+  }
+  const firstResetRef = useRef(true);
+  const [tools, setTools] = useState<ToolsState117 | null>(() => {
+    if (!welcomeHelpRef.current || !session) return null;
+    const restored = welcomeRestoreRef.current?.tools;
+    return restored
+      ? { ...restored, session, workshop, page: 'help' }
+      : { session, workshop, page: 'help', from: 'more' };
+  });
+  const [helpFocus, setHelpFocus] = useState<Help117FocusTarget>(() => (welcomeHelpRef.current ? 'welcome' : 'back'));
+  const [helpReplay, setHelpReplay] = useState<Help117ReplayState | null>(null);
+  const helpReplayReturn = useRef<ToolsState117 | null>(null);
+  const [guestSummary, setGuestSummary] = useState('');
+  const [helpData, setHelpData] = useState<Help117Data | null>(null);
+  const [helpError, setHelpError] = useState('');
   const [settingsState, setSettingsState] = useState<{
     counts: Record<ListaTaller117, number>;
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
@@ -557,6 +897,17 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const presentationBinScopeRef = useRef<string | null>(null);
   const sessionNowRef = useRef<SessionApi['session']>(session);
   sessionNowRef.current = session;
+  const workshopNowRef = useRef(workshop);
+  workshopNowRef.current = workshop;
+  const helpOriginFocus = useRef<FocusReturn117 | null>(welcomeRestoreRef.current?.focus ?? null);
+  const helpEntry = useRef<ScreenReturn117 | null>(welcomeRestoreRef.current?.entry ?? null);
+  const accountOriginFocus = useRef<FocusReturn117 | null>(null);
+  const accountReturn = useRef<
+    | { tools: ToolsState117 }
+    | { entry: ScreenReturn117 }
+    | null
+  >(null);
+  const focusAfterPage = useRef<FocusReturn117 | null>(null);
   const accountRef = useRef<AccountRights | null>(null);
   const phaseRef = useRef(api.phase);
   phaseRef.current = api.phase;
@@ -597,9 +948,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [api.phase, api.viewStale, ctx, session]);
 
   useLayoutEffect(() => {
-    const a = session && api.account && api.account.uid === session.author ? api.account : null;
-    allowedRef.current = !!session && (!session.linkedCode || (a !== null && can(a, 'catalogo')));
-  }, [api.account, session]);
+    allowedRef.current = !!session && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
+  }, [account, session]);
 
   useEffect(() => {
     if (!notice) return;
@@ -609,12 +959,26 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [api.phase, notice]);
 
   useEffect(() => {
+    const preserveWelcomeHelp = firstResetRef.current && welcomeHelpRef.current;
+    firstResetRef.current = false;
+    welcomeHelpRef.current = false;
     stockFocusToken.current = 0;
     moreFocusToken.current = 0;
     setAgenda(null);
     setClients(null);
     setPreset(null);
-    setTools(null);
+    if (!preserveWelcomeHelp) {
+      setTools(null);
+      setHelpFocus('back');
+      setHelpReplay(null);
+      helpReplayReturn.current = null;
+      helpEntry.current = null;
+      helpOriginFocus.current = null;
+    }
+    accountOriginFocus.current = null;
+    accountReturn.current = null;
+    setHelpData(null);
+    setHelpError('');
     setListOnOpen(false);
     setStartRecipe(undefined);
     setSavePart(null);
@@ -635,6 +999,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     const timer = setTimeout(() => { focusRow(); }, 0);
     return () => clearTimeout(timer);
   }, [tools?.page, tools?.moreFocus]);
+
+  useEffect(() => {
+    // La marca de regreso a Ayuda se consume una sola vez, ya montado el taller.
+    if (api.welcomeReturn === 'help') api.clearWelcomeReturn?.();
+    welcomeHelpOrigin117 = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!savedNotice) return;
@@ -692,6 +1063,47 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     if (!session || tools?.page !== 'workshopSettings') return;
     void readSettingsState(session).catch(() => undefined);
   }, [session, tools?.page, api.quoteData, api.catalog]);
+
+  useEffect(() => {
+    if (!session || tools?.page !== 'help') {
+      setHelpData(null);
+      setHelpError('');
+      return;
+    }
+    let live = true;
+    setHelpData(null);
+    setHelpError('');
+    void session.store.listRecords().then((records) => {
+      if (!live || sessionNowRef.current !== session || workshopNowRef.current !== workshop) return;
+      setHelpData(readHelpData117(records, applied.prefs.large, {
+        shifts: api.orderData?.shifts,
+        season: ctx?.data.season,
+      }));
+    }).catch((error: unknown) => {
+      if (!live || sessionNowRef.current !== session || workshopNowRef.current !== workshop) return;
+      setHelpError(error instanceof Error && error.message.trim() !== '' ? error.message : 'No pude abrir la ayuda.');
+    });
+    return () => { live = false; };
+  }, [session, tools?.page, workshop, applied.prefs.large, api.orderData, api.catalog, api.quoteData]);
+
+  useEffect(() => {
+    if (!session || session.linkedCode || tools?.page !== 'help' || api.pending === 0) {
+      setGuestSummary('');
+      return;
+    }
+    let live = true;
+    void summarizeUnsent(session.store)
+      .then((summary) => { if (live) setGuestSummary(describeUnsent(summary)); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [session, tools?.page, api.pending]);
+
+  useLayoutEffect(() => {
+    const target = focusAfterPage.current;
+    if (!target) return;
+    focusAfterPage.current = null;
+    findFocusReturn(target)?.focus();
+  }, [tools?.page, tools?.from]);
 
   useEffect(() => {
     if (editing) {
@@ -810,7 +1222,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const pinOverlay = pinLocked ? (
     <>
       <PinLock117
-        name={api.account?.name ?? undefined}
+        name={account?.name ?? undefined}
         onUnlock={unlockPin}
         onForgot={() => setForgotPin(true)}
       />
@@ -825,7 +1237,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   useEffect(() => () => { sessionNowRef.current = null; }, []);
 
-  const account = session !== null && api.account?.uid === session.author ? (api.account ?? null) : null;
   accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
@@ -961,6 +1372,226 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     });
     setListOnOpen(false);
   };
+
+  const openHelp = (): void => {
+    if (tools?.page === 'help') return;
+    helpOriginFocus.current = focusReturnFromActive() ?? focusReturnFromHelpButton();
+    focusAfterPage.current = null;
+    setHelpFocus('back');
+    setHelpReplay(null);
+    helpReplayReturn.current = null;
+    helpEntry.current = tools
+      ? null
+      : agenda
+        ? { kind: 'agenda', agenda }
+        : clients
+          ? { kind: 'clients', clients }
+          : { kind: 'home', listOnOpen };
+    setTools((previous) => {
+      if (!previous) return { session, workshop, page: 'help', from: 'more' };
+      if (previous.page === 'help') return previous;
+      return {
+        session: previous.session,
+        workshop: previous.workshop,
+        page: 'help',
+        from: previous.from,
+        ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
+        ...(previous.moreFocus !== undefined ? { moreFocus: previous.moreFocus } : {}),
+        helpReturn: {
+          page: previous.page,
+          from: previous.from,
+          ...(previous.pageEditId !== undefined ? { pageEditId: previous.pageEditId } : {}),
+          ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
+          ...(previous.moreFocus !== undefined ? { moreFocus: previous.moreFocus } : {}),
+        },
+      };
+    });
+  };
+
+  const closeHelp = (): void => {
+    const back = tools?.helpReturn;
+    focusAfterPage.current = helpOriginFocus.current;
+    helpOriginFocus.current = null;
+    setHelpReplay(null);
+    helpReplayReturn.current = null;
+    setHelpFocus('back');
+    if (!back) {
+      const entry = helpEntry.current;
+      helpEntry.current = null;
+      if (entry?.kind === 'agenda') {
+        setTools(null);
+        setAgenda(entry.agenda);
+        return;
+      }
+      if (entry?.kind === 'clients') {
+        setTools(null);
+        setClients(entry.clients);
+        return;
+      }
+      if (entry?.kind === 'home') {
+        setTools(null);
+        setListOnOpen(entry.listOnOpen);
+        return;
+      }
+      openTools('more');
+      return;
+    }
+    helpEntry.current = null;
+    setTools((previous) => {
+      if (!previous) return previous;
+      const next: ToolsState117 = {
+        session: previous.session,
+        workshop: previous.workshop,
+        page: back.page,
+        from: back.from,
+      };
+      if (back.pageEditId !== undefined) next.pageEditId = back.pageEditId;
+      if (back.stockFocusToken !== undefined) next.stockFocusToken = back.stockFocusToken;
+      if (back.moreFocus !== undefined) next.moreFocus = back.moreFocus;
+      return next;
+    });
+  };
+
+  /** #562 · Vuelve a la misma Ayuda de la que salió el recorrido, con el foco en el botón que lo abrió. */
+  const finishHelpReplay = (kind: 'tour' | 'price'): void => {
+    const saved = helpReplayReturn.current;
+    helpReplayReturn.current = null;
+    setHelpReplay(null);
+    setHelpFocus(kind === 'tour' ? 'tour' : 'price');
+    setEditing(false);
+    setPreset(null);
+    setSavePart(null);
+    setSavedNotice(null);
+    setAgenda(null);
+    setClients(null);
+    setListOnOpen(false);
+    if (saved) {
+      setTools({ ...saved, session, workshop, page: 'help' });
+    } else {
+      setTools({ session, workshop, page: 'help', from: 'more' });
+    }
+  };
+
+  /** #562 · Los recorridos reales reutilizan las pantallas de la app; nunca cambian datos del taller. */
+  const startHelpReplay = (kind: 'tour' | 'price'): void => {
+    if (!tools || tools.page !== 'help') return;
+    helpReplayReturn.current = tools;
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setListOnOpen(false);
+    setTools(null);
+    setHelpReplay({ kind, step: 0 });
+  };
+
+  const stepHelpReplay = (next: number): void => {
+    const replay = helpReplay;
+    if (!replay) return;
+    const clamped = Math.max(0, Math.min(3, Number.isFinite(next) ? Math.trunc(next) : 0));
+    if (replay.kind === 'price') {
+      setHelpReplay({ kind: 'price', step: clamped });
+      return;
+    }
+    setEditing(false);
+    setPreset(null);
+    setListOnOpen(false);
+    if (clamped === 0) {
+      setAgenda(null);
+      setClients(null);
+      setTools(null);
+    } else if (clamped === 1) {
+      openAgenda();
+    } else if (clamped === 2) {
+      openClients();
+    } else {
+      openTools('more');
+    }
+    setHelpReplay({ kind: 'tour', step: clamped });
+  };
+
+  const openPreferencesFromHelp = (): void => {
+    if (!tools) return;
+    setTools((previous) => previous ? { ...previous, page: 'preferences', from: 'help' } : previous);
+  };
+
+  const backFromPreferences = (): void => {
+    if (tools?.from === 'help') {
+      setHelpFocus('preferences');
+      focusAfterPage.current = null;
+      setTools((previous) => previous ? {
+        ...previous,
+        page: 'help',
+        from: previous.helpReturn?.from ?? 'more',
+      } : previous);
+      return;
+    }
+    openTools(tools?.from ?? 'more');
+  };
+
+  const openAccount = (from: ToolsPage117 = 'more', trigger: AccountTrigger117 = 'other'): void => {
+    if (tools?.page === 'account') return;
+    accountOriginFocus.current = focusReturnFromActive() ?? focusReturnFromAccountButton(trigger);
+    focusAfterPage.current = null;
+    if (tools) {
+      accountReturn.current = { tools: { ...tools } };
+    } else {
+      accountReturn.current = {
+        entry: agenda
+          ? { kind: 'agenda', agenda }
+          : clients
+            ? { kind: 'clients', clients }
+            : { kind: 'home', listOnOpen },
+      };
+    }
+    openTools('account', from);
+  };
+
+  const closeAccount = (): void => {
+    const saved = accountReturn.current;
+    accountReturn.current = null;
+    focusAfterPage.current = accountOriginFocus.current;
+    accountOriginFocus.current = null;
+    if (saved && 'tools' in saved) {
+      setTools(saved.tools);
+      return;
+    }
+    if (saved && 'entry' in saved) {
+      setTools(null);
+      if (saved.entry.kind === 'agenda') {
+        setAgenda(saved.entry.agenda);
+        return;
+      }
+      if (saved.entry.kind === 'clients') {
+        setClients(saved.entry.clients);
+        return;
+      }
+      setListOnOpen(saved.entry.listOnOpen);
+      return;
+    }
+    openTools('more');
+  };
+
+  const openAccess = (mode: 'entrar' | 'crear', switching: boolean, from: ToolsPage117): void => {
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setClients(null);
+    setListOnOpen(false);
+    setTools({
+      session,
+      workshop,
+      page: 'access',
+      from,
+      accessMode: mode,
+      accessSwitching: switching,
+    });
+  };
+
+  const accountScope = (captured: NonNullable<SessionApi['session']>) => ({
+    dataScope: captured.dataScope,
+    current: () => sessionNowRef.current === captured && workshopNowRef.current === workshop,
+  });
 
   const isCurrent = (): boolean => port.current(ctx) && canStart.current;
 
@@ -1383,7 +2014,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       {toolsOn && tools !== null ? (
         <WorkshopFrame117
           current="more"
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
           onOpen={target => {
@@ -1395,6 +2026,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
+            else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'header');
+            else if (isHelpTarget117(target)) openHelp();
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
@@ -1431,6 +2064,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
+                else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'more');
+                else if (isHelpTarget117(target)) openHelp();
                 else if (target === 'bin') { if (!hold555) openTools('bin'); }
                 else if (target === 'review') openTools('review');
                 else if (target === 'quotes') {
@@ -1481,17 +2116,18 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               onRules={() => openTools('rules', 'workshopSettings')}
               onPreferences={() => openTools('preferences', 'workshopSettings')}
+              onAccount={() => openAccount('workshopSettings', 'settings')}
+              onHelp={openHelp}
             />
           ) : toolsPage === 'people' ? (
             <People117
               admin={account?.role === 'admin'}
-              account={api.account ? { uid: api.account.uid, name: api.account.name } : null}
+              account={account ? { uid: account.uid, name: account.name } : null}
               people={api.people}
               busy={api.busy}
               message={api.message}
               back={() => openTools('more')}
-              // TODO(#562): abrir «Mi cuenta» cuando exista; mientras tanto, una colaboradora vuelve a Ajustes del taller.
-              onAccount={() => openTools('workshopSettings')}
+              onAccount={() => openAccount('people', 'people')}
               loadPeople={api.loadPeople}
               changePerson={api.changePerson}
               holdRemoval={process.env.EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117 === 'true'}
@@ -1594,8 +2230,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           ) : toolsPage === 'preferences' ? (
             <Preferences117
-              onBack={() => openTools(tools.from)}
-              onGuide={() => setNotice(UNAVAILABLE117)}
+              onBack={backFromPreferences}
+              onGuide={openHelp}
               onLockNow={lockNow}
             />
           ) : toolsPage === 'bin' && !hold555 ? (
@@ -1619,6 +2255,98 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               canEdit={canEdit}
               writeGuard={writeGuard}
               onBack={() => openTools(tools.from)}
+            />
+          ) : tools.page === 'account' ? (
+            <Account117
+              key={`${workshop}|${session.dataScope}|account`}
+              account={session.linkedCode && account ? { ...account, email: api.accountEmail } : null}
+              linked={Boolean(session.linkedCode)}
+              profileLoading={api.profileLoading === true}
+              profileOffline={api.profileOffline === true}
+              onRetryProfile={() => api.refreshAccount()}
+              pending={accountPending}
+              busy={api.busy}
+              message={api.message}
+              notice={api.accountNote}
+              onSignIn={() => openAccess('entrar', false, 'account')}
+              onCreateAccount={() => openAccess('crear', false, 'account')}
+              onSwitchAccount={() => openAccess('entrar', true, 'account')}
+              onSaveProfile={async (profile: AccountProfileInput) => {
+                await api.updateMyProfile(profile, accountScope(session));
+                return true;
+              }}
+              onChangePassword={async (currentPwd, nextPwd) => {
+                const result = await api.changeMyPassword(currentPwd, nextPwd, accountScope(session));
+                if (!result.ok && !accountScope(session).current()) {
+                  throw new Error('Tu cuenta o el taller cambió. Vuelve a intentarlo.');
+                }
+                return result;
+              }}
+              onDeleteAccount={async (password) => {
+                if (!accountScope(session).current()) throw new Error('Tu cuenta o el taller cambió. Vuelve a intentarlo.');
+                const ok = await api.deleteMyAccount(password, accountScope(session));
+                if (!ok) throw new Error(api.accountActionError() || 'No pude borrar tu cuenta. Revisa tu contraseña e inténtalo de nuevo.');
+                return true;
+              }}
+              onSignOut={async () => {
+                if (!accountScope(session).current()) throw new Error('Tu cuenta o el taller cambió. Vuelve a intentarlo.');
+                const ok = await api.signOut(accountScope(session));
+                if (!ok) throw new Error(api.accountActionError() || 'No pude cerrar la sesión. Inténtalo de nuevo.');
+                return true;
+              }}
+              onBack={closeAccount}
+              onHelp={openHelp}
+            />
+          ) : tools.page === 'help' ? (
+            helpError ? (
+              <View style={{ flex: 1, padding: 20, gap: 12 }}>
+                <Text accessibilityRole="alert">{helpError}</Text>
+                <Pressable accessibilityRole="button" onPress={closeHelp}><Text>Volver</Text></Pressable>
+              </View>
+            ) : helpData === null ? (
+              <Loading label="Cargando ayuda…" />
+            ) : (
+              <Help117
+                key={`${workshop}|${session.dataScope}|help`}
+                initialFocus={helpFocus}
+                onBack={closeHelp}
+                onReplayTour={() => startHelpReplay('tour')}
+                onReplayWelcome={() => {
+                  welcomeHelpOrigin117 = tools
+                    ? {
+                        workshop,
+                        dataScope: session.dataScope,
+                        tools: { ...tools, page: 'help' },
+                        entry: helpEntry.current ? { ...helpEntry.current } : null,
+                        focus: helpOriginFocus.current,
+                      }
+                    : null;
+                  api.replayWelcome('help');
+                }}
+                onReplayPrice={() => startHelpReplay('price')}
+                onStartQuote={() => { helpOriginFocus.current = null; setHelpFocus('back'); home(); }}
+                onPreferences={openPreferencesFromHelp}
+                settings={helpData.settings}
+                quote={helpData.quote}
+                preferences={helpData.preferences}
+                shifts={helpData.shifts}
+                season={helpData.season}
+                guestEraseSummary={guestSummary}
+                guest={!session.linkedCode}
+              />
+            )
+          ) : tools.page === 'access' ? (
+            <DeviceScreen
+              key={`${workshop}|${session.dataScope}|access|${tools.accessMode ?? 'entrar'}|${tools.accessSwitching ? '1' : '0'}`}
+              api={api}
+              active={tools.workshop === workshop && api.phase === 'lista'}
+              backLabel="Volver"
+              onBack={() => openTools(tools.from === 'access' ? 'account' : tools.from)}
+              initialMode={tools.accessMode ?? 'entrar'}
+              initialSwitching={tools.accessSwitching === true}
+              onOpenPeople={() => openTools('people')}
+              onOpenPassword={() => openTools('account')}
+              onOpenSaved={() => openTools('account')}
             />
           ) : (
             <Materials117
@@ -1666,6 +2394,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           )}
         </WorkshopFrame117>
+      ) : helpReplay?.kind === 'price' ? (
+        <Rules117Page
+          api={api}
+          port={port}
+          canEdit={false}
+          writeGuard={writeGuard}
+          onBack={() => finishHelpReplay('price')}
+          priceGuide
+          backLabel="Volver a Ayuda"
+        />
       ) : clientsOn && clients !== null && people !== null ? (
         <WorkshopFrame117
           current="clients"
@@ -1674,6 +2412,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') setClients({ session, workshop });
             else if (target === 'more') openTools('more');
+            else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'header');
+            else if (isHelpTarget117(target)) openHelp();
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
@@ -1682,7 +2422,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
         >
@@ -1709,6 +2449,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             else if (target === 'agenda') openAgenda();
             else if (target === 'clients') openClients();
             else if (target === 'more') openTools('more');
+            else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'header');
+            else if (isHelpTarget117(target)) openHelp();
             else if ((target as string) === 'dates' || (target as string) === 'alerts') {
               if (editing) { setNotice(UNAVAILABLE117); return; }
               openTools((target as string) === 'dates' ? 'dates' : 'alerts');
@@ -1717,7 +2459,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           night={night}
           reducedMotion={reducedMotion}
           textScale={textScale}
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts}
           late={0}
         >
@@ -1741,7 +2483,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           } : {})}
           commit={commitForSession117(api, writeGuard(), port, photos)}
           locked={api.phase !== 'lista'} night={night} reducedMotion={reducedMotion} textScale={textScale}
-          accountName={session.linkedCode ? api.account?.name ?? null : null}
+          accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={dateAlerts} late={0}
           head={{ job: '', channel: 'Instagram', clientName: null, channels: ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] }}
           nextId={Crypto.randomUUID} onSuspend={() => {}}
@@ -1760,6 +2502,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               } else if (h.input.target === 'alerts') {
                 if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
                 openTools('alerts');
+              } else if ((h.input.target as string) === 'account' || (h.input.target as string) === 'cuenta') {
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
+                openAccount('more', 'header');
+              } else if (isHelpTarget117(h.input.target)) {
+                if (h.state.page === 'editor') { setNotice(UNAVAILABLE117); return; }
+                openHelp();
               } else { setNotice(UNAVAILABLE117); return; }
               // #597 · Al salir del borrador por la barra llega guardado: se avisa en la pantalla de destino.
               if (h.notice117 !== undefined) setNotice(h.notice117);
@@ -1825,6 +2573,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         </View>
       ) : null}
       </ShellSurface>
+      {helpReplay !== null && helpReplay.kind === 'tour' && !pinLocked ? (
+        <HelpReplay117
+          kind={helpReplay.kind}
+          step={helpReplay.step}
+          onStep={stepHelpReplay}
+          onBack={() => finishHelpReplay(helpReplay.kind)}
+        />
+      ) : null}
       {pinOverlay}
     </View>
   );

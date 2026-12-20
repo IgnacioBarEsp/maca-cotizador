@@ -78,6 +78,7 @@ vi.mock('../sync/identity', async (importOriginal) => {
       change() { return Promise.reject(new Error('sin red')); }
     },
     REQUEST_SENT: 'solicitud enviada',
+    REQUEST_WAITS: 'Tu cuenta todavía espera a que una administradora la apruebe.',
     SignUpError: class extends Error { code?: string; },
     SinAccesoError: state.SinAccesoError,
     requestAccess: (...args: unknown[]) => state.requestAccess(...args),
@@ -124,6 +125,9 @@ function remoteOrder(id: string, deliveryDate: string, seq: number): RemoteRecor
     },
   };
 }
+
+// React's act queue is global: never start a second act while one is still pending, even across roots.
+let pendingAct: Promise<void> | null = null;
 
 async function mount(
   prepare?: (store: import('../../../shared/src/protocol/store').RecordStore) => Promise<void>,
@@ -176,6 +180,14 @@ async function mount(
 
   const { useSession } = await import('./useSession');
   const React = await import('react');
+  const act = ((callback: () => unknown) => {
+    const call = () => Promise.resolve(React.act(callback as () => void));
+    const start = pendingAct ? pendingAct.then(call) : call();
+    const done = start.then(() => undefined, () => undefined);
+    pendingAct = done;
+    void done.then(() => { if (pendingAct === done) pendingAct = null; });
+    return start;
+  }) as typeof React.act;
   const clientModule: string = 'react-dom/client';
   const { createRoot } = (await import(clientModule)) as { createRoot(target: unknown): { render(node: ReactNode): void; unmount(): void } };
   const probe = { renders: 0, api: null as ReturnType<typeof useSession> | null };
@@ -185,25 +197,25 @@ async function mount(
     return null;
   }
   const root = createRoot(fakeNode(1, 'DIV'));
-  await React.act(async () => root.render(React.createElement(Probe)));
+  await act(async () => root.render(React.createElement(Probe)));
   const idle = () => new Promise((resolve) => setTimeout(resolve, 2));
   const until = async (done: () => boolean) => {
-    for (let round = 0; round < 400 && !done(); round += 1) await React.act(idle);
+    for (let round = 0; round < 400 && !done(); round += 1) await act(idle);
     expect(done()).toBe(true);
-    for (let round = 0; round < 10; round += 1) await React.act(idle);
+    for (let round = 0; round < 10; round += 1) await act(idle);
   };
   const poll = async () => {
     const pulls = server.pulls;
-    await React.act(async () => {
+    await act(async () => {
       vi.advanceTimersByTime(12_000);
     });
     await until(() => server.pulls > pulls);
   };
   // Lets a reminder plan started by the last action finish before the page goes away, so it never writes after it.
   const settle = async () => {
-    for (let round = 0; round < 50; round += 1) await React.act(idle);
+    for (let round = 0; round < 50; round += 1) await act(idle);
   };
-  return { probe, server, listRecords, reads, act: React.act, until, poll, settle, unmount: () => React.act(async () => root.unmount()) };
+  return { probe, server, listRecords, reads, act, until, poll, settle, unmount: () => act(async () => root.unmount()) };
 }
 
 // The smallest DOM react-dom needs to mount a component that draws nothing.
@@ -1049,6 +1061,145 @@ describe('#262 rerevisión 2 de 262b: el borrado diferido de lo perdido y el dis
     expect(probe.api!.pending).toBe(1);
     await settle();
     await unmount();
+  });
+});
+
+describe('#562 Sin acceso tras recarga: la marca local exacta habilita solo el borrado de la misma cuenta y taller', () => {
+  const key = 'maca-cuenta-vinculada-117';
+  let previousStorage: unknown;
+
+  function fakeStorage() {
+    const values = new Map<string, string>();
+    return {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (name: string) => values.get(name) ?? null,
+      setItem: (name: string, value: string) => { values.set(name, String(value)); },
+      removeItem: (name: string) => { values.delete(name); },
+      clear: () => { values.clear(); },
+      remaining: (name: string) => values.get(name) ?? null,
+    };
+  }
+
+  beforeEach(() => {
+    previousStorage = (globalThis as Record<string, unknown>).localStorage;
+    (globalThis as Record<string, unknown>).localStorage = fakeStorage();
+    vi.stubEnv('EXPO_PUBLIC_FIREBASE_API_KEY', 'clave-de-api-ficticia');
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'taller-uno');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'taller-uno');
+    vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://maca.example');
+  });
+
+  afterEach(() => {
+    if (previousStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+    else (globalThis as Record<string, unknown>).localStorage = previousStorage;
+  });
+
+  async function markLinkedOnPhone(uid = 'uid-ana') {
+    const first = await mount(async (store) => {
+      const { UID_META } = await import('./accountLink');
+      await store.setMeta({ [UID_META]: uid });
+    });
+    try {
+      await first.until(() => first.probe.api?.phase === 'lista' && first.probe.api.session !== null);
+    } finally {
+      await first.settle();
+      await first.unmount();
+    }
+  }
+
+  async function enterSinAcceso(uid: string, email = 'ana.ficticia@ejemplo.com') {
+    const mounted = await mount();
+    try {
+      await mounted.until(() => mounted.probe.api?.phase === 'lista' && mounted.probe.api.session !== null);
+      await mounted.settle();
+      state.signIn = async () => token(uid, email);
+      state.linkDevice = async () => { throw new state.SinAccesoError(); };
+      await mounted.act(async () => {
+        await mounted.probe.api!.link(email, 'clave-ficticia');
+      });
+      await mounted.until(() => mounted.probe.api?.sinAcceso === true);
+      return mounted;
+    } catch (error) {
+      await mounted.settle();
+      await mounted.unmount();
+      throw error;
+    }
+  }
+
+  async function checkSinAcceso(uid: string, canDelete: boolean, email = 'ana.ficticia@ejemplo.com') {
+    const mounted = await enterSinAcceso(uid, email);
+    try {
+      expect(mounted.probe.api!.sinAccesoCanDelete).toBe(canDelete);
+    } finally {
+      await mounted.settle();
+      await mounted.unmount();
+    }
+  }
+
+  function storedValue(): string | null {
+    return (globalThis as unknown as { localStorage: { getItem(key: string): string | null } }).localStorage.getItem(key);
+  }
+
+  it('la misma cuenta vinculada antes de recargar conserva su flujo de borrar', async () => {
+    await markLinkedOnPhone('uid-ana');
+    expect(JSON.parse(storedValue() ?? '{}')).toEqual({ 'taller-uno': ['uid-ana'] });
+    await checkSinAcceso('uid-ana', true);
+  });
+
+  it('acepta la entrada local previa con un único UID por taller sin credenciales ni PII', async () => {
+    const { rememberLinkedAccount117, linkedAccountAllowed117 } = await import('./useSession');
+    const storage = (globalThis as unknown as { localStorage: { setItem(name: string, value: string): void } }).localStorage;
+    storage.setItem(key, JSON.stringify({ 'taller-uno': 'uid-ana' }));
+    const raw = storedValue();
+    expect(raw).not.toContain('credencial');
+    expect(raw).not.toContain('ejemplo.com');
+    expect(linkedAccountAllowed117('uid-ana')).toBe(true);
+    expect(linkedAccountAllowed117('uid-nueva')).toBe(false);
+    rememberLinkedAccount117('uid-bety');
+    expect(JSON.parse(storedValue() ?? '{}')).toEqual({ 'taller-uno': ['uid-ana', 'uid-bety'] });
+    expect(linkedAccountAllowed117('uid-ana')).toBe(true);
+    expect(linkedAccountAllowed117('uid-bety')).toBe(true);
+    expect(linkedAccountAllowed117('uid-nueva')).toBe(false);
+  });
+
+  it('A→B→A tras recarga: vincular B conserva la marca legítima de A y ambas habilitan borrar', async () => {
+    const { rememberLinkedAccount117, linkedAccountAllowed117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    rememberLinkedAccount117('uid-bety');
+    rememberLinkedAccount117('uid-ana');
+    const raw = storedValue();
+    expect(JSON.parse(raw ?? '{}')).toEqual({ 'taller-uno': ['uid-ana', 'uid-bety'] });
+    expect(raw).not.toContain('credencial');
+    expect(raw).not.toContain('ejemplo.com');
+    expect(linkedAccountAllowed117('uid-ana')).toBe(true);
+    expect(linkedAccountAllowed117('uid-bety')).toBe(true);
+    expect(linkedAccountAllowed117('uid-carlos')).toBe(false);
+    expect(linkedAccountAllowed117('uid-ana', 'taller-dos')).toBe(false);
+  });
+
+  it('borrar la cuenta A limpia solo su marca y conserva la de B', async () => {
+    const { rememberLinkedAccount117, forgetLinkedAccount117, linkedAccountAllowed117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    rememberLinkedAccount117('uid-bety');
+    forgetLinkedAccount117('uid-ana');
+    expect(JSON.parse(storedValue() ?? '{}')).toEqual({ 'taller-uno': ['uid-bety'] });
+    expect(linkedAccountAllowed117('uid-ana')).toBe(false);
+    expect(linkedAccountAllowed117('uid-bety')).toBe(true);
+  });
+
+  it('otro UID en el mismo taller no recibe el flujo de borrar', async () => {
+    const { rememberLinkedAccount117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    await checkSinAcceso('uid-bety', false, 'bety.ficticia@ejemplo.com');
+  });
+
+  it('la misma cuenta en otro taller no recibe el flujo de borrar', async () => {
+    const { rememberLinkedAccount117 } = await import('./useSession');
+    rememberLinkedAccount117('uid-ana');
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_ID', 'taller-dos');
+    vi.stubEnv('EXPO_PUBLIC_ENTRY_WORKSHOP', 'taller-dos');
+    await checkSinAcceso('uid-ana', false);
   });
 });
 

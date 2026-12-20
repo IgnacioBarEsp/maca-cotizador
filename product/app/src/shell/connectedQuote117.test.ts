@@ -44,6 +44,9 @@ const ui = vi.hoisted(() => ({
   workshopSettings: null as Props | null,
   rules: null as Props | null,
   prefs: null as Props | null,
+  account: null as Props | null,
+  help: null as Props | null,
+  helpReplay: null as Props | null,
   peoplePage: null as Props | null,
   notice: null as unknown,
   orderMounts: 0,
@@ -63,21 +66,59 @@ const ui = vi.hoisted(() => ({
     this.workshopSettings = null;
     this.rules = null;
     this.prefs = null;
+    this.account = null;
+    this.help = null;
+    this.helpReplay = null;
     this.peoplePage = null;
     this.orderMounts = 0;
     this.clientMounts = 0;
   },
 }));
 
-vi.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-  Pressable: ({ children }: Props) => children ?? null,
-  Text: ({ accessibilityRole, children }: Props) => {
-    if (accessibilityRole === 'alert') ui.notice = children;
-    return null;
-  },
-  View: ({ children }: Props) => children ?? null,
-}));
+vi.mock('react-native', async () => {
+  const { reactNativeDouble } = await import('../ui/system/testDoubles');
+  return {
+    ...reactNativeDouble,
+    Platform: { OS: 'web' },
+    Pressable: ({ children }: Props) => children ?? null,
+    Text: ({ accessibilityRole, children }: Props) => {
+      if (accessibilityRole === 'alert') ui.notice = children;
+      return null;
+    },
+    View: ({ children }: Props) => children ?? null,
+  };
+});
+vi.mock('react-native-reanimated', async () => {
+  const { reanimatedDouble } = await import('../ui/system/testDoubles');
+  return reanimatedDouble;
+});
+vi.mock('react-native-svg', async () => {
+  const { svgDouble } = await import('../ui/system/testDoubles');
+  return svgDouble;
+});
+vi.mock('lucide-react-native', async () => {
+  const { LUCIDE_NAMES, lucideDouble } = await import('../ui/system/testDoubles');
+  return lucideDouble(LUCIDE_NAMES);
+});
+vi.mock('react-native-safe-area-context', async () => {
+  const React = await import('react');
+  const zeroInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const frame = { x: 0, y: 0, width: 360, height: 800 };
+  const Insets = React.createContext(zeroInsets);
+  const Frame = React.createContext(frame);
+  const passthrough = ({ children }: Props) => children ?? null;
+  return {
+    SafeAreaProvider: passthrough,
+    SafeAreaView: passthrough,
+    SafeAreaInsetsContext: Insets,
+    SafeAreaFrameContext: Frame,
+    SafeAreaConsumer: ({ children }: Props) => React.createElement(Insets.Consumer, null, children as any),
+    useSafeAreaInsets: () => React.useContext(Insets),
+    useSafeAreaFrame: () => React.useContext(Frame),
+    withSafeAreaInsets: (Component: any) => (props: Props) => React.createElement(Component, { ...props, insets: zeroInsets }),
+    initialWindowMetrics: { insets: zeroInsets, frame },
+  };
+});
 vi.mock('expo-crypto', () => {
   let next = 0;
   return { randomUUID: () => `uuid-${++next}` };
@@ -99,6 +140,17 @@ vi.mock('../ui/Sales117', () => ({ Sales117: () => null }));
 vi.mock('../ui/WorkshopSettings117', () => ({ WorkshopSettings117: (props: Props) => { ui.workshopSettings = props; return null; } }));
 vi.mock('../ui/Rules117', () => ({ Rules117: (props: Props) => { ui.rules = props; return null; } }));
 vi.mock('../ui/Preferences117.web', () => ({ Preferences117: (props: Props) => { ui.prefs = props; return null; } }));
+vi.mock('../ui/Account117.web', () => ({
+  Account117: (props: Props) => { ui.account = props; return null; },
+}));
+vi.mock('../ui/Help117.web', () => ({
+  Help117: (props: Props) => { ui.help = props; return null; },
+  HelpReplay117: (props: Props) => { ui.helpReplay = props; return null; },
+  findHelpSeasons117: () => [],
+  findHelpShifts117: () => [],
+  formatHelpShifts117: () => [],
+  formatHelpSeasons117: () => [],
+}));
 vi.mock('../ui/People117', () => ({ People117: (props: Props) => { ui.peoplePage = props; return null; } }));
 vi.mock('../ui/Clients117', async () => {
   const React = await import('react');
@@ -693,7 +745,7 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     expect(ui.workshopSettings!.focusStockSignal).toBe(0);
   });
 
-  it('una colaboradora que abre Personas va a Ajustes del taller (Mi cuenta aún no existe, #562)', async () => {
+  it('una colaboradora que abre Personas ve Mi cuenta con sus callbacks (#562)', async () => {
     await makeWorld([]);
     await openMore();
     await act(async () => { ui.more!.onOpen('people'); });
@@ -705,7 +757,11 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await act(async () => { ui.peoplePage!.onAccount(); });
     await redraw();
     await redraw();
-    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.account).not.toBeNull();
+    expect(ui.account!.linked).toBe(true);
+    expect(ui.account!.account).toMatchObject({ name: 'Prueba', role: 'colaboradora' });
+    expect(ui.account!.onHelp).toBeTypeOf('function');
+    expect(ui.workshopSettings).toBeNull();
     expect(ui.more).toBeNull();
   });
 

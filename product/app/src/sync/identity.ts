@@ -1,4 +1,4 @@
-import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
+import type { AccountAction, AccountEntry, AccountProfileInput, MyAccount } from '../../../shared/src/domain/accounts';
 import {
   MATERIAL_MERGE_PATH117,
   MATERIAL_MERGE_PREVIEW_PATH117,
@@ -203,6 +203,12 @@ export class AccountClient {
     await this.call(`/api/v1/accounts/${encodeURIComponent(uid)}`, { method: 'POST', body: JSON.stringify(action) });
   }
 
+  /** Edits only her own profile; the Worker identifies the account by this device's session. */
+  updateProfile(profile: AccountProfileInput): Promise<MyAccount> {
+    const body: AccountProfileInput = { name: profile.name, bio: profile.bio, photo: profile.photo };
+    return this.call<MyAccount>('/api/v1/account/profile', { method: 'POST', body: JSON.stringify(body) });
+  }
+
   /** #609: previews a material merge without changing data. */
   previewMaterialMerge(request: MaterialMergePreviewRequest117): Promise<MaterialMergePreviewResponse117> {
     return this.callMerge<MaterialMergePreviewResponse117>(MATERIAL_MERGE_PREVIEW_PATH117, {
@@ -253,7 +259,10 @@ export class AccountClient {
     const { response, body: raw } = await this.request(path, init, false);
     const body = (raw && typeof raw === 'object' ? raw : {}) as T & Partial<ErrorBody>;
     if (body.account === 'last_admin') throw new Error(LAST_ADMIN);
-    if (!response.ok) throw new Error(body.error === 'not_found' ? (body.message ?? NOT_SAVED) : NOT_SAVED);
+    if (!response.ok) {
+      const message = typeof body.message === 'string' && body.message.trim() !== '' ? body.message.trim() : NOT_SAVED;
+      throw new Error(message);
+    }
     return body;
   }
 

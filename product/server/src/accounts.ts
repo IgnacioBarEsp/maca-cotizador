@@ -30,6 +30,37 @@ function objectOf(raw: unknown): Record<string, unknown> {
   return raw as Record<string, unknown>;
 }
 
+/**
+ * True when migration 0007 is applied; readers stay compatible with the previous schema for rollback (#562).
+ * A PRAGMA failure is not a verified absence: it throws so mutations never run without knowing the schema.
+ */
+export async function hasProfileColumns(env: Env): Promise<boolean> {
+  const { results } = await env.DB.prepare('PRAGMA table_info(accounts)').all<{ name?: string }>();
+  const names = new Set((results ?? []).map((row) => row.name));
+  const bio = names.has('bio');
+  const photo = names.has('photo');
+  // Half-applied schema is not a safe pre-0007 database either: refuse before touching rows.
+  if (bio !== photo) throw new Error('profile_schema_incompleta');
+  return bio;
+}
+
+export interface OwnProfileRow {
+  name: string | null;
+  bio: string | null;
+  photo: string | null;
+}
+
+/** Reads only the session's own profile, tolerating the pre-0007 schema (bio/photo read as null). */
+export async function readOwnProfile(env: Env, uid: string): Promise<OwnProfileRow> {
+  if (!(await hasProfileColumns(env))) {
+    const row = await env.DB.prepare('SELECT name FROM accounts WHERE uid = ?').bind(uid).first<{ name: string | null }>();
+    return { name: row?.name ?? null, bio: null, photo: null };
+  }
+  const row = await env.DB.prepare('SELECT name, bio, photo FROM accounts WHERE uid = ?')
+    .bind(uid).first<{ name: string | null; bio: string | null; photo: string | null }>();
+  return { name: row?.name ?? null, bio: row?.bio ?? null, photo: row?.photo ?? null };
+}
+
 function cutoff(now: number): string {
   return new Date(now - PENDING_TTL_MS).toISOString();
 }
@@ -61,6 +92,7 @@ export async function requestAccess(env: Env, raw: unknown, now = Date.now()): P
   const name = cleanName(body.name);
   if (!name) throw new HttpError('bad_request', { message: 'Escribe tu nombre (hasta 60 letras).' });
   const strict = env.isolatedWorkshop !== undefined;
+  const profileColumns = await hasProfileColumns(env);
   const known = await env.DB.prepare(
     `SELECT l.uid AS allowed, ${effectiveAccountStatus('a')} AS status FROM (SELECT ? AS uid) q LEFT JOIN allowlist l ON l.uid = q.uid LEFT JOIN accounts a ON a.uid = q.uid`,
   ).bind(identity.uid).first<{ allowed: string | null; status: string | null }>();
@@ -80,7 +112,7 @@ export async function requestAccess(env: Env, raw: unknown, now = Date.now()): P
      WHERE EXISTS (SELECT 1 FROM accounts WHERE uid = ?) OR (SELECT COUNT(*) FROM accounts WHERE status = 'pendiente' AND removed_at IS NULL) < ?
      ON CONFLICT (uid) DO UPDATE SET name = excluded.name, email = excluded.email, email_verified = excluded.email_verified,
        requested_at = excluded.requested_at, status = 'pendiente', role = 'colaboradora', permissions = '[]', decided_at = NULL,
-       decided_by = NULL, removed_at = NULL, removed_by = NULL
+       decided_by = NULL, removed_at = NULL, removed_by = NULL${profileColumns ? ', bio = NULL, photo = NULL' : ''}
        WHERE (accounts.status = 'pendiente' OR accounts.uid NOT IN (SELECT uid FROM allowlist))
          AND accounts.removed_at IS NULL`,
   ).bind(identity.uid, identity.email, name, identity.emailVerified ? 1 : 0, nowIso, identity.uid, PENDING_LIMIT).run();
@@ -97,8 +129,10 @@ export async function requestAccess(env: Env, raw: unknown, now = Date.now()): P
 
 /** GET /api/v1/account: who this device is, with how many requests wait when she is an administrator. */
 export async function myAccount(env: Env, device: DeviceContext, now = Date.now()): Promise<MyAccount> {
-  const row = await env.DB.prepare('SELECT name FROM accounts WHERE uid = ?').bind(device.uid).first<{ name: string | null }>();
-  const account: MyAccount = { uid: device.uid, name: row?.name ?? null, role: device.role, permissions: device.permissions };
+  const row = await readOwnProfile(env, device.uid);
+  const account: MyAccount = {
+    uid: device.uid, name: row.name, role: device.role, permissions: device.permissions, bio: row.bio, photo: row.photo,
+  };
   if (device.role === 'admin') {
     const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM accounts WHERE status = 'pendiente' AND removed_at IS NULL AND requested_at >= ?")
       .bind(cutoff(now)).first<{ n: number }>();
@@ -121,6 +155,8 @@ interface AccountRow {
   permissions: string | null;
   requested_at: string | null;
   removed_at: string | null;
+  bio?: string | null;
+  photo?: string | null;
 }
 
 /** GET /api/v1/accounts: requests and members, for an administrator. Founders without a row show as administrators. */
@@ -129,28 +165,31 @@ export async function listAccounts(env: Env, device: DeviceContext, now = Date.n
   await forgetOldRequests(env, now);
   await forgetRemovedAccounts(env, now);
   const strict = env.isolatedWorkshop !== undefined;
+  const profile = await hasProfileColumns(env);
+  const extraA = profile ? 'a.bio, a.photo' : 'NULL AS bio, NULL AS photo';
+  const extra = profile ? 'bio, photo' : 'NULL AS bio, NULL AS photo';
   const { results } = await env.DB.prepare(
     strict
       ? `SELECT l.uid AS uid, a.email, a.name, COALESCE(a.email_verified, 0) AS email_verified, a.role,
            ${effectiveAccountStatus('a', "'activa'")} AS status, a.permissions, a.requested_at,
-           a.removed_at AS removed_at
+           a.removed_at AS removed_at, ${extraA}
          FROM allowlist l JOIN accounts a ON a.uid = l.uid
          WHERE a.status = 'activa' AND a.removed_at IS NULL AND a.role IN ('admin', 'colaboradora')
          UNION ALL
          SELECT uid, email, name, email_verified,
                 CASE WHEN status = 'pendiente' AND removed_at IS NULL THEN 'colaboradora' ELSE role END AS role,
                 ${effectiveAccountStatus()} AS status, permissions, requested_at,
-                removed_at
+                removed_at, ${extra}
          FROM accounts
          WHERE status = 'pendiente' OR removed_at IS NOT NULL
          ORDER BY 6 DESC, 8`
       : `SELECT l.uid AS uid, a.email, a.name, COALESCE(a.email_verified, 0) AS email_verified, COALESCE(a.role, 'admin') AS role,
            ${effectiveAccountStatus('a', "'activa'")} AS status, a.permissions, a.requested_at,
-           a.removed_at AS removed_at
+           a.removed_at AS removed_at, ${extraA}
          FROM allowlist l LEFT JOIN accounts a ON a.uid = l.uid
          UNION ALL
          SELECT uid, email, name, email_verified, role, ${effectiveAccountStatus()} AS status, permissions, requested_at,
-                removed_at
+                removed_at, ${extra}
          FROM accounts
          WHERE (status = 'pendiente' OR removed_at IS NOT NULL) AND uid NOT IN (SELECT uid FROM allowlist)
          ORDER BY 6 DESC, 8`,
@@ -164,6 +203,8 @@ export async function listAccounts(env: Env, device: DeviceContext, now = Date.n
         status,
         permissions: role === 'admin' ? [] : parsePermissions(row.permissions), requestedAt: row.requested_at,
         removedAt: status === 'sin_acceso' ? row.removed_at : null,
+        bio: status === 'activa' ? row.bio ?? null : null,
+        photo: status === 'activa' ? row.photo ?? null : null,
       };
     }),
   };
@@ -218,6 +259,8 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       // Back to active with the previous role and permissions; the allowlist row returns in the same batch.
       // In the isolated workshop old phones must prove themselves again, exactly like `aprobar`: rotate credentials.
       const strict = env.isolatedWorkshop !== undefined;
+      // Resolve the profile schema before mutating: a transient PRAGMA failure must not re-expose a legacy profile.
+      const clearProfile = (await hasProfileColumns(env)) ? ', bio = NULL, photo = NULL' : '';
       const rotate = strict
         ? [
             env.DB.prepare(
@@ -228,7 +271,7 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       const results = await env.DB.batch([
         ...rotate,
         env.DB.prepare(
-          "UPDATE accounts SET status = 'activa', removed_at = NULL, removed_by = NULL, decided_at = ?, decided_by = ? WHERE uid = ? AND removed_at IS NOT NULL",
+          `UPDATE accounts SET status = 'activa', removed_at = NULL, removed_by = NULL, decided_at = ?, decided_by = ?${clearProfile} WHERE uid = ? AND removed_at IS NOT NULL`,
         ).bind(nowIso, device.uid, uid),
         env.DB.prepare(
           "INSERT INTO allowlist (uid) SELECT uid FROM accounts WHERE uid = ? AND status = 'activa' AND removed_at IS NULL AND decided_at = ? AND decided_by = ? ON CONFLICT (uid) DO NOTHING",
@@ -288,19 +331,21 @@ export async function changeAccount(env: Env, device: DeviceContext, uid: string
       const strict = env.isolatedWorkshop !== undefined;
       const notAdmin = strict ? STRICT_NOT_ADMIN_BUT : NOT_ADMIN_BUT;
       const adminsBut = strict ? STRICT_ADMINS_BUT : ADMINS_BUT;
+      // Must resolve before any write: a failed PRAGMA aborts instead of revoking without clearing the profile.
+      const clearProfile = (await hasProfileColumns(env)) ? ', bio = NULL, photo = NULL' : '';
       // In strict only an active account becomes sin_acceso. In legacy a founder in the allowlist without an accounts
       // row is an admin (same rule as auth.ts): she gets a row with removed_at and removed_by, so «Devolver acceso»
       // finds her (#557 m7). Last-admin protection is the same in both paths: no false LAST_ADMIN.
       const updateAccounts = strict
         ? env.DB.prepare(
-            `UPDATE accounts SET removed_at = ?, removed_by = ?
+            `UPDATE accounts SET removed_at = ?, removed_by = ?${clearProfile}
              WHERE uid = ? AND status = 'activa' AND removed_at IS NULL AND uid IN (SELECT uid FROM allowlist) AND (${notAdmin} OR (${adminsBut}) >= 1)`,
           ).bind(nowIso, device.uid, uid, uid, uid)
         : env.DB.prepare(
             `INSERT INTO accounts (uid, role, status, permissions, removed_at, removed_by)
              SELECT ?, 'admin', 'activa', '[]', ?, ?
              WHERE ? IN (SELECT uid FROM allowlist) AND (${notAdmin} OR (${adminsBut}) >= 1)
-             ON CONFLICT (uid) DO UPDATE SET removed_at = excluded.removed_at, removed_by = excluded.removed_by
+             ON CONFLICT (uid) DO UPDATE SET removed_at = excluded.removed_at, removed_by = excluded.removed_by${clearProfile}
                WHERE accounts.removed_at IS NULL`,
           ).bind(uid, nowIso, device.uid, uid, uid, uid);
       const removeAllowlist = strict

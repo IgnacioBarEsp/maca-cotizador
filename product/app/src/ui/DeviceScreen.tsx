@@ -9,6 +9,7 @@ import { describeUnsent, summarizeUnsent } from '../shell/accountLink';
 import { parkedWords, SWITCH_COPY } from './switchCopy';
 import { useSavingSummary } from './useSavingSummary';
 import { privacyUrl } from './passwordForm';
+import { pendingDeleteLine, pendingLogoutLine } from '../order/accountProfile117';
 import { ACCESS_HELP, LOCAL_COPY, limitsLine, rightsLine } from './accountCopy';
 import { PEOPLE_COPY } from './PeopleSection';
 import { SettingsGroup, SettingsPage } from './SettingsPage';
@@ -38,11 +39,13 @@ type AccessMode = (typeof ACCESS_MODES)[number]['value'];
 /** Who asked for the switch decision on this screen: the sign-in form, or the owner of some parked work (#262). */
 type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
 
-export function DeviceScreen({ api, active = true, backLabel, onBack, notice, onNoticeSeen, onOpenPeople, onOpenPassword, onOpenSaved }: {
+export function DeviceScreen({ api, active = true, backLabel, onBack, notice, onNoticeSeen, onOpenPeople, onOpenPassword, onOpenSaved, initialMode = 'entrar', initialSwitching = false }: {
   api: SessionApi; active?: boolean; backLabel: string; onBack: () => void;
   /** Lo que dejó dicho una pantalla de Cuenta al terminar. */
   notice?: string; onNoticeSeen?: () => void;
   onOpenPeople: () => void; onOpenPassword: () => void; onOpenSaved: () => void;
+  /** Entrada directa al mismo flujo de useSession: iniciar sesión, crear cuenta o cambiar de cuenta. */
+  initialMode?: AccessMode; initialSwitching?: boolean;
 }) {
   const { c, t } = useSystem();
   const saving = useSavingSummary(api);
@@ -73,8 +76,8 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
   const [ownerPassword, setOwnerPassword] = useState('');
   const [confirmParked, setConfirmParked] = useState<string | null>(null);
   // P-21: «Iniciar sesión» or «Crear cuenta» without an account; «Cambiar de cuenta» opens the same sign-in form.
-  const [mode, setMode] = useState<AccessMode>('entrar');
-  const [switching, setSwitching] = useState(false);
+  const [mode, setMode] = useState<AccessMode>(initialMode);
+  const [switching, setSwitching] = useState(initialSwitching);
   const [name, setName] = useState('');
   const [repeat, setRepeat] = useState('');
   // NUBE-232B (#232, M1): the rule of a new password shows under its field when she sends, never as fixed help.
@@ -98,6 +101,11 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
   const clearLocalPrompt = api.clearLocalPrompt;
   useEffect(() => { clearLocalPrompt(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const linked = api.session?.linkedCode ?? null;
+  const author = api.session?.author;
+  const account = linked && api.account && api.account.uid === author ? api.account : null;
+  const accountPending = typeof api.accountPending === 'number'
+    ? api.accountPending
+    : api.pending + api.failed.length + api.conflicts.length;
   // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
   // the form, or a parked account's password. A decision this screen did not ask for, because she left «Tu cuenta» and
   // came back, or a sign-in ended after the screen closed, has none of them here, so «Dejar pendiente y entrar» could not
@@ -199,7 +207,7 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
     }
   };
 
-  const isAdmin = linked && api.account?.role === 'admin';
+  const isAdmin = linked && account?.role === 'admin';
   const { loadPeople } = api;
   useEffect(() => { if (isAdmin && active) void loadPeople(); }, [isAdmin, active, loadPeople]);
   const waitingPeople = (api.people ?? []).filter((entry) => entry.status === 'pendiente').length;
@@ -218,9 +226,9 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
       {!formOpen ? messages : null}
       {linked ? (
         <View style={styles.who}>
-          <Text style={[t.cardTitle, { color: c.ink }]}>{api.account?.name ?? 'Tu cuenta'}</Text>
-          {api.account ? <Text style={body}>{rightsLine(api.account)}</Text> : null}
-          {api.account && limitsLine(api.account) !== '' ? <Text style={meta}>{limitsLine(api.account)}</Text> : null}
+          <Text style={[t.cardTitle, { color: c.ink }]}>{account?.name ?? 'Tu cuenta'}</Text>
+          {account ? <Text style={body}>{rightsLine(account)}</Text> : null}
+          {account && limitsLine(account) !== '' ? <Text style={meta}>{limitsLine(account)}</Text> : null}
         </View>
       ) : !prompt ? (
         <Segmented label="¿Ya tienes cuenta?" options={ACCESS_MODES} value={mode} onChange={(next) => { setMode(next); setPasswordError(null); api.setMessage(''); }} />
@@ -354,9 +362,7 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
       </SystemSheet>
 
       <ConfirmSheet open={leavingOpen} question="¿Cerrar sesión?" confirmLabel="Cerrar sesión"
-        consequence={api.pending > 0
-          ? `${api.pending === 1 ? 'Un cambio sin enviar queda apartado' : `${api.pending} cambios sin enviar quedan apartados`} en este teléfono hasta que vuelvas a entrar.`
-          : 'Lo de la cuenta sigue guardado.'}
+        consequence={pendingLogoutLine(accountPending)}
         onConfirm={() => { setLeavingOpen(false); void api.signOut(); }} onCancel={() => setLeavingOpen(false)} />
 
       {/* P-21: behind her password, with what goes written above the button. */}
@@ -367,7 +373,7 @@ export function DeviceScreen({ api, active = true, backLabel, onBack, notice, on
         </>}>
         <View style={styles.form}>
           <Text style={body}>Tu correo y contraseña dejan de servir en MACA y este teléfono borra lo tuyo. Lo que guardaste en la cuenta del taller se queda.</Text>
-          <Text style={body}>{api.pending > 0 ? `${api.pending === 1 ? 'Un cambio sin enviar se pierde' : `${api.pending} cambios sin enviar se pierden`}. No se puede deshacer.` : 'No se puede deshacer.'}</Text>
+          <Text style={body}>{pendingDeleteLine(accountPending)}</Text>
           <CredentialField label="Tu contraseña" kind="contrasena" value={deletePassword} onChangeText={(value) => { setDeletePassword(value); clearError(); }} editable={!api.busy} last />
           {showMessage ? <Notice tone="terracota" text={api.message} /> : null}
         </View>
