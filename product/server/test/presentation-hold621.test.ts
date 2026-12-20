@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import { initializePrices } from '../../shared/src/domain/workshop-pricing';
-import { PRESENTATIONS_HOLD_REASON, PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
+import { PRESENTATIONS_HOLD_REASON, PROTOCOL_VERSION, type Fields, type Operation, type PushResponse } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
 import {
@@ -32,16 +32,16 @@ function send(targetEnv: Env, client: TestClient, ops: Operation[]) {
   return push(targetEnv, deviceOf(client), ops, new QueryBudget());
 }
 
-describe('#621 fase previa: hold de presentaciones #615 sobre protocolo v4', () => {
+describe('#621 fase viva tras corte: hold de presentaciones #615 sobre protocolo v5', () => {
   it('solo el valor exacto de HOLD_MATERIAL_PRESENTATIONS117 activa el hold', () => {
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
     expect(presentationWriterHeld(env)).toBe(false);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'true' })).toBe(true);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: 'false' })).toBe(false);
     expect(presentationWriterHeld({ ...env, HOLD_MATERIAL_PRESENTATIONS117: '1' })).toBe(false);
   });
 
-  it('con hold bloquea listas nuevas, retirar, borrar y claves de presentación; legado v4 y replay siguen', async () => {
+  it('con hold bloquea listas nuevas, retirar, borrar y claves de presentación; legado y replay siguen', async () => {
     const client = await newClient();
     const deviceId = deviceOf(client).id;
     const existing = 'mat-previa';
@@ -109,6 +109,52 @@ describe('#621 fase previa: hold de presentaciones #615 sobre protocolo v4', () 
     const applied = await env.DB.prepare('SELECT COUNT(*) AS total FROM applied_ops WHERE op_id IN (?, ?, ?)')
       .bind(createWithList.opId, unchangedUpdate.opId, blocked[0]!.opId).first<{ total: number }>();
     expect(applied?.total).toBe(2);
+  });
+
+  it('rechaza con 426 un sobre de protocolo 4 sin escribir en D1', async () => {
+    const client = await device();
+    const before = await serverRecord('setting', SETTING_ID);
+    expect(before).not.toBeNull();
+    const current = (await client.store.getRecord('setting', SETTING_ID))!;
+    const legacyP4: Operation = {
+      opId: crypto.randomUUID(), entity: 'setting', entityId: SETTING_ID, kind: 'update',
+      deviceId: client.link.deviceId, protocolVersion: 4, baseRevision: current.revision,
+      fields: pair('percentage', '1.7'),
+    };
+    const rejected = await client.transport.push({
+      protocolVersion: 4, epoch: client.link.epoch, ops: [legacyP4],
+    });
+    expect(rejected).toMatchObject({
+      status: 426, body: { error: 'protocol_unsupported', minProtocolVersion: PROTOCOL_VERSION },
+    });
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(before);
+    const applied = await env.DB.prepare('SELECT COUNT(*) AS total FROM applied_ops WHERE op_id = ?')
+      .bind(legacyP4.opId).first<{ total: number }>();
+    expect(applied?.total).toBe(0);
+  });
+
+  it('conserva en sobre 5 una operación creada con protocolVersion 4, sus campos y su replay', async () => {
+    const client = await device();
+    const current = (await client.store.getRecord('setting', SETTING_ID))!;
+    const fields = pair('independent', '1.6');
+    const legacyP4: Operation = {
+      opId: crypto.randomUUID(), entity: 'setting', entityId: SETTING_ID, kind: 'update',
+      deviceId: client.link.deviceId, protocolVersion: 4, baseRevision: current.revision, fields,
+    };
+    const accepted = await client.transport.push({
+      protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [legacyP4],
+    });
+    expect((accepted.body as PushResponse).results[0]).toMatchObject({ opId: legacyP4.opId, status: 'applied' });
+    const appliedRecord = await serverRecord('setting', SETTING_ID);
+    expect(JSON.parse(String(appliedRecord?.fields))).toMatchObject(fields);
+    const replay = await client.transport.push({
+      protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [legacyP4],
+    });
+    expect((replay.body as PushResponse).results[0]).toMatchObject({ opId: legacyP4.opId, status: 'duplicate' });
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(appliedRecord);
+    const applied = await env.DB.prepare('SELECT COUNT(*) AS total FROM applied_ops WHERE op_id = ?')
+      .bind(legacyP4.opId).first<{ total: number }>();
+    expect(applied?.total).toBe(1);
   });
 
   it('conserva en D1 una cola de precios protocolVersion 4 con el hold activo y su replay', async () => {

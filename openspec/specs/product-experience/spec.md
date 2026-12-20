@@ -2379,3 +2379,12 @@ A cancelled order SHALL return to its previous state and to Agenda with its date
 
 - **WHEN** an administrator reactivates an order whose cancellation recorded a refund or a credit
 - **THEN** the confirmation names it before writing and the order shows its balance from its payments
+
+### Requirement: Retirar y recuperar una presentación
+
+La ficha SHALL permitir retirar una presentación de nuevas elecciones y recuperar la acción desde Deshacer y Papelera, con una identidad estable.
+
+#### Scenario: Recuperar una presentación retirada
+
+- **WHEN** se recupera con permisos y revisión vigentes
+- **THEN** vuelve a las elecciones activas con su compra anterior. No se altera un pedido ya acordado.
