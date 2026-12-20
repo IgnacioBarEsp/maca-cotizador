@@ -18,6 +18,7 @@ import { validPromos117 } from '../quote/discount117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { DraftRow117 } from '../quote/listDrafts117';
 
+
 type Draft117 = ReturnType<typeof read117>;
 
 function removedLine(prev: NonNullable<Draft117>, next: NonNullable<Draft117>): string | null {
@@ -168,6 +169,7 @@ export function QuoteWorkspace117({
     onEditing117?.(editing);
     return () => { onEditing117?.(false); };
   }, [shown.page, onEditing117]);
+
   const offersRef = useRef<Offers117 | undefined>(offers);
   offersRef.current = offers;
   const currentRef = useRef<Workspace117>(shown);
@@ -619,6 +621,22 @@ export function QuoteWorkspace117({
           textScale={scale}
           canBook={canBook117}
           onEvent={(event) => {
+            if (event.kind === 'menu') {
+              if (!mountedRef.current || lockedRef.current || token !== sessionRef.current) return;
+              const menuState = currentRef.current;
+              if (menuState.page !== 'editor' || menuState.binding === null) return;
+              const handoff: Handoff117 = { input: { kind: 'editor', event }, state: menuState };
+              if (onDesk !== undefined) {
+                onDesk(handoff, () => (
+                  mountedRef.current && !lockedRef.current && token === sessionRef.current
+                    ? currentRef.current
+                    : null
+                ));
+              } else {
+                onHandoffRef.current(handoff);
+              }
+              return;
+            }
             if (
               photos !== undefined &&
               (event.kind === 'photo' || event.kind === 'noPhoto')
@@ -706,6 +724,7 @@ export function QuoteWorkspace117({
           textScale={scale}
         />
       ) : null}
+
     </WorkshopFrame117>
     {people !== undefined &&
     clientPick !== null &&

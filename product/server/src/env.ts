@@ -22,9 +22,10 @@ export interface Env {
   /** "true" holds the #615 reader phase: material presentation lists and presentation stock rows off. */
   HOLD_MATERIAL_PRESENTATIONS117?: string;
   /**
-   * "true" enables the v1.17 order-extension writers (#622 «Editar entrega» and #560 tracking fields and
-   * trackNew117) in the Worker before the #628 cut; readers stay compatible. Only the exact literal "true"
-   * enables them; absent or any other value keeps them blocked.
+   * "true" enables the v1.17 order-extension writers (#624 counter sale and reversal, #622 «Editar entrega»,
+   * #560 tracking fields and trackNew117, #94 platform orders) in the Worker before the cut; readers stay
+   * compatible and replays/native sales stay available. Only the exact literal "true" enables them; absent,
+   * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
@@ -51,7 +52,10 @@ export function presentationWriterHeld(env: Env): boolean {
   return env.HOLD_MATERIAL_PRESENTATIONS117 === 'true';
 }
 
-/** #560/#622/#628: only the exact literal "true" enables order-extension writes (tracking and «Editar entrega»); absent, false or aliases keep them blocked. */
+/** #624/#560/#622/#94: only the exact literal "true" enables order-extension writes; duplicates and native sales stay free. */
 export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_ENABLED'>): boolean {
   return env.ORDER_EXTENSIONS117_ENABLED === 'true';
 }
+
+/** #624 alias kept for callers of the branch name. */
+export const orderExtensionsEnabled117 = orderExtensions117Enabled;

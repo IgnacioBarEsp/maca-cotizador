@@ -494,3 +494,51 @@ The workshop SHALL allow a person with order permission to edit delivery on an a
 
 - **WHEN** a permitted editor changes an order that is en route to pickup
 - **THEN** the order is ready for pickup, the in-progress delivery details are cleared, and the history records the correction
+
+### Requirement: Venta en mostrador desde cotización web v1.17
+
+El taller SHALL registrar una venta de mostrador desde una cotización propia vigente en borrador, incluir el cobro completo y conservar su historial y revisión.
+
+#### Scenario: Cobra y entrega en mostrador
+
+- **WHEN** una persona con permiso confirma «Sí, cobrar y entregar» desde un borrador elegible
+- **THEN** se registra un pedido Recogido de saldo cero y un único pago por el total. Se guarda el folio, el comprobante y el consumo de existencias.
+
+#### Scenario: Cobra y prepara para recoger
+
+- **WHEN** confirma «No, cobrar y dejar listo»
+- **THEN** el pedido aparece en Agenda como Listo, con saldo cero y las existencias según la política del taller.
+
+#### Scenario: Repite una confirmación interrumpida
+
+- **WHEN** repite el mismo intento por falta de confirmación
+- **THEN** obtiene el mismo pedido y pago. Un borrador de plataforma, con apartado vigente o cambio incompatible se mantiene sin modificaciones.
+
+#### Scenario: Deshace una venta recién registrada
+
+- **WHEN** usa Deshacer con la revisión vigente desde su aviso accesible
+- **THEN** la cotización vuelve a su borrador y folio previo, el pedido queda cancelado, el pago anulado y se recuperan las existencias. El foco vuelve al menú de origen.
+
+### Requirement: Keep queued workshop orders across the compatible reader change
+
+El taller SHALL requerir un lector actualizado antes de enviar o descargar registros del contrato p6. SHALL conservar datos y acuses existentes, ejecutar las operaciones legadas válidas y retener el trabajo no confirmado.
+
+#### Scenario: An older device reaches the new reader
+
+- **WHEN** una pestaña p5 intenta enviar o descargar cambios en un taller p6
+- **THEN** recibe Actualizar antes de acceder a datos incompatibles y conserva el trabajo no enviado
+
+#### Scenario: The updated device resumes its existing queue
+
+- **WHEN** la app p6 enlaza la cola previa del taller con operaciones p5 válidas
+- **THEN** envía su misma identidad y revisión, aplica lo pendiente y recupera los acuses sin duplicar pedidos ni cobros
+
+#### Scenario: New writes are paused
+
+- **WHEN** el lector p6 pausado recibe una nueva edición, activación de seguimiento, captura de plataforma o venta de mostrador
+- **THEN** bloquea la escritura nueva y conserva el lector, los acuses previos y las operaciones legadas compatibles
+
+#### Scenario: The workshop restores during an order write
+
+- **WHEN** cambia la época durante una escritura de pedidos de este corte
+- **THEN** rechaza la operación con el estado de restauración vigente y conserva el registro nuevo sin efectos de la petición anterior

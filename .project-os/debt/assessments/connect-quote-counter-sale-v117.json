@@ -1,0 +1,11 @@
+{
+  "result": "clean",
+  "date": "2026-12-20",
+  "resolves": [],
+  "candidates": [],
+  "kind": "remediation",
+  "notes": "E-624 verifica venta pausada, ACK, revisiones exactas, reversión con historial y guarda de ámbito en D1.",
+  "exceptions": [],
+  "flow": "connect-quote-counter-sale-v117",
+  "schemaVersion": 1
+}

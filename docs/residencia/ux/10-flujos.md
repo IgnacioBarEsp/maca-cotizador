@@ -391,6 +391,10 @@ Un toque desde la búsqueda con una presentación, dos con varias. Cerrar no edi
 
 **F-23 · Entrada desde Más (#605).** Más → «Pagos por revisar» → bandeja P-115. Volver regresa a Más. Caso largo: la fila abre el pedido y deja disponible el regreso. Sin permiso de pedidos, explica el permiso al abrir. La revisión conserva confirmación y Deshacer de P-115. Previsto un toque desde Más y tres para revisar una fila; se verificará en la app.
 
+### F-08 · Venta en mostrador P-129
+
+Cotización propia en borrador → ⋮ → Venta en mostrador → elegir método si cambia Efectivo → confirmar entrega inmediata o recogida posterior → abrir el pedido en Agenda. Tres acciones hasta confirmar, cuatro con otro método. Deshacer está junto al resultado, restituye cotización e inventario y vuelve al menú. [E-624](../evidence/E-624-venta-mostrador-v117.md).
+
 **F-13b · Mi cuenta y Ayuda (#562).** Más o cabecera → Mi cuenta → Editar perfil o Mis permisos. Cerrar sesión confirma pendientes. Borrar mi cuenta confirma contraseña. Más o Preferencias → Ayuda y recorrido → tema o recorrido. Volver regresa al origen. Los cambios del perfil se guardan al confirmar y se descartan al cerrar la hoja.
 
 **F-31 · Avisos del taller (#96).** Campana → Avisos → elegir una fila para abrir el pedido, la cotización, Pagos por revisar, Fechas o Personas. Un toque abre la bandeja y otro abre el dato. Descartar actúa en la fila. «Recuperar avisos descartados» repone avisos vigentes. Volver mantiene el destino desde el que se abrió la campana.
