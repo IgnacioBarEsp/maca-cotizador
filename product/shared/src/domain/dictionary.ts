@@ -34,7 +34,7 @@ export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material'
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
-  order: ['quoteId', 'folio', 'origin'],
+  order: ['quoteId', 'folio', 'origin', 'counterReversal117'],
   // #609: mergedInto117 sólo lo escribe el Worker de unión; sync normal no lo crea ni lo cambia.
   material: ['seedDigest', 'mergedInto117'],
   model: ['seedDigest'],
@@ -46,7 +46,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
   material: ['mergedInto117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
-  order: ['folioReview', 'anonymizedAt', 'trackCode117', 'trackSince117'],
+  order: ['folioReview', 'anonymizedAt', 'counterReversal117', 'trackCode117', 'trackSince117'],
 };
 
 /**
@@ -56,10 +56,10 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
+  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117', 'counterSale117'],
   order: [
     'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
-    'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117',
+    'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117', 'buyer',
   ],
 };
 
@@ -227,6 +227,58 @@ const draft117Check: Check = (value) => {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
   const version = (parsed as { version?: unknown }).version;
   if (typeof version !== 'number' || version !== 1) return 'version';
+  return null;
+};
+
+const counterSale117Check: Check = (value) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
+  const entry = parsed as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  const allowed = ['version', 'orderId', 'paymentId', 'folio', 'deliverNow', 'method', 'amountCents', 'createdAt', 'attemptId', 'scope'];
+  if (keys.some((key) => !allowed.includes(key))) return 'campos';
+  if (entry.version !== 1) return 'version';
+  if (typeof entry.orderId !== 'string' || !ID.test(entry.orderId)) return 'orderId';
+  if (typeof entry.paymentId !== 'string' || !ID.test(entry.paymentId)) return 'paymentId';
+  if (typeof entry.folio !== 'string' || !/^(?:L0-\d{4,9}|D\d{1,9}-\d{4,9}(?:-[B-Z])?)$/.test(entry.folio)) return 'folio';
+  if (typeof entry.deliverNow !== 'boolean') return 'deliverNow';
+  if (typeof entry.method !== 'string' || !(PAYMENT_METHODS as readonly string[]).includes(entry.method)) return 'method';
+  if (typeof entry.amountCents !== 'number' || !Number.isSafeInteger(entry.amountCents) || entry.amountCents <= 0) return 'amountCents';
+  const createdAt = entry.createdAt;
+  if (typeof createdAt !== 'string' || auditInstant(createdAt, {}) !== null) return 'createdAt';
+  if (entry.attemptId !== undefined && (typeof entry.attemptId !== 'string' || !ID.test(entry.attemptId))) return 'attemptId';
+  if (entry.scope !== undefined && (typeof entry.scope !== 'string' || entry.scope.length === 0 || entry.scope.length > 120)) return 'scope';
+  return null;
+};
+
+const counterReversal117Check: Check = (value) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
+  const entry = parsed as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  const allowed = ['version', 'orderId', 'quoteId', 'reversalPaymentId', 'originalPaymentId', 'cancelledAt'];
+  if (keys.some((key) => !allowed.includes(key))) return 'campos';
+  if (entry.version !== 1) return 'version';
+  if (typeof entry.orderId !== 'string' || !ID.test(entry.orderId)) return 'orderId';
+  if (typeof entry.quoteId !== 'string' || !ID.test(entry.quoteId)) return 'quoteId';
+  if (typeof entry.reversalPaymentId !== 'string' || !ID.test(entry.reversalPaymentId)) return 'reversalPaymentId';
+  if (typeof entry.originalPaymentId !== 'string' || !ID.test(entry.originalPaymentId)) return 'originalPaymentId';
+  const cancelledAt = entry.cancelledAt;
+  if (typeof cancelledAt !== 'string' || auditInstant(cancelledAt, {}) !== null) return 'cancelledAt';
   return null;
 };
 
@@ -537,6 +589,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
     useSeasonPrices: req(bool),
     draft117: opt(draft117Check),
+    counterSale117: opt(counterSale117Check),
     sent117: opt(sent117Check),
     answer117: opt((value, fields) => {
       if (value == null) return null;
@@ -577,6 +630,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     originRef: opt(text(SHORT_TEXT_MAX)),
     booking117: opt((value) => readBooking117(value) ? null : 'booking117'),
     clientId: opt(id),
+    buyer: opt(text(SHORT_TEXT_MAX)),
     modelId: opt(id),
     variantId: opt(id),
     description: req(text(SHORT_TEXT_MAX)),
@@ -619,6 +673,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     imageNotes: opt(imageNotes),
     notes: opt(text(NOTE_MAX)),
     paymentChecks117: opt(paymentChecks117Check),
+    counterReversal117: opt(counterReversal117Check),
     // Seguimiento (#560): el switch del pedido y, solo del servidor, su código y el instante del último encendido.
     track117: opt((value) => (readTrack117(value) ? null : 'json')),
     trackCode117: opt((value) => (typeof value === 'string' && TRACK_CODE117.test(value) ? null : 'codigo')),
@@ -641,8 +696,13 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
   },
 };
 
+/** Creation context: some fields new records require do not invalidate older rows that are read or edited. */
+export interface ValidateRecordOptions {
+  create?: boolean;
+}
+
 /** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
-const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
+const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecordOptions) => string | null>> = {
   material: (fields) => {
     const colors = readJsonArray(fields.colors);
     const presentations = readJsonArray(fields.presentations);
@@ -690,6 +750,9 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
       const allNull = markers.every((v) => v === null);
       if (!absent && !allNull) return 'bad_fields:sent117:borrador';
     }
+    if (fields.counterSale117 != null && (!paired117 || status !== 'borrador' || fields.sent117 != null)) {
+      return 'bad_fields:counterSale117:estado';
+    }
     if (pairedSent117) {
       if (status !== 'enviada') return 'bad_fields:sent117:estado';
       if (!fields.sentAt || !fields.validUntil) return 'bad_fields:sent117:obligatorio';
@@ -700,9 +763,15 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
     return null;
   },
-  order: (fields) => {
+  order: (fields, options) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
     if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    // #94: external folio and buyer are required to create a platform order. Older platform rows may lack
+    // them and stay readable and editable, so the obligation only applies when creating.
+    if (fields.origin === 'plataforma' && options.create && !fields.anonymizedAt) {
+      if (!fields.originRef) return 'bad_fields:originRef:obligatorio';
+      if (!fields.buyer) return 'bad_fields:buyer:obligatorio';
+    }
     if (fields.booking117 != null && fields.origin !== 'propio') return 'bad_fields:booking117:origen';
     if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
     const modality = fields.modality as DeliveryMode;
@@ -796,7 +865,7 @@ export function kindAllowed(entity: EntityName, kind: OperationKind): boolean {
  * Validates a whole record (the result after merging an update). Returns null when valid, or a reason such as
  * `bad_fields:name:texto`. A deleted record (tombstone) is not validated.
  */
-export function validateRecord(entity: EntityName, fields: Fields): string | null {
+export function validateRecord(entity: EntityName, fields: Fields, options: ValidateRecordOptions = {}): string | null {
   const rules = RULES[entity];
   if (!rules) return null;
   if (new TextEncoder().encode(JSON.stringify(fields)).length > RECORD_MAX_BYTES) return 'bad_fields:registro:tamaño';
@@ -813,7 +882,7 @@ export function validateRecord(entity: EntityName, fields: Fields): string | nul
     const problem = rule.check(value, fields);
     if (problem) return `bad_fields:${key}:${problem}`;
   }
-  return WHOLE[entity]?.(fields) ?? null;
+  return WHOLE[entity]?.(fields, options) ?? null;
 }
 
 /** The first field only the server writes that a device operation sets, or null. */

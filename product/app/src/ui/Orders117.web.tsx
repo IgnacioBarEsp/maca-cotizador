@@ -12,6 +12,7 @@ import type { Payment } from '../order/payments';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
+import { PlatformOrder117 } from './PlatformOrder117.web';
 import { applyOrder117 } from '../order/actions117';
 import { EditDelivery117 } from './EditDelivery117.web';
 import {
@@ -54,6 +55,8 @@ export type Orders117Props = OrdersProps117 & {
   /** Optional real navigation to Guardado; without it the notice keeps an accessible link to that screen. */
   onOpenSaved?: () => void;
 };
+
+type PlatformDetailFocus117 = { orderId: string; token: number };
 
 type RejectedEdit117 = {
   scope: EditDeliveryDraftScope117;
@@ -104,12 +107,24 @@ export function Orders117(props: Orders117Props) {
 
 function OrdersBody117(props: Orders117Props) {
   const h = useOrders117(props);
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const [review, setReview] = useState(false);
+  const [platformOpen, setPlatformOpen] = useState(false);
+  const [platformDetailFocus, setPlatformDetailFocus] = useState<PlatformDetailFocus117 | null>(null);
+  const platformDetailFocusToken = useRef(0);
   const [reviewFocus, setReviewFocus] = useState<ReviewFocusReturn117 | null>(null);
   const inboxReturnRef = useRef<{ orderId: string; paymentId?: string } | null>(null);
   const reviewFocusToken = useRef(0);
   const hadDetailRef = useRef(false);
+  const noticeOpenedRef = useRef(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
+  const platformOrdersEnabled = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED === 'true';
+  const openPlatformOrder = (id: string): void => {
+    setPlatformOpen(false);
+    if (h.selected?.order.id !== id) h.open(id);
+    platformDetailFocusToken.current += 1;
+    setPlatformDetailFocus({ orderId: id, token: platformDetailFocusToken.current });
+  };
   const [editSession, setEditSession] = useState<{
     item: AgendaItem117;
     workshop: string;
@@ -506,6 +521,16 @@ function OrdersBody117(props: Orders117Props) {
     if (selected === null) setReview(false);
   }, [selected]);
   useEffect(() => {
+    if (!inbox || !props.reviewTarget) return;
+    const target = props.reviewTarget;
+    reviewFocusToken.current += 1;
+    setReviewFocus({
+      ...(target.orderId ? { orderId: target.orderId } : {}),
+      ...(target.paymentId ? { paymentId: target.paymentId } : {}),
+      token: reviewFocusToken.current,
+    });
+  }, [inbox, props.reviewTarget?.orderId, props.reviewTarget?.paymentId]);
+  useEffect(() => {
     const detailOpen = selected !== null;
     const hadDetail = hadDetailRef.current;
     hadDetailRef.current = detailOpen;
@@ -518,6 +543,63 @@ function OrdersBody117(props: Orders117Props) {
       token: reviewFocusToken.current,
     });
   }, [inbox, showReview, selected]);
+  useEffect(() => {
+    if (platformDetailFocus === null || platformOpen) return;
+    if (selectedOrderId !== '' && selectedOrderId !== platformDetailFocus.orderId) {
+      setPlatformDetailFocus((current) => (current !== null && current.token === platformDetailFocus.token ? null : current));
+      return;
+    }
+    if (selectedOrderId !== platformDetailFocus.orderId) return;
+    const request = platformDetailFocus;
+    let cancelled = false;
+    let attempts = 0;
+    let frame: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (): void => {
+      setPlatformDetailFocus((current) => (current !== null && current.token === request.token ? null : current));
+    };
+    function schedule(): void {
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(tick);
+      else timer = setTimeout(tick, 0);
+    }
+    function tick(): void {
+      if (cancelled) return;
+      // Tras cerrar el dialog de plataforma, el detalle canónico ya está montado; el rAF corre al final del cierre.
+      const summary = shellRef.current?.querySelector<HTMLElement>('#order-summary') ?? null;
+      if (summary !== null) {
+        try {
+          summary.focus();
+        } catch {
+          /* jsdom u otros entornos sin focus */
+        }
+      }
+      if (summary !== null && typeof document !== 'undefined' && document.activeElement === summary) {
+        cancelled = true;
+        finish();
+        return;
+      }
+      attempts += 1;
+      if (attempts < 60) schedule();
+      else finish();
+    }
+    schedule();
+    return () => {
+      cancelled = true;
+      if (frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [platformDetailFocus, platformOpen, selectedOrderId]);
+  // F-24: un pedido abierto desde Avisos vuelve a la bandeja al cerrar su detalle, para devolver el foco a la fila.
+  useEffect(() => {
+    if (!props.onNoticeBack) return;
+    if (h.selected !== null) {
+      noticeOpenedRef.current = true;
+      return;
+    }
+    if (!noticeOpenedRef.current || initialLoading || loadFailed || h.busy) return;
+    noticeOpenedRef.current = false;
+    props.onNoticeBack();
+  }, [props.onNoticeBack, h.selected, h.busy, initialLoading, loadFailed]);
 
   const rejectedForView = rejectedEdit !== null
     && sameEditDeliveryScope117(rejectedEdit.scope, editScopeFor(rejectedEdit.orderId))
@@ -572,7 +654,7 @@ function OrdersBody117(props: Orders117Props) {
   const recoveryDisabled = recoverBusy || recoveringEdit || !canOrders;
 
   return (
-    <div className="answer117 book117 orders117" data-testid="orders-shell">
+    <div ref={shellRef} className="answer117 book117 orders117" data-testid="orders-shell">
       <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117}</style>
       <div className="wrap">
         {h.error !== '' ? (
@@ -762,6 +844,23 @@ function OrdersBody117(props: Orders117Props) {
           />
         ) : null}
 
+        {platformOrdersEnabled && !hideAgenda && h.selected === null && !showReview && canOrders ? (
+          <div className="row platformAgendaEntry117">
+            <button
+              type="button"
+              className="btn light"
+              data-testid="platform-order-open"
+              onClick={() => {
+                setPlatformDetailFocus(null);
+                setPlatformOpen(true);
+              }}
+              disabled={h.busy}
+            >
+              Pedido de plataforma
+            </button>
+          </div>
+        ) : null}
+
         {editSession !== null ? (
           <EditDelivery117
             key={`${editSession.workshop}\u0002${editSession.session}\u0002${editSession.item.order.id}`}
@@ -864,6 +963,27 @@ function OrdersBody117(props: Orders117Props) {
           </>
         )}
       </div>
+      {platformOrdersEnabled && platformOpen && canOrders ? (
+        <PlatformOrder117
+          port={props.port}
+          ctx={props.ctx}
+          photos={props.photos}
+          current={props.current}
+          {...(props.canWrite !== undefined ? { canWrite: props.canWrite } : {})}
+          {...(props.snapshot !== undefined ? { snapshot: props.snapshot } : {})}
+          close={() => setPlatformOpen(false)}
+          onOpenOrder={openPlatformOrder}
+          onSaved={(saved) => {
+            if (saved.pending || saved.order.pending) return;
+            openPlatformOrder(saved.id);
+            try {
+              void Promise.resolve(h.refresh()).catch(() => undefined);
+            } catch {
+              /* la agenda reintenta al abrirse */
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }

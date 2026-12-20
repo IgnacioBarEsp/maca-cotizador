@@ -13,6 +13,14 @@ import type { Payment } from './payments';
 import { applyOrder117 } from './actions117';
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from './orderTypes117';
 import type { OrderRecord } from './repository';
+import {
+  counterSaleOrderFields117,
+  counterSalePaymentFields117,
+  counterSaleQuoteAfter117,
+  counterSaleReversalPlan117,
+} from '../../../shared/src/domain/counter-quote117';
+import { storedNumbers } from '../../../shared/src/domain/quote';
+import type { Fields } from '../../../shared/src/protocol/types';
 
 const CANCELLED = 'cancelado' as unknown as OrderRecord['state'];
 
@@ -239,6 +247,134 @@ describe('readAgenda117', () => {
     });
     await expect(readAgenda117(props)).resolves.toEqual([]);
     expect(listRecords).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('readAgenda117 · venta P-129 canónica', () => {
+  const at = '2026-11-29T18:00:00.000Z';
+  const lines = [{ type: 'ajuste' as const, label: 'Envoltura ficticia', amountCents: 500, applyFactor: false }];
+  const numbers = storedNumbers(lines, [{ id: 'base', label: 'Base', multiplier: '2', isBase: true }], 500);
+  const quoteId = 'cotizacion-129';
+  const orderId = 'venta-129';
+  const paymentId = 'pago-129';
+  const actor = 'u1';
+
+  function quoteFields(over: Partial<Fields> = {}): Fields {
+    return {
+      createdBy: actor, createdAt: at, entry: 'modelo', title: 'Ramo ficticio',
+      lines: JSON.stringify(lines), useSeasonPrices: false, costCents: numbers.costCents,
+      references: JSON.stringify(numbers.references), finalPriceCents: 500, status: 'borrador',
+      shareImage: false, draft117: JSON.stringify({ version: 1 }), ...over,
+    };
+  }
+
+  function orderFields(deliverNow: boolean, over: Partial<Fields> = {}): Fields {
+    const base = {
+      ...counterSaleOrderFields117(quoteId, quoteFields(), { orderId, actor, at, deliverNow }),
+      folio: 'D3-0001',
+    };
+    if (deliverNow) {
+      const delivery = {
+        deliveredAt: at, deliveryCapturedAt: at, deliveryCapturedBy: actor,
+        receiverName: null, receiverRelation: null,
+      };
+      return {
+        ...base,
+        state: 'entregado',
+        stateHistory: JSON.stringify([
+          { from: 'confirmado', to: 'en_produccion', at, by: actor },
+          { from: 'en_produccion', to: 'listo', at, by: actor },
+          { from: 'listo', to: 'entregado', at, by: actor },
+        ]),
+        ...delivery,
+        deliveryHistory: JSON.stringify([delivery]),
+        ...over,
+      };
+    }
+    return {
+      ...base,
+      state: 'listo',
+      stateHistory: JSON.stringify([
+        { from: 'confirmado', to: 'en_produccion', at, by: actor },
+        { from: 'en_produccion', to: 'listo', at, by: actor },
+      ]),
+      ...over,
+    };
+  }
+
+  function recordsFor(deliverNow: boolean) {
+    const marker = {
+      version: 1 as const, orderId, paymentId, folio: 'D3-0001', deliverNow,
+      method: 'efectivo' as const, amountCents: 500, createdAt: at,
+    };
+    const quote = counterSaleQuoteAfter117(quoteFields(), marker);
+    const payment = counterSalePaymentFields117({ orderId, actor, at, amountCents: 500, method: 'efectivo' });
+    return {
+      quote, order: orderFields(deliverNow), payment,
+      records: [
+        { entity: 'quote' as const, id: quoteId, revision: 2, lastOpId: 'op-venta', updatedBy: actor, seq: 1, deleted: false, fields: quote },
+        { entity: 'order' as const, id: orderId, revision: 1, lastOpId: 'op-venta', updatedBy: actor, seq: 2, deleted: false, fields: orderFields(deliverNow) },
+        { entity: 'payment' as const, id: paymentId, revision: 1, lastOpId: 'op-venta', updatedBy: actor, seq: 3, deleted: false, fields: payment },
+      ],
+    };
+  }
+
+  function agendaProps(records: readonly unknown[]): OrdersProps117 {
+    return makeProps({
+      ctx: { data: { workshop: 'taller-1', sessionKey: 'sesion-1' } } as unknown as OrdersProps117['ctx'],
+      port: {
+        current: () => true,
+        deps: {
+          store: {
+            listRecords: async () => records,
+            listFailed: async () => [],
+            listConflicts: async () => [],
+          },
+        },
+      } as unknown as OrdersProps117['port'],
+    });
+  }
+
+  it.each([true, false])('muestra la venta inmediata y la recogida sin booking117 (deliverNow=%s)', async (deliverNow) => {
+    const { records } = recordsFor(deliverNow);
+    const rows = await readAgenda117(agendaProps(records));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      order: { id: orderId, state: deliverNow ? 'entregado' : 'listo' },
+      meta: { buyer: 'Mostrador', channel: 'Mostrador' },
+      paid: 500, balance: 0,
+      stage: deliverNow ? 'Entregado' : 'Listo',
+    });
+  });
+
+  it('no acepta un pedido arbitrario sin convenio ni vínculo canónico', async () => {
+    const { order, payment } = recordsFor(true);
+    const quote = quoteFields();
+    const records = [
+      { entity: 'quote', id: quoteId, revision: 1, lastOpId: 'op-quote', updatedBy: actor, seq: 1, deleted: false, fields: quote },
+      { entity: 'order', id: orderId, revision: 1, lastOpId: 'op-orden', updatedBy: actor, seq: 2, deleted: false, fields: order },
+      { entity: 'payment', id: paymentId, revision: 1, lastOpId: 'op-pago', updatedBy: actor, seq: 3, deleted: false, fields: payment },
+    ];
+    expect(await readAgenda117(agendaProps(records))).toEqual([]);
+  });
+
+  it('lee la reversa canónica: pedido cancelado, pago inverso y borrador restaurado', async () => {
+    const { quote, order, payment } = recordsFor(false);
+    const plan = counterSaleReversalPlan117({
+      orderId, quoteId, orderFields: order, quoteFields: quote,
+      payments: [{ id: paymentId, fields: payment }], actor, at: '2026-11-29T18:05:00.000Z', reversalId: 'reversa-129',
+    });
+    const records = [
+      { entity: 'quote', id: quoteId, revision: 3, lastOpId: 'op-reversa', updatedBy: actor, seq: 4, deleted: false, fields: plan.quoteFields },
+      { entity: 'order', id: orderId, revision: 2, lastOpId: 'op-reversa', updatedBy: actor, seq: 5, deleted: false, fields: { ...order, ...plan.orderPatch } },
+      { entity: 'payment', id: paymentId, revision: 1, lastOpId: 'op-venta', updatedBy: actor, seq: 3, deleted: false, fields: payment },
+      { entity: 'payment', id: 'reversa-129', revision: 1, lastOpId: 'op-reversa', updatedBy: actor, seq: 6, deleted: false, fields: plan.payment.fields },
+    ];
+    const rows = await readAgenda117(agendaProps(records));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      order: { id: orderId, state: 'cancelado' }, paid: 0, balance: 500, stage: 'Cancelado',
+    });
   });
 });
 

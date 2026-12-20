@@ -46,6 +46,7 @@ const ui = vi.hoisted(() => ({
   helpReplay: null as Props | null,
   peoplePage: null as Props | null,
   notice: null as unknown,
+  notices: null as Props | null,
   orderMounts: 0,
   clientMounts: 0,
   reset() {
@@ -66,6 +67,7 @@ const ui = vi.hoisted(() => ({
     this.help = null;
     this.helpReplay = null;
     this.peoplePage = null;
+    this.notices = null;
     this.orderMounts = 0;
     this.clientMounts = 0;
   },
@@ -75,6 +77,10 @@ vi.mock('react-native', async () => {
   const { reactNativeDouble } = await import('../ui/system/testDoubles');
   return {
     ...reactNativeDouble,
+    AppState: {
+      currentState: 'active',
+      addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+    },
     Platform: { OS: 'web' },
     Pressable: ({ children }: Props) => children ?? null,
     Text: ({ accessibilityRole, children }: Props) => {
@@ -157,11 +163,37 @@ vi.mock('../ui/Bouquets117', () => ({
   Bouquets117: (props: Props) => { ui.bouquets = props; return null; },
   SaveBouquet117: (props: Props) => { ui.saveBouquet = props; return null; },
 }));
+vi.mock('../ui/Notices117', async () => {
+  const actual = await vi.importActual<typeof import('../ui/Notices117')>('../ui/Notices117');
+  const Notices117 = (props: Props) => { ui.notices = props; return null; };
+  return { ...actual, Notices117, default: Notices117 };
+});
 
 import { ConnectedQuote117 } from './ConnectedQuote117';
 
 const screen = fakeScreen(() => {});
 const redraw = () => screen.redraw();
+
+function addEventTarget(target: object): void {
+  const host = target as {
+    addEventListener?: (...args: any[]) => any;
+    removeEventListener?: (...args: any[]) => any;
+    dispatchEvent?: (...args: any[]) => any;
+  };
+  if (typeof host.addEventListener === 'function' && typeof host.removeEventListener === 'function') return;
+  const events = new EventTarget();
+  host.addEventListener = events.addEventListener.bind(events);
+  host.removeEventListener = events.removeEventListener.bind(events);
+  if (typeof host.dispatchEvent !== 'function') host.dispatchEvent = events.dispatchEvent.bind(events);
+}
+
+function ensureFakeEventTargets(): void {
+  const globals = globalThis as unknown as Record<string, unknown>;
+  for (const name of ['window', 'document']) {
+    const target = globals[name];
+    if (target !== null && typeof target === 'object') addEventTarget(target);
+  }
+}
 
 const MORE_REVIEW_SELECTOR = '[data-testid="more-host"] [data-testid="more-review"]';
 
@@ -258,7 +290,11 @@ async function makeWorld(permissions: Permission[]) {
   } as unknown as SessionApi;
   ui.ctx = ctx;
   ui.reset();
-  await screen.mount(() => createElement(ConnectedQuote117, { api, workshop: 'taller-ficticio' }));
+  ensureFakeEventTargets();
+  await screen.mount(() => {
+    ensureFakeEventTargets();
+    return createElement(ConnectedQuote117, { api, workshop: 'taller-ficticio' });
+  });
   return {
     api,
     ctx,
@@ -325,6 +361,7 @@ async function frameOpen(target: string) {
 
 beforeEach(() => {
   ui.reset();
+  ensureFakeEventTargets();
 });
 
 afterEach(() => {
@@ -424,8 +461,8 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await expect(ui.dates!.answer('pregunta-1', 'mine')).rejects.toThrow('Tienes 30 fechas propias; quita una para recuperar esta.');
   });
 
-  it('una colaboradora en solo lectura ve agenda, Fechas, Alertas y Compras', async () => {
-    await makeWorld([]);
+  it('una colaboradora en solo lectura ve agenda, Fechas, Avisos y Compras', async () => {
+    const world = await makeWorld([]);
     const quoteDesk = ui.quoteDesk!;
 
     const orders = await openAgenda();
@@ -442,12 +479,46 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await act(async () => { calendar = await ui.dates!.load(); });
     expect(calendar).not.toBeNull();
 
+    // #96: en web la campana abre Avisos. Con permisos de colaboradora sin pedidos,
+    // datos que sí generarían avisos de administración o pedidos no deben exponerse.
+    const api = world.api as unknown as {
+      quoteData: { clients: unknown[]; quotes: Record<string, unknown>[] };
+      people: Record<string, unknown>[];
+    };
+    api.quoteData = {
+      clients: [],
+      quotes: [{
+        id: 'cotizacion-ajena',
+        status: 'aceptada',
+        title: 'Ramo ajeno',
+        finalPriceCents: 120000,
+        acceptedAt: '2026-12-19T18:00:00.000Z',
+        createdAt: '2026-12-18T18:00:00.000Z',
+        closedAt: null,
+        lines: '[]',
+        references: '[]',
+      }],
+    };
+    api.people = [{
+      uid: 'solicitud-ajena',
+      name: 'Persona ajena',
+      email: 'ajena@example.com',
+      status: 'pendiente',
+      role: 'colaboradora',
+      permissions: [],
+      requestedAt: '2026-12-20T10:00:00.000Z',
+    }];
+    await redraw();
+
+    ui.dates = null;
     await frameOpen('more');
     await frameOpen('alerts');
-    expect(ui.dates!.alertsOnly).toBe(true);
-    calendar = null;
-    await act(async () => { calendar = await ui.dates!.load(); });
-    expect(calendar).not.toBeNull();
+    expect(ui.dates).toBeNull();
+    expect(ui.notices).not.toBeNull();
+    expect(ui.notices!.notices).toEqual([]);
+    expect(ui.notices!.hiddenCount).toBe(0);
+    expect(ui.frame!.alerts).toBe(0);
+    expect(ui.frame!.late).toBe(0);
 
     await frameOpen('more');
     await act(async () => { ui.more!.onOpen('supply'); });
