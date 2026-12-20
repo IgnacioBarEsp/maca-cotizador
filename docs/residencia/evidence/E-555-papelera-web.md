@@ -66,7 +66,7 @@ Servidor, `product/server/test/bin555.test.ts` (17 pruebas): mover sobre la revi
 
 ## Pendiente
 
-- 3.1: probar una versión anterior de la app contra registros con `binnedAt117` (su diccionario rechaza el campo como desconocido). #550 sube `PROTOCOL_VERSION` a 4; #555 se fusiona después de #550 y se publica con esa versión mínima.
+- 3.1: la prueba de convivencia y la pausa del lector se registran en Compatibilidad y recuperación.
 - 3.2: recorrido en WebKit móvil, al 200 % y en Edge contra el HTML v1.17 con datos ficticios; el HTML v1.17 no está en el repositorio y no se comparó píxel a píxel.
 - 4.1: revisión independiente de código y diseño.
 - Sin migración de esquema; la reversión es desactivar la fila `bin` y la hoja: los registros con `binnedAt117` siguen ocultos y una administradora los recupera con otra escritura.
@@ -79,3 +79,13 @@ Edge en Windows y WebKit móvil completaron Más → Papelera, los filtros y vac
 - WebKit · [lista](../ux/propuestas/papelera-555/webkit-bin-list.png), [duplicado](../ux/propuestas/papelera-555/webkit-bin-duplicate.png) y [pendiente al 200 %](../ux/propuestas/papelera-555/webkit-bin-pending-zoom200.png).
 
 El acuse de cada operación se reconcilia por ID y por sesión. Si hay dos recuperaciones pendientes, la confirmación de una conserva el aviso del resto. Una lectura transitoria se puede reintentar. Al volver a abrir Papelera sigue pendiente hasta el acuse. «Volvió a Agenda» solo aparece tras la confirmación del pedido.
+
+## Compatibilidad y recuperación
+
+El lector anterior de protocolo 4 acepta `binnedAt117`. Sus listas mantienen visible la ficha retirada y su historial rechaza la reactivación desde Cancelado. #555 se activa con el lector compatible de protocolo 5. La etapa preparatoria y la vuelta mantienen la entrada oculta y rechazan nuevas escrituras de Papelera con `papelera_en_pausa`. Las consultas y operaciones ajenas siguen disponibles.
+
+El Worker vuelve a comprobar sesión, cuenta, taller y permiso dentro de la escritura. La comprobación comparte el lote de pedido y reversas. La sesión revocada mantiene la ficha y el movimiento original, sin recibo de éxito. El lote de 60 pagos mantiene el presupuesto de sentencias. Al retomar una cuenta, el preenvío procesa el trabajo recién llevado y sus reversas. Los pendientes anteriores conservan su curso de sincronización.
+
+Antes de recibir el ID, Recuperar, Reactivar y Deshacer reservan la fila en el estado del taller. Si hay dos acuses mientras se usa el mismo snapshot, se confirman ambos. Un rechazo libera la fila sin mostrar confirmación.
+
+App 147/147, compartido 62/62 y Worker 49/49. Se conservan el historial de cotizaciones y el importe aceptado. La actualización de la pestaña anterior forma parte de #615. iPhone físico diferido por Ignacio.

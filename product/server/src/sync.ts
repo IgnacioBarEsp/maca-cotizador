@@ -4,11 +4,11 @@ import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/bookin
 import { extrasCents545 } from '../../shared/src/domain/additions117';
 import {
   ORDERS_CAPABILITY,
+  PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
   PULL_PAGE_LIMIT,
   changesPaymentChecks117,
   changesPricing,
-  changesPresentations,
   changesShelf541,
   changesDates547,
   changesBin555,
@@ -26,6 +26,7 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
+import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
@@ -38,9 +39,11 @@ import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import type { QueryBudget } from './db-budget';
-import type { DeviceContext, Env } from './env';
+import { presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
+
+export { presentationWriterHeld };
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -90,6 +93,15 @@ interface RecordRow {
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
+  /** #555: the batch rechecks current device/account permission; a guard abort answers forbidden if it no longer holds. */
+  permissionGuard555?: PapeleraPermission555;
+}
+
+interface PapeleraPermission555 {
+  /** Deshacer propio also admits a collaborator while the move is still hers and inside the window. */
+  allowOwnUndo: boolean;
+  /** null is the client contract: an active collaborator needs no module permission for it. */
+  permission: string | null;
 }
 
 const RETRY = Symbol('retry');
@@ -105,6 +117,72 @@ const activeSameValue555 = (field: 'phone' | 'name') => `EXISTS (SELECT 1 FROM r
 const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = 'client' AND c.id = ? AND c.deleted_at IS NULL AND json_extract(c.fields, '$.anonymizedAt') IS NULL AND json_extract(c.fields, '$.mergedInto') IS NULL AND json_extract(c.fields, '$.binnedAt117') IS NULL)";
 
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
+
+/** #615: the material presentation list is held; legacy material edits without it stay allowed. */
+export function writesPresentationList(fields: Fields, before?: Fields | null): boolean {
+  if (!Object.hasOwn(fields, 'presentations')) return false;
+  return (fields.presentations ?? null) !== (before?.presentations ?? null);
+}
+
+function presentationStockRows117(raw: unknown): [number, string, number][] | null {
+  const stock = readStock541(raw);
+  if (stock === null) return null;
+  return stock.counts.filter(([, key]) => parseStockKey541(key)?.presentationId !== null);
+}
+
+/** Exact comparison of the new 3-part stock rows; legacy 2-part rows are out of this comparison. */
+export function samePresentationStockRows117(beforeRaw: unknown, afterRaw: unknown): boolean {
+  const before = presentationStockRows117(beforeRaw);
+  const after = presentationStockRows117(afterRaw);
+  return before !== null && after !== null && JSON.stringify(before) === JSON.stringify(after);
+}
+
+function changesPresentationStock117(beforeRaw: unknown, afterRaw: unknown): boolean {
+  const before = presentationStockRows117(beforeRaw);
+  const after = presentationStockRows117(afterRaw);
+  // Invalid stock is left to the dictionary so it keeps reporting its own bad_fields reason.
+  if (before === null || after === null) return false;
+  // An absent shelf is the empty stock list: the first write may add legacy rows, never presentation rows.
+  return JSON.stringify(before) !== JSON.stringify(after);
+}
+
+function heldSettingShelf117(env: Env, op: Operation, before: Fields | null): boolean {
+  if (!presentationWriterHeld(env) || op.entity !== 'setting' || !Object.hasOwn(op.fields, 'shelf117')) return false;
+  return changesPresentationStock117(before?.shelf117, op.fields.shelf117);
+}
+
+/**
+ * #615: while the reader phase holds the presentation writers, reject material list writes/deletes and
+ * presentation stock rows. Legacy material and stock edits stay allowed, as does an ordinary patch that
+ * carries the saved list unchanged.
+ */
+export function heldPresentationWrite(env: Env, op: Operation, before?: Fields | null): boolean {
+  if (!presentationWriterHeld(env)) return false;
+  if (op.entity === 'material') {
+    if (op.kind === 'create' && writesPresentationList(op.fields)) return true;
+    if (op.kind === 'update' && writesPresentationList(op.fields, before)) return true;
+    if (op.kind === 'delete' && before != null && before.presentations != null) return true;
+  }
+  return heldSettingShelf117(env, op, before ?? null);
+}
+
+/** #555 deployment barrier: separate reason while the presentation hold pauses the Papelera writers. */
+export const PAPELERA_HOLD_REASON = 'papelera_en_pausa';
+
+/**
+ * #555: while the presentation hold is active, refuse only the bin field writes (`binnedAt117`/`binBatch117`) and
+ * reactivating a cancelled order. Readers, ordinary cancellation, other order transitions and unrelated ops stay free.
+ */
+export function heldPapeleraWrite117(env: Env, op: Operation, before?: Fields | null): boolean {
+  if (!presentationWriterHeld(env)) return false;
+  if (
+    (op.kind === 'create' || op.kind === 'update') && isBinEntity117(op.entity)
+    && (Object.hasOwn(op.fields, 'binnedAt117') || Object.hasOwn(op.fields, 'binBatch117'))
+  ) return true;
+  if (op.entity !== 'order' || op.kind !== 'update' || before?.state !== 'cancelado') return false;
+  return op.reactivateRefund117 !== undefined || (typeof op.fields.state === 'string' && op.fields.state !== 'cancelado');
+}
+
 export async function push(env: Env, device: DeviceContext, ops: Operation[], budget: QueryBudget, now = Date.now(), seed?: SeedGuard): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
@@ -232,6 +310,11 @@ async function applyOperation(
     } else {
       current = await readRow(env, op.entity, op.entityId);
     }
+    // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
+    const beforeHold = current ? parseFields(current) : null;
+    if (heldPresentationWrite(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
+    // #555: the deployment barrier reuses the same hold marker for the Papelera writers only.
+    if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
     const plan = await planOperation(env, device, op, current, nowIso);
     if (!('statements' in plan)) return plan;
     try {
@@ -280,6 +363,10 @@ async function applyOperation(
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
+      // #555: if the batch's permission guard aborted because the account lost its right meanwhile, answer forbidden.
+      if (plan.permissionGuard555 && !(await papeleraPermissionGranted555(env, device, plan.permissionGuard555))) {
+        return invalid(op, 'forbidden', current);
+      }
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
       continue;
@@ -439,7 +526,7 @@ async function planOperation(
         && typeof before.binBatch117 === 'string' && before.binBatch117.length > 0
       ) return invalid(op, 'forbidden', current);
       const binRevision = bin && (!binPair557 || op.baseRevision != null);
-      const presentations = changesPresentations(op.entity, op.fields);
+      const presentations = op.entity === 'material' && writesPresentationList(op.fields, before);
       if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || binRevision || presentations) {
         if ((pricing || delivery || shelf || checks || dates || binRevision || refundAtomic || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
@@ -614,9 +701,12 @@ async function planOperation(
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, refundAtomic);
         if (problem) return invalid(op, problem, current);
       }
+      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso));
+      const refundPermission555 = permission555 ?? { allowOwnUndo: false, permission: permissionFor(op.entity) };
       const refundPlan = op.entity === 'order' && op.reactivateRefund117
-        ? await prepareRefundReactivation117(env, device, op, op.reactivateRefund117, current, nowIso)
+        ? await prepareRefundReactivation117(env, device, op, op.reactivateRefund117, current, nowIso, refundPermission555)
         : null;
+      const permissionGuard555 = refundPlan ? refundPermission555 : permission555;
       if (refundPlan && 'status' in refundPlan) return refundPlan;
       const removedImageStatements = (() => {
         if (op.entity !== 'quote' || before.draft117 == null) return [];
@@ -649,6 +739,7 @@ async function planOperation(
             ...removedImageStatements,
           ]
         : [
+            ...(permission555 ? [papeleraPermissionGuard555(env, device, permission555)] : []),
             applied,
             updateOrder,
             guard(),
@@ -696,7 +787,11 @@ async function planOperation(
            ORDER BY CASE entity WHEN 'order' THEN 0 ELSE 1 END, seq`,
         ).bind(op.entityId, op.opId, op.entityId));
       }
-      return { statements, ...(returnedRecord !== undefined && { returnedRecord }) };
+      return {
+        statements,
+        ...(permissionGuard555 && { permissionGuard555 }),
+        ...(returnedRecord !== undefined && { returnedRecord }),
+      };
     }
 
     case 'delete': {
@@ -1296,6 +1391,85 @@ interface RefundPaymentRow117 {
 type RefundReversalPlan117 = { paymentId: string; reversalId: string; fields: Fields };
 
 /**
+ * #555: the Papelera writes that need a current right: recovering a record (administrator, or Deshacer of the same move),
+ * and reactivating a cancelled order (administrator). Returning null leaves every other operation untouched.
+ */
+function papeleraPermission555(
+  op: Operation,
+  before: Fields,
+  merged: Fields,
+  current: RecordRow,
+  device: DeviceContext,
+  now: number,
+): PapeleraPermission555 | null {
+  if (op.kind !== 'update') return null;
+  const permission = permissionFor(op.entity);
+  if (op.entity === 'order') {
+    return before.state === 'cancelado' && merged.state !== 'cancelado'
+      ? { allowOwnUndo: false, permission }
+      : null;
+  }
+  if (!isBinEntity117(op.entity) || !isBinned555(before) || isBinned555(merged)) return null;
+  // #557 batch recovery remains administrative even when the same op could be read as Deshacer.
+  if (Object.hasOwn(op.fields, 'binBatch117')) return { allowOwnUndo: false, permission };
+  const movedAt = current.last_write ? Date.parse(current.last_write) : Number.NaN;
+  const allowOwnUndo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code
+    && Number.isFinite(movedAt) && now - movedAt < UNDO_WINDOW_555_MS;
+  return { allowOwnUndo, permission };
+}
+
+/** SQL boolean that is true when the account no longer has the current right, in the style of the existing admin guard. */
+function papeleraPermissionInvalid555(
+  env: Env,
+  device: DeviceContext,
+  requirement: PapeleraPermission555,
+  placeholder: (position: number) => string = () => '?',
+): { sql: string; params: unknown[] } {
+  const params: unknown[] = [device.id, device.uid, requirement.allowOwnUndo ? 1 : 0];
+  let permissionClause = '';
+  if (requirement.permission !== null) {
+    permissionClause = `
+          AND EXISTS (
+            SELECT 1
+            FROM json_each(CASE WHEN json_valid(a.permissions) THEN a.permissions ELSE '[]' END)
+            WHERE value = ${placeholder(4)}
+          )`;
+    params.push(requirement.permission);
+  }
+  let sql = `(NOT EXISTS (
+    SELECT 1
+    FROM devices d
+    JOIN accounts a ON a.uid = d.uid
+    JOIN allowlist l ON l.uid = d.uid
+    WHERE d.id = ${placeholder(1)} AND d.uid = ${placeholder(2)} AND d.revoked_at IS NULL
+      AND a.status = 'activa' AND a.removed_at IS NULL
+      AND (
+        a.role = 'admin'
+        OR (
+          ${placeholder(3)} = 1 AND a.role = 'colaboradora'${permissionClause}
+        )
+      )
+  )`;
+  const workshop = env.isolatedWorkshop?.id;
+  if (typeof workshop === 'string') {
+    sql += ` OR NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ${placeholder(params.length + 1)})`;
+    params.push(workshop);
+  }
+  return { sql: `${sql})`, params };
+}
+
+function papeleraPermissionGuard555(env: Env, device: DeviceContext, requirement: PapeleraPermission555): D1PreparedStatement {
+  const invalid = papeleraPermissionInvalid555(env, device, requirement);
+  return env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${invalid.sql}`).bind(...invalid.params);
+}
+
+async function papeleraPermissionGranted555(env: Env, device: DeviceContext, requirement: PapeleraPermission555): Promise<boolean> {
+  const invalid = papeleraPermissionInvalid555(env, device, requirement);
+  const row = await env.DB.prepare(`SELECT CASE WHEN ${invalid.sql} THEN 0 ELSE 1 END AS ok`).bind(...invalid.params).first<{ ok: number }>();
+  return row?.ok === 1;
+}
+
+/**
  * #555: checks the payments the phone saw when it asked to reactivate a refunded order. The payload's IDs and sum must
  * describe exactly today's effective payments (positive, not reversed and not replaced). A new payment, a reversal or a
  * replacement that landed meanwhile returns a conflict before any write. The returned SQL guard repeats the revision,
@@ -1308,6 +1482,7 @@ async function prepareRefundReactivation117(
   payload: NonNullable<Operation['reactivateRefund117']>,
   current: RecordRow,
   nowIso: string,
+  permission: PapeleraPermission555,
 ): Promise<{ reversals: RefundReversalPlan117[]; guard: D1PreparedStatement } | OpResult> {
   const orderId = op.entityId;
   const reversalIds = payload.reversals.map((entry) => entry.reversalId);
@@ -1389,6 +1564,7 @@ async function prepareRefundReactivation117(
     amountCents: payment.amountCents,
     method: String(payment.fields.method),
   })));
+  const permissionInvalid = papeleraPermissionInvalid555(env, device, permission, (position) => `?${position + 7}`);
   const guard = env.DB.prepare(
     `WITH expected AS (
        SELECT json_extract(value, '$.id') AS id,
@@ -1442,8 +1618,12 @@ async function prepareRefundReactivation117(
          SELECT 1 FROM json_each(?7) j
          WHERE EXISTS (SELECT 1 FROM records r WHERE r.entity = 'payment' AND r.id = j.value)
             OR EXISTS (SELECT 1 FROM payment_reversal pr WHERE pr.payment_id = j.value)
-       )`,
-  ).bind(expectedJson, orderId, orderId, current.revision, marker, payload.confirmedCents, JSON.stringify(reversalIds));
+       )
+       OR ${permissionInvalid.sql}`,
+  ).bind(
+    expectedJson, orderId, orderId, current.revision, marker, payload.confirmedCents, JSON.stringify(reversalIds),
+    ...permissionInvalid.params,
+  );
   return { reversals, guard };
 }
 

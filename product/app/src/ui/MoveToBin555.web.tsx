@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { UNDO_WINDOW_555_MS, type BinKind555 } from '../../../shared/src/domain/bin555';
 import {
-  duplicateRestoreNotice555, isLateUndoReason555, isScopeError555, restorePendingNotice555, restoredNotice555,
-  type BinEntry555, type BinPort555, type BinTrack555, type BinTrackerBinding555, type BinTrackerState555,
-  type RestoreState555, type RestoreTrack555,
+  duplicateRestoreNotice555, isLateUndoReason555, isScopeError555, nextAttemptId555, pendingAttempts555,
+  pendingFromAttempts555, pendingStatus555, restorePendingNotice555, restoredNotice555, stateWaitsFor555,
+  withPendingAttempts555,
+  type BinEntry555, type BinPendingAttempt555, type BinPort555, type BinTrack555, type BinTrackerBinding555,
+  type BinTrackerState555, type RestoreState555, type RestoreTrack555,
 } from '../catalog/bin555';
 
 /**
@@ -53,6 +55,7 @@ export function MoveToBin555({ kind, name, keep, move, affected = [], admin = tr
   affected?: readonly string[];
   admin?: boolean;
 }) {
+  const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
   const busyRef = useRef(false);
@@ -68,6 +71,8 @@ export function MoveToBin555({ kind, name, keep, move, affected = [], admin = tr
       if (dialog?.open) dialog.close();
     };
   }, []);
+
+  if (hold555) return null;
 
   const confirm = async () => {
     if (busyRef.current) return;
@@ -116,8 +121,10 @@ export function MoveToBin555({ kind, name, keep, move, affected = [], admin = tr
 
 /** Aviso «En Más → Papelera.» with Deshacer, after a move. Deshacer takes the focus when it appears (m9). */
 export function BinNotice555({ undo, busy, error }: { undo: () => void; busy: boolean; error: string }) {
+  const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const undoRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { undoRef.current?.focus(); }, []);
+  if (hold555) return null;
   return (
     <div className="stack">
       <p className="binNotice" role="status" data-testid="bin-notice">
@@ -155,6 +162,7 @@ const undoRejectionBase555 = (reason: string, name: string | null, late: boolean
 
 /** State of the sheet and of the notice with Deshacer for one screen. */
 export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: BinTrackerBinding555) {
+  const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const [sheet, setSheet] = useState<Pending555 | null>(null);
   const [moved, setMoved] = useState<Moved555 | null>(null);
   const [busy, setBusy] = useState(false);
@@ -178,6 +186,30 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
     if (scope !== null && binding.scope !== scope) return;
     // A late result of another session/scope must not overwrite the current tracker.
     binding.update((previous) => (previous.scope === binding.scope ? updater(previous) : previous));
+  };
+
+  /** Synchronous claim/release in the shell tracker, tied to the scope in flight. */
+  const transactTracker = (
+    scope: string | null,
+    updater: (previous: BinTrackerState555) => BinTrackerState555 | null,
+  ): BinTrackerState555 | null => {
+    const binding = trackerRef.current;
+    if (!binding) return null;
+    if (scope !== null && binding.scope !== scope) return null;
+    const scoped = (previous: BinTrackerState555): BinTrackerState555 | null => {
+      if (previous.scope !== binding.scope) return null;
+      const next = updater(previous);
+      return next && next.scope === binding.scope ? next : null;
+    };
+    if (binding.transact) return binding.transact(scoped);
+    let next: BinTrackerState555 | null = null;
+    binding.update((previous) => {
+      const applied = scoped(previous);
+      if (!applied) return previous;
+      next = applied;
+      return applied;
+    });
+    return next;
   };
 
   const settleUndo = (current: Undoing555, state: RestoreState555) => {
@@ -235,13 +267,72 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
 
   const startUndo = async (current: Moved555) => {
     const portNow = portRef.current;
-    if (!portNow) return;
+    if (!portNow) {
+      if (alive.current) setBusy(false);
+      return;
+    }
     const binding = trackerRef.current;
     const actionScope = binding?.scope ?? null;
     const entry: BinEntry555 = {
       kind: current.kind, id: current.id, name: current.name, folio: null, recipient: null,
       since: new Date(current.at).toISOString(), retired: false, outcome: null, returnsTo: null,
       advanceAgain: false, refundCents: 0, deliveryDate: null,
+    };
+    const attemptId = nextAttemptId555('undo');
+    let reserved = false;
+    let blocked = false;
+    let beforeClaim: { status: string; alert: string } | null = null;
+    let claimed: { status: string; alert: string } | null = null;
+    if (binding?.transact) {
+      const attempt: BinPendingAttempt555 = { attemptId, action: 'restore', entry };
+      const next = transactTracker(actionScope, (previous) => {
+        if (stateWaitsFor555(previous, 'restore', entry)) {
+          blocked = true;
+          return null;
+        }
+        beforeClaim = { status: previous.status, alert: previous.alert };
+        const attempts = [...pendingAttempts555(previous), attempt];
+        const base = withPendingAttempts555(previous, attempts);
+        const status = pendingStatus555(previous.tracks, pendingFromAttempts555(attempts));
+        claimed = { status, alert: '' };
+        return { ...base, status, alert: '' };
+      });
+      if (next === null) {
+        if (alive.current) {
+          setUndoing(null);
+          setBusy(false);
+          if (!blocked) setError('La sesión cambió. Vuelve a abrir la papelera.');
+        }
+        return;
+      }
+      reserved = true;
+    }
+    const settleReservation = (updater: (previous: BinTrackerState555) => BinTrackerState555): boolean => {
+      if (!reserved) {
+        updateTracker(actionScope, updater);
+        return true;
+      }
+      const applied = transactTracker(actionScope, (previous) => {
+        const attempts = pendingAttempts555(previous).filter((item) => item.attemptId !== attemptId);
+        return updater(withPendingAttempts555(previous, attempts));
+      });
+      reserved = false;
+      return applied !== null;
+    };
+    const releaseReservation = (): void => {
+      if (!reserved) return;
+      const before = beforeClaim;
+      const claimedState = claimed;
+      transactTracker(actionScope, (previous) => {
+        const attempts = pendingAttempts555(previous);
+        if (!attempts.some((item) => item.attemptId === attemptId)) return null;
+        const next = withPendingAttempts555(previous, attempts.filter((item) => item.attemptId !== attemptId));
+        if (before && claimedState && previous.status === claimedState.status && previous.alert === claimedState.alert) {
+          return { ...next, status: before.status, alert: before.alert };
+        }
+        return next;
+      });
+      reserved = false;
     };
     try {
       const result = await portNow.undo(current.kind, current.id, current.opId);
@@ -254,10 +345,21 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
         return;
       }
       if (result.status === 'restored') {
-        updateTracker(actionScope, (previous) => ({
-          ...previous,
-          status: previous.alert ? previous.status : restoredNotice555(current.name),
-        }));
+        settleReservation((previous) => {
+          const before = beforeClaim;
+          const claimedState = claimed;
+          if (before && claimedState && previous.status === claimedState.status && previous.alert === claimedState.alert) {
+            return {
+              ...previous,
+              status: before.alert ? before.status : restoredNotice555(current.name),
+              alert: before.alert,
+            };
+          }
+          return {
+            ...previous,
+            status: previous.alert ? previous.status : restoredNotice555(current.name),
+          };
+        });
         if (alive.current) {
           setUndoing(null);
           setBusy(false);
@@ -268,9 +370,14 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
       }
       if (result.status === 'duplicate') {
         const text = duplicateRestoreNotice555(result.name);
-        updateTracker(actionScope, (previous) => ({
-          ...previous, status: '', alert: joinText555(previous.alert, text),
-        }));
+        settleReservation((previous) => {
+          const before = beforeClaim;
+          const claimedState = claimed;
+          const baseAlert = before && claimedState && previous.status === claimedState.status && previous.alert === claimedState.alert
+            ? before.alert
+            : previous.alert;
+          return { ...previous, status: '', alert: joinText555(baseAlert, text) };
+        });
         if (alive.current) {
           setUndoing(null);
           setBusy(false);
@@ -280,7 +387,7 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
       }
       const track: RestoreTrack555 = { opId: result.opId, kind: current.kind, id: current.id };
       const item: BinTrack555 = { action: 'restore', track, name: current.name, entry, undoAt: current.at };
-      updateTracker(actionScope, (previous) => {
+      settleReservation((previous) => {
         const already = previous.tracks.some((existing) => existing.action === 'restore' && (
           existing.track.opId === track.opId
           || (existing.track.kind === current.kind && existing.track.id === current.id)
@@ -296,16 +403,22 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
         setError('');
       }
     } catch (cause) {
-      if (!alive.current) return;
-      setError(cause instanceof Error && cause.message ? cause.message : 'No se pudo deshacer.');
-      setBusy(false);
+      if (alive.current) {
+        setError(cause instanceof Error && cause.message ? cause.message : 'No se pudo deshacer.');
+        setBusy(false);
+      }
+    } finally {
+      releaseReservation();
     }
   };
 
   return {
-    available: port !== undefined,
-    open: (kind: BinKind555, id: string, name: string) => { setError(''); setSheet({ kind, id, name }); },
-    sheet: sheet && port ? (
+    available: !hold555 && port !== undefined,
+    open: (kind: BinKind555, id: string, name: string) => {
+      if (hold555) return;
+      setError(''); setSheet({ kind, id, name });
+    },
+    sheet: !hold555 && sheet && port ? (
       <MoveToBin555
         kind={sheet.kind}
         name={sheet.name}
@@ -319,7 +432,7 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
         }}
       />
     ) : null,
-    notice: moved && port ? (
+    notice: !hold555 && moved && port ? (
       <BinNotice555
         busy={busy}
         error={error}
@@ -338,7 +451,7 @@ export function useBinMove555(port: BinPort555 | undefined, trackerOverride?: Bi
       />
     ) : null,
     /** The record just moved, so the screen can leave its detail. */
-    moved,
+    moved: hold555 ? null : moved,
     dismiss: () => { setMoved(null); setError(''); setUndoing(null); setBusy(false); },
   };
 }

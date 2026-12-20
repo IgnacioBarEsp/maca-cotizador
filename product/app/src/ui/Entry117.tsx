@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 import { EntryForm117 } from './EntryForm117';
-import { Welcome117 } from './Welcome117';
+import { Welcome117, type WelcomePrimaryAction117 } from './Welcome117';
+
+export type EntryPrimaryAction = WelcomePrimaryAction117;
 
 export type EntryMode = 'login' | 'create' | 'forgot';
 
@@ -43,7 +45,8 @@ export type Entry117Props = {
   textScale?: number;
   onGuest: () => void;
   onBack?: () => void;
-  submit: (attempt: EntryAttempt) => Promise<EntryResult>;
+  submit?: (attempt: EntryAttempt) => Promise<EntryResult>;
+  primaryAction?: EntryPrimaryAction;
   copy: EntryCopy;
   hint?: ReactNode;
 };
@@ -73,30 +76,36 @@ export function Entry117({
   onGuest,
   onBack,
   submit,
+  primaryAction,
   copy,
   hint,
 }: Entry117Props) {
   const [mode, setMode] = useState<EntryView>('welcome');
   const [origin, setOrigin] = useState<'login' | 'create' | undefined>(undefined);
+  const effectiveMode: EntryView = primaryAction ? 'welcome' : mode;
+
+  useEffect(() => {
+    if (primaryAction && mode !== 'welcome') setMode('welcome');
+  }, [primaryAction, mode]);
 
   const form =
-    mode === 'welcome'
+    effectiveMode === 'welcome'
       ? undefined
       : {
-          title: TITLES[mode],
+          title: TITLES[effectiveMode],
           render: (style: EntryStyle) => (
             <EntryForm117
               {...style}
-              mode={mode}
+              mode={effectiveMode}
               go={(next) => {
-                if (next === 'welcome') setOrigin(mode === 'create' ? 'create' : 'login');
+                if (next === 'welcome') setOrigin(effectiveMode === 'create' ? 'create' : 'login');
                 setMode(next);
               }}
               allowGuest={allowGuest}
               onGuest={onGuest}
               onBack={onBack}
               copy={copy}
-              submit={submit}
+              submit={submit ?? (async () => ({ kind: 'error', message: copy.failure }))}
               hint={hint}
             />
           ),
@@ -104,8 +113,8 @@ export function Entry117({
 
   return (
     <Welcome117
-      key={mode}
-      returnFocus={mode === 'welcome' ? origin : undefined}
+      key={effectiveMode}
+      returnFocus={effectiveMode === 'welcome' ? origin : undefined}
       night={night}
       installed={installed}
       accountNote={copy.accountNote}
@@ -115,9 +124,10 @@ export function Entry117({
       textScale={textScale}
       onGuest={onGuest}
       onBack={onBack}
-      onLogin={() => setMode('login')}
-      onCreate={() => setMode('create')}
+      onLogin={() => { if (!primaryAction) setMode('login'); }}
+      onCreate={() => { if (!primaryAction) setMode('create'); }}
       form={form}
+      {...(primaryAction ? { primaryAction } : {})}
     />
   );
 }

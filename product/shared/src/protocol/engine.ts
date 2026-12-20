@@ -18,6 +18,7 @@ import { localDate } from '../domain/quote';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
   ORDERS_CAPABILITY,
+  PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
   changesPaymentChecks117,
@@ -39,6 +40,7 @@ import {
   type PullResponse,
   type PushRequest,
   type PushResponse,
+  type RemoteRecord,
 } from './types';
 import {
   IMAGE_META_PREFIX,
@@ -100,6 +102,15 @@ export interface SyncReport {
   revoked?: 'device' | 'account';
   /** With `revoked: 'account'`: 'deleted' when the account was deleted, not removed by an administrator (#557). */
   revokedReason?: 'deleted';
+  /** With `state: 'update_required'`: the minimum protocol the server asked for, when it answered with one (#594). */
+  minProtocolVersion?: number;
+}
+
+/** Durable v1.17 entry hold: only the device identity and, when known, the minimum protocol (#594). No token or personal data. */
+export interface UpdateRequiredHold117 {
+  deviceId: string;
+  deviceCode: string;
+  minProtocolVersion?: number;
 }
 
 export type PaymentReconcileWrite =
@@ -158,6 +169,12 @@ export const META = {
   recoveredHidden: 'recoveredHidden',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
+  /**
+   * #594: linked device held at entry v1.17 after a 426 / protocol_unsupported until a complete compatible sync confirms
+   * it (or another identity takes over). Stores only `{ deviceId, deviceCode, minProtocolVersion? }`; offline/backoff
+   * and reloads keep it, a compatible full sync removes it, and wipe() clears it with the rest of meta.
+   */
+  updateRequired117: 'updateRequired117',
 } as const;
 
 /**
@@ -286,7 +303,7 @@ export class SyncEngine {
             || presentations
             ? {
                 baseRevision: presentations
-                  ? await this.presentationBaseRevision('material', row.id, existing.revision)
+                  ? await this.pendingChainBaseRevision('material', row.id, existing.revision, changesPresentations)
                   : existing.revision,
                 prevOpId: await this.lastPendingOpId('material', row.id),
               }
@@ -544,6 +561,8 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       const presentations = changesPresentations(entity, patch);
+      const pureSettingShelf = entity === 'setting' && id === SETTING_ID
+        && Object.keys(patch).length === 1 && Object.hasOwn(patch, 'shelf117');
       const chain = prevOverride !== undefined
         ? { baseRevision: existing.revision, prevOpId: prevOverride }
         : reactivateRefund117 !== undefined
@@ -553,8 +572,10 @@ export class SyncEngine {
             || changesBin555(entity, patch) || presentations
           ? {
               baseRevision: presentations
-                ? await this.presentationBaseRevision(entity, id, existing.revision)
-                : existing.revision,
+                ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
+                : pureSettingShelf
+                  ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
+                  : existing.revision,
               prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
             }
           : {};
@@ -906,11 +927,21 @@ export class SyncEngine {
     if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
       return this.wipeRevokedStore(report);
     }
+    const held = await this.readUpdateRequired117();
+    if (held?.minProtocolVersion !== undefined && PROTOCOL_VERSION < held.minProtocolVersion) {
+      return this.probeHeldUpdateRequired117(held, report);
+    }
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
+    // #621: solo setting:global cuyo primer hold es un update con shelf117 ajusta por campo: los updates de campos
+    // disjuntos siguen con su CAS/prev originales. Las demás fichas retenidas bloquean enteras, también sus updates.
+    // Un create material con presentaciones puede quedar en hold: su update/delete dependiente no viaja en el mismo
+    // lote, donde el Worker podría responderlo como gone mientras retiene el create.
+    const heldInPass = new Map<string, Set<string> | null>();
     for (;;) {
       const pending = await this.store.listPending();
+      const holdableMaterialCreates = new Set<string>();
       // Once the server anonymized the record there is nothing to correct first, and the answer to what waits is what
       // finishes the cleanup of this device (#222).
       const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
@@ -929,8 +960,20 @@ export class SyncEngine {
           if (match) materialized.add(match.op.opId);
         }
       }
-      const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity))
-        && !held.has(recordKey(op.entity, op.entityId)) && !materialized.has(op.opId)).slice(0, PUSH_BATCH_LIMIT);
+      const batch = pending.filter(({ op }) => {
+        if (!ordersEnabled && isOrderWrite(op.entity)) return false;
+        if (materialized.has(op.opId)) return false;
+        const key = recordKey(op.entity, op.entityId);
+        if (held.has(key)) return false;
+        const hold = heldInPass.get(key);
+        if (hold === undefined) {
+          if (holdableMaterialCreates.has(key) && (op.kind === 'update' || op.kind === 'delete')) return false;
+          if (op.kind === 'create' && changesPresentations(op.entity, op.fields)) holdableMaterialCreates.add(key);
+          return true;
+        }
+        if (hold === null || op.kind !== 'update') return false;
+        return !adjustmentFingerprints(op).some((fingerprint) => hold.has(fingerprint));
+      }).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
       // An atomic refund reactivation always carries the exact revision it read. For work copied from a guest
       // phone, earlier pending mutations of the same record run first in this push (or are duplicates on retry),
@@ -943,12 +986,23 @@ export class SyncEngine {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
       }
-      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
+      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange, response.status);
       const body = response.body as PushResponse;
       // The server answers a prefix when its per-request D1 budget runs out; the rest stays pending
       // and goes in the next push of this same loop.
       if (body.results.length === 0 || body.results.length > batch.length) return this.finish(report, 'backoff');
-      await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+      const heldByServer = await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+      for (const [key, hold] of heldByServer.held) {
+        const previous = heldInPass.get(key);
+        if (previous === null) continue;
+        if (hold === null) {
+          heldInPass.set(key, null);
+        } else if (previous === undefined) {
+          heldInPass.set(key, new Set(hold));
+        } else {
+          for (const fingerprint of hold) previous.add(fingerprint);
+        }
+      }
     }
 
     let cursor = Number((await this.store.getMeta(META.cursor)) ?? '0');
@@ -960,11 +1014,29 @@ export class SyncEngine {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
       }
-      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
+      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange, response.status);
       const body = response.body as PullResponse;
       // A record with pending local ops is not overwritten; its ack will carry the server state.
-      const pendingKeys = new Set((await this.store.listPending()).flatMap(({ op }) => mutationKeys(op)));
-      const records = body.records.filter((record) => !pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
+      const pending = await this.store.listPending();
+      const pendingKeys = new Set(pending.flatMap(({ op }) => mutationKeys(op)));
+      const pendingOnRecord = new Map<string, Operation[]>();
+      for (const { op } of pending) {
+        const key = recordKey(op.entity, op.entityId);
+        const list = pendingOnRecord.get(key);
+        if (list) list.push(op);
+        else pendingOnRecord.set(key, [op]);
+      }
+      const records: LocalRecord[] = [];
+      for (const raw of body.records) {
+        const key = recordKey(raw.entity, raw.id);
+        if (!pendingKeys.has(key)) {
+          records.push(fromRemote(raw));
+          continue;
+        }
+        // #621: un hold de shelf117 no debe congelar el resto de setting:global mientras el cursor avanza.
+        const reconciled = await this.reconcilePulledSetting621(raw, pendingOnRecord.get(key) ?? []);
+        if (reconciled) records.push(reconciled);
+      }
       // Anonymized meanwhile: the unsent ops stay, but a rejection must not keep them, nor its own data, waiting (#222).
       const withheld = body.records.filter((record) => isAnonymized(record) && pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
       const serverHigh = Math.max(Number((await this.store.getMeta(META.folioServerHigh)) ?? '0'), body.folioHighWater);
@@ -991,7 +1063,7 @@ export class SyncEngine {
               if (error instanceof NetworkError) return this.finish(report, 'offline');
               throw error;
             }
-            if (receipts.status !== 200) return this.handleRequestError(receipts.body as ErrorBody, report, afterEpochChange);
+            if (receipts.status !== 200) return this.handleRequestError(receipts.body as ErrorBody, report, afterEpochChange, receipts.status);
             const matched = (receipts.body as PullResponse).acknowledgedPricingOps;
             // A Worker without receipt support cannot distinguish a missing ACK from a lost write.
             if (!Array.isArray(matched)) return this.finish(report, 'backoff');
@@ -1014,8 +1086,29 @@ export class SyncEngine {
     return this.finish(report, 'synced');
   }
 
-  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<void> {
-    const resolved = new Set(results.map((result) => result.opId));
+  /**
+   * #621: solo en la reconciliación de pull, si todo lo pendiente de setting:global son updates que tocan únicamente
+   * shelf117 y el remoto sigue vigente, refresca los demás campos (por ejemplo precios) sin perder el shelf117
+   * optimista. No toca la cola, sus bases/prev, ni resucita tombstones; sigue siendo una lectura normal de servidor.
+   */
+  private async reconcilePulledSetting621(remote: RemoteRecord, pendingOnRecord: readonly Operation[]): Promise<LocalRecord | null> {
+    if (remote.entity !== 'setting' || remote.id !== SETTING_ID || remote.deleted || isAnonymized(remote)) return null;
+    if (pendingOnRecord.length === 0) return null;
+    const shelfOnlyUpdates = pendingOnRecord.every((op) => {
+      if (op.kind !== 'update') return false;
+      const keys = Object.keys(op.fields);
+      return keys.length === 1 && keys[0] === 'shelf117';
+    });
+    if (!shelfOnlyUpdates) return null;
+    const local = await this.store.getRecord(remote.entity, remote.id);
+    if (!local || local.deleted) return null;
+    const server = fromRemote(remote);
+    const shelf = local.fields.shelf117;
+    if (shelf !== undefined) server.fields.shelf117 = shelf;
+    return server;
+  }
+
+  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<{ held: Map<string, Set<string> | null> }> {
     // Reversal ops materialized beside a guest reactivation follow the order operation that owns their reversal ids.
     const pairedByOrder = new Map<string, PendingOp[]>();
     for (const entry of batch) {
@@ -1027,20 +1120,35 @@ export class SyncEngine {
           candidate.op.entityId === reversalId && candidate.op.fields.reverses === paymentId));
       if (matches.length === 0) continue;
       pairedByOrder.set(entry.op.opId, matches);
-      for (const match of matches) resolved.add(match.op.opId);
     }
-    const stillPending = new Set(
-      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).flatMap(({ op }) => mutationKeys(op)),
-    );
     const removeOpIds: string[] = [];
     const conflicts: Conflict[] = [];
     const failed: FailedOp[] = [];
     const latest = new Map<string, LocalRecord>();
     const rejectedPresentations = new Set<string>();
+    const heldOpIds = new Set<string>();
+    const held = new Map<string, Set<string> | null>();
 
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
+      if (result.status === 'invalid' && result.reason === PRESENTATIONS_HOLD_REASON) {
+        // #615/#621: la fase lectora o el rollback retienen las presentaciones o shelf117. La op y su proyección
+        // siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta si el servidor ya lo admite.
+        heldOpIds.add(entry.op.opId);
+        const key = opRecordKey(entry.op);
+        const previous = held.get(key);
+        if (previous !== null) {
+          if (isSettingGlobalShelfUpdateHold(entry.op)) {
+            const fingerprints = adjustmentFingerprints(entry.op);
+            if (previous === undefined) held.set(key, new Set(fingerprints));
+            else for (const fingerprint of fingerprints) previous.add(fingerprint);
+          } else {
+            held.set(key, null);
+          }
+        }
+        return;
+      }
       const initialPayment = entry.op.initialPayment;
       const missingInitialPayment = initialPayment && (result.status === 'applied' || result.status === 'duplicate')
         && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
@@ -1088,10 +1196,14 @@ export class SyncEngine {
       }
     });
 
+    const resolved = new Set(results.filter((result) => !heldOpIds.has(result.opId)).map((result) => result.opId));
     for (const [orderOpId, matches] of pairedByOrder) {
+      // A held order op keeps both it and its materialized reversals in the outbox for the next pass.
+      if (heldOpIds.has(orderOpId)) continue;
       const result = results.find((entry) => entry.opId === orderOpId);
       const rejected = result === undefined || (result.status !== 'applied' && result.status !== 'duplicate');
       for (const match of matches) {
+        resolved.add(match.op.opId);
         if (!removeOpIds.includes(match.op.opId)) removeOpIds.push(match.op.opId);
         if (rejected) latest.set(recordKey(match.op.entity, match.op.entityId), tombstone(match.op.entity, match.op.entityId));
       }
@@ -1112,7 +1224,9 @@ export class SyncEngine {
       }
       latest.set(orderKey, { ...local, fields });
     }
-
+    const stillPending = new Set(
+      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).flatMap(({ op }) => mutationKeys(op)),
+    );
     const records: LocalRecord[] = [];
     for (const [key, server] of latest) {
       if (!stillPending.has(key) || server.deleted) {
@@ -1174,14 +1288,16 @@ export class SyncEngine {
       ...redactedFailed.flatMap((entry) => opRecords(entry.op)).map(({ fields }) => fields),
       ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
     ];
+    const answered = batch.filter(({ op }) => !heldOpIds.has(op.opId)).map(({ op }) => op);
     await this.store.applyPushResults({
       removeOpIds,
       records,
       conflicts: redactedConflicts,
       failed: redactedFailed,
       withheld,
-      meta: await this.personalTraces(records, withheld, batch.map(({ op }) => op), protectedFields),
+      meta: await this.personalTraces(records, withheld, answered, protectedFields),
     });
+    return { held };
   }
 
   /**
@@ -1284,7 +1400,16 @@ export class SyncEngine {
     return meta;
   }
 
-  private async handleRequestError(body: ErrorBody, report: SyncReport, afterEpochChange: boolean): Promise<SyncReport> {
+  private async handleRequestError(body: ErrorBody, report: SyncReport, afterEpochChange: boolean, status?: number): Promise<SyncReport> {
+    if (status === 426 || body?.error === 'protocol_unsupported') {
+      const min = typeof body?.minProtocolVersion === 'number'
+        && Number.isInteger(body.minProtocolVersion) && body.minProtocolVersion > 0
+        ? body.minProtocolVersion
+        : undefined;
+      await this.persistUpdateRequired117(min);
+      if (min !== undefined) report.minProtocolVersion = min;
+      return this.finish(report, 'update_required');
+    }
     switch (body?.error) {
       case 'device_expired':
       case 'unauthenticated':
@@ -1301,11 +1426,98 @@ export class SyncEngine {
         if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
         await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
         return this.syncInternal(true);
-      case 'protocol_unsupported':
-        return this.finish(report, 'update_required');
       default:
         return this.finish(report, 'backoff');
     }
+  }
+
+  /**
+   * #594 D-053: an old build held by a persisted minimum protocol still needs to reach authentication so it can
+   * learn about a revocation. One minimal authenticated pull sends no queued ops and reads/applies no local data;
+   * the Worker authenticates before answering 426. Only device_revoked touches local storage, through the usual wipe.
+   */
+  private async probeHeldUpdateRequired117(hold: UpdateRequiredHold117, report: SyncReport): Promise<SyncReport> {
+    let response: TransportResponse<PullResponse>;
+    try {
+      response = await this.transport.pull(0, '');
+    } catch (error) {
+      if (error instanceof NetworkError) return this.finish(report, 'offline');
+      throw error;
+    }
+    const body = response.body as ErrorBody;
+    if (response.status === 426 || body?.error === 'protocol_unsupported') {
+      const requested = typeof body?.minProtocolVersion === 'number'
+        && Number.isInteger(body.minProtocolVersion) && body.minProtocolVersion > 0
+        ? body.minProtocolVersion
+        : undefined;
+      // Never lower a durable hold from an older build: keep the stricter persisted minimum.
+      const min = Math.max(hold.minProtocolVersion ?? 0, requested ?? 0);
+      const minimum = min > 0 ? min : undefined;
+      await this.persistUpdateRequired117(minimum);
+      if (minimum !== undefined) report.minProtocolVersion = minimum;
+      return this.finish(report, 'update_required');
+    }
+    if (body?.error === 'device_revoked') {
+      return this.wipeRevokedStore(
+        report,
+        body.revoked === 'account' ? 'account' : 'device',
+        body.revoked === 'account' && body.reason === 'deleted' ? 'deleted' : undefined,
+      );
+    }
+    // Legacy 200, expired credentials, epoch changes, rate limits and server errors must neither clear the hold,
+    // adopt response data nor request a password re-entry. Durability stays intact until a compatible build syncs.
+    if (hold.minProtocolVersion !== undefined) report.minProtocolVersion = hold.minProtocolVersion;
+    return this.finish(report, 'update_required');
+  }
+
+  /** The durable v1.17 hold for this exact linked device, or null (a different identity never inherits it). */
+  private async readUpdateRequired117(): Promise<UpdateRequiredHold117 | null> {
+    if (this.identity.deviceCode === 'L0') return null;
+    const raw = await this.store.getMeta(META.updateRequired117);
+    if (raw === null) return null;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+      const value = parsed as Record<string, unknown>;
+      if (value.deviceId !== this.identity.deviceId || value.deviceCode !== this.identity.deviceCode) return null;
+      const min = value.minProtocolVersion;
+      if (min !== undefined && (typeof min !== 'number' || !Number.isInteger(min) || min < 1)) return null;
+      return {
+        deviceId: this.identity.deviceId,
+        deviceCode: this.identity.deviceCode,
+        ...(min !== undefined ? { minProtocolVersion: min } : {}),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private async persistUpdateRequired117(minProtocolVersion?: number): Promise<void> {
+    if (this.identity.deviceCode === 'L0') return;
+    const hold: UpdateRequiredHold117 = {
+      deviceId: this.identity.deviceId,
+      deviceCode: this.identity.deviceCode,
+      ...(minProtocolVersion !== undefined ? { minProtocolVersion } : {}),
+    };
+    await this.store.setMeta({ [META.updateRequired117]: JSON.stringify(hold) });
+  }
+
+  /** Report for the entry to start held on reload before any sync confirms the new bundle (#594). */
+  async heldUpdateRequiredReport117(): Promise<SyncReport | null> {
+    const hold = await this.readUpdateRequired117();
+    if (!hold) return null;
+    const report: SyncReport = {
+      state: 'update_required',
+      pushed: 0,
+      conflicts: 0,
+      gone: 0,
+      failed: 0,
+      pulled: 0,
+      pending: (await this.store.listPending()).length,
+      epochChanged: false,
+    };
+    if (hold.minProtocolVersion !== undefined) report.minProtocolVersion = hold.minProtocolVersion;
+    return report;
   }
 
   private async wipeRevokedStore(
@@ -1386,6 +1598,24 @@ export class SyncEngine {
   private async finish(report: SyncReport, state: SyncState): Promise<SyncReport> {
     report.state = state;
     report.pending = (await this.store.listPending()).length;
+    if (this.identity.deviceCode === 'L0') return report;
+    if (state === 'synced') {
+      const hold = await this.readUpdateRequired117();
+      if (hold) {
+        if (hold.minProtocolVersion !== undefined && PROTOCOL_VERSION < hold.minProtocolVersion) {
+          report.state = 'update_required';
+          report.minProtocolVersion = hold.minProtocolVersion;
+        } else {
+          await this.store.setMeta({ [META.updateRequired117]: null });
+        }
+      }
+    } else if (state === 'offline' || state === 'backoff') {
+      const hold = await this.readUpdateRequired117();
+      if (hold) {
+        report.state = 'update_required';
+        if (hold.minProtocolVersion !== undefined) report.minProtocolVersion = hold.minProtocolVersion;
+      }
+    }
     return report;
   }
 
@@ -1417,13 +1647,18 @@ export class SyncEngine {
     return latest.op.opId;
   }
 
-  /** Original base of the pending presentation chain, not a revision elevated by a partial ACK or conflict prefix. */
-  private async presentationBaseRevision(entity: EntityName, id: string, fallback: number): Promise<number> {
+  /** Original base of the pending chain (#611), not a revision elevated by a partial ACK, pull refresh or conflict prefix. */
+  private async pendingChainBaseRevision(
+    entity: EntityName,
+    id: string,
+    fallback: number,
+    matches: (entity: EntityName, fields: Fields) => boolean,
+  ): Promise<number> {
     const key = recordKey(entity, id);
     const pending = (await this.store.listPending())
       .map((entry) => entry.op)
       .filter((op) => recordKey(op.entity, op.entityId) === key
-        && changesPresentations(op.entity, op.fields)
+        && matches(op.entity, op.fields)
         && typeof op.baseRevision === 'number');
     return pending[0]?.baseRevision ?? fallback;
   }
@@ -1480,6 +1715,8 @@ function mutationKeys(op: Operation): string[] {
 export interface CarriedWork117 {
   ops: Operation[];
   records: LocalRecord[];
+  /** Only the work «Llevarlo a mi cuenta» copied here; older parked work of the account stays out. */
+  carried?: { opIds: readonly string[] };
 }
 
 export type CarriedRefusal = Operation & { reason: string };
@@ -1504,6 +1741,27 @@ export async function sendCarriedWork117(
   transport: Transport,
   newId: () => string,
 ): Promise<CarriedSend117> {
+  // A parked copy of the account can also hold older pending work (saved when signing out): only what «Llevarlo a mi
+  // cuenta» copied travels here, in its saved order, with the materialized reversals of its atomic reactivations.
+  const ids = new Set(carried.carried?.opIds ?? []);
+  const paired = new Set<string>();
+  for (const op of carried.ops) {
+    if (!ids.has(op.opId)) continue;
+    const payload = op.entity === 'order' && op.kind === 'update' ? op.reactivateRefund117 : undefined;
+    if (!payload || payload.reversals.length === 0) continue;
+    for (const other of carried.ops) {
+      if (other.opId === op.opId || other.entity !== 'payment' || other.kind !== 'append') continue;
+      if (payload.reversals.some(({ paymentId, reversalId }) =>
+        other.entityId === reversalId && other.fields.reverses === paymentId)) paired.add(other.opId);
+    }
+  }
+  const ops = carried.ops.filter((op) => ids.has(op.opId) || paired.has(op.opId));
+  const seedKeys = new Set<string>();
+  for (const op of ops) {
+    seedKeys.add(recordKey(op.entity, op.entityId));
+    if (op.initialPayment) seedKeys.add(recordKey('payment', op.initialPayment.id));
+    if (op.counterQuote) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
+  }
   const scratch = new MemoryRecordStore();
   await scratch.setMeta({
     deviceId: identity.deviceId,
@@ -1512,9 +1770,12 @@ export async function sendCarriedWork117(
     [META.ordersCapability]: ORDERS_CAPABILITY,
   });
   const records = new Map<string, LocalRecord>();
-  for (const record of carried.records) records.set(recordKey(record.entity, record.id), clone(record));
+  for (const record of carried.records) {
+    const key = recordKey(record.entity, record.id);
+    if (seedKeys.has(key)) records.set(key, clone(record));
+  }
   if (records.size > 0) await scratch.applyPullPage([...records.values()], {});
-  for (const op of carried.ops) {
+  for (const op of ops) {
     const record = records.get(recordKey(op.entity, op.entityId)) ?? {
       entity: op.entity,
       id: op.entityId,
@@ -1570,7 +1831,7 @@ export async function sendCarriedWork117(
       if (!reasons.has(op.opId)) reasons.set(op.opId, 'sin_respuesta');
     }
   }
-  const refused = [...new Set([...carried.ops.map((op) => op.opId), ...operations.keys()])]
+  const refused = [...new Set([...ops.map((op) => op.opId), ...operations.keys()])]
     .filter((opId) => reasons.has(opId) && operations.has(opId))
     .map((opId) => ({ ...operations.get(opId)!, reason: reasons.get(opId)! }));
   if (refused.length > 0) {
@@ -1583,4 +1844,19 @@ export async function sendCarriedWork117(
     throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
   }
   return { refused: [], pending, records: await scratch.listRecords() };
+}
+
+/**
+ * #621: huella del ajuste de una op: su ficha junto con cada campo que toca. Solo setting:global con primer hold
+ * update y shelf117 habilita el ajuste por campo; se incluyen todos los campos del hold para no partir
+ * preferencia/stock, y cualquier op posterior que pise uno de ellos espera en cola.
+ */
+function adjustmentFingerprints(op: Operation): string[] {
+  const key = opRecordKey(op);
+  const fields = Object.keys(op.fields);
+  return fields.length > 0 ? fields.map((field) => `${key}#${field}`) : [`${key}#${op.kind}`];
+}
+
+function isSettingGlobalShelfUpdateHold(op: Operation): boolean {
+  return op.entity === 'setting' && op.entityId === SETTING_ID && op.kind === 'update' && changesShelf541(op.entity, op.fields);
 }

@@ -96,5 +96,7 @@ jobs:
           cache-dependency-path: product/app/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      # Regla de hooks de React (#584): un hook llamado a veces rompe la pantalla en tiempo de ejecución.
+      - run: npm run lint
       - run: npm test
       - run: npm run export:web:local

@@ -33,11 +33,11 @@ Búsqueda y vacíos: «Nombre o folio» busca en el nombre del cliente, ramo o i
 
 ## Risks / Trade-offs
 
-Recuperar sin permiso: regla en el servidor con pruebas por rol y por Deshacer fuera de su revisión. Duplicar un cliente: comprobación en pantalla y en la escritura, con prueba de dos sesiones. Reactivar sin datos de entrega o con dinero devuelto: `anonymizedAt` bloquea y la confirmación nombra el reembolso o crédito. Una versión anterior de la app ignora `binnedAt117` y muestra esos registros como activos: se prueba la compatibilidad y la Papelera se publica con la versión mínima de la app que ya los oculta. El `delete` con lápida deja de estar en las pantallas de clientes, ramos e insumos; la eliminación de datos personales que pide una clienta sigue por su camino actual.
+Recuperar sin permiso: regla en el servidor con pruebas por rol y por Deshacer fuera de su revisión. Duplicar un cliente: comprobación en pantalla y en la escritura, con prueba de dos sesiones. Reactivar sin datos de entrega o con dinero devuelto: `anonymizedAt` bloquea y la confirmación nombra el reembolso o crédito. El lector anterior de protocolo 4 acepta `binnedAt117` y proyecta la ficha como activa. Su historial descarta la reactivación desde Cancelado. La primera publicación se prepara con lector de protocolo 5 y nuevas escrituras en pausa. #615 verifica el lector antes de activar. El `delete` con lápida deja de estar en las pantallas de clientes, ramos e insumos; la eliminación de datos personales que pide una clienta sigue por su camino actual.
 
 ## Migration Plan
 
-Sin migración de esquema: `binnedAt117` es opcional y los registros existentes no lo tienen. Reversión: desactivar la Papelera web y la hoja; los registros con `binnedAt117` siguen guardados, la app los sigue ocultando y una administradora los recupera con otra escritura.
+Sin migración de esquema: `binnedAt117` es opcional y los registros existentes no lo tienen. La reversión conserva el lector compatible de protocolo 5 y vuelve a pausar las escrituras y la entrada de Papelera. Los registros retirados y las órdenes reactivadas siguen siendo legibles. Una administradora recupera registros al habilitar el flujo.
 
 ## Reactivar tras registrar una devolución
 

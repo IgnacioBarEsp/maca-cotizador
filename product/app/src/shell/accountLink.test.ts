@@ -552,4 +552,86 @@ describe('#555: guest refund reactivation copied to an account goes through the 
     expect(worker.events).toHaveLength(4);
     expect((await store.listRecords()).filter((entry) => entry.entity === 'payment' && entry.fields.reverses === 'p-1')).toHaveLength(1);
   });
+
+  it('preserves older parked work of the same account when returning with L0 work: only carried ids travel and enter', async () => {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
+    const oldOp: Operation = {
+      opId: 'old-edit-1', deviceId: NEW_DEVICE, entity: 'client', entityId: 'clienta-vieja',
+      kind: 'update', fields: { name: 'Clienta vieja ficticia' }, baseRevision: 0, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
+    };
+    const oldRecord = {
+      entity: 'client' as const, id: 'clienta-vieja', revision: 0, lastOpId: 'old-edit-1', updatedBy: 'D8', seq: 0,
+      deleted: false, fields: { name: 'Clienta vieja ficticia', phone: '5550000002' },
+    };
+    await store.setAside(JSON.stringify({
+      parked: [{
+        uid: ACCOUNT, email: EMAIL, deviceId: NEW_DEVICE, deviceCode: 'D8', folioLocalHigh: null, parkedAt: NOW,
+        ops: [oldOp], failed: [], conflicts: [], records: [oldRecord], photos: [], recovered: null,
+        summary: { orders: [], payments: 0, clients: ['Clienta vieja ficticia'], quotes: 0, catalog: 0, photos: 0, recovered: 0 },
+      }],
+      switching: null,
+    }));
+    let guestId = 0;
+    const guest = new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, () => `guest-${++guestId}`);
+    const fields: Fields = {
+      createdBy: LOCAL_AUTHOR_ID, createdAt: NOW, quoteId: 'q-555', folio: 'L0-0001', origin: 'propio',
+      description: 'Pedido L0 ficticio', lines: '[]', itemsCents: 12000, shippingCents: 0, totalCents: 12000,
+      modality: 'recoleccion', deliveryDate: '2026-12-01', recipientName: 'Alma Ficticia',
+      state: 'confirmado', stateHistory: '[]', ruleOverrides: '[]',
+    };
+    await guest.create('order', 'o-l0', fields);
+    await guest.appendPayment('pago-l0', {
+      orderId: 'o-l0', amountCents: 12000, method: 'efectivo', effectiveDate: '2026-11-29',
+      createdAt: NOW, createdBy: LOCAL_AUTHOR_ID,
+    });
+    const carried = await carryLocalWork(store, {
+      uid: ACCOUNT, email: EMAIL, deviceId: NEW_DEVICE, deviceCode: 'D8', folioServerHigh: 0, now: NOW,
+    });
+    if (!carried) throw new Error('El trabajo L0 debía viajar a la cuenta.');
+    expect(carried.ops.map((entry) => entry.opId)).toEqual(['old-edit-1', 'guest-1', 'guest-2']);
+    expect(carried.carried?.opIds).toEqual(['guest-1', 'guest-2']);
+
+    const identity = { deviceId: NEW_DEVICE, deviceCode: 'D8' };
+    const worker = casWorker({ ...identity, uid: ACCOUNT });
+    await worker.transport.push({
+      protocolVersion: PROTOCOL_VERSION, epoch: 'epoca-1',
+      ops: [{
+        opId: 'remote-client', deviceId: NEW_DEVICE, entity: 'client', entityId: 'clienta-vieja', kind: 'create',
+        fields: { name: 'Clienta del servidor', phone: '5550000009' }, protocolVersion: PROTOCOL_VERSION,
+      }],
+    });
+    const pushedBefore = worker.pushed.length;
+    let targetId = 0;
+    const newId = () => `linked-${++targetId}`;
+    const refused = await sendCarriedWork(store, carried, 'epoca-1', identity, worker.transport, newId);
+    expect(refused).toEqual([]);
+    expect(worker.pushed.slice(pushedBefore).map((entry) => `${entry.opId}:${entry.deviceId}`)).toEqual([
+      `guest-1:${NEW_DEVICE}`, `guest-2:${NEW_DEVICE}`,
+    ]);
+    const [parked] = await readParked(store);
+    expect(parked!.ops.map((entry) => entry.opId)).toEqual(['old-edit-1']);
+    expect(parked!.records.find((record) => record.id === 'clienta-vieja')).toEqual(oldRecord);
+    expect(parked!.records.find((record) => record.id === 'o-l0')).toMatchObject({ revision: 1, fields: { folio: 'D8-0001' } });
+    expect(parked!.records.find((record) => record.id === 'pago-l0')).toMatchObject({ revision: 1, fields: { amountCents: 12000 } });
+
+    await switchAccount(store, {
+      park: false, enteringUid: ACCOUNT, restore: true, credential: 'credencial-ficticia',
+      deviceMeta: {
+        deviceId: NEW_DEVICE, deviceCode: 'D8', [UID_META]: ACCOUNT, [META.epoch]: 'epoca-1',
+        [META.folioServerHigh]: '0', [EMAIL_META]: EMAIL,
+      },
+    }, { clearCredential: async () => {}, saveCredential: async () => {}, newId: () => 'cambio-1', now: () => NOW });
+    expect(await readParked(store)).toEqual([]);
+    expect((await store.listPending()).map((entry) => entry.op.opId)).toEqual(['old-edit-1']);
+    expect((await store.getRecord('client', 'clienta-vieja'))?.fields).toEqual({ name: 'Clienta vieja ficticia', phone: '5550000002' });
+    expect(await store.getRecord('order', 'o-l0')).toMatchObject({ revision: 1, fields: { folio: 'D8-0001', createdBy: ACCOUNT } });
+    expect(await store.getRecord('payment', 'pago-l0')).toMatchObject({ revision: 1, fields: { orderId: 'o-l0', amountCents: 12000, createdBy: ACCOUNT } });
+
+    const linked = new SyncEngine(store, worker.transport, identity, newId);
+    const report = await linked.sync();
+    expect(report).toMatchObject({ state: 'synced', conflicts: 1, failed: 0 });
+    expect((await store.listConflicts()).map((conflict) => conflict.opId)).toEqual(['old-edit-1']);
+    expect(worker.events).not.toContain('client:update:clienta-vieja');
+  });
 });

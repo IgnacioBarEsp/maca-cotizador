@@ -4,7 +4,7 @@ import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { refundablePayments555, type RefundPayment555 } from '../../shared/src/domain/bin555';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { DeviceContext, Env } from '../src/env';
-import { push, RESERVED_PER_ATTEMPT } from '../src/sync';
+import { pull, push, RESERVED_PER_ATTEMPT } from '../src/sync';
 import { acceptedQuote, clientFields, confirmOrderFields, deviceOf, materialFields, newClient, orderFields, paymentFields, quoteFields, serverRecord, type TestClient } from './helpers';
 
 // Papelera del taller (#555). Fictitious data only: the repository is public (D-060).
@@ -18,9 +18,9 @@ type Role = 'admin' | 'colaboradora';
 const device = (user: TestClient, role: Role = 'admin'): DeviceContext =>
   role === 'admin' ? deviceOf(user) : { ...deviceOf(user), role: 'colaboradora', permissions: ['pedidos', 'catalogo'] };
 
-async function send(user: TestClient, operation: Operation, role: Role = 'admin', DB: D1Database = env.DB, now = asOf) {
+async function send(user: TestClient, operation: Operation, role: Role = 'admin', DB: D1Database = env.DB, now = asOf, envOverrides: Partial<Env> = {}) {
   const budget = new QueryBudget();
-  const { results } = await push({ ...env, DB: countingDb(DB, budget) } as Env, device(user, role), [operation], budget, now);
+  const { results } = await push({ ...env, ...envOverrides, DB: countingDb(DB, budget) } as Env, device(user, role), [operation], budget, now);
   return results[0]!;
 }
 
@@ -83,6 +83,19 @@ function raceOnceBeforeBatch(beforeBatch: () => Promise<unknown>): D1Database {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+}
+
+function revokeBeforeBatch(user: TestClient): D1Database {
+  let injected = false;
+  return raceOnceBeforeBatch(async () => {
+    if (injected) return;
+    injected = true;
+    await env.DB.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?').bind(at, user.link.deviceId).run();
+  });
+}
+
+async function appliedRecord(operation: Operation) {
+  return env.DB.prepare('SELECT 1 AS ok FROM applied_ops WHERE op_id = ?').bind(operation.opId).first();
 }
 
 describe('papelera del taller (#555)', () => {
@@ -198,6 +211,79 @@ describe('papelera del taller (#555)', () => {
     expect(await fields('client', late)).toMatchObject({ binnedAt117: at });
     // An administrator recovers it at any time.
     expect(await undo(mover, 'client', late, lateOp, 'admin', asOf + 60 * minute)).toMatchObject({ status: 'applied' });
+  });
+
+  it('una sesión revocada durante la recuperación devuelve forbidden sin cambiar la fila ni dejar ACK', async () => {
+    const user = await newClient();
+    const material = await created(user, 'material', materialFields({ createdBy: user.link.uid, name: 'Insumo revocación recuperar ficticio' }));
+    expect(await move(user, 'material', material)).toMatchObject({ status: 'applied' });
+    const before = await serverRecord('material', material);
+    const operation = op(user, 'material', material, 'update', { binnedAt117: null }, { baseRevision: before!.revision });
+    const result = await send(user, operation, 'admin', revokeBeforeBatch(user));
+    expect(result).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    const after = await serverRecord('material', material);
+    expect(after?.revision).toBe(before?.revision);
+    expect(after?.fields).toBe(before?.fields);
+    expect(await appliedRecord(operation)).toBeNull();
+  });
+
+  it('una sesión revocada durante Deshacer propio devuelve forbidden sin cambiar la fila ni dejar ACK', async () => {
+    const user = await newClient();
+    const client = await created(user, 'client', clientFields(user, { phone: '+525500000055' }));
+    expect(await move(user, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
+    const before = await serverRecord('client', client);
+    const operation = op(user, 'client', client, 'update', { binnedAt117: null }, {
+      baseRevision: before!.revision,
+      prevOpId: before!.last_op_id,
+    });
+    const result = await send(user, operation, 'colaboradora', revokeBeforeBatch(user));
+    expect(result).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    const after = await serverRecord('client', client);
+    expect(after?.revision).toBe(before?.revision);
+    expect(after?.fields).toBe(before?.fields);
+    expect(await appliedRecord(operation)).toBeNull();
+  });
+
+  it('Deshacer propio de una clienta con cuenta colaboradora vigente y permissions=[] se aplica', async () => {
+    const user = await newClient();
+    expect(await env.DB.prepare("UPDATE accounts SET role = 'colaboradora', permissions = '[]' WHERE uid = ?")
+      .bind(user.link.uid).run()).toMatchObject({ meta: { changes: 1 } });
+    const client = await created(user, 'client', clientFields(user, { phone: '+525500000077' }));
+    expect(await move(user, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
+    const moveOp = (await serverRecord('client', client))!.last_op_id;
+    expect(await undo(user, 'client', client, moveOp, 'colaboradora')).toMatchObject({ status: 'applied' });
+    expect(await fields('client', client)).toMatchObject({ binnedAt117: null });
+  });
+
+  it('una sesión revocada antes de confirmar Deshacer propio de una clienta con permissions=[] devuelve forbidden sin cambios ni ACK', async () => {
+    const user = await newClient();
+    expect(await env.DB.prepare("UPDATE accounts SET role = 'colaboradora', permissions = '[]' WHERE uid = ?")
+      .bind(user.link.uid).run()).toMatchObject({ meta: { changes: 1 } });
+    const client = await created(user, 'client', clientFields(user, { phone: '+525500000078' }));
+    expect(await move(user, 'client', client, 'colaboradora')).toMatchObject({ status: 'applied' });
+    const before = await serverRecord('client', client);
+    const operation = op(user, 'client', client, 'update', { binnedAt117: null }, {
+      baseRevision: before!.revision,
+      prevOpId: before!.last_op_id,
+    });
+    const result = await send(user, operation, 'colaboradora', revokeBeforeBatch(user));
+    expect(result).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+    const after = await serverRecord('client', client);
+    expect(after?.revision).toBe(before?.revision);
+    expect(after?.fields).toBe(before?.fields);
+    expect(await fields('client', client)).toMatchObject({ binnedAt117: at });
+    expect(await appliedRecord(operation)).toBeNull();
+  });
+
+  it('Deshacer propio con cuenta de colaboradora vigente y permiso de catálogo se aplica', async () => {
+    const user = await newClient();
+    expect(await env.DB.prepare("UPDATE accounts SET role = 'colaboradora', permissions = '[\"catalogo\"]' WHERE uid = ?")
+      .bind(user.link.uid).run()).toMatchObject({ meta: { changes: 1 } });
+    const material = await created(user, 'material', materialFields({ createdBy: user.link.uid, name: 'Insumo colaboradora ficticio' }));
+    expect(await move(user, 'material', material, 'colaboradora')).toMatchObject({ status: 'applied' });
+    const moveOp = (await serverRecord('material', material))!.last_op_id;
+    expect(await undo(user, 'material', material, moveOp, 'colaboradora')).toMatchObject({ status: 'applied' });
+    expect(await fields('material', material)).toMatchObject({ binnedAt117: null });
   });
 
   it('un registro sin binnedAt117, escrito antes de #555, se mueve y se recupera igual', async () => {
@@ -432,6 +518,49 @@ describe('papelera del taller (#555)', () => {
     const received = async (oid: string) => (await env.DB.prepare("SELECT COALESCE(SUM(json_extract(fields, '$.amountCents')), 0) AS n FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?").bind(oid).first<{ n: number }>())?.n;
 
     const paymentsOf = async (oid: string) => (await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?").bind(oid).first<{ n: number }>())?.n;
+
+    it('una sesión revocada durante la reactivación de un pedido cancelado devuelve forbidden sin cambios ni ACK', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user);
+      const before = await serverRecord('order', oid);
+      const operation = op(user, 'order', oid, 'update', {
+        state: 'pendiente_anticipo',
+        stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+      }, { baseRevision: before!.revision });
+      const result = await send(user, operation, 'admin', revokeBeforeBatch(user));
+      expect(result).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+      const after = await serverRecord('order', oid);
+      expect(after?.revision).toBe(before?.revision);
+      expect(after?.fields).toBe(before?.fields);
+      expect(await appliedRecord(operation)).toBeNull();
+    });
+
+    it('una sesión revocada durante la reactivación con reembolso no reactiva, no toca pagos ni deja ACK', async () => {
+      const user = await newClient();
+      const { oid, history, payment } = await cancelled(user, { confirm: true, outcome: 'reembolso', paid: 300 });
+      const before = await serverRecord('order', oid);
+      const reversalId = id();
+      const operation = op(user, 'order', oid, 'update', {
+        state: 'pendiente_anticipo',
+        stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+      }, {
+        baseRevision: before!.revision,
+        reactivateRefund117: {
+          confirmedCents: 300,
+          reversals: [{ paymentId: payment!, reversalId }],
+          effectiveDate: '2026-11-29',
+        },
+      });
+      const result = await send(user, operation, 'admin', revokeBeforeBatch(user));
+      expect(result).toMatchObject({ status: 'invalid', reason: 'forbidden' });
+      const after = await serverRecord('order', oid);
+      expect(after?.revision).toBe(before?.revision);
+      expect(after?.fields).toBe(before?.fields);
+      expect(await paymentsOf(oid)).toBe(1);
+      expect(await received(oid)).toBe(300);
+      expect(await reversalIdsOf(payment!)).toEqual([]);
+      expect(await appliedRecord(operation)).toBeNull();
+    });
 
     it('una administradora lo reactiva al estado que dejó y conserva su cierre', async () => {
       const user = await newClient();
@@ -826,5 +955,101 @@ describe('papelera del taller (#555)', () => {
       expect(await received(oid)).toBe(300);
       expect(await reversalIdsOf(payment!)).toEqual([]);
     });
+
+    it('la barrera papelera_en_pausa rechaza reactivar un cancelado y preserva cancelación y otros tránsitos', async () => {
+      const user = await newClient();
+      const { oid, history, payment } = await cancelled(user, { confirm: true, outcome: 'reembolso', paid: 300 });
+      const paused = { HOLD_MATERIAL_PRESENTATIONS117: 'true' } as Partial<Env>;
+      const before = await serverRecord('order', oid);
+
+      const reactivation = op(user, 'order', oid, 'update', {
+        state: 'pendiente_anticipo',
+        stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+      }, { baseRevision: await revision('order', oid) });
+      expect(await send(user, reactivation, 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'invalid', reason: 'papelera_en_pausa' });
+      expect(await appliedRecord(reactivation)).toBeNull();
+      expect(await serverRecord('order', oid)).toMatchObject({ revision: before?.revision, fields: before?.fields });
+
+      const reversalId = id();
+      const refundReactivation = op(user, 'order', oid, 'update', {
+        state: 'pendiente_anticipo',
+        stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+      }, {
+        baseRevision: await revision('order', oid),
+        reactivateRefund117: {
+          confirmedCents: 300,
+          reversals: [{ paymentId: payment!, reversalId }],
+          effectiveDate: '2026-11-29',
+        },
+      });
+      expect(await send(user, refundReactivation, 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'invalid', reason: 'papelera_en_pausa' });
+      expect(await paymentsOf(oid)).toBe(1);
+      expect(await reversalIdsOf(payment!)).toEqual([]);
+
+      const quote = id();
+      const accepted = await acceptedQuote(user, quote);
+      await user.engine.sync();
+      const toCancel = id();
+      expect(await send(user, op(user, 'order', toCancel, 'create', orderFields(user, quote, accepted, { folio: `${user.link.deviceCode}-0301` })), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'applied' });
+      const cancel = {
+        state: 'cancelado',
+        cancelledAt: at,
+        cancelOutcome: 'ninguno',
+        stateHistory: JSON.stringify([{ from: 'pendiente_anticipo', to: 'cancelado', at, by: user.link.uid }]),
+      };
+      expect(await send(user, op(user, 'order', toCancel, 'update', cancel, { baseRevision: await revision('order', toCancel) }), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'applied' });
+      expect(await fields('order', toCancel)).toMatchObject({ state: 'cancelado' });
+
+      const secondQuote = id();
+      const secondAccepted = await acceptedQuote(user, secondQuote);
+      await user.engine.sync();
+      const toConfirm = id();
+      expect(await send(user, op(user, 'order', toConfirm, 'create', orderFields(user, secondQuote, secondAccepted, { folio: `${user.link.deviceCode}-0302` })), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'applied' });
+      expect(await send(user, op(user, 'order', toConfirm, 'update', confirmOrderFields(user), { baseRevision: await revision('order', toConfirm) }), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'applied' });
+      expect(await fields('order', toConfirm)).toMatchObject({ state: 'confirmado' });
+
+      expect(await send(user, refundReactivation)).toMatchObject({ status: 'applied', related: [{ id: reversalId }] });
+      expect(await fields('order', oid)).toMatchObject({ state: 'pendiente_anticipo' });
+    });
+  });
+
+  it('la barrera papelera_en_pausa rechaza solo mutaciones #555 y mantiene la lectura y las operaciones ajenas', async () => {
+    const user = await newClient();
+    const material = await created(user, 'material', materialFields({ createdBy: user.link.uid, name: 'Insumo pausa ficticio' }));
+    const batch = 'lote-pausa-555';
+    expect(await send(user, op(user, 'material', material, 'update', { binnedAt117: at, binBatch117: batch }, { baseRevision: await revision('material', material) }))).toMatchObject({ status: 'applied' });
+    const existing = await serverRecord('material', material);
+    const paused = { HOLD_MATERIAL_PRESENTATIONS117: 'true' } as Partial<Env>;
+
+    const epoch = (await env.DB.prepare("SELECT value FROM meta WHERE key = 'epoch'").first<{ value: string }>())?.value ?? '';
+    const pulled = await pull({ ...env, ...paused } as Env, device(user), 0, epoch);
+    expect(pulled.records.find((record) => record.entity === 'material' && record.id === material)?.fields).toMatchObject({
+      binnedAt117: at, binBatch117: batch, name: 'Insumo pausa ficticio',
+    });
+
+    const recover = op(user, 'material', material, 'update', { binnedAt117: null }, { baseRevision: await revision('material', material) });
+    expect(await send(user, recover, 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'invalid', reason: 'papelera_en_pausa' });
+    expect(await appliedRecord(recover)).toBeNull();
+    expect(await serverRecord('material', material)).toMatchObject({ revision: existing?.revision, fields: existing?.fields });
+
+    const active = await created(user, 'material', materialFields({ createdBy: user.link.uid, name: 'Insumo activo pausa ficticio' }));
+    expect(await send(user, op(user, 'material', active, 'update', { binnedAt117: at }, { baseRevision: await revision('material', active) }), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'invalid', reason: 'papelera_en_pausa' });
+    expect(await send(user, op(user, 'material', active, 'update', { binnedAt117: at, binBatch117: batch }, { baseRevision: await revision('material', active) }), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'invalid', reason: 'papelera_en_pausa' });
+
+    const bundled = id();
+    const bundleCreate = op(user, 'material', bundled, 'create', {
+      ...materialFields({ createdBy: user.link.uid, name: 'Insumo lote pausa ficticio' }),
+      binnedAt117: at,
+      binBatch117: batch,
+    });
+    expect(await send(user, bundleCreate, 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'invalid', reason: 'papelera_en_pausa' });
+    expect(await appliedRecord(bundleCreate)).toBeNull();
+    expect(await serverRecord('material', bundled)).toBeNull();
+
+    expect(await send(user, op(user, 'material', active, 'update', { name: 'Insumo activo renombrado ficticio' }, { baseRevision: await revision('material', active) }), 'admin', env.DB, asOf, paused)).toMatchObject({ status: 'applied' });
+    expect(await fields('material', active)).toMatchObject({ name: 'Insumo activo renombrado ficticio' });
+
+    expect(await send(user, op(user, 'material', active, 'update', { binnedAt117: at }, { baseRevision: await revision('material', active) }))).toMatchObject({ status: 'applied' });
+    expect(await fields('material', active)).toMatchObject({ binnedAt117: at });
   });
 });

@@ -418,8 +418,11 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
 
 /** Aviso de lo que la entrada v1.17 aún no abre. */
 const UNAVAILABLE117 = 'Esta función aún no está disponible.';
+/** Pausa temporal de las acciones nuevas de la papelera (#555) mientras se publica la vuelta p5. */
+const PAUSA555 = 'La papelera está en pausa temporalmente.';
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
+  const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const applied = usePrefs117Effect();
   const night = applied.night;
   const reducedMotion = applied.still;
@@ -851,6 +854,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const onBatchList117 = async (list: ListaTaller117): Promise<ResultadoLote117> => {
     const records = registrosLista117(await session.store.listRecords(), list);
+    if (hold555) return { ok: false, remaining: records.length, message: PAUSA555 };
     const at = new Date().toISOString();
     const batchId = createBinBatch117();
     const plan = crearBorradoLote117(records, batchId, at);
@@ -873,6 +877,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     const records = registrosLista117(await session.store.listRecords(), list);
     const lote = loteMeta117(settingsMetaRef.current, list);
     const plan = crearRecuperacionLote117(records, lote);
+    if (hold555) return { ok: false, recovered: 0, remaining: plan.escrituras.length };
     const encoladas = await encolarLote117(list, plan.escrituras);
     const remaining = plan.escrituras.length - encoladas.length;
     await readSettingsState(session).catch(() => undefined);
@@ -893,13 +898,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
     return restoreState555(records, pending, failed, conflicts, { ...track, local: !session.linkedCode });
   };
+  // La pausa bloquea las escrituras dentro del puerto, pero no omite `bin`: omitirlo reabriría borrados físicos obsoletos.
   const binPort = (permission: Permission | null): BinPort555 => ({
     move: async (entity, id) => {
+      if (hold555) throw new Error(PAUSA555);
       const opId = await mutateOrders(permission, (deps, live) => moveToBin555(deps, live, entity, id));
       if (opId === null) throw new Error('No se pudo mover a la papelera. Revisa tus permisos.');
       return opId;
     },
     undo: async (entity, id, moveOpId) => {
+      if (hold555) throw new Error(PAUSA555);
       const result = await mutateOrders(permission, (deps, live) => restoreFromBin555(deps, live, entity, id, moveOpId));
       if (result === null) throw new Error('No se pudo deshacer. Sigue en la papelera.');
       // On a phone without an account the local write is the only truth: it is already restored, not waiting for a server.
@@ -922,6 +930,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
     admin: isAdmin,
     restore: async (entry) => {
+      if (hold555) throw new Error(PAUSA555);
       if (entry.kind === 'order') throw new Error('Un pedido se reactiva.');
       const kind = entry.kind;
       const result = await mutateOrders(kind === 'client' ? null : 'catalogo', (deps, live) => restoreFromBin555(deps, live, kind, entry.id));
@@ -932,6 +941,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
     restoreState: restoreStateForBin555,
     reactivate: async (entry) => {
+      if (hold555) throw new Error(PAUSA555);
       const result = await mutateOrders('pedidos', (deps, live) => reactivateOrder555(deps, live, entry));
       if (result === null) throw new Error('No se pudo reactivar el pedido.');
       // On a phone without an account the local write is the only truth: it is already reactivated, not waiting for a server.
@@ -1041,6 +1051,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   } : null;
 
   const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
+  // Si la pausa se activa con la ruta de Papelera ya abierta, se muestra Más sin perder el lector ni el tracker.
+  const toolsPage: ToolsPage117 | undefined = tools && hold555 && tools.page === 'bin' ? 'more' : tools?.page;
 
   return (
     <View style={{ flex: 1 }}>
@@ -1052,7 +1064,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           alerts={dateAlerts}
           late={0}
           onOpen={target => {
-            if (tools.page === 'catalog' && leaveRef.current) {
+            if (toolsPage === 'catalog' && leaveRef.current) {
               leaveRef.current();
               return;
             }
@@ -1069,7 +1081,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           reducedMotion={reducedMotion}
           textScale={textScale}
         >
-          {tools.page === 'more' ? (
+          {toolsPage === 'more' ? (
             <More117
               night={night}
               textScale={textScale}
@@ -1077,7 +1089,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               access={{
                 admin: account?.role === 'admin',
                 canEditCatalog: canEdit,
-                hasBin: true,
+                hasBin: !hold555,
                 pending: account?.role === 'admin' ? account?.pending ?? 0 : 0,
                 accountName: account?.name ?? null,
               }}
@@ -1092,14 +1104,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
-                else if (target === 'bin') openTools('bin');
+                else if (target === 'bin') { if (!hold555) openTools('bin'); }
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
                 } else setNotice(UNAVAILABLE117);
               }}
             />
-          ) : tools.page === 'workshopSettings' ? (
+          ) : toolsPage === 'workshopSettings' ? (
             <WorkshopSettings117
               admin={account?.role === 'admin'}
               canCatalog={canEdit}
@@ -1141,7 +1153,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onRules={() => openTools('rules', 'workshopSettings')}
               onPreferences={() => openTools('preferences', 'workshopSettings')}
             />
-          ) : tools.page === 'people' ? (
+          ) : toolsPage === 'people' ? (
             <People117
               admin={account?.role === 'admin'}
               account={api.account ? { uid: api.account.uid, name: api.account.name } : null}
@@ -1155,16 +1167,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               changePerson={api.changePerson}
               holdRemoval={process.env.EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117 === 'true'}
             />
-          ) : tools.page === 'season' ? (
+          ) : toolsPage === 'season' ? (
             <Sales117
               today={localDate(new Date())}
               snapshot={JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed, api.orderData?.unreadable])}
               load={() => readSales117({ port: { ...port, current: () => ordersCurrent() }, ctx, current: ordersCurrent })}
               back={() => openTools('more')}
             />
-          ) : tools.page === 'dates' || tools.page === 'alerts' ? (
+          ) : toolsPage === 'dates' || toolsPage === 'alerts' ? (
             <Dates117
-              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.page}`}
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${toolsPage}`}
               today={localDate(new Date())}
               canEdit={canEdit}
               load={() => {
@@ -1178,7 +1190,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               back={() => openTools('more')}
               newId={Crypto.randomUUID}
-              alertsOnly={tools.page === 'alerts'}
+              alertsOnly={toolsPage === 'alerts'}
               openDates={() => openTools('dates')}
               questions={api.deliveryQuestions.filter(question =>
                 question.conflict.kind === 'dates'
@@ -1194,7 +1206,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (result !== true) throw new Error('No autorizado');
               }}
             />
-          ) : tools.page === 'purchases' ? (
+          ) : toolsPage === 'purchases' ? (
             <Purchases117
               key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}`}
               today={localDate(new Date())}
@@ -1217,7 +1229,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               stock={() => openTools('stock')}
               openOrder={id => openAgenda(id)}
             />
-          ) : tools.page === 'catalog' ? (
+          ) : toolsPage === 'catalog' ? (
             <Bouquets117
               port={bouquetPort}
               back={() => openTools('more')}
@@ -1225,13 +1237,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
             />
-          ) : tools.page === 'preferences' ? (
+          ) : toolsPage === 'preferences' ? (
             <Preferences117
               onBack={() => openTools(tools.from)}
               onGuide={() => setNotice(UNAVAILABLE117)}
               onLockNow={lockNow}
             />
-          ) : tools.page === 'bin' ? (
+          ) : toolsPage === 'bin' && !hold555 ? (
             <Bin555
               key={`${screenScopeKey}\u0002${binScopeKey ?? ''}`}
               port={binScreen}
@@ -1245,7 +1257,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact }}
               back={() => openTools('more')}
             />
-          ) : tools.page === 'rules' ? (
+          ) : toolsPage === 'rules' ? (
             <Rules117Page
               api={api}
               port={port}

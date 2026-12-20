@@ -97,6 +97,7 @@ function useDialog117(open: boolean) {
 }
 
 export function WorkshopSettings117(props: WorkshopSettings117Props) {
+  const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const [telefono, setTelefono] = useState<boolean>(
     () => typeof window !== 'undefined' && esTelefono117(window.innerWidth),
   );
@@ -175,14 +176,14 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
   };
 
   const openList = (list: ListaTaller117) => {
-    if (batchBusy) return;
+    if (batchBusy || hold555) return;
     setSheet({ list, mode: null });
     setWord('');
     setSheetError('');
   };
 
   const openConfirm = (list: ListaTaller117, targetMode: ModoLista117) => {
-    if (batchBusy) return;
+    if (batchBusy || hold555) return;
     setSheet({ list, mode: targetMode });
     setWord('');
     setSheetError('');
@@ -198,6 +199,10 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
 
   const runBatch = async () => {
     if (!sheet || sheet.mode === null || batchBusy) return;
+    if (hold555 || process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true') {
+      setSheetError('Pausa');
+      return;
+    }
     if (!confirmacionListaValida117(sheet.mode, word)) return;
     const { list, mode: targetMode } = sheet;
     const copy = props.lastLists?.[list] ?? null;
@@ -306,25 +311,31 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
           {props.admin && BATCH_BIN_ENABLED117 ? (
             <section className="stack">
               <h2>Datos del taller</h2>
-              <div className="stack">
-                {LISTAS_TALLER117.map((list) => (
-                  <button
-                    key={list}
-                    type="button"
-                    className="rowButton"
-                    data-testid={`settings-list-${list}`}
-                    onClick={() => openList(list)}
-                  >
-                    <span className="rowCopy">
-                      <strong>{NOMBRES_LISTA117[list]}</strong>
-                      <small>{subtituloLista117(counts[list])}</small>
-                    </span>
-                    <span className="next" aria-hidden="true">
-                      ›
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {hold555 ? (
+                <p role="status" data-testid="settings-batch-pause">
+                  Pausa
+                </p>
+              ) : (
+                <div className="stack">
+                  {LISTAS_TALLER117.map((list) => (
+                    <button
+                      key={list}
+                      type="button"
+                      className="rowButton"
+                      data-testid={`settings-list-${list}`}
+                      onClick={() => openList(list)}
+                    >
+                      <span className="rowCopy">
+                        <strong>{NOMBRES_LISTA117[list]}</strong>
+                        <small>{subtituloLista117(counts[list])}</small>
+                      </span>
+                      <span className="next" aria-hidden="true">
+                        ›
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </section>
           ) : null}
 
@@ -402,7 +413,17 @@ export function WorkshopSettings117(props: WorkshopSettings117Props) {
             closeSheet();
           }}
         >
-          {sheet.mode === null ? (
+          {hold555 ? (
+            <div className="sheetCopy">
+              <h2 id="settingsSheetTitle">Pausa</h2>
+              <p>Las acciones de borrado y recuperación están en pausa.</p>
+              <div className="dialogActions">
+                <button type="button" className="btn light" disabled={batchBusy} onClick={closeSheet}>
+                  Volver
+                </button>
+              </div>
+            </div>
+          ) : sheet.mode === null ? (
             <div className="sheetCopy">
               <h2 id="settingsSheetTitle">{NOMBRES_LISTA117[sheet.list]}</h2>
               <p>{conteoActualLista117(currentCount)}</p>

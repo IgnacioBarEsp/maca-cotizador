@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  BIN_FILTERS555, BIN_LABELS555, REACTIVATION_CHANGED_555, binEmptyText555, viewBin555, binTrackerForScope555, initialBinTracker555, isScopeError555,
-  duplicateRestoreNotice555, isLateUndoReason555, restorePendingNotice555, restoreRefusalReason555, restoredNotice555,
-  withPendingEntries555,
-  type BinEntry555, type BinFilter555, type BinPendingEntry555, type BinScreenPort555, type BinTrack555, type BinTrackerState555,
-  type BinTrackerTransact555,
+  BIN_FILTERS555, BIN_LABELS555, REACTIVATION_CHANGED_555, binEmptyText555, nextAttemptId555, pendingAttempts555,
+  pendingFromAttempts555, pendingStatus555, stateWaitsFor555, viewBin555, binTrackerForScope555, initialBinTracker555,
+  isScopeError555, withPendingAttempts555, restoreRefusalReason555, restoredNotice555,
+  duplicateRestoreNotice555, isLateUndoReason555, withPendingEntries555,
+  type BinEntry555, type BinFilter555, type BinPendingAttempt555, type BinPendingEntry555, type BinScreenPort555,
+  type BinTrack555, type BinTrackerState555, type BinTrackerTransact555,
   type ReactivateResult555, type ReactivateState555, type ReactivateTrack555, type RestoreState555, type RestoreTrack555,
 } from '../catalog/bin555';
 import { formatMoney, formatShopDate } from '../catalog/format';
@@ -41,13 +42,10 @@ export type BinProps555 = {
 const RETIRED555 = 'Se retiraron los datos de entrega por privacidad.';
 
 const duplicateText555 = duplicateRestoreNotice555;
-const pendingText555 = restorePendingNotice555;
 const orderName555 = (folio: string | null, name: string): string => {
   const clean = folio?.trim() || name.trim();
   return clean ? `Pedido ${clean}` : 'Pedido';
 };
-const reactivatePendingText555 = (folio: string | null, name: string): string =>
-  `Reactivación pendiente: ${orderName555(folio, name)}. Te avisaremos cuando quede confirmada.`;
 const reactivatedText555 = (folio: string | null, name: string): string =>
   `${orderName555(folio, name)} reactivado. Volvió a Agenda.`;
 const changedText555 = (entry: BinEntry555): string =>
@@ -64,25 +62,6 @@ const reactivationRefusalText555 = (reason: string, name: string): string => {
     : 'No se pudo reactivar. El pedido sigue cancelado.';
   return name.trim() ? `${name.trim()}: ${base}` : base;
 };
-const pendingStatus555 = (tracks: readonly BinTrack555[], sending: readonly BinPendingEntry555[] = []): string => {
-  const parts: string[] = [];
-  const seen = new Set<string>();
-  const add = (action: BinTrack555['action'], entry: Pick<BinEntry555, 'kind' | 'id' | 'name' | 'folio'>): void => {
-    const key = action === 'restore' ? `restore:${entry.kind}:${entry.id}` : `reactivate:${entry.id}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    parts.push(action === 'restore'
-      ? pendingText555(entry.name)
-      : reactivatePendingText555(entry.folio, entry.name));
-  };
-  for (const item of tracks) {
-    add(item.action, {
-      kind: item.track.kind, id: item.track.id, name: item.name, folio: item.action === 'reactivate' ? item.folio : null,
-    });
-  }
-  for (const item of sending) add(item.action, item.entry);
-  return parts.join(' ');
-};
 const joinNotice555 = (previous: string, next: string): string => {
   const before = previous.trim();
   const after = next.trim();
@@ -91,44 +70,11 @@ const joinNotice555 = (previous: string, next: string): string => {
   return `${before} ${after}`;
 };
 
-type PendingAttempt555 = {
-  attemptId: string;
-  action: 'restore' | 'reactivate';
-  entry: BinEntry555;
-};
-type BinTrackerStateWithAttempts555 = BinTrackerState555 & { attempts?: PendingAttempt555[] };
+type PendingAttempt555 = BinPendingAttempt555;
 type FallbackTracker555 = {
   prop: BinTrackerState555;
   state: BinTrackerState555;
   pending: BinTrackerState555[];
-};
-
-let attemptSeq555 = 0;
-const nextAttemptId555 = (): string => `attempt-${++attemptSeq555}`;
-const pendingAttempts555 = (state: BinTrackerState555): readonly PendingAttempt555[] =>
-  (state as BinTrackerStateWithAttempts555).attempts ?? [];
-const pendingFromAttempts555 = (attempts: readonly PendingAttempt555[]): BinPendingEntry555[] =>
-  attempts.map(({ action, entry }) => ({ action, entry }));
-const withPendingAttempts555 = (state: BinTrackerState555, attempts: readonly PendingAttempt555[]): BinTrackerState555 => {
-  const { scope, tracks, status, alert } = state;
-  if (attempts.length === 0) return { scope, tracks, status, alert };
-  const next: BinTrackerStateWithAttempts555 = { scope, tracks, status, alert, attempts: [...attempts] };
-  return next;
-};
-const stateWaitsFor555 = (
-  state: BinTrackerState555,
-  action: PendingAttempt555['action'],
-  entry: Pick<BinEntry555, 'kind' | 'id'>,
-): boolean => {
-  if (pendingAttempts555(state).some((item) => (
-    item.action === action && item.entry.kind === entry.kind && item.entry.id === entry.id
-  ))) return true;
-  if (action === 'restore') {
-    return state.tracks.some((item) => (
-      item.action === 'restore' && item.track.kind === entry.kind && item.track.id === entry.id
-    ));
-  }
-  return state.tracks.some((item) => item.action === 'reactivate' && item.track.id === entry.id);
 };
 
 const style555 = answerStyle117 + clientStyle117 + binStyle555 + `
@@ -200,6 +146,11 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   const seq = useRef(0);
   const alive = useRef(true);
   const reconcileSeq = useRef(0);
+  const reconcileFlight = useRef<{ token: number; scope: string } | null>(null);
+  const reconcileAgain = useRef(false);
+  const attemptedScopeRef = useRef('');
+  const [reconcileTick, setReconcileTick] = useState(0);
+  const reconcileInputRef = useRef({ snapshot, trackKey: '' });
   const attemptedRef = useRef<{ snapshot: string; opIds: Set<string> }>({ snapshot: '', opIds: new Set() });
   const busyRef = useRef<string | null>(null);
   const sendingRef = useRef<BinPendingEntry555 | null>(null);
@@ -389,14 +340,34 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   const trackKey = tracks.map((item) => item.action === 'restore'
     ? `restore:${item.track.opId}:${item.track.kind}:${item.track.id}`
     : `reactivate:${item.track.opId}:${item.track.id}:${item.track.returnsTo}`).join('|');
+  reconcileInputRef.current = { snapshot, trackKey };
 
   // Reconciliation is watched through the current snapshot (and the op ids in the store): the notice only says
   // «Recuperado» or «Volvió a Agenda» once the canonical record confirms it and the outbox no longer waits.
+  // One flight drains every op id that arrives while it is reading; if the snapshot changes meanwhile, it reschedules.
   useEffect(() => {
+    const effectScope = scopeRef.current;
     if (!trackKey) {
       reconcileSeq.current += 1;
+      reconcileFlight.current = null;
+      reconcileAgain.current = false;
+      attemptedScopeRef.current = effectScope;
       attemptedRef.current = { snapshot: '', opIds: new Set() };
       return;
+    }
+    const activeFlight = reconcileFlight.current;
+    if (activeFlight) {
+      if (activeFlight.scope === effectScope) {
+        reconcileAgain.current = true;
+        return;
+      }
+      // A flight of another scope is cancelled without writing; this scope starts its own immediately.
+      reconcileFlight.current = null;
+      reconcileAgain.current = false;
+    }
+    if (attemptedScopeRef.current !== effectScope) {
+      attemptedScopeRef.current = effectScope;
+      attemptedRef.current = { snapshot, opIds: new Set() };
     }
     const tracked = trackerRef.current.tracks;
     if (tracked.length === 0) return;
@@ -404,87 +375,121 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
       attemptedRef.current = { snapshot, opIds: new Set() };
     }
     const attempted = attemptedRef.current.opIds;
-    const fresh = tracked.filter((item) => !attempted.has(item.track.opId));
-    if (fresh.length === 0) return;
-    for (const item of fresh) attempted.add(item.track.opId);
+    const initial = tracked.filter((item) => !attempted.has(item.track.opId));
+    if (initial.length === 0) return;
+    for (const item of initial) attempted.add(item.track.opId);
     const trackedPort = portRef.current;
-    const mine = ++reconcileSeq.current;
-    const effectScope = scopeRef.current;
+    const token = ++reconcileSeq.current;
+    reconcileFlight.current = { token, scope: effectScope };
+    reconcileAgain.current = false;
     void (async () => {
       type Finished555 =
         | { action: 'restore'; item: Extract<BinTrack555, { action: 'restore' }>; state: RestoreState555 }
         | { action: 'reactivate'; item: Extract<BinTrack555, { action: 'reactivate' }>; state: ReactivateState555 };
       const finished: Finished555[] = [];
-      for (const item of fresh) {
-        if (item.action === 'restore') {
-          if (!trackedPort.restoreState) continue;
-          try {
-            const state = await trackedPort.restoreState(item.track);
-            if (!alive.current || scopeRef.current !== effectScope || reconcileSeq.current !== mine) return;
-            if (state.status !== 'pending') finished.push({ action: 'restore', item, state });
-          } catch (cause) {
-            if (!alive.current || scopeRef.current !== effectScope || reconcileSeq.current !== mine) return;
-            if (!isScopeError555(cause)) continue;
-            finished.push({ action: 'restore', item, state: { status: 'rejected', reason: 'scope' } });
-          }
-        } else {
-          if (!trackedPort.reactivateState) continue;
-          try {
-            const state = await trackedPort.reactivateState(item.track);
-            if (!alive.current || scopeRef.current !== effectScope || reconcileSeq.current !== mine) return;
-            if (state.status !== 'pending') finished.push({ action: 'reactivate', item, state });
-          } catch (cause) {
-            if (!alive.current || scopeRef.current !== effectScope || reconcileSeq.current !== mine) return;
-            if (!isScopeError555(cause)) continue;
-            finished.push({ action: 'reactivate', item, state: { status: 'rejected', reason: 'scope' } });
+      const isCurrent = (): boolean => alive.current && scopeRef.current === effectScope
+        && reconcileFlight.current?.token === token;
+      const read = async (items: readonly BinTrack555[]): Promise<boolean> => {
+        for (const item of items) {
+          if (!isCurrent()) return false;
+          if (item.action === 'restore') {
+            if (!trackedPort.restoreState) continue;
+            try {
+              const state = await trackedPort.restoreState(item.track);
+              if (!isCurrent()) return false;
+              if (state.status !== 'pending') finished.push({ action: 'restore', item, state });
+            } catch (cause) {
+              if (!isCurrent()) return false;
+              if (!isScopeError555(cause)) continue;
+              finished.push({ action: 'restore', item, state: { status: 'rejected', reason: 'scope' } });
+            }
+          } else {
+            if (!trackedPort.reactivateState) continue;
+            try {
+              const state = await trackedPort.reactivateState(item.track);
+              if (!isCurrent()) return false;
+              if (state.status !== 'pending') finished.push({ action: 'reactivate', item, state });
+            } catch (cause) {
+              if (!isCurrent()) return false;
+              if (!isScopeError555(cause)) continue;
+              finished.push({ action: 'reactivate', item, state: { status: 'rejected', reason: 'scope' } });
+            }
           }
         }
-      }
-      if (finished.length === 0 || !alive.current || scopeRef.current !== effectScope || reconcileSeq.current !== mine) return;
-      const successes: string[] = [];
-      const failures: string[] = [];
-      const done = new Set<string>();
-      for (const entry of finished) {
-        done.add(entry.item.track.opId);
-        if (entry.action === 'restore') {
-          if (entry.state.status === 'restored') successes.push(restoredNotice555(entry.item.name));
-          else if (entry.state.status === 'duplicate') failures.push(duplicateText555(entry.state.name ?? entry.item.name));
-          else if (entry.state.status === 'rejected') {
-            const late = isLateUndoReason555(entry.state.reason)
-              || (entry.state.reason === 'forbidden' && entry.item.undoAt !== undefined && Date.now() - entry.item.undoAt >= UNDO_WINDOW_555_MS);
-            failures.push(late
-              ? prefixedText555(entry.item.name, BIN_UNDO_LATE555)
-              : refusalText555(entry.state.reason, entry.item.name));
+        return true;
+      };
+      try {
+        let batch = initial;
+        while (true) {
+          if (!await read(batch)) return;
+          if (!isCurrent()) return;
+          const input = reconcileInputRef.current;
+          if (!input.trackKey) return;
+          if (input.snapshot !== attemptedRef.current.snapshot) {
+            reconcileAgain.current = true;
+            break;
           }
-        } else if (entry.state.status === 'reactivated') {
-          successes.push(reactivatedText555(entry.item.folio, entry.item.name));
-        } else if (entry.state.status === 'rejected') {
-          failures.push(reactivationRefusalText555(entry.state.reason, orderName555(entry.item.folio, entry.item.name)));
+          const next = trackerRef.current.tracks.filter((item) => !attempted.has(item.track.opId));
+          reconcileAgain.current = false;
+          if (next.length === 0) break;
+          for (const item of next) attempted.add(item.track.opId);
+          batch = next;
+        }
+        if (finished.length === 0 || !isCurrent()) return;
+        const successes: string[] = [];
+        const failures: string[] = [];
+        const done = new Set<string>();
+        for (const entry of finished) {
+          done.add(entry.item.track.opId);
+          if (entry.action === 'restore') {
+            if (entry.state.status === 'restored') successes.push(restoredNotice555(entry.item.name));
+            else if (entry.state.status === 'duplicate') failures.push(duplicateText555(entry.state.name ?? entry.item.name));
+            else if (entry.state.status === 'rejected') {
+              const late = isLateUndoReason555(entry.state.reason)
+                || (entry.state.reason === 'forbidden' && entry.item.undoAt !== undefined && Date.now() - entry.item.undoAt >= UNDO_WINDOW_555_MS);
+              failures.push(late
+                ? prefixedText555(entry.item.name, BIN_UNDO_LATE555)
+                : refusalText555(entry.state.reason, entry.item.name));
+            }
+          } else if (entry.state.status === 'reactivated') {
+            successes.push(reactivatedText555(entry.item.folio, entry.item.name));
+          } else if (entry.state.status === 'rejected') {
+            failures.push(reactivationRefusalText555(entry.state.reason, orderName555(entry.item.folio, entry.item.name)));
+          }
+        }
+        for (const opId of done) attempted.delete(opId);
+        applyTracker((previous) => {
+          const remaining = previous.tracks.filter((item) => !done.has(item.track.opId));
+          const joinedFailures = failures.join(' ');
+          const joinedSuccesses = successes.join(' ');
+          const nextAlert = joinedFailures ? joinNotice555(previous.alert, joinedFailures) : previous.alert;
+          const nextStatus = joinedFailures
+            ? ''
+            : joinedSuccesses
+              ? (previous.alert
+                  ? previous.status
+                  : joinNotice555(
+                      pendingStatus555(remaining, pendingFromAttempts555(pendingAttempts555(previous))),
+                      joinedSuccesses,
+                    ))
+              : previous.status;
+          return { ...previous, tracks: remaining, status: nextStatus, alert: nextAlert };
+        });
+        setFocusMessage((n) => n + 1);
+        reload();
+      } finally {
+        if (reconcileFlight.current?.token === token) {
+          reconcileFlight.current = null;
+          const input = reconcileInputRef.current;
+          const needsReconcile = reconcileAgain.current
+            || (input.trackKey !== '' && input.snapshot !== attemptedRef.current.snapshot);
+          reconcileAgain.current = false;
+          if (needsReconcile && alive.current) setReconcileTick((n) => n + 1);
         }
       }
-      for (const opId of done) attemptedRef.current.opIds.delete(opId);
-      applyTracker((previous) => {
-        const remaining = previous.tracks.filter((item) => !done.has(item.track.opId));
-        const joinedFailures = failures.join(' ');
-        const joinedSuccesses = successes.join(' ');
-        const nextAlert = joinedFailures ? joinNotice555(previous.alert, joinedFailures) : previous.alert;
-        const nextStatus = joinedFailures
-          ? ''
-          : joinedSuccesses
-            ? (previous.alert
-                ? previous.status
-                : joinNotice555(
-                    pendingStatus555(remaining, pendingFromAttempts555(pendingAttempts555(previous))),
-                    joinedSuccesses,
-                  ))
-            : previous.status;
-        return { ...previous, tracks: remaining, status: nextStatus, alert: nextAlert };
-      });
-      setFocusMessage((n) => n + 1);
-      reload();
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot, trackKey]);
+  }, [snapshot, trackKey, reconcileTick]);
 
   const restore = async (entry: BinEntry555) => {
     if (busyRef.current !== null || entry.kind === 'order' || isWaitingRestore(entry)) return;

@@ -312,15 +312,93 @@ export type BinTrackerState555 = {
   alert: string;
 };
 
+/** A write sent from a screen whose operation id has not returned yet. */
+export type BinPendingAttempt555 = {
+  attemptId: string;
+  action: BinPendingEntry555['action'];
+  entry: BinEntry555;
+};
+
+export type BinTrackerStateWithAttempts555 = BinTrackerState555 & { attempts?: BinPendingAttempt555[] };
+
+let attemptSeq555 = 0;
+export const nextAttemptId555 = (prefix = 'attempt'): string => `${prefix}-${++attemptSeq555}`;
+
+export const pendingAttempts555 = (state: BinTrackerState555): readonly BinPendingAttempt555[] =>
+  (state as BinTrackerStateWithAttempts555).attempts ?? [];
+
+export const pendingFromAttempts555 = (attempts: readonly BinPendingAttempt555[]): BinPendingEntry555[] =>
+  attempts.map(({ action, entry }) => ({ action, entry }));
+
+export const withPendingAttempts555 = (
+  state: BinTrackerState555,
+  attempts: readonly BinPendingAttempt555[],
+): BinTrackerState555 => {
+  const { scope, tracks, status, alert } = state;
+  if (attempts.length === 0) return { scope, tracks, status, alert };
+  const next: BinTrackerStateWithAttempts555 = { scope, tracks, status, alert, attempts: [...attempts] };
+  return next;
+};
+
+export const stateWaitsFor555 = (
+  state: BinTrackerState555,
+  action: BinPendingAttempt555['action'],
+  entry: Pick<BinEntry555, 'kind' | 'id'>,
+): boolean => {
+  if (pendingAttempts555(state).some((item) => (
+    item.action === action && item.entry.kind === entry.kind && item.entry.id === entry.id
+  ))) return true;
+  if (action === 'restore') {
+    return state.tracks.some((item) => (
+      item.action === 'restore' && item.track.kind === entry.kind && item.track.id === entry.id
+    ));
+  }
+  return state.tracks.some((item) => item.action === 'reactivate' && item.track.id === entry.id);
+};
+
+const pendingOrderName555 = (folio: string | null, name: string): string => {
+  const clean = folio?.trim() || name.trim();
+  return clean ? `Pedido ${clean}` : 'Pedido';
+};
+const reactivatePendingText555 = (folio: string | null, name: string): string =>
+  `Reactivación pendiente: ${pendingOrderName555(folio, name)}. Te avisaremos cuando quede confirmada.`;
+
+export const pendingStatus555 = (tracks: readonly BinTrack555[], sending: readonly BinPendingEntry555[] = []): string => {
+  const parts: string[] = [];
+  const seen = new Set<string>();
+  const add = (action: BinTrack555['action'], entry: Pick<BinEntry555, 'kind' | 'id' | 'name' | 'folio'>): void => {
+    const key = action === 'restore' ? `restore:${entry.kind}:${entry.id}` : `reactivate:${entry.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    parts.push(action === 'restore'
+      ? restorePendingNotice555(entry.name)
+      : reactivatePendingText555(entry.folio, entry.name));
+  };
+  for (const item of tracks) {
+    add(item.action, {
+      kind: item.track.kind, id: item.track.id, name: item.name, folio: item.action === 'reactivate' ? item.folio : null,
+    });
+  }
+  for (const item of sending) add(item.action, item.entry);
+  return parts.join(' ');
+};
+
 export const initialBinTracker555 = (scope: string): BinTrackerState555 => ({
   scope, tracks: [], status: '', alert: '',
 });
+
+/** Synchronous owner/scope transaction; returns null without writing when the scope changed or the updater refuses. */
+export type BinTrackerTransact555 = (
+  updater: (previous: BinTrackerState555) => BinTrackerState555 | null,
+) => BinTrackerState555 | null;
 
 /** What a screen or port needs to read and update the shell tracker without changing its scope. */
 export type BinTrackerBinding555 = {
   scope: string;
   state: BinTrackerState555;
   update: (updater: (previous: BinTrackerState555) => BinTrackerState555) => void;
+  /** Reads the current tracker state synchronously and commits the ref before the React state. */
+  transact?: BinTrackerTransact555;
 };
 
 export const binTrackerForScope555 = (state: BinTrackerState555 | null | undefined, scope: string): BinTrackerState555 =>

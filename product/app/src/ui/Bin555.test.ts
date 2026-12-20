@@ -223,6 +223,23 @@ function MoveTrackerHarness({ base, tick, scope }: { base: Omit<BinPort555, 'tra
   );
 }
 
+function MoveBinHarness({ base, binPort, scope }: {
+  base: Omit<BinPort555, 'tracker'>;
+  binPort: BinScreenPort555;
+  scope: string;
+}) {
+  const tracker = useSyncTracker555(scope);
+  const binding = { scope, state: tracker.state, update: tracker.update, transact: tracker.transact };
+  const move = useBinMove555({ ...base, tracker: binding });
+  return createElement('div', null,
+    createElement('button', { 'data-testid': 'bin-open-move', onClick: () => move.open('material', 'm-1', 'Rosa ficticia') }, 'Abrir'),
+    createElement('div', { 'data-testid': 'bin-tracker-state' }, JSON.stringify(tracker.state)),
+    move.sheet,
+    move.notice,
+    createElement(Bin555, { port: binPort, snapshot: '1', back() {}, tracker: binding }),
+  );
+}
+
 async function renderMove(base: Omit<BinPort555, 'tracker'>, options: { tick?: number; scope?: string } = {}) {
   const { tick = 0, scope = 'w1\u0002s1' } = options;
   await act(async () => { root?.render(createElement(MoveTrackerHarness, { base, tick, scope })); });
@@ -590,6 +607,40 @@ describe('Papelera web (#555)', () => {
     expect(alert).toContain('Copia Ficticia');
     expect(alert).toContain('Rosa ficticia');
     expect(alert).toContain('Pide a una administradora que recupere la ficha.');
+  });
+
+  it('si B recibe opId mientras se lee el acuse de A en el mismo snapshot, ambos se confirman sin otro refresh', async () => {
+    let rows: BinEntry555[] = [SUPPLY, ORDER];
+    let resolveRestoreState!: (state: RestoreState555) => void;
+    let resolveReactivateState!: (state: ReactivateState555) => void;
+    const restore = vi.fn(async () => ({ status: 'pending', opId: 'op-a' }) as const);
+    const restoreState = vi.fn((_track: RestoreTrack555) => new Promise<RestoreState555>((resolve) => {
+      resolveRestoreState = resolve;
+    }));
+    const reactivate = vi.fn(async () => ({ status: 'pending', opId: 'op-b', returnsTo: 'pendiente_anticipo' }) as const);
+    const reactivateState = vi.fn((_track: ReactivateTrack555) => new Promise<ReactivateState555>((resolve) => {
+      resolveReactivateState = resolve;
+    }));
+    const port = await mountBin([], { load: async () => rows, restore, restoreState, reactivate, reactivateState });
+    await press(byTestId('bin-restore')[0]);
+    expect(restoreState).toHaveBeenCalledWith({ opId: 'op-a', kind: 'material', id: 'm-1' });
+    expect(reactivateState).not.toHaveBeenCalled();
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    rows = [];
+    await act(async () => { resolveRestoreState({ status: 'restored' }); });
+    await settle();
+    expect(reactivateState).toHaveBeenCalledWith({
+      opId: 'op-b', kind: 'order', id: 'o-1', returnsTo: 'pendiente_anticipo',
+    });
+    await act(async () => { resolveReactivateState({ status: 'reactivated' }); });
+    await settle();
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperado: Rosa ficticia. Pedido D3-0007 reactivado. Volvió a Agenda.');
+    expect(byTestId('bin-row')).toHaveLength(0);
+    expect(byTestId('bin-alert')).toHaveLength(0);
+    expect(restoreState).toHaveBeenCalledTimes(1);
+    expect(reactivateState).toHaveBeenCalledTimes(1);
   });
 
   it('si la lectura del acuse falla de forma transitoria sigue pendiente y reintenta al siguiente snapshot', async () => {
@@ -987,6 +1038,7 @@ describe('Papelera web (#555)', () => {
     expect(restore).toHaveBeenCalledTimes(1);
     await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false, control });
     let external: BinTrackerState555 | null = null;
+    const readExternal = (): BinTrackerState555 | null => external;
     await act(async () => {
       external = control.current?.transact((previous) => ({
         ...previous,
@@ -1001,7 +1053,7 @@ describe('Papelera web (#555)', () => {
         status: 'Guardado externo pendiente.',
       })) ?? null;
     });
-    expect(external?.tracks.map((item) => item.track.opId)).toContain('op-externo');
+    expect(readExternal()?.tracks.map((item) => item.track.opId)).toContain('op-externo');
     await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: true, control });
     expect(byTestId('bin-status')[0]?.textContent).toBe('Guardado externo pendiente.');
     await act(async () => { resolveRestore({ status: 'pending', opId: 'op-1' }); });
@@ -1090,6 +1142,46 @@ describe('Deshacer de «Mover a la papelera» (#555)', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  it('reserva Deshacer antes del await para que Papelera no muestre Recuperar, y la libera al rechazar', async () => {
+    let rejectUndo!: (cause: Error) => void;
+    const undo = vi.fn(() => new Promise<RestoreResult555>((_, reject) => { rejectUndo = reject; }));
+    const base: Omit<BinPort555, 'tracker'> = {
+      move: async () => 'move-1',
+      undo,
+      affected: () => [],
+      admin: true,
+    };
+    const binPort = makePort([SUPPLY]);
+    const scope = 'w1\u0002s1';
+    container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
+    root = createRoot(container);
+    await act(async () => { root?.render(createElement(MoveBinHarness, { base, binPort, scope })); });
+    await settle();
+    await press(byTestId('bin-open-move')[0]);
+    await press(byTestId('bin-move')[0]);
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Recuperar');
+    await press(byTestId('bin-undo')[0]);
+    expect(undo).toHaveBeenCalledTimes(1);
+    const reserved = JSON.parse(byTestId('bin-tracker-state')[0]?.textContent ?? '{}') as BinTrackerState555 & { attempts?: unknown[] };
+    expect(reserved.tracks).toHaveLength(0);
+    expect(reserved.attempts).toHaveLength(1);
+    expect(byTestId('bin-restore')).toHaveLength(1);
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Recuperando…');
+    expect(isDisabled555(byTestId('bin-restore')[0])).toBe(true);
+    expect(byTestId('bin-restore')[0]?.textContent).not.toBe('Recuperar');
+    await act(async () => { rejectUndo(new Error('No se pudo deshacer.')); });
+    await settle();
+    const released = JSON.parse(byTestId('bin-tracker-state')[0]?.textContent ?? '{}') as BinTrackerState555 & { attempts?: unknown[] };
+    expect(released.tracks).toHaveLength(0);
+    expect(released.attempts).toBeUndefined();
+    expect(released.status).toBe('');
+    expect(released.alert).toBe('');
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Recuperar');
+    expect(isDisabled555(byTestId('bin-restore')[0])).toBe(false);
+    expect(byTestId('bin-alert')[0]?.textContent).toBe('No se pudo deshacer.');
   });
 
   it('sin red sigue pendiente y al llegar el acuse de éxito retira el aviso', async () => {

@@ -699,10 +699,73 @@ export async function carryLocalWork(store: RecordStore, target: CarryTarget): P
   return entry;
 }
 
-/** Copies the canonical ACK of a carried send back onto the parked copy before the switch restores it. */
+/** The changes «Llevarlo a mi cuenta» added to the parked copy, including the reversals of their atomic refunds. */
+function carriedOpsOf(entry: ParkedWork): Operation[] {
+  const ids = new Set(entry.carried?.opIds ?? []);
+  const paired = new Set<string>();
+  for (const op of entry.ops) {
+    if (!ids.has(op.opId)) continue;
+    const payload = op.entity === 'order' && op.kind === 'update' ? op.reactivateRefund117 : undefined;
+    if (!payload || payload.reversals.length === 0) continue;
+    for (const other of entry.ops) {
+      if (other.opId === op.opId || other.entity !== 'payment' || other.kind !== 'append') continue;
+      if (payload.reversals.some(({ paymentId, reversalId }) =>
+        other.entityId === reversalId && other.fields.reverses === paymentId)) paired.add(other.opId);
+    }
+  }
+  return entry.ops.filter((op) => ids.has(op.opId) || paired.has(op.opId));
+}
+
+/**
+ * Copies the canonical ACK of a carried send back onto the parked copy before the switch restores it. Only the
+ * changes carried by «Llevarlo a mi cuenta» leave the outbox; older pending work of the same account, its records
+ * and its notices stay untouched for the normal restore and sync.
+ */
 function applyCarriedAck(carried: ParkedWork, result: Awaited<ReturnType<typeof sendCarriedWork117>>): void {
-  carried.ops = result.pending;
-  carried.records = result.records;
+  const consumed = carriedOpsOf(carried);
+  const consumedIds = new Set(consumed.map((op) => op.opId));
+  const ops = carried.ops.filter((op) => !consumedIds.has(op.opId));
+  const keys = new Set<string>();
+  for (const op of consumed) {
+    keys.add(recordKey(op.entity, op.entityId));
+    if (op.initialPayment) keys.add(recordKey('payment', op.initialPayment.id));
+    if (op.counterQuote) keys.add(recordKey('quote', String(op.fields.quoteId)));
+  }
+  const canonical = result.records.filter((record) =>
+    keys.has(recordKey(record.entity, record.id)) || (record.lastOpId !== null && consumedIds.has(record.lastOpId)));
+  const records = new Map(carried.records.map((record) => [recordKey(record.entity, record.id), record] as const));
+  const waiting = new Map<string, Operation[]>();
+  for (const op of ops) {
+    const key = recordKey(op.entity, op.entityId);
+    const list = waiting.get(key);
+    if (list) list.push(op);
+    else waiting.set(key, [op]);
+  }
+  for (const record of canonical) {
+    const key = recordKey(record.entity, record.id);
+    const pending = waiting.get(key);
+    if (!pending || pending.length === 0) {
+      records.set(key, record);
+      continue;
+    }
+    // The account still has an older pending change on this same record: project it over the confirmed server state.
+    let fields = { ...record.fields };
+    let deleted = record.deleted;
+    for (const op of pending) {
+      if (op.kind === 'delete') {
+        fields = {};
+        deleted = true;
+      } else fields = { ...fields, ...op.fields };
+    }
+    records.set(key, { ...record, fields, deleted, lastOpId: pending[pending.length - 1]!.opId });
+  }
+  carried.ops = ops;
+  carried.records = [...records.values()];
+  const recordMap = new Map(carried.records.map((record) => [recordKey(record.entity, record.id), record] as const));
+  carried.summary = summarize(
+    [...ops, ...(carried.failed ?? []).map((entry) => entry.op)],
+    recordMap, carried.photos.length, carried.conflicts ?? [], recoveredCount(carried.recovered),
+  );
 }
 
 /**
@@ -766,7 +829,10 @@ export async function dropCarried(store: RecordStore): Promise<void> {
     const keys = new Set(entry.carried.photos);
     const ops = entry.ops.filter((op) => !ids.has(op.opId));
     const photos = entry.photos.filter((photo) => !keys.has(photo.key));
-    const kept = new Set(ops.map((op) => recordKey(op.entity, op.entityId)));
+    const kept = new Set(
+      [...ops, ...entry.failed.map((failed) => failed.op), ...entry.conflicts.map((conflict) => conflict.op)]
+        .map((op) => recordKey(op.entity, op.entityId)),
+    );
     const { carried: _gone, ...rest } = entry;
     const left: ParkedWork = { ...rest, ops, photos, records: entry.records.filter((record) => kept.has(recordKey(record.entity, record.id))) };
     return ops.length + left.failed.length + left.conflicts.length + photos.length > 0 || left.recovered !== null ? [left] : [];
