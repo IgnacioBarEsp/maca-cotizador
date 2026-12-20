@@ -11,6 +11,7 @@ import type { Payment } from '../order/payments';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
+import { trackStyle117 } from './trackStyle117';
 
 export function Orders117(props: OrdersProps117) {
   const h = useOrders117(props);
@@ -35,7 +36,7 @@ export function Orders117(props: OrdersProps117) {
 
   return (
     <div className="answer117 book117 orders117" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117}</style>
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117}</style>
       <div className="wrap">
         {h.error !== '' ? (
           <div className="panel">

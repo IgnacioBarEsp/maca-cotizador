@@ -10,6 +10,7 @@ import { paymentOutcomeText117, paymentReasonLabel117, REVIEW_REASONS_117, type 
 import { Receipt117 } from './Receipt117.web';
 import { PAYMENT_VOID_NOTICE, usePaymentUndo117 } from './usePaymentUndo117';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
+import { TrackOrder117 } from './TrackOrder117.web';
 import type { useOrders117 } from './useOrders117';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
@@ -193,6 +194,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
         {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
         {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
       </div>
+      {!order.practice ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
       <div className="split">
         <div className="stack">
           <div className="panel stack">

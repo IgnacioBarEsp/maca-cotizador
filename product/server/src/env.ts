@@ -21,6 +21,10 @@ export interface Env {
   HOLD_ACCOUNT_REMOVAL117?: string;
   /** "true" holds the #615 reader phase: material presentation lists and presentation stock rows off. */
   HOLD_MATERIAL_PRESENTATIONS117?: string;
+  /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
+  PUBLIC_TRACK?: string;
+  /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
+  TRACK_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
   /** Cloudflare version metadata binding, present only in workshop deployments. */

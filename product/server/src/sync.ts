@@ -39,6 +39,7 @@ import type { QueryBudget } from './db-budget';
 import { presentationWriterHeld, type DeviceContext, type Env } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
+import { prepareTrackWrite } from './tracking';
 
 export { presentationWriterHeld };
 
@@ -408,6 +409,10 @@ async function planOperation(
       }
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
+      // #560: un pedido nuevo con «Activar en pedidos nuevos» llega con track117.on; el código lo pone el Worker.
+      const track = await prepareTrackWrite(env.DB, { before: null, patch: op.fields, rights: device, now: nowIso });
+      if (!track.ok) return invalid(op, track.refusal === 'sin_permiso' ? 'sin_permiso' : `bad_fields:track117:${track.refusal}`, null);
+      Object.assign(order.fields, track.extra);
       if (op.initialPayment) {
         const payment = op.initialPayment;
         // One log statement and one record statement keep checkout within the same budget as conversion alone.
@@ -621,6 +626,10 @@ async function planOperation(
       if (op.entity === 'order') {
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
         if (problem) return invalid(op, problem, current);
+        // #560: encender genera el código en esta misma escritura; la foto no puede ser de referencia.
+        const track = await prepareTrackWrite(env.DB, { before, patch: op.fields, rights: device, now: nowIso });
+        if (!track.ok) return invalid(op, track.refusal === 'sin_permiso' ? 'sin_permiso' : `bad_fields:track117:${track.refusal}`, current);
+        Object.assign(merged, track.extra);
       }
       const removedImageStatements = (() => {
         if (op.entity !== 'quote' || before.draft117 == null) return [];

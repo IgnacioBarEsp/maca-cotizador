@@ -54,6 +54,8 @@ export const FLOWS: FlowRegistry = {
     WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
     People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
     SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
+    TrackSettings117: { file: 'src/ui/TrackSettings117.web.tsx', name: 'Ajustes del taller · Seguimiento de pedidos' },
+    PublicTrack117: { file: 'src/ui/PublicTrack117.web.tsx', name: '¿Cómo va tu ramo? (consulta pública)' },
   },
   flows: [
     {
@@ -463,6 +465,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'El pago confirmado, anulado o corregido, con el saldo y el historial actualizados',
     },
     {
+      id: 'F-24', name: 'Seguimiento público de pedidos', tab: 'ajustes',
+      trigger: 'Más › «Ajustes del taller» › «Seguimiento de pedidos» (#560, P-116); en el pedido, «Seguimiento · Activo/Desactivado»; quien recibe el enlace abre «¿Cómo va tu ramo?»',
+      steps: [
+        { screen: 'TrackSettings117', action: 'Activar «Activar en pedidos nuevos»', result: 'Cada pedido que se aparte después nace con seguimiento y la foto del ramo; el Worker le pone su código', place: 'dato' },
+        { screen: 'TrackSettings117', action: 'Escribir el folio de un pedido anterior y activar «Activar para …»', result: 'El pedido queda con seguimiento; aparecen «Ver seguimiento de …» y «Ver pedido y elegir foto». Apagarlo pide confirmar', place: 'dato' },
+        { screen: 'TrackSettings117', action: '«Ver pedido y elegir foto»', result: 'El pedido en la Agenda con «Seguimiento» abierto: foto que verá el cliente, «Ver como cliente» y «Copiar enlace» con el aviso «Enlace copiado · Comparte también el folio»', place: 'pantalla' },
+        { screen: 'PublicTrack117', action: 'Abrir el enlace, escribir el folio y «Ver mi pedido»', result: '«Buscando tu pedido…» y luego la etapa de v1.17, la entrega, la fecha, el turno y la foto elegida, sin dinero ni datos de nadie; o el único aviso «No pudimos consultar este folio…»', place: 'pantalla' },
+      ],
+      taps: { usual: 2, long: 6, source: 'codigo' },
+      remember: 'El switch del taller y el de cada pedido se guardan en el taller; el código lo genera el Worker y cambia al volver a encender',
+      exit: '«Volver» regresa a Más; apagar el seguimiento de un pedido pide confirmar porque el enlace compartido deja de abrir; «Consultar otro folio» vuelve al campo',
+      endState: 'Quien tiene el enlace y el folio ve cómo va su ramo sin preguntar por mensaje, hasta que se apaga o vence el plazo de Reglas y precios',
+    },
+    {
       id: 'F-25', name: 'Ajustes del taller y Personas', tab: 'ajustes',
       trigger: 'Más › «Ajustes del taller»; Más › «Personas del taller» solo para administración',
       steps: [
@@ -570,5 +586,9 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Borrar', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Es el título y el botón de confirmar de la hoja de borrar en lote; solo se activa escribiendo BORRAR y «Cancelar» la cierra sin tocar nada' },
     { label: 'Quitar acceso', file: 'src/ui/People117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación de People117 que dice «¿Quitar acceso a X?» y que la cuenta se olvida a los 90 días; el foco inicial está en «Cancelar» y no aparece sobre la propia cuenta' },
     { label: 'Quitar', file: 'src/ui/MaterialForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 608, how: 'Solo quita una presentación aún no guardada; el aviso ofrece «Deshacer», que la devuelve a su misma posición con su ID. Las presentaciones guardadas no se borran' },
+    { label: 'Desactivar seguimiento', file: 'src/ui/TrackSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es la respuesta de «¿Desactivar el seguimiento de …?», que avisa que el enlace compartido deja de abrir; «Cancelar» lo deja encendido' },
+    { label: 'Desactivar seguimiento de …', file: 'src/ui/TrackSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de esa misma confirmación' },
+    { label: 'Desactivar seguimiento', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'En el pedido, apagar «Activar para este pedido» abre la misma pregunta; «Cancelar» lo deja encendido' },
+    { label: 'Desactivar seguimiento de este pedido', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de la confirmación del pedido' },
   ],
 };

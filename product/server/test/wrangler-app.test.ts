@@ -7,11 +7,19 @@ it('keeps diagnostics disabled and the rate limiter bound in the deployment conf
   const json = configSource.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, '$1');
   const config = JSON.parse(json) as {
     vars?: Record<string, unknown>;
-    ratelimits?: { name?: string }[];
+    ratelimits?: { name?: string; namespace_id?: string; simple?: { limit?: number; period?: number } }[];
   };
 
   expect(Object.hasOwn(config.vars ?? {}, 'DIAGNOSTICS')).toBe(false);
-  expect(config.ratelimits).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'RATE_LIMITER' })]));
+  expect(config.ratelimits).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'RATE_LIMITER' }),
+    expect.objectContaining({
+      name: 'TRACK_RATE_LIMITER',
+      namespace_id: '2473',
+      simple: { limit: 10, period: 60 },
+    }),
+  ]));
+  expect(config.vars?.PUBLIC_TRACK).toBe('1');
 });
 
 it('deploys the isolated entry with WORKSHOP_ID, and that entry keeps the backup cron and Workflow (A1)', async () => {
