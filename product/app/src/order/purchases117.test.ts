@@ -1611,5 +1611,157 @@ describe('changeStock541', () => {
         expect(stock.counts.at(-1)?.[2]).toBe(40 - step);
       }
     });
+
+    it('en HOLD un recuento legado conserva exactas y cronológicas las filas por presentación históricas y futuras', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const pChico = 'rose|tallo|p-chico';
+      const pGrande = 'rose|tallo|p-grande';
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({
+          counts: [
+            [MS('2026-12-01T08:00:00.000Z'), 'rose|tallo', 50],
+            [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+            [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+            [future, pGrande, 300],
+          ],
+        }),
+      );
+
+      const next = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 75 }] },
+        now,
+        true,
+      );
+
+      expect(next.counts).toEqual([
+        [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+        [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+        [now, 'rose|tallo', 75],
+        [future, pGrande, 300],
+      ]);
+      expect(next.counts.filter(([, key]) => key === pChico)).toEqual([
+        [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+        [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+      ]);
+      expect(next.counts.filter(([, key]) => key === pGrande)).toEqual([
+        [future, pGrande, 300],
+      ]);
+      expect(next.counts.map((entry) => entry[0])).toEqual(
+        next.counts.map((entry) => entry[0]).slice().sort((a, b) => a - b),
+      );
+    });
+
+    it('en HOLD un modo legado tampoco recorta las filas por presentación futuras', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const explicit = [
+        [MS('2026-12-01T09:00:00.000Z'), 'rose|tallo|p-chico', 120] as [number, string, number],
+        [MS('2026-12-01T09:01:00.000Z'), 'rose|tallo|p-chico', 180] as [number, string, number],
+        [future, 'rose|tallo|p-grande', 300] as [number, string, number],
+      ];
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({ counts: explicit }),
+      );
+
+      const next = changeStock541(base, { kind: 'mode', mode: 'Manual' }, now, true);
+
+      expect(next.counts).toEqual(explicit);
+      expect(next.modes).toEqual([[now, 'Manual']]);
+    });
+
+    it('en HOLD una presentación futura no arrastra el previous legado fuera de ventana y ordena al final', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const afterFuture = future + 60 * 60_000;
+      const earlier = MS('2026-12-01T09:00:00.000Z');
+      const pChico = 'rose|tallo|p-chico';
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10), material('tul', 'Tul', 'm', 1)],
+        stockOf({
+          counts: [
+            [earlier, 'tul|m', 5],
+            [future, pChico, 120],
+            [afterFuture, 'rose|tallo', 50],
+          ],
+        }),
+      );
+
+      const next = changeStock541(base, { kind: 'mode', mode: 'Manual' }, now, true);
+
+      expect(next.counts).toEqual([
+        [earlier, 'tul|m', 5],
+        [now, 'rose|tallo', 50],
+        [future, pChico, 120],
+      ]);
+      expect(next.counts.filter(([, key]) => key === pChico)).toEqual([
+        [future, pChico, 120],
+      ]);
+      expect(next.counts.filter(([, key]) => key === 'rose|tallo')).toEqual([
+        [now, 'rose|tallo', 50],
+      ]);
+      expect(next.modes).toEqual([[now + 1, 'Manual']]);
+      expect(next.modes[0]?.[0]).toBeLessThanOrEqual(now + FUTURE_TRIM_MS_541);
+    });
+
+    it('en HOLD rechaza un recuento explícito de una presentación', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({
+          counts: [
+            [MS('2026-12-01T09:00:00.000Z'), 'rose|tallo|p-chico', 120],
+          ],
+        }),
+      );
+
+      expect(() =>
+        changeStock541(
+          base,
+          { kind: 'count', values: [{ key: 'rose|tallo|p-chico', total: 999 }] },
+          now,
+          true,
+        ),
+      ).toThrow();
+    });
+
+    it('sin HOLD mantiene el recorte por fecha y la compactación originales', () => {
+      const now = MS('2026-12-01T12:00:00.000Z');
+      const future = now + FUTURE_TRIM_MS_541 + 60 * 60_000;
+      const pChico = 'rose|tallo|p-chico';
+      const pGrande = 'rose|tallo|p-grande';
+      const base = sourceOf(
+        [],
+        [material('rose', 'Rosa', 'tallo', 10)],
+        stockOf({
+          counts: [
+            [MS('2026-12-01T08:00:00.000Z'), 'rose|tallo', 50],
+            [MS('2026-12-01T09:00:00.000Z'), pChico, 120],
+            [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+            [future, pGrande, 300],
+          ],
+        }),
+      );
+
+      const next = changeStock541(
+        base,
+        { kind: 'count', values: [{ key: 'rose|tallo', total: 75 }] },
+        now,
+        false,
+      );
+
+      expect(next.counts).toEqual([
+        [MS('2026-12-01T09:01:00.000Z'), pChico, 180],
+        [now, pGrande, 300],
+        [now + 1, 'rose|tallo', 75],
+      ]);
+    });
   });
 });

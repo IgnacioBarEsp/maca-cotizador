@@ -23,19 +23,19 @@ const textOf = vi.hoisted(() => {
 
 vi.mock('react-native', async () => {
   const { createElement: h, Fragment, useEffect } = await import('react');
-  const box = ({ children, onLayout }: Props) => {
+  const Box = ({ children, onLayout }: Props) => {
     useEffect(() => { onLayout?.({ nativeEvent: { layout: { width: 360, height: 640 } } }); }, []);
     return h(Fragment, null, children);
   };
-  const list = ({ ref, testID, data, renderItem, ListHeaderComponent, ListFooterComponent, ListEmptyComponent }: Props) => {
+  const List = ({ ref, testID, data, renderItem, ListHeaderComponent, ListFooterComponent, ListEmptyComponent }: Props) => {
     useEffect(() => { ref?.({ scrollToOffset: ({ offset }: { offset: number }) => ui.scrolls.push(`${testID} ${offset}`) }); }, []);
     return h(Fragment, null, ListHeaderComponent, data.length === 0 ? ListEmptyComponent
       : data.map((item: { id: string }, index: number) => h(Fragment, { key: item.id }, renderItem({ item, index }))), ListFooterComponent);
   };
-  const press = (props: Props) => { if (props.accessibilityLabel) ui.presses.set(props.accessibilityLabel, props); return box(props); };
+  const press = (props: Props) => { if (props.accessibilityLabel) ui.presses.set(props.accessibilityLabel, props); return Box(props); };
   return {
     Platform: { OS: 'android' }, StyleSheet: { create: <T,>(styles: T) => styles, absoluteFill: {} },
-    View: box, ScrollView: box, FlatList: list, Pressable: press, Image: () => null,
+    View: Box, ScrollView: Box, FlatList: List, Pressable: press, Image: () => null,
     Text: ({ children }: Props) => { ui.texts.push(textOf(children).replace(/\u00a0/g, ' ')); return null; },
   };
 });

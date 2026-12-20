@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, SyntheticEvent } from 'react';
+import { parseStockKey541 } from '../../../shared/src/domain/shelf117';
 import type { Change541, ShelfRow541 } from '../order/purchaseTypes117';
 
 const MAX_HUNDREDTHS = 9_999_900;
+const PRESENTATION_HOLD_STOCK_ERROR =
+  'Las existencias con presentación están en pausa. No se guardaron cambios.';
+
+declare const process: { env: Record<string, string | undefined> };
+
+function isPresentationStock541(row: ShelfRow541): boolean {
+  return parseStockKey541(row.key)?.presentationId != null;
+}
 
 function normalizeText(value: string): string {
   return value
@@ -72,6 +81,18 @@ export function CountShelf117({
     for (const row of rows) byKey.set(row.key, row);
     return Array.from(byKey.values());
   }, [rows]);
+  const presentationsHold =
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
+  const lockedPresentationKeys = useMemo(() => {
+    if (!presentationsHold) return new Set<string>();
+    return new Set(
+      uniqueRows.filter(isPresentationStock541).map((row) => row.key),
+    );
+  }, [presentationsHold, uniqueRows]);
+  const hasLockedPresentations = lockedPresentationKeys.size > 0;
+  const allRowsPresentationLocked =
+    hasLockedPresentations &&
+    uniqueRows.every((row) => lockedPresentationKeys.has(row.key));
 
   const [values, setValues] = useState<Map<string, string>>(() => {
     const initial = new Map<string, string>();
@@ -208,6 +229,11 @@ export function CountShelf117({
       return;
     }
 
+    if (changed.some((entry) => lockedPresentationKeys.has(entry.key))) {
+      setLocalError(PRESENTATION_HOLD_STOCK_ERROR);
+      return;
+    }
+
     if (changed.length === 0) {
       requestClose();
       return;
@@ -243,6 +269,12 @@ export function CountShelf117({
         <p id="buyCountDesc">
           ¿Cuánto tienes en total? Incluye lo apartado para los ramos listos.
         </p>
+        {hasLockedPresentations ? (
+          <p className="msg" role="status" data-testid="stock-dialog-hold-notice">
+            Las existencias con presentación están en solo lectura por la pausa.
+            Las legadas se pueden editar.
+          </p>
+        ) : null}
 
         {!single ? (
           <input
@@ -283,7 +315,7 @@ export function CountShelf117({
               placeholder="0"
               value={values.get(row.key) ?? formatQuantity(row.total)}
               onChange={(event) => updateValue(row.key, event.target.value)}
-              disabled={controlsLocked}
+              disabled={controlsLocked || lockedPresentationKeys.has(row.key)}
             />
           </label>
         ))}
@@ -307,7 +339,7 @@ export function CountShelf117({
             type="submit"
             className="btn"
             data-testid="buy-submit"
-            disabled={controlsLocked}
+            disabled={controlsLocked || allRowsPresentationLocked}
           >
             Guardar existencias
           </button>
