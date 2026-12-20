@@ -4,7 +4,7 @@ El sobre p7 acepta una cola p6 válida sin reescribir su identidad, revision ni 
 
 ## Publicación
 
-Preparación p7 conserva Pedidos y Presentaciones activos. Comprueba el mismo estado en Worker y exportación. La activación requiere la versión en servicio del lector preparado y el SHA exacto. Cada fase conserva los contratos previos. Si fallan las sondas, una vez escritas formas nuevas se vuelve al lector compatible comprobado. La publicación se distribuye después de que los lectores, respaldos y pruebas de cada encargo estén integrados.
+Preparación p7 conserva Pedidos y Presentaciones activos. Comprueba el mismo estado en Worker y exportación. La activación requiere la versión en servicio del lector preparado y el SHA exacto. Cada fase conserva los contratos previos. Si fallan las sondas, una vez escritas formas nuevas se vuelve al lector compatible comprobado. La publicación se distribuye después de que los lectores, respaldos y pruebas de cada encargo estén integrados. La primera preparación verificada fija el corte histórico de Club con la fecha de su versión del Worker. Si esa primera publicación falla y revierte a p6, el reintento fija el corte al verificarse. Las fases posteriores heredan el corte verificado.
 
 ## Evidencia
 

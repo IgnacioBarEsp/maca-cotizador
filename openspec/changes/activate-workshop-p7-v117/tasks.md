@@ -1,6 +1,6 @@
 ## 1. Contrato y lectores
 
-- [ ] 1.1 Separar negociación p7 de la compatibilidad de operaciones p6.
+- [x] 1.1 Separar negociación p7 de la compatibilidad de operaciones p6.
 - [ ] 1.2 Integrar lectores y validar retención, respaldo y proyecciones de cada función.
 
 ## 2. Publicación
