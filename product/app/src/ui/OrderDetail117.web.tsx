@@ -35,7 +35,25 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
-export function OrderDetail117({ props, h, item, onReview, backLabel }: { props: OrdersProps117; h: H117; item: AgendaItem117; onReview?: () => void; backLabel?: string }) {
+export function OrderDetail117({
+  props,
+  h,
+  item,
+  onReview,
+  onEditDelivery,
+  focusEditTrigger = false,
+  onEditTriggerFocused,
+  backLabel,
+}: {
+  props: OrdersProps117;
+  h: H117;
+  item: AgendaItem117;
+  onReview?: () => void;
+  onEditDelivery?: () => void;
+  focusEditTrigger?: boolean;
+  onEditTriggerFocused?: () => void;
+  backLabel?: string;
+}) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
   const [mode, setMode] = useState<Mode117 | null>(null);
   const [receipt, setReceipt] = useState(false);
@@ -49,6 +67,17 @@ export function OrderDetail117({ props, h, item, onReview, backLabel }: { props:
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const summaryRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const queried = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('[data-testid="order-summary"]') as HTMLElement | null
+      : null;
+    const summary = queried ?? summaryRef.current;
+    if (summary && typeof summary.focus === 'function' && summary.isConnected !== false) {
+      try { summary.focus(); } catch { /* Sin DOM enfocable. */ }
+    }
+  }, [order.id]);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!confirmId || !dialog) return;
@@ -73,6 +102,17 @@ export function OrderDetail117({ props, h, item, onReview, backLabel }: { props:
   const trackEditing117 = orderExtensions117Enabled();
   const collect = !cancel && step >= 2 && balance > 0;
   const disabled = blocked || h.busy || Boolean(item.reloading) || directUndo.pending;
+  useEffect(() => {
+    if (!focusEditTrigger) return;
+    const trigger = editTriggerRef.current;
+    if (trigger === null) {
+      onEditTriggerFocused?.();
+      return;
+    }
+    if (trigger.disabled) return;
+    trigger.focus();
+    onEditTriggerFocused?.();
+  }, [focusEditTrigger, disabled, onEditTriggerFocused]);
   const address = str(fields['address']);
   const addressRefs = str(fields['addressRefs']);
   const recipientName = str(fields['recipientName']);
@@ -221,6 +261,21 @@ export function OrderDetail117({ props, h, item, onReview, backLabel }: { props:
             ) : live ? <p>Comprueba el nombre y el folio <b>{order.folio}</b> antes de entregar.</p> : null}
             {card ? <p>Tarjeta: <b>{card}</b></p> : null}
             {delivered && (deliveredAt || receiverName) ? <p className="msg warn">Entrega real{deliveredAt ? ` · ${fwhen(deliveredAt)}` : ''}{receiverName ? ` · Recibió ${receiverName}` : ''}{receiverRelation ? ` (${receiverRelation})` : ''}</p> : null}
+            {canOrders && live && orderExtensions117Enabled() ? (
+              <button
+                type="button"
+                ref={editTriggerRef}
+                className="link"
+                data-testid="order-edit-delivery"
+                disabled={disabled}
+                onClick={() => {
+                  if (disabled) return;
+                  onEditDelivery?.();
+                }}
+              >
+                Editar entrega
+              </button>
+            ) : null}
           </div>
           <div className="panel stack">
             <h2>{order.description || 'Pedido'}</h2>
