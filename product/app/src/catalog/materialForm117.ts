@@ -4,9 +4,24 @@ import {
   type MaterialRecord,
 } from './repository';
 import { moneyInput, parseCount, parseMoney } from './format';
-import { unitCostCents } from '../../../shared/src/domain/material-presentations';
+import {
+  seasonPriceForUnits,
+  unitCostCents,
+  type MaterialPresentation,
+} from '../../../shared/src/domain/material-presentations';
 import { addDays } from '../../../shared/src/domain/quote';
 import { normalizeName } from '../../../shared/src/domain/catalog';
+
+export type PresentationForm117 = {
+  /** Stable id of a saved presentation; generated once for a new or legacy row. */
+  id: string;
+  label: string;
+  unit: string;
+  packN: string;
+  packCost: string;
+  /** Saved rows and the virtual legacy «Actual» keep their unit; only new rows change it freely. */
+  source: 'saved' | 'legacy' | 'new';
+};
 
 export type Form117 = {
   name: string;
@@ -19,6 +34,7 @@ export type Form117 = {
   season: string;
   until: string;
   extra: boolean;
+  presentations: PresentationForm117[];
 };
 
 const KINDS117 = new Set<string>([
@@ -43,6 +59,50 @@ const UNITS117 = new Set<string>([
 
 function isPositiveSafeCents117(value: number | null): value is number {
   return value !== null && Number.isSafeInteger(value) && value > 0;
+}
+
+function isNonNegativeSafeCents117(value: number | null): value is number {
+  return value !== null && Number.isSafeInteger(value) && value >= 0;
+}
+
+let fallbackId117 = 0;
+
+function newPresentationId117(): string {
+  const maybeCrypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  const uuid = maybeCrypto?.randomUUID?.();
+  if (typeof uuid === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(uuid)) {
+    return uuid;
+  }
+  fallbackId117 += 1;
+  return `pres-${Date.now().toString(36)}-${fallbackId117.toString(36)}`;
+}
+
+/** A fresh editable row; its id is generated now and kept once confirmed. */
+export function newPresentation117(
+  unit: string,
+  existing: readonly Pick<PresentationForm117, 'id'>[] = [],
+  values: Partial<Pick<PresentationForm117, 'label' | 'packN' | 'packCost'>> = {},
+): PresentationForm117 {
+  const ids = new Set(existing.map((entry) => entry.id));
+  let id = newPresentationId117();
+  while (ids.has(id)) id = newPresentationId117();
+  return {
+    id,
+    label: values.label ?? '',
+    unit,
+    packN: values.packN ?? '1',
+    packCost: values.packCost ?? '',
+    source: 'new',
+  };
+}
+
+/** Unit cost shown in the form; blank package cost is pending and has no unit cost. */
+export function presentationUnitCost117(n: string, cost: string): number | null {
+  if (cost.trim() === '') return null;
+  const count = parseCount(n.trim());
+  const cents = parseMoney(cost.trim());
+  if (count === null || !isNonNegativeSafeCents117(cents)) return null;
+  return unitCostCents({ packagePriceCents: cents, unitsPerPackage: count });
 }
 
 function isRealDate117(value: string): boolean {
@@ -105,6 +165,7 @@ export function beginForm117(m: MaterialRecord | null, today: string): Form117 {
       season: '',
       until: addDays(today, 7),
       extra: false,
+      presentations: [],
     };
   }
 
@@ -120,6 +181,30 @@ export function beginForm117(m: MaterialRecord | null, today: string): Form117 {
     if (seasonUnit !== null) season = moneyInput(seasonUnit);
   }
 
+  const savedPresentations = m.presentations ?? [];
+  const presentations: PresentationForm117[] = savedPresentations.length > 0
+    ? savedPresentations.map((presentation) => ({
+        id: presentation.id,
+        label: presentation.label,
+        unit: presentation.recipeUnit ?? m.recipeUnit,
+        packN: String(presentation.unitsPerPackage),
+        packCost:
+          presentation.packagePriceCents === null
+            ? ''
+            : moneyInput(presentation.packagePriceCents),
+        source: 'saved' as const,
+      }))
+    : [
+        {
+          id: newPresentationId117(),
+          label: 'Actual',
+          unit: m.recipeUnit,
+          packN: String(count),
+          packCost: moneyInput(m.packagePriceCents),
+          source: 'legacy' as const,
+        },
+      ];
+
   return {
     name: m.name,
     kind: m.kind,
@@ -131,6 +216,7 @@ export function beginForm117(m: MaterialRecord | null, today: string): Form117 {
     season,
     until: m.seasonUntil117 ?? '',
     extra: !m.applyFactor,
+    presentations,
   };
 }
 
@@ -170,53 +256,184 @@ export function prepareForm117(
     family = trimmedFamily === '' ? null : trimmedFamily;
   }
 
-  const baseCents = parseMoney(v.base.trim());
-  if (!isPositiveSafeCents117(baseCents)) {
-    return { error: 'El costo base debe ser un monto positivo.' };
+  const presentationRows = v.presentations ?? [];
+  const originalPresentations = original?.presentations ?? [];
+  const originalById = new Map(originalPresentations.map((presentation) => [presentation.id, presentation]));
+  const legacyOriginal = original !== null && originalPresentations.length === 0;
+  const reservedIds = new Set(originalById.keys());
+  const seenIds = new Set<string>();
+  const parsedPresentations: {
+    label: string;
+    unit: string;
+    count: number;
+    price: number | null;
+    id: string;
+    saved: MaterialPresentation | undefined;
+    legacyRow: boolean;
+    legacyUntouched: boolean;
+  }[] = [];
+
+  for (let index = 0; index < presentationRows.length; index += 1) {
+    const row = presentationRows[index];
+    if (!row) continue;
+    const label = row.label.trim();
+    if (label === '') {
+      return { error: `Presentación ${index + 1}: el nombre es obligatorio.` };
+    }
+
+    if (!UNITS117.has(row.unit)) {
+      return { error: `Presentación ${index + 1}: selecciona una unidad válida.` };
+    }
+
+    const count = parseCount(row.packN.trim());
+    if (count === null) {
+      return {
+        error: `Presentación ${index + 1}: las piezas por paquete deben ser un entero entre 1 y 100000.`,
+      };
+    }
+
+    const costText = row.packCost.trim();
+    let rowPrice: number | null;
+    if (costText === '') {
+      rowPrice = null;
+    } else {
+      const cents = parseMoney(costText);
+      if (cents === null || !isNonNegativeSafeCents117(cents)) {
+        return {
+          error: `Presentación ${index + 1}: el costo del paquete debe ser un monto válido o quedar vacío para dejarlo pendiente.`,
+        };
+      }
+      rowPrice = cents;
+    }
+
+    const trimmedId = row.id.trim();
+    let id: string;
+    if (trimmedId === '') {
+      id = newPresentationId117();
+      while (seenIds.has(id) || reservedIds.has(id)) id = newPresentationId117();
+    } else {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(trimmedId)) {
+        return { error: `Presentación ${index + 1}: el identificador no es válido.` };
+      }
+      id = trimmedId;
+    }
+    if (seenIds.has(id)) {
+      return { error: 'No se pueden repetir presentaciones con el mismo identificador.' };
+    }
+    seenIds.add(id);
+
+    const saved = originalById.get(id);
+    const legacyRow =
+      original !== null &&
+      !saved &&
+      (row.source === 'legacy' || (legacyOriginal && row.source !== 'new'));
+
+    if (saved || legacyRow) {
+      const referenceUnit = saved
+        ? (saved.recipeUnit ?? original!.recipeUnit)
+        : original!.recipeUnit;
+      if (row.unit !== referenceUnit) {
+        return {
+          error: `No cambies la unidad de una presentación ya usada («${label}»). Conserva su ID y crea otra presentación.`,
+        };
+      }
+    }
+
+    const legacyUntouched =
+      legacyOriginal &&
+      original !== null &&
+      legacyRow &&
+      row.source === 'legacy' &&
+      label === 'Actual' &&
+      row.unit === original.recipeUnit &&
+      row.packN.trim() === String(original.unitsPerPackage) &&
+      row.packCost.trim() === moneyInput(original.packagePriceCents);
+
+    parsedPresentations.push({
+      label,
+      unit: row.unit,
+      count,
+      price: rowPrice,
+      id,
+      saved,
+      legacyRow,
+      legacyUntouched: Boolean(legacyUntouched),
+    });
   }
 
+  const materializeLegacy =
+    legacyOriginal &&
+    parsedPresentations.some((entry) => !entry.legacyRow || !entry.legacyUntouched);
+  const omitVirtualActual = legacyOriginal && !materializeLegacy;
+
+  const baseText = v.base.trim();
   const packNText = v.packN.trim();
   const packCostText = v.packCost.trim();
   const packNBlank = packNText === '';
   const packCostBlank = packCostText === '';
 
-  if (packNBlank !== packCostBlank) {
-    return {
-      error: 'Completa cantidad y precio del paquete, o déjalos vacíos.',
-    };
-  }
-
   let unitsPerPackage: number;
   let packagePriceCents: number;
+  let effectiveUnit = v.unit;
 
-  if (packNBlank) {
-    unitsPerPackage = 1;
-    packagePriceCents = baseCents;
+  if (
+    original === null &&
+    parsedPresentations.length > 0 &&
+    baseText === '' &&
+    packNBlank &&
+    packCostBlank
+  ) {
+    const firstPriced = parsedPresentations.find((entry) => entry.price !== null);
+    const mirror = firstPriced ?? parsedPresentations[0]!;
+    unitsPerPackage = mirror.count;
+    packagePriceCents = firstPriced ? (mirror.price as number) : 0;
+    effectiveUnit = mirror.unit;
   } else {
-    const count = parseCount(packNText);
-    if (count === null) {
+    const baseCents = parseMoney(baseText);
+    const originalZeroBase =
+      original !== null && original.packagePriceCents === 0 && baseCents === 0;
+    if (baseCents === null || (!isPositiveSafeCents117(baseCents) && !originalZeroBase)) {
+      return { error: 'El costo base debe ser un monto positivo.' };
+    }
+
+    if (packNBlank !== packCostBlank) {
       return {
-        error: 'La cantidad del paquete debe ser un entero entre 1 y 100000.',
+        error: 'Completa cantidad y precio del paquete, o déjalos vacíos.',
       };
     }
 
-    const packCents = parseMoney(packCostText);
-    if (!isPositiveSafeCents117(packCents)) {
-      return { error: 'El precio del paquete debe ser un monto positivo.' };
-    }
+    if (packNBlank) {
+      unitsPerPackage = 1;
+      packagePriceCents = baseCents;
+    } else {
+      const count = parseCount(packNText);
+      if (count === null) {
+        return {
+          error: 'La cantidad del paquete debe ser un entero entre 1 y 100000.',
+        };
+      }
 
-    const roundedUnit = packageUnit117(packNText, packCostText);
-    if (roundedUnit === null) {
-      return { error: 'El paquete no es válido.' };
-    }
-    if (baseCents !== roundedUnit) {
-      return {
-        error: 'Usa el costo por unidad del paquete o borra el paquete.',
-      };
-    }
+      const packCents = parseMoney(packCostText);
+      const allowZeroPack = originalZeroBase && packCents === 0;
+      if (packCents === null || (!isPositiveSafeCents117(packCents) && !allowZeroPack)) {
+        return { error: 'El precio del paquete debe ser un monto positivo.' };
+      }
 
-    unitsPerPackage = count;
-    packagePriceCents = packCents;
+      const roundedUnit = allowZeroPack
+        ? unitCostCents({ packagePriceCents: 0, unitsPerPackage: count })
+        : packageUnit117(packNText, packCostText);
+      if (roundedUnit === null) {
+        return { error: 'El paquete no es válido.' };
+      }
+      if (baseCents !== roundedUnit) {
+        return {
+          error: 'Usa el costo por unidad del paquete o borra el paquete.',
+        };
+      }
+
+      unitsPerPackage = count;
+      packagePriceCents = packCents;
+    }
   }
 
   const active = original ? original.active : true;
@@ -242,7 +459,9 @@ export function prepareForm117(
     seasonUntil = null;
   } else {
     const seasonUnitCents = parseMoney(seasonText);
-    if (!isPositiveSafeCents117(seasonUnitCents)) {
+    const originalZeroSeason =
+      original !== null && original.seasonPriceCents === 0 && seasonUnitCents === 0;
+    if (seasonUnitCents === null || (!isPositiveSafeCents117(seasonUnitCents) && !originalZeroSeason)) {
       return { error: 'El precio de temporada debe ser un monto positivo.' };
     }
 
@@ -301,11 +520,87 @@ export function prepareForm117(
       if (!isRealDate117(untilText)) {
         return { error: 'La fecha de vigencia no es válida.' };
       }
-      if (untilText < today) {
+      const preservesOriginalDate =
+        unchanged && original !== null && original.seasonUntil117 === untilText;
+      if (!preservesOriginalDate && untilText < today) {
         return { error: 'La fecha de vigencia debe ser hoy o posterior.' };
       }
       seasonUntil = untilText;
     }
+  }
+
+  const presentations: MaterialPresentation[] = [];
+  for (const entry of parsedPresentations) {
+    if (omitVirtualActual) continue;
+    const { label, unit, count, price, id, saved, legacyRow, legacyUntouched } = entry;
+
+    if (saved) {
+      const updated: MaterialPresentation = {
+        ...saved,
+        label,
+        unitsPerPackage: count,
+        packagePriceCents: price,
+      };
+      if (saved.base === true) {
+        const baseSeason = price === null
+          ? null
+          : seasonPriceForUnits(seasonPriceCents, unitsPerPackage, count);
+        if (baseSeason === null) delete updated.seasonPriceCents;
+        else updated.seasonPriceCents = baseSeason;
+      } else if (price === null) {
+        delete updated.seasonPriceCents;
+      }
+      if (saved.recipeUnit === undefined && original !== null && effectiveUnit !== original.recipeUnit) {
+        // The material's inherited unit changed: pin the old unit so a used presentation keeps it.
+        updated.recipeUnit = original.recipeUnit;
+      }
+      presentations.push(updated);
+      continue;
+    }
+
+    if (legacyRow && original !== null) {
+      if (legacyUntouched && legacyOriginal) {
+        presentations.push({
+          id,
+          label,
+          unitsPerPackage,
+          packagePriceCents,
+          ...(typeof seasonPriceCents === 'number' ? { seasonPriceCents } : {}),
+          recipeUnit: effectiveUnit,
+          active: true,
+          base: true,
+        });
+        continue;
+      }
+      const exactSeason = price === null
+        ? null
+        : seasonPriceForUnits(seasonPriceCents, unitsPerPackage, count);
+      presentations.push({
+        id,
+        label,
+        unitsPerPackage: count,
+        packagePriceCents: price,
+        ...(exactSeason === null ? {} : { seasonPriceCents: exactSeason }),
+        recipeUnit: unit,
+        active: true,
+        base: true,
+      });
+      continue;
+    }
+
+    presentations.push({
+      id,
+      label,
+      unitsPerPackage: count,
+      packagePriceCents: price,
+      recipeUnit: unit,
+      active: true,
+    });
+  }
+
+  // A saved presentation is never removed here: deleting is #609. If a row was omitted, keep it untouched.
+  for (const saved of originalPresentations) {
+    if (!seenIds.has(saved.id)) presentations.push(saved);
   }
 
   const inherited = original ? materialInputOf(original) : null;
@@ -314,7 +609,7 @@ export function prepareForm117(
     ...(inherited ?? {}),
     name,
     kind: v.kind,
-    recipeUnit: v.unit,
+    recipeUnit: effectiveUnit,
     packagePriceCents,
     unitsPerPackage,
     seasonPriceCents,
@@ -324,6 +619,9 @@ export function prepareForm117(
     family,
     notes: inherited ? inherited.notes : '',
     ...(preserveUntil ? {} : { seasonUntil117: seasonUntil }),
+    ...(presentations.length > 0 || original?.presentations !== undefined
+      ? { presentations }
+      : {}),
   };
 
   return { input };

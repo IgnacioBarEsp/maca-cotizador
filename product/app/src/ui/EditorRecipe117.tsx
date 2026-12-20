@@ -159,7 +159,16 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
         </EText>
       ) : (
         <View style={{ gap: lineGap }}>
-          {opt.lines.map((line, index) => (
+          {opt.lines.map((line, index) => {
+            const nameText =
+              typeof line.recipeName === 'string' ? line.recipeName : line.name;
+            const detailText =
+              typeof line.recipeDetail === 'string'
+                ? line.recipeDetail
+                : typeof line.detail === 'string'
+                  ? line.detail
+                  : '';
+            return (
             <View key={line.id} style={rowStyle}>
               <View style={leftStyle}>
                 <EText
@@ -169,9 +178,9 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
                   face="semi"
                   color={ui.ink}
                 >
-                  {line.name}
+                  {nameText}
                 </EText>
-                {line.detail.length > 0 ? (
+                {detailText.length > 0 ? (
                   <EText
                     look={look}
                     size={13.68}
@@ -179,7 +188,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
                     face="body"
                     color={ui.muted}
                   >
-                    {line.detail}
+                    {detailText}
                   </EText>
                 ) : null}
               </View>
@@ -187,7 +196,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
               <View style={stepStyle}>
                 <EButton
                   look={look}
-                  label={`Quitar ${line.name}`}
+                  label={`Quitar ${nameText}`}
                   id={`editor-minus-${index}`}
                   onPress={() => {
                     emit('minus', line.id);
@@ -207,7 +216,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
 
                 <TextInput
                   testID={`editor-qty-${index}`}
-                  accessibilityLabel={`Cantidad de ${line.name}`}
+                  accessibilityLabel={`Cantidad de ${nameText}`}
                   value={
                     qtyDraft !== null && qtyDraft.id === line.id
                       ? qtyDraft.text
@@ -231,7 +240,7 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
 
                 <EButton
                   look={look}
-                  label={`Añadir ${line.name}`}
+                  label={`Añadir ${nameText}`}
                   id={`editor-plus-${index}`}
                   onPress={() => {
                     emit('plus', line.id);
@@ -250,7 +259,8 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
                 </EButton>
               </View>
             </View>
-          ))}
+            );
+          })}
         </View>
       )}
 

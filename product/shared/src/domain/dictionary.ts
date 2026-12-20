@@ -306,6 +306,7 @@ const readJsonArray = (value: unknown): unknown[] | null => {
 
 const isPresentation = (entry: unknown): boolean => {
   if (!isObject(entry) || !isPresentationId(entry.id) || !isShortText(entry.label) || typeof entry.active !== 'boolean') return false;
+  if (entry.base !== undefined && entry.base !== true) return false;
   if (entry.size !== undefined && !isShortText(entry.size)) return false;
   if (entry.colorId !== undefined && !isPresentationId(entry.colorId)) return false;
   if (entry.recipeUnit !== undefined && !isRecipeUnit(entry.recipeUnit)) return false;

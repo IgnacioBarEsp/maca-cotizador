@@ -18,7 +18,14 @@ export type Head117 = {
 };
 
 type Ref117 = { id: string; label: string; cents: number };
-type Line117 = { id: string; name: string; qty: string; detail: string };
+export type Line117 = {
+  id: string;
+  name: string;
+  qty: string;
+  detail: string;
+  recipeName?: string;
+  recipeDetail?: string;
+};
 type PriceResult117 = NonNullable<ReturnType<typeof editorPrice117>>;
 type Check117 = ReturnType<typeof checkFinalPrice>;
 type Meta117 = {
@@ -108,24 +115,66 @@ function formatPesos117(cents: number): string {
   return `${negative}${whole}.${padded.replace(/0+$/, '')}`;
 }
 
+type OptionLineSource117 = NonNullable<Row117['line']>;
+
+function name117(line: OptionLineSource117): string {
+  const values = [line.name, line.colorLabel?.trim()].filter(
+    (value, index, all): value is string => !!value && all.indexOf(value) === index,
+  );
+  return values.join(' · ');
+}
+
+function baselineName117(line: OptionLineSource117): string {
+  const values = [
+    line.name,
+    line.colorLabel?.trim(),
+    line.presentationLabel?.trim(),
+    line.presentationSize?.trim(),
+  ].filter(
+    (value, index, all): value is string => !!value && all.indexOf(value) === index,
+  );
+  return values.join(' · ');
+}
+
+type Recipe117 = { recipeName: string; recipeDetail: string };
+
+function recipeFields117(
+  line: OptionLineSource117,
+  name: string,
+  unitText: string,
+  totalText: string,
+): Recipe117 | null {
+  const label = typeof line.presentationLabel === 'string' ? line.presentationLabel.trim() : '';
+  if (!label) return null;
+  const shown = unitText.includes(label) || name.includes(label) ? null : label;
+  return {
+    recipeName: name,
+    recipeDetail: shown === null
+      ? `${unitText} · ${totalText}`
+      : `${unitText} · ${shown} · ${totalText}`,
+  };
+}
+
 export function optionLines117(rows: readonly Row117[]): readonly Line117[] | null {
   const result: Line117[] = [];
   for (const row of rows) {
     const line = row.line;
     if (!line || !Number.isFinite(line.packagePriceCents)) return null;
 
-    const label = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
+    const unitLabel = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
     let unitCents: number;
 
     unitCents = Number(lineCost({ ...line, qty: '1' }).roundHalfUp());
 
     const totalCents = Number(lineCost(line).roundHalfUp());
-    result.push({
-      id: row.id,
-      name: [line.name, line.colorLabel?.trim(), line.presentationLabel?.trim(), line.presentationSize?.trim()].filter((value, index, values): value is string => !!value && values.indexOf(value) === index).join(' · '),
-      qty: line.qty,
-      detail: `${mxn117(unitCents)} / ${label} · ${mxn117(totalCents)}`,
-    });
+    const unitText = `${mxn117(unitCents)} / ${unitLabel}`;
+    const totalText = mxn117(totalCents);
+    const detail = `${unitText} · ${totalText}`;
+    const name = baselineName117(line);
+    const recipe = recipeFields117(line, name117(line), unitText, totalText);
+    result.push(recipe === null
+      ? { id: row.id, name, qty: line.qty, detail }
+      : { id: row.id, name, qty: line.qty, detail, ...recipe });
   }
   return result;
 }

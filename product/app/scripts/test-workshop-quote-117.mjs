@@ -109,6 +109,142 @@ function syntheticRecords() {
   return [setting, material, model, ...(zinnia ? [zinnia] : [])];
 }
 
+function syntheticPresentationRecords() {
+  const setting = makeRecord('setting', 'global', {
+    factors: JSON.stringify([
+      { id: 'base', label: 'Base', multiplier: '2.6', isBase: true },
+      { id: 'low', label: 'Low', multiplier: '1.75', isBase: false },
+    ]),
+    depositPercent: 20,
+    leadTimeHours: 24,
+    shifts: JSON.stringify([
+      { id: 'day', label: 'Day', start: '08:00', end: '18:00', weekdays: [1] },
+    ]),
+    cancelWindowHours: 24,
+    settleBeforeShipping: true,
+    retentionClientMonths: 12,
+    retentionRecipientDays: 30,
+    retentionOpenQuoteDays: 90,
+  });
+
+  const rosaA = makeRecord('material', 'ra', {
+    name: 'Rosa A',
+    kind: 'flor',
+    recipeUnit: 'pieza',
+    packagePriceCents: 500,
+    unitsPerPackage: 1,
+    applyFactor: true,
+    active: true,
+    synonyms: JSON.stringify([]),
+    notes: 'synthetic-presentations',
+    presentations: JSON.stringify([
+      {
+        id: 'grande',
+        label: 'Grande',
+        recipeUnit: 'caja',
+        unitsPerPackage: 10,
+        packagePriceCents: 1200,
+        active: true,
+      },
+      {
+        id: 'chica',
+        label: 'Chica',
+        recipeUnit: 'tallo',
+        unitsPerPackage: 5,
+        packagePriceCents: 700,
+        active: true,
+      },
+      {
+        id: 'pendiente',
+        label: 'Jumbo',
+        recipeUnit: 'manojo',
+        unitsPerPackage: 20,
+        packagePriceCents: null,
+        active: true,
+      },
+    ]),
+  });
+
+  const rosaB = makeRecord('material', 'rb', {
+    name: 'Rosa B',
+    kind: 'flor',
+    recipeUnit: 'pieza',
+    packagePriceCents: 450,
+    unitsPerPackage: 1,
+    applyFactor: true,
+    active: true,
+    synonyms: JSON.stringify([]),
+    notes: 'synthetic-presentations',
+    presentations: JSON.stringify([
+      {
+        id: 'sencilla',
+        label: 'Sencilla',
+        recipeUnit: 'pieza',
+        unitsPerPackage: 10,
+        packagePriceCents: 900,
+        active: true,
+      },
+      {
+        id: 'doble',
+        label: 'Doble',
+        recipeUnit: 'pieza',
+        unitsPerPackage: 20,
+        packagePriceCents: 1600,
+        active: true,
+      },
+    ]),
+  });
+
+  const cinta = makeRecord('material', 'ci', {
+    name: 'Cinta',
+    kind: 'insumo',
+    recipeUnit: 'pieza',
+    packagePriceCents: 250,
+    unitsPerPackage: 1,
+    applyFactor: true,
+    active: true,
+    synonyms: JSON.stringify([]),
+    notes: 'synthetic-presentations',
+    presentations: JSON.stringify([
+      {
+        id: 'rollo',
+        label: 'Rollo',
+        recipeUnit: 'pieza',
+        unitsPerPackage: 1,
+        packagePriceCents: 250,
+        active: true,
+      },
+      {
+        id: 'caja-inactiva',
+        label: 'Caja',
+        recipeUnit: 'caja',
+        unitsPerPackage: 12,
+        packagePriceCents: 2400,
+        active: false,
+      },
+    ]),
+  });
+
+  const model = makeRecord('model', MODEL_ID, {
+    name: 'Ramo',
+    active: true,
+    recipe: JSON.stringify([
+      {
+        materialId: 'ra',
+        presentationId: 'grande',
+        measure: 'unidad',
+        qty: '2',
+        alternatives: [],
+      },
+    ]),
+    variants: JSON.stringify([
+      { id: 'big', label: 'Grande', multiplier: '2' },
+    ]),
+  });
+
+  return [setting, rosaA, rosaB, cinta, model];
+}
+
 async function buildStorageChunks() {
   const { build } = await import('vite');
   const appRoot = resolve(import.meta.dirname, '..');
@@ -231,7 +367,7 @@ async function assertNoHorizontalOverflow(page, label) {
 
 async function capture(page, captureDir, name) {
   if (!captureDir) return;
-  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-'));
+  const zoom = process.env.MACA_CLIENT_ZOOM === '1' && (name.includes('-client-') || name.includes('-stock-') || name.includes('-season-sales') || name.includes('-order-extra') || name.includes('-order-bundle') || name.includes('-dates-') || name.includes('-settings-') || name.includes('-people-') || name.includes('-presentations-'));
   if (name.includes('-season-sales')) {
     const offenders = await page.locator('.sales117 :is(button,input)').evaluateAll((elements) => elements
       .filter((element) => {
@@ -311,7 +447,9 @@ async function capture(page, captureDir, name) {
 }
 
 async function seedStorage(page, entryFiles) {
-  const records = syntheticRecords();
+  const records = process.env.MACA_PRESENTATIONS_TEST === '1'
+    ? syntheticPresentationRecords()
+    : syntheticRecords();
   const storeUrl = `/${String(entryFiles.store).replace(/^\/+/, '')}`;
   const cryptoUrl = `/${String(entryFiles.crypto).replace(/^\/+/, '')}`;
 
@@ -340,6 +478,66 @@ async function seedStorage(page, entryFiles) {
     cryptoEntryUrl: cryptoUrl,
     seedRecords: records,
   });
+}
+
+async function waitForCatalogEdit(page, trigger, label) {
+  const notFound = [];
+  let rejectNotFound;
+  const notFoundResponse = new Promise((_, reject) => {
+    rejectNotFound = reject;
+  });
+  notFoundResponse.catch(() => {});
+  const onResponse = (response) => {
+    if (response.status() !== 404) return;
+    let pathname;
+    try {
+      pathname = new URL(response.url()).pathname;
+    } catch {
+      return;
+    }
+    if (!response.request().isNavigationRequest() && !pathname.startsWith('/api/')) return;
+    notFound.push(response.url());
+    rejectNotFound(new Error(`${label}: catalog edit unavailable (HTTP 404 from ${response.url()})`));
+  };
+  page.on('response', onResponse);
+  const editOutcome = page.waitForFunction(() => {
+    const edit = document.querySelector('[data-testid="bouquet-edit"]');
+    if (edit) {
+      const style = getComputedStyle(edit);
+      const rect = edit.getBoundingClientRect();
+      if (style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0) {
+        return { state: 'visible' };
+      }
+    }
+    const text = String(document.body?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    if (/\b404\b/.test(text) || /no encontrad[oa]|not found/i.test(text)) {
+      return { state: 'not-found', text: text.slice(0, 180) };
+    }
+    return false;
+  }, undefined, { timeout: 10_000 }).then(
+    async (handle) => ({ value: await handle.jsonValue() }),
+    (error) => ({ error }),
+  );
+  try {
+    await trigger();
+    const result = await Promise.race([
+      editOutcome,
+      notFoundResponse.then(
+        () => ({ error: new Error(`${label}: catalog edit unavailable (HTTP 404)`) }),
+        (error) => ({ error }),
+      ),
+    ]);
+    if (result.error) throw result.error;
+    if (result.value?.state === 'not-found') {
+      throw new Error(`${label}: catalog edit unavailable (404 screen: ${result.value.text})`);
+    }
+    if (result.value?.state !== 'visible') {
+      throw new Error(`${label}: catalog edit unavailable${notFound.length > 0 ? ` (HTTP 404 from ${notFound[0]})` : ''}`);
+    }
+    return testId(page, 'bouquet-edit');
+  } finally {
+    page.off('response', onResponse);
+  }
 }
 
 async function addMaterial(page) {
@@ -459,6 +657,353 @@ async function clickQuotes(page) {
   if (await isVisible(tab.first())) {
     await tab.first().click();
   }
+}
+
+async function runPresentationsCase(page, target, captureDir) {
+  const dialog = testId(page, 'supply-dialog');
+  const recipe = testId(page, 'editor-recipe');
+  const rosaA = testId(page, 'supply-row-ra');
+  const rosaB = testId(page, 'supply-row-rb');
+  const cleanText = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const grandeExpected = {
+    base: '$1.20 / caja · Grande',
+    packageText: '$12 por paquete de 10',
+    optionCostUnit: '$1.20 / caja',
+  };
+  const chicaExpected = {
+    base: '$1.40 / tallo · Chica',
+    packageText: '$7 por paquete de 5',
+    optionCostUnit: '$1.40 / tallo',
+  };
+  const assertPresentationDetail = (actual, expected, message) => {
+    const normalized = cleanText(actual);
+    const packageText = expected.packageText;
+    const decimalPackageText = packageText.replace(/^(\$\d+)(?!\.)/, '$1.00');
+    const allowed = [
+      expected.base,
+      `${expected.base} · ${packageText}`,
+      `${expected.base} · ${decimalPackageText}`,
+    ];
+    assert.ok(
+      allowed.includes(normalized),
+      `${message}: expected exact detail ${allowed.map((text) => JSON.stringify(text)).join(' or ')}, got ${JSON.stringify(normalized)}`,
+    );
+  };
+  const recipeRowCount = () => page.locator('[data-testid^="editor-minus-"]').count();
+  const isDisabledControl = (locator) => locator.evaluate((element) => (
+    element.hasAttribute('disabled') ||
+    element.getAttribute('aria-disabled') === 'true' ||
+    element.disabled === true
+  ));
+  const readRecipeRows = () => recipe.evaluate((root) => {
+    const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+    return Array.from(root.querySelectorAll('[data-testid^="editor-qty-"]')).map((input) => {
+      const row = input.parentElement?.parentElement ?? input.parentElement;
+      const info = row?.firstElementChild ?? null;
+      const infoTexts = info
+        ? Array.from(info.children).map((child) => clean(child.innerText ?? child.textContent ?? ''))
+        : [];
+      return {
+        qty: String(input.value ?? ''),
+        text: row?.innerText ?? '',
+        name: infoTexts[0] ?? '',
+        detail: infoTexts.slice(1).join(' ').trim(),
+      };
+    });
+  });
+  const rosaRowsOf = (rows) => rows.filter((row) => row.text.includes('Rosa A'));
+  const waitForRecipeRow = (label, expected) => page.waitForFunction(({ label, expected }) => {
+    const root = document.querySelector('[data-testid="editor-recipe"]');
+    if (!root) return false;
+    for (const input of root.querySelectorAll('[data-testid^="editor-qty-"]')) {
+      const row = input.parentElement?.parentElement ?? input.parentElement;
+      if (!row || !String(row.innerText ?? '').includes(label)) continue;
+      const number = Number(String(input.value).replace(',', '.').trim());
+      if (Number.isFinite(number) && Math.abs(number - expected) < 1e-6) return true;
+    }
+    return false;
+  }, { label, expected });
+  const activeTestId = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
+  const tabToTestId = async (wanted, label) => {
+    for (let step = 0; step < 24; step += 1) {
+      if ((await activeTestId()) === wanted) return;
+      await page.keyboard.press('Tab');
+      await nextPaint(page);
+    }
+    assert.equal(await activeTestId(), wanted, `keyboard Tab should reach ${label}`);
+  };
+
+  await testId(page, 'tab-more').click();
+  await testId(page, 'more-catalog').waitFor({ state: 'visible' });
+  await testId(page, 'more-catalog').click();
+  const ramoCard = page.getByRole('button', { name: /^Ramo,/ }).first();
+  await ramoCard.waitFor({ state: 'visible' });
+  const bouquetEdit = await waitForCatalogEdit(page, () => ramoCard.click(), 'presentations ramo');
+  await bouquetEdit.click();
+  const ramoQty = testId(page, 'model-qty-0');
+  await ramoQty.waitFor({ state: 'visible' });
+  const ramoInfo = page.locator('.beRow').filter({ has: ramoQty }).locator('.beLineInfo');
+  await ramoInfo.waitFor({ state: 'visible' });
+  assert.equal(
+    cleanText(await ramoInfo.locator('strong').innerText()),
+    'Rosa A',
+    'ramo row should show the material name separately from the presentation detail',
+  );
+  const ramoTexts = (await ramoInfo.locator('strong, small').allInnerTexts()).map(cleanText);
+  const ramoDetail = ramoTexts.find((text) => text.includes('$1.20')) ?? '';
+  assertPresentationDetail(ramoDetail, grandeExpected, 'ramo Grande detail');
+  await assertNoHorizontalOverflow(page, 'presentations ramo');
+  await capture(page, captureDir, `${target.key}-presentations-ramo`);
+  await testId(page, 'model-back').click();
+  const ramoDiscard = testId(page, 'model-confirm-discard');
+  await ramoDiscard.waitFor({ state: 'visible' });
+  await ramoDiscard.click();
+  await ramoDiscard.waitFor({ state: 'detached' });
+  await testId(page, 'tab-home').waitFor({ state: 'visible' });
+  await testId(page, 'tab-home').click();
+  await testId(page, 'home-start').waitFor({ state: 'visible' });
+
+  await testId(page, 'home-start').click();
+  await testId(page, 'editor-body').waitFor({ state: 'visible' });
+
+  const initialRows = await recipeRowCount();
+  const recipeBeforeKeyboard = await recipe.innerText();
+  const addLine = testId(page, 'editor-addLine');
+  await addLine.focus();
+  await page.keyboard.press('Enter');
+  await dialog.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'supply-close');
+  await tabToTestId('supply-search', 'supply search');
+  await page.keyboard.type('Rosa');
+  await rosaA.waitFor({ state: 'visible' });
+  await rosaB.waitFor({ state: 'visible' });
+  assert.notEqual(await rosaA.getAttribute('aria-expanded'), 'true', 'Rosa A chooser should start collapsed');
+  await tabToTestId('supply-row-ra', 'Rosa A chooser');
+  await page.keyboard.press('Enter');
+  await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.querySelector('[data-testid="supply-row-ra"]')?.getAttribute('aria-expanded') === 'true');
+  assert.equal(await activeTestId(), 'supply-row-ra', 'keyboard expansion should keep focus on the expanded chooser row');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'supply-presentation-ra-grande');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'supply-presentation-ra-chica');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'supply-row-rb');
+  await page.keyboard.press('Shift+Tab');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'supply-presentation-ra-chica');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'editor-addLine');
+  assert.equal(await recipeRowCount(), initialRows, 'keyboard close without choosing should keep recipe row count');
+  assert.equal(
+    await recipe.innerText(),
+    recipeBeforeKeyboard,
+    'keyboard close without choosing should keep recipe rows intact',
+  );
+  await testId(page, 'editor-addLine').click();
+  await dialog.waitFor({ state: 'visible' });
+  await testId(page, 'supply-search').fill('Cinta');
+  const cintaRow = testId(page, 'supply-row-ci');
+  await cintaRow.waitFor({ state: 'visible' });
+  assert.equal(await cintaRow.count(), 1, 'Cinta should have one selector row');
+  assert.equal(
+    await page.locator('[data-testid^="supply-presentation-ci-"]').count(),
+    0,
+    'single priced presentation should be added directly without expanding',
+  );
+  await cintaRow.click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(
+    await recipeRowCount(),
+    initialRows + 1,
+    'single active priced presentation should add one recipe row directly',
+  );
+  const recipeAfterDirect = await recipe.innerText();
+  assert.ok(recipeAfterDirect.includes('Cinta'), 'direct add should show Cinta in recipe');
+  assert.ok(recipeAfterDirect.includes('Rollo'), 'direct add should keep Rollo presentation label in recipe');
+
+  const rowsBeforeClose = await recipeRowCount();
+  const recipeBeforeClose = await recipe.innerText();
+
+  await testId(page, 'editor-addLine').click();
+  await dialog.waitFor({ state: 'visible' });
+  await testId(page, 'supply-search').fill('Rosa');
+  await rosaA.waitFor({ state: 'visible' });
+  await rosaB.waitFor({ state: 'visible' });
+  assert.equal(await dialog.count(), 1, 'selector should open as one sheet');
+  assert.equal(
+    await page.locator('[data-testid^="supply-row-"]').count(),
+    2,
+    'search should show one row per Rosa material',
+  );
+  assert.equal(await rosaA.count(), 1, 'Rosa A should have exactly one row');
+  assert.equal(await rosaB.count(), 1, 'Rosa B should have exactly one row');
+  assert.equal(
+    await page.locator('[data-testid^="supply-presentation-ra-"]').count(),
+    0,
+    'Rosa A should start collapsed',
+  );
+
+  await dialog.evaluate((element) => {
+    element.setAttribute('data-maca-presentations-sheet', 'same');
+  });
+  await rosaA.click();
+  await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
+  assert.equal(
+    await dialog.getAttribute('data-maca-presentations-sheet'),
+    'same',
+    'expanding Rosa A should keep the selector in the same sheet',
+  );
+  assert.equal(await dialog.isVisible(), true, 'selector should stay open while expanding');
+
+  const grande = testId(page, 'supply-presentation-ra-grande');
+  const chica = testId(page, 'supply-presentation-ra-chica');
+  const pendiente = testId(page, 'supply-presentation-ra-pendiente');
+  await grande.waitFor({ state: 'visible' });
+  await chica.waitFor({ state: 'visible' });
+  await pendiente.waitFor({ state: 'visible' });
+  assert.equal(
+    await page.locator('[data-testid^="supply-presentation-ra-"]').count(),
+    3,
+    'Rosa A should show three presentation options',
+  );
+
+  for (const [label, option, unitPrice, expectedDetail] of [
+    ['Grande', grande, /\$1[.,]20(?!\d)/, grandeExpected.optionCostUnit],
+    ['Chica', chica, /\$1[.,]40(?!\d)/, chicaExpected.optionCostUnit],
+  ]) {
+    const text = await option.innerText();
+    const normalized = cleanText(text);
+    assert.ok(text.includes(label), `${label} presentation label should be visible`);
+    assert.match(text, unitPrice, `${label} presentation should show its unit price`);
+    assert.ok(
+      normalized.includes(expectedDetail),
+      `${label} presentation should show its exact cost / unit detail: ${JSON.stringify(normalized)}`,
+    );
+    assert.ok(!normalized.includes('/ pieza'), `${label} presentation should use its own real recipeUnit`);
+    assert.equal(await isDisabledControl(option), false, `${label} presentation should be enabled`);
+  }
+  const pendingText = await pendiente.innerText();
+  assert.ok(pendingText.includes('Jumbo'), 'pending presentation label should be visible');
+  assert.match(pendingText, /Costo pendiente/i, 'pending presentation should explain its missing cost');
+  assert.equal(await isDisabledControl(pendiente), true, 'pending presentation should be disabled');
+
+  await assertNoHorizontalOverflow(page, 'presentations expanded');
+  await capture(page, captureDir, `${target.key}-presentations-expanded`);
+
+  await testId(page, 'supply-close').click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(
+    await recipeRowCount(),
+    rowsBeforeClose,
+    'closing selector without choosing should keep recipe row count',
+  );
+  assert.equal(
+    await recipe.innerText(),
+    recipeBeforeClose,
+    'closing selector without choosing should keep recipe rows intact',
+  );
+
+  await testId(page, 'editor-addLine').click();
+  await dialog.waitFor({ state: 'visible' });
+  await testId(page, 'supply-search').fill('Rosa');
+  await rosaA.waitFor({ state: 'visible' });
+  await rosaA.click();
+  await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
+  await testId(page, 'supply-presentation-ra-grande').click();
+  await dialog.waitFor({ state: 'detached' });
+  await waitForRecipeRow('Grande', 3);
+  assert.equal(
+    await recipeRowCount(),
+    rowsBeforeClose,
+    'choosing Grande again should accumulate the existing Grande row',
+  );
+  const recipeAfterGrande = await recipe.innerText();
+  assert.ok(recipeAfterGrande.includes('Rosa A'), 'recipe should include Rosa A');
+  assert.ok(recipeAfterGrande.includes('Grande'), 'recipe should include selected Grande label');
+  assert.ok(!recipeAfterGrande.includes('Chica'), 'recipe should not include unselected Chica');
+  assert.ok(!recipeAfterGrande.includes('Jumbo'), 'recipe should not include pending Jumbo');
+  const rowsAfterGrande = rosaRowsOf(await readRecipeRows());
+  assert.equal(rowsAfterGrande.length, 1, 'Grande accumulation should keep one Rosa A row');
+  assert.equal(rowsAfterGrande[0].name, 'Rosa A', 'Grande quote row should show the name separately');
+  assertPresentationDetail(rowsAfterGrande[0].detail, grandeExpected, 'Grande quote row detail');
+  assert.match(rowsAfterGrande[0].text, /\$1[.,]20(?!\d)/, 'Grande row should show its unit price');
+  assert.equal(numberFromInput(rowsAfterGrande[0].qty), 3, 'Grande should accumulate onto the seeded quantity');
+  await waitForValidPrice(page);
+
+  await testId(page, 'editor-addLine').click();
+  await dialog.waitFor({ state: 'visible' });
+  await testId(page, 'supply-search').fill('Rosa');
+  await rosaA.waitFor({ state: 'visible' });
+  await rosaA.click();
+  await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
+  await testId(page, 'supply-presentation-ra-chica').click();
+  await dialog.waitFor({ state: 'detached' });
+  await waitForRecipeRow('Chica', 1);
+  assert.equal(
+    await recipeRowCount(),
+    rowsBeforeClose + 1,
+    'choosing Chica should add one separate recipe row for Rosa A',
+  );
+  const recipeAfterChica = await recipe.innerText();
+  assert.ok(recipeAfterChica.includes('Grande'), 'recipe should keep Grande after adding Chica');
+  assert.ok(recipeAfterChica.includes('Chica'), 'recipe should include selected Chica label');
+  assert.ok(!recipeAfterChica.includes('Jumbo'), 'recipe should not include pending Jumbo');
+  const rowsAfterChica = rosaRowsOf(await readRecipeRows());
+  assert.equal(rowsAfterChica.length, 2, 'recipe should show two rows for Rosa A');
+  const grandeRowAfterChica = rowsAfterChica.find((row) => row.text.includes('Grande'));
+  const chicaRowAfterChica = rowsAfterChica.find((row) => row.text.includes('Chica'));
+  assert.ok(grandeRowAfterChica, 'two-row recipe should include Grande');
+  assert.ok(chicaRowAfterChica, 'two-row recipe should include Chica');
+  assert.equal(grandeRowAfterChica.name, 'Rosa A', 'Grande quote row should keep the name separate after adding Chica');
+  assert.equal(chicaRowAfterChica.name, 'Rosa A', 'Chica quote row should show the name separately');
+  assertPresentationDetail(grandeRowAfterChica.detail, grandeExpected, 'Grande quote row detail after adding Chica');
+  assertPresentationDetail(chicaRowAfterChica.detail, chicaExpected, 'Chica quote row detail');
+  assert.match(grandeRowAfterChica.text, /\$1[.,]20(?!\d)/, 'Grande row should keep its unit price');
+  assert.match(chicaRowAfterChica.text, /\$1[.,]40(?!\d)/, 'Chica row should show its unit price');
+  assert.equal(numberFromInput(grandeRowAfterChica.qty), 3, 'Grande quantity should be distinct before repeating');
+  assert.equal(numberFromInput(chicaRowAfterChica.qty), 1, 'Chica should start with its own quantity');
+  assert.notEqual(
+    numberFromInput(grandeRowAfterChica.qty),
+    numberFromInput(chicaRowAfterChica.qty),
+    'two Rosa A rows should show distinct quantities',
+  );
+  await waitForValidPrice(page);
+
+  await testId(page, 'editor-addLine').click();
+  await dialog.waitFor({ state: 'visible' });
+  await testId(page, 'supply-search').fill('Rosa');
+  await rosaA.waitFor({ state: 'visible' });
+  await rosaA.click();
+  await testId(page, 'supply-presentations-ra').waitFor({ state: 'visible' });
+  await testId(page, 'supply-presentation-ra-grande').click();
+  await dialog.waitFor({ state: 'detached' });
+  await waitForRecipeRow('Grande', 4);
+  assert.equal(
+    await recipeRowCount(),
+    rowsBeforeClose + 1,
+    'choosing Grande again should not add another Rosa A row',
+  );
+  const recipeAfterRepeatedGrande = await recipe.innerText();
+  assert.ok(!recipeAfterRepeatedGrande.includes('Jumbo'), 'recipe should still omit pending Jumbo');
+  const rowsAfterRepeatedGrande = rosaRowsOf(await readRecipeRows());
+  assert.equal(rowsAfterRepeatedGrande.length, 2, 'repeated Grande should keep two Rosa A rows');
+  const grandeRowAfterRepeat = rowsAfterRepeatedGrande.find((row) => row.text.includes('Grande'));
+  const chicaRowAfterRepeat = rowsAfterRepeatedGrande.find((row) => row.text.includes('Chica'));
+  assert.ok(grandeRowAfterRepeat, 'repeated add should keep Grande row');
+  assert.ok(chicaRowAfterRepeat, 'repeated add should keep Chica row');
+  assert.equal(grandeRowAfterRepeat.name, 'Rosa A', 'repeated Grande should keep the name separate');
+  assert.equal(chicaRowAfterRepeat.name, 'Rosa A', 'repeated Grande should keep the Chica name separate');
+  assertPresentationDetail(grandeRowAfterRepeat.detail, grandeExpected, 'Grande quote row detail after repeating Grande');
+  assertPresentationDetail(chicaRowAfterRepeat.detail, chicaExpected, 'Chica quote row detail after repeating Grande');
+  assert.match(grandeRowAfterRepeat.text, /\$1[.,]20(?!\d)/, 'Grande row should retain its unit price');
+  assert.match(chicaRowAfterRepeat.text, /\$1[.,]40(?!\d)/, 'Chica row should retain its unit price');
+  assert.equal(numberFromInput(grandeRowAfterRepeat.qty), 4, 'only Grande should accumulate the repeated add');
+  assert.equal(numberFromInput(chicaRowAfterRepeat.qty), 1, 'Chica should stay unchanged after repeating Grande');
+  await waitForValidPrice(page);
+
+  await assertNoHorizontalOverflow(page, 'presentations recipe');
+  await capture(page, captureDir, `${target.key}-presentations-recipe`);
 }
 
 function selectTargets(playwright) {
@@ -647,7 +1192,9 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       }
 
       if (
-        (process.env.MACA_STOCK_TEST === '1' || process.env.MACA_BUY_TEST === '1') &&
+        (process.env.MACA_STOCK_TEST === '1' ||
+          process.env.MACA_BUY_TEST === '1' ||
+          process.env.MACA_PRESENTATIONS_TEST === '1') &&
         url.pathname === '/api/v1/account'
       ) {
         const headers = {
@@ -669,7 +1216,9 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
               uid: 'synthetic-author',
               name: 'Taller de ensayo',
               role: 'colaboradora',
-              permissions: process.env.MACA_STOCK_READONLY === '1' ? [] : (process.env.MACA_BUY_TEST === '1' ? ['catalogo', 'pedidos'] : ['catalogo']),
+              permissions: process.env.MACA_PRESENTATIONS_TEST === '1'
+                ? ['catalogo']
+                : (process.env.MACA_STOCK_READONLY === '1' ? [] : (process.env.MACA_BUY_TEST === '1' ? ['catalogo', 'pedidos'] : ['catalogo'])),
               pending: 0,
             }),
           });
@@ -722,6 +1271,12 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
     await testId(page, 'home-start').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button still visible');
     await capture(page, captureDir, `${target.key}-home`);
+    if (process.env.MACA_PRESENTATIONS_TEST === '1') {
+      await runPresentationsCase(page, target, captureDir);
+      assert.equal(pageErrors.length, 0, 'unexpected page errors');
+      assert.equal(consoleErrors.length, 0, 'unexpected console errors');
+      return;
+    }
     if (settingsTest) {
       assert.equal(await page.getByRole('button', { name: 'Seguir sin cuenta' }).count(), 0, 'guest button visible under production policy');
       await testId(page, 'tab-more').click();
@@ -1388,8 +1943,8 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
         await page.getByRole('button', { name: 'Favorito Jardín de ensayo' }).click();
         await page.getByRole('button', { name: 'Favorito Jardín de ensayo', pressed: true }).waitFor({ state: 'visible' });
         await testId(page, 'home-favorites').click();
-        await card.click();
-        await testId(page, 'bouquet-edit').waitFor({ state: 'visible' });
+        const bouquetDetailEdit = await waitForCatalogEdit(page, () => card.click(), `${target.key} stock bouquet`);
+        assert.equal(await bouquetDetailEdit.count(), 1, 'catalog edit missing from bouquet detail');
         const detailImg = page.getByAltText('Jardín de ensayo');
         await detailImg.waitFor({ state: 'visible' });
         await page.waitForFunction(() => {

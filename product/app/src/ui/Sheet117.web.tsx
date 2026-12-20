@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { normalizeName } from "../../../shared/src/domain/catalog";
 import { formatMoney } from "../catalog/format";
-import { parseSheet117, reviewSheet117, sheetKinds117, sheetUnits117 } from "../catalog/sheet117";
+import {
+  isPresentationRow117,
+  parseSheet117,
+  reviewSheet117,
+  sheetHeader117,
+  sheetKinds117,
+  sheetPresentationUnits117,
+  sheetUnits117,
+} from "../catalog/sheet117";
 import type { SheetRow117 } from "../catalog/sheet117";
 import type { SheetPort117 } from "../catalog/sheetService117";
 
@@ -19,6 +28,65 @@ type SheetConfirm117 = {
 type SheetDialog117 = "discard" | "apply" | null;
 
 const kindEntries117 = Object.entries(sheetKinds117);
+
+type ReviewEntry117 = {
+  row: SheetRow117;
+  index: number;
+  review: SheetReviewRow117 | undefined;
+};
+
+type GroupedReview117 = {
+  key: string;
+  name: string;
+  entries: ReviewEntry117[];
+};
+
+function insumoKey117(row: SheetRow117, fallbackIndex: number): string {
+  const normalized = normalizeName(row.name.trim());
+  return normalized === "" ? `__fila_${fallbackIndex}` : normalized;
+}
+
+function groupReviewRows117(
+  rows: readonly SheetRow117[],
+  review: readonly SheetReviewRow117[],
+): GroupedReview117[] {
+  const groups = new Map<string, GroupedReview117>();
+  rows.forEach((row, index) => {
+    const key = insumoKey117(row, index);
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, name: row.name.trim(), entries: [] };
+      groups.set(key, group);
+    } else if (group.name === "" && row.name.trim() !== "") {
+      group.name = row.name.trim();
+    }
+    group.entries.push({ row, index, review: review[index] });
+  });
+  return [...groups.values()];
+}
+
+function groupConfirmRows117(
+  rows: readonly SheetRow117[],
+  review: readonly SheetReviewRow117[],
+): GroupedReview117[] {
+  const groups = new Map<string, GroupedReview117>();
+  rows.forEach((row, index) => {
+    const rowReview = review[index];
+    const key =
+      rowReview?.group && rowReview.group !== ""
+        ? rowReview.group
+        : insumoKey117(row, index);
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, name: row.name.trim(), entries: [] };
+      groups.set(key, group);
+    } else if (group.name === "" && row.name.trim() !== "") {
+      group.name = row.name.trim();
+    }
+    group.entries.push({ row, index, review: rowReview });
+  });
+  return [...groups.values()];
+}
 
 const sheetStyle117 = `
 .answer117 .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -195,6 +263,18 @@ export function Sheet117({
   }, [dialog]);
 
   const review: SheetReview117 = rows ? reviewSheet117(rows, items) : [];
+  const presentationSheet = rows
+    ? rows.some((row) => isPresentationRow117(row))
+    : false;
+  const reviewUnits = presentationSheet
+    ? sheetPresentationUnits117
+    : sheetUnits117;
+  const reviewGroups =
+    rows && presentationSheet ? groupReviewRows117(rows, review) : [];
+  const confirmGroups =
+    confirm && presentationSheet
+      ? groupConfirmRows117(confirm.rows, confirm.review)
+      : [];
 
   const patchRow = (index: number, patch: Partial<SheetRow117>): void => {
     const current = rowsRef.current;
@@ -425,7 +505,7 @@ export function Sheet117({
             </div>
             <section className="panel stack clientForm">
               <label>
-                Copia tres columnas sin encabezados. Primero nombre, luego unidad y al final costo por unidad.
+                Copia tres columnas sin encabezados. Primero nombre, luego unidad y al final costo por unidad. También puedes pegar el formato con encabezado {sheetHeader117.join(", ")}; lleva una fila por presentación y agrupa por Insumo.
                 <textarea
                   rows={6}
                   maxLength={35000}
@@ -440,6 +520,12 @@ export function Sheet117({
                 />
               </label>
               <small>Unidades admitidas · {sheetUnits117.join(", ")}</small>
+              <small>
+                Formato nuevo también admite ·{" "}
+                {sheetPresentationUnits117
+                  .filter((unit) => !sheetUnits117.includes(unit))
+                  .join(", ")}
+              </small>
               {errorBox}
               <button
                 type="button"
@@ -473,93 +559,293 @@ export function Sheet117({
               <p className="msg">
                 Puedes salir y volver. Los cambios se guardan aquí y solo se aplican al confirmar.
               </p>
-              {rows?.map((row, i) => {
-                const rowReview = review[i];
-                const unitValid =
-                  row.unit === "" || sheetUnits117.includes(row.unit);
-                const kindValid =
-                  row.kind === "" || kindEntries117.some(([key]) => key === row.kind);
-                return (
-                  <section className="panel stack clientForm" key={i}>
-                    <div className="spread sheetWrap">
-                      <b>Fila {i + 1}</b>
-                      <span id={`row${i}`} className={`tag ${rowReview?.error ? "gold" : row.skip ? "" : "green"}`}>{rowReview?.status ?? ""}</span>
-                    </div>
-                    <label>
-                      Flor o insumo
-                      <input
-                        type="text"
-                        maxLength={70}
-                        data-testid={`sheet-name-${i}`}
-                        aria-describedby={error.startsWith(`Fila ${i + 1} · `) ? "err" : undefined}
-                        value={row.name}
-                        disabled={busy}
-                        onChange={(event) => patchRow(i, { name: event.target.value })}
-                      />
-                    </label>
-                    <div className="two">
-                      <label>
-                        Unidad
-                        <select
-                          data-testid={`sheet-unit-${i}`}
-                          value={row.unit}
-                          disabled={busy}
-                          onChange={(event) => patchRow(i, { unit: event.target.value })}
-                        >
-                          {row.unit === "" ? <option value="">Elegir unidad</option> : null}
-                          {row.unit !== "" && !unitValid ? (
-                            <option value={row.unit}>{row.unit}</option>
-                          ) : null}
-                          {sheetUnits117.map((unit) => (
-                            <option key={unit} value={unit}>
-                              {unit}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Costo por unidad
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          maxLength={10}
-                          data-testid={`sheet-base-${i}`}
-                          value={row.base}
-                          disabled={busy}
-                          onChange={(event) => patchRow(i, { base: event.target.value })}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      Tipo si es nuevo
-                      <select
-                        data-testid={`sheet-kind-${i}`}
-                        value={row.kind}
-                        disabled={busy}
-                        onChange={(event) => patchRow(i, { kind: event.target.value })}
+              {presentationSheet
+                ? reviewGroups.map((group) => {
+                    const groupHasError = group.entries.some(
+                      (entry) => entry.review?.error,
+                    );
+                    return (
+                      <div
+                        className="stack"
+                        key={group.key}
+                        data-testid="sheet-group"
+                        data-insumo={group.name}
                       >
-                        <option value="">Elegir tipo</option>
-                        {!kindValid ? <option value={row.kind}>{row.kind}</option> : null}
-                        {kindEntries117.map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        data-testid={`sheet-skip-${i}`}
-                        checked={row.skip}
-                        disabled={busy}
-                        onChange={(event) => patchRow(i, { skip: event.target.checked })}
-                      />
-                      Saltar esta fila
-                    </label>
-                  </section>
-                );
-              })}
+                        <div className="spread sheetWrap">
+                          <h2>{group.name || "Sin insumo"}</h2>
+                          <span
+                            className={`tag ${groupHasError ? "gold" : "green"}`}
+                          >
+                            {group.entries.length}{" "}
+                            {group.entries.length === 1
+                              ? "presentación"
+                              : "presentaciones"}
+                          </span>
+                        </div>
+                        {group.entries.map(({ row, index: i, review: rowReview }) => {
+                          const unitValid =
+                            row.unit === "" || reviewUnits.includes(row.unit);
+                          const kindValid =
+                            row.kind === "" ||
+                            kindEntries117.some(([key]) => key === row.kind);
+                          return (
+                            <section
+                              className="panel stack clientForm"
+                              key={i}
+                            >
+                              <div className="spread sheetWrap">
+                                <b>Fila {i + 1}</b>
+                                <span
+                                  id={`row${i}`}
+                                  className={`tag ${rowReview?.error ? "gold" : row.skip ? "" : "green"}`}
+                                >
+                                  {rowReview?.status ?? ""}
+                                </span>
+                              </div>
+                              <label>
+                                Insumo
+                                <input
+                                  type="text"
+                                  maxLength={70}
+                                  data-testid={`sheet-name-${i}`}
+                                  aria-describedby={
+                                    error.startsWith(`Fila ${i + 1} · `)
+                                      ? "err"
+                                      : undefined
+                                  }
+                                  value={row.name}
+                                  disabled={busy}
+                                  onChange={(event) =>
+                                    patchRow(i, { name: event.target.value })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Presentación
+                                <input
+                                  type="text"
+                                  maxLength={120}
+                                  data-testid={`sheet-presentation-${i}`}
+                                  value={row.presentation ?? ""}
+                                  disabled={busy}
+                                  onChange={(event) =>
+                                    patchRow(i, {
+                                      presentation: event.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                              <div className="two">
+                                <label>
+                                  Tipo
+                                  <select
+                                    data-testid={`sheet-kind-${i}`}
+                                    value={row.kind}
+                                    disabled={busy}
+                                    onChange={(event) =>
+                                      patchRow(i, { kind: event.target.value })
+                                    }
+                                  >
+                                    <option value="">Elegir tipo</option>
+                                    {!kindValid ? (
+                                      <option value={row.kind}>{row.kind}</option>
+                                    ) : null}
+                                    {kindEntries117.map(([value, label]) => (
+                                      <option key={value} value={value}>
+                                        {label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label>
+                                  Unidad
+                                  <select
+                                    data-testid={`sheet-unit-${i}`}
+                                    value={row.unit}
+                                    disabled={busy}
+                                    onChange={(event) =>
+                                      patchRow(i, { unit: event.target.value })
+                                    }
+                                  >
+                                    {row.unit === "" ? (
+                                      <option value="">Elegir unidad</option>
+                                    ) : null}
+                                    {row.unit !== "" && !unitValid ? (
+                                      <option value={row.unit}>{row.unit}</option>
+                                    ) : null}
+                                    {reviewUnits.map((unit) => (
+                                      <option key={unit} value={unit}>
+                                        {unit}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              </div>
+                              <div className="two">
+                                <label>
+                                  Piezas por paquete
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={6}
+                                    data-testid={`sheet-pieces-${i}`}
+                                    value={row.pieces ?? ""}
+                                    disabled={busy}
+                                    onChange={(event) =>
+                                      patchRow(i, {
+                                        pieces: event.target.value,
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  Costo del paquete
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    maxLength={10}
+                                    data-testid={`sheet-package-cost-${i}`}
+                                    value={row.packageCost ?? ""}
+                                    disabled={busy}
+                                    onChange={(event) =>
+                                      patchRow(i, {
+                                        packageCost: event.target.value,
+                                      })
+                                    }
+                                  />
+                                </label>
+                              </div>
+                              <label className="check">
+                                <input
+                                  type="checkbox"
+                                  data-testid={`sheet-skip-${i}`}
+                                  checked={row.skip}
+                                  disabled={busy}
+                                  onChange={(event) =>
+                                    patchRow(i, {
+                                      skip: event.target.checked,
+                                    })
+                                  }
+                                />
+                                Saltar esta fila
+                              </label>
+                            </section>
+                          );
+                        })}
+                      </div>
+                    );
+                  })
+                : rows?.map((row, i) => {
+                    const rowReview = review[i];
+                    const unitValid =
+                      row.unit === "" || sheetUnits117.includes(row.unit);
+                    const kindValid =
+                      row.kind === "" ||
+                      kindEntries117.some(([key]) => key === row.kind);
+                    return (
+                      <section className="panel stack clientForm" key={i}>
+                        <div className="spread sheetWrap">
+                          <b>Fila {i + 1}</b>
+                          <span
+                            id={`row${i}`}
+                            className={`tag ${rowReview?.error ? "gold" : row.skip ? "" : "green"}`}
+                          >
+                            {rowReview?.status ?? ""}
+                          </span>
+                        </div>
+                        <label>
+                          Flor o insumo
+                          <input
+                            type="text"
+                            maxLength={70}
+                            data-testid={`sheet-name-${i}`}
+                            aria-describedby={
+                              error.startsWith(`Fila ${i + 1} · `)
+                                ? "err"
+                                : undefined
+                            }
+                            value={row.name}
+                            disabled={busy}
+                            onChange={(event) =>
+                              patchRow(i, { name: event.target.value })
+                            }
+                          />
+                        </label>
+                        <div className="two">
+                          <label>
+                            Unidad
+                            <select
+                              data-testid={`sheet-unit-${i}`}
+                              value={row.unit}
+                              disabled={busy}
+                              onChange={(event) =>
+                                patchRow(i, { unit: event.target.value })
+                              }
+                            >
+                              {row.unit === "" ? (
+                                <option value="">Elegir unidad</option>
+                              ) : null}
+                              {row.unit !== "" && !unitValid ? (
+                                <option value={row.unit}>{row.unit}</option>
+                              ) : null}
+                              {sheetUnits117.map((unit) => (
+                                <option key={unit} value={unit}>
+                                  {unit}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Costo por unidad
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              maxLength={10}
+                              data-testid={`sheet-base-${i}`}
+                              value={row.base}
+                              disabled={busy}
+                              onChange={(event) =>
+                                patchRow(i, { base: event.target.value })
+                              }
+                            />
+                          </label>
+                        </div>
+                        <label>
+                          Tipo si es nuevo
+                          <select
+                            data-testid={`sheet-kind-${i}`}
+                            value={row.kind}
+                            disabled={busy}
+                            onChange={(event) =>
+                              patchRow(i, { kind: event.target.value })
+                            }
+                          >
+                            <option value="">Elegir tipo</option>
+                            {!kindValid ? (
+                              <option value={row.kind}>{row.kind}</option>
+                            ) : null}
+                            {kindEntries117.map(([value, label]) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            data-testid={`sheet-skip-${i}`}
+                            checked={row.skip}
+                            disabled={busy}
+                            onChange={(event) =>
+                              patchRow(i, { skip: event.target.checked })
+                            }
+                          />
+                          Saltar esta fila
+                        </label>
+                      </section>
+                    );
+                  })}
               {errorBox}
               <div className="actions sticky">
                 <button
@@ -612,24 +898,66 @@ export function Sheet117({
                   <small>{rows?.length ?? 0} filas pendientes</small>
                 </div>
               ) : confirm ? (
-                <div className="stack">
-                  {confirm.rows.map((row, i) => {
-                    const rowReview = confirm.review[i];
-                    const cents = rowReview?.cents ?? 0;
-                    return (
-                      <div className="sheet-line" key={i}>
-                        <div className="spread wrap">
-                          <b>{row.name}</b>
-                          <span>
-                            {formatMoney(cents)} / {row.unit}
-                          </span>
-                        </div>
-                        {rowReview ? <small>{rowReview.status}</small> : null}
+                presentationSheet ? (
+                  <div className="stack">
+                    {confirmGroups.map((group) => (
+                      <div
+                        className="stack"
+                        key={group.key}
+                        data-testid="sheet-confirm-group"
+                      >
+                        <b>{group.name || "Sin insumo"}</b>
+                        {group.entries.map(({ row, index, review: rowReview }) => {
+                          const cents =
+                            rowReview?.packagePriceCents ?? rowReview?.cents ?? 0;
+                          const pieces = rowReview?.unitsPerPackage ?? 0;
+                          const unit = rowReview?.recipeUnit ?? row.unit;
+                          return (
+                            <div className="sheet-line" key={index}>
+                              <div className="spread wrap">
+                                <span>{row.presentation || "Presentación"}</span>
+                                <span>
+                                  {formatMoney(cents)} / {pieces} {unit}
+                                </span>
+                              </div>
+                              {rowReview ? (
+                                <small>{rowReview.status}</small>
+                              ) : null}
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                  <small>Se actualizará el costo habitual. Los precios de temporada seguirán activos.</small>
-                </div>
+                    ))}
+                    <small>
+                      Se guardarán las presentaciones por insumo. Se conservan
+                      los demás datos de cada ficha.
+                    </small>
+                  </div>
+                ) : (
+                  <div className="stack">
+                    {confirm.rows.map((row, i) => {
+                      const rowReview = confirm.review[i];
+                      const cents = rowReview?.cents ?? 0;
+                      return (
+                        <div className="sheet-line" key={i}>
+                          <div className="spread wrap">
+                            <b>{row.name}</b>
+                            <span>
+                              {formatMoney(cents)} / {row.unit}
+                            </span>
+                          </div>
+                          {rowReview ? (
+                            <small>{rowReview.status}</small>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    <small>
+                      Se actualizará el costo habitual. Los precios de temporada
+                      seguirán activos.
+                    </small>
+                  </div>
+                )
               ) : null}
 
               {error ? (

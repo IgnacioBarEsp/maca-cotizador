@@ -154,6 +154,10 @@ function clonePresentation117(value: unknown): MaterialPresentation | null {
   }
   if (packagePriceCents !== null && !isFiniteNumber(packagePriceCents)) return null;
   const out: MaterialPresentation = { id, label, unitsPerPackage, packagePriceCents, active };
+  if (value.base !== undefined) {
+    if (value.base !== true) return null;
+    out.base = true;
+  }
   if (value.recipeUnit !== undefined) {
     if (typeof value.recipeUnit !== 'string') return null;
     out.recipeUnit = value.recipeUnit;

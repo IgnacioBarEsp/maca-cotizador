@@ -3,14 +3,33 @@ import { useLayoutEffect } from 'react';
 import { beginBouquet117, bouquetInput117 } from '../catalog/bouquetForm117';
 import type { BouquetForm117, EditSize117 } from '../catalog/bouquetForm117';
 import type { BouquetPort117 } from '../catalog/bouquetTypes117';
-import type { ModelInput } from '../catalog/repository';
+import type { MaterialRecord, ModelInput } from '../catalog/repository';
 import type { RecipeLine } from '../../../shared/src/domain/catalog';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
 import { materialStyle117 } from './materialStyle117';
+import {
+  isPendingPresentation,
+  isValidPresentation,
+  MAX_UNITS_PER_PACKAGE,
+  type MaterialPresentation,
+} from '../../../shared/src/domain/material-presentations';
 
 type SizeDialog117 = { mode: 'add' | 'rename'; value: string; error: string };
 type Undo117 = { form: BouquetForm117; idx: number };
+type PresentationView117 = {
+  id: string;
+  label: string;
+  pending: boolean;
+  selectable: boolean;
+  cost: string;
+  colorId: string | null;
+};
+type MaterialChoice117 =
+  | { material: MaterialRecord; mode: 'base'; options: PresentationView117[] }
+  | { material: MaterialRecord; mode: 'single'; options: PresentationView117[] }
+  | { material: MaterialRecord; mode: 'pending'; options: PresentationView117[] }
+  | { material: MaterialRecord; mode: 'multiple'; options: PresentationView117[] };
 
 const extraCss117 = `
 .answer117, .answer117 *{box-sizing:border-box}
@@ -53,6 +72,97 @@ const extraCss117 = `
 .answer117 .beSheet .sheetBody{padding:20px;display:grid;gap:12px;min-width:0}
 .answer117 .beSheet .sheetActions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 `;
+
+function presentationsOf117(material: unknown): MaterialPresentation[] {
+  if (material === null || material === undefined) return [];
+  const raw = (material as { presentations?: unknown }).presentations;
+  return Array.isArray(raw) ? (raw as MaterialPresentation[]) : [];
+}
+
+function colorsOf117(material: unknown): { id: string; label?: string; active: boolean }[] {
+  if (material === null || material === undefined) return [];
+  const raw = (material as { colors?: unknown }).colors;
+  return Array.isArray(raw)
+    ? (raw as { id: string; label?: string; active: boolean }[])
+    : [];
+}
+
+function presentationLabel117(
+  material: unknown,
+  presentation: MaterialPresentation,
+  includeColor = false,
+): string {
+  const base = typeof presentation.label === 'string' ? presentation.label.trim() : '';
+  const label = base.length > 0 ? base : presentation.id;
+  const parts = [label];
+  const size = typeof presentation.size === 'string' ? presentation.size.trim() : '';
+  if (size.length > 0 && !label.includes(size)) {
+    parts.push(size);
+  }
+  if (includeColor && presentation.colorId != null) {
+    const color = colorsOf117(material).find(entry => entry && entry.id === presentation.colorId);
+    const colorLabel = color && typeof color.label === 'string' ? color.label.trim() : '';
+    if (colorLabel.length > 0 && !label.includes(colorLabel) && !parts.includes(colorLabel)) {
+      parts.push(colorLabel);
+    }
+  }
+  return parts.join(' · ');
+}
+
+function visiblePresentation117(
+  material: unknown,
+  presentation: MaterialPresentation,
+): boolean {
+  if (!presentation || presentation.active !== true) return false;
+  if (
+    presentation.colorId != null &&
+    !colorsOf117(material).some(
+      color => color && color.id === presentation.colorId && color.active === true,
+    )
+  ) {
+    return false;
+  }
+  if (isValidPresentation(presentation)) return true;
+  return (
+    isPendingPresentation(presentation) &&
+    Number.isSafeInteger(presentation.unitsPerPackage) &&
+    presentation.unitsPerPackage >= 1 &&
+    presentation.unitsPerPackage <= MAX_UNITS_PER_PACKAGE
+  );
+}
+
+function groupThousands117(integerText: string): string {
+  return integerText.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function formatMoney117(cents: number): string {
+  const rounded = Math.round(cents);
+  const whole = Math.floor(rounded / 100);
+  const fraction = rounded % 100;
+  const wholeText = groupThousands117(String(whole));
+  return fraction === 0 ? `$${wholeText}` : `$${wholeText}.${String(fraction).padStart(2, '0')}`;
+}
+
+function roundedUnitCents117(packagePriceCents: number, unitsPerPackage: number): number {
+  const units = unitsPerPackage > 0 ? unitsPerPackage : 1;
+  const price = BigInt(packagePriceCents);
+  const count = BigInt(units);
+  return Number((BigInt(2) * price + count) / (BigInt(2) * count));
+}
+
+function costOfPresentation117(
+  material: { recipeUnit: string },
+  presentation: MaterialPresentation,
+): string {
+  if (presentation.packagePriceCents === null || !isValidPresentation(presentation)) {
+    return 'Costo pendiente';
+  }
+  const unitCents = roundedUnitCents117(
+    presentation.packagePriceCents,
+    presentation.unitsPerPackage,
+  );
+  return `${formatMoney117(unitCents)} / ${presentation.recipeUnit ?? material.recipeUnit}`;
+}
 
 function cloneRecipe117(recipe: readonly RecipeLine[]): RecipeLine[] {
   return recipe.map(l => ({ ...l, alternatives: [...l.alternatives] }));
@@ -134,6 +244,7 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
   const [sizeDialog, setSizeDialog] = useState<SizeDialog117 | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [expandedAddId, setExpandedAddId] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [photoSrc, setPhotoSrc] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -262,22 +373,41 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
     setSizeDialog(null);
   }
 
-  function addMaterial(materialId: string) {
+  function addMaterial(materialId: string, presentationId: string | null = null) {
     if (!active) return;
+    const material = port.items.find(m => m.id === materialId);
+    if (!material || !material.active) return;
+    const configured = presentationsOf117(material);
+    let savedPresentationId: string | null = null;
+    let colorId: string | null = null;
+    if (configured.length > 0) {
+      if (presentationId === null) return;
+      const matches = configured.filter(presentation => presentation && presentation.id === presentationId);
+      if (matches.length !== 1) return;
+      const presentation = matches[0];
+      if (!presentation) return;
+      if (!visiblePresentation117(material, presentation)) return;
+      if (!isValidPresentation(presentation)) return;
+      savedPresentationId = presentation.id;
+      colorId = presentation.colorId ?? null;
+    } else if (presentationId !== null) {
+      return;
+    }
     const line: RecipeLine = {
       materialId,
       measure: 'unidad',
       qty: '1',
       alternatives: [],
       note: null,
-      presentationId: null,
-      colorId: null,
+      presentationId: savedPresentationId,
+      colorId,
     };
     const sizes = form.sizes.map((s, i) => i === activeIdx ? { ...s, recipe: [...s.recipe, line] } : s);
     setUndo(null);
     setForm({ ...form, sizes });
     setAddOpen(false);
     setSearch('');
+    setExpandedAddId(null);
   }
 
   async function save() {
@@ -308,10 +438,48 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
   }
 
   const q = search.trim().toLowerCase();
-  const choices = port.items.filter(m =>
-    m.active && (q === '' || m.name.toLowerCase().includes(q) || m.kind.toLowerCase().includes(q) || m.synonyms.some(s => s.toLowerCase().includes(q))),
-  );
-  const closeAdd = () => { setAddOpen(false); setSearch(''); };
+  const choices: MaterialChoice117[] = port.items
+    .filter(m =>
+      m.active && (q === '' || m.name.toLowerCase().includes(q) || m.kind.toLowerCase().includes(q) || m.synonyms.some(s => s.toLowerCase().includes(q))),
+    )
+    .flatMap((m): MaterialChoice117[] => {
+      const configured = presentationsOf117(m);
+      if (configured.length > 0) {
+        const seen = new Set<string>();
+        const options: PresentationView117[] = [];
+        for (const presentation of configured) {
+          if (
+            !presentation ||
+            typeof presentation.id !== 'string' ||
+            presentation.id.trim().length === 0 ||
+            seen.has(presentation.id)
+          ) {
+            continue;
+          }
+          if (!visiblePresentation117(m, presentation)) continue;
+          seen.add(presentation.id);
+          const pending = isPendingPresentation(presentation);
+          options.push({
+            id: presentation.id,
+            label: presentationLabel117(m, presentation, true),
+            pending,
+            selectable: !pending && isValidPresentation(presentation),
+            cost: costOfPresentation117(m, presentation),
+            colorId: presentation.colorId ?? null,
+          });
+        }
+        if (options.length === 0) return [];
+        if (options.length === 1) {
+          const option = options[0];
+          if (!option) return [];
+          if (option.pending) return [{ material: m, mode: 'pending', options }];
+          return [{ material: m, mode: 'single', options }];
+        }
+        return [{ material: m, mode: 'multiple', options }];
+      }
+      return [{ material: m, mode: 'base', options: [] }];
+    });
+  const closeAdd = () => { setAddOpen(false); setSearch(''); setExpandedAddId(null); };
 
   return (
     <>
@@ -375,35 +543,53 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
                   const mat = port.items.find(m => m.id === line.materialId);
                   const name = mat?.name ?? materialName(line.materialId);
                   const qtyId = `be-qty-${activeIdx}-${i}`;
-                  const color = line.colorId ? mat?.colors?.find(c => c.id === line.colorId) : undefined;
+                  const presentation = line.presentationId == null
+                    ? undefined
+                    : presentationsOf117(mat).find(entry => entry && entry.id === line.presentationId);
+                  const colorId = line.colorId ?? presentation?.colorId;
+                  const color = colorId ? mat?.colors?.find(c => c.id === colorId) : undefined;
+                  const presentationLabel = presentation && mat
+                    ? presentationLabel117(mat, presentation, true)
+                    : null;
+                  const presentationCost = presentation && mat
+                    ? costOfPresentation117(mat, presentation)
+                    : null;
+                  const presentationDetail = presentationCost !== null
+                    ? (presentationLabel ? `${presentationCost} · ${presentationLabel}` : presentationCost)
+                    : null;
+                  const colorText = typeof color?.label === 'string' ? color.label.trim() : '';
+                  const colorInPresentation =
+                    presentationLabel !== null && colorText.length > 0 && presentationLabel.includes(colorText);
+                  const rowLabel = presentationLabel ? `${name} · ${presentationLabel}` : name;
                   return (
                     <div className="beRow" key={`${line.materialId}-${i}`}>
                       <div className="beLineInfo">
                         <strong>{name}</strong>
                         {mat?.kind ? <small>{mat.kind}</small> : null}
-                        {color ? <small>{color.label}</small> : null}
+                        {presentationDetail ? <small>{presentationDetail}</small> : null}
+                        {color && !colorInPresentation ? <small>{color.label}</small> : null}
                         {line.note ? <small>{line.note}</small> : null}
                       </div>
                       <div className="beQtyWrap">
                         <label htmlFor={qtyId}>Cantidad · {name}</label>
                         <div className="beStepper">
-                          <button type="button" className="btn light" aria-label={`Restar ${name}`} onClick={() => stepLine(i, -1)}>−</button>
+                          <button type="button" className="btn light" aria-label={`Restar ${rowLabel}`} onClick={() => stepLine(i, -1)}>−</button>
                           <input
                             id={qtyId}
                             data-testid={`model-qty-${i}`}
-                            aria-label={`Cantidad de ${name}`}
+                            aria-label={`Cantidad de ${rowLabel}`}
                             type="text"
                             inputMode="decimal"
                             value={line.qty}
                             onChange={e => { const t = qtyText117(e.target.value); if (t !== null) patchLine(i, l => ({ ...l, qty: t })); }}
                           />
-                          <button type="button" className="btn light" aria-label={`Sumar ${name}`} onClick={() => stepLine(i, 1)}>+</button>
+                          <button type="button" className="btn light" aria-label={`Sumar ${rowLabel}`} onClick={() => stepLine(i, 1)}>+</button>
                         </div>
                       </div>
                       <label className="beMeasure">
                         Medida
                         <select
-                          aria-label={`Medida de ${name}`}
+                          aria-label={`Medida de ${rowLabel}`}
                           value={line.measure}
                           onChange={e => { const measure = e.target.value === 'paquete' ? 'paquete' : 'unidad'; patchLine(i, l => ({ ...l, measure })); }}
                         >
@@ -415,7 +601,7 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
                   );
                 })}
                 {recipe.length === 0 ? <p className="muted">Sin flores ni insumos en esta receta.</p> : null}
-                <button type="button" className="btn tint" data-testid="model-add-line" onClick={() => { setSearch(''); setAddOpen(true); }}>
+                <button type="button" className="btn tint" data-testid="model-add-line" onClick={() => { setSearch(''); setExpandedAddId(null); setAddOpen(true); }}>
                   Añadir flores e insumos
                 </button>
                 <small>Los cambios se aplican a las nuevas cotizaciones. Los pedidos y las cotizaciones anteriores conservan su receta.</small>
@@ -468,11 +654,69 @@ function BouquetEdit117Inner({ port, base, sizeId, close, saved, initialForm }: 
             onChange={e => setSearch(e.target.value)}
           />
           <div className="beChoices">
-            {choices.length === 0 ? <p>Sin resultados.</p> : choices.map(m => (
-              <button key={m.id} type="button" className="btn light" onClick={() => addMaterial(m.id)}>
-                {m.name} · {m.kind}
-              </button>
-            ))}
+            {choices.length === 0 ? <p>Sin resultados.</p> : choices.map(row => {
+              const m = row.material;
+              if (row.mode === 'base') {
+                return (
+                  <button key={m.id} type="button" className="btn light" onClick={() => addMaterial(m.id, null)}>
+                    {m.name} · {m.kind}
+                  </button>
+                );
+              }
+              if (row.mode === 'single' || row.mode === 'pending') {
+                const option = row.options[0];
+                if (!option) return null;
+                const disabled = row.mode === 'pending' || !option.selectable;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="btn light"
+                    disabled={disabled}
+                    aria-disabled={disabled}
+                    onClick={() => { if (!disabled) addMaterial(m.id, option.id); }}
+                  >
+                    {m.name} · {option.label} · {option.cost}
+                  </button>
+                );
+              }
+              const expanded = expandedAddId === m.id;
+              return (
+                <div key={m.id} style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    className="btn light"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedAddId(current => current === m.id ? null : m.id)}
+                  >
+                    {m.name} · {m.kind} · {expanded ? 'Ocultar presentaciones' : `${row.options.length} presentaciones`}
+                  </button>
+                  {expanded ? (
+                    <div
+                      role="group"
+                      aria-label={`Presentaciones de ${m.name}`}
+                      style={{ display: 'grid', gap: 8, paddingLeft: 16, minWidth: 0 }}
+                    >
+                      {row.options.map(option => {
+                        const disabled = option.pending || !option.selectable;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            className="btn light"
+                            disabled={disabled}
+                            aria-disabled={disabled}
+                            onClick={() => { if (!disabled) addMaterial(m.id, option.id); }}
+                          >
+                            {option.label} · {option.cost}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
           <div role="alert" className="beError" />
           <div className="sheetActions">
