@@ -4,6 +4,7 @@ import type { Choice117 } from '../quote/pickSupply117';
 import { EText, ui117 } from './EditorControls117';
 import { HomeGlyph117 } from './HomeGlyph117';
 import type { HomeLook117 } from './quoteHome117';
+import { usePresentationView117 } from './usePresentationView117';
 
 type SupplyResults117Props = {
   look: HomeLook117;
@@ -64,6 +65,41 @@ function isPending(choice: Choice117): boolean {
 
 function isExpandable(choice: Choice117): boolean {
   return Array.isArray(choice.presentations) && choice.presentations.length > 1;
+}
+
+function isUnavailable(choice: Choice117): boolean {
+  return (
+    isPending(choice) ||
+    choice.disabled === true ||
+    choice.selectable === false
+  );
+}
+
+type SeparateRow117 = {
+  key: string;
+  testID: string;
+  choice: Choice117;
+};
+
+function separateRows117(choices: readonly Choice117[]): SeparateRow117[] {
+  return choices.flatMap((choice) => {
+    if (isExpandable(choice) && Array.isArray(choice.presentations)) {
+      return choice.presentations.map((option) => ({
+        key: `${choice.id}-${option.presentationId ?? 'base'}`,
+        testID: `supply-presentation-${option.id}-${
+          option.presentationId ?? 'base'
+        }`,
+        choice: option,
+      }));
+    }
+    return [
+      {
+        key: choice.id,
+        testID: `supply-row-${choice.id}`,
+        choice,
+      },
+    ];
+  });
 }
 
 function presentationText(choice: Choice117): string {
@@ -186,6 +222,7 @@ export function SupplyResults117({
   const glyphColor = look.night ? ui.ink : DAY_MAIN_GLYPH;
   const plusColor = look.night ? ui.ink : DAY_PLUS;
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const view = usePresentationView117();
 
   if (choices.length === 0) {
     return (
@@ -250,13 +287,89 @@ export function SupplyResults117({
 
   const metrics = typeMetrics(look.width);
 
+  const renderDirectRow = (
+    choice: Choice117,
+    key: string,
+    testID: string,
+    index: number,
+  ) => {
+    const detail = buildDetail(choice, seasonLabel);
+    const disabled = isUnavailable(choice);
+    return (
+      <Pressable
+        key={key}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={`${choice.name} ${detail}`}
+        accessibilityState={{ disabled }}
+        accessible
+        disabled={disabled}
+        onPress={() => {
+          if (disabled) return;
+          onPick(choice);
+        }}
+        style={{
+          width: '100%',
+          minHeight: Math.max(48, ui.sz(48)),
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: ui.sz(12),
+          paddingVertical: ui.sz(16),
+          borderTopWidth: index === 0 ? 0 : 1,
+          borderTopColor: ui.border,
+          opacity: disabled ? 0.68 : 1,
+        }}
+      >
+        <HomeGlyph117
+          icon={choice.applyFactor ? 'flower' : 'bag'}
+          color={glyphColor}
+          size={ui.sz(24)}
+        />
+        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
+          <EText
+            look={look}
+            size={metrics.nameSize}
+            line={metrics.nameLine}
+            face="serif"
+            color={ui.ink}
+          >
+            {choice.name}
+          </EText>
+          <EText
+            look={look}
+            size={metrics.detailSize}
+            line={metrics.detailLine}
+            face="body"
+            color={ui.muted}
+            style={{ marginTop: ui.sz(4) }}
+          >
+            {detail}
+          </EText>
+        </View>
+        {!disabled ? (
+          <HomeGlyph117 icon="plus" color={plusColor} size={ui.sz(19)} />
+        ) : null}
+      </Pressable>
+    );
+  };
+
+  if (view === 'separate') {
+    const rows = separateRows117(choices);
+    return (
+      <View style={{ width: '100%' }}>
+        {rows.map((row, index) =>
+          renderDirectRow(row.choice, row.key, row.testID, index),
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={{ width: '100%' }}>
       {choices.map((choice, index) => {
         const detail = buildDetail(choice, seasonLabel);
         const expandable = isExpandable(choice);
-        const pending = isPending(choice) && !expandable;
-        const disabled = pending;
+        const disabled = !expandable && isUnavailable(choice);
         const expanded = expandable && expandedId === choice.id;
         const accessibleLabel = expandable
           ? `${choice.name} ${choice.presentations?.length ?? 0} presentaciones`
@@ -335,7 +448,7 @@ export function SupplyResults117({
                 >
                   {expanded ? 'Ocultar presentaciones' : 'Ver presentaciones'}
                 </EText>
-              ) : !pending ? (
+              ) : !disabled ? (
                 <HomeGlyph117 icon="plus" color={plusColor} size={ui.sz(19)} />
               ) : null}
             </Pressable>
@@ -350,7 +463,7 @@ export function SupplyResults117({
                 }}
               >
                 {choice.presentations.map((option) => {
-                  const optionPending = isPending(option);
+                  const optionDisabled = isUnavailable(option);
                   const optionDetail = buildDetail(option, seasonLabel, false);
                   const optionPresentation = presentationText(option);
                   const optionLabel =
@@ -366,11 +479,11 @@ export function SupplyResults117({
                       testID={optionTestId}
                       accessibilityRole="button"
                       accessibilityLabel={`${optionLabel} ${optionDetail}`}
-                      accessibilityState={{ disabled: optionPending }}
+                      accessibilityState={{ disabled: optionDisabled }}
                       accessible
-                      disabled={optionPending}
+                      disabled={optionDisabled}
                       onPress={() => {
-                        if (optionPending) return;
+                        if (optionDisabled) return;
                         onPick(option);
                       }}
                       style={{
@@ -382,7 +495,7 @@ export function SupplyResults117({
                         paddingVertical: ui.sz(10),
                         borderTopWidth: 1,
                         borderTopColor: ui.border,
-                        opacity: optionPending ? 0.68 : 1,
+                        opacity: optionDisabled ? 0.68 : 1,
                       }}
                     >
                       <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
@@ -406,7 +519,7 @@ export function SupplyResults117({
                           {optionDetail}
                         </EText>
                       </View>
-                      {!optionPending ? (
+                      {!optionDisabled ? (
                         <HomeGlyph117
                           icon="plus"
                           color={plusColor}

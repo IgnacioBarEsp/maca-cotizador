@@ -179,6 +179,22 @@ export function Preferences117(props: { onBack(): void; onGuide(): void; onLockN
             <span>Usar texto grande</span>
           </label>
 
+          <label className="field">
+            <span>Cómo ver insumos y ramos</span>
+            <select
+              data-testid="prefs-presentation-view"
+              value={prefs.presentationView}
+              onChange={(event) =>
+                update({
+                  presentationView: readPrefs117({ presentationView: event.target.value }).presentationView,
+                })
+              }
+            >
+              <option value="grouped">Agrupadas</option>
+              <option value="separate">Por separado</option>
+            </select>
+          </label>
+
           <label className="spread toggle">
             <span className="toggleCopy">
               <span>Bloqueo con PIN</span>

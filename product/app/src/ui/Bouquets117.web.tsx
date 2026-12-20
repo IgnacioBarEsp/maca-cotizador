@@ -14,6 +14,7 @@ import type { Part117 } from '../../../shared/src/domain/quote-options117';
 import { fromModel117, pricedSize117 } from '../../../shared/src/domain/bouquet-size117';
 import { formatMoney } from '../catalog/format';
 import { fromPart117 } from '../catalog/bouquetForm117';
+import { usePresentationView117 } from './usePresentationView117';
 
 const pageClass = 'answer117 people117 stock117';
 const styles117 = answerStyle117 + clientStyle117 + materialStyle117 + `
@@ -54,6 +55,7 @@ type Edit117 = { base: ModelRecord; sizeId: string | null };
 
 export function Bouquets117({ port, back, quote, pending, stock, initialId }: BouquetsProps117) {
   const { width } = useWindowDimensions();
+  const presentationView = usePresentationView117();
   const [detail, setDetail] = useState<Detail117 | null>(() => (initialId ? { id: initialId, sizeId: null } : null));
   const [edit, setEdit] = useState<Edit117 | null>(null);
   const [undo, setUndo] = useState<{ previous: ModelRecord; expected: ModelInput; sizeId: string | null } | null>(null);
@@ -65,6 +67,7 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
   modelsRef.current = port.models;
   const busyRef = useRef(false);
   const favSeq = useRef(0);
+  const selectedSizeRef = useRef<HTMLButtonElement | null>(null);
 
   const toggleFavorite = async (id: string) => {
     if (busyRef.current) return;
@@ -144,6 +147,16 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
   useEffect(() => {
     if (edit) { setUndo(null); setUndoAlert(null); }
   }, [edit]);
+
+  useEffect(() => {
+    if (!detail || presentationView !== 'separate') return;
+    const chip = selectedSizeRef.current;
+    if (!chip) return;
+    if (typeof chip.scrollIntoView === 'function') {
+      chip.scrollIntoView({ block: 'nearest' });
+    }
+    chip.focus({ preventScroll: true });
+  }, [detail, presentationView]);
 
   const undoEdit = async () => {
     if (!undo || undoBusy || !port.canEdit) return;
@@ -271,9 +284,15 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
                   {sizes.map((s, index) => (
                     <button
                       key={s.id ?? `normal-${index}`}
+                      ref={index === sizeIndex ? selectedSizeRef : undefined}
                       type='button'
                       className={`chip${index === sizeIndex ? ' on active' : ''}`}
                       data-testid={`bouquet-size-${index}`}
+                      data-size-id={
+                        presentationView === 'separate'
+                          ? (s.id ?? '')
+                          : undefined
+                      }
                       aria-pressed={index === sizeIndex}
                       onClick={() => setDetail({ id: model.id, sizeId: s.id })}
                     >
