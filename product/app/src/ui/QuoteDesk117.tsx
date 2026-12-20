@@ -2,7 +2,8 @@ import type * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { DraftList117 } from './DraftList117';
+import { DraftList117, type DraftFilter117 } from './DraftList117';
+import { LeaveSheet117 } from './LeaveSheet117';
 import { QuoteWorkspace117 } from './QuoteWorkspace117';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { listDrafts117 } from '../quote/listDrafts117';
@@ -12,14 +13,25 @@ import type { SavedWorkspace117 } from '../quote/saveWorkspace117';
 import { loadSentBase117 } from '../quote/saveEditor117';
 import type { Port117 } from '../quote/saveEditor117';
 import { begin117 } from '../quote/workspace117';
+import { untouched117 } from '../quote/untouched117';
 import type { Handoff117, Workspace117 } from '../quote/workspace117';
 import { ReviewQuote117 } from './ReviewQuote117';
 import { Answer117 } from './Answer117';
 import type { ReviewProps117 } from './reviewProps117';
 import { sameReviewScope117, type ReviewFactory117 } from '../shell/reviewFactory117';
+import { acceptFromEditor117, undoFromEditor117 } from '../quote/bookFromEditor117';
+import type { WorkshopTarget117 } from './workshopNav117';
 
 type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & { port: Port117; commit?: typeof saveWorkspace117; reviewFactory?: ReviewFactory117; initialList?: boolean };
-type ListMode117 = { back: boolean; waiting: boolean };
+type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
+/** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
+type Origin117 = { kind: 'home' } | { kind: 'list'; mode: ListMode117 } | { kind: 'clients' };
+/** #597 · A dónde lleva salir del borrador: «Volver» (su origen) o una pestaña. */
+type Leave117 = WorkshopTarget117 | 'back';
+type LeaveAsk117 = { leave: Leave117; fresh: boolean; incomplete: boolean };
+
+/** #597 · Qué recibe el foco después de una transición (web). */
+type Focus117 = 'book' | 'editor' | 'heading';
 type Opened117 = {
   state: Workspace117;
   base: SavedWorkspace117['base'];
@@ -30,6 +42,20 @@ type Feed117 = { key: string; port: Port117; rows: DraftRow117[] };
 type Toast117 = { id: number; text: string };
 
 const EMPTY_DRAFTS117: DraftRow117[] = [];
+const SAVED117 = 'Borrador guardado en Mis cotizaciones';
+const UNDO_FAILED117 = 'No se pudo deshacer. Quedó en Falta apartar.';
+const UNDO_WAITING117 = 'No se pudo deshacer. Quedó en Por responder.';
+const BOOK_WAITING117 = 'No se pudo apartar. Quedó en Por responder.';
+/** El pedido ya existe (se guardó mientras se salía de Apartar): no se deshizo nada. */
+const BOOKED117 = 'El pedido ya quedó apartado.';
+const UNAVAILABLE117 = 'Esta función aún no está disponible.';
+const FOCUS117: Record<Focus117, string> = {
+  book: '[data-testid="book-page"] h1',
+  editor: '[data-testid="editor-book"], [data-testid="editor-preview"]',
+  heading: 'h1, [role="heading"]',
+};
+/** #597 · Destinos que la entrada sabe abrir; salir del borrador hacia ellos lo guarda primero. */
+const LEAVE_TARGETS117: ReadonlySet<WorkshopTarget117> = new Set<WorkshopTarget117>(['home', 'agenda', 'clients', 'more', 'alerts']);
 const TOAST_INK117 = '#132e52';
 const TOAST_CREAM117 = '#ffffff';
 
@@ -61,6 +87,18 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [failed, setFailed] = useState(false);
   const [toast, setToast] = useState<Toast117 | null>(null);
   const [review, setReview] = useState<ReviewProps117 | null>(null);
+  const [toastBottom, setToastBottom] = useState<number | null>(null);
+  const [leaveAsk, setLeaveAsk] = useState<LeaveAsk117 | null>(null);
+  const rootRef = useRef<View>(null);
+  const listRef = useRef(list);
+  listRef.current = list;
+  const originRef = useRef<Origin117>(props.presetClient !== undefined ? { kind: 'clients' } : { kind: 'home' });
+  const bookDraftRef = useRef<NonNullable<ReviewProps117['bookDraft']>['current']>(null);
+  const bookOptionRef = useRef<string | null>(null);
+  const focusRef = useRef<Focus117 | null>(null);
+  const bookLeaveRef = useRef<((target: WorkshopTarget117) => void) | null>(null);
+  const canBookRef = useRef(props.canBook117);
+  canBookRef.current = props.canBook117;
 
   const ctxRef = useRef(props.ctx);
   const portRef = useRef(props.port);
@@ -137,7 +175,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     setFailed(false);
   }, []);
 
-  const openList = useCallback((back: boolean, waiting: boolean): void => {
+  const openList = useCallback((back: boolean, waiting: boolean, filter?: DraftFilter117): void => {
     if (!mountedRef.current || lockedRef.current) return;
     const ctx = ctxRef.current;
     const port = portRef.current;
@@ -146,7 +184,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     busyRef.current = false;
     setBusy(false);
     setOpenedSafe(null);
-    setList({ back, waiting });
+    setList(filter !== undefined ? { back, waiting, filter } : { back, waiting });
     void loadDrafts();
   }, [loadDrafts, setOpenedSafe]);
 
@@ -186,12 +224,19 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     return true;
   }, [openList]);
 
-  const openDraft = useCallback((id: string): void => {
-    if (id.length === 0) return;
-    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+  /** `then` corre una vez cuando termina, antes de mostrar el borrador: Apartar se cierra sin dejar ver Cotizar. */
+  const openDraft = useCallback((id: string, keepOrigin = false, then?: () => void): boolean => {
+    if (id.length === 0) return false;
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return false;
     const ctx = ctxRef.current;
     const port = portRef.current;
-    if (!port.current(ctx)) return;
+    if (!port.current(ctx)) return false;
+    let settled = false;
+    const settle = (): void => {
+      if (settled) return;
+      settled = true;
+      then?.();
+    };
     const ticket = ++ticketRef.current;
     busyRef.current = true;
     setBusy(true);
@@ -232,6 +277,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           busyRef.current = false;
           setBusy(false);
           if (!afterPort.current(afterCtx)) return;
+          settle();
           if (sentBase !== null && openReview(factory, id, sentBase, afterCtx, afterPort, generation, key)) {
             setLastId(id);
             return;
@@ -246,12 +292,19 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         showToast('No se pudo abrir el borrador. Revisa los precios.');
         return;
       }
+      settle();
       setOpenedSafe({ state: saved.state, base: saved.base, key, baseVersion });
       setLastId(id);
       setEditorSeq((seq) => seq + 1);
+      if (keepOrigin) focusRef.current = 'editor';
+      else {
+        const from = listRef.current;
+        originRef.current = from !== null ? { kind: 'list', mode: from } : { kind: 'home' };
+      }
       setList(null);
     };
-    void run();
+    void run().finally(settle);
+    return true;
   }, [openReview, setOpenedSafe, showToast]);
 
   const goHome = useCallback((): void => {
@@ -262,7 +315,199 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     setOpenedSafe(null);
     setList(null);
     setEditorSeq((seq) => seq + 1);
+    originRef.current = { kind: 'home' };
   }, [setOpenedSafe]);
+
+  /**
+   * #597 · Sale del borrador (o de Apartar abierto desde él) hacia `leave`. «Volver» regresa al origen del borrador:
+   * Mis cotizaciones con su filtro, la ficha de clientes o el inicio de Cotizar. `filter` abre la lista donde quedó la
+   * cotización cuando no se pudo deshacer («Falta apartar» o «Por responder»).
+   */
+  const goLeave = useCallback((leave: Leave117, notice: string | null, filter?: DraftFilter117): void => {
+    if (!mountedRef.current || lockedRef.current) return;
+    const origin = originRef.current;
+    if (leave === 'back' && origin.kind === 'list') {
+      openList(origin.mode.back, origin.mode.waiting, filter ?? origin.mode.filter);
+      focusRef.current = 'heading';
+      if (notice !== null) showToast(notice);
+      return;
+    }
+    if (leave === 'home' || (leave === 'back' && origin.kind === 'home')) {
+      if (filter !== undefined) openList(false, false, filter);
+      else goHome();
+      focusRef.current = 'heading';
+      if (notice !== null) showToast(notice);
+      return;
+    }
+    const target: WorkshopTarget117 = leave === 'back' ? 'clients' : leave;
+    goHome();
+    onHandoffRef.current({
+      input: { kind: 'navigation', target },
+      state: begin117(ctxRef.current),
+      ...(notice !== null ? { notice117: notice } : {}),
+    });
+  }, [goHome, openList, showToast]);
+
+  /** #597 · «Apartar pedido» del borrador ya guardado: lo anota enviado y aceptado y abre Apartar (P-122 A-R2). */
+  const startBook = useCallback(async (
+    factory: ReviewFactory117,
+    proposal: string,
+    option: string,
+    label: string | undefined,
+    base: ReviewProps117['base'],
+    ctx: QuoteDeskProps117['ctx'],
+    port: Port117,
+    generation: number,
+    key: string,
+    ticket: number,
+  ): Promise<void> => {
+    const release = (): void => {
+      busyRef.current = false;
+      setBusy(false);
+    };
+    const same = (): boolean => mountedRef.current
+      && !lockedRef.current
+      && ticketRef.current === ticket
+      && generationRef.current === generation
+      && ctxRef.current === ctx
+      && ctxRef.current.key === key
+      && portRef.current === port
+      && port.current(ctx);
+    if (!same()) return;
+    const token = ++reviewTokenRef.current;
+    const active = (): boolean => mountedRef.current
+      && !lockedRef.current
+      && reviewTokenRef.current === token
+      && sameReviewScope117(ctxRef.current, portRef.current, ctx, port);
+    const close = (result: 'draft' | 'sent' | 'undo' | 'answered'): void => {
+      if (!active()) return;
+      reviewTokenRef.current += 1;
+      setReview(null);
+      if (result === 'sent') openList(false, true);
+      else if (result === 'undo' || result === 'answered') openList(false, false);
+    };
+    let made: ReviewProps117;
+    try {
+      made = factory(proposal, base, active, close);
+    } catch {
+      reviewTokenRef.current += 1;
+      release();
+      showToast('No se pudo apartar. Vuelve a intentarlo.');
+      return;
+    }
+    if (made.canWrite !== undefined && !made.canWrite('pedidos')) {
+      reviewTokenRef.current += 1;
+      release();
+      showToast('Tu cuenta no puede apartar pedidos.');
+      return;
+    }
+    const props: ReviewProps117 = { ...made, ctx, proposal, base, current: () => active() && made.current(), close };
+    let started: Awaited<ReturnType<typeof acceptFromEditor117>>;
+    try {
+      started = await acceptFromEditor117(props, option, () => active() && same());
+    } catch {
+      started = { kind: 'draft' };
+    }
+    if (!active() || !same()) {
+      // Quedó anotada sin pantalla viva (bloqueo, otra cuenta): el borrador abierto ya es viejo y no se vuelve a él.
+      if (mountedRef.current) {
+        if (started.kind !== 'draft' || started.wrote === true) setOpenedSafe(null);
+        if (ticketRef.current === ticket) release();
+      }
+      return;
+    }
+    release();
+    if (started.kind === 'draft') {
+      reviewTokenRef.current += 1;
+      const say = (): void => showToast('No se pudo apartar. Vuelve a intentarlo.');
+      // Se anotó el envío y se quitó: el borrador se reabre desde lo guardado para que el siguiente guardado no choque
+      // con una versión vieja (re-revisión #597, Major 1).
+      if (started.wrote === true) {
+        if (!openDraft(proposal, true, say)) say();
+        return;
+      }
+      say();
+      return;
+    }
+    if (started.kind === 'waiting') {
+      reviewTokenRef.current += 1;
+      setOpenedSafe(null);
+      openList(false, false, 'Por responder');
+      focusRef.current = 'heading';
+      showToast(BOOK_WAITING117);
+      return;
+    }
+    const booked = started.base;
+    // El formulario de Apartar vuelve tal cual si se aparta otra vez la misma opción del mismo borrador.
+    const kept = bookDraftRef.current;
+    bookDraftRef.current = kept !== null
+      && bookOptionRef.current === option
+      && kept.proposal === proposal
+      && kept.workshop === ctx.data.workshop
+      && kept.session === ctx.data.sessionKey
+      ? { ...kept, base: booked }
+      : null;
+    bookOptionRef.current = option;
+    let leaving = false;
+    type Left117 = Awaited<ReturnType<typeof undoFromEditor117>>;
+    const undo = (latest: ReviewProps117['base'], after: (left: Left117, clear: () => void) => void): void => {
+      if (leaving || !active()) return;
+      leaving = true;
+      setReview((prev) => (prev !== null && prev.fromEditor117 !== undefined
+        ? { ...prev, fromEditor117: { ...prev.fromEditor117, leaving: true } }
+        : prev));
+      void (async () => {
+        let left: Left117;
+        try {
+          left = await undoFromEditor117({ ...props, base: latest }, latest);
+        } catch {
+          left = 'accepted';
+        }
+        if (!active()) return;
+        const clear = (): void => {
+          reviewTokenRef.current += 1;
+          setReview(null);
+        };
+        after(left, clear);
+      })();
+    };
+    const back = (latest: ReviewProps117['base']): void => {
+      undo(latest, (left, clear) => {
+        // Apartar sigue ocupado hasta que el borrador está listo: no asoma el inicio de Cotizar en medio.
+        if (left === 'draft') {
+          if (!openDraft(proposal, true, clear)) clear();
+          return;
+        }
+        clear();
+        if (left === 'booked') {
+          openList(false, false);
+          showToast(BOOKED117);
+        } else {
+          openList(false, false, left === 'waiting' ? 'Por responder' : 'Falta apartar');
+          focusRef.current = 'heading';
+          showToast(left === 'waiting' ? UNDO_WAITING117 : UNDO_FAILED117);
+        }
+      });
+    };
+    // Una pestaña tocada en Apartar también deshace: lo anotado solo queda si se apartó el pedido (revisión #597, M3).
+    bookLeaveRef.current = (target: WorkshopTarget117): void => {
+      undo(booked, (left, clear) => {
+        clear();
+        if (left === 'draft') goLeave(target, SAVED117);
+        else if (left === 'accepted') goLeave(target, UNDO_FAILED117, 'Falta apartar');
+        else if (left === 'waiting') goLeave(target, UNDO_WAITING117, 'Por responder');
+        else goLeave(target, BOOKED117);
+      });
+    };
+    setToast(null);
+    setOpenedSafe(null);
+    focusRef.current = 'book';
+    setReview({
+      ...props,
+      base: booked,
+      fromEditor117: { back, bookDraft: bookDraftRef, ...(label !== undefined ? { label } : {}) },
+    });
+  }, [goLeave, openDraft, openList, setOpenedSafe, showToast]);
 
   const retryLoad = useCallback((): void => {
     if (!mountedRef.current || lockedRef.current) return;
@@ -293,16 +538,24 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       onHandoffRef.current(handoff);
       return;
     }
-    if (input.kind === 'editor') {
-      const event = input.event;
-      const factory = event.kind === 'preview' ? reviewFactoryRef.current : undefined;
-      const preview = event.kind === 'preview' && factory !== undefined;
-      if (event.kind !== 'save' && !preview) {
+    // #597 (P-122 S1-R2) · Salir del borrador por «Volver» o por la barra guarda como «Guardar y salir» y va a donde se tocó.
+    const leaveTo: Leave117 | null = input.kind === 'navigation' && handoff.state.page === 'editor' && LEAVE_TARGETS117.has(input.target)
+      ? input.target
+      : input.kind === 'editor' && input.event.kind === 'back' ? 'back' : null;
+    if (input.kind === 'editor' || leaveTo !== null) {
+      const kind = input.kind === 'editor' ? input.event.kind : 'leave';
+      const factory = kind === 'preview' || kind === 'book' ? reviewFactoryRef.current : undefined;
+      const preview = kind === 'preview' && factory !== undefined;
+      const book = kind === 'book' && factory !== undefined;
+      if (kind !== 'save' && !preview && !book && leaveTo === null) {
         onHandoffRef.current(handoff);
         return;
       }
       if (busyRef.current) return;
       if (handoff.state.undo !== null) { showToast('Espera a que termine Deshacer.'); return; }
+      // Sin permiso de pedidos el botón no se muestra; si el evento llega igual, no se guarda ni se anota nada.
+      if (book && canBookRef.current === false) { showToast('Tu cuenta no puede apartar pedidos.'); return; }
+      const label = input.kind === 'editor' && input.event.kind === 'book' ? input.event.value : undefined;
       const portNow = portRef.current;
       const ctxNow = ctxRef.current;
       if (!portNow.current(ctxNow)) return;
@@ -341,30 +594,52 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         busyRef.current = false;
         setBusy(false);
         if (saved === null) {
+          if (leaveTo !== null) {
+            // Salir sin poder guardar: un borrador nuevo sin tocar sale; cualquier otro pregunta (lo perdido no vuelve).
+            const fresh = openedNow === null;
+            const state = handoff.state;
+            if (fresh && untouched117(state)) goLeave(leaveTo, null);
+            else {
+              const incomplete = (state.binding?.pair.parts ?? []).some((part) => part.recipe.rows.length === 0);
+              setLeaveAsk({ leave: leaveTo, fresh, incomplete });
+            }
+            return;
+          }
           showToast('Sin guardar');
           return;
         }
         const binding = saved.state.binding;
         const nextLast = binding !== null && binding !== undefined ? binding.pair.scope.proposal : null;
         if (typeof nextLast === 'string') setLastId(nextLast);
-        if (preview && factory !== undefined) {
+        if ((preview || book) && factory !== undefined) {
           const proposal = typeof nextLast === 'string' ? nextLast : (openedNow?.state.binding?.pair.scope.proposal ?? '');
           setOpenedSafe({ state: saved.state, base: saved.base, key, baseVersion: baseVersionRef.current });
           setEditorSeq((seq) => seq + 1);
           setList(null);
+          if (book) {
+            const option = saved.state.binding?.pair.scope.option ?? '';
+            busyRef.current = true;
+            setBusy(true);
+            void startBook(factory, proposal, option, label, saved.base, ctxNow, portNow, generation, key, ticket);
+            return;
+          }
           openReview(factory, proposal, saved.base, ctxNow, portNow, generation, key);
+          return;
+        }
+        if (leaveTo !== null) {
+          goLeave(leaveTo, SAVED117);
           return;
         }
         setOpenedSafe(null);
         setList({ back: false, waiting: false });
         void loadDrafts();
-        showToast('Borrador guardado en Mis cotizaciones');
+        showToast(SAVED117);
       };
       void run();
       return;
     }
     onHandoffRef.current(handoff);
-  }, [loadDrafts, openDraft, openList, openReview, rowsState, setOpenedSafe, showToast]);
+  }, [goLeave, loadDrafts, openDraft, openList, openReview, rowsState, setOpenedSafe, showToast, startBook]);
 
   useLayoutEffect(() => {
     mountedRef.current = true;
@@ -417,6 +692,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       busyRef.current = false;
       setBusy(false);
       setToast(null);
+      setLeaveAsk(null);
       setLoading(false);
       setFailed(false);
       setRowsState(null);
@@ -438,6 +714,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       busyRef.current = false;
       setBusy(false);
       setToast(null);
+      setLeaveAsk(null);
       setLoading(false);
       setFailed(false);
       setRowsState(null);
@@ -449,6 +726,22 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     void loadDrafts();
   }, [props.ctx, props.ctx.key, props.port, props.locked, loadDrafts]);
 
+  // #597 · Regla 08 de avisos breves: con el borrador a la vista el aviso no tapa su pie; se apoya justo encima.
+  useLayoutEffect(() => {
+    if (toast === null || Platform.OS !== 'web' || typeof document === 'undefined' || typeof document.querySelector !== 'function') {
+      setToastBottom(null);
+      return;
+    }
+    const root = rootRef.current as unknown as HTMLElement | null;
+    const foot = document.querySelector('[data-testid="editor-footer"]');
+    if (root === null || typeof root.getBoundingClientRect !== 'function' || foot === null || !root.contains(foot)) {
+      setToastBottom(null);
+      return;
+    }
+    const space = root.getBoundingClientRect().bottom - foot.getBoundingClientRect().top + 8;
+    setToastBottom(Number.isFinite(space) && space > 96 ? space : null);
+  }, [toast]);
+
   useEffect(() => {
     if (toast === null || props.locked) return;
     const timer = setTimeout(() => {
@@ -456,6 +749,30 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     }, 3000);
     return () => clearTimeout(timer);
   }, [toast, props.locked]);
+
+  // #597 · Regla 9: el foco va a la pantalla nueva (Apartar, el borrador o el título del destino) y no al inicio.
+  useEffect(() => {
+    const want = focusRef.current;
+    if (want === null || props.locked || Platform.OS !== 'web' || typeof requestAnimationFrame !== 'function') return;
+    let frames = 0;
+    let frame = 0;
+    const tick = (): void => {
+      if (focusRef.current !== want) return;
+      const root = rootRef.current as unknown as HTMLElement | null;
+      const el = root !== null && typeof root.querySelector === 'function' ? root.querySelector<HTMLElement>(FOCUS117[want]) : null;
+      if (el !== null) {
+        focusRef.current = null;
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        el.focus();
+        return;
+      }
+      frames += 1;
+      if (frames < 60) frame = requestAnimationFrame(tick);
+      else focusRef.current = null;
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  });
 
   const rows = rowsState !== null && rowsState.key === props.ctx.key && rowsState.port === props.port
     ? rowsState.rows
@@ -470,6 +787,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
 
   return (
     <View
+      ref={rootRef}
       style={[styles.root, props.locked ? { display: 'none' } : null]}
       pointerEvents={props.locked ? 'none' : 'auto'}
       accessibilityElementsHidden={props.locked}
@@ -480,6 +798,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           current="home"
           onOpen={(target) => {
             if (lockedRef.current) return;
+            if (answering !== null && answering.fromEditor117 !== undefined && bookLeaveRef.current !== null) {
+              // Solo una salida real deshace; lo que la entrada aún no abre (la cuenta) se queda en Apartar.
+              if (LEAVE_TARGETS117.has(target)) bookLeaveRef.current(target);
+              else showToast(UNAVAILABLE117);
+              return;
+            }
             if (answering !== null) {
               reviewTokenRef.current += 1;
               setReview(null);
@@ -514,10 +838,15 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
               textScale={props.textScale ?? 1}
               back={list.back}
               waiting={list.waiting}
+              {...(list.filter !== undefined ? { filter: list.filter } : {})}
               loading={loading}
               failed={failed}
               onRetry={retryLoad}
-              onFilter={() => { if (busyRef.current) { ticketRef.current += 1; busyRef.current = false; setBusy(false); } }}
+              onFilter={(filter) => {
+                if (busyRef.current) { ticketRef.current += 1; busyRef.current = false; setBusy(false); }
+                // «Volver» del borrador regresa a la pestaña de la lista que la florista eligió (revisión #597, m2).
+                if (filter !== undefined) setList((prev) => (prev !== null ? { ...prev, filter } : prev));
+              }}
               onHome={goHome}
               onPick={openDraft}
             />
@@ -536,10 +865,29 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       {answering === null && review !== null && !props.locked && sameReviewScope117(props.ctx, props.port, review.ctx, review.port) && review.current() ? (
         <ReviewQuote117 {...review} />
       ) : null}
+      {leaveAsk !== null && !props.locked ? (
+        <LeaveSheet117
+          night={props.night}
+          textScale={props.textScale ?? 1}
+          fresh={leaveAsk.fresh}
+          incomplete={leaveAsk.incomplete}
+          onStay={() => setLeaveAsk(null)}
+          onLeave={() => {
+            const ask = leaveAsk;
+            setLeaveAsk(null);
+            goLeave(ask.leave, null);
+          }}
+        />
+      ) : null}
       {!props.locked && toast !== null ? (
         <View
           pointerEvents="none"
-          style={[styles.toast, toast.text === 'Espera a que termine Deshacer.' && { top: 80, bottom: undefined }]}
+          style={[
+            styles.toast,
+            toast.text === 'Espera a que termine Deshacer.'
+              ? { top: 80, bottom: undefined }
+              : toastBottom !== null ? { bottom: toastBottom } : null,
+          ]}
           accessible
           accessibilityRole="alert"
           accessibilityLiveRegion="assertive"

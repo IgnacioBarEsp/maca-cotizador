@@ -35,4 +35,14 @@ export interface ReviewProps117 {
   ) => Promise<Fields | null>;
   mutate?: <T>(work: (deps: Port117['deps'], live?: () => boolean) => Promise<T>) => Promise<T | null>;
   close: (result: 'draft' | 'sent' | 'undo' | 'answered') => void;
+  /** #597 · Apartar abierto desde el borrador: empieza en Apartar y su «Volver» recibe la cotización vigente. */
+  fromEditor117?: {
+    back: (base: Fields) => void;
+    /** La opción que se aparta tal como la nombra el borrador («Opción 2 · Brisa · Normal»). */
+    label?: string;
+    /** El formulario de Apartar, que sobrevive a «Volver» y a volver a apartar la misma opción. */
+    bookDraft: NonNullable<ReviewProps117['bookDraft']>;
+    /** Mientras se deshace, Apartar no acepta otra acción. */
+    leaving?: boolean;
+  };
 }

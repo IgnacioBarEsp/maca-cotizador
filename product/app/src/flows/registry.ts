@@ -51,6 +51,9 @@ export const FLOWS: FlowRegistry = {
     Preferences117: { file: 'src/ui/Preferences117.web.tsx', name: 'Preferencias' },
     PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
     Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
+    WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
+    People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
+    SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
   },
   flows: [
     {
@@ -78,7 +81,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'DraftEditor', action: 'Laboratorio P-93: «Deshacer» local de la acción durante 7 s (el legado P-50/#416 conserva 5 s)', result: 'La acción local se revierte dentro de la ventana de 7 s', place: 'dato' },
         { screen: 'DraftEditor', action: 'Laboratorio P-94: abrir «Añadir flores e insumos» en el editor, buscar por nombre en el modal y elegir una fila', result: 'La opción activa suma +1 y el modal se cierra; cerrar sin elegir conserva la receta', place: 'hoja' },
         { screen: 'DraftEditor', action: 'Laboratorio P-95, abrir «Añadir segunda opción» y elegir un modelo u «Otra desde cero» en la ventana', result: 'Se activa la segunda opción. Quitar y deshacer recupera ambas y la selección. Dos toques para elegir y dos para retirar y deshacer.', place: 'hoja' },
-        { screen: 'DraftEditor', action: 'Laboratorio P-96 en Cotizar, desde catálogo, presupuesto o cero, cambiar la receta y comparar', result: 'La comparación conserva el precio y la sesión', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-97, «Guardar y salir» y retomar en Mis cotizaciones', result: 'Un toque para guardar y otro para retomar; uno más si hay filtro', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-98 HTML v1.17, «Ajustes y descuentos», importe y motivo o promoción', result: 'Tres toques y dos campos para descontar; dos toques para promoción. Cerrar conserva el precio.', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web F-02 P-99, Inicio Cotizar, ajustar, guardar, reiniciar y retomar en iPhone y PC', result: 'El flujo se conserva en taller web en iPhone y PC', place: 'dato' }, { screen: 'DraftEditor', action: 'F-02 P-100, Foto del ramo, adjuntar, cambiar, quitar y deshacer', result: 'Foto del ramo, adjuntar, cambiar, quitar y deshacer', place: 'dato' }
+        { screen: 'DraftEditor', action: 'Laboratorio P-96 en Cotizar, desde catálogo, presupuesto o cero, cambiar la receta y comparar', result: 'La comparación conserva el precio y la sesión', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-97, «Guardar y salir» y retomar en Mis cotizaciones', result: 'Un toque para guardar y otro para retomar; uno más si hay filtro', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-98 HTML v1.17, «Ajustes y descuentos», importe y motivo o promoción', result: 'Tres toques y dos campos para descontar; dos toques para promoción. Cerrar conserva el precio.', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web F-02 P-99, Inicio Cotizar, ajustar, guardar, reiniciar y retomar en iPhone y PC', result: 'El flujo se conserva en taller web en iPhone y PC', place: 'dato' }, { screen: 'DraftEditor', action: 'F-02 P-100, Foto del ramo, adjuntar, cambiar, quitar y deshacer', result: 'Foto del ramo, adjuntar, cambiar, quitar y deshacer', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web P-122 (#597), «Volver» o una pestaña de la barra con el borrador abierto', result: 'Guarda como «Guardar y salir» y va a donde se tocó con «Borrador guardado en Mis cotizaciones»; «Volver» regresa a donde se abrió el borrador (Mis cotizaciones, Clientes o Cotizar). Si no se pudo guardar lo escrito, la ventana «No se pudo guardar» ofrece «Seguir editando» o «Salir sin guardar»', place: 'dato' }
       ],
       taps: { usual: 8, long: 16, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
@@ -145,8 +148,10 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-06', name: 'Apartar el pedido', tab: 'hoy',
-      trigger: '«Apartar pedido» en la cotización aceptada, desde Hoy o Pedidos (#416, pasos 6 a 10)',
+      trigger: '«Apartar pedido» en la cotización aceptada, desde Hoy o Pedidos (#416, pasos 6 a 10); en el taller web también en el pie del borrador (P-122, #597)',
       steps: [
+        // P-122 · F-06 · taller web: del borrador a Apartar en un toque, en vez de siete.
+        { screen: 'DraftEditor', action: 'P-122 · En el borrador, «Apartar pedido» («Apartar opción N» con dos opciones); sin permiso de pedidos el botón no aparece', result: 'Guarda, anota la cotización como enviada por otro medio y luego aceptada en la opción a la vista (dos escrituras en orden) y abre Apartar con «Opción N · ramo · tamaño»; «Volver» o una pestaña en Apartar la regresan a borrador mientras no haya pedido y el formulario de Apartar se conserva para la misma opción', place: 'pantalla' },
         { screen: 'ReserveStep', action: 'Tocar el día en el calendario', result: 'Cuántos pedidos hay ese día; con menos de 48 horas avisa y deja seguir', place: 'dato' },
         { screen: 'ReserveStep', action: 'Recoge en tienda o A domicilio', result: 'Solo a domicilio se piden turno, calle, referencias, costo y quién recibe', place: 'dato' },
         { screen: 'ReserveStep', action: '«Todavía no» o «Ya lo recibí», con forma de pago y día', result: 'El pie dice «Falta» con su cifra', place: 'dato' },
@@ -452,9 +457,24 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'El pago marcado y su motivo; el pedido sigue disponible desde la agenda',
       exit: '«Volver» regresa al pedido; «Anular pago» pide confirmación con «Volver» para cerrarla sin anular; corregir fecha pide una fecha pasada distinta',
       endState: 'El pago confirmado, anulado o corregido, con el saldo y el historial actualizados',
+    },
+    {
+      id: 'F-25', name: 'Ajustes del taller y Personas', tab: 'ajustes',
+      trigger: 'Más › «Ajustes del taller»; Más › «Personas del taller» solo para administración',
+      steps: [
+        { screen: 'WorkshopSettings117', action: '«Apariencia», «Acceso» y «Datos del taller»', result: 'La apariencia, la entrada sin cuenta y las listas del taller con su conteo', place: 'pantalla' },
+        { screen: 'WorkshopSettings117', action: '«Borrar todos los ramos» y escribir BORRAR; «Recuperar lista anterior» y escribir RECUPERAR', result: 'Los ramos pasan a la Papelera por lote y vuelven los del último lote que siguen allí', place: 'hoja' },
+        { screen: 'People117', action: 'Aprobar acceso, Guardar permisos, Quitar acceso o Devolver acceso', result: 'La persona cambia de grupo o de permisos; quitar la deja en «Sin acceso» 90 días y la confirmación lo dice', place: 'pantalla' },
+        { screen: 'SinAcceso117', action: 'La cuenta en «Sin acceso» intenta entrar', result: 'La pantalla Sin acceso explica el estado y ofrece «Cerrar sesión»', place: 'pantalla' },
+      ],
+      taps: { usual: 2, long: 4, source: 'codigo' },
+      remember: 'La lista abierta y el último lote de cada lista en este teléfono; el detalle de la persona abierta',
+      exit: '«← Volver» regresa a Más; «Cancelar» cierra la confirmación sin mover la lista ni quitar el acceso',
+      endState: 'La apariencia, la entrada sin cuenta, las listas y las personas con su acceso al día',
     }
   ],
   guarded: [
+    { label: 'Salir sin guardar', file: 'src/ui/LeaveSheet117.tsx', kind: 'borra', guard: 'confirmar', issue: 597, how: 'Solo aparece cuando el borrador no se pudo guardar al salir; «Seguir editando» es la acción principal y conserva todo lo escrito' },
     { label: 'Quitar …', file: 'src/ui/Additions117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 545, how: 'El anfitrión restaura el detalle quitado en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar fecha', file: 'src/ui/Annual117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'El anfitrión restaura la fecha quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/Dates117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 547, how: 'Deshacer restaura la fecha fuerte o la promoción si el calendario no cambió' },
@@ -540,5 +560,10 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar … sin nombre …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» sin fila escrita, con su número; el aviso ofrece «Deshacer»', issue: 549 },
     { label: 'Quitar … …', file: 'src/ui/Rules117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'Es el nombre accesible de «Quitar turno» o «Quitar zona» con el nombre de la fila; el aviso ofrece «Deshacer»', issue: 549 },
     { label: 'Liquidar antes de entregar', file: 'src/ui/Rules117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El interruptor se vuelve a apagar; cambiarlo no cobra ni mueve dinero', issue: 549 },
+    { label: 'Borrar todos los ramos', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación que pide escribir BORRAR; mueve los ramos activos a la Papelera por lote y «Recuperar lista anterior» los devuelve mientras sigan allí (P-22)' },
+    { label: 'Borrar todas las flores e insumos', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación que pide escribir BORRAR; mueve los insumos activos a la Papelera por lote y «Recuperar lista anterior» los devuelve mientras sigan allí (P-22)' },
+    { label: 'Borrar todos los clientes', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación que pide escribir BORRAR; mueve los clientes activos a la Papelera por lote y «Recuperar lista anterior» los devuelve mientras sigan allí (P-22)' },
+    { label: 'Borrar', file: 'src/ui/WorkshopSettings117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Es el título y el botón de confirmar de la hoja de borrar en lote; solo se activa escribiendo BORRAR y «Cancelar» la cierra sin tocar nada' },
+    { label: 'Quitar acceso', file: 'src/ui/People117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 557, how: 'Abre la confirmación de People117 que dice «¿Quitar acceso a X?» y que la cuenta se olvida a los 90 días; el foco inicial está en «Cancelar» y no aparece sobre la propia cuenta' },
   ],
 };

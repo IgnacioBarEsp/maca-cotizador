@@ -172,6 +172,17 @@ describe('configuración de producción', () => {
     }
     assert.match(await problems({ ...fakeEnv(), PROD_WORKSHOP_ID: 'taller-ficticio' }), /PROD_WORKSHOP_ID tiene el valor de ejemplo/);
   });
+  it('permite el ID real reservado de Firebase solo con la opción explícita y mantiene estricto el resto', async () => {
+    const env = { ...fakeEnv(), PROD_FIREBASE_PROJECT_ID: 'maca-producto-ficticio' };
+    const { config } = await productionConfig(BASE, env, { compareWithQa: false, allowReservedFirebaseProjectId: true });
+    assert.equal(config.vars.FIREBASE_PROJECT_ID, 'maca-producto-ficticio');
+    await assert.rejects(main(['revisar-configuracion'], { env, print: silent }), /PROD_FIREBASE_PROJECT_ID tiene el valor de ejemplo/);
+    await main(['revisar-configuracion-taller'], { env, print: silent });
+    await assert.rejects(
+      main(['revisar-configuracion-taller'], { env: { ...fakeEnv(), PROD_WORKSHOP_ID: 'taller-ficticio' }, print: silent }),
+      /PROD_WORKSHOP_ID tiene el valor de ejemplo/,
+    );
+  });
 
   it('se niega a armar la copia si wrangler.app.jsonc no usa la entrada aislada (A1)', async () => {
     const historic = BASE.replace('"main": "src/isolated.ts"', '"main": "src/index.ts"');
@@ -446,6 +457,52 @@ describe('aviso de respaldo', () => {
     assert.equal(good, 0);
     assert.deepEqual(args, ['kv', 'key', 'get', 'respaldo/estado', '--binding', 'KV', '--remote', '--text', '--config', 'ficticio.jsonc']);
     await assert.rejects(main(['estado-respaldo', '--config', 'x', '--max-horas', '0'], { run: () => ({ status: 0 }) }), /max_horas_invalido/);
+  });
+  it('lee respaldo por API KV y alerta sin permiso 403', async () => {
+    const env = { ...fakeEnv(), CLOUDFLARE_API_TOKEN: 'token-ficticio' };
+    const capturado = capture();
+    const lineas = [];
+    const print = (linea) => {
+      lineas.push(linea);
+      if (typeof capturado === 'function') capturado(linea);
+      else if (typeof capturado?.print === 'function') capturado.print(linea);
+    };
+    let urlVista;
+    let autorizacion;
+    const fetch = async (url, init) => {
+      urlVista = url;
+      const headers = init?.headers;
+      autorizacion = typeof headers?.get === 'function'
+        ? headers.get('Authorization')
+        : (headers?.Authorization ?? headers?.authorization);
+      return new Response(JSON.stringify({ estado: 'ok', id: '2026-12-11', en: '2026-12-11T09:05:00Z' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const codigo = await main(['estado-respaldo', '--config', 'x', '--via-api-kv', 'si'], {
+      env,
+      now,
+      fetch,
+      print,
+    });
+    assert.equal(codigo, 0);
+    assert.equal(
+      urlVista,
+      `https://api.cloudflare.com/client/v4/accounts/${env.PROD_CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${env.PROD_KV_NAMESPACE_ID}/values/respaldo%2Festado`,
+    );
+    assert.equal(autorizacion, 'Bearer token-ficticio');
+
+    lineas.length = 0;
+    const codigo403 = await main(['estado-respaldo', '--config', 'x', '--via-api-kv', 'si'], {
+      env,
+      now,
+      fetch: async () => new Response('forbidden', { status: 403 }),
+      print,
+    });
+    assert.equal(codigo403, 1);
+    assert.match(lineas[0] ?? '', /^ALERTA/);
+    assert.match(lineas[0] ?? '', /QA_CLOUDFLARE_API_TOKEN_LECTURA_KV/);
   });
 });
 

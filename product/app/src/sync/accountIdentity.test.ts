@@ -2,8 +2,9 @@
 // lo que pasó, y nunca mandan la credencial del teléfono sin tenerla.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AccountClient, ACCOUNT_LEFT_FIREBASE, changePassword, PASSWORD_ACCOUNT_GONE, SignUpError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, linkDevice, OFFLINE, requestAccess, signUpWithPassword,
+  AccountClient, ACCOUNT_LEFT_FIREBASE, changePassword, PASSWORD_ACCOUNT_GONE, SignUpError, SinAccesoError, deleteFirebaseAccount, deleteServerAccount, LAST_ADMIN, linkDevice, OFFLINE, requestAccess, signUpWithPassword,
 } from './identity';
+import { SIN_ACCESO_TEXTO117 } from '../order/people117';
 import { floristError } from '../shell/floristError';
 
 const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -35,6 +36,22 @@ describe('crear cuenta y pedir acceso', () => {
     await expect(requestAccess('https://api.ejemplo.test', 't', 'Ana')).rejects.toThrow('Hay muchas solicitudes esperando.');
     vi.stubGlobal('fetch', answer(500, { error: 'internal', message: 'detalle interno' }));
     await expect(requestAccess('https://api.ejemplo.test', 't', 'Ana')).rejects.toThrow('No pude enviar tu solicitud');
+  });
+
+  it('traduce not_allowed/sin_acceso a SinAccesoError y nunca a «Revisa tu internet»', async () => {
+    vi.stubGlobal('fetch', answer(403, { error: 'not_allowed', account: 'sin_acceso' }));
+    const error = await requestAccess('https://api.ejemplo.test', 't', 'Ana').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(SinAccesoError);
+    expect((error as Error).message).toBe(SIN_ACCESO_TEXTO117);
+    expect((error as Error).message).not.toMatch(/internet/i);
+    vi.stubGlobal('fetch', answer(403, { error: 'not_allowed', account: 'pending' }));
+    await expect(requestAccess('https://api.ejemplo.test', 't', 'Ana')).rejects.toThrow('No pude enviar tu solicitud');
+  });
+
+  it('vincular una cuenta sin_acceso también lanza SinAccesoError', async () => {
+    vi.stubGlobal('fetch', answer(403, { error: 'not_allowed', account: 'sin_acceso' }));
+    await expect(linkDevice('https://api.ejemplo.test', 't', { installId: 'i' })).rejects.toBeInstanceOf(SinAccesoError);
+    await expect(linkDevice('https://api.ejemplo.test', 't', { installId: 'i' })).rejects.toThrow(SIN_ACCESO_TEXTO117);
   });
 });
 

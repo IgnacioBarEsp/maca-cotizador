@@ -3,6 +3,7 @@ import { renderCard117 } from './renderCard117';
 import type { PrivatePhotos117 } from './privatePhotos117';
 import type { Review117 } from './review117';
 import type { Confirmation117, Selection117 } from '../../../shared/src/domain/confirmation117';
+import { selection117 } from './choice117';
 
 export type Presentation117 = {
   card: Card117;
@@ -21,10 +22,9 @@ export async function present117(data: Review117, photos: PrivatePhotos117, curr
     const selections: Selection117[] = [];
     const chosenKeys: string[] = [];
     for (const part of data.parts) {
-      let key: string | null = null;
-      if (part.source === 'attached') key = part.attached;
-      else if (part.source === 'catalog') key = part.catalog;
-      else if (part.source === 'chosen') key = part.chosen;
+      const selection = selection117(part);
+      if (selection === null) return null;
+      const key = selection.key;
       let image: string | null = null;
       if (part.source !== 'none') {
         if (key === null) return null;
@@ -34,7 +34,7 @@ export async function present117(data: Review117, photos: PrivatePhotos117, curr
         if (part.source === 'chosen') chosenKeys.push(key);
       }
       options.push({ name: part.name, size: part.size, description: part.description, priceCents: part.priceCents, image });
-      selections.push({ option: part.option, size: part.size, source: part.source, key });
+      selections.push(selection);
     }
     let staged: ReadonlyMap<string, string> = new Map<string, string>();
     if (!data.sent && chosenKeys.length > 0) {

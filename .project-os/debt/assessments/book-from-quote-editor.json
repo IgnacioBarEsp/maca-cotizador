@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "book-from-quote-editor",
+  "date": "2026-12-19",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sin campos nuevos ni migración. Apartar y deshacer son dos escrituras en orden que el servidor admite; revisión adversaria de código y diseño en E-597 con los ocho Major corregidos. Dos huecos previos al cambio quedan como seguimiento en GitHub y no como deuda de este flujo: «⋮» y el botón de cuenta del borrador web, y el nombre «Ramo a medida» del pedido apartado desde un ramo de catálogo."
+}

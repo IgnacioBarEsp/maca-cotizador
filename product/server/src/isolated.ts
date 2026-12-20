@@ -38,7 +38,24 @@ export class BackupWorkflow extends HistoricBackupWorkflow {
 export default {
   async fetch(request: Request, env: IsolatedEnv): Promise<Response> {
     // Without a valid WORKSHOP_ID, guardIsolatedWorkshop answers server_error on every /api/v1 route.
-    return worker.fetch(request, isolatedEnv(env));
+    const response = await worker.fetch(request, isolatedEnv(env));
+    if (request.method === 'GET' && new URL(request.url).pathname === '/api/v1/health') {
+      const headers = new Headers(response.headers);
+      headers.set('X-Maca-Personas-Revision', '1');
+      const versionId = env.MACA_VERSION_METADATA?.id;
+      if (
+        typeof versionId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(versionId)
+      ) {
+        headers.set('X-Maca-Personas-Version', versionId);
+      }
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+    return response;
   },
 
   async scheduled(controller: ScheduledController, env: IsolatedEnv): Promise<void> {

@@ -471,8 +471,10 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     loadPeople: async () => setPeople((current) => current ?? PEOPLE),
     changePerson: async (uid: string, change: AccountAction) => {
       setPeople((current) => (current ?? PEOPLE).flatMap((entry) => entry.uid !== uid ? [entry]
-        : change.action === 'rechazar' || change.action === 'quitar' ? []
-          : [{ ...entry, status: 'activa' as const, role: change.role, permissions: change.permissions }]));
+        : change.action === 'rechazar' ? []
+          : change.action === 'quitar' ? [{ ...entry, status: 'sin_acceso' as const }]
+            : change.action === 'devolver' ? [{ ...entry, status: 'activa' as const }]
+              : [{ ...entry, status: 'activa' as const, role: change.role, permissions: change.permissions }]));
       if (change.action === 'aprobar' || change.action === 'rechazar') setAccount((current) => current && { ...current, pending: 0 });
       return true;
     },

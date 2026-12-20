@@ -38,6 +38,11 @@ const ui = vi.hoisted(() => ({
   saveBouquet: null as Props | null,
   more: null as Props | null,
   frame: null as Props | null,
+  workshopSettings: null as Props | null,
+  rules: null as Props | null,
+  prefs: null as Props | null,
+  peoplePage: null as Props | null,
+  notice: null as unknown,
   orderMounts: 0,
   clientMounts: 0,
   reset() {
@@ -51,6 +56,10 @@ const ui = vi.hoisted(() => ({
     this.saveBouquet = null;
     this.more = null;
     this.frame = null;
+    this.workshopSettings = null;
+    this.rules = null;
+    this.prefs = null;
+    this.peoplePage = null;
     this.orderMounts = 0;
     this.clientMounts = 0;
   },
@@ -59,7 +68,10 @@ const ui = vi.hoisted(() => ({
 vi.mock('react-native', () => ({
   Platform: { OS: 'web' },
   Pressable: ({ children }: Props) => children ?? null,
-  Text: () => null,
+  Text: ({ accessibilityRole, children }: Props) => {
+    if (accessibilityRole === 'alert') ui.notice = children;
+    return null;
+  },
   View: ({ children }: Props) => children ?? null,
 }));
 vi.mock('expo-crypto', () => {
@@ -80,6 +92,10 @@ vi.mock('../ui/Dates117', () => ({ Dates117: (props: Props) => { ui.dates = prop
 vi.mock('../ui/Purchases117', () => ({ Purchases117: (props: Props) => { ui.purchases = props; return null; } }));
 vi.mock('../ui/More117', () => ({ More117: (props: Props) => { ui.more = props; return null; } }));
 vi.mock('../ui/Sales117', () => ({ Sales117: () => null }));
+vi.mock('../ui/WorkshopSettings117', () => ({ WorkshopSettings117: (props: Props) => { ui.workshopSettings = props; return null; } }));
+vi.mock('../ui/Rules117', () => ({ Rules117: (props: Props) => { ui.rules = props; return null; } }));
+vi.mock('../ui/Preferences117.web', () => ({ Preferences117: (props: Props) => { ui.prefs = props; return null; } }));
+vi.mock('../ui/People117', () => ({ People117: (props: Props) => { ui.peoplePage = props; return null; } }));
 vi.mock('../ui/Clients117', async () => {
   const React = await import('react');
   return { Clients117: (props: Props) => { ui.clients = props; React.useState(() => { ui.clientMounts += 1; return null; }); return null; } };
@@ -245,6 +261,28 @@ beforeEach(() => {
 });
 
 describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
+  it('#597: al llegar desde el borrador por la barra avisa que quedó guardado; desde el editor sin guardar no navega', async () => {
+    await makeWorld(['pedidos']);
+    await act(async () => {
+      ui.quoteDesk!.onHandoff({ input: { kind: 'navigation', target: 'agenda' }, state: { page: 'editor' } });
+    });
+    ui.notice = null;
+    await redraw();
+    expect(ui.orders).toBeNull();
+    expect(ui.notice).toBe('Esta función aún no está disponible.');
+    await act(async () => {
+      ui.quoteDesk!.onHandoff({
+        input: { kind: 'navigation', target: 'agenda' },
+        state: { page: 'home' },
+        notice117: 'Borrador guardado en Mis cotizaciones',
+      });
+    });
+    ui.notice = null;
+    await redraw();
+    expect(ui.orders).not.toBeNull();
+    expect(ui.notice).toBe('Borrador guardado en Mis cotizaciones');
+  });
+
   it('una sync a mitad de un guardado de pedidos no rompe el cableado', async () => {
     const world = await makeWorld(['pedidos']);
     const orders = await openAgenda();
@@ -347,6 +385,83 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     let source: unknown = null;
     await act(async () => { source = await ui.purchases!.load(); });
     expect(source).not.toBeNull();
+  });
+
+  it.each([
+    ['con permiso de catálogo edita', ['catalogo'] as Permission[], false],
+    ['sin permiso de catálogo solo lee', [] as Permission[], true],
+  ])('Ajustes del taller abre «Reglas y precios» de #549: %s y vuelve a Ajustes del taller', async (_name, permissions, readOnly) => {
+    await makeWorld(permissions);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('workshopSettings'); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.rules).toBeNull();
+
+    await act(async () => { ui.workshopSettings!.onRules(); });
+    await redraw();
+    await redraw();
+    expect(ui.rules).not.toBeNull();
+    expect(ui.rules!.readOnly).toBe(readOnly);
+    expect(ui.rules!.valores).toBeDefined();
+
+    ui.workshopSettings = null;
+    ui.more = null;
+    await act(async () => { ui.rules!.onBack(); });
+    await redraw();
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.more).toBeNull();
+  });
+
+  it('Preferencias y Existencias abiertas desde Ajustes del taller vuelven a Ajustes del taller (m3)', async () => {
+    await makeWorld(['catalogo']);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('workshopSettings'); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+
+    await act(async () => { ui.workshopSettings!.onPreferences(); });
+    await redraw();
+    await redraw();
+    expect(ui.prefs).not.toBeNull();
+
+    ui.workshopSettings = null;
+    ui.more = null;
+    await act(async () => { ui.prefs!.onBack(); });
+    await redraw();
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.more).toBeNull();
+
+    await act(async () => { ui.workshopSettings!.onStock(); });
+    await redraw();
+    await redraw();
+    expect(ui.materials).not.toBeNull();
+
+    ui.workshopSettings = null;
+    ui.more = null;
+    await act(async () => { ui.materials!.back(); });
+    await redraw();
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.more).toBeNull();
+  });
+
+  it('una colaboradora que abre Personas va a Ajustes del taller (Mi cuenta aún no existe, #562)', async () => {
+    await makeWorld([]);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('people'); });
+    await redraw();
+    expect(ui.peoplePage).not.toBeNull();
+    expect(ui.peoplePage!.admin).toBe(false);
+
+    ui.more = null;
+    await act(async () => { ui.peoplePage!.onAccount(); });
+    await redraw();
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.more).toBeNull();
   });
 
   it('con la fase bloqueada o frase el guardado se rechaza antes de encolar', async () => {

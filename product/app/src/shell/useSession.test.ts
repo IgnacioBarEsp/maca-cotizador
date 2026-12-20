@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   /** What the server answers every push and pull with, when a test sets it (D-054). */
   answer: null as null | { status: number; body: unknown },
   DeviceRevokedError: class DeviceRevokedError extends Error {},
+  SinAccesoError: class SinAccesoError extends Error {},
+  requestAccess: async (..._args: unknown[]): Promise<'pendiente' | 'activa'> => 'pendiente',
 }));
 
 vi.mock('react-native', () => ({
@@ -73,6 +75,8 @@ vi.mock('../sync/identity', () => ({
   },
   REQUEST_SENT: 'solicitud enviada',
   SignUpError: class extends Error { code?: string; },
+  SinAccesoError: state.SinAccesoError,
+  requestAccess: (...args: unknown[]) => state.requestAccess(...args),
 }));
 vi.mock('../web/web-platform', () => ({
   acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
@@ -817,8 +821,51 @@ describe('#262 decisiones delegadas D-054, D-056 y Q1 de la rerevisión, con la 
     await until(() => probe.api!.session?.linkedCode === null);
     const { ACCOUNT_REMOVED, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
     expect(probe.api!.message).toBe(`${ACCOUNT_REMOVED}${ACCOUNT_REMOVED_ASIDE}`);
+    expect(probe.api!.sinAcceso).toBe(true);
     expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
     await settle();
+    await unmount();
+  });
+
+  it('#557 m4: si la cuenta de Bety se borró desde otro teléfono, no se pide devolver el acceso', async () => {
+    state.answer = { status: 401, body: { error: 'device_revoked', revoked: 'account', reason: 'deleted' } };
+    const { probe, until, settle, unmount } = await mount(parkedWithEmail);
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'revoked');
+    await until(() => probe.api!.session?.linkedCode === null);
+    const { ACCOUNT_DELETED_ELSEWHERE, ACCOUNT_REMOVED_ASIDE } = await import('./useSession');
+    expect(ACCOUNT_DELETED_ELSEWHERE).toBe('Tu cuenta se borró. Puedes crear una nueva o seguir sin cuenta.');
+    const { accountDeletedMessage117 } = await import('./useSession');
+    expect(accountDeletedMessage117({ allowGuest: false })).toBe('Tu cuenta se borró. Puedes crear una nueva.');
+    expect(accountDeletedMessage117({ allowGuest: true })).toBe(ACCOUNT_DELETED_ELSEWHERE);
+    expect(accountDeletedMessage117(null)).toBe(ACCOUNT_DELETED_ELSEWHERE);
+    expect(probe.api!.message).toBe(`${ACCOUNT_DELETED_ELSEWHERE}${ACCOUNT_REMOVED_ASIDE}`);
+    expect(probe.api!.message).not.toMatch(/devuelva|devuelvan/);
+    expect(probe.api!.sinAcceso).toBe(false);
+    expect(probe.api!.parked.map((entry) => entry.uid)).toEqual(['uid-ana']);
+    await settle();
+    await unmount();
+  });
+
+  it('entrar con una cuenta sin_acceso deja el estado para SinAcceso117 y «Cerrar sesión» cierra sesión de verdad', async () => {
+    const { probe, act, until, settle, unmount } = await mount();
+    await until(() => probe.api?.phase === 'lista' && probe.api.session !== null);
+    state.signIn = async () => token('uid-ana', 'ana.ficticia@ejemplo.test');
+    state.linkDevice = async () => { throw new state.SinAccesoError(); };
+    let entered = true;
+    await act(async () => {
+      entered = await probe.api!.link('ana.ficticia@ejemplo.test', 'clave-ficticia');
+    });
+    await until(() => probe.api?.sinAcceso === true);
+    expect(entered).toBe(false);
+    expect(probe.api!.sinAcceso).toBe(true);
+    let signedOut = false;
+    await act(async () => {
+      signedOut = await probe.api!.signOut();
+    });
+    await settle();
+    expect(signedOut).toBe(true);
+    expect(probe.api!.sinAcceso).toBe(false);
+    expect(probe.api!.accountNote).toContain('Cerraste sesión');
     await unmount();
   });
 
