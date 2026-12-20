@@ -680,6 +680,17 @@ export function MaterialForm117(props: MaterialForm117Props) {
             Confirmar costos de este insumo
           </button>
         </div>
+        {original && props.toBin ? (
+          <button
+            type="button"
+            className="link red"
+            data-testid="stock-bin"
+            disabled={busy}
+            onClick={props.toBin}
+          >
+            Mover a la papelera
+          </button>
+        ) : null}
       </form>
     </dialog>
   );
