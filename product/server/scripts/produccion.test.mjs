@@ -172,6 +172,17 @@ describe('configuración de producción', () => {
     }
     assert.match(await problems({ ...fakeEnv(), PROD_WORKSHOP_ID: 'taller-ficticio' }), /PROD_WORKSHOP_ID tiene el valor de ejemplo/);
   });
+  it('permite el ID real reservado de Firebase solo con la opción explícita y mantiene estricto el resto', async () => {
+    const env = { ...fakeEnv(), PROD_FIREBASE_PROJECT_ID: 'maca-producto-ficticio' };
+    const { config } = await productionConfig(BASE, env, { compareWithQa: false, allowReservedFirebaseProjectId: true });
+    assert.equal(config.vars.FIREBASE_PROJECT_ID, 'maca-producto-ficticio');
+    await assert.rejects(main(['revisar-configuracion'], { env, print: silent }), /PROD_FIREBASE_PROJECT_ID tiene el valor de ejemplo/);
+    await main(['revisar-configuracion-taller'], { env, print: silent });
+    await assert.rejects(
+      main(['revisar-configuracion-taller'], { env: { ...fakeEnv(), PROD_WORKSHOP_ID: 'taller-ficticio' }, print: silent }),
+      /PROD_WORKSHOP_ID tiene el valor de ejemplo/,
+    );
+  });
 
   it('se niega a armar la copia si wrangler.app.jsonc no usa la entrada aislada (A1)', async () => {
     const historic = BASE.replace('"main": "src/isolated.ts"', '"main": "src/index.ts"');
