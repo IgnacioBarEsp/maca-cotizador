@@ -1,4 +1,13 @@
 import { readBooking117 } from '../../shared/src/domain/booking-fields117';
+import { readDeliveryRules } from '../../shared/src/domain/delivery';
+import {
+  PLATFORM_EXCEPTION_RULE_117,
+  PLATFORM_ORIGIN_117,
+  PLATFORM_REFERENCE_MAX_117,
+  normalizePlatformReference117,
+  platformDeliveryWarnings117,
+  platformOrderReference117,
+} from '../../shared/src/domain/platform-order117';
 import { validExtrasCatalog545 } from '../../shared/src/domain/addition-catalog117';
 import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/booking117';
 import { extrasCents545 } from '../../shared/src/domain/additions117';
@@ -34,7 +43,6 @@ import { answerTransition117 } from '../../shared/src/domain/answer117';
 import { foldText555, isBinned555, reactivationState555, refundablePayments555, REFUND_NOTE555, UNDO_WINDOW_555_MS, type RefundPayment555 } from '../../shared/src/domain/bin555';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { deliveryEditProblem117, isDeliveryEditFields117 } from '../../shared/src/domain/delivery-edit117';
-import { readDeliveryRules } from '../../shared/src/domain/delivery';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../../shared/src/domain/tracking117';
@@ -120,8 +128,22 @@ interface Plan {
   deliveryEditGuard622?: DeliveryEditGuard622;
   /** #555: the batch rechecks current device/account permission; a guard abort answers forbidden if it no longer holds. */
   permissionGuard555?: PapeleraPermission555;
+  /** #94: platform order creates recheck current device/account/workshop/epoch permission inside the batch. */
+  platformGuard117?: PlatformOrderGuard117;
   /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
   epochGuarded117?: boolean;
+}
+
+interface SqlCondition117 {
+  sql: string;
+  params: unknown[];
+}
+
+interface PlatformOrderGuard117 {
+  /** Optional: reactivation keeps its existing #555 permission guard. */
+  permissionInvalid?: SqlCondition117;
+  /** Kept apart from permissionInvalid so a lost epoch answers epoch_changed, not forbidden. */
+  epochInvalid: SqlCondition117;
 }
 
 interface PapeleraPermission555 {
@@ -264,12 +286,12 @@ export async function push(
   budget: QueryBudget,
   now = Date.now(),
   seed?: SeedGuard,
-  epoch?: string,
+  requestEpoch?: string,
 ): Promise<PushOutcome> {
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
   for (const op of ops) {
-    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, epoch);
+    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, requestEpoch);
     if (!result) break;
     outcome.results.push(result);
   }
@@ -333,9 +355,7 @@ async function applyOperation(
   op: Operation,
   nowIso: string,
   budget: QueryBudget,
-  outcome: PushOutcome,
-  seed?: SeedGuard,
-  epoch?: string,
+  outcome: PushOutcome, seed?: SeedGuard, requestEpoch?: string,
 ): Promise<OpResult | null> {
   if (!budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
   const problem = validate(op, device);
@@ -411,9 +431,9 @@ async function applyOperation(
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
     // #560/#628: the explicit order-extensions flag freezes new tracking writes without touching existing reads.
     if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
-    const plan = await planOperation(env, device, op, current, nowIso);
+    const plan = await planOperation(env, device, op, current, nowIso, requestEpoch);
     if (!('statements' in plan)) return plan;
-    const guardedEpoch = plan.epochGuarded117 ? epoch : undefined;
+    const guardedEpoch = plan.epochGuarded117 ? requestEpoch : undefined;
     if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
@@ -452,7 +472,7 @@ async function applyOperation(
         ),
       );
       // #560/#622: one shared epoch guard covers tracking and «Editar entrega» batches.
-      const epochForBatch = guardedEpoch ?? (plan.deliveryEditGuard622 ? epoch : undefined);
+      const epochForBatch = guardedEpoch ?? (plan.deliveryEditGuard622 ? requestEpoch : undefined);
       if (epochForBatch !== undefined) guards.push(epochGuard117(env, epochForBatch));
       if (plan.deliveryEditGuard622) {
         guards.push(...deliveryEditGuardStatements622(env, device, plan.deliveryEditGuard622));
@@ -467,7 +487,7 @@ async function applyOperation(
       }
     } catch {
       // #560/#622: an epoch restoration aborts the batch; answer with fresh epoch metadata instead of retrying.
-      const checkedEpoch = guardedEpoch ?? (plan.deliveryEditGuard622 ? epoch : undefined);
+      const checkedEpoch = guardedEpoch ?? (plan.deliveryEditGuard622 ? requestEpoch : undefined);
       if (checkedEpoch !== undefined) await requireEpoch117(env, checkedEpoch);
       // #622: a live delivery-edit guard aborted because the current session lost its right: answer like a fresh
       // validation. Any other abort (setting rule change, stale order, duplicate) re-reads and revalidates the op.
@@ -480,6 +500,17 @@ async function applyOperation(
       // #555: if the batch's permission guard aborted because the account lost its right meanwhile, answer forbidden.
       if (plan.permissionGuard555 && !(await papeleraPermissionGranted555(env, device, plan.permissionGuard555))) {
         return invalid(op, 'forbidden', current);
+      }
+      // #94: platform creates and reactivations answer epoch_changed when the request epoch lost,
+      // forbidden when permission did.
+      if (plan.platformGuard117) {
+        if (await sqlConditionHolds117(env, plan.platformGuard117.epochInvalid)) {
+          const { epoch, restoredAtSeq } = await currentEpoch(env);
+          throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+        }
+        if (plan.platformGuard117.permissionInvalid && await sqlConditionHolds117(env, plan.platformGuard117.permissionInvalid)) {
+          return invalid(op, 'forbidden', current);
+        }
       }
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
@@ -497,6 +528,7 @@ async function planOperation(
   op: Operation,
   current: RecordRow | null,
   nowIso: string,
+  requestEpoch?: string,
 ): Promise<Plan | OpResult> {
   const applied = env.DB.prepare('INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)').bind(
     op.opId,
@@ -536,6 +568,10 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      // #628: creating platform orders stays disabled for a previous reader unless the deployment enables it.
+      if (op.entity === 'order' && op.fields.origin === PLATFORM_ORIGIN_117 && !orderExtensions117Enabled(env)) {
+        return invalid(op, 'origin_not_enabled', null);
+      }
       // A new pickup order starts without shipping fee; an existing order may keep the agreed fee when edited.
       if (op.entity === 'order' && op.fields.modality === 'recoleccion' && Number(op.fields.shippingCents) !== 0) {
         return invalid(op, 'bad_fields:shippingCents:recoleccion', null);
@@ -558,7 +594,7 @@ async function planOperation(
       // #560: el alta de un pedido descarta la metadata implícita de seguimiento antes de validar; decide el Worker.
       const recordFields = op.entity === 'order' ? { ...op.fields } : op.fields;
       if (op.entity === 'order') delete recordFields.track117;
-      const createProblem = validateRecord(op.entity, recordFields) ?? newImpossibleInstant(op.entity, null, recordFields);
+      const createProblem = validateRecord(op.entity, recordFields, { create: true }) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
@@ -592,7 +628,7 @@ async function planOperation(
           ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
         };
       }
-      const order = await prepareOrder(env, device, op, nowIso, log);
+      const order = await prepareOrder(env, device, op, nowIso, log, requestEpoch);
       if (!('fields' in order)) return order;
       // #560: en el alta no hay elección por pedido. Se descarta la metadata de seguimiento que envíe el
       // teléfono (aunque venga de un ajuste local viejo) y solo decide el ajuste canónico de D1.
@@ -657,14 +693,18 @@ async function planOperation(
         return {
           statements: checkoutStatements,
           returnedRecord: prefix.length,
+          ...(order.platformGuard117 ? { platformGuard117: order.platformGuard117 } : {}),
           ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
           ...(epochGuarded117 && { epochGuarded117: true }),
         };
       }
-      const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
+      const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create'), ...(order.beforeInsert ?? [])];
+      const dependency = order.dependency ?? (op.fields.origin === PLATFORM_ORIGIN_117
+        ? undefined
+        : { entity: 'quote' as const, id: String(op.fields.quoteId), revision: order.quoteRevision });
       const createStatements = [
         ...prefix,
-        insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }),
+        insertRecord(order.fields, dependency),
         ...order.extra,
       ];
       if (trackingSettingGuard) createStatements.push(trackingSettingGuard);
@@ -672,6 +712,7 @@ async function planOperation(
       return {
         statements: createStatements,
         returnedRecord: prefix.length,
+        ...(order.platformGuard117 ? { platformGuard117: order.platformGuard117 } : {}),
         ...(trackingPermission555 && { permissionGuard555: trackingPermission555 }),
         ...(epochGuarded117 && { epochGuarded117: true }),
       };
@@ -912,6 +953,33 @@ async function planOperation(
           Object.assign(merged, track.extra);
         }
       }
+      // #94/#555: reactivating a cancelled platform order never brings back a duplicate active external folio,
+      // comparing normalized equivalents against raw legacy rows too. The batch repeats the same snapshot check and
+      // keeps the request epoch, including the atomic refund lane and its reversals.
+      let platformReactivationGuard: D1PreparedStatement[] = [];
+      let platformReactivationGuard117: PlatformOrderGuard117 | undefined;
+      if (
+        op.entity === 'order'
+        && before.origin === PLATFORM_ORIGIN_117
+        && before.state === 'cancelado'
+        && merged.state !== 'cancelado'
+      ) {
+        const conditions: SqlCondition117[] = [];
+        const reference = platformOrderReference117(before);
+        if (reference) {
+          const activeRows = await activePlatformOrders117(env);
+          const collision = activeRows.find((row) => row.id !== op.entityId && platformRowReference117(row) === reference);
+          if (collision) return invalid(op, 'duplicate_active', current);
+          conditions.push(platformActiveSnapshotCondition117(activeRows));
+        }
+        const expectedEpoch = requestEpoch !== undefined
+          ? requestEpoch
+          : (await env.DB.prepare("SELECT value FROM meta WHERE key = 'epoch'").first<{ value: string }>())?.value ?? null;
+        const epochInvalid = platformEpochInvalid117(expectedEpoch);
+        conditions.push(epochInvalid);
+        platformReactivationGuard = [platformAbortGuard117(env, conditions)];
+        platformReactivationGuard117 = { epochInvalid };
+      }
       const trackPermission117 = trackingPermission117(op);
       const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged) ?? trackPermission117;
       const refundPermission555 = permission555 ?? { allowOwnUndo: false, permission: permissionFor(op.entity) };
@@ -942,6 +1010,7 @@ async function planOperation(
       const updateLog = log(op.entity, op.entityId, presentations ? PRESENTATIONS_LOG_KIND : 'update');
       const statements: D1PreparedStatement[] = refundPlan
         ? [
+            ...platformReactivationGuard,
             refundPlan.guard,
             applied,
             // The update takes its new seq from this change_log row as it lands, all inside the same batch.
@@ -952,6 +1021,7 @@ async function planOperation(
             ...removedImageStatements,
           ]
         : [
+            ...platformReactivationGuard,
             ...(permission555 ? [papeleraPermissionGuard555(env, device, permission555)] : []),
             applied,
             updateOrder,
@@ -1004,6 +1074,7 @@ async function planOperation(
         statements,
         ...(deliveryEdit ? { deliveryEditGuard622: deliveryEditGuard622(deliverySettingRow) } : {}),
         ...(permissionGuard555 && { permissionGuard555 }),
+        ...(platformReactivationGuard117 && { platformGuard117: platformReactivationGuard117 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
         ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
       };
@@ -1281,16 +1352,29 @@ async function presentationPredecessor(env: Env, op: Operation, current: RecordR
     && (proof.kind === PRESENTATIONS_LOG_KIND || proof.kind === 'create');
 }
 
+type PreparedOrder = {
+  fields: Fields;
+  extra: D1PreparedStatement[];
+  quoteWrites: D1PreparedStatement[];
+  quoteRevision: number;
+  dependency?: { entity: EntityName; id: string; revision?: number };
+  /** Statements that must run before inserting the order, such as the atomic platform reference guard. */
+  beforeInsert?: D1PreparedStatement[];
+  /** #94: platform order create permission guard, inspected after a batch abort. */
+  platformGuard117?: PlatformOrderGuard117;
+};
+
 async function prepareOrder(
   env: Env,
   device: DeviceContext,
   op: Operation,
   nowIso: string,
   log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
-): Promise<{ fields: Fields; extra: D1PreparedStatement[]; quoteWrites: D1PreparedStatement[]; quoteRevision: number } | OpResult> {
+  requestEpoch?: string,
+): Promise<PreparedOrder | OpResult> {
   const { quoteId, folio: requested, state, origin } = op.fields;
   const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
-  if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
+  if (origin === PLATFORM_ORIGIN_117) return preparePlatformOrder117(env, device, op, nowIso, requestEpoch);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
     return invalid(op, 'bad_state_transition', null);
@@ -1480,6 +1564,293 @@ async function prepareOrder(
     quoteWrites,
     extra: [
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
+      env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
+      env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
+    ],
+  };
+}
+
+/** Minimum stored order identity needed to detect an active external folio collision. */
+interface ActivePlatformOrder117 {
+  id: string;
+  originRef: string | null;
+  origin: string | null;
+  state: string | null;
+}
+
+async function activePlatformOrders117(env: Env): Promise<ActivePlatformOrder117[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT id,
+       json_extract(fields, '$.originRef') AS originRef,
+       json_extract(fields, '$.origin') AS origin,
+       json_extract(fields, '$.state') AS state
+     FROM records
+     WHERE entity = 'order' AND deleted_at IS NULL
+       AND json_extract(fields, '$.origin') = ?
+       AND COALESCE(json_extract(fields, '$.state'), '') <> 'cancelado'
+     ORDER BY created_seq, id`,
+  ).bind(PLATFORM_ORIGIN_117).all<ActivePlatformOrder117>();
+  return results;
+}
+
+/** Normalized external folio of a stored order, also accepting raw legacy spellings. */
+function platformRowReference117(row: ActivePlatformOrder117): string {
+  if (row.origin !== PLATFORM_ORIGIN_117 || typeof row.originRef !== 'string') return '';
+  return normalizePlatformReference117(row.originRef);
+}
+
+function platformSettingCondition117(setting: RecordRow | null): SqlCondition117 {
+  if (setting && !setting.deleted_at) {
+    return {
+      sql: `NOT EXISTS (
+        SELECT 1 FROM records
+        WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL AND revision = ? AND fields = ?
+      )`,
+      params: [SETTING_ID, setting.revision, setting.fields],
+    };
+  }
+  return {
+    sql: `EXISTS (SELECT 1 FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL)`,
+    params: [SETTING_ID],
+  };
+}
+
+/**
+ * The active platform folio set observed while planning must keep the same membership and external
+ * references until the batch commits. Only id/originRef/origin/state travel: revisions, unrelated
+ * fields and non-cancelled state transitions do not affect folio uniqueness. Raw legacy spellings
+ * stay covered because the planned set is normalized in JS and originRef changes abort safely.
+ */
+function platformActiveSnapshotCondition117(rows: readonly ActivePlatformOrder117[]): SqlCondition117 {
+  const snapshot = rows.map((row) => ({
+    id: row.id,
+    originRef: row.originRef,
+    origin: row.origin,
+    state: row.state,
+  }));
+  return {
+    sql: `(SELECT COUNT(*) FROM records
+          WHERE entity = 'order' AND deleted_at IS NULL
+            AND json_extract(fields, '$.origin') = ?
+            AND COALESCE(json_extract(fields, '$.state'), '') <> 'cancelado') <> ?
+      OR EXISTS (
+        SELECT 1 FROM json_each(?) expected
+        WHERE NOT EXISTS (
+          SELECT 1 FROM records r
+          WHERE r.entity = 'order' AND r.id = json_extract(expected.value, '$.id')
+            AND r.deleted_at IS NULL
+            AND json_extract(r.fields, '$.origin') = ?
+            AND json_extract(r.fields, '$.origin') = json_extract(expected.value, '$.origin')
+            AND COALESCE(json_extract(r.fields, '$.state'), '') <> 'cancelado'
+            AND json_extract(r.fields, '$.originRef') IS json_extract(expected.value, '$.originRef')
+        )
+      )`,
+    params: [PLATFORM_ORIGIN_117, snapshot.length, JSON.stringify(snapshot), PLATFORM_ORIGIN_117],
+  };
+}
+
+function platformAbortGuard117(env: Env, conditions: readonly SqlCondition117[]): D1PreparedStatement {
+  const sql = conditions.map(({ sql: condition }) => `(${condition})`).join(' OR ');
+  return env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${sql}`)
+    .bind(...conditions.flatMap(({ params }) => params));
+}
+
+/** SQL boolean that is true when the current device/account/workshop no longer authorizes the create. */
+function platformPermissionInvalid117(
+  device: DeviceContext,
+  expectedWorkshop: string | null,
+): SqlCondition117 {
+  const permission = permissionFor('order');
+  const params: unknown[] = [device.id, device.uid];
+  let permissionClause = '';
+  if (permission !== null) {
+    permissionClause = `
+      AND EXISTS (
+        SELECT 1
+        FROM json_each(CASE WHEN json_valid(a.permissions) THEN a.permissions ELSE '[]' END)
+        WHERE value = ?
+      )`;
+    params.push(permission);
+  }
+  let sql = `NOT EXISTS (
+    SELECT 1
+    FROM devices d
+    JOIN accounts a ON a.uid = d.uid
+    JOIN allowlist l ON l.uid = d.uid
+    WHERE d.id = ? AND d.uid = ? AND d.revoked_at IS NULL
+      AND a.status = 'activa' AND a.removed_at IS NULL
+      AND (
+        a.role = 'admin'
+        OR (a.role = 'colaboradora'${permissionClause})
+      )
+  )`;
+  if (expectedWorkshop === null) {
+    sql += ` OR EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id')`;
+  } else {
+    sql += ` OR NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)`;
+    params.push(expectedWorkshop);
+  }
+  return { sql, params };
+}
+
+/** SQL boolean that is true when the request epoch is no longer the stored epoch. */
+function platformEpochInvalid117(expectedEpoch: string | null): SqlCondition117 {
+  if (expectedEpoch === null) return { sql: `EXISTS (SELECT 1 FROM meta WHERE key = 'epoch')`, params: [] };
+  return {
+    sql: `NOT EXISTS (SELECT 1 FROM meta WHERE key = 'epoch' AND value = ?)`,
+    params: [expectedEpoch],
+  };
+}
+
+async function sqlConditionHolds117(env: Env, condition: SqlCondition117): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT CASE WHEN (${condition.sql}) THEN 1 ELSE 0 END AS holds`,
+  ).bind(...condition.params).first<{ holds: number }>();
+  return row?.holds === 1;
+}
+
+/**
+ * Manual platform order (E-094): confirmed, without a quote or capture payment, with an internal
+ * folio and a normalized active external reference. The same normalized identity is checked here
+ * and by the guard inside the write batch, so a concurrent writer can only return the existing order.
+ */
+async function preparePlatformOrder117(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  nowIso: string,
+  requestEpoch?: string,
+): Promise<PreparedOrder | OpResult> {
+  if (!orderExtensions117Enabled(env)) return invalid(op, 'origin_not_enabled', null);
+  if (op.initialPayment) return invalid(op, 'bad_initial_payment', null);
+  if (op.counterQuote) return invalid(op, 'bad_conversion', null);
+  const { folio: requested, state, origin } = op.fields;
+  if (origin !== PLATFORM_ORIGIN_117) return invalid(op, 'bad_fields:origin:enumeración', null);
+  if (state !== 'confirmado' || JSON.parse(String(op.fields.stateHistory)).length !== 0) {
+    return invalid(op, 'bad_state_transition', null);
+  }
+  const now = Date.parse(nowIso);
+  const audit = auditDateProblem(op.fields, now, 'createdAt') ?? orderAuditProblem({}, op.fields, device.uid, now);
+  if (audit) return invalid(op, audit, null);
+
+  const rawReference = op.fields.originRef;
+  if (typeof rawReference !== 'string') return invalid(op, 'bad_fields:originRef:obligatorio', null);
+  const reference = normalizePlatformReference117(rawReference);
+  if (!reference) return invalid(op, 'bad_fields:originRef:obligatorio', null);
+  if (reference.length > PLATFORM_REFERENCE_MAX_117) return invalid(op, 'bad_fields:originRef:texto', null);
+  const buyerName = op.fields.buyer;
+  if (typeof buyerName !== 'string' || buyerName.trim().length === 0) return invalid(op, 'bad_fields:buyer:obligatorio', null);
+
+  const itemsCents = op.fields.itemsCents;
+  if (typeof itemsCents !== 'number' || !Number.isSafeInteger(itemsCents) || itemsCents <= 0) {
+    return invalid(op, 'bad_fields:itemsCents:importe', null);
+  }
+  const modality = op.fields.modality;
+  if (modality === 'recoleccion') {
+    if (Number(op.fields.shippingCents) !== 0) return invalid(op, 'bad_fields:shippingCents:recoleccion', null);
+    if (typeof op.fields.deliveryTime !== 'string' || op.fields.deliveryTime.trim().length === 0) {
+      return invalid(op, 'bad_fields:deliveryTime:obligatorio', null);
+    }
+    const forbidden = ['address', 'addressRefs', 'shiftId', 'zoneId', 'recipientName', 'recipientPhone', 'deliveryMedium'];
+    const present = forbidden.find((key) => op.fields[key] != null);
+    if (present) return invalid(op, `bad_fields:${present}:recoleccion`, null);
+  } else if (modality === 'envio') {
+    if (op.fields.deliveryTime != null) return invalid(op, 'bad_fields:deliveryTime:envio', null);
+    if (typeof op.fields.recipientName !== 'string' || op.fields.recipientName.trim().length === 0) {
+      return invalid(op, 'bad_fields:recipientName:obligatorio', null);
+    }
+    if (typeof op.fields.address !== 'string' || op.fields.address.trim().length === 0) {
+      return invalid(op, 'bad_fields:address:obligatorio', null);
+    }
+    if (typeof op.fields.shiftId !== 'string' || op.fields.shiftId.trim().length === 0) {
+      return invalid(op, 'bad_fields:shiftId:obligatorio', null);
+    }
+  } else {
+    return invalid(op, 'bad_fields:modality:enumeración', null);
+  }
+
+  const activeRows = await activePlatformOrders117(env);
+  const already = activeRows.find((row) => platformRowReference117(row) === reference);
+  if (already) return conflict(op, await readRow(env, 'order', already.id), 'order_exists');
+
+  const setting = await readRow(env, 'setting', SETTING_ID);
+  const ruleFields = setting && !setting.deleted_at ? parseFields(setting) : SEED_SETTINGS;
+  const rules = readDeliveryRules(ruleFields);
+  const leadRaw = ruleFields.leadTimeHours;
+  const leadHours = typeof leadRaw === 'number' && Number.isInteger(leadRaw) && leadRaw >= 0
+    ? leadRaw
+    : Number(SEED_SETTINGS.leadTimeHours);
+  const metaRows = await env.DB.prepare(
+    "SELECT key, value FROM meta WHERE key IN ('epoch', 'workshop_id')",
+  ).all<{ key: string; value: string }>();
+  const isolated = env.isolatedWorkshop?.id;
+  if (isolated !== undefined && typeof isolated !== 'string') return invalid(op, 'forbidden', null);
+  // HTTP validated the request against this epoch. Never adopt a newer one read here after a restore.
+  let expectedEpoch: string | null = requestEpoch !== undefined ? requestEpoch : null;
+  let expectedWorkshop: string | null = typeof isolated === 'string' ? isolated : null;
+  for (const row of metaRows.results) {
+    if (row.key === 'epoch' && requestEpoch === undefined) expectedEpoch = row.value;
+    else if (row.key === 'workshop_id' && typeof isolated !== 'string') expectedWorkshop = row.value;
+  }
+  const warnings = platformDeliveryWarnings117(
+    {
+      modality: modality === 'envio' ? 'envio' : 'recoleccion',
+      deliveryDate: String(op.fields.deliveryDate),
+      shiftId: typeof op.fields.shiftId === 'string' ? op.fields.shiftId : null,
+      zoneId: typeof op.fields.zoneId === 'string' ? op.fields.zoneId : null,
+    },
+    { delivery: rules, leadHours },
+    nowIso,
+  );
+  const overrides = overridesOf(op.fields);
+  const reasonOverride = overrides.filter((entry) => entry.rule === PLATFORM_EXCEPTION_RULE_117).at(-1);
+  if (warnings.length > 0) {
+    const reason = typeof reasonOverride?.reason === 'string' ? reasonOverride.reason.trim() : '';
+    if (!reason || reason.length > 200) return invalid(op, 'delivery_reason_required', null);
+  }
+
+  const n = typeof requested === 'string' ? folioNumber(requested) : null;
+  if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || n <= 0 || !requested.startsWith(`${device.code}-`)) {
+    return invalid(op, 'bad_folio', null);
+  }
+  const { results: takenRows } = await env.DB.prepare("SELECT folio FROM folios WHERE folio = ?1 OR folio LIKE ?1 || '-_'")
+    .bind(requested)
+    .all<{ folio: string }>();
+  const taken = new Set(takenRows.map((row) => row.folio));
+  let folio = requested;
+  let review = false;
+  if (taken.has(requested)) {
+    review = true;
+    const suffix = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find((candidate) => !taken.has(`${requested}-${candidate}`));
+    if (!suffix) return invalid(op, 'folio_exhausted', null);
+    folio = `${requested}-${suffix}`;
+  }
+
+  // Runs before the INSERT in the same D1 batch: a changed canonical setting, a lost device/account/workshop,
+  // the request epoch or any concurrent active platform order (also a raw legacy equivalent) aborts all writes.
+  const permissionInvalid = platformPermissionInvalid117(device, expectedWorkshop);
+  const epochInvalid = platformEpochInvalid117(expectedEpoch);
+  const createGuard = platformAbortGuard117(env, [
+    permissionInvalid,
+    epochInvalid,
+    platformSettingCondition117(setting),
+    platformActiveSnapshotCondition117(activeRows),
+  ]);
+
+  return {
+    fields: {
+      ...op.fields,
+      origin: PLATFORM_ORIGIN_117,
+      originRef: reference,
+      buyer: buyerName.trim(),
+      folio,
+      folioReview: review,
+    },
+    quoteRevision: 0,
+    quoteWrites: [],
+    beforeInsert: [createGuard],
+    platformGuard117: { permissionInvalid, epochInvalid },
+    extra: [
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
       env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
     ],
@@ -2044,6 +2415,9 @@ async function validateOrderChange(
     if (after.state !== reactivationState555(before)) return 'bad_state_transition';
   }
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'shippingCents', 'totalCents', 'lines', 'imageKeys', 'imageNotes'];
+  if (before.origin === PLATFORM_ORIGIN_117) {
+    frozen.push('originRef', 'buyer');
+  }
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
   if ((before.booking117 ?? null) !== (after.booking117 ?? null) && !deliveryEdit) return 'immutable_field:booking117';

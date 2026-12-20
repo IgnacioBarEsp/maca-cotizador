@@ -59,7 +59,7 @@ export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
   order: [
     'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
-    'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117',
+    'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117', 'buyer',
   ],
 };
 
@@ -577,6 +577,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     originRef: opt(text(SHORT_TEXT_MAX)),
     booking117: opt((value) => readBooking117(value) ? null : 'booking117'),
     clientId: opt(id),
+    buyer: opt(text(SHORT_TEXT_MAX)),
     modelId: opt(id),
     variantId: opt(id),
     description: req(text(SHORT_TEXT_MAX)),
@@ -641,8 +642,13 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
   },
 };
 
+/** Creation context: some fields new records require do not invalidate older rows that are read or edited. */
+export interface ValidateRecordOptions {
+  create?: boolean;
+}
+
 /** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
-const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
+const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecordOptions) => string | null>> = {
   material: (fields) => {
     const colors = readJsonArray(fields.colors);
     const presentations = readJsonArray(fields.presentations);
@@ -700,9 +706,15 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
     return null;
   },
-  order: (fields) => {
+  order: (fields, options) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
     if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    // #94: external folio and buyer are required to create a platform order. Older platform rows may lack
+    // them and stay readable and editable, so the obligation only applies when creating.
+    if (fields.origin === 'plataforma' && options.create && !fields.anonymizedAt) {
+      if (!fields.originRef) return 'bad_fields:originRef:obligatorio';
+      if (!fields.buyer) return 'bad_fields:buyer:obligatorio';
+    }
     if (fields.booking117 != null && fields.origin !== 'propio') return 'bad_fields:booking117:origen';
     if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
     const modality = fields.modality as DeliveryMode;
@@ -796,7 +808,7 @@ export function kindAllowed(entity: EntityName, kind: OperationKind): boolean {
  * Validates a whole record (the result after merging an update). Returns null when valid, or a reason such as
  * `bad_fields:name:texto`. A deleted record (tombstone) is not validated.
  */
-export function validateRecord(entity: EntityName, fields: Fields): string | null {
+export function validateRecord(entity: EntityName, fields: Fields, options: ValidateRecordOptions = {}): string | null {
   const rules = RULES[entity];
   if (!rules) return null;
   if (new TextEncoder().encode(JSON.stringify(fields)).length > RECORD_MAX_BYTES) return 'bad_fields:registro:tamaño';
@@ -813,7 +825,7 @@ export function validateRecord(entity: EntityName, fields: Fields): string | nul
     const problem = rule.check(value, fields);
     if (problem) return `bad_fields:${key}:${problem}`;
   }
-  return WHOLE[entity]?.(fields) ?? null;
+  return WHOLE[entity]?.(fields, options) ?? null;
 }
 
 /** The first field only the server writes that a device operation sets, or null. */

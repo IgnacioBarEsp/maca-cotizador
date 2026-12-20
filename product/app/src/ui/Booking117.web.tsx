@@ -11,11 +11,11 @@ import {
   BookingPage,
   CheckIcon,
   DeliveryFields117,
-  Field,
   RulesPanel117,
-  SelectField,
   type Option117,
 } from './bookingParts117.web';
+
+export { BookingPage };
 
 const METHODS = ['transferencia', 'efectivo', 'deposito', 'tarjeta'] as const;
 const CHANNELS = ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] as const;
@@ -28,6 +28,163 @@ function paymentLabel(method: BookForm117['method']): string {
 
 function centsToInput(cents: number): string {
   return (cents / 100).toFixed(2);
+}
+
+export function Photo({ src, alt }: { src: string | null; alt: string }) {
+  return (
+    <div className="photo">
+      {src ? <img src={src} alt={alt} /> : <span aria-hidden="true">—</span>}
+    </div>
+  );
+}
+
+export type FieldProps = {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: 'text' | 'date' | 'time' | 'number' | 'datetime-local';
+  list?: string;
+  multiline?: boolean;
+  step?: string;
+  min?: string;
+  disabled?: boolean;
+  required?: boolean;
+  ariaDescribedBy?: string;
+  ariaInvalid?: boolean;
+  dataKey?: string;
+  placeholder?: string;
+  autoComplete?: string;
+  inputMode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
+  maxLength?: number;
+  autoFocus?: boolean;
+};
+
+export function Field({
+  id,
+  label,
+  value,
+  onChange,
+  type = 'text',
+  list,
+  multiline = false,
+  step,
+  min,
+  disabled = false,
+  required = false,
+  ariaDescribedBy,
+  ariaInvalid = false,
+  dataKey,
+  placeholder,
+  autoComplete,
+  inputMode,
+  maxLength,
+  autoFocus = false,
+}: FieldProps) {
+  const describedBy = ariaDescribedBy;
+  const invalid = ariaInvalid ? true : undefined;
+  return (
+    <div className="stack">
+      <label htmlFor={id}>
+        {label}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </label>
+      {multiline ? (
+        <textarea
+          id={id}
+          data-k={dataKey ?? id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          disabled={disabled}
+          rows={3}
+          required={required}
+          aria-required={required ? true : undefined}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
+        />
+      ) : (
+        <input
+          id={id}
+          data-k={dataKey ?? id}
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          list={list}
+          step={step}
+          min={min}
+          disabled={disabled}
+          required={required}
+          aria-required={required ? true : undefined}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
+        />
+      )}
+    </div>
+  );
+}
+
+export type SelectFieldProps = {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly Option117[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+};
+
+export function SelectField({ id, label, value, options, onChange, disabled = false }: SelectFieldProps) {
+  return (
+    <div className="stack">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function CheckField({
+  id,
+  label,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="check" htmlFor={id}>
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        disabled={disabled}
+      />
+      {label}
+    </label>
+  );
 }
 
 export function Booking117(props: ReviewProps117 & { back: () => void }) {

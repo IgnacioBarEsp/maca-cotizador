@@ -2434,7 +2434,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     mutate: work => mutateOrders('pedidos', work),
     canWrite: canWritePermission,
     home,
-    snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed]),
+    snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.pending, api.conflicts, api.failed]),
     recorder,
     receivers,
     dismissConflict: (opId) => api.dismissConflict(opId, session.dataScope),

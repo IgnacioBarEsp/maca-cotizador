@@ -1,0 +1,259 @@
+{
+  "adversarialReview": {
+    "status": "passed",
+    "blockers": 0,
+    "majors": 0,
+    "ref": "docs/residencia/evidence/E-094-plataforma-web.md"
+  },
+  "change": "capture-platform-orders-v117",
+  "evidence": [
+    {
+      "id": "issue-link",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/94",
+      "justification": null
+    },
+    {
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "product-surface-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "data-owner-approval",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "ground-truth-comparison",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "contract-review",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "operational-smoke",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    },
+    {
+      "id": "compatibility-decision",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Decisiones, compatibilidad y práctica documentadas en E-094."
+    }
+  ],
+  "exceptions": [],
+  "issue": 94,
+  "rollback": {
+    "strategy": "Pausar la escritura de pedidos de plataforma y conservar el lector compatible, los pedidos, los cobros y sus historiales.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+    "justification": "Guardas de pausa, reintento y restauración probadas. El despliegue de escritura se autoriza por separado en #628."
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "ui",
+    "backend-api",
+    "data-migration-sync",
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "migration-forward-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "migration-rollback-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "data-integrity-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "critical-document-presence",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "relative-link-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "findability-two-hop-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "neutrality-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "accessibility-check",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "visual-check-when-configured",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "contract-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "error-path-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "compatibility-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    },
+    {
+      "id": "observability-smoke",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-094-plataforma-web.md",
+      "justification": "Candidato pausado y casos sintéticos de contrato, restauración y navegador en E-094."
+    }
+  ]
+}

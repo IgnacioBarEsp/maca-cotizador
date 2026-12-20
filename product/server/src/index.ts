@@ -137,7 +137,7 @@ export default {
         if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
           throw new HttpError('bad_request', { message: `Se esperan de 1 a ${PUSH_BATCH_LIMIT} operaciones con opId.` });
         }
-        const outcome = await push(env, device, body.ops, budget, undefined, undefined, body.epoch);
+        const outcome = await push(env, device, body.ops, budget, Date.now(), undefined, epoch);
         const response: PushResponse = { epoch, results: outcome.results };
         return json(response, 200, diagnostics(outcome.retries));
       }
