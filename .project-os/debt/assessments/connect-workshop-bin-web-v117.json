@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "connect-workshop-bin-web-v117",
+  "date": "2026-12-20",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "E-555 registra el alcance, la recuperación atómica y la pausa reversible durante el cambio de lector. #615 publica el lector compatible antes de activar."
+}

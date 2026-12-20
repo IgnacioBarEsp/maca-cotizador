@@ -13,6 +13,7 @@ import {
   type PlatformCapture117,
   type PlatformDeliveryRules117,
 } from '../src/domain/platform-order117';
+import { validateRecord } from '../src/domain/dictionary';
 import type { Fields } from '../src/protocol/types';
 
 const rules: PlatformDeliveryRules117 = {
@@ -154,6 +155,19 @@ describe('pedido de plataforma 117 · dominio', () => {
     expect(findExactPlatformOrder117(orders, '  abc-ñ   12  ')?.id).toBe('ord-exact');
     expect(findExactPlatformOrder117(orders, 'ABC-N 13')).toBeNull();
     expect(findPlatformOrderMatch117(orders, candidate)).toMatchObject({ kind: 'exact', order: { id: 'ord-exact' } });
+  });
+
+  it('acepta leer y editar pedidos de plataforma legados sin comprador ni folio externo, pero los exige al alta', () => {
+    const input = capture();
+    const assessment = assessPlatformCapture117(input, rules, '2026-12-17T18:00:00Z');
+    const created = platformOrderFields117(input, assessment, 'uid-ficticio', '2026-12-17T18:00:00Z');
+    const legacy: Fields = { ...created };
+    delete legacy.buyer;
+    delete legacy.originRef;
+    expect(validateRecord('order', legacy)).toBeNull();
+    expect(validateRecord('order', legacy, { create: true })).toBe('bad_fields:originRef:obligatorio');
+    expect(validateRecord('order', { ...legacy, originRef: 'LEGADO 1' }, { create: true })).toBe('bad_fields:buyer:obligatorio');
+    expect(validateRecord('order', { ...legacy, originRef: 'LEGADO 1', buyer: 'Compradora Ficticia' }, { create: true })).toBeNull();
   });
 
   it('ofrece duplicado genérico sin referencia exacta y los cancelados no bloquean', () => {

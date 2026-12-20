@@ -44,4 +44,39 @@ describe('PlatformOrder117 · capa de contrato en Node', () => {
     expect(source).toContain('<div className="wrap" data-workshop-screen="PlatformOrder117">');
     expect(source).not.toMatch(/<dialog\b[^>]*data-workshop-screen/);
   });
+
+  it('sigue el mismo opId por outbox/failed/conflicts y no abre hasta el ACK canónico', () => {
+    const hook = readFileSync(join(process.cwd(), 'src/ui/usePlatformOrder117.ts'), 'utf8');
+    expect(hook).toContain('platformOrderAckState117');
+    expect(hook).toContain('listPending()');
+    expect(hook).toContain('listFailed()');
+    expect(hook).toContain('listConflicts()');
+    expect(hook).toContain('result.order.pending === true');
+    expect(hook).toContain("result.kind === 'rejected'");
+    expect(hook).toContain("result.kind === 'existing'");
+    expect(hook).toContain('PLATFORM_ORDER_PENDING_NOTICE_117');
+  });
+
+  it('distingue rechazo tardío, pendiente offline y ACK aplicado en la pantalla', () => {
+    expect(source).toContain('data-testid="platform-pending"');
+    expect(source).toContain('data-op-id={pending.opId}');
+    expect(source).toContain('PLATFORM_ORDER_PENDING_NOTICE_117');
+    expect(source).toContain('disabled={h.busy || pending !== null}');
+  });
+
+  it('separa el reset de identidad del refresco del puerto y recupera el pendiente por alcance', () => {
+    const hook = readFileSync(join(process.cwd(), 'src/ui/usePlatformOrder117.ts'), 'utf8');
+    expect(hook).toContain('identityRef');
+    expect(hook).toContain('previousPortRef');
+    expect(hook).toContain('readPlatformOrderPending117');
+    expect(hook).toContain('}, [sessionScope]);');
+    expect(hook).toContain('}, [port]);');
+    expect(hook).not.toContain('}, [port, sessionScope]);');
+    expect(hook).toContain('canCaptureOrders()');
+  });
+
+  it('mantiene visible el rechazo de reglas con borrador en captura y entrega', () => {
+    expect(source).toContain('{h.rulesFailed ? (');
+    expect(source.match(/No se pudieron cargar las reglas de compra\./g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  });
 });

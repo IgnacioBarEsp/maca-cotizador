@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { SessionApi } from './useSession';
@@ -27,7 +27,7 @@ import { saveClient } from '../quote/repository';
 import { listDrafts117 } from '../quote/listDrafts117';
 import { can, type AccountRights, type Permission } from '../../../shared/src/domain/accounts';
 import { localDate } from '../../../shared/src/domain/quote';
-import { saveMaterial117 } from '../catalog/materials117';
+import { changePresentationBin117, saveMaterial117 } from '../catalog/materials117';
 import { Purchases117 } from '../ui/Purchases117';
 import { loadPurchases117, savePurchases117 } from '../order/shelfStore117';
 import { More117 } from '../ui/More117';
@@ -35,6 +35,17 @@ import { Sales117 } from '../ui/Sales117';
 import { readSales117 } from '../order/salesRead117';
 import { loadSheet117, saveSheet117, applySheet117, undoSheet117 } from '../catalog/sheetService117';
 import { Materials117 } from '../ui/Materials117';
+import type {
+  MaterialMergeAccess117,
+  MaterialPresentationBinAccess117,
+  MaterialPresentationBinAction117,
+  MaterialPresentationBinCanonical117,
+  MaterialPresentationBinRead117,
+  MaterialPresentationBinReadResult117,
+} from '../catalog/materialTypes117';
+import { isBinnedPresentation } from '../../../shared/src/domain/presentation-bin117';
+import type { LocalRecord } from '../../../shared/src/protocol/store';
+import type { MergeMaterialsPort117 } from '../ui/mergeMaterialsTypes117';
 import { Bouquets117, SaveBouquet117 } from '../ui/Bouquets117';
 import type { BouquetPort117 } from '../catalog/bouquetTypes117';
 import type { Part117 } from '../../../shared/src/domain/quote-options117';
@@ -74,6 +85,8 @@ import {
   type RegistroLista117,
 } from '../order/settings117';
 import { Rules117 } from '../ui/Rules117';
+import { Bin555 } from '../ui/Bin555';
+import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, isPresentationBinEntry555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
@@ -96,7 +109,7 @@ function readLastPinActivity(): number | null {
 
 const SETTINGS_LOTES_KEY117 = 'maca-settings-lotes-117';
 
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review';
 
 function writeLastPinActivity(value: number): void {
   try {
@@ -105,6 +118,109 @@ function writeLastPinActivity(value: number): void {
   } catch {
     // Sin sessionStorage la actividad sigue en memoria.
   }
+}
+
+type PresentationBinMeta117 = {
+  opId: string;
+  materialId: string;
+  presentationId: string;
+  action: MaterialPresentationBinAction117;
+  fingerprint: string;
+};
+
+function parsePresentationList117(value: unknown): unknown[] | null {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function presentationBinTarget117(list: readonly unknown[], presentationId: string | undefined): Record<string, unknown> | null {
+  if (presentationId === undefined) return null;
+  const target = list.find((entry) => entry !== null && typeof entry === 'object' && (entry as { id?: unknown }).id === presentationId);
+  return target !== null && typeof target === 'object' ? target as Record<string, unknown> : null;
+}
+
+function canonicalMaterialPresentationBin117(
+  record: LocalRecord | null,
+  materialId: string,
+  local: boolean,
+): { canonical: MaterialPresentationBinCanonical117; list: unknown[] } | null {
+  if (!record || record.entity !== 'material' || record.id !== materialId || record.deleted) return null;
+  if (!local && record.revision <= 0) return null;
+  const list = parsePresentationList117(record.fields.presentations);
+  if (list === null) return null;
+  return {
+    canonical: {
+      materialId,
+      revision: record.revision,
+      fingerprint: JSON.stringify(list),
+    },
+    list,
+  };
+}
+
+function presentationBinActionMatches117(
+  list: readonly unknown[],
+  presentationId: string | undefined,
+  action: MaterialPresentationBinAction117 | undefined,
+): boolean {
+  if (action === undefined) return false;
+  const target = presentationBinTarget117(list, presentationId);
+  if (target === null) return false;
+  const binned = isBinnedPresentation(target as { binnedAt117?: unknown });
+  return action === 'retire' ? binned : !binned;
+}
+
+function presentationBinConfirms117(
+  canonicalRecord: { canonical: MaterialPresentationBinCanonical117; list: unknown[] },
+  presentationId: string | undefined,
+  action: MaterialPresentationBinAction117 | undefined,
+  fingerprint: string | undefined,
+): boolean {
+  if (fingerprint === undefined || canonicalRecord.canonical.fingerprint !== fingerprint) return false;
+  return presentationBinActionMatches117(canonicalRecord.list, presentationId, action);
+}
+
+/** Follow-up of bin acknowledges kept above Papelera, tied to the active workshop/session scope of the shell. */
+function useBinTracker555(scopeKey: string | null, session: unknown) {
+  const key = scopeKey ?? '';
+  const [stored, setStored] = useState<{ owner: unknown; state: BinTrackerState555 }>(() => ({
+    owner: session, state: initialBinTracker555(key),
+  }));
+  const trackerRef = useRef({ owner: session, scope: key, state: initialBinTracker555(key) });
+  if (trackerRef.current.owner !== session || trackerRef.current.scope !== key) {
+    trackerRef.current = { owner: session, scope: key, state: initialBinTracker555(key) };
+  }
+  const state = stored.owner === session ? binTrackerForScope555(stored.state, key) : initialBinTracker555(key);
+  useEffect(() => {
+    setStored((previous) => (
+      previous.owner === session && previous.state.scope === key
+        ? previous
+        : { owner: session, state: initialBinTracker555(key) }
+    ));
+  }, [key, session]);
+  const transact = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555 | null): BinTrackerState555 | null => {
+    if (scopeKey === null) return null;
+    const current = trackerRef.current;
+    // A late response from an unmounted screen of a previous session/scope is ignored, never written into this one.
+    if (current.owner !== session || current.scope !== key) return null;
+    if (current.state.scope !== key) return null;
+    const next = updater(current.state);
+    if (!next || next.scope !== key) return null;
+    trackerRef.current = { owner: session, scope: key, state: next };
+    setStored({ owner: session, state: next });
+    return next;
+  }, [key, scopeKey, session]);
+  const update = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555) => {
+    transact(updater);
+  }, [transact]);
+  return { state, update, transact };
 }
 
 function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode }) {
@@ -380,8 +496,11 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack }: {
 
 /** Aviso de lo que la entrada v1.17 aún no abre. */
 const UNAVAILABLE117 = 'Esta función aún no está disponible.';
+/** Pausa temporal de las acciones nuevas de la papelera (#555) mientras se publica la vuelta p5. */
+const PAUSA555 = 'La papelera está en pausa temporalmente.';
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
+  const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const applied = usePrefs117Effect();
   const night = applied.night;
   const reducedMotion = applied.still;
@@ -393,7 +512,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number; moreFocus?: { target: 'review'; token: number } }) | null>(null);
   const [settingsState, setSettingsState] = useState<{
     counts: Record<ListaTaller117, number>;
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
@@ -412,6 +531,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
   const leaveRef = useRef<(() => void) | null>(null);
   const stockFocusToken = useRef(0);
+  const moreFocusToken = useRef(0);
   const settingsMetaRef = useRef<MetaLotes117>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [locked, setLocked] = useState<boolean>(() => {
@@ -425,6 +545,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const lastPinActivity = useRef<number>(Date.now());
   const previousPhase = useRef(api.phase);
   const live = useRef<{ ctx: unknown; session: unknown } | null>(null);
+  const presentationBinMetaRef = useRef<{
+    session: unknown;
+    scope: string | null;
+    entries: PresentationBinMeta117[];
+  }>({ session: null, scope: null, entries: [] });
+  const presentationBinScopeRef = useRef<string | null>(null);
   const sessionNowRef = useRef<SessionApi['session']>(session);
   sessionNowRef.current = session;
   const accountRef = useRef<AccountRights | null>(null);
@@ -456,6 +582,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     },
     current: c => !!live.current && live.current.ctx === c && live.current.session === session,
   } : null, [session]);
+  const binScopeKey = session ? `${workshop}\u0002${session.dataScope}` : null;
+  const binTracker = useBinTracker555(binScopeKey, session);
 
   useLayoutEffect(() => {
     const on = !!ctx && !!session && api.phase === 'lista';
@@ -478,6 +606,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   useEffect(() => {
     stockFocusToken.current = 0;
+    moreFocusToken.current = 0;
     setAgenda(null);
     setClients(null);
     setPreset(null);
@@ -486,7 +615,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setStartRecipe(undefined);
     setSavePart(null);
     setSavedNotice(null);
-  }, [api.session, session?.dataScope, api.phase]);
+  }, [api.session, session?.dataScope, api.phase, workshop]);
+
+  // Más › Pagos por revisar (#605): al volver desde la bandeja global, el foco regresa a su fila.
+  useEffect(() => {
+    if (tools?.page !== 'more' || !tools.moreFocus || typeof document === 'undefined') return;
+    const focusRow = (): boolean => {
+      if (typeof document.querySelector !== 'function') return false;
+      const row = document.querySelector<HTMLElement>('[data-testid="more-host"] [data-testid="more-review"]');
+      if (!row || typeof row.focus !== 'function') return false;
+      row.focus();
+      return true;
+    };
+    if (focusRow()) return;
+    const timer = setTimeout(() => { focusRow(); }, 0);
+    return () => clearTimeout(timer);
+  }, [tools?.page, tools?.moreFocus]);
 
   useEffect(() => {
     if (!savedNotice) return;
@@ -681,6 +825,34 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
+  const presentationBinScope =
+    session === null
+      ? null
+      : session.linkedCode === null
+        ? `${workshop}\u0002${session.author}`
+        : account !== null && account.role === 'admin' && can(account, 'catalogo')
+          ? `${workshop}\u0002${account.uid}`
+          : null;
+  presentationBinScopeRef.current = presentationBinScope;
+  const mergeScope =
+    session !== null && session.linkedCode !== null && account !== null &&
+    api.materialMerges !== null && account.role === 'admin' && can(account, 'catalogo')
+      ? `${workshop}\u0002${account.uid}`
+      : null;
+  const mergePort = useMemo<MergeMaterialsPort117 | null>(() => {
+    const merges = api.materialMerges;
+    if (!merges) return null;
+    return {
+      preview: (body) => merges.preview(body),
+      confirm: (body) => merges.confirm(body),
+      list: () => merges.list(),
+      undo: (mergeOpId, body) => merges.undo(mergeOpId, body),
+    };
+  }, [api.materialMerges]);
+  const mergeAccess = useMemo<MaterialMergeAccess117 | null>(
+    () => (mergePort && mergeScope ? { can: true, scope: mergeScope, port: mergePort } : null),
+    [mergePort, mergeScope],
+  );
 
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
@@ -761,17 +933,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more', focusStock = 0): void => {
+  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more', focusStock = 0, focusMore: 'review' | null = null): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
+    if (focusMore) moreFocusToken.current += 1;
     setTools({
       session,
       workshop,
       page,
       from,
       ...(focusStock > 0 ? { stockFocusToken: focusStock } : {}),
+      ...(focusMore ? { moreFocus: { target: focusMore, token: moreFocusToken.current } } : {}),
     });
     setListOnOpen(false);
   };
@@ -794,6 +968,167 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return await writeChange117(api, guard, permission, work);
   };
 
+  const presentationBinMetaEntries = (): PresentationBinMeta117[] => {
+    const current = presentationBinMetaRef.current;
+    if (current.session !== session || current.scope !== presentationBinScope) {
+      current.session = session;
+      current.scope = presentationBinScope;
+      current.entries = [];
+    }
+    return current.entries;
+  };
+  const presentationBinLocal = session.linkedCode === null;
+  const lastPullSource = api as unknown as {
+    lastPullAt?: string | null;
+    lastPull?: { getSnapshot?: () => string | null };
+  };
+  const presentationBinLastPullAt =
+    lastPullSource.lastPullAt
+    ?? (typeof lastPullSource.lastPull?.getSnapshot === 'function' ? lastPullSource.lastPull.getSnapshot() : null);
+  const presentationBinSnapshot = JSON.stringify([
+    api.report ?? null,
+    api.pending,
+    presentationBinLastPullAt,
+    api.conflicts,
+    api.failed,
+    presentationBinLocal,
+    presentationBinLocal ? session.author : account?.uid ?? null,
+  ]);
+  const presentationBinAccess: MaterialPresentationBinAccess117 | null =
+    presentationBinScope === null
+      ? null
+      : {
+          can: true,
+          scope: presentationBinScope,
+          local: presentationBinLocal,
+          snapshot: presentationBinSnapshot,
+          port: {
+            change: async request => {
+              const guard = writeGuard();
+              const assertLive = (): void => {
+                if (!writeLive117(guard, 'catalogo') || presentationBinScopeRef.current !== presentationBinScope) {
+                  throw new Error('No autorizado');
+                }
+              };
+              assertLive();
+              const result = await mutateOrders(
+                'catalogo',
+                (deps, live) => changePresentationBin117(deps, () => live(), request),
+                guard,
+              );
+              if (result === null) throw new Error('No se pudo actualizar la presentación.');
+              assertLive();
+              if (result.opId !== null) {
+                const entries = presentationBinMetaEntries();
+                entries.push({
+                  opId: result.opId,
+                  materialId: request.materialId,
+                  presentationId: request.presentationId,
+                  action: request.action,
+                  fingerprint: result.fingerprint,
+                });
+                if (entries.length > 64) entries.splice(0, entries.length - 64);
+              }
+              return result;
+            },
+            read: async (query: MaterialPresentationBinRead117): Promise<MaterialPresentationBinReadResult117> => {
+              const guard = writeGuard();
+              const assertLive = (): void => {
+                if (!writeLive117(guard, 'catalogo') || presentationBinScopeRef.current !== presentationBinScope) {
+                  throw new Error('No autorizado');
+                }
+              };
+              assertLive();
+              const store = session.store;
+              const materialId = query.materialId;
+              const [record, pending, failed, conflicts] = await Promise.all([
+                store.getRecord('material', materialId),
+                store.listPending(),
+                store.listFailed(),
+                store.listConflicts(),
+              ]);
+              assertLive();
+              const entries = presentationBinMetaEntries();
+              const metaFor = (opId: string): PresentationBinMeta117 | undefined =>
+                entries.find((entry) => entry.opId === opId && entry.materialId === materialId);
+              const canonicalRecord = canonicalMaterialPresentationBin117(record, materialId, presentationBinLocal);
+              const canonical = canonicalRecord?.canonical;
+              const pendingReply = (opId: string, allowQueryFields: boolean): MaterialPresentationBinReadResult117 => {
+                const meta = metaFor(opId);
+                const presentationId = meta?.presentationId ?? (allowQueryFields ? query.presentationId : undefined);
+                const action = meta?.action ?? (allowQueryFields ? query.action : undefined);
+                const fingerprint = meta?.fingerprint ?? (allowQueryFields ? query.fingerprint : undefined);
+                return {
+                  status: 'pending',
+                  opId,
+                  ...(presentationId !== undefined ? { presentationId } : {}),
+                  ...(action !== undefined ? { action } : {}),
+                  ...(fingerprint !== undefined ? { fingerprint } : {}),
+                };
+              };
+              if (query.opId === undefined) {
+                const pendingForMaterial = pending.filter(({ op }) =>
+                  op.entity === 'material' &&
+                  op.entityId === materialId &&
+                  op.fields?.presentations !== undefined
+                );
+                if (pendingForMaterial.length > 0) {
+                  const newestFirst = [...pendingForMaterial].sort((a, b) => b.localSeq - a.localSeq);
+                  const matchesQuery = (meta: PresentationBinMeta117): boolean =>
+                    (query.presentationId === undefined || meta.presentationId === query.presentationId) &&
+                    (query.action === undefined || meta.action === query.action) &&
+                    (query.fingerprint === undefined || meta.fingerprint === query.fingerprint);
+                  const preferred = newestFirst.find(({ op }) => {
+                    const meta = metaFor(op.opId);
+                    return meta !== undefined && matchesQuery(meta);
+                  }) ?? newestFirst[0];
+                  if (!preferred) return { status: 'none', ...(canonical ? { canonical } : {}) };
+                  return pendingReply(preferred.op.opId, false);
+                }
+                return { status: 'none', ...(canonical ? { canonical } : {}) };
+              }
+              const opId = query.opId;
+              if (pending.some(({ op }) => op.opId === opId)) return pendingReply(opId, true);
+              const failure = failed.find(({ op }) => op.opId === opId);
+              if (failure) {
+                return {
+                  status: 'rejected',
+                  opId,
+                  reason: failure.reason,
+                  ...(canonical ? { canonical } : {}),
+                };
+              }
+              if (conflicts.some((entry) => entry.opId === opId)) {
+                return {
+                  status: 'rejected',
+                  opId,
+                  reason: 'conflict',
+                  ...(canonical ? { canonical } : {}),
+                };
+              }
+              const meta = metaFor(opId);
+              const presentationId = query.presentationId ?? meta?.presentationId;
+              const action = query.action ?? meta?.action;
+              const fingerprint = query.fingerprint ?? meta?.fingerprint;
+              if (!record || record.deleted) return { status: 'rejected', opId, reason: 'gone' };
+              if (!canonicalRecord) return { status: 'rejected', opId, reason: 'discarded' };
+              const target = presentationBinTarget117(canonicalRecord.list, presentationId);
+              if (presentationId !== undefined && target === null) {
+                return { status: 'rejected', opId, reason: 'gone', canonical: canonicalRecord.canonical };
+              }
+              if (!presentationBinConfirms117(canonicalRecord, presentationId, action, fingerprint)) {
+                return { status: 'rejected', opId, reason: 'discarded', canonical: canonicalRecord.canonical };
+              }
+              const attributed = record.lastOpId == null || record.lastOpId === opId;
+              return {
+                status: 'confirmed',
+                ...(attributed ? { opId } : {}),
+                canonical: canonicalRecord.canonical,
+              };
+            },
+          },
+        };
+
   const encolarLote117 = async (list: ListaTaller117, writes: readonly EscrituraLote117[]): Promise<EscrituraLote117[]> => {
     // TODO(#555): el lote cuenta lo encolado en local, no lo que confirma el servidor, y hace un api.change por registro.
     const entity = list === 'models' ? 'model' : list === 'stock' ? 'material' : 'client';
@@ -811,6 +1146,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const onBatchList117 = async (list: ListaTaller117): Promise<ResultadoLote117> => {
     const records = registrosLista117(await session.store.listRecords(), list);
+    if (hold555) return { ok: false, remaining: records.length, message: PAUSA555 };
     const at = new Date().toISOString();
     const batchId = createBinBatch117();
     const plan = crearBorradoLote117(records, batchId, at);
@@ -833,15 +1169,94 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     const records = registrosLista117(await session.store.listRecords(), list);
     const lote = loteMeta117(settingsMetaRef.current, list);
     const plan = crearRecuperacionLote117(records, lote);
+    if (hold555) return { ok: false, recovered: 0, remaining: plan.escrituras.length };
     const encoladas = await encolarLote117(list, plan.escrituras);
     const remaining = plan.escrituras.length - encoladas.length;
     await readSettingsState(session).catch(() => undefined);
     return { ok: remaining === 0, recovered: encoladas.length, remaining };
   };
 
-  const directoryClients = api.quoteData?.clients ?? [];
+  const allClients = api.quoteData?.clients ?? [];
+  // #555: a client in the bin leaves Clientes and the pickers of Cotizar and Apartar; orders and quotes still name her.
+  const directoryClients = allClients.filter((client) => client.binnedAt117 === undefined);
+  const isAdmin = !session.linkedCode || account?.role === 'admin';
+  const restoreStateForBin555 = async (track: RestoreTrack555): Promise<RestoreState555> => {
+    const guard = writeGuard();
+    if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+    const store = session.store;
+    const [records, pending, failed, conflicts] = await Promise.all([
+      store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts(),
+    ]);
+    if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+    return restoreState555(records, pending, failed, conflicts, { ...track, local: !session.linkedCode });
+  };
+  // La pausa bloquea las escrituras dentro del puerto, pero no omite `bin`: omitirlo reabriría borrados físicos obsoletos.
+  const binPort = (permission: Permission | null): BinPort555 => ({
+    move: async (entity, id) => {
+      if (hold555) throw new Error(PAUSA555);
+      const opId = await mutateOrders(permission, (deps, live) => moveToBin555(deps, live, entity, id));
+      if (opId === null) throw new Error('No se pudo mover a la papelera. Revisa tus permisos.');
+      return opId;
+    },
+    undo: async (entity, id, moveOpId) => {
+      if (hold555) throw new Error(PAUSA555);
+      const result = await mutateOrders(permission, (deps, live) => restoreFromBin555(deps, live, entity, id, moveOpId));
+      if (result === null) throw new Error('No se pudo deshacer. Sigue en la papelera.');
+      // On a phone without an account the local write is the only truth: it is already restored, not waiting for a server.
+      if (result.status === 'pending' && !session.linkedCode) return { status: 'restored' as const };
+      return result;
+    },
+    restoreState: restoreStateForBin555,
+    tracker: { scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact },
+    // M3 and m4: the active bouquets that lose their price while this supply is in the bin (not its alternatives).
+    affected: (entity, id) => entity === 'material' ? bouquetsLosingPrice555(api.catalog?.models ?? [], id) : [],
+    admin: isAdmin,
+  });
+  const binScreen: BinScreenPort555 = {
+    load: async () => {
+      const guard = writeGuard();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      const records = await port.deps.store.listRecords();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      return readBin555(records);
+    },
+    admin: isAdmin,
+    restore: async (entry) => {
+      if (hold555) throw new Error(PAUSA555);
+      if (entry.kind === 'order') throw new Error('Un pedido se reactiva.');
+      const kind = entry.kind;
+      const presentation = isPresentationBinEntry555(entry) || (kind as string) === 'presentation';
+      const result = presentation
+        ? await mutateOrders('catalogo', (deps, live) => restorePresentationEntry555(deps, live, entry))
+        : await mutateOrders(kind === 'client' ? null : 'catalogo', (deps, live) => restoreFromBin555(deps, live, kind, entry.id));
+      if (result === null) throw new Error('No se pudo recuperar. Revisa tu conexión y tus permisos.');
+      // On a phone without an account the local write is the only truth: it is already recovered, not waiting for a server.
+      if (result.status === 'pending' && !session.linkedCode) return { status: 'restored' };
+      return result;
+    },
+    restoreState: restoreStateForBin555,
+    reactivate: async (entry) => {
+      if (hold555) throw new Error(PAUSA555);
+      const result = await mutateOrders('pedidos', (deps, live) => reactivateOrder555(deps, live, entry));
+      if (result === null) throw new Error('No se pudo reactivar el pedido.');
+      // On a phone without an account the local write is the only truth: it is already reactivated, not waiting for a server.
+      if (result.status === 'pending' && !session.linkedCode) return { status: 'reactivated' as const, returnsTo: result.returnsTo };
+      return result;
+    },
+    reactivateState: async (track) => {
+      const guard = writeGuard();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      const store = session.store;
+      const [records, pending, failed, conflicts] = await Promise.all([
+        store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts(),
+      ]);
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      return reactivateState555(records, pending, failed, conflicts, { ...track, local: !session.linkedCode });
+    },
+  };
   const people: ClientPort117 | null = session ? {
     clients: directoryClients,
+    bin: binPort(null),
     models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
       if (c.review || c.minimumCents === null) return [];
       const bouquet = ctx.data.bouquets.find(b => b.id === c.id);
@@ -862,9 +1277,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
   const bouquetPort: BouquetPort117 = {
-    models: api.catalog?.models ?? [],
+    models: (api.catalog?.models ?? []).filter((model) => model.binnedAt117 === undefined),
     items: api.catalog?.materials ?? [],
     data: { ...ctx.data, photos: bouquetPhotos },
+    ...(canEdit ? { bin: binPort('catalogo') } : {}),
     photos,
     canEdit,
     leaveRef,
@@ -914,7 +1330,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
 
   const presetClient = preset !== null && preset.session === session && preset.workshop === workshop && isCurrent() && directoryClients.some(c => c.id === preset.id) ? preset.id : undefined;
 
-  const ordersProps: OrdersProps117 | null = agendaOn && agenda && photos ? {
+  const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
+
+  const orderBaseProps: OrdersProps117 = {
     port,
     ctx,
     photos,
@@ -922,14 +1340,24 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     mutate: work => mutateOrders('pedidos', work),
     canWrite: canWritePermission,
     home,
-    ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
-    snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed]),
+    snapshot: JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.pending, api.conflicts, api.failed]),
     recorder,
     receivers,
     dismissConflict: (opId) => api.dismissConflict(opId, session.dataScope),
+  };
+
+  const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
+    ...orderBaseProps,
+    ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
   } : null;
 
-  const screenScopeKey = `${workshop}\u0002${ctx.data.sessionKey}`;
+  // Si la pausa se activa con la ruta de Papelera ya abierta, se muestra Más sin perder el lector ni el tracker.
+  const toolsPage: ToolsPage117 | undefined = tools && hold555 && tools.page === 'bin' ? 'more' : tools?.page;
+  const reviewOrdersProps: OrdersProps117 | null = toolsOn && tools?.page === 'review' ? {
+    ...orderBaseProps,
+    reviewInbox: true,
+    onReviewBack: () => openTools('more', 'more', 0, 'review'),
+  } : null;
 
   return (
     <View style={{ flex: 1 }}>
@@ -941,7 +1369,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           alerts={dateAlerts}
           late={0}
           onOpen={target => {
-            if (tools.page === 'catalog' && leaveRef.current) {
+            if (toolsPage === 'catalog' && leaveRef.current) {
               leaveRef.current();
               return;
             }
@@ -958,7 +1386,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           reducedMotion={reducedMotion}
           textScale={textScale}
         >
-          {tools.page === 'more' ? (
+          {toolsPage === 'review' ? (
+            reviewOrdersProps !== null ? <Orders117 key={`${screenScopeKey}|review`} {...reviewOrdersProps} /> : null
+          ) : toolsPage === 'more' ? (
+            <View testID="more-host" style={{ flex: 1 }}>
             <More117
               night={night}
               textScale={textScale}
@@ -966,7 +1397,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               access={{
                 admin: account?.role === 'admin',
                 canEditCatalog: canEdit,
-                hasBin: false,
+                hasBin: !hold555,
                 pending: account?.role === 'admin' ? account?.pending ?? 0 : 0,
                 accountName: account?.name ?? null,
               }}
@@ -981,13 +1412,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
+                else if (target === 'bin') { if (!hold555) openTools('bin'); }
+                else if (target === 'review') openTools('review');
                 else if (target === 'quotes') {
                   home();
                   setListOnOpen(true);
                 } else setNotice(UNAVAILABLE117);
               }}
             />
-          ) : tools.page === 'workshopSettings' ? (
+            </View>
+          ) : toolsPage === 'workshopSettings' ? (
             <WorkshopSettings117
               admin={account?.role === 'admin'}
               canCatalog={canEdit}
@@ -1029,7 +1463,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onRules={() => openTools('rules', 'workshopSettings')}
               onPreferences={() => openTools('preferences', 'workshopSettings')}
             />
-          ) : tools.page === 'people' ? (
+          ) : toolsPage === 'people' ? (
             <People117
               admin={account?.role === 'admin'}
               account={api.account ? { uid: api.account.uid, name: api.account.name } : null}
@@ -1043,16 +1477,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               changePerson={api.changePerson}
               holdRemoval={process.env.EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117 === 'true'}
             />
-          ) : tools.page === 'season' ? (
+          ) : toolsPage === 'season' ? (
             <Sales117
               today={localDate(new Date())}
               snapshot={JSON.stringify([api.orderData?.orders.map((o) => [o.id, o.fields, o.pending]), api.orderData?.payments, api.conflicts, api.failed, api.orderData?.unreadable])}
               load={() => readSales117({ port: { ...port, current: () => ordersCurrent() }, ctx, current: ordersCurrent })}
               back={() => openTools('more')}
             />
-          ) : tools.page === 'dates' || tools.page === 'alerts' ? (
+          ) : toolsPage === 'dates' || toolsPage === 'alerts' ? (
             <Dates117
-              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.page}`}
+              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${toolsPage}`}
               today={localDate(new Date())}
               canEdit={canEdit}
               load={() => {
@@ -1066,7 +1500,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               back={() => openTools('more')}
               newId={Crypto.randomUUID}
-              alertsOnly={tools.page === 'alerts'}
+              alertsOnly={toolsPage === 'alerts'}
               openDates={() => openTools('dates')}
               questions={api.deliveryQuestions.filter(question =>
                 question.conflict.kind === 'dates'
@@ -1082,7 +1516,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (result !== true) throw new Error('No autorizado');
               }}
             />
-          ) : tools.page === 'purchases' ? (
+          ) : toolsPage === 'purchases' ? (
             <Purchases117
               key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}`}
               today={localDate(new Date())}
@@ -1105,7 +1539,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               stock={() => openTools('stock')}
               openOrder={id => openAgenda(id)}
             />
-          ) : tools.page === 'catalog' ? (
+          ) : toolsPage === 'catalog' ? (
             <Bouquets117
               port={bouquetPort}
               back={() => openTools('more')}
@@ -1113,13 +1547,27 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
             />
-          ) : tools.page === 'preferences' ? (
+          ) : toolsPage === 'preferences' ? (
             <Preferences117
               onBack={() => openTools(tools.from)}
               onGuide={() => setNotice(UNAVAILABLE117)}
               onLockNow={lockNow}
             />
-          ) : tools.page === 'rules' ? (
+          ) : toolsPage === 'bin' && !hold555 ? (
+            <Bin555
+              key={`${screenScopeKey}\u0002${binScopeKey ?? ''}`}
+              port={binScreen}
+              snapshot={JSON.stringify([
+                api.orderData?.orders.map((o) => [o.id, o.fields.state, o.pending]),
+                allClients.map((c) => [c.id, c.binnedAt117 ?? null]),
+                (api.catalog?.models ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
+                (api.catalog?.materials ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
+                api.conflicts, api.failed, api.pending,
+              ])}
+              tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact }}
+              back={() => openTools('more')}
+            />
+          ) : toolsPage === 'rules' ? (
             <Rules117Page
               api={api}
               port={port}
@@ -1131,7 +1579,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             <Materials117
               today={localDate(new Date())}
               season={ctx.data.season}
-              items={api.catalog?.materials ?? []}
+              items={(api.catalog?.materials ?? []).filter((item) => item.binnedAt117 === undefined)}
+              {...(canEdit ? { bin: binPort('catalogo') } : {})}
               sheet={canEdit ? {
                 load: () => {
                   const guard = writeGuard();
@@ -1156,6 +1605,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                   if (ok !== true) throw new Error('No autorizado');
                 },
               } : null}
+              merge={mergeAccess}
+              presentationBin={presentationBinAccess}
               back={() => openTools(tools.from)}
               purchase={() => openTools('purchases')}
               save={async (id, input, base) => {

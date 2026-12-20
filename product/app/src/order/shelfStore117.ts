@@ -16,6 +16,10 @@ import type {
   Ingredient545,
 } from '../../../shared/src/domain/additions117';
 import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
+import {
+  readStockAliases117,
+  type StockAliases117,
+} from '../../../shared/src/domain/stock-aliases117';
 import { changeStock541 } from './purchases117';
 import type { Change541, Source541 } from './purchaseTypes117';
 
@@ -29,18 +33,19 @@ const MISSING_SETTING = 'El ajuste global ya no existe.';
 
 declare const process: { env: Record<string, string | undefined> };
 
-const source541Bindings = new WeakMap<Source541, { store: CatalogDeps['store']; author: string; settingRevision: number | null }>();
+const source541Bindings = new WeakMap<Source541, { store: CatalogDeps['store']; author: string; settingRevision: number | null; aliasesRaw: string | null }>();
 
-function bindSource541(source: Source541, deps: CatalogDeps, author: string, settingRevision: number | null): Source541 {
+function bindSource541(source: Source541, deps: CatalogDeps, author: string, settingRevision: number | null, aliasesRaw: string | null): Source541 {
   source541Bindings.set(source, {
     store: deps.store,
     author,
     settingRevision,
+    aliasesRaw,
   });
   return source;
 }
 
-function assertBound541(source: Source541, deps: CatalogDeps, author: string): { store: CatalogDeps['store']; author: string; settingRevision: number | null } {
+function assertBound541(source: Source541, deps: CatalogDeps, author: string): { store: CatalogDeps['store']; author: string; settingRevision: number | null; aliasesRaw: string | null } {
   const binding = source541Bindings.get(source);
   if (
     binding === undefined ||
@@ -70,6 +75,33 @@ function stockFromRaw(raw: string | null): Stock541 {
   return stock;
 }
 
+function storedAliasesRaw(fields: Readonly<Record<string, unknown>>): string | null {
+  const value = fields['stockAliases117'];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new Error(INVALID_SETTING);
+  return value;
+}
+
+function aliasesFromRaw(raw: string | null): StockAliases117 {
+  const aliases = readStockAliases117(raw);
+  if (aliases === null) throw new Error(INVALID_SETTING);
+  return aliases;
+}
+
+function settingAliasesRaw541(records: Records541): string | null {
+  const setting = records.find(
+    (record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted,
+  );
+  return setting === undefined ? null : storedAliasesRaw(setting.fields);
+}
+
+function withAliases541(source: Source541, aliases: StockAliases117): Source541 {
+  return {
+    ...source,
+    stockAliases117: aliases,
+  };
+}
+
 function settingRevision541(records: Records541): number | null {
   const setting = records.find(
     (record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted,
@@ -83,12 +115,19 @@ function buildSource541(records: Records541): Source541 {
   );
   const raw = setting === undefined ? null : storedShelfRaw(setting.fields);
   const stock = stockFromRaw(raw);
-  return {
-    orders: readOrders(records).orders,
-    items: readCatalog(records).materials,
-    stock,
-    raw,
-  };
+  // Aditivo y opcional: un taller sin `stockAliases117` sigue cargando legado.
+  const aliases = aliasesFromRaw(
+    setting === undefined ? null : storedAliasesRaw(setting.fields),
+  );
+  return withAliases541(
+    {
+      orders: readOrders(records).orders,
+      items: readCatalog(records).materials,
+      stock,
+      raw,
+    },
+    aliases,
+  );
 }
 
 function byId(a: { id: string }, b: { id: string }): number {
@@ -394,7 +433,15 @@ export async function loadPurchases117(
   ensureLive(deps, current, author);
   const records = await deps.store.listRecords();
   ensureLive(deps, current, author);
-  return bindSource541(buildSource541(records), deps, author, settingRevision541(records));
+  const source = bindSource541(
+    buildSource541(records),
+    deps,
+    author,
+    settingRevision541(records),
+    settingAliasesRaw541(records),
+  );
+  ensureLive(deps, current, author);
+  return source;
 }
 
 export async function savePurchases117(
@@ -419,6 +466,10 @@ export async function savePurchases117(
   const freshRaw = storedShelfRaw(setting.fields);
   if (freshRaw !== base.raw) throw new Error(STALE);
 
+  const freshAliasesRaw = storedAliasesRaw(setting.fields);
+  if (freshAliasesRaw !== baseBinding.aliasesRaw) throw new Error(STALE);
+  const freshAliases = aliasesFromRaw(freshAliasesRaw);
+
   const freshOrders = readOrders(records).orders;
   const freshItems = readCatalog(records).materials;
   if (!sameFresh(base, freshOrders, freshItems)) throw new Error(STALE);
@@ -428,12 +479,15 @@ export async function savePurchases117(
   if (!Number.isInteger(at)) throw new Error('La fecha de guardado no es válida.');
 
   const nextStock = changeStock541(
-    {
-      orders: freshOrders,
-      items: freshItems,
-      stock: freshStock,
-      raw: freshRaw,
-    },
+    withAliases541(
+      {
+        orders: freshOrders,
+        items: freshItems,
+        stock: freshStock,
+        raw: freshRaw,
+      },
+      freshAliases,
+    ),
     change,
     at,
     process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true',
@@ -445,6 +499,7 @@ export async function savePurchases117(
     if (existing.deleted) throw new Error(MISSING_SETTING);
     if (existing.revision !== baseBinding.settingRevision) throw new Error(STALE);
     if (storedShelfRaw(existing.fields) !== base.raw) throw new Error(STALE);
+    if (storedAliasesRaw(existing.fields) !== baseBinding.aliasesRaw) throw new Error(STALE);
   };
 
   const beforeCommit = async (): Promise<void> => {
@@ -458,6 +513,7 @@ export async function savePurchases117(
     if (latestSetting === undefined) throw new Error(MISSING_SETTING);
     if (latestSetting.revision !== baseBinding.settingRevision) throw new Error(STALE);
     if (storedShelfRaw(latestSetting.fields) !== base.raw) throw new Error(STALE);
+    if (storedAliasesRaw(latestSetting.fields) !== baseBinding.aliasesRaw) throw new Error(STALE);
 
     const latestOrders = readOrders(latest).orders;
     const latestItems = readCatalog(latest).materials;
@@ -481,7 +537,13 @@ export async function savePurchases117(
   // or the already linked next source and let the page reload.
   try {
     const reloaded = await deps.store.listRecords();
-    return bindSource541(buildSource541(reloaded), deps, author, settingRevision541(reloaded));
+    return bindSource541(
+      buildSource541(reloaded),
+      deps,
+      author,
+      settingRevision541(reloaded),
+      settingAliasesRaw541(reloaded),
+    );
   } catch {
     let settingRevision = baseBinding.settingRevision;
     try {
@@ -491,10 +553,14 @@ export async function savePurchases117(
       // Keep the previous revision known to the binding; never bind the fallback source to the old records snapshot.
     }
     return bindSource541(
-      { orders: freshOrders, items: freshItems, stock: nextStock, raw: encoded },
+      withAliases541(
+        { orders: freshOrders, items: freshItems, stock: nextStock, raw: encoded },
+        freshAliases,
+      ),
       deps,
       author,
       settingRevision,
+      freshAliasesRaw,
     );
   }
 }

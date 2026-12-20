@@ -1,12 +1,18 @@
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { PlatformOrderProps117 } from './usePlatformOrder117';
-import { usePlatformOrder117, type PlatformOrderSaved117 } from './usePlatformOrder117';
+import {
+  PLATFORM_ORDER_LOCAL_NOTICE_117,
+  PLATFORM_ORDER_PENDING_NOTICE_117,
+  usePlatformOrder117,
+  type PlatformOrderSaved117,
+} from './usePlatformOrder117';
 import { CheckField, Field, Photo } from './Booking117.web';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
 import { platformOrderStyle117 } from './platformOrderStyle117';
 import { money117 } from '../quote/publicCard117';
+import { shownShifts } from '../../../shared/src/domain/delivery';
 
 export type PlatformOrder117Props = PlatformOrderProps117 & {
   close?: () => void;
@@ -58,8 +64,14 @@ function SavedOrder117({
   saved: PlatformOrderSaved117;
   onOpenOrder?: (id: string) => void;
 }) {
+  const pending = saved.pending || saved.order.pending;
   return (
-    <div className="panel stack platformSaved117" data-testid="platform-saved">
+    <div
+      className="panel stack platformSaved117"
+      data-testid="platform-saved"
+      data-pending={pending ? 'true' : undefined}
+      data-op-id={saved.opId}
+    >
       <h1 id="platform-title" tabIndex={-1}>Pedido en la agenda</h1>
       <div className="spread"><span>Folio</span><b>{saved.folio}</b></div>
       <div className="spread"><span>Folio de la plataforma</span><b>{saved.externalId}</b></div>
@@ -70,7 +82,13 @@ function SavedOrder117({
       <div className="spread"><span>Total</span><b>{money117(saved.totalCents)}</b></div>
       <div className="spread"><span>Pagado</span><b>{money117(saved.paidCents)}</b></div>
       <div className="spread"><span>Saldo</span><b>{money117(saved.balanceCents)}</b></div>
-      <p className="msg">El pedido quedó confirmado en la agenda y en la lista de compras.</p>
+      {pending ? (
+        <p className="msg warn" role="status" data-testid="platform-pending">
+          Guardado aquí · Falta enviar al taller. Se enviará al reconectar; no hace falta capturarlo otra vez.
+        </p>
+      ) : (
+        <p className="msg">El pedido quedó confirmado en la agenda y en la lista de compras.</p>
+      )}
       {onOpenOrder !== undefined ? (
         <button type="button" className="btn" onClick={() => onOpenOrder(saved.id)}>
           Ver pedido
@@ -205,13 +223,14 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
   };
 
   const delivery = h.delivery;
-  const shifts = ((h.rules?.delivery?.shifts ?? []) as unknown as { label?: string; off?: boolean; replacedBy?: string }[])
-    .filter((shift) => shift.off !== true && !shift.replacedBy && typeof shift.label === 'string')
-    .map((shift) => String(shift.label));
-  const zones = ((h.rules?.delivery?.zones ?? []) as unknown as { name?: string }[])
-    .map((zone) => String(zone.name ?? ''))
+  const shifts = shownShifts(h.rules?.delivery.shifts ?? [])
+    .filter((shift) => shift.off !== true && typeof shift.label === 'string' && shift.label !== '')
+    .map((shift) => shift.label);
+  const zones = (h.rules?.delivery.zones ?? [])
+    .map((zone) => zone.name)
     .filter((name) => name !== '');
   const duplicate = h.duplicate;
+  const pending = h.pending ?? null;
   const recipeLabel = h.recipe !== null
     ? [h.recipe.name, h.recipe.size].filter((part) => part !== '').join(' · ')
     : '';
@@ -474,6 +493,28 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                     <h2 id="platformTotal">{money117(h.totalCents)}</h2>
                   </div>
 
+                  {h.rulesFailed ? (
+                    <div className="panel stack">
+                      <p className="msg warn" role="alert">No se pudieron cargar las reglas de compra.</p>
+                      <button type="button" className="btn light" onClick={h.retryRules} disabled={h.busy || h.rulesLoading}>
+                        Reintentar
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {pending !== null ? (
+                    <div
+                      className="panel stack"
+                      role="status"
+                      aria-live="polite"
+                      data-testid="platform-pending"
+                      data-op-id={pending.opId}
+                    >
+                      <p className="msg warn">{PLATFORM_ORDER_PENDING_NOTICE_117}</p>
+                      <p>{PLATFORM_ORDER_LOCAL_NOTICE_117}</p>
+                    </div>
+                  ) : null}
+
                   <div className="split">
                     <div className="panel stack">
                       <details className="adjust job">
@@ -735,13 +776,17 @@ export function PlatformOrder117(props: PlatformOrder117Props) {
                       className="btn"
                       data-testid="platform-submit"
                       onClick={() => { void h.save(); }}
-                      disabled={h.busy}
-                      aria-busy={h.busy}
+                      disabled={h.busy || pending !== null}
+                      aria-busy={h.busy || pending !== null}
                     >
-                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                      <span style={{ marginInlineStart: 6 }}>Agregar a la agenda</span>
+                      {pending === null ? (
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : null}
+                      <span style={{ marginInlineStart: pending === null ? 6 : 0 }}>
+                        {pending === null ? 'Agregar a la agenda' : PLATFORM_ORDER_PENDING_NOTICE_117}
+                      </span>
                     </button>
                   </div>
                 </div>

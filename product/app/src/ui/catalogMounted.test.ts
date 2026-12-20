@@ -23,19 +23,19 @@ const textOf = vi.hoisted(() => {
 
 vi.mock('react-native', async () => {
   const { createElement: h, Fragment, useEffect } = await import('react');
-  const box = ({ children, onLayout }: Props) => {
+  const Box = ({ children, onLayout }: Props) => {
     useEffect(() => { onLayout?.({ nativeEvent: { layout: { width: 360, height: 640 } } }); }, []);
     return h(Fragment, null, children);
   };
-  const list = ({ ref, testID, data, renderItem, ListHeaderComponent, ListFooterComponent, ListEmptyComponent }: Props) => {
+  const List = ({ ref, testID, data, renderItem, ListHeaderComponent, ListFooterComponent, ListEmptyComponent }: Props) => {
     useEffect(() => { ref?.({ scrollToOffset: ({ offset }: { offset: number }) => ui.scrolls.push(`${testID} ${offset}`) }); }, []);
     return h(Fragment, null, ListHeaderComponent, data.length === 0 ? ListEmptyComponent
       : data.map((item: { id: string }, index: number) => h(Fragment, { key: item.id }, renderItem({ item, index }))), ListFooterComponent);
   };
-  const press = (props: Props) => { if (props.accessibilityLabel) ui.presses.set(props.accessibilityLabel, props); return box(props); };
+  const press = (props: Props) => { if (props.accessibilityLabel) ui.presses.set(props.accessibilityLabel, props); return Box(props); };
   return {
     Platform: { OS: 'android' }, StyleSheet: { create: <T,>(styles: T) => styles, absoluteFill: {} },
-    View: box, ScrollView: box, FlatList: list, Pressable: press, Image: () => null,
+    View: Box, ScrollView: Box, FlatList: List, Pressable: press, Image: () => null,
     Text: ({ children }: Props) => { ui.texts.push(textOf(children).replace(/\u00a0/g, ' ')); return null; },
   };
 });
@@ -89,6 +89,9 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { CatalogScreen, type CatalogResult } from './CatalogScreen';
 import { InsumoScreen, insumoBlocked } from './InsumoScreen';
+import { MaterialForm117 } from './MaterialForm117.web';
+import type { MaterialPresentationBinAccess117, MaterialPresentationBinPort117, MaterialPresentationBinRead117, MaterialPresentationBinReadResult117 } from '../catalog/materialTypes117';
+import { binPresentation } from '../../../shared/src/domain/presentation-bin117';
 import { RamoScreen } from './RamoScreen';
 import { PHOTO_REJECTED } from './usePhotoDraft';
 
@@ -115,20 +118,68 @@ const apiOf = (catalog: Catalog, extra: object = {}) => ({
 // ── DOM falso mínimo: los dobles no dibujan nodos, solo hace falta que react-dom monte.
 function makeNode(nodeType: number, tagName = ''): Record<string, any> {
   const node: Record<string, any> = {
-    nodeType, tagName, childNodes: [], style: {}, namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: null, parentNode: null,
+    nodeType, tagName, childNodes: [], style: {}, namespaceURI: 'http://www.w3.org/1999/xhtml',
+    ownerDocument: null, parentNode: null, attributes: {}, nodeValue: nodeType === 3 ? '' : null, open: false,
+    get textContent(): string {
+      if (node.nodeType === 3) return String(node.nodeValue ?? '');
+      return node.childNodes.map((child: Record<string, any>) => child.textContent).join('');
+    },
+    set textContent(value: string) {
+      if (node.nodeType === 3) {
+        node.nodeValue = String(value);
+        return;
+      }
+      for (const child of node.childNodes) child.parentNode = null;
+      node.childNodes = [];
+      if (value !== '' && value != null) {
+        const text = makeNode(3);
+        text.nodeValue = String(value);
+        text.ownerDocument = node.ownerDocument;
+        text.parentNode = node;
+        node.childNodes.push(text);
+      }
+    },
     appendChild(child: Record<string, any>) { child.parentNode = node; node.childNodes.push(child); return child; },
-    insertBefore(child: Record<string, any>) { child.parentNode = node; node.childNodes.push(child); return child; },
-    removeChild(child: Record<string, any>) { const at = node.childNodes.indexOf(child); if (at >= 0) node.childNodes.splice(at, 1); child.parentNode = null; return child; },
-    addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+    insertBefore(child: Record<string, any>, before: Record<string, any> | null) {
+      child.parentNode = node;
+      const at = before ? node.childNodes.indexOf(before) : -1;
+      if (at >= 0) node.childNodes.splice(at, 0, child); else node.childNodes.push(child);
+      return child;
+    },
+    removeChild(child: Record<string, any>) {
+      const at = node.childNodes.indexOf(child);
+      if (at >= 0) node.childNodes.splice(at, 1);
+      child.parentNode = null;
+      return child;
+    },
+    addEventListener() {}, removeEventListener() {},
+    setAttribute(name: string, value: unknown) { node.attributes[name] = String(value); node[name] = value; },
+    getAttribute(name: string) { return node.attributes[name] ?? null; },
+    removeAttribute(name: string) { delete node.attributes[name]; delete node[name]; },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    contains(child: Record<string, any> | null) {
+      for (let current: Record<string, any> | null = child; current; current = current.parentNode) {
+        if (current === node) return true;
+      }
+      return false;
+    },
+    focus() {
+      node.focusCalls = (node.focusCalls ?? 0) + 1;
+      if (node.ownerDocument) node.ownerDocument.activeElement = node;
+    },
+    blur() { if (node.ownerDocument?.activeElement === node) node.ownerDocument.activeElement = null; },
+    showModal() { node.open = true; },
+    close() { node.open = false; },
+    scrollIntoView() {},
   };
   return node;
 }
 const fakeDoc: Record<string, any> = {
-  nodeType: 9, addEventListener() {}, removeEventListener() {},
+  nodeType: 9, activeElement: null, visibilityState: 'visible', addEventListener() {}, removeEventListener() {},
   createElement: (tag: string) => Object.assign(makeNode(1, tag.toUpperCase()), { ownerDocument: fakeDoc }),
   createElementNS: (_ns: string, tag: string) => Object.assign(makeNode(1, tag.toUpperCase()), { ownerDocument: fakeDoc }),
-  createTextNode: () => Object.assign(makeNode(3), { ownerDocument: fakeDoc }),
-  createComment: () => Object.assign(makeNode(8), { ownerDocument: fakeDoc }),
+  createTextNode: (text = '') => Object.assign(makeNode(3), { ownerDocument: fakeDoc, nodeValue: String(text) }),
+  createComment: (text = '') => Object.assign(makeNode(8), { ownerDocument: fakeDoc, nodeValue: String(text) }),
 };
 const globals = globalThis as Record<string, unknown>;
 const previous = { act: globals.IS_REACT_ACT_ENVIRONMENT, document: globals.document, window: globals.window, raf: globals.requestAnimationFrame, caf: globals.cancelAnimationFrame };
@@ -138,7 +189,10 @@ let root: { render(node: ReactNode): void; unmount(): void } | null = null;
 beforeAll(async () => {
   globals.IS_REACT_ACT_ENVIRONMENT = true;
   globals.document = fakeDoc;
-  globals.window = { document: fakeDoc, HTMLIFrameElement: function FakeIframe() {} };
+  globals.window = {
+    document: fakeDoc, HTMLIFrameElement: function FakeIframe() {},
+    addEventListener() {}, removeEventListener() {},
+  };
   globals.requestAnimationFrame = (fn: () => void) => setTimeout(fn, 0);
   globals.cancelAnimationFrame = (id: ReturnType<typeof setTimeout>) => clearTimeout(id);
   const clientModule: string = 'react-dom/client';
@@ -172,6 +226,65 @@ async function write(label: string, text: string) {
   if (!field) throw new Error(`No está el campo «${label}».`);
   await act(async () => { field.onChangeText(text); });
   await redraw();
+}
+
+type FormNode117 = Record<string, any>;
+
+function walkForm117(node: FormNode117, visit: (node: FormNode117) => void): void {
+  visit(node);
+  for (const child of node.childNodes ?? []) walkForm117(child, visit);
+}
+
+function formNodesByTestId117(container: FormNode117, id: string): FormNode117[] {
+  const found: FormNode117[] = [];
+  walkForm117(container, (node) => {
+    if (node.nodeType === 1 && node.attributes?.['data-testid'] === id) found.push(node);
+  });
+  return found;
+}
+
+function formReactProps117(node: FormNode117): Record<string, any> | null {
+  const key = Object.keys(node).find((name) => name.startsWith('__reactProps$'));
+  return key ? node[key] as Record<string, any> : null;
+}
+
+function formDisabled117(node: FormNode117 | undefined): boolean {
+  if (!node) return false;
+  return Boolean(node.disabled) || node.getAttribute?.('disabled') != null;
+}
+
+function withSelectOptions117(node: FormNode117): FormNode117 {
+  if (node.tagName !== 'SELECT') return node;
+  Object.defineProperty(node, 'options', {
+    configurable: true,
+    get() {
+      const options = node.childNodes.filter((child: FormNode117) => child.nodeType === 1 && child.tagName === 'OPTION');
+      for (const option of options) {
+        if (!('selected' in option)) option.selected = false;
+      }
+      return options;
+    },
+  });
+  return node;
+}
+
+function formDocument117(): Record<string, any> {
+  const doc: Record<string, any> = {
+    ...fakeDoc,
+    createElement(tag: string) {
+      return withSelectOptions117(Object.assign(makeNode(1, tag.toUpperCase()), { ownerDocument: doc }));
+    },
+    createElementNS(_ns: string, tag: string) {
+      return withSelectOptions117(Object.assign(makeNode(1, tag.toUpperCase()), { ownerDocument: doc }));
+    },
+    createTextNode(text = '') { return Object.assign(makeNode(3), { ownerDocument: doc, nodeValue: String(text) }); },
+    createComment(text = '') { return Object.assign(makeNode(8), { ownerDocument: doc, nodeValue: String(text) }); },
+  };
+  return doc;
+}
+
+async function settleForm117(): Promise<void> {
+  for (let round = 0; round < 20; round += 1) await act(async () => { await Promise.resolve(); });
 }
 
 describe('Catálogo montado', () => {
@@ -483,5 +596,147 @@ describe('ficha de una flor o un insumo montada', () => {
     expect(insumoBlocked({ ...ok, name: ' ', price: '' })).toBe('Escribe el nombre para guardarlo.');
     expect(insumoBlocked({ ...ok, units: '0' })).toBe('Escribe cuántas piezas trae el paquete.');
     expect(insumoBlocked({ ...ok, season: 'mucho' })).toBe('Corrige el precio en temporada o déjalo vacío.');
+  });
+});
+
+describe('Retirar una presentación en la ficha montada (#609)', () => {
+  const presentation = {
+    id: 'p-caja', label: 'Caja', unit: 'caja', unitsPerPackage: 5, packagePriceCents: 15000, active: true,
+  };
+  const material = {
+    ...rose, id: 'm-rosa', name: 'Rosa ficticia', revision: 7, presentations: [presentation],
+  } as unknown as MaterialRecord;
+  const originalFingerprint = JSON.stringify([presentation]);
+  const binnedFingerprint = JSON.stringify(
+    binPresentation([presentation] as never, presentation.id, '2026-12-20T10:00:00.000Z'),
+  );
+  let formContainer: FormNode117;
+
+  const props117 = (presentationBin: MaterialPresentationBinAccess117) => ({
+    items: [material],
+    save: vi.fn(async () => undefined),
+    back() {},
+    purchase() {},
+    today: '2026-12-20',
+    sheet: null,
+    presentationBin,
+    original: material,
+    close() {},
+    done() {},
+  });
+
+  async function mountForm117(presentationBin: MaterialPresentationBinAccess117) {
+    formContainer = Object.assign(makeNode(1, 'DIV'), { ownerDocument: formDocument117() });
+    root = createRoot(formContainer);
+    await act(async () => { root?.render(createElement(MaterialForm117, props117(presentationBin))); });
+    await settleForm117();
+  }
+
+  async function updateForm117(presentationBin: MaterialPresentationBinAccess117) {
+    await act(async () => { root?.render(createElement(MaterialForm117, props117(presentationBin))); });
+    await settleForm117();
+  }
+
+  async function pressForm117(testId: string) {
+    const node = formNodesByTestId117(formContainer!, testId)[0];
+    if (!node) throw new Error(`No está «${testId}».`);
+    await act(async () => { formReactProps117(node)?.onClick?.({ preventDefault() {}, currentTarget: node }); });
+    await settleForm117();
+  }
+
+  it('no anuncia retirada al encolar: queda pendiente, consume el ACK confirmado y no repite write al actualizar', async () => {
+    let queued = false;
+    let confirmed = false;
+    const change = vi.fn<MaterialPresentationBinPort117['change']>(async () => {
+      queued = true;
+      return { opId: 'op-1', state: 'binned', fingerprint: binnedFingerprint };
+    });
+    const read = vi.fn(async (query: MaterialPresentationBinRead117): Promise<MaterialPresentationBinReadResult117> => {
+      if (query.opId) {
+        return confirmed
+          ? { status: 'confirmed', opId: query.opId, canonical: { materialId: 'm-rosa', revision: 8, fingerprint: binnedFingerprint } }
+          : { status: 'pending', opId: query.opId, action: 'retire', fingerprint: binnedFingerprint };
+      }
+      if (queued && !confirmed) {
+        return { status: 'pending', opId: 'op-1', action: 'retire', fingerprint: binnedFingerprint };
+      }
+      return { status: 'none', canonical: { materialId: 'm-rosa', revision: 7, fingerprint: originalFingerprint } };
+    });
+    const access = () => ({
+      can: true, scope: 'w1\u0002u1', local: false, snapshot: queued ? '2' : '1', port: { change, read },
+    });
+    await mountForm117(access());
+    await pressForm117('presentation-retire-0');
+    expect(change).toHaveBeenCalledWith({
+      materialId: 'm-rosa', presentationId: 'p-caja', action: 'retire',
+      expectedRevision: 7, expectedFingerprint: originalFingerprint,
+    });
+    const pending = formNodesByTestId117(formContainer!, 'presentation-bin-pending')[0];
+    expect(pending?.textContent).toContain('Retiro pendiente: «Caja». Te avisaremos cuando quede guardado.');
+    expect(formContainer!.textContent).not.toContain('Presentación «Caja» retirada.');
+    expect(formDisabled117(formNodesByTestId117(formContainer!, 'presentation-bin-undo')[0])).toBe(true);
+    expect(formNodesByTestId117(formContainer!, 'presentation-retired-0')).toHaveLength(0);
+    expect(formNodesByTestId117(formContainer!, 'presentation-bin-pending-0')[0]?.textContent).toBe('Retirando…');
+
+    confirmed = true;
+    await updateForm117(access());
+    expect(formNodesByTestId117(formContainer!, 'presentation-bin-pending')).toHaveLength(0);
+    expect(formNodesByTestId117(formContainer!, 'presentation-bin-notice')[0]?.textContent).toContain('Presentación «Caja» retirada.');
+    expect(formNodesByTestId117(formContainer!, 'presentation-retired-0')[0]?.textContent).toBe('Retirada');
+    expect(formDisabled117(formNodesByTestId117(formContainer!, 'presentation-bin-undo')[0])).toBe(false);
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({
+      materialId: 'm-rosa', presentationId: 'p-caja', action: 'retire', opId: 'op-1', fingerprint: binnedFingerprint,
+    }));
+  });
+
+  it('al rechazar el ACK restaura el visual canónico y el siguiente intento usa la revisión y fingerprint vigentes', async () => {
+    const extra = { ...presentation, id: 'p-extra', label: 'Extra' };
+    const canonicalFingerprint = JSON.stringify([presentation, extra]);
+    let calls = 0;
+    const change = vi.fn<MaterialPresentationBinPort117['change']>(async () => {
+      calls += 1;
+      return { opId: `op-${calls}`, state: 'binned', fingerprint: binnedFingerprint };
+    });
+    const read = vi.fn(async (query: MaterialPresentationBinRead117): Promise<MaterialPresentationBinReadResult117> => {
+      if (query.opId === 'op-1') {
+        return {
+          status: 'rejected', opId: 'op-1', reason: 'conflict',
+          canonical: { materialId: 'm-rosa', revision: 8, fingerprint: canonicalFingerprint },
+        };
+      }
+      if (query.opId) {
+        return { status: 'pending', opId: query.opId, action: 'retire', fingerprint: binnedFingerprint };
+      }
+      return { status: 'none', canonical: { materialId: 'm-rosa', revision: 7, fingerprint: originalFingerprint } };
+    });
+    const access = {
+      can: true, scope: 'w1\u0002u1', local: false, snapshot: '1', port: { change, read },
+    };
+    await mountForm117(access);
+    await pressForm117('presentation-retire-0');
+    const conflict = formNodesByTestId117(formContainer!, 'presentation-bin-conflict')[0];
+    expect(conflict?.textContent).toContain('La presentación «Caja» no se retiró.');
+    expect(conflict?.textContent).toContain('Otra persona cambió la ficha.');
+    expect(conflict?.textContent).toContain('Revisa la ficha antes de volver a intentarlo.');
+    expect(formNodesByTestId117(formContainer!, 'presentation-bin-pending')).toHaveLength(0);
+    expect(formNodesByTestId117(formContainer!, 'presentation-retire-0')).toHaveLength(1);
+    expect(formNodesByTestId117(formContainer!, 'presentation-retired-0')).toHaveLength(0);
+
+    await pressForm117('presentation-retire-0');
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(change).toHaveBeenLastCalledWith({
+      materialId: 'm-rosa', presentationId: 'p-caja', action: 'retire',
+      expectedRevision: 8, expectedFingerprint: canonicalFingerprint,
+    });
+  });
+
+  it('sin cuenta local confirma al momento sin esperar lector', async () => {
+    const change = vi.fn<MaterialPresentationBinPort117['change']>(async () => ({ opId: 'op-local', state: 'binned', fingerprint: binnedFingerprint }));
+    await mountForm117({ can: true, scope: 'local', local: true, port: { change } });
+    await pressForm117('presentation-retire-0');
+    expect(formNodesByTestId117(formContainer!, 'presentation-bin-notice')[0]?.textContent).toContain('Presentación «Caja» retirada.');
+    expect(formNodesByTestId117(formContainer!, 'presentation-retired-0')[0]?.textContent).toBe('Retirada');
+    expect(formNodesByTestId117(formContainer!, 'presentation-bin-pending')).toHaveLength(0);
   });
 });

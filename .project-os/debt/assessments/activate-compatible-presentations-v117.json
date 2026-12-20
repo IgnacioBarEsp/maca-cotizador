@@ -1,0 +1,11 @@
+{
+  "notes": "E-615 registra ensayo de protocolo y reversión. Avisos preexistentes de dependencias vinculados a #232.",
+  "schemaVersion": 1,
+  "result": "clean",
+  "exceptions": [],
+  "flow": "activate-compatible-presentations-v117",
+  "kind": "remediation",
+  "date": "2026-12-20",
+  "resolves": [],
+  "candidates": []
+}
