@@ -74,7 +74,10 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
   const recipientName = str(fields['recipientName']);
   const recipientPhone = str(fields['recipientPhone']);
   const card = str(fields['cardMessage']);
-  const buyer = str(meta.buyer);
+  const externalId = str(fields['originRef']) || str(fields['externalId']) || str(rec(meta)['externalId']) || (order.origin === 'plataforma' ? str(meta.option) : '');
+  const originLabel = order.origin === 'plataforma' ? 'Plataforma' : order.origin === 'mostrador' ? 'Mostrador' : 'Propio';
+  const buyer = str(meta.buyer) || str(fields['buyer']);
+  const channelLabel = str(meta.channel) || str(fields['channel']) || originLabel;
   const receiverName = str(fields['receiverName']);
   const receiverRelation = str(fields['receiverRelation']);
   const deliveredAt = delivered ? str(fields['deliveredAt']) : '';
@@ -180,7 +183,7 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
         </div>
         <div className="row">
           <button type="button" className="link" onClick={() => { void copy(); }} aria-label={`Copiar número de pedido ${order.folio}`}>Copiar folio {order.folio}</button>
-          <span>{str(meta.channel) || (order.origin === 'mostrador' ? 'Mostrador' : 'Propio')}</span>
+          <span>{channelLabel}</span>
         </div>
       </div>
       {copied ? <span role="status">Folio copiado</span> : null}
@@ -292,8 +295,9 @@ export function OrderDetail117({ props, h, item, onReview }: { props: OrdersProp
           <div className="panel stack">
             <h2>Cliente</h2>
             <div className="spread"><span>Cliente</span><span>{buyer || '—'}</span></div>
-            {str(meta.channel) ? <div className="spread"><span>Canal</span><span>{meta.channel}</span></div> : null}
-            <div className="spread"><span>Origen</span><span>{order.origin === 'mostrador' ? 'Mostrador' : 'Propio'}</span></div>
+            {externalId ? <div className="spread"><span>Folio de la plataforma</span><span data-testid="order-platform-folio">{externalId}</span></div> : null}
+            {channelLabel !== originLabel ? <div className="spread"><span>Canal</span><span>{channelLabel}</span></div> : null}
+            <div className="spread"><span>Origen</span><span>{originLabel}</span></div>
             {str(meta.shift) && str(meta.shift) !== turn ? <div className="spread"><span>Turno</span><span>{meta.shift}</span></div> : null}
             {meta.answeredAt ? <div className="spread"><span>Reservado</span><span>{fwhen(meta.answeredAt)}</span></div> : null}
             {received ? <div className="spread"><span>Recibió anticipo</span><span>{received}</span></div> : null}

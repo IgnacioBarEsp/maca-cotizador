@@ -11,11 +11,18 @@ import type { Payment } from '../order/payments';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { PaymentIssue117 } from './PaymentIssue117.web';
 import { useOrders117, type PendingPayment117 as PendingNotice117 } from './useOrders117';
+import { PlatformOrder117 } from './PlatformOrder117.web';
 
 export function Orders117(props: OrdersProps117) {
   const h = useOrders117(props);
   const [review, setReview] = useState(false);
+  const [platformOpen, setPlatformOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ intent: PendingNotice117; item: AgendaItem117; payment: Payment } | null>(null);
+  const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
+  const openPlatformOrder = (id: string): void => {
+    setPlatformOpen(false);
+    if (h.selected?.order.id !== id) h.open(id);
+  };
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const openPending = (intent: PendingNotice117): void => {
     if (h.busy) return;
@@ -112,6 +119,20 @@ export function Orders117(props: OrdersProps117) {
           />
         ) : null}
 
+        {!hideAgenda && h.selected === null && !showReview && canOrders ? (
+          <div className="row platformAgendaEntry117">
+            <button
+              type="button"
+              className="btn light"
+              data-testid="platform-order-open"
+              onClick={() => setPlatformOpen(true)}
+              disabled={h.busy}
+            >
+              Pedido de plataforma
+            </button>
+          </div>
+        ) : null}
+
         {showReview ? (
           <PaymentReview117
             items={h.rows}
@@ -146,6 +167,25 @@ export function Orders117(props: OrdersProps117) {
           </>
         )}
       </div>
+      {platformOpen && canOrders ? (
+        <PlatformOrder117
+          port={props.port}
+          ctx={props.ctx}
+          photos={props.photos}
+          current={props.current}
+          {...(props.canWrite !== undefined ? { canWrite: props.canWrite } : {})}
+          close={() => setPlatformOpen(false)}
+          onOpenOrder={openPlatformOrder}
+          onSaved={(saved) => {
+            openPlatformOrder(saved.id);
+            try {
+              void Promise.resolve(h.refresh()).catch(() => undefined);
+            } catch {
+              /* la agenda reintenta al abrirse */
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }

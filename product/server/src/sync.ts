@@ -1,4 +1,12 @@
 import { readBooking117 } from '../../shared/src/domain/booking-fields117';
+import { readDeliveryRules } from '../../shared/src/domain/delivery';
+import {
+  PLATFORM_EXCEPTION_RULE_117,
+  PLATFORM_ORIGIN_117,
+  PLATFORM_REFERENCE_MAX_117,
+  normalizePlatformReference117,
+  platformDeliveryWarnings117,
+} from '../../shared/src/domain/platform-order117';
 import { validExtrasCatalog545 } from '../../shared/src/domain/addition-catalog117';
 import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/booking117';
 import { extrasCents545 } from '../../shared/src/domain/additions117';
@@ -31,7 +39,7 @@ import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent
 import { answerTransition117 } from '../../shared/src/domain/answer117';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
-import { SETTING_ID } from '../../shared/src/domain/seed';
+import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
@@ -430,9 +438,12 @@ async function planOperation(
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
         return { statements: [...prefix, checkout, ...order.extra], returnedRecord: prefix.length };
       }
-      const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
+      const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create'), ...(order.beforeInsert ?? [])];
+      const dependency = order.dependency ?? (op.fields.origin === PLATFORM_ORIGIN_117
+        ? undefined
+        : { entity: 'quote' as const, id: String(op.fields.quoteId), revision: order.quoteRevision });
       return {
-        statements: [...prefix, insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }), ...order.extra],
+        statements: [...prefix, insertRecord(order.fields, dependency), ...order.extra],
         returnedRecord: prefix.length,
       };
     }
@@ -787,16 +798,26 @@ async function presentationPredecessor(env: Env, op: Operation, current: RecordR
     && (proof.kind === PRESENTATIONS_LOG_KIND || proof.kind === 'create');
 }
 
+type PreparedOrder = {
+  fields: Fields;
+  extra: D1PreparedStatement[];
+  quoteWrites: D1PreparedStatement[];
+  quoteRevision: number;
+  dependency?: { entity: EntityName; id: string; revision?: number };
+  /** Statements that must run before inserting the order, such as the atomic platform reference guard. */
+  beforeInsert?: D1PreparedStatement[];
+};
+
 async function prepareOrder(
   env: Env,
   device: DeviceContext,
   op: Operation,
   nowIso: string,
   log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
-): Promise<{ fields: Fields; extra: D1PreparedStatement[]; quoteWrites: D1PreparedStatement[]; quoteRevision: number } | OpResult> {
+): Promise<PreparedOrder | OpResult> {
   const { quoteId, folio: requested, state, origin } = op.fields;
   const incomingBookingRaw: unknown = (op.fields as Record<string, unknown>).booking117;
-  if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
+  if (origin === PLATFORM_ORIGIN_117) return preparePlatformOrder117(env, device, op, nowIso);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
     return invalid(op, 'bad_state_transition', null);
@@ -986,6 +1007,147 @@ async function prepareOrder(
     quoteWrites,
     extra: [
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
+      env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
+      env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
+    ],
+  };
+}
+
+/**
+ * Manual platform order (E-094): confirmed, without a quote or capture payment, with an internal
+ * folio and a normalized active external reference. The same normalized identity is checked here
+ * and by the guard inside the write batch, so a concurrent writer can only return the existing order.
+ */
+async function preparePlatformOrder117(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  nowIso: string,
+): Promise<PreparedOrder | OpResult> {
+  if (op.initialPayment) return invalid(op, 'bad_initial_payment', null);
+  if (op.counterQuote) return invalid(op, 'bad_conversion', null);
+  const { folio: requested, state, origin } = op.fields;
+  if (origin !== PLATFORM_ORIGIN_117) return invalid(op, 'bad_fields:origin:enumeración', null);
+  if (state !== 'confirmado' || JSON.parse(String(op.fields.stateHistory)).length !== 0) {
+    return invalid(op, 'bad_state_transition', null);
+  }
+  const now = Date.parse(nowIso);
+  const audit = auditDateProblem(op.fields, now, 'createdAt') ?? orderAuditProblem({}, op.fields, device.uid, now);
+  if (audit) return invalid(op, audit, null);
+
+  const rawReference = op.fields.originRef;
+  if (typeof rawReference !== 'string') return invalid(op, 'bad_fields:originRef:obligatorio', null);
+  const reference = normalizePlatformReference117(rawReference);
+  if (!reference) return invalid(op, 'bad_fields:originRef:obligatorio', null);
+  if (reference.length > PLATFORM_REFERENCE_MAX_117) return invalid(op, 'bad_fields:originRef:texto', null);
+  const buyerName = op.fields.buyer;
+  if (typeof buyerName !== 'string' || buyerName.trim().length === 0) return invalid(op, 'bad_fields:buyer:obligatorio', null);
+
+  const itemsCents = op.fields.itemsCents;
+  if (typeof itemsCents !== 'number' || !Number.isSafeInteger(itemsCents) || itemsCents <= 0) {
+    return invalid(op, 'bad_fields:itemsCents:importe', null);
+  }
+  const modality = op.fields.modality;
+  if (modality === 'recoleccion') {
+    if (Number(op.fields.shippingCents) !== 0) return invalid(op, 'bad_fields:shippingCents:recoleccion', null);
+    if (typeof op.fields.deliveryTime !== 'string' || op.fields.deliveryTime.trim().length === 0) {
+      return invalid(op, 'bad_fields:deliveryTime:obligatorio', null);
+    }
+    const forbidden = ['address', 'addressRefs', 'shiftId', 'zoneId', 'recipientName', 'recipientPhone', 'deliveryMedium'];
+    const present = forbidden.find((key) => op.fields[key] != null);
+    if (present) return invalid(op, `bad_fields:${present}:recoleccion`, null);
+  } else if (modality === 'envio') {
+    if (op.fields.deliveryTime != null) return invalid(op, 'bad_fields:deliveryTime:envio', null);
+    if (typeof op.fields.recipientName !== 'string' || op.fields.recipientName.trim().length === 0) {
+      return invalid(op, 'bad_fields:recipientName:obligatorio', null);
+    }
+    if (typeof op.fields.address !== 'string' || op.fields.address.trim().length === 0) {
+      return invalid(op, 'bad_fields:address:obligatorio', null);
+    }
+    if (typeof op.fields.shiftId !== 'string' || op.fields.shiftId.trim().length === 0) {
+      return invalid(op, 'bad_fields:shiftId:obligatorio', null);
+    }
+  } else {
+    return invalid(op, 'bad_fields:modality:enumeración', null);
+  }
+
+  const already = await env.DB.prepare(
+    `SELECT r.* FROM records r
+     WHERE r.entity = 'order' AND r.deleted_at IS NULL
+       AND json_extract(r.fields, '$.origin') = ?
+       AND json_extract(r.fields, '$.originRef') = ?
+       AND COALESCE(json_extract(r.fields, '$.state'), '') <> 'cancelado'
+     ORDER BY r.created_seq
+     LIMIT 1`,
+  ).bind(PLATFORM_ORIGIN_117, reference).first<RecordRow>();
+  if (already) return conflict(op, already, 'order_exists');
+
+  const setting = await readRow(env, 'setting', SETTING_ID);
+  const ruleFields = setting && !setting.deleted_at ? parseFields(setting) : SEED_SETTINGS;
+  const rules = readDeliveryRules(ruleFields);
+  const leadRaw = ruleFields.leadTimeHours;
+  const leadHours = typeof leadRaw === 'number' && Number.isInteger(leadRaw) && leadRaw >= 0
+    ? leadRaw
+    : Number(SEED_SETTINGS.leadTimeHours);
+  const warnings = platformDeliveryWarnings117(
+    {
+      modality: modality === 'envio' ? 'envio' : 'recoleccion',
+      deliveryDate: String(op.fields.deliveryDate),
+      shiftId: typeof op.fields.shiftId === 'string' ? op.fields.shiftId : null,
+      zoneId: typeof op.fields.zoneId === 'string' ? op.fields.zoneId : null,
+    },
+    { delivery: rules, leadHours },
+    nowIso,
+  );
+  const overrides = overridesOf(op.fields);
+  const reasonOverride = overrides.filter((entry) => entry.rule === PLATFORM_EXCEPTION_RULE_117).at(-1);
+  if (warnings.length > 0) {
+    const reason = typeof reasonOverride?.reason === 'string' ? reasonOverride.reason.trim() : '';
+    if (!reason || reason.length > 200) return invalid(op, 'delivery_reason_required', null);
+  }
+
+  const n = typeof requested === 'string' ? folioNumber(requested) : null;
+  if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || n <= 0 || !requested.startsWith(`${device.code}-`)) {
+    return invalid(op, 'bad_folio', null);
+  }
+  const { results: takenRows } = await env.DB.prepare("SELECT folio FROM folios WHERE folio = ?1 OR folio LIKE ?1 || '-_'")
+    .bind(requested)
+    .all<{ folio: string }>();
+  const taken = new Set(takenRows.map((row) => row.folio));
+  let folio = requested;
+  let review = false;
+  if (taken.has(requested)) {
+    review = true;
+    const suffix = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find((candidate) => !taken.has(`${requested}-${candidate}`));
+    if (!suffix) return invalid(op, 'folio_exhausted', null);
+    folio = `${requested}-${suffix}`;
+  }
+
+  // Runs before the INSERT in the same D1 batch: any concurrent active platform order aborts all writes.
+  const referenceGuard = env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null)
+     SELECT NULL WHERE EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'order' AND deleted_at IS NULL
+         AND json_extract(fields, '$.origin') = ?
+         AND json_extract(fields, '$.originRef') = ?
+         AND COALESCE(json_extract(fields, '$.state'), '') <> 'cancelado'
+     )`,
+  ).bind(PLATFORM_ORIGIN_117, reference);
+
+  return {
+    fields: {
+      ...op.fields,
+      origin: PLATFORM_ORIGIN_117,
+      originRef: reference,
+      buyer: buyerName.trim(),
+      folio,
+      folioReview: review,
+    },
+    quoteRevision: 0,
+    quoteWrites: [],
+    beforeInsert: [referenceGuard],
+    extra: [
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
       env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
     ],
@@ -1193,6 +1355,9 @@ async function paymentChecksProblem(
 
 async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
   const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
+  if (before.origin === PLATFORM_ORIGIN_117) {
+    frozen.push('originRef', 'buyer', 'shippingCents', 'totalCents');
+  }
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
   const previousHistory = historyOf(before);

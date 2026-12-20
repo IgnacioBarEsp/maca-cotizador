@@ -245,3 +245,9 @@ En producción, la primera publicación conserva Quitar acceso desactivado con `
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
+
+## Pedido de plataforma v1.17 · #94
+
+- Queda descartado aceptar el folio de plataforma vacío. El HTML v1.17 lo pide e identifica el pedido existente por ese valor. En la web el campo recibe foco si está vacío.
+- Queda descartado ofrecer «Crear otro» cuando coincide el folio de un pedido activo. La coincidencia general por fecha, comprador e importe sigue admitiendo la confirmación de otro folio. La escritura conserva esta distinción con dos dispositivos.
+- Queda descartado reunir la captura y la entrega en una sola pantalla. La referencia aprobada usa «Captura manual» y «Agendar plataforma». Se conservan sus dos pasos.

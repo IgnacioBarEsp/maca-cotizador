@@ -50,7 +50,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes'],
   quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117'],
-  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes', 'booking117'],
+  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys', 'imageNotes', 'booking117', 'buyer'],
 };
 
 /**
@@ -518,6 +518,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     originRef: opt(text(SHORT_TEXT_MAX)),
     booking117: opt((value) => readBooking117(value) ? null : 'booking117'),
     clientId: opt(id),
+    buyer: opt(text(SHORT_TEXT_MAX)),
     modelId: opt(id),
     variantId: opt(id),
     description: req(text(SHORT_TEXT_MAX)),
@@ -633,6 +634,10 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
   order: (fields) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
     if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    if (fields.origin === 'plataforma' && !fields.anonymizedAt) {
+      if (!fields.originRef) return 'bad_fields:originRef:obligatorio';
+      if (!fields.buyer) return 'bad_fields:buyer:obligatorio';
+    }
     if (fields.booking117 != null && fields.origin !== 'propio') return 'bad_fields:booking117:origen';
     if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
     const modality = fields.modality as DeliveryMode;

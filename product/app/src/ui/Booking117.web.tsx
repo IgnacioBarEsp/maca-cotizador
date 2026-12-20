@@ -46,7 +46,7 @@ function BookingPage({ children, back }: { children: ReactNode; back: () => void
   );
 }
 
-function Photo({ src, alt }: { src: string | null; alt: string }) {
+export function Photo({ src, alt }: { src: string | null; alt: string }) {
   return (
     <div className="photo">
       {src ? <img src={src} alt={alt} /> : <span aria-hidden="true">—</span>}
@@ -54,7 +54,7 @@ function Photo({ src, alt }: { src: string | null; alt: string }) {
   );
 }
 
-type FieldProps = {
+export type FieldProps = {
   id: string;
   label: string;
   value: string;
@@ -65,9 +65,18 @@ type FieldProps = {
   step?: string;
   min?: string;
   disabled?: boolean;
+  required?: boolean;
+  ariaDescribedBy?: string;
+  ariaInvalid?: boolean;
+  dataKey?: string;
+  placeholder?: string;
+  autoComplete?: string;
+  inputMode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
+  maxLength?: number;
+  autoFocus?: boolean;
 };
 
-function Field({
+export function Field({
   id,
   label,
   value,
@@ -78,21 +87,44 @@ function Field({
   step,
   min,
   disabled = false,
+  required = false,
+  ariaDescribedBy,
+  ariaInvalid = false,
+  dataKey,
+  placeholder,
+  autoComplete,
+  inputMode,
+  maxLength,
+  autoFocus = false,
 }: FieldProps) {
+  const describedBy = ariaDescribedBy;
+  const invalid = ariaInvalid ? true : undefined;
   return (
     <div className="stack">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </label>
       {multiline ? (
         <textarea
           id={id}
+          data-k={dataKey ?? id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           disabled={disabled}
           rows={3}
+          required={required}
+          aria-required={required ? true : undefined}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
         />
       ) : (
         <input
           id={id}
+          data-k={dataKey ?? id}
           type={type}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -100,13 +132,22 @@ function Field({
           step={step}
           min={min}
           disabled={disabled}
+          required={required}
+          aria-required={required ? true : undefined}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
         />
       )}
     </div>
   );
 }
 
-type SelectFieldProps = {
+export type SelectFieldProps = {
   id: string;
   label: string;
   value: string;
@@ -115,7 +156,7 @@ type SelectFieldProps = {
   disabled?: boolean;
 };
 
-function SelectField({ id, label, value, options, onChange, disabled = false }: SelectFieldProps) {
+export function SelectField({ id, label, value, options, onChange, disabled = false }: SelectFieldProps) {
   return (
     <div className="stack">
       <label htmlFor={id}>{label}</label>
@@ -135,7 +176,7 @@ function SelectField({ id, label, value, options, onChange, disabled = false }: 
   );
 }
 
-function CheckField({
+export function CheckField({
   id,
   label,
   checked,
