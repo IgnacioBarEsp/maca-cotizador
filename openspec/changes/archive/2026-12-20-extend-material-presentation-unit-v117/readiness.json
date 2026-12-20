@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 607,
+  "change": "extend-material-presentation-unit-v117",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "critical-document-presence",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "relative-link-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "neutrality-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "constructor-tests",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "sync-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "doctor-json-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "error-path-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "compatibility-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "observability-smoke",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "migration-forward-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "data-integrity-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/607",
+      "justification": null
+    },
+    {
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "product-surface-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "profileCondition": "harness-tooling",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "profileCondition": "harness-tooling",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "contract-review",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "operational-smoke",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "compatibility-decision",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "data-owner-approval",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+      "justification": null
+    }
+  ],
+  "rollback": {
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+    "strategy": "Deshabilitar escrituras nuevas antes de retroceder el diccionario. Este corte conserva el payload legado y no activa escrituras reales.",
+    "justification": "Fixture de ida y vuelta con contrato opcional, y recuperación de copia sintética ensayada."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-607-contrato-presentaciones.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

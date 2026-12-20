@@ -100,6 +100,33 @@ describe('cotización desde un ramo (build-quoter)', () => {
     expect(validateRecord('quote', quoteRecord(lines))).toBeNull();
   });
 
+  it('usa la unidad propia de la presentación en ramo y cotización; base y presentación antigua heredan la del material (#607)', () => {
+    const conUnidad = { ...paquete, recipeUnit: 'caja' };
+    const materials = new Map([[rosa.id, { ...rosa, presentations: [conUnidad] }]]);
+    const lines = linesFromModel(ramoConPresentacion, materials, null, false);
+    expect(lines[0]).toMatchObject({
+      recipeUnit: 'caja', presentationId: conUnidad.id, unitsPerPackage: conUnidad.unitsPerPackage, packagePriceCents: conUnidad.packagePriceCents,
+    });
+    expect(lineFromMaterial(materials.get(rosa.id)!, 'unidad', '1', false, null, conUnidad.id))
+      .toMatchObject({ recipeUnit: 'caja', presentationId: conUnidad.id });
+    expect(validateRecord('quote', quoteRecord(lines))).toBeNull();
+    expect(lineFromMaterial(rosa, 'unidad', '1', false).recipeUnit).toBe('tallo');
+    const oldPresentation = new Map([[rosa.id, { ...rosa, presentations: [paquete] }]]);
+    expect(linesFromModel(ramoConPresentacion, oldPresentation, null, false)[0]?.recipeUnit).toBe('tallo');
+  });
+
+  it('detecta el cambio de unidad de una presentación y actualiza el snapshot al refrescar (#607)', () => {
+    const conUnidad = { ...paquete, recipeUnit: 'caja' };
+    const materials = new Map([[rosa.id, { ...rosa, presentations: [conUnidad] }]]);
+    const lines = linesFromModel(ramoConPresentacion, materials, null, false);
+    const original = structuredClone(lines);
+    const changed = new Map([[rosa.id, { ...rosa, presentations: [{ ...conUnidad, recipeUnit: 'manojo' }] }]]);
+    expect(staleLines(lines, changed)).toEqual([0]);
+    expect(refreshLines(lines, changed, false)[0]).toMatchObject({ recipeUnit: 'manojo', presentationId: paquete.id });
+    expect(lines).toEqual(original);
+    expect(staleLines(lines, materials)).toEqual([]);
+  });
+
   it('una presentación colgante no rompe: ficha y cotización dan el mismo costo con la compra base', () => {
     const materials = new Map([[rosa.id, { ...rosa, presentations: [{ ...paquete, id: 'otra' }] }]]);
     const [sheetLine] = recipeLines(ramoConPresentacion, materials, 'grande', false);

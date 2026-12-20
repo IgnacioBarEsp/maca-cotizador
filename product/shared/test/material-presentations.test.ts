@@ -16,6 +16,16 @@ const base: Omit<Material, 'presentations'> = {
   packagePriceCents: 25000, unitsPerPackage: 10, seasonPriceCents: 30000, applyFactor: true, active: true,
 };
 const conPresentaciones: Material = { ...base, presentations: [paquete10, pieza, viejo] };
+const temporadaGrande: Material = {
+  ...base,
+  id: 'm-temporada-grande',
+  packagePriceCents: 24000,
+  unitsPerPackage: 1,
+  seasonPriceCents: 100_000_000_000,
+  presentations: [
+    { id: 'actual-grande', label: 'Actual grande', unitsPerPackage: 100_000, packagePriceCents: 24000, active: true, base: true },
+  ],
+};
 
 function model(presentationId?: string | null, qty = '2'): Model {
   const line = { materialId: 'm-flor', measure: 'unidad' as const, qty, alternatives: [] };
@@ -77,6 +87,74 @@ describe('presentaciones de insumo (#176)', () => {
     expect(() => consumedCostCents({ packagePriceCents: max, unitsPerPackage: 1 }, '3')).toThrow(RangeError);
   });
 
+  it('purchaseFor normal conserva precio regular con otherPrice null si la temporada del paquete no cabe', () => {
+    expect(purchaseFor(temporadaGrande, 'actual-grande', false)).toEqual({
+      presentationId: 'actual-grande',
+      packagePriceCents: 24000,
+      unitsPerPackage: 100_000,
+      seasonApplied: false,
+      otherPriceCents: null,
+    });
+    expect(purchaseFor({ ...temporadaGrande, seasonActive117: false }, 'actual-grande', true)).toEqual({
+      presentationId: 'actual-grande',
+      packagePriceCents: 24000,
+      unitsPerPackage: 100_000,
+      seasonApplied: false,
+      otherPriceCents: null,
+    });
+  });
+
+  it('purchaseFor rechaza con InvalidPresentationError una temporada no representable que debe aplicar', () => {
+    expect(() => purchaseFor(temporadaGrande, 'actual-grande', true)).toThrow(InvalidPresentationError);
+    expect(() => purchaseFor({ ...temporadaGrande, seasonActive117: true }, 'actual-grande', false)).toThrow(InvalidPresentationError);
+  });
+
+  it('respeta el límite seguro exacto de temporada y no oculta datos inválidos', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const enLimite: Material = {
+      ...temporadaGrande,
+      id: 'm-temporada-limite',
+      seasonPriceCents: max,
+      presentations: [
+        { id: 'actual-limite', label: 'Actual límite', unitsPerPackage: 1, packagePriceCents: 24000, active: true, base: true },
+      ],
+    };
+    expect(purchaseFor(enLimite, 'actual-limite', false)).toEqual({
+      presentationId: 'actual-limite',
+      packagePriceCents: 24000,
+      unitsPerPackage: 1,
+      seasonApplied: false,
+      otherPriceCents: max,
+    });
+    expect(purchaseFor(enLimite, 'actual-limite', true)).toEqual({
+      presentationId: 'actual-limite',
+      packagePriceCents: max,
+      unitsPerPackage: 1,
+      seasonApplied: true,
+      otherPriceCents: 24000,
+    });
+
+    const sobreLimite: Material = {
+      ...enLimite,
+      id: 'm-temporada-sobre-limite',
+      seasonPriceCents: 4_503_599_627_370_496,
+      presentations: [
+        { id: 'actual-2', label: 'Actual 2', unitsPerPackage: 2, packagePriceCents: 24000, active: true, base: true },
+      ],
+    };
+    expect(purchaseFor(sobreLimite, 'actual-2', false)).toEqual({
+      presentationId: 'actual-2',
+      packagePriceCents: 24000,
+      unitsPerPackage: 2,
+      seasonApplied: false,
+      otherPriceCents: null,
+    });
+    expect(() => purchaseFor(sobreLimite, 'actual-2', true)).toThrow(InvalidPresentationError);
+
+    expect(() => purchaseFor({ ...temporadaGrande, seasonPriceCents: -1 }, 'actual-grande', false)).toThrow(/packagePriceCents/);
+    expect(() => purchaseFor({ ...temporadaGrande, unitsPerPackage: 0 }, 'actual-grande', false)).toThrow(/unitsPerPackage/);
+  });
+
   it('consumedCostCents cobra un centavo por unidad, rechaza negativo e inseguro y permite cero', () => {
     expect(() => consumedCostCents({ packagePriceCents: 1, unitsPerPackage: 1 }, '-0.001')).toThrow(RangeError);
     expect(consumedCostCents({ packagePriceCents: 1, unitsPerPackage: 1 }, '0')).toBe(0);
@@ -101,6 +179,18 @@ describe('presentaciones de insumo (#176)', () => {
     expect(isValidPresentation({ ...paquete10, unitsPerPackage: 100_000 })).toBe(true);
     expect(isValidPresentation({ ...paquete10, packagePriceCents: -1 })).toBe(false);
     expect(isValidPresentation({ ...paquete10, packagePriceCents: 10.5 })).toBe(false);
+  });
+
+  it('valida la unidad propia opcional de la presentación con las unidades vigentes (#607)', () => {
+    expect(isValidPresentation({ ...paquete10, recipeUnit: 'caja' })).toBe(true);
+    expect(isValidPresentation({ ...paquete10 })).toBe(true);
+    for (const recipeUnit of ['kilo', '', 4, null]) {
+      const mala = { ...paquete10, id: 'p-mala-unidad', recipeUnit } as unknown as MaterialPresentation;
+      expect(isValidPresentation(mala)).toBe(false);
+      const material: Material = { ...base, presentations: [mala] };
+      expect(selectablePresentations(material)).toEqual([]);
+      expect(() => purchaseFor(material, 'p-mala-unidad')).toThrow(InvalidPresentationError);
+    }
   });
 
   it('un precio cero es un costo válido de cero', () => {

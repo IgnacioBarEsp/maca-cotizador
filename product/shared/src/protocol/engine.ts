@@ -19,6 +19,7 @@ import {
   PUSH_BATCH_LIMIT,
   changesPaymentChecks117,
   changesPricing,
+  changesPresentations,
   changesShelf541,
   changesDates547,
   changesDeliveryRules,
@@ -291,8 +292,15 @@ export class SyncEngine {
           });
         } else {
           if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+          const presentations = changesPresentations('material', row.fields);
           const chain = isProtected('material') || changesPricing('material', row.fields) || changesDeliveryRules('material', row.fields)
-            ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId('material', row.id) }
+            || presentations
+            ? {
+                baseRevision: presentations
+                  ? await this.presentationBaseRevision('material', row.id, existing.revision)
+                  : existing.revision,
+                prevOpId: await this.lastPendingOpId('material', row.id),
+              }
             : {};
           entries.push({
             record: { ...existing, fields: { ...existing.fields, ...row.fields } },
@@ -504,9 +512,16 @@ export class SyncEngine {
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      const presentations = changesPresentations(entity, patch);
       const chain = isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
         || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-        ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)) }
+        || presentations
+        ? {
+            baseRevision: presentations
+              ? await this.presentationBaseRevision(entity, id, existing.revision)
+              : existing.revision,
+            prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
+          }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
       let meta: Record<string, string | null> = {};
@@ -753,8 +768,7 @@ export class SyncEngine {
     }
     const held = await this.readUpdateRequired117();
     if (held?.minProtocolVersion !== undefined && PROTOCOL_VERSION < held.minProtocolVersion) {
-      report.minProtocolVersion = held.minProtocolVersion;
-      return this.finish(report, 'update_required');
+      return this.probeHeldUpdateRequired117(held, report);
     }
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
@@ -855,6 +869,7 @@ export class SyncEngine {
     const conflicts: Conflict[] = [];
     const failed: FailedOp[] = [];
     const latest = new Map<string, LocalRecord>();
+    const rejectedPresentations = new Set<string>();
 
     results.forEach((result, index) => {
       const entry = batch[index];
@@ -864,6 +879,10 @@ export class SyncEngine {
         && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
           && item.seq > 0 && item.fields.orderId === entry.op.entityId && item.fields.amountCents === initialPayment.fields.amountCents);
       const goneCapture = result.status === 'gone' && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'));
+      if ((missingInitialPayment || ['invalid', 'conflict', 'gone'].includes(result.status))
+        && changesPresentations(entry.op.entity, entry.op.fields)) {
+        rejectedPresentations.add(recordKey(entry.op.entity, entry.op.entityId));
+      }
       if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
         const reason = missingInitialPayment ? 'missing_order_payment' : result.status === 'gone' ? 'gone' : result.reason ?? 'invalid';
         failed.push({ localSeq: entry.localSeq, op: entry.op, reason, record: result.record });
@@ -910,11 +929,47 @@ export class SyncEngine {
       }
       // Later local ops are still pending: keep the local view, record the confirmed server position.
       const local = await this.store.getRecord(server.entity, server.id);
-      records.push(
-        local
-          ? { ...local, revision: server.revision, lastOpId: server.lastOpId, updatedBy: server.updatedBy, seq: server.seq }
-          : server,
-      );
+      if (!local) {
+        records.push(server);
+        continue;
+      }
+      if (server.entity !== 'material' || local.deleted) {
+        records.push({ ...local, revision: server.revision, lastOpId: server.lastOpId, updatedBy: server.updatedBy, seq: server.seq });
+        continue;
+      }
+      const waiting = pendingBefore
+        .filter(({ op }) => !resolved.has(op.opId) && recordKey(op.entity, op.entityId) === key)
+        .map(({ op }) => op);
+      const pendingPresentations = waiting.some((op) => changesPresentations(op.entity, op.fields));
+      const mergeOrdinary = (base: Fields): Fields => {
+        const fields: Fields = { ...base };
+        for (const op of waiting) {
+          if (op.kind === 'update' && !changesPresentations(op.entity, op.fields)) Object.assign(fields, op.fields);
+        }
+        return fields;
+      };
+      if (rejectedPresentations.has(key)) {
+        // An authoritative presentation list replaced a rejected local edit. Keep ordinary pending patches, and leave
+        // later presentation ops pending with their rejected dependency instead of pairing them with a server revision.
+        const fields = mergeOrdinary(server.fields);
+        records.push({ ...local, fields, revision: server.revision, lastOpId: server.lastOpId, updatedBy: server.updatedBy, seq: server.seq });
+        continue;
+      }
+      if (pendingPresentations) {
+        // Keep the optimistic preview, but never turn it into an authorized base by adopting the server revision.
+        // A second prefix must reconstruct the pending chain's own base instead of reusing a revision an earlier
+        // prefix raised on the local record.
+        const fields: Fields = { ...server.fields };
+        for (const op of waiting) {
+          if (op.kind === 'update') Object.assign(fields, op.fields);
+        }
+        const baseRevision = waiting.find((op) => changesPresentations(op.entity, op.fields)
+          && typeof op.baseRevision === 'number')?.baseRevision;
+        records.push({ ...local, fields, seq: server.seq, ...(baseRevision !== undefined ? { revision: baseRevision } : {}) });
+        continue;
+      }
+      const fields = mergeOrdinary(server.fields);
+      records.push({ ...local, fields, revision: server.revision, lastOpId: server.lastOpId, updatedBy: server.updatedBy, seq: server.seq });
     }
     // A rejected op takes its personal fields with it when the server already anonymized the record (#222).
     const anonymized = clearedRecords([...latest.values()].filter(isAnonymized));
@@ -1066,6 +1121,45 @@ export class SyncEngine {
       default:
         return this.finish(report, 'backoff');
     }
+  }
+
+  /**
+   * #594 D-053: an old build held by a persisted minimum protocol still needs to reach authentication so it can
+   * learn about a revocation. One minimal authenticated pull sends no queued ops and reads/applies no local data;
+   * the Worker authenticates before answering 426. Only device_revoked touches local storage, through the usual wipe.
+   */
+  private async probeHeldUpdateRequired117(hold: UpdateRequiredHold117, report: SyncReport): Promise<SyncReport> {
+    let response: TransportResponse<PullResponse>;
+    try {
+      response = await this.transport.pull(0, '');
+    } catch (error) {
+      if (error instanceof NetworkError) return this.finish(report, 'offline');
+      throw error;
+    }
+    const body = response.body as ErrorBody;
+    if (response.status === 426 || body?.error === 'protocol_unsupported') {
+      const requested = typeof body?.minProtocolVersion === 'number'
+        && Number.isInteger(body.minProtocolVersion) && body.minProtocolVersion > 0
+        ? body.minProtocolVersion
+        : undefined;
+      // Never lower a durable hold from an older build: keep the stricter persisted minimum.
+      const min = Math.max(hold.minProtocolVersion ?? 0, requested ?? 0);
+      const minimum = min > 0 ? min : undefined;
+      await this.persistUpdateRequired117(minimum);
+      if (minimum !== undefined) report.minProtocolVersion = minimum;
+      return this.finish(report, 'update_required');
+    }
+    if (body?.error === 'device_revoked') {
+      return this.wipeRevokedStore(
+        report,
+        body.revoked === 'account' ? 'account' : 'device',
+        body.revoked === 'account' && body.reason === 'deleted' ? 'deleted' : undefined,
+      );
+    }
+    // Legacy 200, expired credentials, epoch changes, rate limits and server errors must neither clear the hold,
+    // adopt response data nor request a password re-entry. Durability stays intact until a compatible build syncs.
+    if (hold.minProtocolVersion !== undefined) report.minProtocolVersion = hold.minProtocolVersion;
+    return this.finish(report, 'update_required');
   }
 
   /** The durable v1.17 hold for this exact linked device, or null (a different identity never inherits it). */
@@ -1224,7 +1318,20 @@ export class SyncEngine {
     if (!latest) return null;
     // #541: el inventario solo encadena con otra escritura de inventario, no con cualquier ajuste pendiente.
     if (onlyShelf541 && (!changesShelf541(latest.op.entity, latest.op.fields) || typeof latest.op.baseRevision !== 'number')) return null;
+    // #611: una escritura de presentaciones conserva como antecedente el último op local, incluso si es ordinario;
+    // el Worker rechaza por defecto cualquier prev no probado y la lista queda para revisión.
     return latest.op.opId;
+  }
+
+  /** Original base of the pending presentation chain, not a revision elevated by a partial ACK or conflict prefix. */
+  private async presentationBaseRevision(entity: EntityName, id: string, fallback: number): Promise<number> {
+    const key = recordKey(entity, id);
+    const pending = (await this.store.listPending())
+      .map((entry) => entry.op)
+      .filter((op) => recordKey(op.entity, op.entityId) === key
+        && changesPresentations(op.entity, op.fields)
+        && typeof op.baseRevision === 'number');
+    return pending[0]?.baseRevision ?? fallback;
   }
 
   private localRecord(entity: EntityName, id: string, fields: Fields): LocalRecord {

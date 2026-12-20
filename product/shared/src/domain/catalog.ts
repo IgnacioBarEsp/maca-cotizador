@@ -25,6 +25,9 @@ export interface Material {
   costChecked117?: string | null;
   applyFactor: boolean;
   active: boolean;
+  /** Optional decoration metadata (#607). Absent reads as null; independent from `colors`. */
+  icon?: string | null;
+  color?: string | null;
   /** Optional purchase presentations (#176). Absent or empty: the material behaves exactly as before. */
   presentations?: MaterialPresentation[];
   /** Optional color choices (#176). */

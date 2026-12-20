@@ -316,7 +316,7 @@ describe('workspace117', () => {
     expect(n).toBeGreaterThan(0);
   });
 
-  it('rejects an incompatible model pick without mutation', () => {
+  it('rejects an incompatible model pick without mutation and merges the matching recipe presentation', () => {
     const ed = startEditor();
     let n = 0;
     const next = () => `m-${++n}`;
@@ -326,9 +326,20 @@ describe('workspace117', () => {
     const choices = findSupplies117(binding, ctx, binding.pair.scope, '');
     expect(choices?.length).toBe(1);
     const before = viewOf(opened!.state);
-    expect(step117(opened!.state, opened!.state, ctx, { kind: 'pick', choice: choices![0]! }, next)).toBeNull();
+    expect(before!.options[0]!.lines).toHaveLength(1);
+    expect(before!.options[0]!.lines[0]!.qty).toBe('2');
+    const altered = { ...choices![0]!, presentationId: 'otra' };
+    expect(step117(opened!.state, opened!.state, ctx, { kind: 'pick', choice: altered }, next)).toBeNull();
     expect(opened!.state.binding).toBe(binding);
     expect(viewOf(opened!.state)).toEqual(before);
+    expect(opened!.state.binding!.pair.scope).toBe(binding.pair.scope);
+    const picked = step117(opened!.state, opened!.state, ctx, { kind: 'pick', choice: choices![0]! }, next);
+    expect(picked).not.toBeNull();
+    expect(picked!.state.dialog).toBeNull();
+    const after = viewOf(picked!.state);
+    expect(after!.options[0]!.lines).toHaveLength(1);
+    expect(after!.options[0]!.lines[0]!.id).toBe(before!.options[0]!.lines[0]!.id);
+    expect(after!.options[0]!.lines[0]!.qty).toBe('3');
   });
 
   it('hands off back/save/preview/navigation without discarding and blocks queued repeats', () => {

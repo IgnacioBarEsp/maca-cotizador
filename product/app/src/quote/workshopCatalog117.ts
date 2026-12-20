@@ -154,6 +154,14 @@ function clonePresentation117(value: unknown): MaterialPresentation | null {
   }
   if (packagePriceCents !== null && !isFiniteNumber(packagePriceCents)) return null;
   const out: MaterialPresentation = { id, label, unitsPerPackage, packagePriceCents, active };
+  if (value.base !== undefined) {
+    if (value.base !== true) return null;
+    out.base = true;
+  }
+  if (value.recipeUnit !== undefined) {
+    if (typeof value.recipeUnit !== 'string') return null;
+    out.recipeUnit = value.recipeUnit;
+  }
   if (value.size !== undefined) {
     if (typeof value.size !== 'string') return null;
     out.size = value.size;
@@ -203,6 +211,14 @@ function cloneMaterial117(value: unknown): Material | null {
     applyFactor,
     active,
   };
+  if (value.icon !== undefined) {
+    if (value.icon !== null && typeof value.icon !== 'string') return null;
+    out.icon = value.icon;
+  }
+  if (value.color !== undefined) {
+    if (value.color !== null && typeof value.color !== 'string') return null;
+    out.color = value.color;
+  }
   if (typeof value.family === 'string') out.family = value.family;
   if (typeof value.seasonUntil117 === 'string') {
     out.seasonUntil117 = value.seasonUntil117;

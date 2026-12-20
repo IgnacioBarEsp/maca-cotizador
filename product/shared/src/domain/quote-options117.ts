@@ -41,6 +41,7 @@ const intentOk = (v: unknown): v is Intent117 => {
 const factorOk = (v: unknown): v is Factor => rec(v) && id(v.id) && typeof v.label === 'string' && typeof v.multiplier === 'string' && typeof v.isBase === 'boolean' && (v.isPromo === undefined || typeof v.isPromo === 'boolean');
 const lineOk = (v: unknown): v is QuoteMaterialLine => {
   if (!rec(v) || v.type !== 'material' || (v.measure !== 'unidad' && v.measure !== 'paquete') || !qtyOk(v.qty) || !nonNegSafe(v.packagePriceCents) || !posSafe(v.unitsPerPackage) || typeof v.applyFactor !== 'boolean') return false;
+  if (v.packagePriceCents === 0 && (!id(v.presentationId) || v.presentationMissing === true)) return false;
   if (v.presentationMissing !== undefined && v.presentationMissing !== true) return false;
   if (!id(v.materialId) || !optId(v.presentationId) || !optId(v.colorId) || typeof v.name !== 'string' || typeof v.kind !== 'string' || typeof v.recipeUnit !== 'string' || !optStr(v.colorLabel) || !optStr(v.colorHex) || !optStr(v.presentationLabel) || !optStr(v.presentationSize) || typeof v.seasonApplied !== 'boolean' || !(v.note === undefined || v.note === null || typeof v.note === 'string')) return false;
   return v.otherPriceCents === undefined || v.otherPriceCents === null || nonNegSafe(v.otherPriceCents);
@@ -169,7 +170,7 @@ export function reviewPair117(pair: Pair117, expected: Scope117, versionId: stri
   for (const part of pair.parts) {
     if (part.status !== 'ready') return null;
     const priced = editorPrice117(part.recipe.rows.map(r => r.line), pair.factors, pair.budget, part.intent, part.status);
-    if (!priced || priced.canAccept !== true || !nonNegSafe(priced.priceCents)) return null;
+    if (!priced || priced.canAccept !== true || !posSafe(priced.priceCents)) return null;
     options.push({ optionId: part.id, variantId: JSON.stringify([part.model, part.size]), priceCents: priced.priceCents });
   }
   return send({ workshopId: pair.scope.workshop, proposalId: pair.scope.proposal, versionId, options });

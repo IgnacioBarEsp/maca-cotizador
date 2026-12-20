@@ -20,6 +20,11 @@ function isPositiveQty(value: unknown): value is string {
   return typeof value === 'string' && QTY_RE.test(value) && /[1-9]/.test(value);
 }
 
+function hasExplicitPresentation(line: QuoteLine): boolean {
+  const presentationId = (line as QuoteLine & { presentationId?: unknown }).presentationId;
+  return typeof presentationId === 'string' && presentationId.length > 0 && presentationId.trim() === presentationId;
+}
+
 export function editorPrice117(
   lines: readonly QuoteLine[],
   factors: readonly Factor[],
@@ -44,7 +49,8 @@ export function editorPrice117(
       if (line.type === 'material') {
         if (line.measure !== 'unidad' && line.measure !== 'paquete') return null;
         if (line.presentationMissing) return null;
-        if (!isPositiveSafeInt(line.packagePriceCents)) return null;
+        if (!isNonNegativeSafeInt(line.packagePriceCents)) return null;
+        if (line.packagePriceCents === 0 && !hasExplicitPresentation(line)) return null;
         if (!isPositiveSafeInt(line.unitsPerPackage)) return null;
         if (!isPositiveQty(line.qty)) return null;
       } else if (line.type === 'ajuste') {
