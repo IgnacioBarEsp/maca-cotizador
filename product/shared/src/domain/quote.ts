@@ -111,7 +111,8 @@ export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquet
     ...(purchase.presentationMissing ? { presentationMissing: true as const } : {}),
     name: material.name,
     kind: material.kind,
-    recipeUnit: material.recipeUnit,
+    // #607: an explicit presentation carries its own unit; base and legacy presentations inherit the material's.
+    recipeUnit: presentation?.recipeUnit ?? material.recipeUnit,
     seasonApplied: purchase.seasonApplied,
     otherPriceCents: purchase.otherPriceCents,
     ...(note === null ? {} : { note }),
@@ -224,7 +225,8 @@ export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Ma
     const current = currentQuoteLine(line, materials.get(line.materialId), useSeasonPrices ?? line.seasonApplied);
     if (line.presentationMissing === true || !current || current.packagePriceCents !== line.packagePriceCents || current.seasonApplied !== line.seasonApplied
       || (line.otherPriceCents !== undefined && line.otherPriceCents !== current.otherPriceCents)
-      || current.unitsPerPackage !== line.unitsPerPackage || current.applyFactor !== line.applyFactor) stale.push(index);
+      || current.unitsPerPackage !== line.unitsPerPackage || current.applyFactor !== line.applyFactor
+      || current.recipeUnit !== line.recipeUnit) stale.push(index);
   });
   return stale;
 }
