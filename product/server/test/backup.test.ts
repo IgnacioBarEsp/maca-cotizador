@@ -456,6 +456,70 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     expect(() => restoreStatements(manifest, payloads.slice(1), [], 'a'.repeat(32), '2026-12-11T00:00:00Z')).toThrow(/filas_distintas/);
   });
 
+  it('respaldo diario conserva bio/foto recuperables y solo el mensual omite esas columnas (#562)', async () => {
+    const uid = `uid-${crypto.randomUUID()}`;
+    const bio = 'Bio privada ficticia de respaldo';
+    const photo = 'data:image/jpeg;base64,Zm90b19maWN0aWNpYQ==';
+    await env.DB.prepare(
+      `INSERT INTO accounts (uid, email, name, email_verified, role, status, permissions, bio, photo)
+       VALUES (?, ?, 'Colaboradora Respaldo Ficticia', 1, 'colaboradora', 'activa', '["catalogo"]', ?, ?)`,
+    ).bind(uid, `${uid}@ejemplo.test`, bio, photo).run();
+
+    // New month: this first daily backup also publishes its monthly snapshot after the profile was seeded.
+    expect(await runBackup(env, step, '2027-01-18')).toBe('ok');
+    const daily = await readBackup('2027-01-18');
+    const monthly = await readBackup('mensual-2027-01');
+    const accountsOf = (payloads: ChunkPayload[]) => payloads
+      .filter((payload) => (payload as { table?: string }).table === 'accounts')
+      .flatMap((payload) => (payload as { rows: Record<string, unknown>[] }).rows);
+
+    const dailyText = JSON.stringify(daily.payloads);
+    expect(dailyText).toContain(bio);
+    expect(dailyText).toContain(photo);
+    expect(accountsOf(daily.payloads).find((row) => row.uid === uid)).toMatchObject({
+      name: 'Colaboradora Respaldo Ficticia',
+      email: `${uid}@ejemplo.test`,
+      bio,
+      photo,
+      role: 'colaboradora',
+      permissions: '["catalogo"]',
+    });
+
+    const monthlyText = JSON.stringify(monthly.payloads);
+    expect(monthlyText).not.toContain(bio);
+    expect(monthlyText).not.toContain(photo);
+    const monthlyAccount = accountsOf(monthly.payloads).find((row) => row.uid === uid);
+    expect(monthlyAccount).toBeDefined();
+    expect(monthlyAccount).not.toHaveProperty('bio');
+    expect(monthlyAccount).not.toHaveProperty('photo');
+    expect(monthlyAccount).toMatchObject({
+      name: null,
+      email: null,
+      role: 'colaboradora',
+      permissions: '["catalogo"]',
+    });
+
+    // The daily encrypted copy recovers bio/photo through the existing restore mechanism.
+    const statements = restoreStatements(
+      daily.manifest,
+      daily.payloads,
+      await readErasures(),
+      'c'.repeat(32),
+      '2027-01-19T09:00:00.000Z',
+    );
+    for (const table of BACKUP_TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await runSql(statements);
+    expect(await env.DB.prepare('SELECT name, email, bio, photo, role, permissions FROM accounts WHERE uid = ?')
+      .bind(uid).first()).toEqual({
+      name: 'Colaboradora Respaldo Ficticia',
+      email: `${uid}@ejemplo.test`,
+      bio,
+      photo,
+      role: 'colaboradora',
+      permissions: '["catalogo"]',
+    });
+  });
+
   it('conserva las 30 copias completas más recientes y borra las incompletas viejas', async () => {
     const fakeIds = Array.from({ length: 31 }, (_, index) => `2025-10-${String(index + 1).padStart(2, '0')}`);
     for (const id of fakeIds) {
