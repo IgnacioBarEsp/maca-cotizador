@@ -382,3 +382,4 @@ Por delegación (Claude, 14 de diciembre):
   Se suma la captura [con «Cambiar» plegado](propuestas/tutoriales/ronda2-real-con-cambiar-100.png). Sin cuenta desde
   Ayuda sigue sin captura: el fixture no tiene esa ruta, y lo cubren `firstRun.test.ts` y la prueba unitaria de la línea.
 
+Confirmación de paridad de P-117 para [#603](https://github.com/IgnacioBarEsp/maca-cotizador/issues/603). Se conserva «Ajustes del taller» del HTML v1.17 elegido por Ignacio. «Ver existencias y faltantes» abre Compras desde la fila existente. Evidencia base y criterios de [E-603](../evidence/E-603-ajustes-abre-compras.md).

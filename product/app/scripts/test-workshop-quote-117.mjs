@@ -761,6 +761,27 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       assert.equal(await testId(page, 'settings-shelf-mode').inputValue(), nextShelf, 'shelf mode not read back after navigation');
       await capture(page, captureDir, `${target.key}-settings-back`);
       await assertNoHorizontalOverflow(page, 'settings back');
+      await page.getByRole('button', { name: 'Ver existencias y faltantes' }).click();
+      await testId(page, 'buy-page').waitFor({ state: 'visible' });
+      await page.waitForFunction(() => (
+        document.querySelector('[data-testid="buy-page"]')?.getAttribute('aria-busy') === 'false'
+      ));
+      assert.equal(await testId(page, 'settings-page').count(), 0, 'settings remained visible after opening purchases');
+      await capture(page, captureDir, `${target.key}-settings-purchases`);
+      await assertNoHorizontalOverflow(page, 'settings purchases');
+      await page.getByRole('button', { name: 'Volver', exact: true }).press('Enter');
+      await testId(page, 'settings-page').waitFor({ state: 'visible' });
+      await page.waitForFunction(() => (
+        document.activeElement?.getAttribute('data-testid') === 'settings-stock'
+      ));
+      assert.equal(
+        await testId(page, 'settings-page').getAttribute('data-workshop-screen'),
+        'WorkshopSettings117',
+        'settings route not restored after going back with keyboard',
+      );
+      assert.equal(await testId(page, 'buy-page').count(), 0, 'purchases remained visible after going back to settings');
+      await capture(page, captureDir, `${target.key}-settings-purchases-back`);
+      await assertNoHorizontalOverflow(page, 'settings purchases back');
       await page.getByRole('button', { name: /Volver/i }).first().click();
       await testId(page, 'more-people').waitFor({ state: 'visible' });
       const peopleGroup = (name) => page.getByRole('heading', { name }).locator('xpath=..');
