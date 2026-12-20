@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "migrate-stock-by-material-presentation-v117",
+  "date": "2026-12-20",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "E-609 registra unión, alias de existencias, recuperación en Papelera y el recibo como única reversión de la ficha unida."
+}

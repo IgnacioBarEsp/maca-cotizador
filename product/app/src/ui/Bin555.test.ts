@@ -2,7 +2,7 @@
 import { act, createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  binTrackerForScope555, initialBinTracker555,
+  MERGED_MATERIAL_NOTICE555, binTrackerForScope555, initialBinTracker555,
   type BinEntry555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type BinTrackerTransact555,
   type ReactivateResult555, type ReactivateState555,
   type ReactivateTrack555, type RestoreResult555, type RestoreState555, type RestoreTrack555,
@@ -116,6 +116,16 @@ const entry = (patch: Partial<BinEntry555>): BinEntry555 => ({
 const ORDER = entry({ kind: 'order', id: 'o-1', name: 'Ramo ficticio', folio: 'D3-0007', recipient: 'Alma Ficticia', returnsTo: 'pendiente_anticipo', outcome: 'reembolso', advanceAgain: true, refundCents: 30000, refundReceipts: [{ id: 'p-1', amountCents: 30000 }], revision: 3, state: 'cancelado', deliveryDate: '2026-12-01' });
 const RETIRED = entry({ kind: 'order', id: 'o-2', name: 'Ramo retirado', folio: 'D3-0008', retired: true });
 const SUPPLY = entry({ kind: 'material', id: 'm-1', name: 'Rosa ficticia' });
+const PRESENTATION = entry({
+  kind: 'material', id: 'm-1:p-x10', name: 'Rosa ficticia', state: 'retirada',
+  materialId: 'm-1', presentationId: 'p-x10', presentationName: 'Paquete x10',
+  packagePriceCents: 22000, unitsPerPackage: 10, fingerprint: '[{"id":"p-x10"}]',
+});
+const PRESENTATION_B = entry({
+  kind: 'material', id: 'm-1:p-grande', name: 'Rosa ficticia', state: 'retirada',
+  materialId: 'm-1', presentationId: 'p-grande', presentationName: 'Grande',
+  packagePriceCents: 30000, unitsPerPackage: 12, fingerprint: '[{"id":"p-grande"}]',
+});
 
 type MountOptions = {
   admin?: boolean;
@@ -1078,6 +1088,231 @@ describe('Papelera web (#555)', () => {
     expect(results[2]).toBeNull();
     expect(control.current?.state().status).toBe('uno dos');
     expect(control.current?.state().scope).toBe('w1\u0002s1');
+  });
+
+  it('un material origen de unión se lista como Unido con su indicación y sin Recuperar genérico; ordinario y presentación sí', async () => {
+    const MERGED = entry({
+      kind: 'material', id: 'm-src', name: 'Rosa origen', mergedInto117: 'm-dest',
+    });
+    await mountBin([MERGED, SUPPLY, PRESENTATION]);
+    const rows = byTestId('bin-row');
+    expect(rows).toHaveLength(3);
+    const mergedRow = rows.find((row) => row.textContent.includes('Rosa origen'));
+    if (!mergedRow) throw new Error('No se encontró la fila del material unido.');
+    expect(mergedRow.textContent).toContain('Unido');
+    expect(mergedRow.textContent).toContain(MERGED_MATERIAL_NOTICE555);
+    expect(mergedRow.textContent).toContain('Abre Ver recibo de unión en la ficha que quedó para deshacer.');
+    expect(byTestId('bin-merged-notice')[0]?.textContent).toBe(MERGED_MATERIAL_NOTICE555);
+    expect(byTestId('bin-restore')).toHaveLength(2);
+    expect(byTestId('bin-restore').map((button) => button.attributes['aria-label']).sort()).toEqual([
+      'Recuperar Rosa ficticia',
+      'Restaurar Rosa ficticia · Paquete x10',
+    ]);
+  });
+
+  it('sin administración el material unido tampoco ofrece recuperación ni pide administradora', async () => {
+    const MERGED = entry({
+      kind: 'material', id: 'm-src', name: 'Rosa origen', mergedInto117: 'm-dest',
+    });
+    await mountBin([MERGED], { admin: false });
+    expect(byTestId('bin-row')[0]?.textContent).toContain('Unido');
+    expect(byTestId('bin-merged-notice')[0]?.textContent).toBe(MERGED_MATERIAL_NOTICE555);
+    expect(byTestId('bin-restore')).toHaveLength(0);
+    expect(byTestId('bin-presentation-permission')).toHaveLength(0);
+  });
+
+  it('una presentación retirada se ve en Insumos con ficha, presentación, precio por paquete y estado', async () => {
+    await mountBin([PRESENTATION]);
+    const row = byTestId('bin-row')[0];
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(row?.textContent).toContain('Rosa ficticia');
+    expect(row?.textContent).toContain('Paquete x10');
+    expect(row?.textContent).toContain('$220.00 por paquete de 10');
+    expect(row?.textContent).toContain('Retirada');
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Restaurar');
+    expect(byTestId('bin-restore')[0]?.attributes['aria-label']).toBe('Restaurar Rosa ficticia · Paquete x10');
+    await press(byTestId('bin-filter-material')[0]);
+    expect(byTestId('bin-row')).toHaveLength(1);
+    await press(byTestId('bin-filter-client')[0]);
+    expect(byTestId('bin-row')).toHaveLength(0);
+    await press(byTestId('bin-filter-material')[0]);
+    await type(byTestId('bin-search')[0], 'paquete');
+    expect(byTestId('bin-row')).toHaveLength(1);
+  });
+
+  it('una operadora consulta la presentación retirada con texto de permiso y sin botón', async () => {
+    await mountBin([PRESENTATION], { admin: false });
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-row')[0]?.textContent).toContain('Rosa ficticia');
+    expect(byTestId('bin-row')[0]?.textContent).toContain('Paquete x10');
+    expect(byTestId('bin-presentation-permission')[0]?.textContent).toBe('Pide a una administradora que la restaure.');
+    expect(byTestId('bin-ask-admin')[0]?.textContent).toContain('administradora');
+    expect(byTestId('bin-restore')).toHaveLength(0);
+  });
+
+  it('restaurar una presentación reusa el pendiente y el acuse con IDs estables', async () => {
+    let acked = false;
+    const restore = vi.fn(async () => ({ status: 'pending', opId: 'op-p' }) as const);
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => (
+      acked ? { status: 'restored' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = await mountBin([PRESENTATION], { restore, restoreState });
+    await press(byTestId('bin-restore')[0]);
+    expect(restore).toHaveBeenCalledWith(PRESENTATION);
+    expect(restoreState).toHaveBeenCalledWith({
+      opId: 'op-p', kind: 'material', id: 'm-1', materialId: 'm-1', presentationId: 'p-x10',
+      fingerprint: PRESENTATION.fingerprint,
+    });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperación pendiente: Rosa ficticia · Paquete x10. Te avisaremos cuando quede guardada.');
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Restaurando…');
+    expect(byTestId('bin-restore')[0]?.attributes['aria-label']).toBe('Restaurando Rosa ficticia · Paquete x10');
+    acked = true;
+    await renderSnapshot(port, '2');
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperado: Rosa ficticia · Paquete x10.');
+    expect(byTestId('bin-alert')).toHaveLength(0);
+  });
+
+  it('si la presentación cambió conserva la fila retirada y explica el conflicto', async () => {
+    const restore = vi.fn(async () => {
+      throw new Error('La lista de presentaciones cambió; vuelve a abrir la ficha antes de reintentar.');
+    });
+    await mountBin([PRESENTATION], { restore });
+    await press(byTestId('bin-restore')[0]);
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-row')[0]?.textContent).toContain('Paquete x10');
+    expect(byTestId('bin-alert')[0]?.textContent).toContain('cambió');
+    expect(byTestId('bin-alert')[0]?.textContent).toContain('vuelve a abrir la ficha');
+    expect(byTestId('bin-status')).toHaveLength(0);
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Restaurar');
+    expect(isDisabled555(byTestId('bin-restore')[0])).toBe(false);
+  });
+
+  it('el pendiente de una presentación queda ligado al scope y conserva la fila al volver a Papelera', async () => {
+    let rows: BinEntry555[] = [PRESENTATION];
+    const restore = vi.fn(async () => ({ status: 'pending', opId: 'op-p' }) as const);
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => ({ status: 'pending', opId: track.opId }));
+    const port = makePort([], { load: async () => rows, restore, restoreState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-restore')[0]);
+    rows = [];
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: false });
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: true });
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Restaurando…');
+    expect(isDisabled555(byTestId('bin-restore')[0])).toBe(true);
+    await renderHost(port, { scope: 'w2\u0002s2', snapshot: '3', show: true });
+    expect(byTestId('bin-row')).toHaveLength(0);
+    expect(byTestId('bin-restore')).toHaveLength(0);
+    expect(byTestId('bin-status')).toHaveLength(0);
+  });
+
+  it('dos presentaciones retiradas del mismo insumo se muestran, buscan y reservan por separado', async () => {
+    let rows: BinEntry555[] = [PRESENTATION, PRESENTATION_B];
+    let resolveRestore!: (result: RestoreResult555) => void;
+    const restore = vi.fn(() => new Promise<RestoreResult555>((resolve) => { resolveRestore = resolve; }));
+    let acked = false;
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => (
+      acked && track.presentationId === 'p-x10' ? { status: 'restored' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = await mountBin([], { load: async () => rows, restore, restoreState });
+    expect(byTestId('bin-row')).toHaveLength(2);
+    expect(container.textContent).toContain('Rosa ficticia · Paquete x10');
+    expect(container.textContent).toContain('Rosa ficticia · Grande');
+    expect(byTestId('bin-restore')).toHaveLength(2);
+    await type(byTestId('bin-search')[0], 'grande');
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-restore')[0]?.attributes['aria-label']).toBe('Restaurar Rosa ficticia · Grande');
+    await type(byTestId('bin-search')[0], '');
+    await press(byTestId('bin-restore')[0]);
+    expect(restore).toHaveBeenCalledWith(PRESENTATION);
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Restaurando…');
+    expect(isDisabled555(byTestId('bin-restore')[0])).toBe(true);
+    expect(byTestId('bin-restore')[1]?.textContent).toBe('Restaurar');
+    expect(isDisabled555(byTestId('bin-restore')[1])).toBe(true);
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperación pendiente: Rosa ficticia · Paquete x10. Te avisaremos cuando quede guardada.');
+    expect(byTestId('bin-status')[0]?.textContent).not.toContain('Grande');
+    await act(async () => { resolveRestore({ status: 'pending', opId: 'op-p' }); });
+    await settle();
+    expect(restoreState).toHaveBeenCalledWith({
+      opId: 'op-p', kind: 'material', id: 'm-1', materialId: 'm-1', presentationId: 'p-x10',
+      fingerprint: PRESENTATION.fingerprint,
+    });
+    expect(byTestId('bin-restore')[0]?.textContent).toBe('Restaurando…');
+    expect(isDisabled555(byTestId('bin-restore')[0])).toBe(true);
+    expect(byTestId('bin-restore')[1]?.textContent).toBe('Restaurar');
+    expect(isDisabled555(byTestId('bin-restore')[1])).toBe(false);
+    acked = true;
+    rows = [PRESENTATION_B];
+    await renderSnapshot(port, '2');
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-row')[0]?.textContent).toContain('Grande');
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperado: Rosa ficticia · Paquete x10.');
+  });
+
+  it('la fila pendiente de una presentación no se duplica si el puerto todavía la devuelve y no se reintenta', async () => {
+    let rows: BinEntry555[] = [PRESENTATION];
+    let acked = false;
+    const restore = vi.fn(async () => ({ status: 'pending', opId: 'op-p' }) as const);
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => (
+      acked ? { status: 'restored' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = await mountBin([], { load: async () => rows, restore, restoreState });
+    await press(byTestId('bin-restore')[0]);
+    expect(byTestId('bin-row')).toHaveLength(1);
+    await renderSnapshot(port, '2');
+    expect(byTestId('bin-row')).toHaveLength(1);
+    const pendingButton = byTestId('bin-restore')[0];
+    if (!pendingButton) throw new Error('No se encontró el botón pendiente de la presentación');
+    expect(isDisabled555(pendingButton)).toBe(true);
+    expect(pendingButton.textContent).toBe('Restaurando…');
+    await press(pendingButton);
+    expect(restore).toHaveBeenCalledTimes(1);
+    acked = true;
+    rows = [];
+    await renderSnapshot(port, '3');
+    expect(byTestId('bin-row')).toHaveLength(0);
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperado: Rosa ficticia · Paquete x10.');
+  });
+
+  it('la reserva de Recuperar una presentación sobrevive el remontaje y no se reintenta', async () => {
+    let rows: BinEntry555[] = [PRESENTATION];
+    let resolveRestore!: (result: RestoreResult555) => void;
+    const restore = vi.fn(() => new Promise<RestoreResult555>((resolve) => { resolveRestore = resolve; }));
+    let acked = false;
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => (
+      acked ? { status: 'restored' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = makePort([], { load: async () => rows, restore, restoreState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-restore')[0]);
+    expect(restore).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false });
+    expect(byTestId('bin-screen')).toHaveLength(0);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: true });
+    expect(byTestId('bin-row')).toHaveLength(1);
+    const pendingButton = byTestId('bin-restore')[0];
+    if (!pendingButton) throw new Error('No se encontró el botón reservado de la presentación');
+    expect(isDisabled555(pendingButton)).toBe(true);
+    expect(pendingButton.textContent).toBe('Restaurando…');
+    expect(pendingButton.attributes['aria-label']).toBe('Restaurando Rosa ficticia · Paquete x10');
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperación pendiente: Rosa ficticia · Paquete x10. Te avisaremos cuando quede guardada.');
+    await press(pendingButton);
+    await press(pendingButton);
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(restoreState).not.toHaveBeenCalled();
+    await act(async () => { resolveRestore({ status: 'pending', opId: 'op-p' }); });
+    await settle();
+    expect(restoreState).toHaveBeenCalledWith({
+      opId: 'op-p', kind: 'material', id: 'm-1', materialId: 'm-1', presentationId: 'p-x10',
+      fingerprint: PRESENTATION.fingerprint,
+    });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperación pendiente: Rosa ficticia · Paquete x10. Te avisaremos cuando quede guardada.');
+    acked = true;
+    rows = [];
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: true });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperado: Rosa ficticia · Paquete x10.');
+    expect(byTestId('bin-row')).toHaveLength(0);
+    expect(restore).toHaveBeenCalledTimes(1);
   });
 });
 

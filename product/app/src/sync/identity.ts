@@ -1,5 +1,17 @@
 import type { AccountAction, AccountEntry, MyAccount } from '../../../shared/src/domain/accounts';
-import type { ErrorBody, LinkResponse } from '../../../shared/src/protocol/types';
+import {
+  MATERIAL_MERGE_PATH117,
+  MATERIAL_MERGE_PREVIEW_PATH117,
+  type MaterialMergeConfirmRequest117,
+  type MaterialMergeErrorReason117,
+  type MaterialMergeErrorResponse117,
+  type MaterialMergeListResponse117,
+  type MaterialMergePreviewRequest117,
+  type MaterialMergePreviewResponse117,
+  type MaterialMergeResultResponse117,
+  type MaterialMergeUndoRequest117,
+} from '../../../shared/src/domain/material-merge-api117';
+import { PROTOCOL_VERSION, type ErrorBody, type ErrorCode, type LinkResponse } from '../../../shared/src/protocol/types';
 import { esSinAcceso117, SIN_ACCESO_TEXTO117 } from '../order/people117';
 
 /**
@@ -127,9 +139,57 @@ export async function deleteServerAccount(baseUrl: string, idToken: string): Pro
 
 export const LAST_ADMIN = 'Eres la única administradora: antes, haz administradora a otra persona en «Personas».';
 
+/** #609: a failed material-merge request keeps the server's typed code and reason. */
+export type MaterialMergeFailureBody = Omit<MaterialMergeErrorResponse117, 'reason'> &
+  Omit<ErrorBody, 'reason'> & {
+    reason?: MaterialMergeErrorReason117 | ErrorBody['reason'];
+  };
+
+export class MaterialMergeError extends Error {
+  readonly error: ErrorCode;
+  readonly code: ErrorCode;
+  readonly reason?: MaterialMergeErrorReason117 | ErrorBody['reason'];
+  readonly status: number;
+  readonly body: MaterialMergeFailureBody;
+  readonly revoked?: ErrorBody['revoked'];
+  readonly account?: ErrorBody['account'];
+  readonly diagnostics?: string[];
+  readonly epoch?: string;
+  readonly restoredAtSeq?: number;
+  readonly minProtocolVersion?: number;
+  readonly deleted: boolean;
+  readonly conflict: boolean;
+
+  constructor(body: MaterialMergeFailureBody, status: number) {
+    super(body.message ?? (body.reason === 'merge_conflict'
+      ? 'Otra persona cambió las fichas de flores e insumos. Vuelve a revisar la vista previa.'
+      : 'No pude completar la fusión de fichas de flores e insumos. Revisa tu internet y vuelve a intentar.'));
+    this.name = 'MaterialMergeError';
+    this.body = body;
+    this.status = status;
+    this.error = body.error;
+    this.code = body.error;
+    this.reason = body.reason;
+    this.revoked = body.revoked;
+    this.account = body.account;
+    this.diagnostics = body.diagnostics;
+    this.epoch = body.epoch;
+    this.restoredAtSeq = body.restoredAtSeq;
+    this.minProtocolVersion = body.minProtocolVersion;
+    this.deleted = body.error === 'device_revoked' && body.reason === 'deleted';
+    this.conflict = body.reason === 'merge_conflict';
+  }
+}
+
+export { MaterialMergeError as MaterialMergeApiError, MaterialMergeError as MaterialMergeRequestError };
+
 /** Account calls of a linked device: who it is, and for an administrator the people of the shop (P-21). */
 export class AccountClient {
-  constructor(private readonly baseUrl: string, private readonly credential: () => string | null) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly credential: () => string | null,
+    private readonly timeoutMs = 10_000,
+  ) {}
 
   me(): Promise<MyAccount> {
     return this.call<MyAccount>('/api/v1/account');
@@ -143,16 +203,71 @@ export class AccountClient {
     await this.call(`/api/v1/accounts/${encodeURIComponent(uid)}`, { method: 'POST', body: JSON.stringify(action) });
   }
 
-  private async call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  /** #609: previews a material merge without changing data. */
+  previewMaterialMerge(request: MaterialMergePreviewRequest117): Promise<MaterialMergePreviewResponse117> {
+    return this.callMerge<MaterialMergePreviewResponse117>(MATERIAL_MERGE_PREVIEW_PATH117, {
+      method: 'POST', body: JSON.stringify(request),
+    });
+  }
+
+  /** #609: confirms with the preview token and the UI-generated, retry-stable `opId`. */
+  confirmMaterialMerge(request: MaterialMergeConfirmRequest117): Promise<MaterialMergeResultResponse117> {
+    return this.callMerge<MaterialMergeResultResponse117>(MATERIAL_MERGE_PATH117, {
+      method: 'POST', body: JSON.stringify(request),
+    });
+  }
+
+  listMaterialMerges(): Promise<MaterialMergeListResponse117> {
+    return this.callMerge<MaterialMergeListResponse117>(MATERIAL_MERGE_PATH117, { method: 'GET' });
+  }
+
+  undoMaterialMerge(mergeOpId: string, request: MaterialMergeUndoRequest117): Promise<MaterialMergeResultResponse117> {
+    return this.callMerge<MaterialMergeResultResponse117>(`${MATERIAL_MERGE_PATH117}/${encodeURIComponent(mergeOpId)}/undo`, {
+      method: 'POST', body: JSON.stringify({ undoOpId: request.undoOpId }),
+    });
+  }
+
+  private async request(path: string, init: RequestInit, protocol: boolean): Promise<{ response: Response; body: unknown }> {
     const credential = this.credential();
     if (!credential) throw new Error('Entra con tu cuenta primero.');
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      ...init, headers: { authorization: `Device ${credential}`, 'content-type': 'application/json' },
-    });
-    const body = (await response.json().catch(() => ({}))) as T & Partial<ErrorBody>;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const response = await fetch(`${this.baseUrl}${path}`, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          authorization: `Device ${credential}`,
+          'content-type': 'application/json',
+          ...(protocol ? { 'x-protocol-version': String(PROTOCOL_VERSION) } : {}),
+        },
+      });
+      const body = await response.json().catch(() => ({}));
+      return { response, body };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async call<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const { response, body: raw } = await this.request(path, init, false);
+    const body = (raw && typeof raw === 'object' ? raw : {}) as T & Partial<ErrorBody>;
     if (body.account === 'last_admin') throw new Error(LAST_ADMIN);
     if (!response.ok) throw new Error(body.error === 'not_found' ? (body.message ?? NOT_SAVED) : NOT_SAVED);
     return body;
+  }
+
+  private async callMerge<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const { response, body: raw } = await this.request(path, init, true);
+    const body = (raw && typeof raw === 'object' ? raw : {}) as T & Partial<MaterialMergeFailureBody>;
+    if (!response.ok) {
+      const failure: MaterialMergeFailureBody = {
+        ...body,
+        error: body.error ?? 'server_error',
+      };
+      throw new MaterialMergeError(failure, response.status);
+    }
+    return body as T;
   }
 }
 

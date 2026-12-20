@@ -4,8 +4,10 @@ import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, r
 import { localDate } from '../../../shared/src/domain/quote';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { CancelOutcome, OrderState, StateChange } from '../../../shared/src/domain/order';
+import { isBinnedPresentation, isValidPresentationBin } from '../../../shared/src/domain/presentation-bin117';
 import type { CatalogDeps } from './repository';
 import type { Model } from '../../../shared/src/domain/catalog';
+import { changePresentationBin117 } from './materials117';
 
 /**
  * Papelera del taller (#555): what the bin lists and its three writes. Moving and recovering write only `binnedAt117`
@@ -44,7 +46,50 @@ export type BinEntry555 = {
   /** Order state read with the entry; confirming rejects if it is no longer cancelled. */
   state?: string | null;
   deliveryDate: string | null;
+  /** Set only on a retired presentation row: stable parent ficha and presentation ids. */
+  materialId?: string;
+  presentationId?: string;
+  /** Ficha and presentation names; the row shows both without duplicating the main material. */
+  presentationName?: string;
+  /** Price and package size shown on the row, read from the presentation or its ficha. */
+  packagePriceCents?: number | null;
+  unitsPerPackage?: number | null;
+  presentationUnit?: string | null;
+  /** Canonical presentation-list fingerprint read with the row, for the restore revision check. */
+  fingerprint?: string;
+  /** Prior active flag of the retired presentation, kept by presentation-bin117. */
+  previousActive117?: boolean;
+  /** Destination ficha id when this material is the source of a merge (#609); it is not recovered generically. */
+  mergedInto117?: string;
 };
+
+/** Literal notice shown for a merged source and thrown by the generic restore path. */
+export const MERGED_MATERIAL_NOTICE555 = 'Abre Ver recibo de unión en la ficha que quedó para deshacer.';
+
+/** True only when the record carries the merge marker; `active: false` alone is not enough. */
+export function isMergedMaterialFields555(fields: Fields): boolean {
+  const target = fields.mergedInto117;
+  return typeof target === 'string' && target.trim().length > 0;
+}
+
+/** True only for a material row marked as the source of a merge, never for ordinary binned supplies. */
+export function isMergedMaterialBinEntry555(entry: Pick<BinEntry555, 'kind' | 'mergedInto117'>): boolean {
+  return entry.kind === 'material'
+    && typeof entry.mergedInto117 === 'string'
+    && entry.mergedInto117.trim().length > 0;
+}
+
+/** True only for a row of a retired presentation inside a material ficha. */
+export function isPresentationBinEntry555(entry: Pick<BinEntry555, 'materialId' | 'presentationId'>): boolean {
+  return typeof entry.materialId === 'string' && entry.materialId.length > 0
+    && typeof entry.presentationId === 'string' && entry.presentationId.length > 0;
+}
+
+/** Name shown for a row: ficha and presentation when the row is a retired presentation. */
+export function presentationBinName555(entry: Pick<BinEntry555, 'name' | 'presentationName'>): string {
+  const presentation = entry.presentationName?.trim();
+  return presentation ? `${entry.name} · ${presentation}` : entry.name;
+}
 
 export const BIN_LABELS555: Record<BinEntity555, string> = {
   client: 'Cliente',
@@ -62,6 +107,29 @@ export const BIN_FILTERS555: readonly { id: BinFilter555; label: string }[] = [
 ];
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim().length > 0 ? value.trim() : null);
+
+const asRecord555 = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+
+/** Reads the stored presentation list whether the store keeps it as an array or JSON text. */
+function parsePresentations555(value: unknown): unknown[] | null {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const finiteNumber555 = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const presentationName555 = (presentation: Record<string, unknown>): string | null =>
+  text(presentation.name) ?? text(presentation.label) ?? text(presentation.presentation)
+  ?? text(presentation.title) ?? text(presentation.id);
 
 type StoredPayment555 = RefundPayment555 & { method: string };
 
@@ -109,7 +177,60 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
       continue;
     }
     if (record.entity !== 'client' && record.entity !== 'model' && record.entity !== 'material') continue;
-    if (!isBinned555(f)) continue;
+    if (!isBinned555(f)) {
+      // A retired presentation lives inside its active material ficha: list the presentation once, never a second
+      // row for the main material. A material already in the bin keeps only its own row.
+      if (record.entity !== 'material') continue;
+      const materialName = text(f.name);
+      const stored = parsePresentations555(f.presentations);
+      if (materialName === null || stored === null) continue;
+      const fingerprint = JSON.stringify(stored);
+      const seenPresentations = new Set<string>();
+      for (const raw of stored) {
+        const presentation = asRecord555(raw);
+        if (!presentation) continue;
+        const presentationId = text(presentation.id);
+        if (presentationId === null || seenPresentations.has(presentationId)) continue;
+        seenPresentations.add(presentationId);
+        if (!isBinnedPresentation(presentation) || !isValidPresentationBin(presentation)) continue;
+        const name = presentationName555(presentation);
+        if (name === null) continue;
+        const packagePriceCents = finiteNumber555(presentation.packagePriceCents)
+          ?? finiteNumber555(presentation.pricePerPackageCents)
+          ?? finiteNumber555(presentation.priceCents)
+          ?? finiteNumber555(f.packagePriceCents);
+        const unitsPerPackage = finiteNumber555(presentation.unitsPerPackage)
+          ?? finiteNumber555(presentation.units)
+          ?? finiteNumber555(f.unitsPerPackage);
+        const unit = text(presentation.recipeUnit) ?? text(f.recipeUnit);
+        entries.push({
+          kind: 'material',
+          id: `${record.id}:${presentationId}`,
+          name: materialName,
+          folio: null,
+          recipient: null,
+          since: String(presentation.binnedAt117),
+          retired: false,
+          outcome: null,
+          returnsTo: null,
+          advanceAgain: false,
+          refundCents: 0,
+          refundReceipts: [],
+          revision: record.revision,
+          state: 'retirada',
+          deliveryDate: null,
+          materialId: record.id,
+          presentationId,
+          presentationName: name,
+          packagePriceCents,
+          unitsPerPackage,
+          presentationUnit: unit,
+          fingerprint,
+          previousActive117: presentation.previousActive117 === true,
+        });
+      }
+      continue;
+    }
     // A client the retention anonymized has no name to show or search (#555 design).
     if (record.entity === 'client' && (f.anonymizedAt != null || f.mergedInto != null)) continue;
     const name = text(f.name);
@@ -130,9 +251,12 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
       revision: record.revision,
       state: null,
       deliveryDate: null,
+      ...(isMergedMaterialFields555(f) ? { mergedInto117: String(f.mergedInto117).trim() } : {}),
     });
   }
-  return entries.sort((a, b) => b.since.localeCompare(a.since) || a.name.localeCompare(b.name, 'es'));
+  return entries.sort((a, b) => b.since.localeCompare(a.since)
+    || a.name.localeCompare(b.name, 'es')
+    || (a.presentationName ?? '').localeCompare(b.presentationName ?? '', 'es'));
 }
 
 export type BinView555 = {
@@ -160,7 +284,7 @@ export function viewBin555(entries: readonly BinEntry555[], filter: BinFilter555
   if (ofKind.length === 0) return { rows: [], empty: 'kind' };
   const needle = foldText555(query);
   if (!needle) return { rows: ofKind, empty: null };
-  const rows = ofKind.filter((entry) => [entry.name, entry.folio, entry.recipient].some((value) => value !== null && foldText555(value).includes(needle)));
+  const rows = ofKind.filter((entry) => [entry.name, entry.presentationName ?? null, entry.folio, entry.recipient].some((value) => value !== null && foldText555(value).includes(needle)));
   return { rows, empty: rows.length === 0 ? 'search' : null };
 }
 
@@ -197,9 +321,27 @@ export type RestoreTrack555 = {
   opId: string;
   kind: BinKind555;
   id: string;
+  /** Set when restoring one presentation inside a material ficha: stable parent material id. */
+  materialId?: string;
+  /** Stable id of the retired presentation inside the material; absent for a whole-record restore. */
+  presentationId?: string;
+  /** Presentation-list fingerprint read with the entry. */
+  fingerprint?: string;
   /** True on a phone without an account: nothing will confirm it from a server. */
   local?: boolean;
 };
+
+/** True when this restore track follows a retired presentation rather than a whole record. */
+export function isPresentationBinTrack555(track: Pick<RestoreTrack555, 'presentationId'>): boolean {
+  return typeof track.presentationId === 'string' && track.presentationId.length > 0;
+}
+
+/** Stable material id of a presentation track, whether it carries its parent id or a composite row id. */
+export function presentationMaterialId555(track: Pick<RestoreTrack555, 'id' | 'materialId' | 'presentationId'>): string {
+  const presentationId = track.presentationId as string;
+  if (typeof track.materialId === 'string' && track.materialId.length > 0) return track.materialId;
+  return track.id.endsWith(`:${presentationId}`) ? track.id.slice(0, -(presentationId.length + 1)) : track.id;
+}
 
 export type ReactivateTrack555 = {
   opId: string;
@@ -273,7 +415,22 @@ export type BinTrack555 =
   | { action: 'restore'; track: RestoreTrack555; name: string; entry?: BinEntry555; undoAt?: number }
   | { action: 'reactivate'; track: ReactivateTrack555; name: string; folio: string | null; entry?: BinEntry555 };
 
-const binEntryKey555 = (entry: Pick<BinEntry555, 'kind' | 'id'>): string => `${entry.kind}:${entry.id}`;
+type BinTargetId555 = Pick<BinEntry555, 'kind' | 'id'> & {
+  materialId?: string;
+  presentationId?: string;
+};
+
+const binEntryKey555 = (entry: Pick<BinEntry555, 'kind' | 'id' | 'materialId' | 'presentationId'>): string => (
+  entry.kind === 'material' && isPresentationBinEntry555(entry)
+    ? `material:${entry.materialId}:${entry.presentationId}`
+    : `${entry.kind}:${entry.id}`
+);
+
+const restoreTrackTargetKey555 = (track: RestoreTrack555): string => (
+  isPresentationBinTrack555(track)
+    ? `material:${presentationMaterialId555(track)}:${track.presentationId}`
+    : `${track.kind}:${track.id}`
+);
 
 /** Public snapshots of entries whose write is still pending, so the list can keep showing them. */
 export function pendingEntries555(
@@ -300,9 +457,15 @@ export function withPendingEntries555(
   tracks: readonly BinTrack555[],
   sending: readonly BinPendingEntry555[] = [],
 ): BinEntry555[] {
-  const loaded = new Set(entries.map(binEntryKey555));
+  const loaded = new Set<string>();
+  const unique = entries.filter((entry) => {
+    const key = binEntryKey555(entry);
+    if (loaded.has(key)) return false;
+    loaded.add(key);
+    return true;
+  });
   const extra = pendingEntries555(tracks, sending).filter((entry) => !loaded.has(binEntryKey555(entry)));
-  return extra.length === 0 ? [...entries] : [...entries, ...extra];
+  return extra.length === 0 ? unique : [...unique, ...extra];
 }
 
 export type BinTrackerState555 = {
@@ -343,14 +506,15 @@ export const withPendingAttempts555 = (
 export const stateWaitsFor555 = (
   state: BinTrackerState555,
   action: BinPendingAttempt555['action'],
-  entry: Pick<BinEntry555, 'kind' | 'id'>,
+  entry: BinTargetId555,
 ): boolean => {
+  const target = binEntryKey555(entry);
   if (pendingAttempts555(state).some((item) => (
-    item.action === action && item.entry.kind === entry.kind && item.entry.id === entry.id
+    item.action === action && binEntryKey555(item.entry) === target
   ))) return true;
   if (action === 'restore') {
     return state.tracks.some((item) => (
-      item.action === 'restore' && item.track.kind === entry.kind && item.track.id === entry.id
+      item.action === 'restore' && restoreTrackTargetKey555(item.track) === target
     ));
   }
   return state.tracks.some((item) => item.action === 'reactivate' && item.track.id === entry.id);
@@ -366,18 +530,36 @@ const reactivatePendingText555 = (folio: string | null, name: string): string =>
 export const pendingStatus555 = (tracks: readonly BinTrack555[], sending: readonly BinPendingEntry555[] = []): string => {
   const parts: string[] = [];
   const seen = new Set<string>();
-  const add = (action: BinTrack555['action'], entry: Pick<BinEntry555, 'kind' | 'id' | 'name' | 'folio'>): void => {
-    const key = action === 'restore' ? `restore:${entry.kind}:${entry.id}` : `reactivate:${entry.id}`;
+  const add = (
+    action: BinTrack555['action'],
+    entry: BinTargetId555 & Pick<BinEntry555, 'name' | 'folio'> & { presentationName?: string },
+  ): void => {
+    const key = action === 'restore' ? `restore:${binEntryKey555(entry)}` : `reactivate:${entry.id}`;
     if (seen.has(key)) return;
     seen.add(key);
     parts.push(action === 'restore'
-      ? restorePendingNotice555(entry.name)
+      ? restorePendingNotice555(presentationBinName555(entry))
       : reactivatePendingText555(entry.folio, entry.name));
   };
   for (const item of tracks) {
-    add(item.action, {
-      kind: item.track.kind, id: item.track.id, name: item.name, folio: item.action === 'reactivate' ? item.folio : null,
-    });
+    if (item.action === 'restore') {
+      const entry = item.entry;
+      const label = entry && isPresentationBinEntry555(entry) ? presentationBinName555(entry) : item.name;
+      const presentation = isPresentationBinTrack555(item.track);
+      add('restore', {
+        kind: item.track.kind,
+        id: item.track.id,
+        name: label,
+        folio: null,
+        ...(presentation
+          ? { materialId: presentationMaterialId555(item.track), presentationId: item.track.presentationId }
+          : {}),
+      });
+    } else {
+      add('reactivate', {
+        kind: item.track.kind, id: item.track.id, name: item.name, folio: item.folio,
+      });
+    }
   }
   for (const item of sending) add(item.action, item.entry);
   return parts.join(' ');
@@ -422,7 +604,14 @@ export function restoreState555(
   conflicts: readonly Conflict[],
   track: RestoreTrack555,
 ): RestoreState555 {
-  const record = records.find((entry) => entry.entity === track.kind && entry.id === track.id) ?? null;
+  const presentation = isPresentationBinTrack555(track)
+    ? {
+        materialId: presentationMaterialId555(track),
+        presentationId: track.presentationId as string,
+      }
+    : null;
+  const recordId = presentation ? presentation.materialId : track.id;
+  const record = records.find((entry) => entry.entity === track.kind && entry.id === recordId) ?? null;
   const failure = failed.find(({ op }) => op.opId === track.opId);
   if (failure) {
     if (failure.reason === 'duplicate_active') {
@@ -444,9 +633,33 @@ export function restoreState555(
     return { status: 'rejected', reason: failure.reason };
   }
   if (conflicts.some(({ opId }) => opId === track.opId)) return { status: 'rejected', reason: 'conflict' };
+  const hasPresentation = (material: LocalRecord, presentationId: string): boolean | null => {
+    const list = parsePresentations555(material.fields.presentations);
+    if (list === null) return null;
+    const target = list.map(asRecord555).find((item) => item !== null && item.id === presentationId);
+    if (!target) return null;
+    return !isBinnedPresentation(target);
+  };
   if (pending.some(({ op }) => op.opId === track.opId)) {
-    if (track.local && record && !record.deleted && !isBinned555(record.fields)) return { status: 'restored' };
+    if (track.local) {
+      if (presentation) {
+        const material = records.find((entry) => entry.entity === 'material' && entry.id === presentation.materialId);
+        if (material && !material.deleted && hasPresentation(material, presentation.presentationId) === true) {
+          return { status: 'restored' };
+        }
+      } else if (record && !record.deleted && !isBinned555(record.fields)) return { status: 'restored' };
+    }
     return { status: 'pending', opId: track.opId };
+  }
+  if (presentation) {
+    const material = records.find((entry) => entry.entity === 'material' && entry.id === presentation.materialId) ?? null;
+    if (!material || material.deleted) return { status: 'rejected', reason: 'gone' };
+    const list = parsePresentations555(material.fields.presentations);
+    if (list === null) return { status: 'rejected', reason: 'discarded' };
+    const target = list.map(asRecord555).find((item) => item !== null && item.id === presentation.presentationId);
+    if (!target) return { status: 'rejected', reason: 'gone' };
+    if (!isBinnedPresentation(target)) return { status: 'restored' };
+    return { status: 'rejected', reason: 'discarded' };
   }
   if (!record || record.deleted) return { status: 'rejected', reason: 'gone' };
   if (!isBinned555(record.fields)) return { status: 'restored' };
@@ -490,17 +703,69 @@ export async function restoreFromBin555(deps: CatalogDeps, live: () => boolean, 
   const records = await deps.store.listRecords();
   const record = records.find((entry) => entry.entity === entity && entry.id === id);
   if (!record || record.deleted || !isBinned555(record.fields)) return gone();
+  if (record.entity === 'material' && isMergedMaterialFields555(record.fields)) {
+    throw new Error(MERGED_MATERIAL_NOTICE555);
+  }
   const duplicate = activeDuplicate555(record, records);
   if (duplicate) return { status: 'duplicate', name: String(duplicate.fields.name ?? '') };
   if (!live()) return sessionChanged();
   const check = (current: LocalRecord) => {
     if (!live()) sessionChanged();
     if (current.deleted || !isBinned555(current.fields)) gone();
+    if (current.entity === 'material' && isMergedMaterialFields555(current.fields)) {
+      throw new Error(MERGED_MATERIAL_NOTICE555);
+    }
   };
   const op = moveOpId !== undefined
     ? await deps.engine.undoAfter555(entity, id, { binnedAt117: null }, moveOpId, check)
     : await deps.engine.update(entity, id, { binnedAt117: null }, check);
   return { status: 'pending', opId: op.opId };
+}
+
+/** The stable ids and read snapshot a retired presentation carries to its restore request. */
+export type PresentationRestoreRequest555 = {
+  materialId: string;
+  presentationId: string;
+  expectedRevision?: number;
+  expectedFingerprint?: string;
+};
+
+/**
+ * Restores one retired presentation through the same presentation-bin contract as the ficha (#609):
+ * `changePresentationBin117(deps, live, { materialId, presentationId, action, expectedRevision, expectedFingerprint })`.
+ * Only the material's presentation list is written; the main material record never goes to the bin or gets deleted.
+ */
+export async function restorePresentationFromBin555(
+  deps: CatalogDeps,
+  live: () => boolean,
+  request: PresentationRestoreRequest555,
+): Promise<RestoreResult555> {
+  if (!live()) return sessionChanged();
+  const result = await changePresentationBin117(deps, live, {
+    materialId: request.materialId,
+    presentationId: request.presentationId,
+    action: 'restore',
+    expectedRevision: request.expectedRevision,
+    expectedFingerprint: request.expectedFingerprint,
+  });
+  if (result.opId === null) return { status: 'restored' };
+  return { status: 'pending', opId: result.opId };
+}
+
+/** Restores the presentation represented by a bin row, using its stable ids and read revision/fingerprint. */
+export async function restorePresentationEntry555(
+  deps: CatalogDeps,
+  live: () => boolean,
+  entry: BinEntry555,
+): Promise<RestoreResult555> {
+  if (!isPresentationBinEntry555(entry)) throw new Error('La fila no es una presentación retirada.');
+  if (!live()) return sessionChanged();
+  return restorePresentationFromBin555(deps, live, {
+    materialId: entry.materialId as string,
+    presentationId: entry.presentationId as string,
+    expectedRevision: entry.revision,
+    expectedFingerprint: entry.fingerprint,
+  });
 }
 
 function sameReceipts555(

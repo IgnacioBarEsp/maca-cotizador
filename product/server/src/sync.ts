@@ -168,6 +168,18 @@ export function heldPresentationWrite(env: Env, op: Operation, before?: Fields |
 
 /** #555 deployment barrier: separate reason while the presentation hold pauses the Papelera writers. */
 export const PAPELERA_HOLD_REASON = 'papelera_en_pausa';
+/** #609: a merged source material is only changed by applying or reverting its merge receipt. */
+export const MERGED_MATERIAL_REASON_117 = 'unido_recibo';
+
+/**
+ * #609: ordinary sync writes never mutate a material that carries a current `mergedInto117` marker, not even
+ * for an administrator: recovering it from the bin, editing it or deleting it stay reserved to the receipt endpoint.
+ */
+function mergedMaterialWrite117(op: Operation, before?: Fields | null): boolean {
+  if (op.entity !== 'material' || (op.kind !== 'update' && op.kind !== 'delete')) return false;
+  const target = before?.mergedInto117;
+  return typeof target === 'string' && target.length > 0;
+}
 
 /**
  * #555: while the presentation hold is active, refuse only the bin field writes (`binnedAt117`/`binBatch117`) and
@@ -204,7 +216,8 @@ export async function pull(env: Env, device: DeviceContext, cursor: number, epoc
  */
 export async function pullBody(env: Env, device: DeviceContext, cursor: number, epoch: string, pricingReceipts: string[] = []): Promise<string> {
   const { results } = await env.DB.prepare(
-    'SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields FROM records WHERE seq > ? ORDER BY seq LIMIT ?',
+    `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields
+     FROM records WHERE seq > ? AND entity <> 'reserved' ORDER BY seq LIMIT ?`,
   )
     .bind(cursor, PULL_PAGE_LIMIT + 1)
     .all<RecordRow>();
@@ -312,6 +325,7 @@ async function applyOperation(
     }
     // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     const beforeHold = current ? parseFields(current) : null;
+    if (mergedMaterialWrite117(op, beforeHold)) return invalid(op, MERGED_MATERIAL_REASON_117, current);
     if (heldPresentationWrite(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     // #555: the deployment barrier reuses the same hold marker for the Papelera writers only.
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
@@ -429,6 +443,13 @@ async function planOperation(
         device.role !== 'admin'
       ) {
         return invalid(op, 'forbidden', null);
+      }
+      // #609: direct creation never writes presentation bin metadata, not even for an administrator.
+      if (op.entity === 'material') {
+        const createdPresentations = parsePresentationList117(op.fields);
+        if (createdPresentations?.some(hasPresentationBinField117)) {
+          return invalid(op, 'forbidden', null);
+        }
       }
       const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
@@ -553,6 +574,13 @@ async function planOperation(
       const merged = { ...before, ...op.fields };
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
+      }
+      // #609: changing nested bin metadata is admin-only, and a retired presentation id may never be erased.
+      let presentationBinChanged = false;
+      if (op.entity === 'material') {
+        const binCheck = presentationBinCheck117(before, merged, device.role === 'admin');
+        if (binCheck.problem) return invalid(op, binCheck.problem, current);
+        presentationBinChanged = binCheck.metadataChanged;
       }
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
@@ -701,7 +729,7 @@ async function planOperation(
         const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, refundAtomic);
         if (problem) return invalid(op, problem, current);
       }
-      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso));
+      const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged);
       const refundPermission555 = permission555 ?? { allowOwnUndo: false, permission: permissionFor(op.entity) };
       const refundPlan = op.entity === 'order' && op.reactivateRefund117
         ? await prepareRefundReactivation117(env, device, op, op.reactivateRefund117, current, nowIso, refundPermission555)
@@ -718,7 +746,8 @@ async function planOperation(
       })();
       const updateOrder = env.DB.prepare(
         `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?${refundPlan ? ', seq = last_insert_rowid()' : ''}
-         WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
+         WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL
+           ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
       ).bind(
         JSON.stringify(merged),
         // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
@@ -815,7 +844,8 @@ async function planOperation(
         applied,
         env.DB.prepare(
           `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
-           WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL${clientDelete ? ` AND NOT ${LIVE_CLIENT_LINK}` : ''}`,
+           WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL
+             ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}${clientDelete ? `AND NOT ${LIVE_CLIENT_LINK}` : ''}`,
         ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision, ...(clientDelete ? [op.entityId] : [])),
         guard(),
         log(op.entity, op.entityId, 'delete'),
@@ -914,6 +944,74 @@ async function planOperation(
       };
     }
   }
+}
+
+type PresentationEntry117 = Record<string, unknown>;
+
+function hasPresentationBinField117(entry: unknown): boolean {
+  return entry !== null
+    && typeof entry === 'object'
+    && !Array.isArray(entry)
+    && (Object.hasOwn(entry, 'binnedAt117') || Object.hasOwn(entry, 'previousActive117'));
+}
+
+function parsePresentationList117(fields: Fields): PresentationEntry117[] | null {
+  const raw = fields.presentations;
+  if (raw == null) return [];
+  if (typeof raw !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed as PresentationEntry117[] : null;
+  } catch {
+    return null;
+  }
+}
+
+interface PresentationBinCheck117 {
+  /** True when the valid update changes bin metadata of an existing or added presentation. */
+  metadataChanged: boolean;
+  problem: string | null;
+}
+
+/**
+ * #609: nested presentation bin metadata belongs to an explicit admin action. Ordinary edits keep the mark
+ * untouched and remain valid for the catalog permission. A retired presentation id cannot be physically removed.
+ */
+function presentationBinCheck117(before: Fields, after: Fields, isAdmin: boolean): PresentationBinCheck117 {
+  const previous = parsePresentationList117(before);
+  const next = parsePresentationList117(after);
+  // Malformed lists are left to the shared dictionary, which rejects the whole record.
+  if (previous === null || next === null) return { metadataChanged: false, problem: null };
+
+  const previousById = new Map<string, PresentationEntry117>();
+  for (const entry of previous) {
+    if (entry !== null && typeof entry === 'object' && !Array.isArray(entry) && typeof entry.id === 'string') {
+      previousById.set(entry.id, entry);
+    }
+  }
+  const nextById = new Map<string, PresentationEntry117>();
+  for (const entry of next) {
+    if (entry !== null && typeof entry === 'object' && !Array.isArray(entry) && typeof entry.id === 'string') {
+      nextById.set(entry.id, entry);
+    }
+  }
+
+  let metadataChanged = false;
+  for (const [id, entry] of previousById) {
+    const current = nextById.get(id);
+    if (!current) {
+      // A binned row stays in the list so recipes and quotes keep their identity and price.
+      if (Object.hasOwn(entry, 'binnedAt117')) return { metadataChanged: false, problem: 'bad_fields:presentations:retirada' };
+      continue;
+    }
+    const fieldsChanged = (['binnedAt117', 'previousActive117'] as const).some((field) =>
+      Object.hasOwn(entry, field) !== Object.hasOwn(current, field) || entry[field] !== current[field]);
+    if (fieldsChanged) metadataChanged = true;
+  }
+  for (const [id, entry] of nextById) {
+    if (!previousById.has(id) && hasPresentationBinField117(entry)) metadataChanged = true;
+  }
+  return { metadataChanged, problem: metadataChanged && !isAdmin ? 'forbidden' : null };
 }
 
 /**
@@ -1392,7 +1490,9 @@ type RefundReversalPlan117 = { paymentId: string; reversalId: string; fields: Fi
 
 /**
  * #555: the Papelera writes that need a current right: recovering a record (administrator, or Deshacer of the same move),
- * and reactivating a cancelled order (administrator). Returning null leaves every other operation untouched.
+ * and reactivating a cancelled order (administrator). #609: retiring or restoring a nested presentation is also an
+ * administrator write, rechecked in the batch because our normal UPDATE is not protected by the desktop role alone.
+ * Returning null leaves every other operation untouched, including ordinary presentation edits.
  */
 function papeleraPermission555(
   op: Operation,
@@ -1401,6 +1501,7 @@ function papeleraPermission555(
   current: RecordRow,
   device: DeviceContext,
   now: number,
+  presentationBinChanged = false,
 ): PapeleraPermission555 | null {
   if (op.kind !== 'update') return null;
   const permission = permissionFor(op.entity);
@@ -1409,6 +1510,8 @@ function papeleraPermission555(
       ? { allowOwnUndo: false, permission }
       : null;
   }
+  // #609: only a valid update that changes nested bin metadata joins the existing administrator batch guard.
+  if (presentationBinChanged) return { allowOwnUndo: false, permission: null };
   if (!isBinEntity117(op.entity) || !isBinned555(before) || isBinned555(merged)) return null;
   // #557 batch recovery remains administrative even when the same op could be read as Deshacer.
   if (Object.hasOwn(op.fields, 'binBatch117')) return { allowOwnUndo: false, permission };

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { META, SyncEngine } from '../../../shared/src/protocol/engine';
-import type { LocalRecord } from '../../../shared/src/protocol/store';
+import type { LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
 import { ORDERS_CAPABILITY, type Fields, type Operation, type OpResult, type RemoteRecord } from '../../../shared/src/protocol/types';
 import { localDate } from '../../../shared/src/domain/quote';
 import { UnlinkedTransport } from '../sync/http-transport';
@@ -12,7 +12,12 @@ import { readQuotes } from '../quote/repository';
 import { saveMaterial117 } from './materials117';
 import { loadCatalog, type CatalogDeps, type MaterialInput } from './repository';
 import { readOrders } from '../order/repository';
-import { bouquetsLosingPrice555, moveToBin555, REACTIVATION_CHANGED_555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restoreState555, viewBin555, withPendingEntries555 } from './bin555';
+import {
+  MERGED_MATERIAL_NOTICE555, bouquetsLosingPrice555, isMergedMaterialBinEntry555, isPresentationBinEntry555,
+  moveToBin555, pendingStatus555, presentationBinName555, REACTIVATION_CHANGED_555, reactivateOrder555,
+  reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restorePresentationFromBin555,
+  restoreState555, stateWaitsFor555, viewBin555, withPendingEntries555,
+} from './bin555';
 import type { Model } from '../../../shared/src/domain/catalog';
 import { paymentSummary, readPayments } from '../order/payments';
 
@@ -746,4 +751,250 @@ describe('papelera (#555)', () => {
       revision: 4, fields: { state: 'pendiente_anticipo' },
     });
   });
+
+  it('#609 lista dos presentaciones retiradas del mismo insumo, una fila por id duplicado y nunca la ficha principal', async () => {
+    const d = await deps();
+    const id = await newSupply(d, 'Rosa ficticia');
+    const saved = (await d.store.getRecord('material', id))!;
+    const presentations = [
+      { id: 'p-grande', name: 'Grande', active: false, previousActive117: true, binnedAt117: '2026-11-28T10:00:00.000Z', packagePriceCents: 30000, unitsPerPackage: 12 },
+      { id: 'p-x10', name: 'Paquete x10', active: false, previousActive117: true, binnedAt117: NOW, packagePriceCents: 22000, unitsPerPackage: 10 },
+      { id: 'p-x10', name: 'Paquete x10 duplicado', active: false, previousActive117: true, binnedAt117: NOW, packagePriceCents: 999, unitsPerPackage: 10 },
+    ];
+    await d.store.applyPullPage([{
+      ...saved, revision: saved.revision + 1, seq: saved.seq + 1,
+      fields: { ...saved.fields, presentations: JSON.stringify(presentations) },
+    }], {});
+    const records = await d.store.listRecords();
+    const entries = readBin555(records);
+    expect(entries).toHaveLength(2);
+    expect(entries.map((entry) => `${entry.materialId}:${entry.presentationId}`).sort()).toEqual([`${id}:p-grande`, `${id}:p-x10`]);
+    expect(entries.every((entry) => entry.kind === 'material' && entry.materialId === id && entry.name === 'Rosa ficticia')).toBe(true);
+    expect(entries.every((entry) => isPresentationBinEntry555(entry))).toBe(true);
+    const x10 = entries.find((entry) => entry.presentationId === 'p-x10')!;
+    const grande = entries.find((entry) => entry.presentationId === 'p-grande')!;
+    expect(x10).toMatchObject({
+      id: `${id}:p-x10`, presentationName: 'Paquete x10', packagePriceCents: 22000, unitsPerPackage: 10,
+      state: 'retirada', fingerprint: JSON.stringify(presentations),
+    });
+    expect(presentationBinName555(x10)).toBe('Rosa ficticia · Paquete x10');
+    expect(viewBin555(entries, 'material', 'paquete').rows.map((entry) => entry.presentationId)).toEqual(['p-x10']);
+    expect(viewBin555(entries, 'material', 'grande').rows.map((entry) => entry.presentationId)).toEqual(['p-grande']);
+    expect(viewBin555(entries, 'material', 'rosa').rows).toHaveLength(2);
+    expect(viewBin555(entries, 'client', '').empty).toBe('kind');
+
+    // Ni la fila cargada ni el snapshot pendiente duplican la presentación retirada.
+    const track = {
+      action: 'restore' as const,
+      track: {
+        opId: 'op-p', kind: 'material' as const, id, materialId: id, presentationId: 'p-x10', fingerprint: x10.fingerprint,
+      },
+      name: presentationBinName555(x10),
+      entry: x10,
+    };
+    expect(withPendingEntries555(entries, [track])).toEqual(entries);
+    expect(withPendingEntries555([...entries, x10], [track])).toEqual(entries);
+    expect(withPendingEntries555([grande], [track])).toEqual([grande, x10]);
+    expect(pendingStatus555([track])).toBe('Recuperación pendiente: Rosa ficticia · Paquete x10. Te avisaremos cuando quede guardada.');
+    const trackGrande = {
+      ...track,
+      track: { ...track.track, presentationId: 'p-grande', fingerprint: grande.fingerprint },
+      name: presentationBinName555(grande),
+      entry: grande,
+    };
+    expect(pendingStatus555([track, trackGrande])).toBe(
+      'Recuperación pendiente: Rosa ficticia · Paquete x10. Te avisaremos cuando quede guardada. '
+      + 'Recuperación pendiente: Rosa ficticia · Grande. Te avisaremos cuando quede guardada.',
+    );
+    const reserved = { scope: 's', tracks: [], status: '', alert: '' };
+    expect(stateWaitsFor555(reserved, 'restore', x10)).toBe(false);
+    const withTrack = { ...reserved, tracks: [{ ...track }] };
+    expect(stateWaitsFor555(withTrack, 'restore', x10)).toBe(true);
+    expect(stateWaitsFor555(withTrack, 'restore', grande)).toBe(false);
+    const withAttempt = { ...reserved, attempts: [{ attemptId: 'a1', action: 'restore' as const, entry: x10 }] };
+    expect(stateWaitsFor555(withAttempt, 'restore', x10)).toBe(true);
+    expect(stateWaitsFor555(withAttempt, 'restore', grande)).toBe(false);
+    expect(pendingStatus555([withTrack.tracks[0]!])).toContain('Rosa ficticia · Paquete x10');
+
+    expect(await restorePresentationEntry555(d, () => true, x10)).toMatchObject({ status: 'pending' });
+    const material = await d.store.getRecord('material', id);
+    const storedAfter = JSON.parse(String(material?.fields.presentations)) as {
+      id: string; active?: boolean; binnedAt117?: string; previousActive117?: boolean;
+    }[];
+    expect(storedAfter.filter((item) => item.id === 'p-x10')).toHaveLength(1);
+    expect(storedAfter.find((item) => item.id === 'p-x10')).toMatchObject({ active: true });
+    expect(storedAfter.find((item) => item.id === 'p-x10')?.binnedAt117).toBeUndefined();
+    expect(storedAfter.find((item) => item.id === 'p-x10')?.previousActive117).toBeUndefined();
+    expect(storedAfter.find((item) => item.id === 'p-grande')).toMatchObject({
+      active: false, binnedAt117: '2026-11-28T10:00:00.000Z',
+    });
+    expect(readBin555(await d.store.listRecords())).toMatchObject([{ materialId: id, presentationId: 'p-grande' }]);
+  });
+
+  it('#609 reconcilia dos presentaciones del mismo insumo por su id y no confunde el acuse de una con la otra', async () => {
+    const id = 'm-1';
+    const material = record('material', id, {
+      name: 'Rosa ficticia', active: true,
+      presentations: JSON.stringify([
+        { id: 'p-a', name: 'Grande', active: true, packagePriceCents: 30000, unitsPerPackage: 12 },
+        { id: 'p-b', name: 'Chica', active: false, previousActive117: true, binnedAt117: NOW, packagePriceCents: 15000, unitsPerPackage: 6 },
+      ]),
+    });
+    const pendingOp = (opId: string, localSeq: number): PendingOp => ({
+      localSeq,
+      op: { opId, entity: 'material', entityId: id, kind: 'update', baseRevision: 3, fields: {} } as unknown as Operation,
+    });
+    const trackA = { opId: 'op-a', kind: 'material' as const, id, materialId: id, presentationId: 'p-a', fingerprint: '["a"]' };
+    const trackB = { opId: 'op-b', kind: 'material' as const, id: `${id}:p-b`, presentationId: 'p-b', fingerprint: '["b"]' };
+    const pending = [pendingOp('op-a', 1), pendingOp('op-b', 2)];
+    expect(restoreState555([material], pending, [], [], trackA)).toEqual({ status: 'pending', opId: 'op-a' });
+    expect(restoreState555([material], pending, [], [], { ...trackA, local: true })).toEqual({ status: 'restored' });
+    expect(restoreState555([material], pending, [], [], { ...trackB, local: true })).toEqual({ status: 'pending', opId: 'op-b' });
+    expect(restoreState555([material], pending, [], [], trackB)).toEqual({ status: 'pending', opId: 'op-b' });
+    expect(restoreState555([material], [], [], [], trackA)).toEqual({ status: 'restored' });
+    expect(restoreState555([material], [], [], [], trackB)).toEqual({ status: 'rejected', reason: 'discarded' });
+    const bothRestored = {
+      ...material,
+      fields: {
+        ...material.fields,
+        presentations: JSON.stringify([
+          { id: 'p-a', name: 'Grande', active: true },
+          { id: 'p-b', name: 'Chica', active: true },
+        ]),
+      },
+    };
+    expect(restoreState555([bothRestored], [], [], [], trackB)).toEqual({ status: 'restored' });
+    expect(restoreState555([{ ...bothRestored, fields: { ...bothRestored.fields, presentations: 'no-json' } }], [], [], [], trackB))
+      .toEqual({ status: 'rejected', reason: 'discarded' });
+    expect(restoreState555([], [], [], [], trackB)).toEqual({ status: 'rejected', reason: 'gone' });
+  });
+
+  it('#609 una segunda restauración de la misma presentación ya activa es idempotente y no encola otra operación', async () => {
+    const d = await deps();
+    const id = await newSupply(d, 'Rosa ficticia');
+    const saved = (await d.store.getRecord('material', id))!;
+    const presentations = [
+      { id: 'p-x10', name: 'Paquete x10', active: false, previousActive117: true, binnedAt117: NOW, packagePriceCents: 22000, unitsPerPackage: 10 },
+    ];
+    await d.store.applyPullPage([{
+      ...saved, revision: saved.revision + 1, seq: saved.seq + 1,
+      fields: { ...saved.fields, presentations: JSON.stringify(presentations) },
+    }], {});
+    const [entry] = readBin555(await d.store.listRecords());
+    if (!entry) throw new Error('La papelera no devolvió la presentación a restaurar.');
+    const first = await restorePresentationEntry555(d, () => true, entry);
+    expect(first).toMatchObject({ status: 'pending' });
+    const pendingAfterFirst = await d.store.listPending();
+    const second = await restorePresentationEntry555(d, () => true, entry);
+    expect(second).toEqual({ status: 'restored' });
+    expect(await d.store.listPending()).toHaveLength(pendingAfterFirst.length);
+    expect(readBin555(await d.store.listRecords())).toEqual([]);
+  });
+
+  it('#609 la presentación retirada se confirma con el acuse real del servidor y el mismo track que arma Papelera', async () => {
+    const source = await deps();
+    const id = await newSupply(source, 'Rosa ficticia');
+    const saved = (await source.store.getRecord('material', id))!;
+    const presentations = [
+      { id: 'p-grande', name: 'Grande', active: true, packagePriceCents: 30000, unitsPerPackage: 12 },
+      { id: 'p-x10', name: 'Paquete x10', active: false, previousActive117: true, binnedAt117: NOW, packagePriceCents: 22000, unitsPerPackage: 10 },
+    ];
+    const base: LocalRecord = {
+      ...saved, revision: saved.revision + 1, seq: saved.seq + 1,
+      fields: { ...saved.fields, presentations: JSON.stringify(presentations) },
+    };
+    let pushed: Operation[] = [];
+    const d = await linkedDeps((ops) => {
+      pushed = [...pushed, ...ops];
+      return ops.map((op): OpResult => {
+        if (op.entity !== 'material') return { opId: op.opId, status: 'applied', record: null };
+        return {
+          opId: op.opId, status: 'applied',
+          record: {
+            entity: 'material', id, revision: base.revision + 1, lastOpId: op.opId, updatedBy: 'A1',
+            seq: base.seq + 1, deleted: false, fields: { ...base.fields, ...op.fields },
+          },
+        };
+      });
+    });
+    await d.store.applyPullPage([base], { [META.epoch]: 'e1' });
+    const [entry] = readBin555(await d.store.listRecords());
+    if (!entry) throw new Error('La papelera de prueba no devolvió la presentación con acuse real.');
+    const result = await restorePresentationEntry555(d, () => true, entry);
+    expect(result).toMatchObject({ status: 'pending' });
+    if (result.status !== 'pending') throw new Error('La restauración de la presentación debía quedar pendiente de acuse');
+    const track = {
+      opId: result.opId, kind: 'material' as const, id: entry.materialId as string,
+      materialId: entry.materialId, presentationId: entry.presentationId, fingerprint: entry.fingerprint,
+    };
+    const op = (await d.store.listPending()).find((item) => item.op.opId === result.opId)?.op;
+    expect(op).toMatchObject({ entity: 'material', entityId: id, kind: 'update', fields: { presentations: expect.any(String) } });
+    expect(op?.fields.binnedAt117).toBeUndefined();
+    // Aunque el motor local ya muestre el cambio, sin acuse la operación sigue pendiente.
+    expect(restoreState555(
+      await d.store.listRecords(), await d.store.listPending(), await d.store.listFailed(), await d.store.listConflicts(), track,
+    )).toEqual({ status: 'pending', opId: result.opId });
+
+    await expect(d.engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, conflicts: 0, failed: 0 });
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toMatchObject({ entity: 'material', entityId: id, fields: { presentations: expect.any(String) } });
+    expect(pushed[0]?.fields.binnedAt117).toBeUndefined();
+    expect(await d.store.listPending()).toEqual([]);
+    const records = await d.store.listRecords();
+    expect(restoreState555(
+      records, await d.store.listPending(), await d.store.listFailed(), await d.store.listConflicts(), track,
+    )).toEqual({ status: 'restored' });
+    expect(readBin555(records)).toEqual([]);
+    const material = await d.store.getRecord('material', id);
+    const stored = JSON.parse(String(material?.fields.presentations)) as { id: string; active?: boolean; binnedAt117?: string }[];
+    expect(stored.find((item) => item.id === 'p-x10')).toMatchObject({ active: true });
+    expect(stored.find((item) => item.id === 'p-x10')?.binnedAt117).toBeUndefined();
+    expect(stored.find((item) => item.id === 'p-grande')).toMatchObject({ active: true });
+  });
+
+  it('#609 el origen unido se lista con el marcador, no se recupera genérico y sí el retiro ordinario y una presentación', async () => {
+    const d = await deps();
+    const merged = record('material', 'm-src', {
+      name: 'Rosa origen', active: false, binnedAt117: NOW, mergedInto117: 'm-dest',
+    });
+    const ordinary = record('material', 'm-ordinary', {
+      name: 'Rosa ordinaria', active: false, binnedAt117: NOW,
+    });
+    const withPresentation = record('material', 'm-presentations', {
+      name: 'Rosa con presentación', active: true,
+      presentations: JSON.stringify([
+        { id: 'p-retired', name: 'Grande', active: false, previousActive117: true, binnedAt117: NOW, packagePriceCents: 30000, unitsPerPackage: 12 },
+      ]),
+    });
+    await d.store.applyPullPage([merged, ordinary, withPresentation], {});
+    const entries = readBin555(await d.store.listRecords());
+    const mergedEntry = entries.find((entry) => entry.id === 'm-src');
+    const ordinaryEntry = entries.find((entry) => entry.id === 'm-ordinary');
+    const presentationEntry = entries.find((entry) => entry.materialId === 'm-presentations' && entry.presentationId === 'p-retired');
+    if (!mergedEntry || !ordinaryEntry || !presentationEntry) throw new Error('La papelera no listó los tres casos de prueba.');
+    expect(mergedEntry).toMatchObject({ kind: 'material', name: 'Rosa origen', mergedInto117: 'm-dest' });
+    expect(isMergedMaterialBinEntry555(mergedEntry)).toBe(true);
+    expect(ordinaryEntry.mergedInto117).toBeUndefined();
+    expect(isMergedMaterialBinEntry555(ordinaryEntry)).toBe(false);
+    expect(isPresentationBinEntry555(presentationEntry)).toBe(true);
+
+    await expect(restoreFromBin555(d, () => true, 'material', 'm-src')).rejects.toThrow(MERGED_MATERIAL_NOTICE555);
+    expect(await d.store.listPending()).toEqual([]);
+    expect((await d.store.getRecord('material', 'm-src'))?.fields).toMatchObject({
+      active: false, binnedAt117: NOW, mergedInto117: 'm-dest',
+    });
+
+    expect(await restoreFromBin555(d, () => true, 'material', 'm-ordinary')).toMatchObject({ status: 'pending' });
+    expect((await d.store.listPending()).at(-1)?.op).toMatchObject({
+      entity: 'material', entityId: 'm-ordinary', fields: { binnedAt117: null },
+    });
+
+    expect(await restorePresentationEntry555(d, () => true, presentationEntry)).toMatchObject({ status: 'pending' });
+    const stored = JSON.parse(String((await d.store.getRecord('material', 'm-presentations'))?.fields.presentations)) as {
+      id: string; active?: boolean; binnedAt117?: string;
+    }[];
+    expect(stored.find((item) => item.id === 'p-retired')).toMatchObject({ active: true });
+    expect(stored.find((item) => item.id === 'p-retired')?.binnedAt117).toBeUndefined();
+  });
+
 });

@@ -159,10 +159,18 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.ok(!/\$\{\{ inputs\./.test(compatBlock()), 'el bloque de compatibilidad no interpola la casilla');
   });
 
+  it('#615 preparar y activar presentaciones son booleanos apagados por omisión y llegan por env separado', () => {
+    assert.match(text, /^ {6}preparar_reversion_presentaciones:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(text, /^ {6}activar_presentaciones:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false$/m);
+    assert.match(text, /^ {10}HOLD_MATERIAL_PRESENTATIONS117: \$\{\{ inputs\.preparar_reversion_presentaciones \}\}$/m);
+    assert.match(text, /^ {10}ACTIVAR_PRESENTACIONES: \$\{\{ inputs\.activar_presentaciones \}\}$/m);
+    assert.ok(!/\$\{\{ inputs\./.test(compatBlock()), 'el bloque de compatibilidad no interpola las casillas');
+  });
+
   /**
    * Runs the compatibility block with a synthetic curl; no network is used.
    * By default #615 stays in the preparation phase so the Personas cases do not need its markers;
-   * phase-2 cases explicitly pass presentacionesHold: 'false' and can stub health per route.
+   * activation and regular cases pass presentacionesHold: 'false' and stub health per route.
    */
   const runCompat = ({
     hold = 'false',
@@ -172,6 +180,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     presentacionesHold = 'true',
     presentacionesStatus = status,
     presentacionesHeaders = headers,
+    activarPresentaciones = 'false',
   } = {}) => {
     const dir = mkdtempSync(join(work, 'compat-'));
     const script = [
@@ -207,6 +216,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
         ...process.env,
         HOLD_ACCOUNT_REMOVAL117: hold,
         HOLD_MATERIAL_PRESENTATIONS117: presentacionesHold,
+        ACTIVAR_PRESENTACIONES: activarPresentaciones,
         EXPO_PUBLIC_API_URL: apiUrl,
         GITHUB_RUN_ID: '123',
         FAKE_HEADERS: headers,
@@ -218,7 +228,9 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
   };
 
   const PERSONAS_OK = 'x-maca-personas-revision: 1\r\nx-maca-personas-version: 11111111-1111-4111-8111-111111111111\r\n';
-  const PRESENTACIONES_OK = 'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n';
+  const PRESENTACIONES_BASE = 'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n';
+  const PRESENTACIONES_ACTIVO = `${PRESENTACIONES_BASE}x-maca-presentaciones-estado: activo\r\n`;
+  const PRESENTACIONES_PAUSA = `${PRESENTACIONES_BASE}x-maca-presentaciones-estado: pausa\r\n`;
 
   it('hold=true omite solo la compatibilidad', () => {
     const result = runCompat({ hold: 'true', apiUrl: 'no-es-un-origen', status: '000', headers: '' });
@@ -271,42 +283,114 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     assert.match(result.stdout, /No se aplicaron migraciones/);
   });
 
-  it('#615 fase 2: acepta 401 con el marcador exacto del lector v5 previo y activa la escritura', () => {
+  it('#615 activación explícita: acepta 401 con lector v5 previo en pausa y habilita la escritura', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
+      activarPresentaciones: 'true',
       status: '401',
       headers: PERSONAS_OK,
       presentacionesStatus: '401',
-      presentacionesHeaders: PRESENTACIONES_OK,
+      presentacionesHeaders: PRESENTACIONES_PAUSA,
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /PREV_ES_LECTOR=true/);
     assert.match(result.stdout, /COMPAT_OK/);
   });
 
-  it('#615 fase 2: rechaza 401 sin marcador de presentaciones, sin migraciones', () => {
+  it('#615 activación explícita: rechaza lector previo con estado activo aunque la versión sea correcta, sin migraciones', () => {
     const result = runCompat({
       hold: 'false',
       presentacionesHold: 'false',
+      activarPresentaciones: 'true',
       status: '401',
       headers: PERSONAS_OK,
       presentacionesStatus: '401',
-      presentacionesHeaders: 'content-type: application/json\r\n',
+      presentacionesHeaders: PRESENTACIONES_ACTIVO,
     });
     assert.equal(result.status, 1);
     assert.match(result.stdout, /No se aplicaron migraciones/);
+    assert.ok(!result.stdout.includes('PREV_ES_LECTOR=true'));
     assert.ok(!result.stdout.includes('COMPAT_OK'));
   });
 
-  it('#615 fase 2: rechaza revisión o versión de presentaciones distinta del Worker previo, sin migraciones', () => {
-    for (const bad of [
-      'x-maca-presentaciones-revision: 2\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n',
-      'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 22222222-2222-4222-8222-222222222222\r\n',
+  it('#615 regular E2: acepta 401 con escritor v5 previo activo y conserva el rollback a ese lector', () => {
+    const result = runCompat({
+      hold: 'false',
+      presentacionesHold: 'false',
+      activarPresentaciones: 'false',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '401',
+      presentacionesHeaders: PRESENTACIONES_ACTIVO,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /PREV_ES_LECTOR=true/);
+    assert.match(result.stdout, /COMPAT_OK/);
+  });
+
+  it('#615 regular E2: rechaza 401 con escritor previo pausado aunque la versión sea correcta, sin migraciones', () => {
+    const result = runCompat({
+      hold: 'false',
+      presentacionesHold: 'false',
+      activarPresentaciones: 'false',
+      status: '401',
+      headers: PERSONAS_OK,
+      presentacionesStatus: '401',
+      presentacionesHeaders: PRESENTACIONES_PAUSA,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /No se aplicaron migraciones/);
+    assert.ok(!result.stdout.includes('PREV_ES_LECTOR=true'));
+    assert.ok(!result.stdout.includes('COMPAT_OK'));
+  });
+
+  it('#615 conflicto de entradas: rechaza preparar y activar presentaciones en el mismo despacho, sin migraciones', () => {
+    for (const hold of ['false', 'true']) {
+      const result = runCompat({
+        hold,
+        presentacionesHold: 'true',
+        activarPresentaciones: 'true',
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: '401',
+        presentacionesHeaders: PRESENTACIONES_PAUSA,
+      });
+      assert.equal(result.status, 1, hold);
+      assert.match(result.stdout, /No se pueden|no se puede preparar la reversión y activar presentaciones/i);
+      assert.match(result.stdout, /No se aplicaron migraciones/);
+      assert.ok(!result.stdout.includes('COMPAT_OK'));
+    }
+  });
+
+  it('#615: rechaza 401 sin marcador de presentaciones, sin migraciones', () => {
+    for (const activarPresentaciones of ['true', 'false']) {
+      const result = runCompat({
+        hold: 'false',
+        presentacionesHold: 'false',
+        activarPresentaciones,
+        status: '401',
+        headers: PERSONAS_OK,
+        presentacionesStatus: '401',
+        presentacionesHeaders: 'content-type: application/json\r\n',
+      });
+      assert.equal(result.status, 1, activarPresentaciones);
+      assert.match(result.stdout, /No se aplicaron migraciones/);
+      assert.ok(!result.stdout.includes('COMPAT_OK'));
+    }
+  });
+
+  it('#615: rechaza revisión, versión o estado de presentaciones distinto del Worker previo, sin migraciones', () => {
+    for (const [activarPresentaciones, bad] of [
+      ['true', 'x-maca-presentaciones-revision: 2\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\nx-maca-presentaciones-estado: pausa\r\n'],
+      ['true', 'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 22222222-2222-4222-8222-222222222222\r\nx-maca-presentaciones-estado: pausa\r\n'],
+      ['false', 'x-maca-presentaciones-revision: 2\r\nx-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\nx-maca-presentaciones-estado: activo\r\n'],
+      ['false', 'x-maca-presentaciones-revision: 1\r\nx-maca-presentaciones-version: 22222222-2222-4222-8222-222222222222\r\nx-maca-presentaciones-estado: activo\r\n'],
     ]) {
       const result = runCompat({
         hold: 'false',
         presentacionesHold: 'false',
+        activarPresentaciones,
         status: '401',
         headers: PERSONAS_OK,
         presentacionesStatus: '401',
@@ -319,14 +403,16 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     }
   });
 
-  it('#615 fase 2: rechaza marcador de presentaciones duplicado, sin migraciones', () => {
+  it('#615: rechaza marcador de presentaciones duplicado, sin migraciones', () => {
     for (const duplicated of [
-      `${PRESENTACIONES_OK}x-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n`,
-      `${PRESENTACIONES_OK}x-maca-presentaciones-revision: 1\r\n`,
+      `${PRESENTACIONES_PAUSA}x-maca-presentaciones-version: 11111111-1111-4111-8111-111111111111\r\n`,
+      `${PRESENTACIONES_PAUSA}x-maca-presentaciones-revision: 1\r\n`,
+      `${PRESENTACIONES_PAUSA}x-maca-presentaciones-estado: pausa\r\n`,
     ]) {
       const result = runCompat({
         hold: 'false',
         presentacionesHold: 'false',
+        activarPresentaciones: 'true',
         status: '401',
         headers: PERSONAS_OK,
         presentacionesStatus: '401',
@@ -338,15 +424,16 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     }
   });
 
-  it('#615 fase 2: no activa ante health 418/503 aunque traiga el marcador correcto, sin migraciones', () => {
+  it('#615 activación: no activa ante health 418/503 aunque traiga la pausa correcta, sin migraciones', () => {
     for (const healthStatus of ['418', '503']) {
       const result = runCompat({
         hold: 'false',
         presentacionesHold: 'false',
+        activarPresentaciones: 'true',
         status: '401',
         headers: PERSONAS_OK,
         presentacionesStatus: healthStatus,
-        presentacionesHeaders: PRESENTACIONES_OK,
+        presentacionesHeaders: PRESENTACIONES_PAUSA,
       });
       assert.equal(result.status, 1, healthStatus);
       assert.match(result.stdout, /No se aplicaron migraciones/);
@@ -355,18 +442,23 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     }
   });
 
-  it('#615 fase 1: la pausa de presentaciones no exige marcadores previos del lector v5', () => {
-    const result = runCompat({
-      hold: 'false',
-      presentacionesHold: 'true',
-      status: '401',
-      headers: PERSONAS_OK,
-      presentacionesStatus: '503',
-      presentacionesHeaders: 'content-type: application/json\r\n',
-    });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /PREV_ES_LECTOR=false/);
-    assert.match(result.stdout, /COMPAT_OK/);
+  it('#615 preparación: acepta lector p4 o p5 y publica la pausa con rollback previo', () => {
+    for (const previous of [
+      { presentacionesStatus: '503', presentacionesHeaders: 'content-type: application/json\r\n' },
+      { presentacionesStatus: '401', presentacionesHeaders: PRESENTACIONES_PAUSA },
+      { presentacionesStatus: '401', presentacionesHeaders: PRESENTACIONES_ACTIVO },
+    ]) {
+      const result = runCompat({
+        hold: 'false',
+        presentacionesHold: 'true',
+        status: '401',
+        headers: PERSONAS_OK,
+        ...previous,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /PREV_ES_LECTOR=false/);
+      assert.match(result.stdout, /COMPAT_OK/);
+    }
   });
 
   /** Runs the M1 block with a fake `node` whose answers come from the environment. */

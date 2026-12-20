@@ -3,7 +3,7 @@
 // running as it did with the historic entry (src/index.ts).
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 import { BackupWorkflow as HistoricBackupWorkflow, startDailyBackup, type BackupParams } from './backup';
-import type { Env } from './env';
+import { presentationWriterHeld, type Env } from './env';
 import worker from './index';
 
 export type IsolatedEnv = Env & { WORKSHOP_ID?: string };
@@ -43,6 +43,7 @@ export default {
       const headers = new Headers(response.headers);
       headers.set('X-Maca-Personas-Revision', '1');
       headers.set('X-Maca-Presentaciones-Revision', '1');
+      headers.set('X-Maca-Presentaciones-Estado', presentationWriterHeld(env) ? 'pausa' : 'activo');
       const versionId = env.MACA_VERSION_METADATA?.id;
       if (
         typeof versionId === 'string' &&

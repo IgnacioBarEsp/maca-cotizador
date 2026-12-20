@@ -1,0 +1,2125 @@
+<!doctype html>
+<!-- comparacion-609 · v1.18 · standalone desechable -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FCFAF7">
+<title>Rosa roja · Flores</title>
+<style>
+  :root {
+    --paper: #FCFAF7;
+    --ink: #322B26;
+    --edge: #586B7A;
+    --edge-dark: #485A68;
+    --line: #E3DCD5;
+    --surface: #F6F1EB;
+    --edge-wash: #EEF2F3;
+    --alert: #8A4425;
+    --alert-wash: #FBF0E7;
+    --alert-line: #E8C7B0;
+    --radius: 4px;
+    --radius-card: 16px;
+    --radius-sheet: 24px;
+    --pad: 20px;
+    --target: 48px;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --shadow: 0 10px 28px rgba(50, 43, 38, .16);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: #EFEAE4;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body.has-sheet { overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  [hidden] { display: none !important; }
+  ::selection { background: var(--edge); color: var(--paper); }
+
+  .sr-only {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* App frame */
+  .app-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 360px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px rgba(50, 43, 38, .06);
+    overflow-x: clip;
+  }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    min-height: 72px;
+    padding: 12px var(--pad);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: var(--target);
+  }
+  .brand-mark {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    color: var(--edge);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .brand-mark svg { display: block; width: 30px; height: 30px; }
+  .brand-name {
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+  }
+
+  /* Options menu */
+  .menu-wrap { position: relative; flex: 0 0 auto; }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 40;
+    width: max-content;
+    max-width: min(260px, calc(100vw - 40px));
+    padding: 4px;
+    background: var(--paper);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: var(--target);
+    padding: 8px 12px;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius);
+    font-size: .95rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+  }
+  .menu-item:hover { background: var(--edge-wash); }
+  .menu-item:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; background: var(--edge-wash); }
+
+  /* Controls */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--target);
+    padding: 10px 16px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    white-space: normal;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .btn:hover { background: var(--edge-wash); }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .btn-primary { color: var(--paper); background: var(--edge); border-color: var(--edge); }
+  .btn-primary:hover { background: var(--edge-dark); border-color: var(--edge-dark); }
+  .btn-outline { color: var(--ink); background: var(--paper); border-color: var(--edge); }
+  .btn-outline:hover { background: var(--edge-wash); }
+  .btn:disabled, .btn:disabled:hover {
+    color: #615B56;
+    background: #E8E4DF;
+    border-color: #B8BEC2;
+    opacity: 1;
+  }
+  .btn-block { width: 100%; }
+  .btn-options { padding: 8px 12px; font-size: .95rem; white-space: nowrap; }
+  .btn-options svg { flex: 0 0 16px; width: 16px; height: 16px; display: block; }
+
+  /* Main view */
+  .screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: var(--pad);
+  }
+  .screen:focus { outline: none; }
+  .view {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .view-head { margin-bottom: 18px; }
+  .eyebrow {
+    margin: 0 0 6px;
+    padding-left: 8px;
+    color: var(--edge);
+    border-left: 3px solid var(--edge);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+  .eyebrow--tight { margin-bottom: 4px; }
+  .display {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -.015em;
+    overflow-wrap: anywhere;
+  }
+  .page-title { font-size: 1.7rem; }
+  .lede {
+    margin: 10px 0 0;
+    color: var(--edge);
+    font-size: .95rem;
+    line-height: 1.5;
+  }
+  .section-label {
+    margin: 0;
+    color: var(--edge);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .noscript { margin: 0; color: var(--edge); }
+
+  /* Hero */
+  .hero-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 164px;
+    margin-bottom: 16px;
+    padding: 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .hero-copy { flex: 1 1 150px; min-width: 0; }
+  .hero-title { font-size: 2rem; }
+  .hero-sub {
+    margin: 8px 0 0;
+    color: var(--edge);
+    font-size: .95rem;
+    line-height: 1.4;
+  }
+  .hero-art {
+    flex: 0 0 100px;
+    width: 100px;
+    height: 116px;
+    display: grid;
+    place-items: center;
+    margin: -2px -4px -10px auto;
+    color: var(--edge);
+  }
+  .hero-art svg { display: block; width: 100px; height: 116px; }
+
+  /* Cards & presentation rows */
+  .ficha-card {
+    margin-bottom: 16px;
+    padding: 18px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+  }
+  .count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    color: var(--edge);
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ficha-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .flower-art {
+    flex: 0 0 54px;
+    width: 54px;
+    height: 54px;
+    display: grid;
+    place-items: center;
+    color: var(--edge);
+    background: var(--edge-wash);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .flower-art svg { display: block; width: 38px; height: 38px; }
+  .flower-art--sm { flex-basis: 48px; width: 48px; height: 48px; }
+  .flower-art--sm svg { width: 34px; height: 34px; }
+  .ficha-copy { flex: 1 1 110px; min-width: 0; }
+  .ficha-name { font-size: 1.5rem; line-height: 1.1; }
+  .ficha-sub {
+    margin: 5px 0 0;
+    color: var(--edge);
+    font-size: .9rem;
+    line-height: 1.4;
+  }
+  .pres-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .pres-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .pres-list li:first-child { border-top: 0; }
+  .pres-list li:last-child { padding-bottom: 0; }
+  .pres-name { color: var(--ink); font-weight: 700; }
+  .pres-meta { color: var(--edge); }
+  .pres-price {
+    margin-left: auto;
+    color: var(--ink);
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .result-label { margin-top: 16px; }
+
+  /* Duplicate notice */
+  .notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    background: var(--edge-wash);
+    border: 1px solid #D2DBDF;
+    border-radius: var(--radius-card);
+  }
+  .notice-icon {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    color: var(--edge);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .notice-icon svg { display: block; width: 20px; height: 20px; }
+  .notice-copy { flex: 1 1 150px; min-width: 0; }
+  .notice-title { margin: 0 0 3px; font-size: .95rem; font-weight: 700; line-height: 1.3; }
+  .notice-copy p { margin: 0; color: var(--edge); font-size: .88rem; line-height: 1.5; }
+
+  /* Status banners */
+  .status-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    background: var(--edge-wash);
+    border: 1px solid #CBD6DB;
+    border-left: 4px solid var(--edge);
+    border-radius: var(--radius-card);
+  }
+  .status-banner--recovered { background: var(--surface); border-color: var(--line); border-left-color: var(--edge); }
+  .status-banner:focus { outline: none; }
+  .status-banner:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .status-icon {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    color: var(--paper);
+    background: var(--edge);
+    border-radius: 50%;
+  }
+  .status-icon svg { display: block; width: 20px; height: 20px; }
+  .status-copy { flex: 1 1 150px; min-width: 0; }
+  .status-title { margin: 0; font-size: .95rem; font-weight: 700; line-height: 1.3; }
+  .status-text { margin: 3px 0 0; color: var(--edge); font-size: .88rem; line-height: 1.45; }
+
+  /* Organizar fichas */
+  .summary-strip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .summary-item {
+    flex: 1 1 88px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .summary-num {
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .summary-label { color: var(--edge); font-size: .85rem; line-height: 1.35; }
+
+  .group-card {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .group-card .ficha-name { font-size: 1.45rem; }
+  .group-fichas {
+    list-style: none;
+    margin: 14px 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .group-ficha {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+  }
+  .group-ficha:first-child { border-top: 0; }
+  .group-ficha:last-child { padding-bottom: 0; }
+  .ficha-index {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+    color: var(--edge);
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .group-ficha-copy { flex: 1 1 auto; min-width: 0; }
+  .pres-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+    margin: 0;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  .resolved-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    color: var(--edge);
+    border-top: 1px solid var(--line);
+    font-size: .88rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .resolved-icon { flex: 0 0 20px; width: 20px; height: 20px; color: var(--edge); }
+  .resolved-icon svg { display: block; width: 20px; height: 20px; }
+
+  .steps {
+    margin-bottom: 18px;
+    padding: 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .steps-title { margin-bottom: 8px; }
+  .steps-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .steps-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--edge);
+    font-size: .88rem;
+    line-height: 1.45;
+  }
+  .step-num {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+    color: var(--edge);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* B: selection */
+  .select-form { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .choice-set { min-width: 0; margin: 0 0 18px; padding: 0; border: 0; }
+  .list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+  }
+  .list-title {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .choice-list { display: flex; flex-direction: column; gap: 10px; }
+  .choice-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 76px;
+    padding: 12px 14px 12px 12px;
+    background: var(--paper);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color .15s ease, box-shadow .15s ease;
+  }
+  .choice-card:hover { background: var(--edge-wash); }
+  .choice-card.is-selected { background: var(--edge-wash); box-shadow: inset 3px 0 0 var(--edge); }
+  .check-target {
+    position: relative;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    margin: -8px -4px -8px -8px;
+  }
+  .check-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .check-visual {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    background: var(--paper);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius);
+    pointer-events: none;
+  }
+  .check-input:checked + .check-visual { background: var(--edge); border-color: var(--edge); }
+  .check-input:checked + .check-visual::after {
+    content: "";
+    width: 11px;
+    height: 6px;
+    border-left: 2.5px solid var(--paper);
+    border-bottom: 2.5px solid var(--paper);
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  .check-input:focus-visible + .check-visual { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .choice-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 1px; }
+  .choice-title { color: var(--ink); font-size: 1rem; font-weight: 700; line-height: 1.3; }
+  .choice-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+    row-gap: 1px;
+    font-size: .95rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .info-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: auto;
+    margin-bottom: auto;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .info-mark {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    color: var(--edge);
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    font-family: var(--serif);
+    font-size: .95rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .info-note p { flex: 1 1 160px; min-width: 0; margin: 0; color: var(--edge); font-size: .88rem; line-height: 1.5; }
+  .info-note strong { color: var(--ink); }
+  .select-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
+  .helper { margin: 0; color: var(--edge); font-size: .85rem; line-height: 1.4; }
+
+  /* Page footer */
+  .page-foot {
+    margin-top: auto;
+    padding-top: 14px;
+    color: var(--edge);
+    border-top: 1px solid var(--line);
+  }
+  .foot-stat { display: flex; align-items: center; gap: 12px; }
+  .foot-num {
+    flex: 0 0 auto;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 1.65rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .foot-copy { min-width: 0; }
+  .foot-title { margin: 0; color: var(--ink); font-size: .9rem; font-weight: 700; line-height: 1.35; }
+  .foot-sub { margin: 2px 0 0; color: var(--edge); font-size: .85rem; line-height: 1.4; }
+  .foot-note { margin: 10px 0 0; color: var(--edge); font-size: .8rem; line-height: 1.4; }
+
+  /* Bottom sheet */
+  .sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(50, 43, 38, .48);
+    animation: backdrop-in .18s ease-out both;
+  }
+  .sheet {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 360px;
+    max-height: 100vh;
+    max-height: 100dvh;
+    background: var(--paper);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    box-shadow: 0 -10px 32px rgba(50, 43, 38, .2);
+    overflow: hidden;
+    animation: sheet-rise .22s ease-out both;
+  }
+  .sheet:focus { outline: none; }
+  .sheet-grab {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 6px;
+    background: #D5CEC7;
+    border-radius: 2px;
+  }
+  .sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px var(--pad) calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .sheet-head { margin-bottom: 14px; }
+  .sheet-title { font-size: 1.65rem; line-height: 1.1; }
+  .sheet-lead { margin: 8px 0 0; color: var(--edge); font-size: .95rem; line-height: 1.5; }
+  .sheet-note { margin: 12px 0 0; color: var(--edge); font-size: .84rem; line-height: 1.45; }
+  .sheet-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .preview-card {
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .preview-copy { flex: 1 1 110px; min-width: 0; }
+  .preview-name { font-size: 1.5rem; line-height: 1.1; }
+  .preview-label { margin-top: 14px; }
+
+  /* Exact cards, impact and roles (preview, receipt detail, B and C) */
+  .exact-card, .impact-card {
+    margin-top: 12px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .sheet-head + .exact-card, .sheet-head + .impact-card { margin-top: 0; }
+  .exact-card { background: var(--surface); }
+  .impact-card { background: var(--paper); }
+  .exact-card .card-head, .impact-card .card-head { margin-bottom: 10px; }
+  .ficha-exact {
+    padding: 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--edge);
+    border-radius: var(--radius-card);
+  }
+  .ficha-exact--dest {
+    background: var(--edge-wash);
+    border: 1.5px solid var(--edge);
+    border-left-width: 4px;
+  }
+  .exact-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 8px;
+  }
+  .exact-id {
+    color: var(--edge);
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .exact-line {
+    margin: 6px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+    line-height: 1.25;
+  }
+  .exact-name-inline { font-size: 1.2rem; line-height: 1.1; font-weight: 700; }
+  .exact-pres { color: var(--ink); font-size: .9rem; line-height: 1.4; }
+  .fact-list {
+    margin: 9px 0 0;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .fact-list > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 1px;
+    font-size: .85rem;
+    line-height: 1.4;
+  }
+  .fact-list dt { color: var(--edge); font-weight: 600; }
+  .fact-list dd { margin: 0; color: var(--ink); font-weight: 600; }
+  .flow-arrow {
+    margin: 5px 0;
+    color: var(--edge);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+  }
+  .merge-result {
+    margin: 10px 0 0;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+    color: var(--edge);
+    font-size: .85rem;
+    line-height: 1.45;
+  }
+  .merge-result span {
+    display: block;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+  .merge-result strong { color: var(--ink); font-weight: 700; }
+
+  .tag, .sample-tag, .status-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 2px 7px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    font-size: .68rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+  .tag--origin { color: var(--edge); background: var(--paper); }
+  .tag--dest { color: var(--paper); background: var(--edge); border-color: var(--edge); }
+  .sample-tag { color: var(--edge); background: var(--paper); border-color: var(--line); }
+  .sample-tag--alert { color: var(--alert); background: var(--paper); border-color: var(--alert-line); }
+  .status-chip {
+    color: var(--ink);
+    background: var(--surface);
+    border-color: var(--line);
+    font-size: .72rem;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+  .choice-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .choice-saldo {
+    color: var(--edge);
+    font-size: .84rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bouquet-list { list-style: none; margin: 0; padding: 0; }
+  .bouquet { padding: 10px 0; border-top: 1px solid var(--line); }
+  .bouquet:first-child { padding-top: 0; border-top: 0; }
+  .bouquet:last-child { padding-bottom: 0; }
+  .bouquet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+  }
+  .bouquet-name { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.3; }
+  .bouquet-meta, .bouquet-fate { margin: 4px 0 0; font-size: .84rem; line-height: 1.45; }
+  .bouquet-meta { color: var(--edge); }
+  .bouquet-fate { color: var(--ink); }
+  .bouquet-meta strong, .bouquet-fate strong { color: var(--ink); font-weight: 700; }
+
+  .impact-facts { margin: 0; }
+  .impact-facts > div {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .impact-facts > div:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .impact-facts dt { color: var(--ink); font-size: .86rem; font-weight: 700; line-height: 1.35; }
+  .impact-facts dd { margin: 3px 0 0; color: var(--edge); font-size: .86rem; line-height: 1.45; }
+
+  /* Receipt, persistent undo and later-review simulation */
+  .receipt-card {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: var(--paper);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius-card);
+  }
+  .receipt-card:focus { outline: none; }
+  .receipt-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .receipt-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+  .receipt-copy { flex: 1 1 150px; min-width: 0; }
+  .receipt-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -.01em;
+  }
+  .receipt-lead { margin: 4px 0 0; color: var(--edge); font-size: .88rem; line-height: 1.45; }
+  .undo-inline + .receipt-lead { margin-top: 12px; }
+  .receipt-result {
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--ink);
+    font-size: .88rem;
+    line-height: 1.45;
+  }
+  .receipt-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .receipt-foot { margin: 10px 0 0; color: var(--edge); font-size: .8rem; line-height: 1.45; }
+
+  .undo-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--edge-wash);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius-card);
+  }
+  .undo-inline .undo-copy { flex: 1 1 150px; min-width: 0; }
+  .undo-title { margin: 0; color: var(--ink); font-size: .92rem; font-weight: 700; line-height: 1.3; }
+  .undo-inline p { margin: 3px 0 0; color: var(--edge); font-size: .84rem; line-height: 1.45; }
+  .undo-btn { flex: 0 1 auto; min-width: 104px; padding-left: 16px; padding-right: 16px; }
+
+  .success-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+  .success-mark {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    color: var(--paper);
+    background: var(--edge);
+    border-radius: 50%;
+  }
+  .success-mark svg { display: block; width: 20px; height: 20px; }
+  .success-head-copy { flex: 1 1 auto; min-width: 0; }
+  .success-head .eyebrow { margin-bottom: 2px; }
+  .success-head .sheet-title { font-size: 1.55rem; }
+  .success-card { margin-top: 12px; }
+  .success-card .undo-inline { margin-top: 12px; }
+
+  .conflict-card {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: var(--alert-wash);
+    border: 1px solid var(--alert-line);
+    border-left: 4px solid var(--alert);
+    border-radius: var(--radius-card);
+  }
+  .conflict-card:focus { outline: none; }
+  .conflict-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .conflict-card .card-head { margin-bottom: 8px; }
+  .conflict-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .conflict-lead { margin: 0; color: var(--ink); font-size: .9rem; line-height: 1.45; }
+  .conflict-block { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--alert-line); }
+  .conflict-label {
+    margin: 0 0 2px;
+    color: var(--alert);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .conflict-block p:last-child { margin: 0; font-size: .87rem; line-height: 1.5; }
+  .conflict-card .btn { margin-top: 12px; }
+  .detail-conflict { margin: 12px 0 0; }
+  .conflict-facts { border-top-color: var(--alert-line); }
+  .conflict-explain {
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--alert-line);
+    color: var(--ink);
+    font-size: .87rem;
+    line-height: 1.5;
+  }
+
+  @keyframes sheet-rise {
+    from { transform: translateY(16px); opacity: .72; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Narrow widths: effective 200% zoom on a 360px canvas (180 CSS px) */
+  @media (max-width: 280px) {
+    :root { --pad: 12px; }
+    .topbar { padding-left: var(--pad); padding-right: var(--pad); gap: 6px 8px; }
+    .screen { padding: var(--pad); }
+    .btn { padding-left: 10px; padding-right: 10px; }
+    .btn-options { padding-left: 8px; padding-right: 8px; }
+    .section-label { font-size: .66rem; letter-spacing: .05em; }
+    .hero-panel { min-height: 0; padding: 12px; gap: 8px; }
+    .hero-title { font-size: 1.7rem; }
+    .hero-art { display: none; }
+    .page-title { font-size: 1.5rem; }
+    .sheet-title { font-size: 1.45rem; }
+    .sheet-grab { margin: 6px auto 4px; }
+    .sheet-body { padding: 4px var(--pad) calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .sheet-lead { font-size: .9rem; }
+    .ficha-card, .group-card, .preview-card, .exact-card, .impact-card, .receipt-card, .conflict-card { padding: 12px; }
+    .ficha-exact { padding: 10px; }
+    .notice { padding: 12px; gap: 8px; }
+    .notice-icon { flex-basis: 28px; width: 28px; height: 28px; }
+    .status-banner { padding: 12px; gap: 10px; }
+    .undo-inline { flex-direction: column; align-items: stretch; padding: 10px; gap: 8px; }
+    .undo-inline .undo-copy { flex-basis: 100%; }
+    .undo-btn { order: -1; width: 100%; padding-left: 10px; padding-right: 10px; }
+    .choice-card { padding: 10px 8px; gap: 4px; }
+    .check-target { margin: -8px -6px -8px -8px; }
+    .info-note { padding: 10px; gap: 8px; }
+    .steps { padding: 12px; }
+    .summary-strip { flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .summary-item { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; }
+    .summary-num { font-size: 1.25rem; }
+    .summary-label { text-align: right; }
+    .preview-head .flower-art { display: none; }
+    .receipt-head .status-icon, .receipt-head .eyebrow { display: none; }
+    .receipt-copy { flex-basis: 100%; }
+    .receipt-title { font-size: 1.1rem; }
+    .receipt-lead { font-size: .84rem; }
+    .receipt-result { font-size: .84rem; }
+    .success-head { gap: 8px; }
+    .success-mark { flex-basis: 32px; width: 32px; height: 32px; }
+    .success-mark svg { width: 18px; height: 18px; }
+    .success-head .eyebrow { display: none; }
+    .success-head .sheet-title { font-size: 1.15rem; line-height: 1.05; }
+    .sheet-actions .btn, .receipt-actions .btn { width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .check-input { opacity: 1; }
+    .check-visual { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path d="M24 28v15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M24 36.5c-4.6 0-7.8-2.2-9-6 4.4-.3 7.4 1.3 9 4.5M24 40c4.6 0 7.8-2.2 9-6-4.4-.3-7.4 1.3-9 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 6.5c7 0 12.5 4.6 12.5 10.8 0 4.2-2.2 7.9-5.6 10.1-2 1.3-4.4 2-6.9 2s-4.9-.7-6.9-2c-3.4-2.2-5.6-5.9-5.6-10.1C11.5 11.1 17 6.5 24 6.5Z" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M24 12.2c3.6 0 6.6 2.8 6.6 6.3 0 3.4-3 6.2-6.6 6.2s-6.6-2.8-6.6-6.2c0-3.5 3-6.3 6.6-6.3Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M24 17.3c1.4 0 2.5 1.1 2.5 2.4s-1.1 2.4-2.5 2.4-2.5-1.1-2.5-2.4 1.1-2.4 2.5-2.4Z" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-name">Flores</span>
+    </div>
+
+    <div class="menu-wrap" id="menuWrap" hidden>
+      <button type="button" class="btn btn-options" id="optionsBtn" data-action="toggle-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="fichaMenu">
+        <span>Opciones</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="5" r="1.8" fill="currentColor"/>
+          <circle cx="12" cy="12" r="1.8" fill="currentColor"/>
+          <circle cx="12" cy="19" r="1.8" fill="currentColor"/>
+        </svg>
+      </button>
+      <div class="menu" id="fichaMenu" role="menu" aria-labelledby="optionsBtn" hidden>
+        <button type="button" class="menu-item" role="menuitem" data-action="open-merge">Unir con ficha origen R-02</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="screen" id="screen" tabindex="-1">
+    <noscript><p class="noscript">Esta vista necesita JavaScript para funcionar.</p></noscript>
+  </main>
+</div>
+
+<div id="sheetRoot"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var VARIANT = (function () {
+    var params = new URLSearchParams(window.location.search);
+    var value = (params.get('v') || 'a').toLowerCase();
+    return value === 'a' || value === 'b' || value === 'c' ? value : 'a';
+  })();
+
+  var STORAGE_KEY = 'flores.comparacion-609.recibo.v1.' + VARIANT;
+  var RECEIPT_ID = 'U-609';
+
+  function readReceipt() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+    if (!raw) {
+      try { raw = window.sessionStorage.getItem(STORAGE_KEY); } catch (e2) { raw = null; }
+    }
+    if (!raw) return null;
+    try {
+      var data = JSON.parse(raw);
+      if (!data || data.version !== 1 || data.merged !== true) return null;
+      return data;
+    } catch (e3) {
+      return null;
+    }
+  }
+
+  function persistReceipt(receipt) {
+    var raw = JSON.stringify(receipt);
+    try { window.localStorage.setItem(STORAGE_KEY, raw); } catch (e) {}
+    try { window.sessionStorage.setItem(STORAGE_KEY, raw); } catch (e2) {}
+  }
+
+  function clearReceipt() {
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    try { window.sessionStorage.removeItem(STORAGE_KEY); } catch (e2) {}
+  }
+
+  var storedReceipt = readReceipt();
+  var state = {
+    merged: !!(storedReceipt && storedReceipt.merged),
+    recovered: false,
+    selected: new Set(),
+    menuOpen: false,
+    receipt: storedReceipt || null,
+    review: storedReceipt && storedReceipt.review === 'conflict' ? 'conflict' : 'none'
+  };
+
+  var sheetMode = null;
+  var sheetReturnFocus = null;
+
+  var appShell = document.getElementById('appShell');
+  var screen = document.getElementById('screen');
+  var sheetRoot = document.getElementById('sheetRoot');
+  var menuWrap = document.getElementById('menuWrap');
+  var optionsBtn = document.getElementById('optionsBtn');
+  var fichaMenu = document.getElementById('fichaMenu');
+  var menuItem = fichaMenu.querySelector('[role="menuitem"]');
+
+  var icons = {
+    rose: '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 28v15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M24 36.5c-4.6 0-7.8-2.2-9-6 4.4-.3 7.4 1.3 9 4.5M24 40c4.6 0 7.8-2.2 9-6-4.4-.3-7.4 1.3-9 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 6.5c7 0 12.5 4.6 12.5 10.8 0 4.2-2.2 7.9-5.6 10.1-2 1.3-4.4 2-6.9 2s-4.9-.7-6.9-2c-3.4-2.2-5.6-5.9-5.6-10.1C11.5 11.1 17 6.5 24 6.5Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 12.2c3.6 0 6.6 2.8 6.6 6.3 0 3.4-3 6.2-6.6 6.2s-6.6-2.8-6.6-6.2c0-3.5 3-6.3 6.6-6.3Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M24 17.3c1.4 0 2.5 1.1 2.5 2.4s-1.1 2.4-2.5 2.4-2.5-1.1-2.5-2.4 1.1-2.4 2.5-2.4Z" fill="currentColor"/></svg>',
+    roseLarge: '<svg viewBox="0 0 120 136" aria-hidden="true" focusable="false"><circle cx="60" cy="46" r="42" fill="none" stroke="currentColor" stroke-width="1" opacity=".22"/><path d="M60 76v48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M60 97c-12 0-21-6-25-16 12-1 21 4 25 12M60 111c12 0 21-6 25-16-12-1-21 4-25 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 8c13 0 24 9 24 21 0 8.5-4.5 15.7-11 20-3.8 2.5-8.3 3.8-13 3.8s-9.2-1.3-13-3.8c-6.5-4.3-11-11.5-11-20C36 17 47 8 60 8Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M60 18c7 0 13 5.3 13 12 0 6.5-6 11.6-13 11.6S47 36.5 47 30c0-6.7 6-12 13-12Z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M60 27c3.1 0 5.6 2.2 5.6 5 0 2.7-2.5 4.9-5.6 4.9s-5.6-2.2-5.6-4.9c0-2.8 2.5-5 5.6-5Z" fill="currentColor" opacity=".9"/><path d="M41 41c-3.5-2-5.8-5.2-6.4-9M79 41c3.5-2 5.8-5.2 6.4-9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.7 9A8 8 0 1 1 7 17.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6.5A1.5 1.5 0 0 0 14.5 5h-9A1.5 1.5 0 0 0 4 6.5v9A1.5 1.5 0 0 0 5.5 17H8" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+  };
+
+  var FICHA_DESTINO = {
+    id: 'R-01', key: 'chica', name: 'Rosa roja', pres: 'Chica', meta: '1 tallo',
+    price: '$12', saldo: '18 unidades'
+  };
+  var FICHA_ORIGEN = {
+    id: 'R-02', key: 'grande', name: 'Rosa roja', pres: 'Grande', meta: '24 tallos',
+    price: '$528', saldo: '6 unidades'
+  };
+  var PRESENTATIONS = [FICHA_DESTINO, FICHA_ORIGEN];
+
+  var RAMOS_MUESTRA = [
+    { nombre: 'Ramo Cumpleaños', estado: 'Enviado', fichaId: 'R-01', pres: 'Chica', meta: '1 tallo', tallos: 1, receta: '1 tallo de Rosa roja', precio: '$12', precioRegla: 'enviado, se conserva' },
+    { nombre: 'Ramo Aniversario', estado: 'Apartado', fichaId: 'R-02', pres: 'Grande', meta: '24 tallos', tallos: 24, receta: '24 tallos de Rosa roja', precio: '$528', precioRegla: 'apartado, se conserva' },
+    { nombre: 'Ramo Agradecimiento', estado: 'Apartado', fichaId: 'R-01', pres: 'Chica', meta: '1 tallo', tallos: 1, receta: '1 tallo de Rosa roja', precio: '$12', precioRegla: 'apartado, se conserva' }
+  ];
+  var RAMO_PLANTILLA = {
+    nombre: 'Ramo Plantilla activa (ficticio)', estado: 'Plantilla activa', fichaId: 'R-02', pres: 'Grande', meta: '24 tallos', tallos: 24,
+    receta: '24 tallos de Rosa roja', precio: '$528', precioRegla: 'plantilla activa, cambia a R-01'
+  };
+  var RAMO_CONFLICTO = RAMO_PLANTILLA;
+  var TOTAL_TALLOS = RAMOS_MUESTRA.reduce(function (total, ramo) { return total + ramo.tallos; }, 0);
+
+  function presItem(item) {
+    return '<li><span class="pres-name">' + item.pres + '</span> <span class="pres-meta">' + item.meta + ' · Saldo por unidad: ' + item.saldo + '</span> <span class="pres-price">' + item.price + '</span></li>';
+  }
+
+  function presList(items) {
+    return '<ul class="pres-list">' + items.map(presItem).join('') + '</ul>';
+  }
+
+  function presMeta(item) {
+    return '<span class="pres-name">' + item.pres + '</span> <span class="pres-meta">' + item.meta + '</span> <span class="pres-price">' + item.price + '</span>';
+  }
+
+  function receiptCard() {
+    var conflict = state.review === 'conflict';
+    var primaryAction = conflict
+      ? '<div class="undo-inline" id="receiptBlockedBox">' +
+          '<button type="button" class="btn btn-primary undo-btn" id="conflictDetailBtn" data-action="open-detail" data-return="conflictDetailBtn">Ver detalle del conflicto</button>' +
+          '<div class="undo-copy">' +
+            '<h3 class="undo-title">Deshacer bloqueado</h3>' +
+            '<p>Una revisión pendiente impide deshacer la unión. Revisa el detalle del conflicto.</p>' +
+          '</div>' +
+        '</div>'
+      : '<div class="undo-inline" id="receiptUndoBox">' +
+          '<button type="button" class="btn btn-primary undo-btn" id="receiptUndoBtn" data-action="undo">Deshacer</button>' +
+          '<div class="undo-copy">' +
+            '<h3 class="undo-title" id="receiptUndoTitle">Deshacer unión</h3>' +
+            '<p id="receiptUndoText">Recibo escrito guardado en este dispositivo: sigue disponible pasados 20 s y al volver a entrar.</p>' +
+          '</div>' +
+        '</div>';
+    return '<section class="receipt-card" id="pageStatus" tabindex="-1" aria-labelledby="receiptTitle">' +
+      '<div class="receipt-head">' +
+        '<span class="status-icon" aria-hidden="true">' + icons.check + '</span>' +
+        '<div class="receipt-copy">' +
+          '<p class="eyebrow eyebrow--tight">Ficha guardada</p>' +
+          '<h2 id="receiptTitle" class="receipt-title">Recibo ' + RECEIPT_ID + ' · Unión realizada</h2>' +
+        '</div>' +
+      '</div>' +
+      primaryAction +
+      '<p class="receipt-lead">Rosa roja · ficha destino <strong>R-01</strong> con Chica y Grande.</p>' +
+      '<p class="receipt-result"><strong>Resultado:</strong> R-01 · Rosa roja · 2 presentaciones. Origen R-02 unido.</p>' +
+      '<div class="receipt-actions">' +
+        '<button type="button" class="btn btn-outline btn-block" id="receiptDetailBtn" data-action="open-detail" data-return="receiptDetailBtn">Ver detalle de la unión</button>' +
+        (conflict ? '' : '<button type="button" class="btn btn-outline btn-block" id="simulateReviewBtn" data-action="simulate-review">Simular revisión posterior</button>') +
+      '</div>' +
+      '<p class="receipt-foot">' + (conflict
+        ? 'Solo se unió cuando pulsaste Unir fichas; nada se confirmó solo. El recibo sigue guardado y Deshacer está bloqueado por la revisión pendiente.'
+        : 'Solo se unió cuando pulsaste Unir fichas; nada se confirmó solo. El recibo y Deshacer no caducan a los 20 s.') + '</p>' +
+    '</section>' +
+    (conflict ? conflictCard() : '');
+  }
+
+  function conflictCard() {
+    var r = RAMO_CONFLICTO;
+    return '<section class="conflict-card" id="reviewConflict" tabindex="-1" aria-labelledby="conflictTitle">' +
+      '<div class="card-head">' +
+        '<h2 id="conflictTitle" class="conflict-title">Revisión posterior: conflicto</h2>' +
+        '<span class="sample-tag sample-tag--alert">Simulación</span>' +
+      '</div>' +
+      '<p class="conflict-lead">Al revisar más tarde la unión aparece una referencia pendiente.</p>' +
+      '<div class="conflict-block">' +
+        '<p class="conflict-label">Conflicto</p>' +
+        '<p><strong>' + r.nombre + '</strong> (' + r.estado.toLowerCase() + ') sigue apuntando a la ficha origen <strong>R-02</strong>, que ya fue unida a <strong>R-01</strong>.</p>' +
+      '</div>' +
+      '<div class="conflict-block">' +
+        '<p class="conflict-label">Qué no cambia</p>' +
+        '<p>Su receta (<strong>' + r.receta + '</strong>) y su costo de plantilla activa (<strong>' + r.precio + '</strong>) se conservan. El saldo por unidad sigue separado: R-01 ' + FICHA_DESTINO.saldo.toLowerCase() + '; R-02 ' + FICHA_ORIGEN.saldo.toLowerCase() + '. Los 3 históricos conservan su snapshot intacto.</p>' +
+      '</div>' +
+      '<div class="conflict-block">' +
+        '<p class="conflict-label">Qué falta</p>' +
+        '<p>Solo actualizar la referencia de esta plantilla activa ficticia a R-01 cuando se revise. No se resolvió ni se confirmó automáticamente.</p>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function recoveredBanner() {
+    return '<div class="status-banner status-banner--recovered" id="pageStatus" role="status" tabindex="-1">' +
+      '<span class="status-icon" aria-hidden="true">' + icons.undo + '</span>' +
+      '<div class="status-copy">' +
+        '<p class="status-title">Fichas recuperadas</p>' +
+        '<p class="status-text">Rosa roja volvió a tener dos fichas: R-01 (Chica) y R-02 (Grande). No se perdió ninguna presentación.</p>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function pageFoot() {
+    var note = state.merged
+      ? (state.review === 'conflict'
+          ? 'Recibo guardado en este dispositivo: la revisión pendiente bloquea Deshacer; el detalle del conflicto sigue disponible.'
+          : 'Recibo guardado en este dispositivo: Deshacer sigue disponible pasados 20 s y al volver a entrar.')
+      : 'La unión exige una confirmación explícita; no se confirma sola.';
+    return '<footer class="page-foot">' +
+      '<div class="foot-stat">' +
+        '<span class="foot-num" aria-hidden="true">3</span>' +
+        '<div class="foot-copy">' +
+          '<p class="foot-title"><span class="sr-only">3 </span>históricos conservados</p>' +
+          '<p class="foot-sub">Muestra: enviado y apartados; plantilla activa ficticia aparte.</p>' +
+        '</div>' +
+      '</div>' +
+      '<p class="foot-note">' + note + '</p>' +
+    '</footer>';
+  }
+
+  function selectionHelp(count) {
+    if (count === 0) return '0 de 2 seleccionadas.';
+    if (count === 1) return '1 de 2 seleccionadas. Falta una ficha.';
+    return '2 de 2 seleccionadas. Puedes revisar la unión.';
+  }
+
+  function exactCardHTML(item, role) {
+    var isDest = role === 'destino';
+    var tag = isDest ? 'Destino · se conserva' : 'Origen · se une a ' + FICHA_DESTINO.id;
+    return '<article class="ficha-exact ficha-exact--' + (isDest ? 'dest' : 'origin') + '">' +
+      '<div class="exact-head">' +
+        '<span class="tag ' + (isDest ? 'tag--dest' : 'tag--origin') + '">' + tag + '</span>' +
+        '<span class="exact-id">' + item.id + '</span>' +
+      '</div>' +
+      '<p class="exact-line"><strong class="exact-name-inline display">' + item.name + '</strong> <span class="exact-pres">' + item.pres + ' · ' + item.meta + ' · ' + item.price + '</span></p>' +
+      '<dl class="fact-list">' +
+        '<div><dt>Saldo por unidad</dt><dd>' + item.saldo + '</dd></div>' +
+      '</dl>' +
+    '</article>';
+  }
+
+  function exactCardsHTML() {
+    return '<section class="exact-card" aria-labelledby="exactTitle">' +
+      '<div class="card-head">' +
+        '<h3 id="exactTitle" class="section-label">Fichas exactas</h3>' +
+        '<span class="count-badge">2 → 1</span>' +
+      '</div>' +
+      exactCardHTML(FICHA_ORIGEN, 'origen') +
+      '<div class="flow-arrow" aria-hidden="true">↓</div>' +
+      exactCardHTML(FICHA_DESTINO, 'destino') +
+      '<p class="merge-result"><span>Resultado</span> <strong>' + FICHA_DESTINO.id + ' · ' + FICHA_DESTINO.name + ' · ' + FICHA_DESTINO.pres + ' + ' + FICHA_ORIGEN.pres + '</strong></p>' +
+    '</section>';
+  }
+
+  function ramoActivoAfectado(ramo) {
+    return ramo.estado === 'Plantilla activa' && ramo.fichaId === FICHA_ORIGEN.id;
+  }
+
+  function tallosTexto(cantidad) {
+    return cantidad + (cantidad === 1 ? ' tallo' : ' tallos');
+  }
+
+  function historicoRowHTML(ramo, esPreview) {
+    var detalle = esPreview
+      ? 'histórico conservado sin cambio de referencia. Conserva su snapshot de ' + (ramo.estado === 'Enviado' ? 'enviado' : 'pedido') + ': ' + ramo.receta + ', ' + tallosTexto(ramo.tallos) + ' y costo ' + ramo.precio + '.'
+      : 'histórico conservado · receta ' + ramo.receta + ' · precio ' + ramo.precio + ' (' + ramo.precioRegla + ').';
+    return '<li class="bouquet">' +
+      '<div class="bouquet-head">' +
+        '<span class="bouquet-name">' + ramo.nombre + '</span>' +
+        '<span class="status-chip">' + ramo.estado + '</span>' +
+      '</div>' +
+      '<p class="bouquet-meta"><strong>' + ramo.fichaId + ' ' + ramo.pres + '</strong> · ' + detalle + '</p>' +
+    '</li>';
+  }
+
+  function plantillaRowHTML() {
+    var p = RAMO_PLANTILLA;
+    var afectada = ramoActivoAfectado(p);
+    var ref = afectada
+      ? '<strong>' + p.fichaId + ' ' + p.pres + ' → ' + FICHA_DESTINO.id + '/' + p.pres + '</strong> (tamaño elegido)'
+      : '<strong>' + p.fichaId + ' ' + p.pres + '</strong> · sin cambio de referencia';
+    var detalle = afectada
+      ? 'caso ficticio separado de los 3 históricos: solo cambia la referencia; receta, cantidad (' + tallosTexto(p.tallos) + ') y costo (' + p.precio + ') no cambian.'
+      : 'caso ficticio separado de los 3 históricos.';
+    return '<li class="bouquet">' +
+      '<div class="bouquet-head">' +
+        '<span class="bouquet-name">' + p.nombre + '</span>' +
+        '<span class="status-chip">' + p.estado + '</span>' +
+      '</div>' +
+      '<p class="bouquet-meta">' + ref + ' · ' + detalle + '</p>' +
+    '</li>';
+  }
+
+  function affectedCardHTML(esPreview) {
+    var rows = RAMOS_MUESTRA.map(function (ramo) {
+      return historicoRowHTML(ramo, esPreview);
+    }).join('');
+    return '<section class="impact-card" aria-labelledby="afectadosTitle">' +
+      '<div class="card-head">' +
+        '<h3 id="afectadosTitle" class="section-label">3 históricos conservados</h3>' +
+        '<span class="sample-tag">Históricos · 3</span>' +
+      '</div>' +
+      '<ul class="bouquet-list" aria-label="3 ramos históricos de muestra, conservados">' + rows + '</ul>' +
+      '<div class="card-head preview-label">' +
+        '<h3 class="section-label">Plantilla activa · caso ficticio</h3>' +
+        '<span class="sample-tag sample-tag--alert">Cambia R-02 → R-01</span>' +
+      '</div>' +
+      '<ul class="bouquet-list" aria-label="Ramo de plantilla activa ficticio">' + plantillaRowHTML() + '</ul>' +
+    '</section>';
+  }
+
+  function affectedHTML() {
+    return affectedCardHTML(false);
+  }
+
+  function summaryImpactHTML() {
+    return '<section class="impact-card" aria-labelledby="impactoTitle">' +
+      '<div class="card-head">' +
+        '<h3 id="impactoTitle" class="section-label">Recetas, precios y saldo</h3>' +
+      '</div>' +
+      '<dl class="impact-facts">' +
+        '<div><dt>Saldo por unidad</dt><dd>Cada presentación conserva el suyo en R-01: Chica ' + FICHA_DESTINO.saldo.toLowerCase() + ' y Grande ' + FICHA_ORIGEN.saldo.toLowerCase() + '. No se suma ni se duplica.</dd></div>' +
+        '<div><dt>3 históricos conservados</dt><dd>No cambian: los 3 históricos siguen con 1 tallo (Chica) o 24 tallos (Grande). Total: ' + TOTAL_TALLOS + ' tallos de Rosa roja. La plantilla activa ficticia conserva su receta (24 tallos) y solo cambia su referencia R-02 → R-01.</dd></div>' +
+        '<div><dt>Precios de históricos y plantilla</dt><dd>No cambian: el enviado conserva $12; los apartados conservan $528 y $12; la plantilla activa ficticia conserva $528 y solo actualiza la referencia a R-01. Los ramos nuevos usarán Chica $12 y Grande $528 en R-01.</dd></div>' +
+      '</dl>' +
+    '</section>';
+  }
+
+  function previewAffectedHTML() {
+    return affectedCardHTML(true);
+  }
+
+  function previewSummaryHTML() {
+    var activasAfectadas = [RAMO_PLANTILLA].filter(function (ramo) {
+      return ramo.estado === 'Plantilla activa' && ramo.fichaId === FICHA_ORIGEN.id;
+    });
+    var detalleActivos = activasAfectadas.length
+      ? activasAfectadas.map(function (ramo) {
+          return ramo.nombre + ' (' + ramo.estado.toLowerCase() + ', ficticio): ' + ramo.fichaId + ' ' + ramo.pres + ' → ' + FICHA_DESTINO.id + '/' + ramo.pres + ' (tamaño elegido).';
+        }).join(' ')
+      : 'Ninguna plantilla activa apunta a R-02.';
+    return '<section class="impact-card" aria-labelledby="impactoTitle">' +
+      '<div class="card-head">' +
+        '<h3 id="impactoTitle" class="section-label">Qué cambia y qué se conserva</h3>' +
+      '</div>' +
+      '<dl class="impact-facts">' +
+        '<div><dt>Plantilla activa afectada</dt><dd>' + detalleActivos + ' Solo este caso explícito cambia de R-02 a R-01 con el tamaño elegido; la cantidad y el costo no cambian.</dd></div>' +
+        '<div><dt>3 históricos conservados</dt><dd>Ramo Cumpleaños (Enviado), Ramo Aniversario (Apartado) y Ramo Agradecimiento (Apartado) conservan su snapshot: receta, cantidad, costo y referencia originales. Los apartados no son plantillas activas: se conservan como históricos.</dd></div>' +
+        '<div><dt>Recetas</dt><dd>La receta guardada en cada snapshot no cambia: los 3 históricos conservan sus tallos y su precio; solo la plantilla activa ficticia actualiza la referencia.</dd></div>' +
+        '<div><dt>Saldo por unidad</dt><dd>Cada presentación conserva el suyo en R-01: Chica ' + FICHA_DESTINO.saldo.toLowerCase() + ' y Grande ' + FICHA_ORIGEN.saldo.toLowerCase() + '. No se suma ni se duplica.</dd></div>' +
+        '<div><dt>Precios de ramos nuevos</dt><dd>Usarán Chica ' + FICHA_DESTINO.price + ' y Grande ' + FICHA_ORIGEN.price + ' en R-01.</dd></div>' +
+      '</dl>' +
+    '</section>';
+  }
+
+  function previewImpactBlocks() {
+    return exactCardsHTML() + previewAffectedHTML() + previewSummaryHTML();
+  }
+
+  function impactBlocks() {
+    return exactCardsHTML() + affectedHTML() + summaryImpactHTML();
+  }
+
+  function viewA() {
+    var merged = state.merged;
+    var items = merged ? PRESENTATIONS : [FICHA_DESTINO];
+    var top = merged ? receiptCard() : (state.recovered ? recoveredBanner() : '');
+    var notice = merged ? '' : (
+      '<div class="notice">' +
+        '<span class="notice-icon" aria-hidden="true">' + icons.copy + '</span>' +
+        '<div class="notice-copy">' +
+          '<h2 class="notice-title">Ficha origen duplicada</h2>' +
+          '<p><strong>' + FICHA_ORIGEN.id + ' · ' + FICHA_ORIGEN.name + ' · ' + FICHA_ORIGEN.pres + '</strong> (' + FICHA_ORIGEN.meta + ', ' + FICHA_ORIGEN.price + '; saldo por unidad: ' + FICHA_ORIGEN.saldo.toLowerCase() + ') sigue separada. Únela a esta ficha destino desde Opciones.</p>' +
+        '</div>' +
+      '</div>'
+    );
+    return '<div class="view view-a">' +
+      top +
+      '<header class="hero-panel">' +
+        '<div class="hero-copy">' +
+          '<p class="eyebrow">' + (merged ? 'Ficha única · R-01' : 'Ficha destino · R-01') + '</p>' +
+          '<h1 id="a-title" class="display hero-title">Rosa roja</h1>' +
+          '<p class="hero-sub">' + (merged ? 'Dos presentaciones en una sola ficha. El saldo por unidad se conserva separado.' : 'Se conserva al unir. La ficha origen R-02 se elige desde Opciones.') + '</p>' +
+        '</div>' +
+        '<div class="hero-art" aria-hidden="true">' + icons.roseLarge + '</div>' +
+      '</header>' +
+      '<section class="ficha-card" aria-labelledby="a-pres-title">' +
+        '<div class="card-head">' +
+          '<h2 id="a-pres-title" class="section-label">Presentaciones</h2>' +
+          '<span class="count-badge">' + items.length + '</span>' +
+        '</div>' +
+        presList(items) +
+      '</section>' +
+      notice +
+      (!merged && !state.recovered ? stepsC() : '') +
+      pageFoot() +
+    '</div>';
+  }
+
+  function viewB() {
+    if (state.merged) {
+      return '<div class="view view-b">' +
+        receiptCard() +
+        '<header class="view-head">' +
+          '<h1 id="b-title" class="display page-title">Fichas</h1>' +
+        '</header>' +
+        '<article class="ficha-card" aria-labelledby="b-result-name">' +
+          '<div class="ficha-head">' +
+            '<div class="flower-art flower-art--sm" aria-hidden="true">' + icons.rose + '</div>' +
+            '<div class="ficha-copy">' +
+              '<p class="eyebrow eyebrow--tight">Ficha única · R-01</p>' +
+              '<h2 id="b-result-name" class="display ficha-name">Rosa roja</h2>' +
+            '</div>' +
+          '</div>' +
+          '<p class="section-label result-label">Presentaciones</p>' +
+          presList(PRESENTATIONS) +
+        '</article>' +
+        pageFoot() +
+      '</div>';
+    }
+
+    var count = state.selected.size;
+    var recovered = state.recovered ? recoveredBanner() : '';
+
+    function isSelected(key) {
+      return state.selected.has(key) ? ' is-selected' : '';
+    }
+    function checked(key) {
+      return state.selected.has(key) ? ' checked' : '';
+    }
+
+    var choices = PRESENTATIONS.map(function (item) {
+      var isDest = item.id === FICHA_DESTINO.id;
+      return '<label class="choice-card' + isSelected(item.key) + '">' +
+        '<span class="check-target">' +
+          '<input class="check-input" type="checkbox" name="ficha" value="' + item.key + '"' + checked(item.key) + ' aria-describedby="selectHelp">' +
+          '<span class="check-visual" aria-hidden="true"></span>' +
+        '</span>' +
+        '<span class="choice-body">' +
+          '<span class="choice-tags">' +
+            '<span class="tag ' + (isDest ? 'tag--dest' : 'tag--origin') + '">' + (isDest ? 'Destino · se conserva' : 'Origen · se une') + '</span>' +
+            '<span class="exact-id">' + item.id + '</span>' +
+          '</span>' +
+          '<span class="choice-title">' + item.name + '</span>' +
+          '<span class="choice-meta">' + presMeta(item) + '</span>' +
+          '<span class="choice-saldo">Saldo por unidad: ' + item.saldo + '</span>' +
+        '</span>' +
+      '</label>';
+    }).join('');
+
+    return '<div class="view view-b">' +
+      recovered +
+      '<header class="view-head">' +
+        '<h1 id="b-title" class="display page-title">Fichas</h1>' +
+        '<p class="lede">Selecciona las dos fichas exactas: R-01 se conserva como destino y R-02 se une.</p>' +
+      '</header>' +
+      '<form class="select-form" id="selectForm" novalidate>' +
+        '<fieldset class="choice-set">' +
+          '<legend class="sr-only">Elige dos fichas de Rosa roja para unir</legend>' +
+          '<div class="list-head">' +
+            '<h2 class="list-title">Rosa roja</h2>' +
+            '<span class="count-badge">2 fichas</span>' +
+          '</div>' +
+          '<div class="choice-list">' + choices + '</div>' +
+        '</fieldset>' +
+        '<aside class="info-note">' +
+          '<span class="info-mark" aria-hidden="true">i</span>' +
+          '<p><strong>Al unir:</strong> R-01 conserva Chica y recibe Grande. Los 3 históricos de muestra conservan referencia, receta y precio; solo la plantilla activa ficticia cambiaría R-02 → R-01. El saldo por unidad no se duplica.</p>' +
+        '</aside>' +
+        '<div class="select-actions">' +
+          '<p class="helper" id="selectHelp" aria-live="polite">' + selectionHelp(count) + '</p>' +
+          '<button type="submit" class="btn btn-primary btn-block" id="reviewBtn" aria-describedby="selectHelp"' + (count === 2 ? '' : ' disabled') + '>Revisar unión</button>' +
+        '</div>' +
+      '</form>' +
+      pageFoot() +
+    '</div>';
+  }
+
+  function stepsC() {
+    return '<section class="steps" aria-labelledby="steps-title">' +
+      '<h2 id="steps-title" class="section-label steps-title">Antes de unir</h2>' +
+      '<ol class="steps-list">' +
+        '<li><span class="step-num" aria-hidden="true">1</span><span>Revisa la vista previa completa.</span></li>' +
+        '<li><span class="step-num" aria-hidden="true">2</span><span>Confirma una vez con Unir fichas.</span></li>' +
+        '<li><span class="step-num" aria-hidden="true">3</span><span>Deshaz desde el recibo, aunque vuelvas más tarde.</span></li>' +
+      '</ol>' +
+    '</section>';
+  }
+
+  function pendingGroupC() {
+    var rows = PRESENTATIONS.map(function (item, index) {
+      var isDest = item.id === FICHA_DESTINO.id;
+      return '<li class="group-ficha">' +
+        '<span class="ficha-index" aria-hidden="true">' + (index + 1) + '</span>' +
+        '<div class="group-ficha-copy">' +
+          '<span class="sr-only">Ficha ' + (index + 1) + ': </span>' +
+          '<div class="choice-tags">' +
+            '<span class="tag ' + (isDest ? 'tag--dest' : 'tag--origin') + '">' + (isDest ? 'Destino · se conserva' : 'Origen · se une') + '</span>' +
+            '<span class="exact-id">' + item.id + '</span>' +
+          '</div>' +
+          '<p class="pres-line"><span class="pres-name">' + item.pres + '</span> <span class="pres-meta">' + item.meta + ' · Saldo por unidad: ' + item.saldo + '</span> <span class="pres-price">' + item.price + '</span></p>' +
+        '</div>' +
+      '</li>';
+    }).join('');
+    return '<article class="group-card" aria-labelledby="group-name">' +
+      '<div class="ficha-head">' +
+        '<div class="flower-art flower-art--sm" aria-hidden="true">' + icons.rose + '</div>' +
+        '<div class="ficha-copy">' +
+          '<h2 id="group-name" class="display ficha-name">Rosa roja</h2>' +
+          '<p class="ficha-sub">2 fichas con el mismo nombre · R-01 destino, R-02 origen</p>' +
+        '</div>' +
+      '</div>' +
+      '<ul class="group-fichas" aria-label="Contenido de las dos fichas">' + rows + '</ul>' +
+      '<button type="button" class="btn btn-primary btn-block" data-action="open-preview" data-trigger="c">Revisar unión</button>' +
+    '</article>';
+  }
+
+  function resolvedGroupC() {
+    return '<article class="group-card group-card--done" aria-labelledby="group-name">' +
+      '<div class="ficha-head">' +
+        '<div class="flower-art flower-art--sm" aria-hidden="true">' + icons.rose + '</div>' +
+        '<div class="ficha-copy">' +
+          '<p class="eyebrow eyebrow--tight">Ficha única · R-01</p>' +
+          '<h2 id="group-name" class="display ficha-name">Rosa roja</h2>' +
+          '<p class="ficha-sub">2 presentaciones en una sola ficha</p>' +
+        '</div>' +
+      '</div>' +
+      '<p class="section-label result-label">Presentaciones</p>' +
+      presList(PRESENTATIONS) +
+      '<div class="resolved-row">' +
+        '<span class="resolved-icon" aria-hidden="true">' + icons.check + '</span>' +
+        '<span>Sin duplicados en este grupo · 3 históricos conservados con su referencia, receta y precio.</span>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function viewC() {
+    var merged = state.merged;
+    var top = merged ? receiptCard() : (state.recovered ? recoveredBanner() : '');
+    var summary = merged ? '' : (
+      '<div class="summary-strip" role="group" aria-label="Resumen de organización">' +
+        '<div class="summary-item"><span class="summary-num">1</span><span class="summary-label">grupo por revisar</span></div>' +
+        '<div class="summary-item"><span class="summary-num">2</span><span class="summary-label">fichas duplicadas</span></div>' +
+        '<div class="summary-item"><span class="summary-num">3</span><span class="summary-label">históricos conservados</span></div>' +
+      '</div>'
+    );
+    return '<div class="view view-c">' +
+      top +
+      '<header class="view-head">' +
+        '<h1 id="c-title" class="display page-title">Organizar fichas</h1>' +
+        '<p class="lede">Revisa el grupo duplicado y su alcance en los ramos antes de unir.</p>' +
+      '</header>' +
+      summary +
+      (merged ? resolvedGroupC() : pendingGroupC()) +
+      (!merged && !state.recovered ? stepsC() : '') +
+      pageFoot() +
+    '</div>';
+  }
+
+  function undoBlockedTemplate() {
+    var r = RAMO_CONFLICTO;
+    return '<div class="sheet-layer">' +
+      '<div class="sheet-backdrop" data-action="close-blocked" aria-hidden="true"></div>' +
+      '<section class="sheet" id="mergeSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-describedby="sheetDesc" tabindex="-1">' +
+        '<div class="sheet-grab" aria-hidden="true"></div>' +
+        '<div class="sheet-body">' +
+          '<header class="sheet-head">' +
+            '<p class="eyebrow">Deshacer bloqueado</p>' +
+            '<h2 id="sheetTitle" class="display sheet-title">Revisión posterior pendiente</h2>' +
+          '</header>' +
+          '<div class="sheet-actions">' +
+            '<button type="button" class="btn btn-primary btn-block" data-action="open-detail" data-return="conflictDetailBtn">Ver detalle del conflicto</button>' +
+          '</div>' +
+          '<p id="sheetDesc" class="sheet-lead">Una revisión nueva bloquea Deshacer: ' + r.nombre + ' (' + r.estado.toLowerCase() + ') sigue apuntando a R-02 tras unirla a R-01.</p>' +
+          '<p class="sheet-note">Las fichas, la unión y el recibo quedan exactamente como están; no se restauró nada. Revisa el detalle del conflicto antes de continuar.</p>' +
+          '<div class="sheet-actions">' +
+            '<button type="button" class="btn btn-outline btn-block" data-action="close-blocked">Volver sin cambios</button>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+  }
+
+  function previewTemplate() {
+    return '<div class="sheet-layer">' +
+      '<div class="sheet-backdrop" data-action="backdrop" aria-hidden="true"></div>' +
+      '<section class="sheet" id="mergeSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-describedby="sheetDesc" tabindex="-1">' +
+        '<div class="sheet-grab" aria-hidden="true"></div>' +
+        '<div class="sheet-body">' +
+          '<header class="sheet-head">' +
+            '<p class="eyebrow">Vista previa</p>' +
+            '<h2 id="sheetTitle" class="display sheet-title">Revisa la unión</h2>' +
+            '<p id="sheetDesc" class="sheet-lead">Origen R-02 se une al destino R-01. Revisa el impacto completo antes de confirmar.</p>' +
+          '</header>' +
+          previewImpactBlocks() +
+          '<p class="sheet-note">Datos de muestra del prototipo; la plantilla activa es un caso ficticio separado de los 3 históricos. Nada se confirma hasta pulsar Unir fichas.</p>' +
+          '<form class="sheet-actions" id="mergeForm" novalidate>' +
+            '<button type="submit" class="btn btn-primary btn-block">Unir fichas</button>' +
+            '<button type="button" class="btn btn-outline btn-block" data-action="close-sheet">Volver</button>' +
+          '</form>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+  }
+
+  function successTemplate() {
+    return '<div class="sheet-layer">' +
+      '<div class="sheet-backdrop" aria-hidden="true"></div>' +
+      '<section class="sheet sheet-success" id="mergeSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-describedby="sheetDesc" tabindex="-1">' +
+        '<div class="sheet-grab" aria-hidden="true"></div>' +
+        '<div class="sheet-body">' +
+          '<header class="success-head">' +
+            '<span class="success-mark" aria-hidden="true">' + icons.check + '</span>' +
+            '<div class="success-head-copy">' +
+              '<p class="eyebrow">Presentaciones guardadas</p>' +
+              '<h2 id="sheetTitle" class="display sheet-title">Fichas unidas</h2>' +
+            '</div>' +
+          '</header>' +
+          '<div class="undo-inline" id="undoBox">' +
+            '<button type="button" class="btn btn-primary undo-btn" id="undoBtn" data-action="undo">Deshacer</button>' +
+            '<div class="undo-copy">' +
+              '<h3 class="undo-title" id="undoTitle">Deshacer unión</h3>' +
+              '<p id="undoText">Recibo guardado. Deshacer sigue disponible pasados 20 s y al volver a entrar.</p>' +
+            '</div>' +
+          '</div>' +
+          '<p id="sheetDesc" class="sheet-lead">Rosa roja · R-01 (destino) con Chica y Grande.</p>' +
+          '<section class="preview-card success-card" aria-labelledby="successResultName">' +
+            '<div class="preview-head">' +
+              '<div class="flower-art flower-art--sm" aria-hidden="true">' + icons.rose + '</div>' +
+              '<div class="preview-copy">' +
+                '<p class="eyebrow eyebrow--tight">Resultado · R-01 (destino)</p>' +
+                '<h3 id="successResultName" class="display preview-name">Rosa roja</h3>' +
+              '</div>' +
+            '</div>' +
+            '<p class="section-label preview-label">Presentaciones</p>' +
+            presList(PRESENTATIONS) +
+          '</section>' +
+          '<p class="sheet-note">Al pulsar Listo, el recibo con Deshacer queda en la ficha. No se confirma nada más.</p>' +
+          '<div class="sheet-actions">' +
+            '<button type="button" class="btn btn-primary btn-block" id="finishBtn" data-action="finish">Listo</button>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+  }
+
+  function conflictDetailHTML() {
+    var r = RAMO_CONFLICTO;
+    return '<section class="conflict-card detail-conflict" aria-labelledby="conflictDetailTitle">' +
+      '<div class="card-head">' +
+        '<h3 id="conflictDetailTitle" class="conflict-title">Conflicto de referencia</h3>' +
+        '<span class="sample-tag sample-tag--alert">Simulación</span>' +
+      '</div>' +
+      '<p class="conflict-lead">' + r.nombre + ' (' + r.estado.toLowerCase() + ') quedó apuntando a la ficha origen retirada R-02.</p>' +
+      '<dl class="fact-list conflict-facts">' +
+        '<div><dt>Ramo</dt><dd>' + r.nombre + ' · ' + r.estado + '</dd></div>' +
+        '<div><dt>Referencia actual</dt><dd>R-02 · ' + FICHA_ORIGEN.name + ' · ' + FICHA_ORIGEN.pres + ' (origen unido)</dd></div>' +
+        '<div><dt>Destino</dt><dd>R-01 · ' + FICHA_DESTINO.name + ' · conserva ' + FICHA_DESTINO.pres + ' y recibe ' + FICHA_ORIGEN.pres + '</dd></div>' +
+        '<div><dt>Receta</dt><dd>' + r.receta + ' · sin cambio</dd></div>' +
+        '<div><dt>Precio</dt><dd>' + r.precio + ' · plantilla activa, se conserva</dd></div>' +
+        '<div><dt>Saldo por unidad</dt><dd>R-01: ' + FICHA_DESTINO.saldo.toLowerCase() + ' · R-02: ' + FICHA_ORIGEN.saldo.toLowerCase() + ' · sin cambios</dd></div>' +
+      '</dl>' +
+      '<p class="conflict-explain">El conflicto es solo de referencia: esta plantilla activa ficticia aún usa el identificador R-02. No se modificó su receta, su costo ni el saldo. Actualizar su referencia a R-01 queda como tarea de revisión; esta simulación no confirma ni resuelve nada sola. El historial permanece intacto: los 3 históricos (Ramo Cumpleaños, Ramo Aniversario y Ramo Agradecimiento) conservan su snapshot, referencia, receta y precio.</p>' +
+    '</section>';
+  }
+
+  function detailTemplate() {
+    var conflict = state.review === 'conflict';
+    var extra = conflict
+      ? conflictDetailHTML()
+      : '<p class="sheet-note" id="noConflictNote">Sin conflicto simulado: esta es la foto completa de la unión.</p>';
+    return '<div class="sheet-layer">' +
+      '<div class="sheet-backdrop" data-action="close-detail" aria-hidden="true"></div>' +
+      '<section class="sheet" id="mergeSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-describedby="sheetDesc" tabindex="-1">' +
+        '<div class="sheet-grab" aria-hidden="true"></div>' +
+        '<div class="sheet-body">' +
+          '<header class="sheet-head">' +
+            '<p class="eyebrow">Recibo ' + RECEIPT_ID + ' · Detalle</p>' +
+            '<h2 id="sheetTitle" class="display sheet-title">Detalle de la unión</h2>' +
+          '</header>' +
+          '<div class="sheet-actions">' +
+            '<button type="button" class="btn btn-primary btn-block" data-action="undo">Deshacer unión</button>' +
+          '</div>' +
+          '<p id="sheetDesc" class="sheet-lead">Ficha destino R-01 (se conserva) y ficha origen R-02 (se une). Datos de muestra.</p>' +
+          impactBlocks() +
+          extra +
+          '<div class="sheet-actions">' +
+            '<button type="button" class="btn btn-outline btn-block" data-action="close-detail">Volver al recibo</button>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+  }
+
+  function renderScreen() {
+    if (VARIANT === 'a') {
+      screen.innerHTML = viewA();
+    } else if (VARIANT === 'b') {
+      screen.innerHTML = viewB();
+    } else {
+      screen.innerHTML = viewC();
+    }
+  }
+
+  function syncMenu() {
+    var show = VARIANT === 'a' && !state.merged;
+    menuWrap.hidden = !show;
+    if (!show) {
+      state.menuOpen = false;
+      optionsBtn.setAttribute('aria-expanded', 'false');
+      fichaMenu.hidden = true;
+    }
+  }
+
+  function render() {
+    syncMenu();
+    renderScreen();
+  }
+
+  /* Options menu */
+  function positionMenu() {
+    fichaMenu.style.left = '';
+    fichaMenu.style.right = '';
+    var rect = fichaMenu.getBoundingClientRect();
+    if (rect.left < 20) {
+      fichaMenu.style.right = 'auto';
+      fichaMenu.style.left = '0';
+    }
+  }
+
+  function openMenu() {
+    if (menuWrap.hidden) return;
+    state.menuOpen = true;
+    optionsBtn.setAttribute('aria-expanded', 'true');
+    fichaMenu.hidden = false;
+    positionMenu();
+    menuItem.focus();
+  }
+
+  function closeMenu(returnFocus) {
+    var wasOpen = state.menuOpen || !fichaMenu.hidden;
+    state.menuOpen = false;
+    optionsBtn.setAttribute('aria-expanded', 'false');
+    fichaMenu.hidden = true;
+    if (returnFocus && wasOpen) optionsBtn.focus();
+  }
+
+  /* Sheet lifecycle */
+  function mountSheet(mode) {
+    sheetMode = mode;
+    if (mode === 'preview') sheetRoot.innerHTML = previewTemplate();
+    else if (mode === 'success') sheetRoot.innerHTML = successTemplate();
+    else if (mode === 'undo-blocked') sheetRoot.innerHTML = undoBlockedTemplate();
+    else sheetRoot.innerHTML = detailTemplate();
+    document.body.classList.add('has-sheet');
+    var dialog = sheetRoot.querySelector('.sheet');
+    if (dialog) dialog.focus({ preventScroll: true });
+    appShell.inert = true;
+    appShell.setAttribute('inert', '');
+  }
+
+  function closeSheet() {
+    sheetMode = null;
+    sheetRoot.innerHTML = '';
+    appShell.inert = false;
+    appShell.removeAttribute('inert');
+    document.body.classList.remove('has-sheet');
+  }
+
+  function restoreFocus(selector) {
+    var target = selector ? document.querySelector(selector) : null;
+    if (target && typeof target.focus === 'function' && !target.disabled) target.focus();
+    else screen.focus();
+  }
+
+  function openPreview(trigger) {
+    if (sheetMode || state.merged) return;
+    var hadRecovered = state.recovered;
+    state.recovered = false;
+    sheetReturnFocus = trigger === 'a' ? '#optionsBtn' : (trigger === 'b' ? '#reviewBtn' : '[data-action="open-preview"]');
+    if (hadRecovered) renderScreen();
+    mountSheet('preview');
+  }
+
+  function closePreview() {
+    if (sheetMode !== 'preview') return;
+    var returnTo = sheetReturnFocus;
+    closeSheet();
+    restoreFocus(returnTo);
+  }
+
+  function openDetail(returnId) {
+    if (!state.merged) return;
+    if (sheetMode && sheetMode !== 'undo-blocked') return;
+    sheetReturnFocus = returnId ? '#' + returnId : null;
+    mountSheet('detail');
+  }
+
+  function closeDetail() {
+    if (sheetMode !== 'detail') return;
+    var returnTo = sheetReturnFocus;
+    closeSheet();
+    restoreFocus(returnTo);
+  }
+
+  function closeBlockedWarning() {
+    if (sheetMode !== 'undo-blocked') return;
+    var returnTo = sheetReturnFocus;
+    closeSheet();
+    var candidates = [returnTo, '#conflictDetailBtn', '#receiptDetailBtn'];
+    for (var i = 0; i < candidates.length; i++) {
+      var selector = candidates[i];
+      var target = selector ? document.querySelector(selector) : null;
+      if (target && typeof target.focus === 'function' && !target.disabled) {
+        target.focus();
+        return;
+      }
+    }
+    screen.focus();
+  }
+
+  function focusStatus() {
+    var status = document.getElementById('pageStatus');
+    if (status) status.focus(); else screen.focus();
+  }
+
+  function buildReceipt(review) {
+    return {
+      version: 1,
+      merged: true,
+      id: RECEIPT_ID,
+      variant: VARIANT,
+      mergedAt: state.receipt && state.receipt.mergedAt ? state.receipt.mergedAt : new Date().toISOString(),
+      review: review || 'none'
+    };
+  }
+
+  function confirmMerge() {
+    if (sheetMode !== 'preview' || state.merged) return;
+    state.merged = true;
+    state.recovered = false;
+    state.review = 'none';
+    state.receipt = buildReceipt('none');
+    persistReceipt(state.receipt);
+    render();
+    mountSheet('success');
+  }
+
+  function finishMerge() {
+    if (sheetMode !== 'success') return;
+    closeSheet();
+    focusStatus();
+  }
+
+  function undoMerge() {
+    if (!state.merged) return;
+    if (state.review === 'conflict') {
+      state.receipt = state.receipt || buildReceipt('conflict');
+      persistReceipt(state.receipt);
+      mountSheet('undo-blocked');
+      return;
+    }
+    if (sheetMode) closeSheet();
+    clearReceipt();
+    state.merged = false;
+    state.recovered = true;
+    state.review = 'none';
+    state.receipt = null;
+    if (VARIANT === 'b') state.selected.clear();
+    render();
+    focusStatus();
+  }
+
+  function simulateReview() {
+    if (!state.merged || state.review === 'conflict') return;
+    state.review = 'conflict';
+    state.receipt = buildReceipt('conflict');
+    persistReceipt(state.receipt);
+    render();
+    var conflict = document.getElementById('reviewConflict');
+    if (conflict) conflict.focus(); else focusStatus();
+  }
+
+  function syncSelectionUI() {
+    var count = state.selected.size;
+    var help = document.getElementById('selectHelp');
+    var button = document.getElementById('reviewBtn');
+    if (help) help.textContent = selectionHelp(count);
+    if (button) button.disabled = count !== 2;
+  }
+
+  /* Events */
+  document.addEventListener('click', function (event) {
+    var target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    var actionEl = target.closest('[data-action]');
+    if (!actionEl) {
+      if (state.menuOpen && !target.closest('#menuWrap')) closeMenu(false);
+      return;
+    }
+    var action = actionEl.getAttribute('data-action');
+    if (action === 'toggle-menu') {
+      if (state.menuOpen) closeMenu(true); else openMenu();
+    } else if (action === 'open-merge') {
+      closeMenu(false);
+      openPreview('a');
+    } else if (action === 'open-preview') {
+      openPreview(actionEl.getAttribute('data-trigger') || 'c');
+    } else if (action === 'close-sheet') {
+      closePreview();
+    } else if (action === 'close-detail') {
+      closeDetail();
+    } else if (action === 'backdrop') {
+      if (sheetMode === 'preview') closePreview();
+    } else if (action === 'simulate-review') {
+      simulateReview();
+    } else if (action === 'open-detail') {
+      openDetail(actionEl.getAttribute('data-return') || '');
+    } else if (action === 'undo') {
+      undoMerge();
+    } else if (action === 'close-blocked') {
+      closeBlockedWarning();
+    } else if (action === 'finish') {
+      finishMerge();
+    }
+  });
+
+  document.addEventListener('submit', function (event) {
+    if (event.target && event.target.id === 'mergeForm') {
+      event.preventDefault();
+      confirmMerge();
+    } else if (event.target && event.target.id === 'selectForm') {
+      event.preventDefault();
+      if (state.selected.size === 2) openPreview('b');
+    }
+  });
+
+  document.addEventListener('change', function (event) {
+    var input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.name !== 'ficha') return;
+    if (input.checked) state.selected.add(input.value); else state.selected.delete(input.value);
+    var card = input.closest('.choice-card');
+    if (card) card.classList.toggle('is-selected', input.checked);
+    syncSelectionUI();
+  });
+
+  menuWrap.addEventListener('focusout', function (event) {
+    var next = event.relatedTarget;
+    if (state.menuOpen && !(next instanceof Node && menuWrap.contains(next))) closeMenu(false);
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (!sheetMode) {
+      if (state.menuOpen) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeMenu(true);
+          return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          menuItem.focus();
+          return;
+        }
+      }
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (sheetMode === 'preview') closePreview();
+      else if (sheetMode === 'success') finishMerge();
+      else if (sheetMode === 'undo-blocked') closeBlockedWarning();
+      else closeDetail();
+      return;
+    }
+
+    if (event.key !== 'Tab') return;
+    var dialog = sheetRoot.querySelector('.sheet');
+    if (!dialog) return;
+    var focusables = Array.prototype.slice.call(
+      dialog.querySelectorAll('button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
+    ).filter(function (el) { return el.getClientRects().length > 0; });
+    if (focusables.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    var active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === dialog || !dialog.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || active === dialog || !dialog.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    if (state.menuOpen) positionMenu();
+  });
+
+  var TITLES = {
+    a: 'Rosa roja · Flores',
+    b: 'Fichas · Flores',
+    c: 'Organizar fichas · Flores'
+  };
+  document.title = TITLES[VARIANT];
+  document.body.setAttribute('data-variant', VARIANT);
+
+  render();
+})();
+</script>
+</body>
+</html>

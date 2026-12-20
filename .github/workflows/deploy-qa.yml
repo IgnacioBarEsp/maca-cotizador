@@ -34,7 +34,11 @@ on:
         type: boolean
         default: false
       preparar_reversion_presentaciones:
-        description: 'Preparar reversión: publicar lector v5 con el escritor de listas apagado'
+        description: 'Preparar reversión: publicar lector v5 en pausa con el escritor de listas apagado'
+        type: boolean
+        default: false
+      activar_presentaciones:
+        description: 'Activar el escritor de listas si la versión activa previa es el lector v5 en pausa'
         type: boolean
         default: false
 
@@ -124,6 +128,7 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           EXPO_PUBLIC_HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
           EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117: ${{ inputs.preparar_reversion_presentaciones }}
+          ACTIVAR_PRESENTACIONES: ${{ inputs.activar_presentaciones }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
         # La web de QA enciende los flujos v1.17 del taller QA_WORKSHOP_ID (#552), como el build del laboratorio.
         # Solo la web: el APK de QA (release-apk.yml) sigue en APP_VARIANT=qa. Sin EXPO_PUBLIC_WELCOME_WORKSHOP:
@@ -131,6 +136,10 @@ jobs:
         # a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
         run: |
           set -euo pipefail
+          if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+            echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se exportó la web."
+            exit 1
+          fi
           if [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
             echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. No se exportó la web."
             exit 1
@@ -162,8 +171,13 @@ jobs:
           MIGRAR_SIN_RESPALDO_CIFRADO: ${{ inputs.migrar_sin_respaldo_cifrado }}
           HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
           HOLD_MATERIAL_PRESENTATIONS117: ${{ inputs.preparar_reversion_presentaciones }}
+          ACTIVAR_PRESENTACIONES: ${{ inputs.activar_presentaciones }}
         shell: bash
         run: |
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+            echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se aplicaron migraciones."
+            exit 1
+          fi
           umask 077
           temporary=$(mktemp -d)
           config=wrangler.deploy.jsonc
@@ -232,6 +246,10 @@ jobs:
           NODE
           ) || { echo "::error::QA debe tener una única versión activa para permitir rollback."; exit 1; }
           if [[ "${HOLD_ACCOUNT_REMOVAL117:-false}" != "true" ]]; then
+            if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+              echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se aplicaron migraciones."
+              exit 1
+            fi
             api_origin="${EXPO_PUBLIC_API_URL%/}"
             if [[ ! "$api_origin" =~ ^https://[^/?#]+$ ]]; then
               echo "::error::EXPO_PUBLIC_API_URL no es un origen https válido para comprobar la compatibilidad. No se aplicaron migraciones."
@@ -265,8 +283,14 @@ jobs:
               exit 1
             fi
           fi
-          # #615 fase 2: habilitar el escritor de listas solo si la versión activa exacta es el lector v5 de la fase 1.
-          # Comprueba los dos marcadores públicos del lector y que la versión de metadata sea exactamente $previous.
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" && "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+            echo "::error::No se puede preparar la reversión y activar presentaciones en el mismo despacho. No se aplicaron migraciones."
+            exit 1
+          fi
+          # #615 presentaciones: la marca de estado separa la pausa del escritor activo.
+          # - Activación explícita (activar_presentaciones): exige el lector v5 previo exacto en estado pausa.
+          # - Despacho normal posterior: exige el escritor v5 previo exacto en estado activo.
+          # - Preparación (HOLD_MATERIAL_PRESENTATIONS117=true): acepta lector p4 o p5 y publica la pausa.
           previous_es_lector_presentaciones=false
           if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" ]]; then
             api_origin="${EXPO_PUBLIC_API_URL%/}"
@@ -279,8 +303,13 @@ jobs:
               echo "::error::No se pudo comprobar la compatibilidad del lector de presentaciones. No se aplicaron migraciones."
               exit 1
             }
-            if [[ "$presentaciones_status" != "401" ]] || ! tr -d '\r' < "$presentaciones_headers" | awk -v expected="$previous" '
-              BEGIN { revision_headers = 0; revision_ok = 0; version_headers = 0; version_value = "" }
+            if [[ "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+              presentaciones_estado_esperado=pausa
+            else
+              presentaciones_estado_esperado=activo
+            fi
+            if [[ "$presentaciones_status" != "401" ]] || ! tr -d '\r' < "$presentaciones_headers" | awk -v expected="$previous" -v expected_state="$presentaciones_estado_esperado" '
+              BEGIN { revision_headers = 0; revision_ok = 0; version_headers = 0; version_value = ""; state_headers = 0; state_ok = 0 }
               {
                 line = $0
                 colon = index(line, ":")
@@ -294,11 +323,18 @@ jobs:
                 } else if (name == "x-maca-presentaciones-version") {
                   version_headers++
                   version_value = value
+                } else if (name == "x-maca-presentaciones-estado") {
+                  state_headers++
+                  state_ok = (value == expected_state)
                 }
               }
-              END { exit !(revision_headers == 1 && revision_ok && version_headers == 1 && version_value == expected) }
+              END { exit !(revision_headers == 1 && revision_ok && version_headers == 1 && version_value == expected && state_headers == 1 && state_ok) }
             '; then
-              echo "::error::La versión previa de la API no es el lector v5 de presentaciones (x-maca-presentaciones-revision: 1 y x-maca-presentaciones-version: $previous). Publica primero con preparar_reversion_presentaciones=true. No se aplicaron migraciones."
+              if [[ "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
+                echo "::error::La versión previa de la API no es el lector v5 de presentaciones en pausa (x-maca-presentaciones-revision: 1, x-maca-presentaciones-version: $previous, x-maca-presentaciones-estado: pausa). Publica primero con preparar_reversion_presentaciones=true. No se aplicaron migraciones."
+              else
+                echo "::error::La versión previa de la API no es el escritor v5 compatible activo (x-maca-presentaciones-revision: 1, x-maca-presentaciones-version: $previous, x-maca-presentaciones-estado: activo). No se aplicaron migraciones."
+              fi
               exit 1
             fi
             previous_es_lector_presentaciones=true
@@ -383,7 +419,7 @@ jobs:
             done
           fi
           echo "::error::Falló la publicación o la verificación de QA."
-          # #615: en fase 2 el rollback solo puede volver al lector v5 exacto ya verificado, nunca a protocolo 4.
+          # #615: con el escritor activo, el rollback solo puede volver al lector/escritor v5 exacto ya verificado, nunca a protocolo 4.
           if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" && "${previous_es_lector_presentaciones:-false}" != "true" ]]; then
             echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector v5 de presentaciones."
             echo "FAIL QA. Rollback bloqueado: fase 2 no puede volver a una versión sin lector v5." >> "$GITHUB_STEP_SUMMARY"

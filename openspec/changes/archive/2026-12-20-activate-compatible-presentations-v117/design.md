@@ -22,7 +22,7 @@ Desplegar el Worker y su app con el mismo corte de repositorio. Ensayar reversi�
 
 ## Corte de publicación y reversión
 
-El primer despliegue conserva el lector 5 y mantiene apagada la escritura nueva. La activación valida en la sonda existente la compatibilidad y el ID del Worker al 100 % que quedará como destino de reversión. Si la revisión o el ID no coinciden, el proceso termina antes de migrar. El regreso tras la activación mantiene lector y datos. El ensayo usa datos ficticios y comprueba que las cuentas y la cola se conservan.
+El primer despliegue usa `preparar_reversion_presentaciones` y publica el lector 5 con la escritura nueva en pausa. Tras comprobar su sonda, `activar_presentaciones` valida la revisión de compatibilidad, el estado `pausa` y el ID exacto del Worker activo al 100 %. Si algún valor falta, difiere o está duplicado, el proceso termina antes de migrar. Las dos entradas son excluyentes. El regreso tras la activación conserva ese lector 5 y los datos. Una publicación posterior exige y conserva un lector 5 en estado `activo`. El ensayo usa datos ficticios y comprueba que las cuentas y la cola se conservan.
 
 El control sólo aplica al flujo real de producción definido en D-063. La activación incluye las transacciones de unión y Papelera de presentaciones de #609 al integrarlas. El registro de publicación separa preparación, ensayo y habilitación.
 
