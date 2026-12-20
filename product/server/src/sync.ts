@@ -36,8 +36,10 @@ import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent
 import { answerTransition117 } from '../../shared/src/domain/answer117';
 import { foldText555, isBinned555, reactivationState555, refundablePayments555, REFUND_NOTE555, UNDO_WINDOW_555_MS, type RefundPayment555 } from '../../shared/src/domain/bin555';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
+import { deliveryEditProblem117, isDeliveryEditFields117 } from '../../shared/src/domain/delivery-edit117';
+import { readDeliveryRules } from '../../shared/src/domain/delivery';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
-import { SETTING_ID } from '../../shared/src/domain/seed';
+import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
 import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../../shared/src/domain/tracking117';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
@@ -96,9 +98,29 @@ interface RecordRow {
   last_write?: string | null;
 }
 
+interface DeliveryEditSettingSnapshot622 {
+  /** Absence is recorded explicitly: an absent setting row is not the same precondition as any existing row. */
+  present: boolean;
+  revision?: number;
+  deletedAt?: string | null;
+  fields?: string;
+}
+
+interface DeliveryEditGuard622 {
+  setting: DeliveryEditSettingSnapshot622;
+  /** Module permission the current session must still hold; null means any active collaborator qualifies. */
+  permission: string | null;
+}
+
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
+  /**
+   * #622 (local, combinable with the #555 live guard): «Editar entrega» rechecks inside its D1 batch that
+   * the account/device/permission still holds the current session and that the setting row read for rule
+   * validation is exactly the same, including absence versus row.
+   */
+  deliveryEditGuard622?: DeliveryEditGuard622;
   /** #555: the batch rechecks current device/account permission; a guard abort answers forbidden if it no longer holds. */
   permissionGuard555?: PapeleraPermission555;
   /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
@@ -129,8 +151,8 @@ const CLIENT_ACTIVE_117 = "EXISTS (SELECT 1 FROM records AS c WHERE c.entity = '
 export type SeedGuard = { workshop: string; epoch: string; dependencies: { id: string; revision: number }[] };
 
 /**
- * #560: reusable opt-in D1 guard for new tracking batches. It aborts the batch unless `meta.epoch` is still the exact
- * epoch the request started on, in the same transaction as the tracking write.
+ * #560/#622: reusable opt-in D1 guard for tracking and «Editar entrega» batches. It aborts the batch unless
+ * `meta.epoch` is still the exact epoch the request started on, in the same transaction as the write.
  */
 export function epochGuard117(env: Pick<Env, 'DB'>, epoch: string): D1PreparedStatement {
   return env.DB.prepare(
@@ -376,8 +398,16 @@ async function applyOperation(
     } else {
       current = await readRow(env, op.entity, op.entityId);
     }
-    // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     const beforeHold = current ? parseFields(current) : null;
+    // #622/#628: an already-applied op was answered above (idempotent replay); refuse only the new editDelivery
+    // contract unless the exact release flag enables it. A simple legacy patch stays an ordinary order update,
+    // and an anonymized record keeps precedence over the feature gate.
+    if (
+      op.entity === 'order' && op.kind === 'update' && isDeliveryEditFields117(op.fields)
+      && !orderExtensions117Enabled(env)
+      && !(beforeHold?.anonymizedAt && writesPersonalField('order', op.fields))
+    ) return invalid(op, 'order_extensions_disabled', current);
+    // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     if (mergedMaterialWrite117(op, beforeHold)) return invalid(op, MERGED_MATERIAL_REASON_117, current);
     if (heldPresentationWrite(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
     // #555: the deployment barrier reuses the same hold marker for the Papelera writers only.
@@ -424,7 +454,12 @@ async function applyOperation(
           JSON.stringify(seed.dependencies),
         ),
       );
-      if (guardedEpoch !== undefined) guards.push(epochGuard117(env, guardedEpoch));
+      // #560/#622: one shared epoch guard covers tracking and «Editar entrega» batches.
+      const epochForBatch = guardedEpoch ?? (plan.deliveryEditGuard622 ? epoch : undefined);
+      if (epochForBatch !== undefined) guards.push(epochGuard117(env, epochForBatch));
+      if (plan.deliveryEditGuard622) {
+        guards.push(...deliveryEditGuardStatements622(env, device, plan.deliveryEditGuard622));
+      }
       const returnedRecord = plan.returnedRecord === undefined ? undefined : plan.returnedRecord + guards.length;
       const results = await env.DB.batch<RecordRow>([...guards, ...plan.statements]);
       if (returnedRecord !== undefined) {
@@ -434,8 +469,17 @@ async function applyOperation(
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
-      // #560: the epoch guard aborted a stale tracking batch; answer with fresh epoch metadata instead of retrying.
-      if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
+      // #560/#622: an epoch restoration aborts the batch; answer with fresh epoch metadata instead of retrying.
+      const checkedEpoch = guardedEpoch ?? (plan.deliveryEditGuard622 ? epoch : undefined);
+      if (checkedEpoch !== undefined) await requireEpoch117(env, checkedEpoch);
+      // #622: a live delivery-edit guard aborted because the current session lost its right: answer like a fresh
+      // validation. Any other abort (setting rule change, stale order, duplicate) re-reads and revalidates the op.
+      if (
+        plan.deliveryEditGuard622
+        && await currentSessionInvalid622Now(env, device, plan.deliveryEditGuard622.permission)
+      ) {
+        return invalid(op, 'sin_permiso', current);
+      }
       // #555: if the batch's permission guard aborted because the account lost its right meanwhile, answer forbidden.
       if (plan.permissionGuard555 && !(await papeleraPermissionGranted555(env, device, plan.permissionGuard555))) {
         return invalid(op, 'forbidden', current);
@@ -495,6 +539,10 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      // A new pickup order starts without shipping fee; an existing order may keep the agreed fee when edited.
+      if (op.entity === 'order' && op.fields.modality === 'recoleccion' && Number(op.fields.shippingCents) !== 0) {
+        return invalid(op, 'bad_fields:shippingCents:recoleccion', null);
+      }
       // #557: crear un registro ya archivado o por lote sigue reservado a administración.
       if (
         isBinEntity117(op.entity) &&
@@ -636,6 +684,7 @@ async function planOperation(
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
       const pricing = changesPricing(op.entity, op.fields);
+      const deliveryEdit = op.entity === 'order' && isDeliveryEditFields117(op.fields);
       let before = parseFields(current);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
@@ -673,6 +722,11 @@ async function planOperation(
       if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || trackNew || binRevision || page || presentations) {
         if ((pricing || delivery || shelf || checks || dates || trackNew || binRevision || refundAtomic || page || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
+        }
+        // «Editar entrega» is one exact write from the revision the form opened; never chain it.
+        if (deliveryEdit) {
+          if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
+          if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op. An atomic
         // refund reactivation always names the exact revision it read: its payment set was checked against that state.
@@ -852,8 +906,13 @@ async function planOperation(
           ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
       }
+      let deliverySettingRow: RecordRow | null = null;
       if (op.entity === 'order') {
-        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, refundAtomic);
+        // «Editar entrega» reads the rule source once and carries its exact precondition into the D1 batch (#622).
+        if (deliveryEdit) deliverySettingRow = await readRow(env, 'setting', SETTING_ID);
+        const problem = await validateOrderChange(
+          env, op.entityId, before, merged, device.uid, Date.parse(nowIso), device.role, deliveryEdit, deliverySettingRow, refundAtomic,
+        );
         if (problem) return invalid(op, problem, current);
         // #560: encender genera el código en esta misma escritura; la foto no puede ser de referencia.
         if (orderExtensions117Enabled(env)) {
@@ -952,6 +1011,7 @@ async function planOperation(
       }
       return {
         statements,
+        ...(deliveryEdit ? { deliveryEditGuard622: deliveryEditGuard622(deliverySettingRow) } : {}),
         ...(permissionGuard555 && { permissionGuard555 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
         ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
@@ -1147,6 +1207,67 @@ function presentationBinCheck117(before: Fields, after: Fields, isAdmin: boolean
     if (!previousById.has(id) && hasPresentationBinField117(entry)) metadataChanged = true;
   }
   return { metadataChanged, problem: metadataChanged && !isAdmin ? 'forbidden' : null };
+}
+
+/**
+ * #622 local live guard in the style of #555: SQL boolean that is true when the session no longer has the current
+ * right (revoked device, inactive/removed account, missing permission or workshop mismatch). It shares the exact
+ * account/session/permission/workshop criterion of #555, where a collaborator qualifies when she holds the permission.
+ */
+function sessionInvalid622(
+  env: Env,
+  device: DeviceContext,
+  permission: string | null,
+  placeholder: (position: number) => string = () => '?',
+): { sql: string; params: unknown[] } {
+  return papeleraPermissionInvalid555(env, device, { allowOwnUndo: true, permission }, placeholder);
+}
+
+async function currentSessionInvalid622Now(env: Env, device: DeviceContext, permission: string | null): Promise<boolean> {
+  const invalid = sessionInvalid622(env, device, permission);
+  const row = await env.DB.prepare(`SELECT ${invalid.sql} AS invalid`).bind(...invalid.params)
+    .first<{ invalid: number | boolean }>();
+  return Boolean(row?.invalid);
+}
+
+/** Exact rule-source precondition: same present row (revision, deletion and fields) or still absent. */
+function deliverySettingChanged622(setting: DeliveryEditSettingSnapshot622): { sql: string; params: unknown[] } {
+  if (!setting.present) {
+    return {
+      sql: "EXISTS (SELECT 1 FROM records WHERE entity = 'setting' AND id = ?)",
+      params: [SETTING_ID],
+    };
+  }
+  return {
+    sql: `NOT EXISTS (
+      SELECT 1
+      FROM records
+      WHERE entity = 'setting' AND id = ? AND revision = ? AND deleted_at IS ? AND fields = ?
+    )`,
+    params: [SETTING_ID, setting.revision, setting.deletedAt, setting.fields],
+  };
+}
+
+function deliveryEditGuardStatements622(
+  env: Env,
+  device: DeviceContext,
+  guard: DeliveryEditGuard622,
+): D1PreparedStatement[] {
+  const session = sessionInvalid622(env, device, guard.permission);
+  const setting = deliverySettingChanged622(guard.setting);
+  return [
+    env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${session.sql}`).bind(...session.params),
+    env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${setting.sql}`).bind(...setting.params),
+  ];
+}
+
+function deliveryEditGuard622(row: RecordRow | null): DeliveryEditGuard622 {
+  return {
+    setting: row === null
+      ? { present: false }
+      : { present: true, revision: row.revision, deletedAt: row.deleted_at, fields: row.fields },
+    permission: permissionFor('order') ?? null,
+  };
 }
 
 /**
@@ -1920,7 +2041,10 @@ async function prepareRefundReactivation117(
   return { reversals, guard };
 }
 
-async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, role: DeviceContext['role'], atomicRefund = false): Promise<string | null> {
+async function validateOrderChange(
+  env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, role: DeviceContext['role'],
+  deliveryEdit = false, deliverySettingRow: RecordRow | null = null, atomicRefund = false,
+): Promise<string | null> {
   if (atomicRefund) {
     // Only a cancelled order whose cancellation refunded the money, coming back to «Falta anticipo».
     if (before.state !== 'cancelado' || before.cancelOutcome !== 'reembolso') return 'bad_state_transition';
@@ -1928,9 +2052,25 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
     if (role !== 'admin') return 'forbidden';
     if (after.state !== reactivationState555(before)) return 'bad_state_transition';
   }
-  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys', 'imageNotes', 'booking117'];
+  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'shippingCents', 'totalCents', 'lines', 'imageKeys', 'imageNotes'];
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
+  if ((before.booking117 ?? null) !== (after.booking117 ?? null) && !deliveryEdit) return 'immutable_field:booking117';
+  if (deliveryEdit) {
+    const settingRow = deliverySettingRow;
+    const settingFields = settingRow && !settingRow.deleted_at ? parseFields(settingRow) : SEED_SETTINGS;
+    const rules = readDeliveryRules(settingFields);
+    const leadHours = typeof settingFields.leadTimeHours === 'number' && Number.isFinite(settingFields.leadTimeHours)
+      ? settingFields.leadTimeHours
+      : Number(SEED_SETTINGS.leadTimeHours);
+    const deliveryProblem = deliveryEditProblem117(before, after, {
+      rules,
+      leadHours,
+      at: new Date(now).toISOString(),
+      by: uid,
+    });
+    if (deliveryProblem) return deliveryProblem;
+  }
   const previousHistory = historyOf(before);
   const nextHistory = historyOf(after);
   const stateChanged = before.state !== after.state;
