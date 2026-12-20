@@ -398,3 +398,8 @@ Cotización propia en borrador → ⋮ → Venta en mostrador → elegir método
 **F-13b · Mi cuenta y Ayuda (#562).** Más o cabecera → Mi cuenta → Editar perfil o Mis permisos. Cerrar sesión confirma pendientes. Borrar mi cuenta confirma contraseña. Más o Preferencias → Ayuda y recorrido → tema o recorrido. Volver regresa al origen. Los cambios del perfil se guardan al confirmar y se descartan al cerrar la hoja.
 
 **F-31 · Avisos del taller (#96).** Campana → Avisos → elegir una fila para abrir el pedido, la cotización, Pagos por revisar, Fechas o Personas. Un toque abre la bandeja y otro abre el dato. Descartar actúa en la fila. «Recuperar avisos descartados» repone avisos vigentes. Volver mantiene el destino desde el que se abrió la campana.
+
+
+### F-02 · F-05 · Descartar borrador desde Opciones de cotización (#635)
+
+Desde el borrador, ⋮ abre Opciones de cotización. Descartar borrador abre la confirmación en hoja. Volver retorna al ⋮. Descartar devuelve a Mis cotizaciones tras acuse y ofrece Deshacer. Tres toques desde borrador, cuatro desde Mis cotizaciones y uno para recuperar. El resultado de Deshacer conserva el folio y devuelve foco a la ficha. La variante mantiene la posición y el rótulo de Deshacer. El aviso va al foco y permanece disponible mientras se actúe en él o hasta que se cierre, para quitar el límite inaccesible de siete segundos del HTML.

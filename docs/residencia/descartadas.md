@@ -277,3 +277,8 @@ La web del taller exige cuenta. «Probar avisos y errores», «Alcance de la dem
 ### #96 · Avisos simulados del teléfono
 
 El HTML simula un resumen de las 8:00 y un recordatorio en la pantalla bloqueada. La web del taller conserva la campana, los avisos reales dentro de la aplicación y la recuperación de los avisos descartados.
+
+
+## Descartar borrador desde Opciones de cotización · #635
+
+El aviso Deshacer del HTML caduca a siete segundos y requiere diez Tab. Se conserva su diseño y se cambia el foco y la persistencia del aviso. La confirmación y el acuse cuidan la misma ficha.
