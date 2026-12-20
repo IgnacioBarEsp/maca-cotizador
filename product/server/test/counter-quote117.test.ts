@@ -21,8 +21,24 @@ const id = () => crypto.randomUUID();
 const op = (user: TestClient, entity: Operation['entity'], entityId: string, kind: Operation['kind'], fields: Fields, extras: Partial<Operation> = {}): Operation =>
   ({ opId: id(), deviceId: user.link.deviceId, entity, entityId, kind, fields, protocolVersion: 4, ...extras });
 
-function send(user: TestClient, operation: Operation, DB: D1Database = env.DB, now = asOf, budget = new QueryBudget()) {
-  return push({ ...env, DB: countingDb(DB, budget) } as Env, deviceOf(user), [operation], budget, now);
+function send(
+  user: TestClient,
+  operation: Operation,
+  DB: D1Database = env.DB,
+  now = asOf,
+  budget = new QueryBudget(),
+  envOverrides: Partial<Env> = {},
+  epoch?: string,
+) {
+  return push(
+    { ...env, ORDER_EXTENSIONS117_ENABLED: 'true', ...envOverrides, DB: countingDb(DB, budget) } as Env,
+    deviceOf(user),
+    [operation],
+    budget,
+    now,
+    undefined,
+    epoch,
+  );
 }
 
 function intercept(run: (next: () => Promise<D1Result[]>, statements: D1PreparedStatement[]) => Promise<D1Result[]>): D1Database {
@@ -213,5 +229,92 @@ describe('counter sale v1.17 on the Worker (#624)', () => {
     expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toBeNull();
     expect(await count('SELECT COUNT(*) AS n FROM order_quote WHERE quote_id = ?', quoteId)).toBe(0);
     expect(await count('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?', sale.paymentId)).toBe(1);
+  });
+
+  it('holds only new extension writes when ORDER_EXTENSIONS117_ENABLED is not literally true', async () => {
+    const user = await newClient();
+    const quoteId = id();
+    const quote = await seedQuote(user, quoteId);
+    const sale = counterSaleOperation(user, quoteId, quote);
+    const disabled = { ORDER_EXTENSIONS117_ENABLED: 'TRUE' };
+    const blocked = (await send(user, sale.create, env.DB, asOf, new QueryBudget(), disabled)).results[0];
+    expect(blocked).toMatchObject({ status: 'invalid', reason: 'order_extensions_disabled' });
+    expect(await serverRecord('order', sale.orderId)).toBeNull();
+    expect(await serverRecord('payment', sale.paymentId)).toBeNull();
+    expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toBeNull();
+
+    const applied = (await send(user, sale.create)).results[0];
+    expect(applied?.status).toBe('applied');
+    const replay = (await send(user, sale.create, env.DB, asOf, new QueryBudget(), { ORDER_EXTENSIONS117_ENABLED: 'false' })).results[0];
+    expect(replay).toMatchObject({ status: 'duplicate', record: { id: sale.orderId } });
+
+    const orderBefore = JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields;
+    const quoteRow = (await serverRecord('quote', quoteId))!;
+    const quoteBefore = JSON.parse(quoteRow.fields) as Fields;
+    const reversalId = id();
+    const reversalFields = counterSalePaymentReversalFields117(
+      { ...sale.paymentFields, id: sale.paymentId },
+      { orderId: sale.orderId, actor: user.link.uid, at, reason: 'Error de captura' },
+    );
+    const reversal = op(user, 'order', sale.orderId, 'update', counterSaleOrderPatch117(orderBefore, { actor: user.link.uid, at }), {
+      baseRevision: 1, prevOpId: null,
+      counterReversal117: {
+        payment: { id: reversalId, fields: reversalFields },
+        quote: { id: quoteId, fields: counterSaleRestoredQuoteFields117(quoteBefore), baseRevision: quoteRow.revision, prevOpId: null },
+      },
+    });
+    const blockedReversal = (await send(user, reversal, env.DB, asOf, new QueryBudget(), disabled)).results[0];
+    expect(blockedReversal).toMatchObject({ status: 'invalid', reason: 'order_extensions_disabled' });
+    expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toMatchObject({ orderId: sale.orderId });
+    expect(await serverRecord('payment', reversalId)).toBeNull();
+
+    // A real flag re-enables the new reversal; replaying its receipt still works after turning the flag off.
+    const enabled = (await send(user, reversal)).results[0];
+    expect(enabled?.status).toBe('applied');
+    const reversedReplay = (await send(user, reversal, env.DB, asOf, new QueryBudget(), disabled)).results[0];
+    expect(reversedReplay).toMatchObject({ status: 'duplicate', record: { id: sale.orderId, fields: { state: 'cancelado' } } });
+  });
+
+  it('requires the current epoch in D1 only for new sales or reversals and reports current metadata', async () => {
+    const user = await newClient();
+    const quoteId = id();
+    const quote = await seedQuote(user, quoteId);
+    const sale = counterSaleOperation(user, quoteId, quote);
+    const epochBefore = (await env.DB.prepare("SELECT value FROM meta WHERE key = 'epoch'").first<{ value: string }>())!.value;
+    const restoredAtSeq = Number((await env.DB.prepare("SELECT value FROM meta WHERE key = 'restored_at_seq'").first<{ value: string }>())?.value ?? '0');
+    const applied = (await send(user, sale.create, env.DB, asOf, new QueryBudget(), {}, epochBefore)).results[0];
+    expect(applied?.status).toBe('applied');
+
+    const epochAfter = 'epoch-restaurada-624';
+    await env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").bind(epochAfter).run();
+    try {
+      const replay = (await send(user, sale.create, env.DB, asOf, new QueryBudget(), {}, epochBefore)).results[0];
+      expect(replay).toMatchObject({ status: 'duplicate', record: { id: sale.orderId } });
+
+      const orderBefore = JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields;
+      const quoteRow = (await serverRecord('quote', quoteId))!;
+      const quoteBefore = JSON.parse(quoteRow.fields) as Fields;
+      const reversalId = id();
+      const reversalFields = counterSalePaymentReversalFields117(
+        { ...sale.paymentFields, id: sale.paymentId },
+        { orderId: sale.orderId, actor: user.link.uid, at, reason: 'Error de captura' },
+      );
+      const reversal = op(user, 'order', sale.orderId, 'update', counterSaleOrderPatch117(orderBefore, { actor: user.link.uid, at }), {
+        baseRevision: 1, prevOpId: null,
+        counterReversal117: {
+          payment: { id: reversalId, fields: reversalFields },
+          quote: { id: quoteId, fields: counterSaleRestoredQuoteFields117(quoteBefore), baseRevision: quoteRow.revision, prevOpId: null },
+        },
+      });
+      await expect(send(user, reversal, env.DB, asOf, new QueryBudget(), {}, epochBefore)).rejects.toMatchObject({
+        code: 'epoch_changed',
+        extra: { epoch: epochAfter, restoredAtSeq },
+      });
+      expect(await serverRecord('payment', reversalId)).toBeNull();
+      expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toMatchObject({ orderId: sale.orderId });
+      expect((JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields).state).toBe('confirmado');
+    } finally {
+      await env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").bind(epochBefore).run();
+    }
   });
 });

@@ -6,7 +6,7 @@ import { ORDERS_CAPABILITY, type Fields, type Operation, type OpResult, type Rem
 import type { CatalogDeps } from '../catalog/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
 import { readOrders, STORE_SALE_META } from './repository';
-import { readPayments, paymentSummary } from './payments';
+import { readPayments, paymentSummary, savePayment, CANCELLED_TAKES_NO_PAYMENT } from './payments';
 import {
   COUNTER_SALE_117_CONFIRMATIONS,
   confirmCounterQuoteSale117,
@@ -245,7 +245,12 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
     const payments = readPayments(after);
     expect(payments).toHaveLength(2);
     expect(payments.find((payment) => payment.reverses)).toMatchObject({ orderId: order.id, amountCents: -500, method: 'transferencia' });
-    expect(paymentSummary(order.totalCents, payments).balance).toBe(0n);
+    const summary = paymentSummary(order.totalCents, payments);
+    expect(summary.paid).toBe(0n);
+    expect(summary.balance).toBe(500n);
+    expect(undone!.state).toBe('cancelado');
+    await expect(savePayment(deps, order.id, { amountCents: 100, method: 'efectivo', effectiveDate: '2026-11-28' }))
+      .rejects.toThrow(CANCELLED_TAKES_NO_PAYMENT);
     const quote = await deps.store.getRecord('quote', quoteId);
     expect(readCounterSaleMarker117(quote!.fields)).toBeNull();
     expect(quote!.fields.draft117).toBe(JSON.stringify({ version: 1 }));
