@@ -1,0 +1,371 @@
+{
+  "adversarialReview": {
+    "status": "passed",
+    "blockers": 0,
+    "majors": 0,
+    "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md"
+  },
+  "change": "prepare-v4-update-before-presentations-v117",
+  "evidence": [
+    {
+      "id": "issue-link",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/621",
+      "justification": null
+    },
+    {
+      "id": "adversarial-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "product-surface-review",
+      "profileCondition": null,
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "data-owner-approval",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Autorización de Ignacio para publicar con iPhone físico diferido. Esta fase conserva el formato y el taller de D-063."
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "17 pruebas de estado y respaldo y 39 de publicación, probe y restauración. Pipeline previo conserva punto de regreso."
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "profileCondition": "data-migration-sync",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Sin nuevas fuentes, permisos, usos de datos o retención. Pruebas y capturas ficticias."
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "profileCondition": "documentation",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "profileCondition": "harness-tooling",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "profileCondition": "harness-tooling",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "profileCondition": "ui",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "contract-review",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "operational-smoke",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Smoke de laboratorio de la compilación v1.17 y servicio de estado. Despacho real y cierre siguen en el issue."
+    },
+    {
+      "id": "compatibility-decision",
+      "profileCondition": "backend-api",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "profileCondition": "infra-deploy",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Mismos recursos, plan y controles de D-063. Sin compras ni servicios nuevos."
+    },
+    {
+      "id": "environment-smoke",
+      "profileCondition": "infra-deploy",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Vista previa con datos ficticios en Edge y WebKit y verificación de enlace al mismo origen. Estado de producción previo verificado por el deploy 50626317010."
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "profileCondition": "infra-deploy",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Simulación de la sonda de publicación y reversión del mismo lector, más pruebas de la repetición y la cola."
+    }
+  ],
+  "exceptions": [],
+  "issue": 621,
+  "rollback": {
+    "strategy": "Restauración de la versión anterior de protocolo 4 mediante D-063, sin escrituras de presentaciones nuevas.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+    "justification": "Simulación de la sonda con vuelta a lector 4 y verificaciones de la cola. La publicación de prueba usa el mismo transporte y formatos."
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "documentation",
+    "harness-tooling",
+    "ui",
+    "infra-deploy",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "opsx-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "migration-forward-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Ensayo D-063, sin migración nueva de esquema en este cambio. La pausa conserva el mismo transporte 4 y formato de registros."
+    },
+    {
+      "id": "migration-rollback-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Ensayo D-063, sin migración nueva de esquema en este cambio. La pausa conserva el mismo transporte 4 y formato de registros."
+    },
+    {
+      "id": "data-integrity-test",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "profileCondition": "data-migration-sync",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "critical-document-presence",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "relative-link-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "neutrality-check",
+      "profileCondition": "documentation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "constructor-tests",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "sync-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "doctor-json-check",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "profileCondition": "harness-tooling",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "accessibility-check",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "profileCondition": "ui",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "contract-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "error-path-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "compatibility-tests",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "observability-smoke",
+      "profileCondition": "backend-api",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "configuration-validation",
+      "profileCondition": "infra-deploy",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "profileCondition": "infra-deploy",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    },
+    {
+      "id": "health-check",
+      "profileCondition": "infra-deploy",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": "Prueba de la función health y el mecanismo de sonda local. El despacho necesita una sonda real exitosa antes de cerrar #621."
+    },
+    {
+      "id": "rollback-command-check",
+      "profileCondition": "infra-deploy",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-621-actualizar-antes-del-corte.md",
+      "justification": null
+    }
+  ]
+}

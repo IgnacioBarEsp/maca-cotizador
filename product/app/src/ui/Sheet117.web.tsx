@@ -27,6 +27,11 @@ type SheetConfirm117 = {
 
 type SheetDialog117 = "discard" | "apply" | null;
 
+const PRESENTATION_APPLY_HOLD117 =
+  "La aplicación de cargas con presentaciones está en pausa.";
+
+declare const process: { env: Record<string, string | undefined> };
+
 const kindEntries117 = Object.entries(sheetKinds117);
 
 type ReviewEntry117 = {
@@ -112,6 +117,7 @@ const sheetStyle117 = `
 .answer117 .clientDialog{max-width:min(560px,calc(100vw - 32px));width:100%;max-height:85vh;overflow:auto}
 .answer117 .clientForm{display:flex;flex-direction:column;gap:12px}
 .answer117 .clientFoot{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:0;padding-top:8px;background:var(--paper)}
+.answer117 .clientFoot .msg{flex:1 1 100%;width:100%}
 .answer117 .sheet-line{display:flex;flex-direction:column;gap:2px}
 @media(max-width:670px){
   .answer117 .panel.stack{padding:16px}
@@ -146,6 +152,9 @@ export function Sheet117({
   const itemsRef = useRef(items);
   const rowsRef = useRef<SheetRow117[] | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const dialogTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const discardTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const applyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
   const busyRef = useRef(false);
   const chainRef = useRef<Promise<void>>(Promise.resolve());
@@ -263,9 +272,16 @@ export function Sheet117({
   }, [dialog]);
 
   const review: SheetReview117 = rows ? reviewSheet117(rows, items) : [];
+  const presentationsHold =
+    process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === "true";
   const presentationSheet = rows
     ? rows.some((row) => isPresentationRow117(row))
     : false;
+  const presentationEditingLocked = presentationsHold && presentationSheet;
+  const applyHoldBlocked =
+    presentationsHold &&
+    confirm !== null &&
+    confirm.rows.some((row) => isPresentationRow117(row));
   const reviewUnits = presentationSheet
     ? sheetPresentationUnits117
     : sheetUnits117;
@@ -281,6 +297,7 @@ export function Sheet117({
     if (!current) return;
     const row = current[index];
     if (!row) return;
+    if (presentationsHold && isPresentationRow117(row)) return;
     const next = current.map((entry, i) => (i === index ? { ...entry, ...patch } : entry));
     rowsRef.current = next;
     setRows(next);
@@ -329,13 +346,19 @@ export function Sheet117({
     if (busyRef.current) return;
     setError("");
     setConfirm(null);
+    dialogTriggerRef.current = discardTriggerRef.current;
     setDialog("discard");
   };
 
   const closeDialog = (): void => {
     if (busyRef.current) return;
+    const trigger = dialogTriggerRef.current;
+    dialogTriggerRef.current = null;
+    const el = dialogRef.current;
+    if (el?.open) el.close();
     setDialog(null);
     setConfirm(null);
+    if (trigger?.isConnected) trigger.focus();
   };
 
   const openApply = (): void => {
@@ -371,6 +394,7 @@ export function Sheet117({
       return;
     }
 
+    dialogTriggerRef.current = applyTriggerRef.current;
     setConfirm({ rows: activeRows, allRows: fullRows, items: snapshotItems, review: activeReview });
     setDialog("apply");
   };
@@ -406,6 +430,15 @@ export function Sheet117({
   };
 
   const confirmApply = async (): Promise<void> => {
+    const currentConfirm = confirm;
+    if (
+      presentationsHold &&
+      currentConfirm !== null &&
+      currentConfirm.rows.some((row) => isPresentationRow117(row))
+    ) {
+      if (aliveRef.current) setError(PRESENTATION_APPLY_HOLD117);
+      return;
+    }
     if (!lock()) return;
     const snap = confirm;
     if (!snap || snap.rows.length === 0) {
@@ -547,6 +580,7 @@ export function Sheet117({
             <div className="stack">
               <div className="spread sheetWrap">
                 <button
+                  ref={discardTriggerRef}
                   type="button"
                   className="link"
                   data-testid="sheet-discard"
@@ -559,6 +593,16 @@ export function Sheet117({
               <p className="msg">
                 Puedes salir y volver. Los cambios se guardan aquí y solo se aplican al confirmar.
               </p>
+              {presentationEditingLocked ? (
+                <div
+                  className="msg"
+                  role="status"
+                  data-testid="sheet-presentation-hold-notice"
+                >
+                  La edición y aplicación de presentaciones está en pausa. El
+                  formato legado sigue disponible.
+                </div>
+              ) : null}
               {presentationSheet
                 ? reviewGroups.map((group) => {
                     const groupHasError = group.entries.some(
@@ -614,7 +658,7 @@ export function Sheet117({
                                       : undefined
                                   }
                                   value={row.name}
-                                  disabled={busy}
+                                  disabled={busy || presentationEditingLocked}
                                   onChange={(event) =>
                                     patchRow(i, { name: event.target.value })
                                   }
@@ -627,7 +671,7 @@ export function Sheet117({
                                   maxLength={120}
                                   data-testid={`sheet-presentation-${i}`}
                                   value={row.presentation ?? ""}
-                                  disabled={busy}
+                                  disabled={busy || presentationEditingLocked}
                                   onChange={(event) =>
                                     patchRow(i, {
                                       presentation: event.target.value,
@@ -641,7 +685,7 @@ export function Sheet117({
                                   <select
                                     data-testid={`sheet-kind-${i}`}
                                     value={row.kind}
-                                    disabled={busy}
+                                    disabled={busy || presentationEditingLocked}
                                     onChange={(event) =>
                                       patchRow(i, { kind: event.target.value })
                                     }
@@ -662,7 +706,7 @@ export function Sheet117({
                                   <select
                                     data-testid={`sheet-unit-${i}`}
                                     value={row.unit}
-                                    disabled={busy}
+                                    disabled={busy || presentationEditingLocked}
                                     onChange={(event) =>
                                       patchRow(i, { unit: event.target.value })
                                     }
@@ -690,7 +734,7 @@ export function Sheet117({
                                     maxLength={6}
                                     data-testid={`sheet-pieces-${i}`}
                                     value={row.pieces ?? ""}
-                                    disabled={busy}
+                                    disabled={busy || presentationEditingLocked}
                                     onChange={(event) =>
                                       patchRow(i, {
                                         pieces: event.target.value,
@@ -706,7 +750,7 @@ export function Sheet117({
                                     maxLength={10}
                                     data-testid={`sheet-package-cost-${i}`}
                                     value={row.packageCost ?? ""}
-                                    disabled={busy}
+                                    disabled={busy || presentationEditingLocked}
                                     onChange={(event) =>
                                       patchRow(i, {
                                         packageCost: event.target.value,
@@ -720,7 +764,7 @@ export function Sheet117({
                                   type="checkbox"
                                   data-testid={`sheet-skip-${i}`}
                                   checked={row.skip}
-                                  disabled={busy}
+                                  disabled={busy || presentationEditingLocked}
                                   onChange={(event) =>
                                     patchRow(i, {
                                       skip: event.target.checked,
@@ -858,6 +902,7 @@ export function Sheet117({
                   Seguir después
                 </button>
                 <button
+                  ref={applyTriggerRef}
                   type="button"
                   className="btn"
                   data-testid="sheet-check"
@@ -876,6 +921,11 @@ export function Sheet117({
             ref={dialogRef}
             className="clientDialog"
             aria-labelledby="sheet-dialog-title"
+            aria-describedby={
+              dialog === "apply" && applyHoldBlocked
+                ? "sheet-apply-hold-notice"
+                : undefined
+            }
             onCancel={(event) => {
               event.preventDefault();
               closeDialog();
@@ -928,10 +978,12 @@ export function Sheet117({
                         })}
                       </div>
                     ))}
-                    <small>
-                      Se guardarán las presentaciones por insumo. Se conservan
-                      los demás datos de cada ficha.
-                    </small>
+                    {!applyHoldBlocked ? (
+                      <small>
+                        Se guardarán las presentaciones por insumo. Se conservan
+                        los demás datos de cada ficha.
+                      </small>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="stack">
@@ -967,6 +1019,16 @@ export function Sheet117({
               ) : null}
 
               <div className="clientFoot">
+                {dialog === "apply" && applyHoldBlocked ? (
+                  <div
+                    id="sheet-apply-hold-notice"
+                    className="msg"
+                    role="status"
+                    data-testid="sheet-apply-hold-notice"
+                  >
+                    {PRESENTATION_APPLY_HOLD117}
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   className="btn light"
@@ -989,9 +1051,12 @@ export function Sheet117({
                 ) : (
                   <button
                     type="button"
-                    className="btn"
+                    className={applyHoldBlocked ? "btn light" : "btn"}
                     data-testid="sheet-apply"
-                    disabled={busy}
+                    disabled={busy || applyHoldBlocked}
+                    aria-describedby={
+                      applyHoldBlocked ? "sheet-apply-hold-notice" : undefined
+                    }
                     onClick={() => void confirmApply()}
                   >
                     Aplicar {confirm?.rows.length ?? 0} filas
