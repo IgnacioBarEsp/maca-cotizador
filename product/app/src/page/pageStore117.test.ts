@@ -6,7 +6,7 @@ import { choosePrices117, hidePrices117, priceStatus117, showAllPrices117, type 
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
-import type { Fields } from '../../../shared/src/protocol/types';
+import type { Fields, OpResult, Operation, RemoteRecord } from '../../../shared/src/protocol/types';
 import { UnlinkedTransport } from '../sync/http-transport';
 import type { CatalogDeps } from '../catalog/repository';
 import { loadPage117, priceRows117, savePage117 } from './pageStore117';
@@ -97,6 +97,85 @@ function hideAtomicBatch117(store: RecordStore): () => void {
     if (own) Object.defineProperty(store, 'saveBatch117', own);
     else Reflect.deleteProperty(store, 'saveBatch117');
   };
+}
+
+function remoteSnapshot117(local: LocalRecord, op: Operation): RemoteRecord {
+  return {
+    entity: local.entity,
+    id: local.id,
+    revision: local.revision + 1,
+    lastOpId: op.opId,
+    updatedBy: 'local',
+    seq: local.seq + 1,
+    deleted: local.deleted,
+    fields: { ...local.fields },
+  };
+}
+
+/** Synthetic Worker answer for the single visibility companion operation through the real engine path. */
+async function ackPageVisibility117(
+  store: MemoryRecordStore,
+  result: (op: Operation, current: { model: LocalRecord; setting: LocalRecord }) => OpResult,
+): Promise<Operation> {
+  const pending = await store.listPending();
+  expect(pending).toHaveLength(1);
+  const op = pending[0]!.op;
+  const model = await store.getRecord('model', op.entityId);
+  const settingId = op.pageVisibility117?.settingId;
+  const setting = settingId ? await store.getRecord('setting', settingId) : null;
+  if (!model || !setting) throw new Error('Faltan registros locales para el ACK sintético.');
+  const epoch = (await store.getMeta('epoch')) ?? '';
+  const engine = new SyncEngine(store, {
+    push: async () => ({
+      status: 200,
+      body: { epoch, results: [result(op, { model, setting })] },
+    }),
+    pull: async () => ({
+      status: 200,
+      body: { epoch, records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+    }),
+  }, { deviceId: 'local', deviceCode: 'A1' }, () => `ack-${op.opId}`);
+  const report = await engine.sync();
+  expect(report.state).toBe('synced');
+  return op;
+}
+
+/** Synthetic Worker answer for pending non-companion saves through the real engine path, with canonical revisions. */
+async function ackPending117(store: MemoryRecordStore): Promise<Operation[]> {
+  const pending = await store.listPending();
+  expect(pending.length).toBeGreaterThan(0);
+  const snapshots = await Promise.all(pending.map(async ({ op }) => {
+    const local = await store.getRecord(op.entity, op.entityId);
+    if (!local) throw new Error('Falta el registro local para el ACK sintético.');
+    return { op, record: remoteSnapshot117(local, op) };
+  }));
+  const epoch = (await store.getMeta('epoch')) ?? '';
+  const results = new Map(snapshots.map(({ op, record }) => [op.opId, {
+    opId: op.opId,
+    status: 'applied' as const,
+    record,
+  }]));
+  const engine = new SyncEngine(store, {
+    push: async (request) => ({
+      status: 200,
+      body: {
+        epoch,
+        results: request.ops.map((op) => {
+          const result = results.get(op.opId);
+          if (!result) throw new Error('Falta la respuesta sintética para la operación pendiente.');
+          return result;
+        }),
+      },
+    }),
+    pull: async () => ({
+      status: 200,
+      body: { epoch, records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+    }),
+  }, { deviceId: 'local', deviceCode: 'A1' }, () => `ack-${pending[0]!.op.opId}`);
+  const report = await engine.sync();
+  expect(report.state).toBe('synced');
+  expect(await store.listPending()).toEqual([]);
+  return pending.map(({ op }) => op);
 }
 
 const live = () => true;
@@ -300,38 +379,57 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('guarda page117 con la revisión leída para que el servidor rechace una escritura obsoleta', async () => {
+  it('guarda page117 con la revisión leída en una sola operación con ambas revisiones para que el servidor rechace una escritura obsoleta', async () => {
     const { deps, store } = await setup();
     const base = await loadPage117(deps, live, NOW);
     await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
     const pending = await store.listPending();
-    expect(pending).toHaveLength(2);
+    expect(pending).toHaveLength(1);
     expect(pending[0]?.op).toMatchObject({
-      entity: 'setting',
-      entityId: SETTING_ID,
-      baseRevision: 1,
-    });
-    expect(JSON.parse(String(pending[0]?.op.fields.page117))).toEqual({
-      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
-    });
-    expect(pending[1]?.op).toMatchObject({
       entity: 'model',
       entityId: 'r-luna',
+      kind: 'update',
       baseRevision: 1,
       fields: { page117: JSON.stringify({ visible: true }) },
+      pageVisibility117: {
+        settingId: SETTING_ID,
+        settingBaseRevision: 1,
+        visible: true,
+      },
+    });
+    expect(JSON.parse(String(pending[0]?.op.pageVisibility117?.fields.page117))).toEqual({
+      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
+    });
+    const storedSetting = await store.getRecord('setting', SETTING_ID);
+    expect(JSON.parse(String(storedSetting?.fields.page117))).toEqual({
+      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
     });
   });
 
-  it('persiste el marcador durable de ramos antes del modelo y sobrevive a borrar el último ramo', async () => {
+  it('persiste el marcador durable de ramos tras el ACK del compañero y sobrevive a borrar el último ramo', async () => {
     const { deps, store } = await setup();
     const base = await loadPage117(deps, live, NOW);
     await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
     const pending = await store.listPending();
-    expect(pending.map((entry) => entry.op.entity)).toEqual(['setting', 'model']);
+    expect(pending.map(({ op }) => op.entity)).toEqual(['model']);
+    expect(pending[0]?.op.pageVisibility117).toMatchObject({
+      settingId: SETTING_ID,
+      settingBaseRevision: 1,
+      visible: true,
+    });
     const setting = await store.getRecord('setting', SETTING_ID);
     expect(JSON.parse(String(setting?.fields.page117))).toMatchObject({
-      published: { bouquets: true },
+      published: { bouquets: true, reviews: false, blog: false, redes: false },
     });
+    await ackPageVisibility117(store, (op, { model, setting: currentSetting }) => ({
+      opId: op.opId,
+      status: 'applied',
+      record: remoteSnapshot117(model, op),
+      related: [remoteSnapshot117(currentSetting, op)],
+    }));
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.listConflicts()).toEqual([]);
     // Un cliente viejo (p5) borra el último modelo: el marcador del ajuste sigue en pie.
     const deleted = { ...record('model', 'r-luna', modelFields({ page117: JSON.stringify({ visible: true }) }), 1, 3), deleted: true };
     await store.applyPullPage([deleted], {});
@@ -353,6 +451,8 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     }, NOW);
     expect(source.page.published).toEqual({ bouquets: false, reviews: false, blog: false, redes: false });
     expect((await publicPage117(store)).published.bouquets).toBe(false);
+    await ackPending117(store);
+    source = await loadPage117(deps, live, NOW);
 
     // Guardar 3D y slug del mismo ramo oculto tampoco lo vuelve autoritativo.
     source = await savePage117(deps, live, source, {
@@ -361,6 +461,8 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(source.bouquets[0]!.page).toMatchObject({ visible: false, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb' });
     expect(source.page.published?.bouquets).toBe(false);
     expect((await publicPage117(store)).published.bouquets).toBe(false);
+    await ackPending117(store);
+    source = await loadPage117(deps, live, NOW);
 
     // Mostrar u ocultar sí es una decisión explícita de publicación y marca Ramos como autoritativo.
     source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
@@ -376,24 +478,33 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(source.page.published?.bouquets).toBe(true);
   });
 
-  it('si el guardado inicial atómico falla, conserva el catálogo anterior sin marca pública ni cambios', async () => {
+  it('si el guardado local de la operación inicial falla, conserva el catálogo anterior sin marca pública ni cambios', async () => {
     const { deps, store } = await setup();
     const base = await loadPage117(deps, live, NOW);
-    const original = store.saveBatch117!;
-    let checks = 0;
-    store.saveBatch117 = async (entries, meta, check) => {
-      checks = 0;
-      await original.call(store, entries, meta, () => {
-        check();
-        checks += 1;
-        if (checks === 2) throw new Error('corte atómico');
-      });
+    const original = store.saveLocalMutation;
+    const calls: Array<{ record: LocalRecord; op: Operation; companions: LocalRecord[] | undefined }> = [];
+    store.saveLocalMutation = async (record, op, _meta, companions) => {
+      calls.push({ record, op, companions });
+      throw new Error('corte local');
     };
     await expect(savePage117(deps, live, base, {
       kind: 'model', id: 'r-luna', page: { visible: true, slug: 'luna-publicada' },
-    }, NOW)).rejects.toThrow('corte atómico');
-    store.saveBatch117 = original;
+    }, NOW)).rejects.toThrow('corte local');
+    store.saveLocalMutation = original;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.record).toMatchObject({
+      entity: 'model',
+      id: 'r-luna',
+      fields: { page117: JSON.stringify({ visible: true, slug: 'luna-publicada' }) },
+    });
+    expect(calls[0]?.op).toMatchObject({
+      entity: 'model',
+      entityId: 'r-luna',
+      pageVisibility117: { settingId: SETTING_ID, settingBaseRevision: 1, visible: true },
+    });
+    expect(calls[0]?.companions).toEqual([expect.objectContaining({ entity: 'setting', id: SETTING_ID })]);
     expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toEqual([]);
     expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
     expect((await store.getRecord('model', 'r-luna'))?.fields.page117).toBeUndefined();
     const publicPage = await publicPage117(store);
@@ -401,58 +512,53 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(publicPage.bouquets).toEqual([]);
   });
 
-  it('sin lote atómico escribe primero el estado del ramo y la marca después; un fallo no publica vacío ni cambia el enlace', async () => {
+  it('sin lote atómico el compañero guarda ramo y marca juntos; un conflicto del Worker restaura el estado canónico sin publicar vacío', async () => {
     const { deps, store } = await setup();
     const base = await loadPage117(deps, live, NOW);
-    const restoreAtomic = hideAtomicBatch117(deps.store);
-    const originalUpdate = deps.engine.update;
-    const calls: string[] = [];
-    deps.engine.update = (entity, id, patch, check, photos, beforeCommit) => {
-      calls.push(entity);
-      if (entity === 'model') return Promise.reject(new Error('fallo de ramo'));
-      return originalUpdate.call(deps.engine, entity, id, patch, check, photos, beforeCommit);
-    };
-    await expect(savePage117(deps, live, base, {
+    hideAtomicBatch117(deps.store);
+    await savePage117(deps, live, base, {
       kind: 'model', id: 'r-luna', page: { visible: true, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb' },
-    }, NOW)).rejects.toThrow('fallo de ramo');
-    expect(calls).toEqual(['model']);
+    }, NOW);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op.pageVisibility117).toMatchObject({ settingId: SETTING_ID, settingBaseRevision: 1 });
+    const op = await ackPageVisibility117(store, (operation) => ({
+      opId: operation.opId,
+      status: 'conflict',
+      reason: 'stale_revision',
+      record: {
+        entity: 'model', id: 'r-luna', revision: 1, lastOpId: null, updatedBy: 'ficticio', seq: 3, deleted: false,
+        fields: modelFields(),
+      },
+    }));
     expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.listConflicts()).toMatchObject([{ opId: op.opId }]);
     const stored = await store.getRecord('model', 'r-luna');
-    expect(stored?.fields.page117).toBeUndefined();
+    expect(readModelPage117(stored?.fields.page117)).toBeNull();
     expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
     const publicPage = await publicPage117(store);
     expect(publicPage.published.bouquets).toBe(false);
     expect(publicPage.bouquets).toEqual([]);
-
-    // Sin fallo, el mismo camino guarda el ramo y luego el marcador durable.
-    calls.length = 0;
-    deps.engine.update = (entity, id, patch, check, photos, beforeCommit) => {
-      calls.push(entity);
-      return originalUpdate.call(deps.engine, entity, id, patch, check, photos, beforeCommit);
-    };
-    const saved = await savePage117(deps, live, base, {
-      kind: 'model', id: 'r-luna', page: { visible: true, slug: 'luna-publicada' },
-    }, NOW);
-    restoreAtomic();
-    expect(calls).toEqual(['model', 'setting']);
-    expect(saved.page.published?.bouquets).toBe(true);
   });
 
-  it('sin lote atómico, si falla la escritura de la marca se revierte el ramo y no se inventa éxito', async () => {
+  it('un ACK sin el ajuste canónico revierte el ramo y la marca y no se inventa éxito', async () => {
     const { deps, store } = await setup();
     const base = await loadPage117(deps, live, NOW);
-    hideAtomicBatch117(deps.store);
-    const originalUpdate = deps.engine.update;
-    const calls: string[] = [];
-    deps.engine.update = (entity, id, patch, check, photos, beforeCommit) => {
-      calls.push(entity);
-      if (entity === 'setting') return Promise.reject(new Error('fallo de marca'));
-      return originalUpdate.call(deps.engine, entity, id, patch, check, photos, beforeCommit);
-    };
-    await expect(savePage117(deps, live, base, {
+    await savePage117(deps, live, base, {
       kind: 'model', id: 'r-luna', page: { visible: true, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb' },
-    }, NOW)).rejects.toThrow('fallo de marca');
-    expect(calls).toEqual(['model', 'setting', 'model']);
+    }, NOW);
+    const op = await ackPageVisibility117(store, (operation, { model }) => ({
+      opId: operation.opId,
+      status: 'applied',
+      record: remoteSnapshot117(model, operation),
+      related: [],
+    }));
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toMatchObject([{
+      op: { opId: op.opId },
+      reason: 'missing_page_visibility_ack',
+    }]);
     const stored = await store.getRecord('model', 'r-luna');
     expect(readModelPage117(stored?.fields.page117)).toBeNull();
     expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();

@@ -3,7 +3,13 @@
 // list that won; when both phones changed the same scalar to different values it throws `PageConflictError117` so the
 // screen shows both values. Price decisions and validations come from shared `page117.ts` and `page-prices117.ts`.
 
-import { PROTOCOL_VERSION, changesPage117, type Fields, type Operation } from '../../../shared/src/protocol/types';
+import {
+  PROTOCOL_VERSION,
+  changesPage117,
+  type Fields,
+  type Operation,
+  type PageVisibility117Operation,
+} from '../../../shared/src/protocol/types';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import {
@@ -55,6 +61,9 @@ type ModelPlan117 = {
   description: string;
   photoKey: string | null;
   photos?: ReadonlyMap<string, string>;
+  /** First explicit visibility decision: the model update carries the setting marker companion in one op. */
+  firstVisibility?: boolean;
+  explicitVisible?: boolean;
 };
 
 type Plan117 = {
@@ -737,11 +746,18 @@ function planChange117(
   const decidesVisibility = change.page !== undefined
     && Object.hasOwn(change.page, 'visible')
     && change.page.visible !== undefined;
-  plan.page = markPublished117(
-    clonePage(latestPage),
-    legacyPublished,
-    decidesVisibility ? { bouquets: true } : {},
-  );
+  const markerAlready = latestPage.published?.bouquets === true;
+  const firstVisibility = decidesVisibility && !markerAlready;
+  if (firstVisibility) {
+    // First explicit decision (#565 p7): model + durable marker travel in one typed companion operation.
+    plan.page = markPublished117(clonePage(latestPage), legacyPublished, { bouquets: true });
+  } else if (markerAlready) {
+    // Common transition after the marker is durable: the model update alone stays valid.
+    plan.page = undefined;
+  } else {
+    // Remaining edits (photo, 3D, name...) never decide visibility; preserve the previous authoritative state.
+    plan.page = markPublished117(clonePage(latestPage), legacyPublished, {});
+  }
   const fields = change.fields
     ? planModelFields117(
         latestBouquet.name,
@@ -762,6 +778,7 @@ function planChange117(
     description: fields.description,
     photoKey: fields.photoKey,
     ...(fields.photos ? { photos: fields.photos } : {}),
+    ...(firstVisibility ? { firstVisibility: true, explicitVisible: change.page?.visible === true } : {}),
   });
   return plan;
 }
@@ -796,6 +813,79 @@ function expects117(
   };
 }
 
+/**
+ * First explicit visibility decision (#565 p7): one typed companion op writes the model and the setting marker in the
+ * same local transaction and reaches the Worker as a single operation, so the server applies both in one D1 batch.
+ */
+async function attemptCompanion117(
+  deps: CatalogDeps,
+  current: () => boolean,
+  author: string,
+  base: PageSource117,
+  rawModel: LocalRecord,
+  latestSetting: LocalRecord,
+  modelPlan: ModelPlan117,
+  modelPatch: Fields,
+  settingPageJson: string,
+): Promise<void> {
+  const engine = deps.engine as unknown as {
+    withImageQueue?: (work: () => Promise<void>) => Promise<void>;
+    identity?: { deviceId?: unknown };
+  };
+  const deviceId = engine.identity?.deviceId;
+  if (typeof engine.withImageQueue !== 'function' || typeof deviceId !== 'string' || deviceId.length === 0) {
+    throw new PageValidationError117('No se pudo guardar Mi página.');
+  }
+  await engine.withImageQueue(async () => {
+    ensureLive117(deps, current, author);
+    const pending = await deps.store.listPending();
+    const hasPendingTarget = pending.some(({ op }) =>
+      (op.entity === 'model' && op.entityId === modelPlan.id)
+      || (op.entity === 'setting' && op.entityId === SETTING_ID)
+      || op.pageVisibility117?.settingId === SETTING_ID);
+    if (hasPendingTarget) {
+      throw new PageValidationError117('Hay cambios pendientes de sincronizar. Espera a que se sincronicen y vuelve a intentar.');
+    }
+    const modelExisting = await deps.store.getRecord('model', modelPlan.id);
+    const settingExisting = await deps.store.getRecord('setting', SETTING_ID);
+    ensureLive117(deps, current, author);
+    if (!modelExisting || modelExisting.deleted) throw new PageValidationError117('Este ramo ya no está disponible.');
+    if (!settingExisting || settingExisting.deleted) throw new PageValidationError117('El ajuste global ya no existe.');
+    if (modelExisting.revision !== rawModel.revision || settingExisting.revision !== latestSetting.revision
+      || !same(modelExisting.fields, rawModel.fields) || !same(settingExisting.fields, latestSetting.fields)) {
+      throw new Retry117();
+    }
+    const baseBouquet = base.bouquets.find((b) => b.id === modelPlan.id);
+    const modelBaseRevision = baseBouquet?.revision ?? rawModel.revision;
+    const settingBaseRevision = base.settingRevision;
+    const companion: PageVisibility117Operation = {
+      settingId: SETTING_ID,
+      settingBaseRevision,
+      visible: modelPlan.explicitVisible === true,
+      fields: { page117: settingPageJson },
+      previousModelFields: { ...modelExisting.fields },
+      previousSettingFields: { ...settingExisting.fields },
+    };
+    const op: Operation = {
+      opId: deps.newId(),
+      deviceId,
+      entity: 'model',
+      entityId: modelPlan.id,
+      kind: 'update',
+      fields: { ...modelPatch },
+      protocolVersion: PROTOCOL_VERSION,
+      baseRevision: modelBaseRevision,
+      prevOpId: null,
+      pageVisibility117: companion,
+    };
+    const nextModel: LocalRecord = { ...modelExisting, fields: { ...modelExisting.fields, ...modelPatch } };
+    const nextSetting: LocalRecord = { ...settingExisting, fields: { ...settingExisting.fields, page117: settingPageJson } };
+    ensureLive117(deps, current, author);
+    await deps.store.saveLocalMutation(nextModel, op, {}, [nextSetting]);
+    ensureLive117(deps, current, author);
+  });
+}
+
 /** One transaction for every record of the save when the store exposes the optional atomic batch port. */
 async function attemptAtomic117(
   deps: CatalogDeps,
@@ -816,7 +906,10 @@ async function attemptAtomic117(
     ensureLive117(deps, current, author);
     const pending = await deps.store.listPending();
     const previous = new Map<string, string>();
-    for (const { op } of pending) previous.set(`${op.entity}:${op.entityId}`, op.opId);
+    for (const { op } of pending) {
+      previous.set(`${op.entity}:${op.entityId}`, op.opId);
+      if (op.pageVisibility117) previous.set(`setting:${op.pageVisibility117.settingId}`, op.opId);
+    }
     const entries: Array<{ record: LocalRecord; op: Operation }> = [];
     for (const update of updates) {
       ensureLive117(deps, current, author);
@@ -910,6 +1003,30 @@ async function attemptSave117(
   const plan = planChange117(base, latest.source, change, legacyPublished117(latest));
   const prepared = plan.prepared ?? (change.kind !== 'setting' && 'photos' in change ? change.photos : undefined);
   await storePrepared117(deps.store, prepared);
+
+  const companionModel = plan.models.find((modelPlan) => modelPlan.firstVisibility === true);
+  if (companionModel) {
+    if (plan.models.length !== 1 || change.kind !== 'model' || plan.page === undefined) {
+      throw new PageValidationError117('No se pudo guardar Mi página.');
+    }
+    const latestBouquet = latest.source.bouquets.find((b) => b.id === companionModel.id);
+    const rawModel = latest.models.get(companionModel.id);
+    if (!latestBouquet || !rawModel) throw new PageValidationError117('Este ramo ya no está disponible.');
+    const settingPageJson = validatePage117(plan.page, checkSettingPage117, 'precios o secciones');
+    const modelPatch: Fields = {};
+    if (!same(companionModel.page, latestBouquet.page)) {
+      modelPatch.page117 = validatePage117(companionModel.page, checkModelPage117, 'ramo');
+    }
+    if (companionModel.name !== latestBouquet.name) modelPatch.name = companionModel.name;
+    if (companionModel.description !== latestBouquet.description) {
+      modelPatch.description = companionModel.description.trim() === '' ? null : companionModel.description;
+    }
+    if (companionModel.photoKey !== latestBouquet.photoKey) modelPatch.photoKey = companionModel.photoKey;
+    await attemptCompanion117(
+      deps, current, author, base, rawModel, latest.setting, companionModel, modelPatch, settingPageJson,
+    );
+    return;
+  }
 
   const updates: RecordUpdate117[] = [];
   if (plan.page !== undefined) {

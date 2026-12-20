@@ -53,7 +53,7 @@ import { JSON_FIELD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAl
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
-import { readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
+import { readModelPage117, readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
 import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
@@ -159,6 +159,8 @@ interface Plan {
   counterGuard624?: CounterGuard624;
   /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
   epochGuarded117?: boolean;
+  /** #565 p7: the model + setting first-visibility batch rechecks the live session/account/scope/permission. */
+  pageVisibilityGuard117?: CounterGuard624;
 }
 
 interface SqlCondition117 {
@@ -277,14 +279,18 @@ export const PAPELERA_HOLD_REASON = 'papelera_en_pausa';
 export const MERGED_MATERIAL_REASON_117 = 'unido_recibo';
 /** #624: new counter sale/reversal routes stay off until the Worker flag is exactly `true`. */
 export const ORDER_EXTENSIONS_DISABLED_REASON117 = 'order_extensions_disabled';
+/** #565 p7: page editor writes stay off until PAGE_EDITOR117_ENABLED is exactly `true`. */
+export const PAGE_EDITOR117_DISABLED_REASON117 = 'page_editor_disabled';
+/** #565 p7: the first explicit bouquet visibility decision must carry its typed setting companion. */
+export const PAGE_VISIBILITY_COMPANION_REQUIRED117 = 'page_visibility_requires_companion';
 
 function isOrderExtension117(op: Operation): boolean {
   return op.counterSale117 !== undefined || op.counterReversal117 !== undefined;
 }
 
-/** #624: counter sale/reversal reserve their full measured lane; every other op keeps the generic reservation. */
+/** #624: counter sale/reversal reserve their full measured lane; #565 p7 companion keeps the same safe lane. */
 function perAttemptReservation(op: Operation): number {
-  return isOrderExtension117(op) ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
+  return isOrderExtension117(op) || op.pageVisibility117 !== undefined ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
 }
 
 /**
@@ -325,6 +331,16 @@ export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | nul
   if (op.entity !== 'order' || op.kind !== 'update') return false;
   return (['track117', 'trackCode117', 'trackSince117'] as const).some((key) =>
     Object.hasOwn(op.fields, key) && (op.fields[key] ?? null) !== (before?.[key] ?? null));
+}
+
+/**
+ * #565 p7: every candidate page-editor write (page117, pagePosts117 and the first-visibility companion) stays off
+ * unless PAGE_EDITOR117_ENABLED is exactly `true`; no p6 compatibility path or alias enables it. Replays of already
+ * applied ops are answered before this check.
+ */
+export function heldPageEditorWrite117(env: Env, op: Operation): boolean {
+  if (env.PAGE_EDITOR117_ENABLED === 'true') return false;
+  return changesPage117(op.entity, op.fields) || op.pageVisibility117 !== undefined;
 }
 
 export async function push(
@@ -469,6 +485,10 @@ async function applyOperation(
         const quote = await readRecord(env, 'quote', counterReversal.quote.id);
         if (quote?.lastOpId === op.opId) addRelated(quote);
       }
+      if (op.pageVisibility117) {
+        const setting = await readRecord(env, 'setting', op.pageVisibility117.settingId);
+        if (setting?.lastOpId === op.opId) addRelated(setting);
+      }
       return { opId: op.opId, status: 'duplicate', record, ...(relatedRecords.length ? { related: relatedRecords } : {}) };
     }
     let current: RecordRow | null;
@@ -503,12 +523,17 @@ async function applyOperation(
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
     // #560/#628: the explicit order-extensions flag freezes new tracking writes without touching existing reads.
     if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
+    // #565 p7: Mi página stays off unless PAGE_EDITOR117_ENABLED is exactly `true`; queues and replays stay intact.
+    if (heldPageEditorWrite117(env, op)) {
+      return withCounterRelated117(env, op, invalid(op, PAGE_EDITOR117_DISABLED_REASON117, current));
+    }
     const plan = await planOperation(env, device, op, current, nowIso, requestEpoch);
     if (!('statements' in plan)) return withCounterRelated117(env, op, plan);
     const checksEpoch = requestEpoch !== undefined && isOrderExtension117(op);
     const guardedEpoch = plan.epochGuarded117 ? requestEpoch : undefined;
     if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
-    const epochForBatch = guardedEpoch ?? (checksEpoch ? requestEpoch : undefined) ?? (plan.deliveryEditGuard622 ? requestEpoch : undefined);
+    const epochForBatch = guardedEpoch ?? (checksEpoch ? requestEpoch : undefined)
+      ?? (plan.deliveryEditGuard622 || plan.pageVisibilityGuard117 ? requestEpoch : undefined);
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
       const guards: D1PreparedStatement[] = [];
@@ -550,6 +575,8 @@ async function applyOperation(
       // keeping both guards inside the per-attempt D1 budget instead of adding another batch statement.
       if (plan.counterGuard624) {
         guards.push(counterBatchGuard624(env, plan.counterGuard624, epochForBatch));
+      } else if (plan.pageVisibilityGuard117) {
+        guards.push(counterBatchGuard624(env, plan.pageVisibilityGuard117, epochForBatch));
       } else if (epochForBatch !== undefined) {
         guards.push(epochGuard117(env, epochForBatch));
       }
@@ -579,6 +606,10 @@ async function applyOperation(
       // #624: a counter sale/reversal guard aborted because the session lost its right: classify before any ACK.
       if (plan.counterGuard624) {
         const refused = await counterGuardFailure624(env, op, plan.counterGuard624);
+        if (refused) return refused;
+      }
+      if (plan.pageVisibilityGuard117) {
+        const refused = await counterGuardFailure624(env, op, plan.pageVisibilityGuard117);
         if (refused) return refused;
       }
       // #622: a live delivery-edit guard aborted because the current session lost its right: answer like a fresh
@@ -861,13 +892,19 @@ async function planOperation(
       ) return invalid(op, 'forbidden', current);
       const binRevision = bin && (!binPair557 || op.baseRevision != null);
       const page = changesPage117(op.entity, op.fields);
+      const pageVisibility = op.entity === 'model' && op.pageVisibility117 !== undefined;
       const presentations = op.entity === 'material' && writesPresentationList(op.fields, before);
-      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || trackNew || binRevision || page || presentations) {
-        if ((pricing || delivery || shelf || checks || dates || trackNew || binRevision || refundAtomic || page || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || trackNew || binRevision || page || pageVisibility || presentations) {
+        if ((pricing || delivery || shelf || checks || dates || trackNew || binRevision || refundAtomic || page || pageVisibility || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // «Editar entrega» is one exact write from the revision the form opened; never chain it.
         if (deliveryEdit) {
+          if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
+          if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
+        }
+        // #565 p7: the first-visibility companion names the exact model revision it read; never chain.
+        if (pageVisibility) {
           if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
           if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
         }
@@ -913,6 +950,70 @@ async function planOperation(
       if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {
         const pageKeys = settingPageImageKeys117(readSettingPage117(merged.page117), readPagePosts117(merged.pagePosts117));
         if ((await referencePhotoKeys(env, pageKeys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+      }
+      let pageVisibilityPlan: { settingRow: RecordRow; mergedSetting: Fields; beforeSetting: Fields } | null = null;
+      if (op.entity === 'model' && op.pageVisibility117) {
+        const companion = op.pageVisibility117;
+        const settingRow = await readRow(env, 'setting', companion.settingId);
+        if (!settingRow || settingRow.deleted_at || settingRow.revision !== companion.settingBaseRevision) {
+          return conflict(op, current, 'stale_revision');
+        }
+        const beforeSetting = parseFields(settingRow);
+        const mergedSetting = { ...beforeSetting, ...companion.fields };
+        const settingProblem = validateRecord('setting', mergedSetting)
+          ?? newImpossibleInstant('setting', beforeSetting, companion.fields);
+        if (settingProblem) return invalid(op, settingProblem, current);
+        const beforeSettingPage = readSettingPage117(beforeSetting.page117);
+        const afterSettingPage = readSettingPage117(mergedSetting.page117);
+        if (beforeSettingPage.published?.bouquets === true) {
+          return invalid(op, 'page_visibility_already_published', current);
+        }
+        if (afterSettingPage.published?.bouquets !== true) {
+          return invalid(op, 'bad_fields:page117:publicado', current);
+        }
+        const comparableSettingPage = (page: typeof beforeSettingPage) => JSON.stringify({
+          prices: page.prices,
+          ...(page.priceDecision === undefined ? {} : { priceDecision: page.priceDecision }),
+          ...(page.featuredModelId === undefined ? {} : { featuredModelId: page.featuredModelId }),
+          ...(page.nosotras === undefined ? {} : {
+            nosotras: Object.fromEntries(Object.entries(page.nosotras).sort(([a], [b]) => a.localeCompare(b))),
+          }),
+          ...(page.reviews === undefined ? {} : { reviews: page.reviews }),
+          // Keep every other published flag in the comparison, normalized to false when absent: only bouquets changes.
+          published: {
+            reviews: page.published?.reviews ?? false,
+            blog: page.published?.blog ?? false,
+            redes: page.published?.redes ?? false,
+          },
+        });
+        if (comparableSettingPage(beforeSettingPage) !== comparableSettingPage(afterSettingPage)) {
+          return invalid(op, 'bad_fields:page117:publicado', current);
+        }
+        const beforeModelPage = readModelPage117(before.page117) ?? { visible: false };
+        const afterModelPage = readModelPage117(merged.page117) ?? { visible: false };
+        if (afterModelPage.visible !== companion.visible) return invalid(op, 'bad_fields:page117:visible', current);
+        const pageKeys = settingPageImageKeys117(afterSettingPage, readPagePosts117(mergedSetting.pagePosts117));
+        const keys = typeof merged.photoKey === 'string' ? [...new Set([...pageKeys, merged.photoKey])] : pageKeys;
+        if ((await referencePhotoKeys(env, keys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+        pageVisibilityPlan = { settingRow, mergedSetting, beforeSetting };
+      } else if (op.entity === 'model' && op.fields.page117 !== undefined) {
+        const beforeModelPage = readModelPage117(before.page117) ?? { visible: false };
+        const afterModelPage = readModelPage117(merged.page117) ?? { visible: false };
+        if (afterModelPage.visible !== beforeModelPage.visible) {
+          const settingRow = await readRow(env, 'setting', SETTING_ID);
+          const marker = settingRow && !settingRow.deleted_at
+            ? readSettingPage117(parseFields(settingRow).page117).published?.bouquets === true
+            : false;
+          if (!marker) return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
+        }
+      } else if (op.entity === 'setting' && op.fields.page117 !== undefined) {
+        const beforeSettingPage = readSettingPage117(before.page117);
+        const afterSettingPage = readSettingPage117(merged.page117);
+        // An ordinary setting write never makes bouquets authoritative (false -> true), not even together with prices,
+        // posts or reviews; only the typed companion may do that. Other sections that keep bouquets equal stay valid.
+        if (beforeSettingPage.published?.bouquets !== true && afterSettingPage.published?.bouquets === true) {
+          return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
+        }
       }
       if (checks) {
         const checksProblem = await paymentChecksProblem(env, op.entityId, before.paymentChecks117, merged.paymentChecks117, device.uid, Date.parse(nowIso));
@@ -1220,6 +1321,41 @@ async function planOperation(
         const annotation = crypto.randomUUID().replaceAll('-', '');
         return pendingImageStatements(env, removed.map((key) => `${key}.${annotation}`));
       })();
+      if (pageVisibilityPlan) {
+        // #565 p7: one D1 batch writes the model and the setting/global marker, each with its exact CAS.
+        const { settingRow, mergedSetting, beforeSetting } = pageVisibilityPlan;
+        const pageGuard = await liveEntityGuard117(env, device, permissionFor('setting'));
+        const modelUpdate = env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+           WHERE entity = 'model' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+        ).bind(
+          JSON.stringify(merged),
+          receivedInstants('model', before, merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+          op.opId, device.code, op.entityId, current.revision,
+        );
+        const settingUpdate = env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+           WHERE entity = 'setting' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+        ).bind(
+          JSON.stringify(mergedSetting),
+          receivedInstants('setting', beforeSetting, mergedSetting, settingRow.received, nowIso, settingRow.received_fallback ?? null, settingRow.last_write ?? null),
+          op.opId, device.code, settingRow.id, settingRow.revision,
+        );
+        const statements: D1PreparedStatement[] = [
+          applied,
+          log('model', op.entityId, 'update'),
+          modelUpdate,
+          guard(),
+          log('setting', settingRow.id, 'update'),
+          settingUpdate,
+          guard(),
+        ];
+        return {
+          statements,
+          returnedRecords: [2, 5],
+          pageVisibilityGuard117: pageGuard,
+        };
+      }
       const updateOrder = env.DB.prepare(
         `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?${refundPlan ? ', seq = last_insert_rowid()' : ''}
          WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL
@@ -1962,8 +2098,8 @@ function platformAbortGuard117(env: Env, conditions: readonly SqlCondition117[])
 function platformPermissionInvalid117(
   device: DeviceContext,
   expectedWorkshop: string | null,
+  permission: string | null = permissionFor('order'),
 ): SqlCondition117 {
-  const permission = permissionFor('order');
   const params: unknown[] = [device.id, device.uid];
   let permissionClause = '';
   if (permission !== null) {
@@ -2009,7 +2145,7 @@ function platformEpochInvalid117(expectedEpoch: string | null): SqlCondition117 
  * #624: reuse the #94 live session/account/workshop/order-permission condition for counter sale and reversal,
  * plus a revoked-session condition so a failed batch answers device_revoked or sin_permiso before any ACK.
  */
-async function counterGuard624(env: Env, device: DeviceContext): Promise<CounterGuard624> {
+async function liveEntityGuard117(env: Env, device: DeviceContext, permission: string | null): Promise<CounterGuard624> {
   const isolated = env.isolatedWorkshop?.id;
   let expectedWorkshop: string | null;
   if (isolated !== undefined) {
@@ -2021,7 +2157,7 @@ async function counterGuard624(env: Env, device: DeviceContext): Promise<Counter
   }
   const invalid: SqlCondition117 = isolated !== undefined && typeof isolated !== 'string'
     ? { sql: '1', params: [] }
-    : platformPermissionInvalid117(device, expectedWorkshop);
+    : platformPermissionInvalid117(device, expectedWorkshop, permission);
   return {
     invalid,
     revoked: {
@@ -2032,6 +2168,10 @@ async function counterGuard624(env: Env, device: DeviceContext): Promise<Counter
       params: [device.id, device.uid],
     },
   };
+}
+
+async function counterGuard624(env: Env, device: DeviceContext): Promise<CounterGuard624> {
+  return liveEntityGuard117(env, device, permissionFor('order'));
 }
 
 /** One batch statement guards both the request epoch and the live #624 authorization. */
@@ -2225,7 +2365,7 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const allowedOperationKeys = new Set([
     'opId', 'deviceId', 'entity', 'entityId', 'kind', 'fields', 'baseRevision', 'prevOpId',
-    'counterQuote', 'counterSale117', 'counterReversal117', 'initialPayment', 'reactivateRefund117', 'protocolVersion',
+    'counterQuote', 'counterSale117', 'counterReversal117', 'initialPayment', 'reactivateRefund117', 'pageVisibility117', 'protocolVersion',
   ]);
   if (Object.keys(op).some((key) => !allowedOperationKeys.has(key))) return 'bad_conversion';
   const problem = validatePatch(op.fields, op.entity);
@@ -2269,12 +2409,47 @@ function validate(op: Operation, device: DeviceContext): string | null {
     if (quoteFields) return quoteFields;
   }
   if (op.counterSale117 !== undefined && op.counterReversal117 !== undefined) return 'bad_conversion';
+  const pageVisibilityProblem = validatePageVisibility117(op);
+  if (pageVisibilityProblem) return pageVisibilityProblem;
   if (op.reactivateRefund117 !== undefined) {
     const refundProblem = validateReactivateRefund117(op, device);
     if (refundProblem) return refundProblem;
   }
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  return null;
+}
+
+/** #565 p7: strict shape of the typed first-visibility companion attached to a model update. */
+function validatePageVisibility117(op: Operation): string | null {
+  const raw = op.pageVisibility117;
+  if (raw === undefined) return null;
+  if (op.entity !== 'model' || op.kind !== 'update') return 'bad_page_visibility117';
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'bad_page_visibility117';
+  const allowed = new Set([
+    'settingId', 'settingBaseRevision', 'visible', 'fields', 'previousModelFields', 'previousSettingFields',
+  ]);
+  if (Object.keys(raw).some((key) => !allowed.has(key))) return 'bad_page_visibility117';
+  if (raw.settingId !== SETTING_ID) return 'bad_fields:pageVisibility117:setting';
+  if (!Number.isSafeInteger(raw.settingBaseRevision) || raw.settingBaseRevision < 0) {
+    return 'bad_fields:pageVisibility117:revision';
+  }
+  if (typeof raw.visible !== 'boolean') return 'bad_fields:pageVisibility117:visible';
+  if (!raw.fields || typeof raw.fields !== 'object' || Array.isArray(raw.fields)) {
+    return 'bad_fields:pageVisibility117:fields';
+  }
+  const keys = Object.keys(raw.fields);
+  if (keys.length !== 1 || keys[0] !== 'page117' || typeof raw.fields.page117 !== 'string') {
+    return 'bad_fields:pageVisibility117:page117';
+  }
+  const fieldsProblem = validatePatch(raw.fields, 'setting');
+  if (fieldsProblem) return fieldsProblem;
+  for (const snapshot of [raw.previousModelFields, raw.previousSettingFields]) {
+    if (snapshot === undefined) continue;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+      return 'bad_fields:pageVisibility117:previous';
+    }
+  }
   return null;
 }
 
@@ -3191,7 +3366,8 @@ function toRemote(row: RecordRow): RemoteRecord {
  * payment so it can restore the sold marker/restored draft without losing what the florist captured.
  */
 async function withCounterRelated117(env: Env, op: Operation, result: OpResult): Promise<OpResult> {
-  if ((!op.counterSale117 && !op.counterReversal117) || result.status === 'applied' || result.status === 'duplicate') return result;
+  if ((!op.counterSale117 && !op.counterReversal117 && !op.pageVisibility117)
+    || result.status === 'applied' || result.status === 'duplicate') return result;
   const related = [...(result.related ?? [])];
   const seen = new Set(related.map((record) => `${record.entity}:${record.id}`));
   const add = async (entity: EntityName, id: unknown) => {
@@ -3210,6 +3386,9 @@ async function withCounterRelated117(env: Env, op: Operation, result: OpResult):
   if (op.counterReversal117) {
     await add('quote', op.counterReversal117.quote?.id);
     await add('payment', op.counterReversal117.payment?.id);
+  }
+  if (op.pageVisibility117) {
+    await add('setting', op.pageVisibility117.settingId);
   }
   return related.length > 0 ? { ...result, related } : result;
 }

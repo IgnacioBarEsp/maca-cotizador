@@ -42,7 +42,15 @@ import { purchaseStyle117 } from './purchaseStyle117';
 import { myPageStyle117 } from './myPageStyle117';
 
 type View117 = 'home' | 'ramos' | 'vitrina' | 'fotos' | 'resenas' | 'redes';
-type DraftRamo117 = { kind: 'ramos'; id: string; name: string; description: string; visible: boolean; photoKey: string | null };
+type DraftRamo117 = {
+  kind: 'ramos';
+  id: string;
+  name: string;
+  description: string;
+  visible: boolean;
+  visibilityDecided: boolean;
+  photoKey: string | null;
+};
 type DraftFoto117 = { kind: 'fotos'; slot: NosotrasSlot117; key: string | null };
 type DraftResena117 = { kind: 'resenas'; id: string; key: string; alt: string; visible: boolean; isNew: boolean };
 type DraftPost117 = {
@@ -112,7 +120,15 @@ function defaultNewId117(): string {
 }
 
 function ramoDraft117(b: PageBouquet117): DraftRamo117 {
-  return { kind: 'ramos', id: b.id, name: b.name, description: b.description, visible: b.page.visible, photoKey: b.photoKey };
+  return {
+    kind: 'ramos',
+    id: b.id,
+    name: b.name,
+    description: b.description,
+    visible: b.page.visible,
+    visibilityDecided: false,
+    photoKey: b.photoKey,
+  };
 }
 
 function reviewDraft117(review: PageReview117, isNew: boolean): DraftResena117 {
@@ -776,7 +792,7 @@ export function MyPage117(props: MyPageProps117) {
     const change: PageChange117 = {
       kind: 'model',
       id: draft.id,
-      page: { visible: draft.visible },
+      ...(draft.visibilityDecided ? { page: { visible: draft.visible } } : {}),
       fields,
       ...(prepared ? { photos: prepared } : {}),
     };
@@ -958,7 +974,7 @@ export function MyPage117(props: MyPageProps117) {
                 disabled={ro}
                 onChange={(event) => {
                   const checked = event.target.checked;
-                  setDraft((current) => (current && current.kind === 'ramos' ? { ...current, visible: checked } : current));
+                  setDraft((current) => (current && current.kind === 'ramos' ? { ...current, visible: checked, visibilityDecided: true } : current));
                 }}
               />
               <span>Mostrar en mi página</span>

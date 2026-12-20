@@ -254,6 +254,13 @@ async function changeInput(node: NodeT, value: string): Promise<void> {
   await settle();
 }
 
+async function changeCheckbox(node: NodeT, checked: boolean): Promise<void> {
+  const handler = reactProps(node)?.onChange;
+  if (typeof handler !== 'function') throw new Error('El control no responde.');
+  await act(async () => { handler({ target: { value: '', checked }, currentTarget: { value: '', checked } }); });
+  await settle();
+}
+
 describe('MyPage117: Mi página del taller montada', () => {
   it('abre el inicio con «Vista previa», precios, las cinco filas y la vista previa local en iframe sandbox', async () => {
     const { preview } = await mountPage();
@@ -286,7 +293,7 @@ describe('MyPage117: Mi página del taller montada', () => {
     expect(String(reactProps(frame!)?.srcDoc)).toContain('Ramo Luna');
   });
 
-  it('edita un campo del ramo y guarda con «Guardar cambios»', async () => {
+  it('edita un campo del ramo y guarda sin enviar visible si no se accionó la visibilidad', async () => {
     const source = baseSource();
     const save = vi.fn(async (base: PageSource117, change: PageChange117) => applyTestSave(base, change));
     await mountPage({ source, save });
@@ -298,14 +305,38 @@ describe('MyPage117: Mi página del taller montada', () => {
     await click(byTestId('mypage-save'));
 
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0]![1]).toMatchObject({
+    const change = save.mock.calls[0]![1];
+    expect(change).toMatchObject({
       kind: 'model',
       id: 'r-luna',
-      page: { visible: true },
       fields: { name: 'Ramo Luna público', description: 'Doce rosas ficticias' },
     });
+    expect(change.kind === 'model' ? Object.hasOwn(change, 'page') : true).toBe(false);
     expect(text()).toContain('Ramo Luna público');
     expect(text()).toContain('Visible en la vista previa');
+  });
+
+  it('envía la decisión explícita de visibilidad aunque el control vuelva al estado actual', async () => {
+    const source = baseSource();
+    const save = vi.fn(async (base: PageSource117, change: PageChange117) => applyTestSave(base, change));
+    await mountPage({ source, save });
+
+    await click(byTestId('mypage-open-ramos'));
+    await click(byTestId('mypage-ramo-edit-r-sol'));
+    expect(reactProps(byTestId('mypage-ramo-visible'))?.checked).toBe(false);
+    await changeCheckbox(byTestId('mypage-ramo-visible'), true);
+    await changeCheckbox(byTestId('mypage-ramo-visible'), false);
+    await changeInput(byTestId('mypage-ramo-name'), 'Ramo Sol público');
+    await click(byTestId('mypage-save'));
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]![1]).toMatchObject({
+      kind: 'model',
+      id: 'r-sol',
+      page: { visible: false },
+      fields: { name: 'Ramo Sol público' },
+    });
+    expect(text()).toContain('Oculto · Puedes volver a mostrarlo');
   });
 
   it('oculta y vuelve a mostrar un ramo desde su fila', async () => {

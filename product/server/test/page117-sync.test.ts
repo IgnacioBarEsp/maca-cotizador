@@ -1,20 +1,46 @@
 import { SELF, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { SETTING_ID } from '../../shared/src/domain/seed';
-import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind, type PushResponse } from '../../shared/src/protocol/types';
-import { BASE_URL, newClient, quoteFields, serverRecord, signToken, type TestClient } from './helpers';
+import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation, type OperationKind } from '../../shared/src/protocol/types';
+import { QueryBudget } from '../src/db-budget';
+import type { Env } from '../src/env';
+import { PAGE_EDITOR117_DISABLED_REASON117, PAGE_VISIBILITY_COMPANION_REQUIRED117, push } from '../src/sync';
+import { BASE_URL, deviceOf, newClient, quoteFields, serverRecord, signToken, type TestClient } from './helpers';
 
 const imageKey = () => crypto.randomUUID().replaceAll('-', '');
+const modelFields = (patch: Fields = {}): Fields => ({
+  createdBy: 'uid-ficticio',
+  createdAt: '2026-11-13T18:00:00Z',
+  name: 'Ramo ficticio',
+  description: 'Descripción ficticia',
+  technique: 'Técnica ficticia',
+  recipe: JSON.stringify([{ materialId: 'm-rosa', measure: 'unidad', qty: '1', alternatives: [] }]),
+  active: true,
+  ...patch,
+});
 
-async function pushOne(client: TestClient, entity: EntityName, entityId: string, kind: OperationKind, fields: Fields, baseRevision = 0) {
-  const response = await client.transport.push({
+async function pushOne(
+  client: TestClient,
+  entity: EntityName,
+  entityId: string,
+  kind: OperationKind,
+  fields: Fields,
+  baseRevision = 0,
+  overrides: Partial<Env> = { PAGE_EDITOR117_ENABLED: 'true' },
+) {
+  const operation: Operation = {
+    opId: crypto.randomUUID(),
+    deviceId: client.link.deviceId,
     protocolVersion: PROTOCOL_VERSION,
-    epoch: client.link.epoch,
-    ops: [{ opId: crypto.randomUUID(), deviceId: client.link.deviceId, protocolVersion: PROTOCOL_VERSION, entity, entityId, kind, fields, baseRevision, prevOpId: null }],
-  });
-  expect(response.status).toBe(200);
-  if (!('results' in response.body)) throw new Error('El Worker no devolvió resultados de push.');
-  return response.body.results[0];
+    entity,
+    entityId,
+    kind,
+    fields,
+    baseRevision,
+    prevOpId: null,
+  };
+  const outcome = await push({ ...env, ...overrides } as Env, deviceOf(client), [operation], new QueryBudget());
+  return outcome.results[0];
 }
 
 describe('Mi página rechaza fotos de referencia (#565)', () => {
@@ -55,37 +81,22 @@ describe('Mi página rechaza fotos de referencia (#565)', () => {
 });
 
 describe('revisión obsoleta entre dos sesiones en Mi página (#565, tarea 4.1)', () => {
-  const modelFields = (patch: Fields = {}): Fields => ({
-    createdBy: 'uid-ficticio',
-    createdAt: '2026-11-13T18:00:00Z',
-    name: 'Ramo ficticio',
-    description: 'Descripción ficticia',
-    technique: 'Técnica ficticia',
-    recipe: JSON.stringify([{ materialId: 'm-rosa', measure: 'unidad', qty: '1', alternatives: [] }]),
-    active: true,
-    ...patch,
-  });
-
   async function pushOp(client: TestClient, op: {
     entity: EntityName;
     entityId: string;
     fields: Fields;
     baseRevision?: number;
-  }) {
-    const response = await client.transport.push({
+  }, overrides: Partial<Env> = { PAGE_EDITOR117_ENABLED: 'true' }) {
+    const operation: Operation = {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
       protocolVersion: PROTOCOL_VERSION,
-      epoch: client.link.epoch,
-      ops: [{
-        opId: crypto.randomUUID(),
-        deviceId: client.link.deviceId,
-        protocolVersion: PROTOCOL_VERSION,
-        kind: 'update',
-        prevOpId: null,
-        ...op,
-      }],
-    });
-    expect(response.status).toBe(200);
-    return (response.body as PushResponse).results[0];
+      kind: 'update',
+      prevOpId: null,
+      ...op,
+    };
+    const outcome = await push({ ...env, ...overrides } as Env, deviceOf(client), [operation], new QueryBudget());
+    return outcome.results[0];
   }
 
   it('el segundo teléfono recibe stale_revision y no pisa lo guardado del primero', async () => {
@@ -142,5 +153,301 @@ describe('revisión obsoleta entre dos sesiones en Mi página (#565, tarea 4.1)'
     const after = (await serverRecord('setting', SETTING_ID))!;
     expect(after.revision).toBe(before.revision);
     expect(after.fields).toBe(before.fields);
+  });
+});
+
+describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', () => {
+  const companionPage = JSON.stringify({ prices: 'off', published: { bouquets: true } });
+  const visibleModelPage = JSON.stringify({ visible: true, slug: 'ramo-companion' });
+
+  function pushWith(client: TestClient, operation: Operation, overrides: Partial<Env> = {}) {
+    return push({ ...env, ...overrides } as Env, deviceOf(client), [operation], new QueryBudget());
+  }
+
+  async function seedCompanion(client: TestClient) {
+    const modelId = `modelo-${crypto.randomUUID()}`;
+    expect(await pushOne(client, 'model', modelId, 'create', modelFields(), 0)).toMatchObject({ status: 'applied' });
+    const currentSetting = (await serverRecord('setting', SETTING_ID))!;
+    expect(await pushWith(client, {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting',
+      entityId: SETTING_ID,
+      kind: 'update',
+      fields: { page117: JSON.stringify({ prices: 'off' }) },
+      baseRevision: currentSetting.revision,
+      prevOpId: null,
+    }, { PAGE_EDITOR117_ENABLED: 'true' })).toMatchObject({ results: [{ status: 'applied' }] });
+    return {
+      modelId,
+      model: (await serverRecord('model', modelId))!,
+      setting: (await serverRecord('setting', SETTING_ID))!,
+    };
+  }
+
+  function visibilityOp(
+    client: TestClient,
+    fixture: { modelId: string; model: { revision: number }; setting: { revision: number } },
+    overrides: { opId?: string; modelRevision?: number; settingRevision?: number; companionPage?: string } = {},
+  ): Operation {
+    return {
+      opId: overrides.opId ?? crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'model',
+      entityId: fixture.modelId,
+      kind: 'update',
+      fields: { page117: visibleModelPage },
+      baseRevision: overrides.modelRevision ?? fixture.model.revision,
+      prevOpId: null,
+      pageVisibility117: {
+        settingId: SETTING_ID,
+        settingBaseRevision: overrides.settingRevision ?? fixture.setting.revision,
+        visible: true,
+        fields: { page117: overrides.companionPage ?? companionPage },
+      },
+    };
+  }
+
+  it('con PAGE_EDITOR117_ENABLED=true publica modelo y ajuste juntos', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const operation = visibilityOp(client, fixture);
+    const result = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+
+    expect(result).toMatchObject({
+      opId: operation.opId,
+      status: 'applied',
+      record: {
+        entity: 'model',
+        id: fixture.modelId,
+        revision: fixture.model.revision + 1,
+        lastOpId: operation.opId,
+        fields: { page117: visibleModelPage },
+      },
+    });
+    expect(result.related).toHaveLength(1);
+    expect(result.related?.[0]).toMatchObject({
+      entity: 'setting',
+      id: SETTING_ID,
+      revision: fixture.setting.revision + 1,
+      lastOpId: operation.opId,
+      fields: { page117: companionPage },
+    });
+
+    const storedModel = (await serverRecord('model', fixture.modelId))!;
+    expect(storedModel.revision).toBe(fixture.model.revision + 1);
+    expect(storedModel.last_op_id).toBe(operation.opId);
+    expect(JSON.parse(storedModel.fields) as Fields).toMatchObject({ page117: visibleModelPage });
+    const storedSetting = (await serverRecord('setting', SETTING_ID))!;
+    expect(storedSetting.revision).toBe(fixture.setting.revision + 1);
+    expect(storedSetting.last_op_id).toBe(operation.opId);
+    expect(JSON.parse(storedSetting.fields) as Fields).toMatchObject({ page117: companionPage });
+  });
+
+  it('rechaza una revisión obsoleta del modelo sin modificar modelo ni ajuste', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const operation = visibilityOp(client, fixture, { modelRevision: fixture.model.revision - 1 });
+    const result = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+
+    expect(result).toMatchObject({ opId: operation.opId, status: 'conflict', reason: 'stale_revision' });
+    expect(await serverRecord('model', fixture.modelId)).toEqual(fixture.model);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+  });
+
+  it('rechaza una revisión obsoleta del ajuste sin modificar modelo ni ajuste', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const operation = visibilityOp(client, fixture, { settingRevision: fixture.setting.revision - 1 });
+    const result = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+
+    expect(result).toMatchObject({ opId: operation.opId, status: 'conflict', reason: 'stale_revision' });
+    expect(await serverRecord('model', fixture.modelId)).toEqual(fixture.model);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+  });
+
+  it('con PAGE_EDITOR117_ENABLED=false no cambia registros y el mismo opId puede reintentarse', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const operation = visibilityOp(client, fixture);
+
+    const disabled = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'false' })).results[0]!;
+    expect(disabled).toMatchObject({
+      opId: operation.opId,
+      status: 'invalid',
+      reason: PAGE_EDITOR117_DISABLED_REASON117,
+    });
+    expect(await serverRecord('model', fixture.modelId)).toEqual(fixture.model);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+
+    const retried = (await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(retried).toMatchObject({
+      opId: operation.opId,
+      status: 'applied',
+      record: { entity: 'model', id: fixture.modelId, revision: fixture.model.revision + 1, lastOpId: operation.opId },
+    });
+    expect(retried.related?.[0]).toMatchObject({
+      entity: 'setting',
+      id: SETTING_ID,
+      revision: fixture.setting.revision + 1,
+      lastOpId: operation.opId,
+    });
+    expect((await serverRecord('model', fixture.modelId))!.revision).toBe(fixture.model.revision + 1);
+    expect((await serverRecord('setting', SETTING_ID))!.revision).toBe(fixture.setting.revision + 1);
+  });
+
+  it('PAGE_EDITOR117_ENABLED literal true gobierna toda escritura #565 y ningún alias la habilita', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const settingOp = (fields: Fields): Operation => ({
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting',
+      entityId: SETTING_ID,
+      kind: 'update',
+      fields,
+      baseRevision: fixture.setting.revision,
+      prevOpId: null,
+    });
+    const modelOp: Operation = {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'model',
+      entityId: fixture.modelId,
+      kind: 'update',
+      fields: { page117: visibleModelPage },
+      baseRevision: fixture.model.revision,
+      prevOpId: null,
+    };
+    const writes = [
+      settingOp({ page117: JSON.stringify({ prices: 'all' }) }),
+      settingOp({ pagePosts117: JSON.stringify([]) }),
+      modelOp,
+      visibilityOp(client, fixture),
+    ];
+    const blockedEnvs: Partial<Env>[] = [
+      {},
+      { PAGE_EDITOR117_ENABLED: 'TRUE' },
+      { PROD_PAGE_EDITOR117_ENABLED: 'true' } as unknown as Partial<Env>,
+      { PROD_PAGE_EDITOR_ENABLED: 'true' } as unknown as Partial<Env>,
+    ];
+    for (const operation of writes) {
+      for (const overrides of blockedEnvs) {
+        expect((await pushWith(client, operation, overrides)).results[0])
+          .toMatchObject({ status: 'invalid', reason: PAGE_EDITOR117_DISABLED_REASON117 });
+      }
+    }
+    expect(await serverRecord('model', fixture.modelId)).toEqual(fixture.model);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+  });
+
+  it('el ajuste ordinario no pone bouquets en true aunque cambie precios, publicación o reseña; las otras secciones con bouquets igual sí guardan', async () => {
+    const client = await newClient();
+    const fixture = await seedCompanion(client);
+    const key = imageKey();
+    const reviews = [{ id: 'r-565', key, alt: 'Reseña ficticia', visible: true }];
+    const posts = JSON.stringify([{ id: 'p-565', kind: 'blog', title: 'Nota ficticia', date: '2026-11-13', visible: true }]);
+    const baseFields = {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting' as const,
+      entityId: SETTING_ID,
+      kind: 'update' as const,
+      baseRevision: fixture.setting.revision,
+      prevOpId: null,
+    };
+    const rejected = await pushWith(client, {
+      ...baseFields,
+      fields: {
+        page117: JSON.stringify({
+          prices: 'all',
+          reviews,
+          published: { bouquets: true, reviews: true, blog: true, redes: false },
+        }),
+        pagePosts117: posts,
+      },
+    }, { PAGE_EDITOR117_ENABLED: 'true' });
+    expect(rejected.results[0]).toMatchObject({
+      status: 'invalid',
+      reason: PAGE_VISIBILITY_COMPANION_REQUIRED117,
+    });
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+
+    const allowed = await pushWith(client, {
+      ...baseFields,
+      opId: crypto.randomUUID(),
+      fields: {
+        page117: JSON.stringify({
+          prices: 'all',
+          reviews,
+          published: { bouquets: false, reviews: true, blog: true, redes: false },
+        }),
+        pagePosts117: posts,
+      },
+    }, { PAGE_EDITOR117_ENABLED: 'true' });
+    expect(allowed.results[0]).toMatchObject({ status: 'applied' });
+    const storedFields = JSON.parse((await serverRecord('setting', SETTING_ID))!.fields) as Fields;
+    const stored = JSON.parse(storedFields.page117 as string) as {
+      prices: string;
+      published: Record<string, boolean>;
+    };
+    expect(stored.prices).toBe('all');
+    expect(stored.published).toEqual({ bouquets: false, reviews: true, blog: true, redes: false });
+  });
+
+  it('el compañero solo puede cambiar bouquets y compara normalizados los demás published flags sin borrarlos', async () => {
+    const client = await newClient();
+    const seed = await seedCompanion(client);
+    const marked = await pushWith(client, {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting',
+      entityId: SETTING_ID,
+      kind: 'update',
+      fields: {
+        page117: JSON.stringify({
+          prices: 'off',
+          published: { bouquets: false, reviews: true, blog: false, redes: true },
+        }),
+      },
+      baseRevision: seed.setting.revision,
+      prevOpId: null,
+    }, { PAGE_EDITOR117_ENABLED: 'true' });
+    expect(marked.results[0]).toMatchObject({ status: 'applied' });
+    const fixture = { ...seed, setting: (await serverRecord('setting', SETTING_ID))! };
+    const invalidPages = [
+      { prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: true } },
+      { prices: 'off', published: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { prices: 'off', published: { bouquets: true, reviews: true, blog: false, redes: false } },
+      { prices: 'off', published: { bouquets: true } },
+      { prices: 'all', published: { bouquets: true, reviews: true, blog: false, redes: true } },
+    ];
+    for (const page of invalidPages) {
+      const operation = visibilityOp(client, fixture, { companionPage: JSON.stringify(page) });
+      expect((await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0])
+        .toMatchObject({ status: 'invalid', reason: 'bad_fields:page117:publicado' });
+    }
+    expect(await serverRecord('model', fixture.modelId)).toEqual(fixture.model);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(fixture.setting);
+
+    const operation = visibilityOp(client, fixture, {
+      companionPage: JSON.stringify({
+        prices: 'off',
+        published: { bouquets: true, reviews: true, blog: false, redes: true },
+      }),
+    });
+    expect((await pushWith(client, operation, { PAGE_EDITOR117_ENABLED: 'true' })).results[0])
+      .toMatchObject({ status: 'applied' });
+    const storedFields = JSON.parse((await serverRecord('setting', SETTING_ID))!.fields) as Fields;
+    const stored = JSON.parse(storedFields.page117 as string) as {
+      published: Record<string, boolean>;
+    };
+    expect(stored.published).toEqual({ bouquets: true, reviews: true, blog: false, redes: true });
   });
 });

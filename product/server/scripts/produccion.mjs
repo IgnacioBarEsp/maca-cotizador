@@ -564,11 +564,19 @@ export async function productionConfig(baseText, env, { compareWithQa = true, al
     ...config.vars,
     FIREBASE_PROJECT_ID: value('PROD_FIREBASE_PROJECT_ID'),
     WORKSHOP_ID: value('PROD_WORKSHOP_ID'),
-    // Mi página (#565): la ruta pública solo publica el taller de esta entrada aislada.
-    PUBLIC_PAGE_WORKSHOP: value('PROD_WORKSHOP_ID'),
     // Wrangler pisa en cada deploy las variables puestas en el panel: la llave tiene que ir aquí, ya limpia.
     BACKUP_PUBLIC_JWK: key.publicJwk,
   };
+  // #565 p7: the public page is one explicit gate with a valid workshop, never on by default; no aliases.
+  const exposePublicPage = env.PROD_PUBLIC_PAGE_ENABLED === 'true';
+  if (exposePublicPage) config.vars.PUBLIC_PAGE_WORKSHOP = value('PROD_WORKSHOP_ID');
+  else delete config.vars.PUBLIC_PAGE_WORKSHOP;
+  // The candidate page-editor writes obey only the exact literal PAGE_EDITOR117_ENABLED=true, never aliases.
+  if (env.PAGE_EDITOR117_ENABLED === 'true') {
+    config.vars.PAGE_EDITOR117_ENABLED = 'true';
+  } else {
+    delete config.vars.PAGE_EDITOR117_ENABLED;
+  }
   return { config, thumbprint: key.thumbprint };
 }
 

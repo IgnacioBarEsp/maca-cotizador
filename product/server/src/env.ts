@@ -43,6 +43,8 @@ export interface Env {
    * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
+  PAGE_EDITOR117_ENABLED?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
@@ -71,6 +73,14 @@ export function presentationWriterHeld(env: Env): boolean {
 export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_ENABLED'>): boolean {
   return env.ORDER_EXTENSIONS117_ENABLED === 'true';
 }
+
+/** #565 p7: only the exact literal "true" enables the page editor writes; absent, false or aliases keep it off. */
+export function pageEditor117Enabled(env: Pick<Env, 'PAGE_EDITOR117_ENABLED'>): boolean {
+  return env.PAGE_EDITOR117_ENABLED === 'true';
+}
+
+/** Alias kept for callers of the branch name. */
+export const pageEditorEnabled117 = pageEditor117Enabled;
 
 /** #624 alias kept for callers of the branch name. */
 export const orderExtensionsEnabled117 = orderExtensions117Enabled;

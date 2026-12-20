@@ -1471,6 +1471,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
+  // #565 p7: Mi página lee y previsualiza siempre; editar y llamar a pageWrite solo con el flag exacto en compilación.
+  const pageWritersEnabled = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
+  const pageCanEdit = canEdit && pageWritersEnabled;
+  const pageEditId = pageWritersEnabled ? tools?.pageEditId ?? null : null;
   const presentationBinScope =
     session === null
       ? null
@@ -2087,6 +2091,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   // Mi página usa el mismo guard con permiso 'catalogo', pero deja pasar su conflicto (diálogo «Elegir»), la revisión
   // obsoleta y la validación con su propio texto en vez de «No autorizado» (M4 de #565). Fechas no cambia.
   const pageWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    if (!pageWritersEnabled) return null;
     return await datesChange117(api, writeGuard(), work, 'catalogo', pageSaveFailure117);
   };
 
@@ -2743,15 +2748,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             />
           ) : toolsPage === 'manage' ? (
             <MyPage117
-              key={`${workshop}|${canEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${tools.pageEditId ?? ''}`}
+              key={`${workshop}|${pageCanEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${pageEditId ?? ''}`}
               today={localDate(new Date())}
               now={() => new Date().toISOString()}
-              canEdit={canEdit}
+              canEdit={pageCanEdit}
               load={() => {
                 const guard = writeGuard();
                 return loadPage117(port.deps, () => writeLive117(guard, null));
               }}
               save={async (base, change) => {
+                if (!pageWritersEnabled) throw new Error('No autorizado');
                 const saved = await pageWrite((deps, live) => savePage117(deps, live, base, change));
                 if (saved === null) throw new Error('No autorizado');
                 return saved;
@@ -2762,7 +2768,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                   window.open(landingUrl117(), '_blank', 'noopener,noreferrer');
                 }
               }}
-              editId={tools.pageEditId ?? null}
+              editId={pageEditId}
               newId={Crypto.randomUUID}
               photos={photos}
             />
@@ -2773,7 +2779,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               quote={model => { setStartRecipe(model); home(); }}
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
-              pageEdit={id => openTools('manage', 'more', { pageEditId: id })}
+              pageEdit={id => openTools('manage', 'more', pageWritersEnabled ? { pageEditId: id } : {})}
             />
           ) : toolsPage === 'preferences' ? (
             <Preferences117
