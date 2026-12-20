@@ -10,6 +10,7 @@ import { getImage, putImage } from './images';
 import { answerPublicPage, clientAddress, openPublicPage } from './public-page';
 import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
+import { publicTrack } from './tracking';
 import {
   confirmMaterialMerge117,
   listMaterialMerges117,
@@ -98,6 +99,10 @@ export default {
       await guardIsolatedWorkshop(env);
       if (publicWorkshop !== null) return await answerPublicPage(env, url, publicWorkshop);
 
+      // Seguimiento (#560): sin dispositivo, solo con folio y código; 404 salvo PUBLIC_TRACK=1.
+      const trackResponse = await publicTrack(request, env, url);
+      if (trackResponse) return trackResponse;
+
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
       }
@@ -139,7 +144,7 @@ export default {
         if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
           throw new HttpError('bad_request', { message: `Se esperan de 1 a ${PUSH_BATCH_LIMIT} operaciones con opId.` });
         }
-        const outcome = await push(env, device, body.ops, budget);
+        const outcome = await push(env, device, body.ops, budget, undefined, undefined, body.epoch);
         const response: PushResponse = { epoch, results: outcome.results };
         return json(response, 200, diagnostics(outcome.retries));
       }

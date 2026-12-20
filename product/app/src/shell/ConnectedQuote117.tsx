@@ -97,6 +97,8 @@ import {
   type MetaLotes117,
   type RegistroLista117,
 } from '../order/settings117';
+import { loadTrackSetting117, orderExtensions117Enabled, saveOrderTrack117, saveTrackNew117 } from '../order/track117';
+import { openTrackerWindow117, type TrackSettingsSection117Props } from '../ui/TrackSettings117.web';
 import { Rules117 } from '../ui/Rules117';
 import { Bin555 } from '../ui/Bin555';
 import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, isPresentationBinEntry555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
@@ -585,6 +587,7 @@ type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
   initialId?: string;
+  followOpen?: boolean;
 };
 
 type ClientsState117 = {
@@ -1330,13 +1333,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setListOnOpen(false);
   };
 
-  const openAgenda = (id?: string): void => {
+  const openAgenda = (id?: string, followOpen?: boolean): void => {
     setEditing(false);
     setPreset(null);
     setClients(null);
     setTools(null);
     setListOnOpen(false);
-    setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id });
+    setAgenda(id === undefined ? { session, workshop } : { session, workshop, initialId: id, ...(followOpen ? { followOpen: true } : {}) });
   };
 
   const openClients = (): void => {
@@ -1998,6 +2001,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
     ...orderBaseProps,
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
+    ...(agenda.followOpen === true ? { followOpen: true } : {}),
   } : null;
 
   // Si la pausa se activa con la ruta de Papelera ya abierta, se muestra Más sin perder el lector ni el tracker.
@@ -2007,6 +2011,30 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     reviewInbox: true,
     onReviewBack: () => openTools('more', 'more', { focusMore: 'review' }),
   } : null;
+
+  const trackSettings117: TrackSettingsSection117Props | undefined = orderExtensions117Enabled() ? {
+    canEditSetting: canEdit && canWritePermission('catalogo'),
+    canEditOrders: canWritePermission('pedidos'),
+    orders: api.orderData?.orders ?? [],
+    now: () => new Date(port.deps.now()),
+    load: async () => {
+      const guard = writeGuard();
+      return await loadTrackSetting117(port.deps, () => writeLive117(guard, null));
+    },
+    saveNew: async (base, on) => {
+      const guard = writeGuard();
+      const saved = await mutateOrders('catalogo', async (deps, live) => await saveTrackNew117(deps, () => live(), base, on), guard);
+      if (saved === null) throw new Error('No autorizado');
+      return saved;
+    },
+    saveOrder: async (order, next) => {
+      const guard = writeGuard();
+      const saved = await mutateOrders('pedidos', async (deps, live) => await saveOrderTrack117(deps, () => live(), order, next), guard);
+      if (saved !== true) throw new Error('No autorizado');
+    },
+    openOrder: id => openAgenda(id, true),
+    openTracker: openTrackerWindow117,
+  } : undefined;
 
   return (
     <View style={{ flex: 1 }}>
@@ -2059,9 +2087,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'catalog') openTools('catalog');
                 else if (target === 'manage') openTools('manage');
                 else if (target === 'preferences') openTools('preferences');
+                else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if ((target as string) === 'dates') openTools('dates');
                 else if ((target as string) === 'alerts') openTools('alerts');
-                else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if (target === 'people') openTools('people');
                 else if (target === 'rules') openTools('rules');
                 else if ((target as string) === 'account' || (target as string) === 'cuenta') openAccount('more', 'more');
@@ -2114,6 +2142,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 stockFocusToken.current += 1;
                 openTools('purchases', 'workshopSettings', { focusStock: stockFocusToken.current });
               }}
+              {...(trackSettings117 === undefined ? {} : { track: trackSettings117 })}
               onRules={() => openTools('rules', 'workshopSettings')}
               onPreferences={() => openTools('preferences', 'workshopSettings')}
               onAccount={() => openAccount('workshopSettings', 'settings')}
