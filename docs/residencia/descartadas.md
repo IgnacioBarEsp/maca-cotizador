@@ -242,6 +242,24 @@ En Personas del taller, el HTML confirma «Rechazar solicitud» con «Podrás de
 
 En producción, la primera publicación conserva Quitar acceso desactivado con `preparar_reversion_personas=true`. La segunda exige que el Worker guardado para reversión reconozca las cuentas retiradas. Con texto al 200 %, la hoja de confirmación se desplaza y conserva el foco en Cancelar.
 
+### #560 · Seguimiento público de pedidos
+
+El small de Ajustes del taller dice «Quien tenga el enlace y el folio verá el avance y la foto elegida.» en vez de «Quien tenga el folio…» de v1.17. El folio es consecutivo y D-016 pide un token no adivinable, así que la consulta abre con el código del enlace y el folio; prometer acceso solo con el folio sería falso. El placeholder es «Ej. D3-0142», con el formato real del folio, en vez de «Ej. MA-103». No se muestra la hora de entrega, como en v1.17.
+
+- El límite de 20 intentos fallidos por folio y hora solo frena códigos incorrectos: el código se compara primero en tiempo constante y el código correcto abre siempre, aunque el folio haya agotado intentos. Motivo: los folios son consecutivos y el código tiene 49 bits, así que bloquear también el código correcto permitiría a pocas IP apagar el seguimiento de todos. El límite por IP (10 por minuto) se conserva. Las consultas sin código («Abrir consulta de folio», «Consultar otro folio») no gastan intentos: solo cuenta un código incorrecto.
+
+Pantalla (P-116, F-24):
+
+- El bloque del pedido dice «Quien tenga el enlace y el folio verá el avance y la foto que elijas.», por la misma razón que el small de Ajustes.
+- Apagar el seguimiento de un pedido pide confirmar con «Desactivar seguimiento» y «Cancelar». En v1.17 basta el switch. El enlace compartido deja de abrir y volver a encender genera un código nuevo, así que no hay «Deshacer» que lo recupere.
+- «Foto que verá tu cliente» ofrece «Foto del ramo» y «Sin foto». No ofrece «Foto adjunta»: aquí las fotos adjuntas son de referencia y quedan privadas (D-022), y el Worker las rechaza.
+- Mientras el Worker no devuelve el código, un pedido encendido dice «El enlace estará listo cuando el pedido llegue al taller.» en lugar de «Copiar enlace» y «Ver seguimiento de …».
+- El folio de una cotización sin pedido no abre «Ver cotización» ni «Ver seguimiento»: dice «Escribe el folio completo tal como aparece en Agenda.». Las cotizaciones sueltas quedan para su propio SDD.
+- «Ver como cliente» muestra la misma tarjeta en un diálogo, armada en el dispositivo y sin compartir nada. En v1.17 abría una vista privada en otra pestaña. «Ver seguimiento de …» y «Abrir consulta de folio» sí abren la página pública en otra pestaña, sin `opener` ni `Referer`.
+- La página pública usa los textos literales del design y los colores de v1.17. El archivo aparte `seguimiento-maca-v1.17.html` no está en la copia de trabajo, así que su composición se contrasta en la tarea 3.2. El aviso de límite, «Demasiados intentos. Espera un momento e intenta de nuevo.», no existe en v1.17.
+- Hasta #557, «Ajustes del taller» muestra solo la sección «Seguimiento de pedidos». Tema, listas, Compras y los accesos a Reglas y Preferencias llegan con ese SDD.
+- Sin el permiso, el switch no cambia y explica qué permiso falta.
+
 ## Decisión posterior
 
 Una vez verificado el prototipo programado, revisar cada fila con Ignacio. Elegir si se descarta definitivamente, se conserva como idea o se prueba por separado. Cualquier incorporación visible necesita nueva aprobación.
