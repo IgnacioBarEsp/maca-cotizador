@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { modelTotals, recipeLines, type Material, type Model } from '../src/domain/catalog';
 import {
   consumedCostCents, InvalidPresentationError, isValidPresentation, purchaseFor,
-  selectablePresentations, unitCost, unitCostCents, type MaterialPresentation,
+  seasonPriceForUnits, selectablePresentations, unitCost, unitCostCents, type MaterialPresentation,
 } from '../src/domain/material-presentations';
 import type { Factor } from '../src/domain/pricing';
+import { validateRecord } from '../src/domain/dictionary';
 
 // Fictitious catalog: names and prices are invented, never MACA's.
 const factors: Factor[] = [{ id: 'f100', label: '100 %', multiplier: '2', isBase: true }];
@@ -103,6 +104,18 @@ describe('presentaciones de insumo (#176)', () => {
     expect(isValidPresentation({ ...paquete10, packagePriceCents: 10.5 })).toBe(false);
   });
 
+  it('valida la unidad propia opcional de la presentación con las unidades vigentes (#607)', () => {
+    expect(isValidPresentation({ ...paquete10, recipeUnit: 'caja' })).toBe(true);
+    expect(isValidPresentation({ ...paquete10 })).toBe(true);
+    for (const recipeUnit of ['kilo', '', 4, null]) {
+      const mala = { ...paquete10, id: 'p-mala-unidad', recipeUnit } as unknown as MaterialPresentation;
+      expect(isValidPresentation(mala)).toBe(false);
+      const material: Material = { ...base, presentations: [mala] };
+      expect(selectablePresentations(material)).toEqual([]);
+      expect(() => purchaseFor(material, 'p-mala-unidad')).toThrow(InvalidPresentationError);
+    }
+  });
+
   it('un precio cero es un costo válido de cero', () => {
     const regalo = { ...paquete10, packagePriceCents: 0 };
     expect(isValidPresentation(regalo)).toBe(true);
@@ -123,5 +136,88 @@ describe('presentaciones de insumo (#176)', () => {
     expect(modelTotals(model('p-old'), mapOf(conPresentaciones), factors).costCents).toBe(1600);
     const renombrado: Material = { ...base, presentations: [{ ...paquete10, label: 'Bonche de 10' }] };
     expect(modelTotals(model('p-10'), mapOf(renombrado), factors).costCents).toBe(2000);
+  });
+
+  it('una presentación marcada como base reutiliza la vigencia de temporada del material', () => {
+    const actual: MaterialPresentation = {
+      id: 'p-base', label: 'Actual', unitsPerPackage: 10, packagePriceCents: 25000,
+      seasonPriceCents: 30000, active: true, base: true,
+    };
+    const activo = { ...base, seasonActive117: true, presentations: [actual] };
+    const expirado = { ...base, seasonActive117: false, presentations: [actual] };
+    expect(purchaseFor(activo, 'p-base', false)).toMatchObject({
+      presentationId: 'p-base', packagePriceCents: 30000, unitsPerPackage: 10,
+      seasonApplied: true, otherPriceCents: 25000,
+    });
+    expect(purchaseFor(expirado, 'p-base', true)).toMatchObject({
+      presentationId: 'p-base', packagePriceCents: 25000, unitsPerPackage: 10,
+      seasonApplied: false, otherPriceCents: 30000,
+    });
+    expect(purchaseFor(expirado, 'p-base', true)).toMatchObject(
+      { packagePriceCents: purchaseFor(expirado).packagePriceCents, seasonApplied: purchaseFor(expirado).seasonApplied },
+    );
+    expect(selectablePresentations({ presentations: [{ ...paquete10, base: 'sí' as unknown as true }] })).toEqual([]);
+    expect(isValidPresentation({ ...paquete10, base: false })).toBe(false);
+    expect(isValidPresentation({ ...paquete10, base: true })).toBe(true);
+  });
+
+  it('escala la temporada exacta de la presentación base y no reactiva copias obsoletas', () => {
+    expect(seasonPriceForUnits(31000, 10, 5)).toBe(15500);
+    expect(seasonPriceForUnits(1000, 3, 3)).toBe(1000);
+    expect(seasonPriceForUnits(1000, 3, 2)).toBe(667);
+    expect(seasonPriceForUnits(1000, 3, 1)).toBe(333);
+    expect(seasonPriceForUnits(null, 3, 1)).toBeNull();
+    expect(() => seasonPriceForUnits(-1, 3, 1)).toThrow(RangeError);
+    expect(() => seasonPriceForUnits(1000, 0, 1)).toThrow(RangeError);
+
+    const actual: MaterialPresentation = {
+      id: 'p-base', label: 'Actual', unitsPerPackage: 5, packagePriceCents: 12000,
+      seasonPriceCents: 27000, active: true, base: true,
+    };
+    const activo = { ...base, seasonPriceCents: 31000, unitsPerPackage: 10, seasonActive117: true, presentations: [actual] };
+    const expirado = { ...base, seasonPriceCents: 31000, unitsPerPackage: 10, seasonActive117: false, presentations: [actual] };
+    expect(purchaseFor(activo, 'p-base', false)).toMatchObject({
+      packagePriceCents: 15500, unitsPerPackage: 5, seasonApplied: true, otherPriceCents: 12000,
+    });
+    expect(purchaseFor(expirado, 'p-base', true)).toMatchObject({
+      packagePriceCents: 12000, unitsPerPackage: 5, seasonApplied: false, otherPriceCents: 15500,
+    });
+    const sinTemporada = { ...base, seasonPriceCents: null, seasonActive117: true, presentations: [actual] };
+    expect(purchaseFor(sinTemporada, 'p-base', true)).toMatchObject({
+      packagePriceCents: 12000, seasonApplied: false, otherPriceCents: null,
+    });
+    const conCentavos = {
+      ...base,
+      unitsPerPackage: 3,
+      seasonPriceCents: 1000,
+      seasonActive117: true,
+      presentations: [{ ...actual, unitsPerPackage: 3, seasonPriceCents: 999 }],
+    };
+    expect(purchaseFor(conCentavos, 'p-base', false)).toMatchObject({
+      packagePriceCents: 1000, unitsPerPackage: 3, seasonApplied: true, otherPriceCents: 12000,
+    });
+  });
+
+  it('una presentación base pendiente no activa temporada ni se ofrece', () => {
+    const pendiente: MaterialPresentation = {
+      id: 'p-pending', label: 'Actual', unitsPerPackage: 5, packagePriceCents: null,
+      seasonPriceCents: 15500, active: true, base: true,
+    };
+    const material = { ...base, seasonActive117: true, presentations: [pendiente] };
+    expect(() => purchaseFor(material, 'p-pending', true)).toThrow(InvalidPresentationError);
+    expect(selectablePresentations(material)).toEqual([]);
+  });
+
+  it('el diccionario acepta el marcador base opcional y rechaza valores inválidos', () => {
+    const materialFields = {
+      createdBy: 'lab', createdAt: '2026-12-20T00:00:00Z', name: 'Flor ficticia', kind: 'flor',
+      recipeUnit: 'tallo', packagePriceCents: 25000, unitsPerPackage: 10,
+      applyFactor: true, active: true,
+    };
+    const presentation = { id: 'p-base', label: 'Actual', unitsPerPackage: 10, packagePriceCents: 25000, active: true };
+    expect(validateRecord('material', { ...materialFields, presentations: JSON.stringify([{ ...presentation, base: true }]) })).toBeNull();
+    expect(validateRecord('material', { ...materialFields, presentations: JSON.stringify([presentation]) })).toBeNull();
+    expect(validateRecord('material', { ...materialFields, presentations: JSON.stringify([{ ...presentation, base: false }]) })).not.toBeNull();
+    expect(validateRecord('material', { ...materialFields, presentations: JSON.stringify([{ ...presentation, base: 'x' }]) })).not.toBeNull();
   });
 });

@@ -416,3 +416,42 @@ The catalog reader SHALL support explicit recipes per size alongside the existin
 #### Scenario: Review unavailable materials
 - **WHEN** a referenced material is missing, pending or unpriced in any size
 - **THEN** the reader withholds an incomplete card price and recalculates filters and prices after the catalog is corrected.
+
+### Requirement: Unidad de la presentación y decoración del insumo
+
+El catálogo SHALL admitir una unidad propia opcional por presentación de compra y metadatos opcionales `icon` y `color` por insumo. Las presentaciones antiguas heredan la unidad base. Los metadatos ausentes se leen como null.
+
+#### Scenario: Usar una presentación con unidad específica
+
+- **WHEN** una receta de ramo o cotización usa una presentación activa que declara unidad propia
+- **THEN** el renglón usa esa unidad y el costo exacto de su paquete y conserva el ID de presentación
+
+#### Scenario: Leer una receta y una ficha anteriores
+
+- **WHEN** se carga un material sin metadatos y la receta usa la compra base o una presentación antigua sin unidad
+- **THEN** se conservan unidad, precios e historial anteriores y los metadatos ausentes se leen como null
+
+#### Scenario: Conservar decoración al editar otro campo
+
+- **WHEN** se edita un insumo que guarda `icon`, `color` y una o más presentaciones
+- **THEN** su guardado preserva esos campos y las referencias vigentes cuando no se cambian
+
+#### Scenario: Rechazar una unidad inválida
+
+- **WHEN** el diccionario recibe una unidad de presentación fuera de las unidades del catálogo
+- **THEN** rechaza el cambio sin modificar el material
+
+### Requirement: Gestionar presentaciones en ficha web y Excel
+
+La ficha y el pegado desde Excel SHALL permitir guardar presentaciones de la misma flor o insumo, con identidad diferenciada y preservación de los datos anteriores.
+
+#### Scenario: Revisar una ficha con varias presentaciones
+
+- **WHEN** se edita una ficha con presentaciones o metadata decorativa
+- **THEN** se preservan los IDs y los campos fuera de la edición, y los costos pendientes se señalan por presentación
+
+#### Scenario: Pegar varias filas para el mismo insumo
+
+- **WHEN** varias filas válidas en Excel comparten su agrupador Insumo
+- **THEN** la revisión previa agrupa las filas bajo el mismo insumo y muestra una presentación por fila
+- **AND** el formato anterior de una fila por insumo todavía se puede importar

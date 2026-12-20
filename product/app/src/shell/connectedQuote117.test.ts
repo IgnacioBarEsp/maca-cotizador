@@ -384,9 +384,39 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await act(async () => { ui.more!.onOpen('supply'); });
     await redraw();
     expect(ui.purchases).not.toBeNull();
+    expect(ui.purchases!.canEdit).toBe(false);
     let source: unknown = null;
     await act(async () => { source = await ui.purchases!.load(); });
     expect(source).not.toBeNull();
+
+    const fromMore = ui.purchases!;
+    ui.more = null;
+    ui.purchases = null;
+    await act(async () => { fromMore.back(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+    expect(ui.purchases).toBeNull();
+
+    await act(async () => { ui.more!.onOpen('workshopSettings'); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    const settings = ui.workshopSettings!;
+    await act(async () => { settings.onStock(); });
+    await redraw();
+    expect(ui.purchases).not.toBeNull();
+    expect(ui.purchases!.canEdit).toBe(false);
+    source = null;
+    await act(async () => { source = await ui.purchases!.load(); });
+    expect(source).not.toBeNull();
+
+    const fromSettings = ui.purchases!;
+    ui.workshopSettings = null;
+    ui.more = null;
+    ui.purchases = null;
+    await act(async () => { fromSettings.back(); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.more).toBeNull();
   });
 
   it.each([
@@ -439,15 +469,155 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     await act(async () => { ui.workshopSettings!.onStock(); });
     await redraw();
     await redraw();
-    expect(ui.materials).not.toBeNull();
+    expect(ui.purchases).not.toBeNull();
+    expect(ui.materials).toBeNull();
+    let source: unknown = null;
+    await act(async () => { source = await ui.purchases!.load(); });
+    expect(source).not.toBeNull();
 
+    const fromSettings = ui.purchases!;
     ui.workshopSettings = null;
     ui.more = null;
-    await act(async () => { ui.materials!.back(); });
+    ui.purchases = null;
+    await act(async () => { fromSettings.back(); });
     await redraw();
     await redraw();
     expect(ui.workshopSettings).not.toBeNull();
     expect(ui.more).toBeNull();
+
+    const settings = ui.workshopSettings!;
+    ui.workshopSettings = null;
+    ui.more = null;
+    await act(async () => { settings.back(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+    const more = ui.more!;
+    ui.more = null;
+    ui.purchases = null;
+    await act(async () => { more.onOpen('supply'); });
+    await redraw();
+    expect(ui.purchases).not.toBeNull();
+
+    const fromMore = ui.purchases!;
+    ui.more = null;
+    ui.purchases = null;
+    await act(async () => { fromMore.back(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+    expect(ui.purchases).toBeNull();
+  });
+
+  it('#603: el foco de regreso a Ajustes solo se arma al abrir Compras desde su botón', async () => {
+    const world = await makeWorld(['catalogo']);
+
+    // Volver de Compras abierto desde Más no arma foco para Ajustes.
+    await openMore();
+    await act(async () => { ui.more!.onOpen('supply'); });
+    await redraw();
+    expect(ui.purchases).not.toBeNull();
+    const fromMore = ui.purchases!;
+    ui.more = null;
+    ui.purchases = null;
+    await act(async () => { fromMore.back(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+    expect(ui.workshopSettings).toBeNull();
+
+    // Entrada normal a Ajustes: sin señal.
+    await act(async () => { ui.more!.onOpen('workshopSettings'); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.workshopSettings!.focusStockSignal).toBe(0);
+
+    const roundTripFromSettings = async (): Promise<number> => {
+      const settings = ui.workshopSettings!;
+      ui.workshopSettings = null;
+      await act(async () => { settings.onStock(); });
+      await redraw();
+      expect(ui.purchases).not.toBeNull();
+      expect(ui.workshopSettings).toBeNull();
+      const purchases = ui.purchases!;
+      ui.more = null;
+      ui.purchases = null;
+      await act(async () => { purchases.back(); });
+      await redraw();
+      expect(ui.workshopSettings).not.toBeNull();
+      expect(ui.purchases).toBeNull();
+      expect(ui.more).toBeNull();
+      return ui.workshopSettings!.focusStockSignal as number;
+    };
+
+    const firstSignal = await roundTripFromSettings();
+    expect(firstSignal).toBeGreaterThan(0);
+
+    // La señal no cambia al repintar (p. ej. cambio de tema) mientras sigues en Ajustes.
+    await redraw();
+    expect(ui.workshopSettings!.focusStockSignal).toBe(firstSignal);
+
+    // Visita repetida: nueva señal para volver a enfocar el disparador.
+    const secondSignal = await roundTripFromSettings();
+    expect(secondSignal).not.toBe(firstSignal);
+    expect(secondSignal).toBeGreaterThan(firstSignal);
+
+    // Saltar a Preferencias desde Ajustes y volver no deja señal pendiente.
+    const settingsBeforePrefs = ui.workshopSettings!;
+    ui.workshopSettings = null;
+    await act(async () => { settingsBeforePrefs.onPreferences(); });
+    await redraw();
+    expect(ui.prefs).not.toBeNull();
+    const prefs = ui.prefs!;
+    ui.prefs = null;
+    await act(async () => { prefs.onBack(); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.workshopSettings!.focusStockSignal).toBe(0);
+
+    // Saltar de Compras a Flores e insumos tampoco deja señal para Ajustes.
+    const settingsBeforeStock = ui.workshopSettings!;
+    ui.workshopSettings = null;
+    await act(async () => { settingsBeforeStock.onStock(); });
+    await redraw();
+    expect(ui.purchases).not.toBeNull();
+    const toStock = ui.purchases!;
+    ui.purchases = null;
+    await act(async () => { toStock.stock(); });
+    await redraw();
+    expect(ui.materials).not.toBeNull();
+    const stock = ui.materials!;
+    ui.materials = null;
+    await act(async () => { stock.back(); });
+    await redraw();
+    expect(ui.more).not.toBeNull();
+
+    const moreAfterStock = ui.more!;
+    ui.more = null;
+    await act(async () => { moreAfterStock.onOpen('workshopSettings'); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.workshopSettings!.focusStockSignal).toBe(0);
+
+    // Cambio de sesión: se descarta cualquier señal pendiente y la entrada normal no enfoca.
+    const settingsForSession = ui.workshopSettings!;
+    ui.workshopSettings = null;
+    await act(async () => { settingsForSession.onStock(); });
+    await redraw();
+    expect(ui.purchases).not.toBeNull();
+    ui.purchases = null;
+    ui.more = null;
+    const previousSession = world.api.session as unknown as Record<string, unknown>;
+    (world.api as unknown as { session: Record<string, unknown> }).session = {
+      ...previousSession,
+      dataScope: 'scope-2',
+    };
+    await redraw();
+    expect(ui.purchases).toBeNull();
+    expect(ui.workshopSettings).toBeNull();
+
+    await openMore();
+    await act(async () => { ui.more!.onOpen('workshopSettings'); });
+    await redraw();
+    expect(ui.workshopSettings).not.toBeNull();
+    expect(ui.workshopSettings!.focusStockSignal).toBe(0);
   });
 
   it('una colaboradora que abre Personas va a Ajustes del taller (Mi cuenta aún no existe, #562)', async () => {

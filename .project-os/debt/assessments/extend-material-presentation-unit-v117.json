@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "extend-material-presentation-unit-v117",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Contrato opcional con ensayos de legado y retorno. La compatibilidad de escritores y unidades en uso se conserva como requisito explícito de #606 antes de habilitación."
+}

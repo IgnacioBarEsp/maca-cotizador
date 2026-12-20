@@ -6,6 +6,8 @@ import { IndexedDbRecordStore } from '../storage/indexeddb-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { saveMaterial117 } from './materials117';
 import { loadCatalog, type CatalogDeps, type MaterialInput } from './repository';
+import { normalizeName } from '../../../shared/src/domain/catalog';
+import { purchaseFor } from '../../../shared/src/domain/material-presentations';
 import {
   parseSheet117,
   reviewSheet117,
@@ -479,4 +481,649 @@ describe('hoja 117: atomicidad del lote de materiales', () => {
       expect(await store.getMeta('sheet117:draft')).toBe(oldDraft);
     });
   }
+});
+
+describe('hoja 117: presentaciones por insumo (#608)', () => {
+  const HEADER_PRESENTACIONES =
+    'Insumo\tTipo\tPresentación\tUnidad\tPiezas por paquete\tCosto del paquete';
+
+  function presentationText(rows: readonly string[]): string {
+    return [HEADER_PRESENTACIONES, ...rows].join('\n');
+  }
+
+  it('interpreta el encabezado nuevo y conserva el formato legado sin cabecera', () => {
+    const rows = parseSheet117(
+      presentationText([
+        'Rosa ficticia\tFlor\tCaja\ttallo\t10\t250.00',
+        'Rosa ficticia\tFlor\tManojo\ttallo\t5\t130,50',
+      ]),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      name: 'Rosa ficticia',
+      kind: 'flor',
+      unit: 'tallo',
+      presentation: 'Caja',
+      pieces: '10',
+      packageCost: '250.00',
+    });
+    expect(rows[1]).toMatchObject({
+      name: 'Rosa ficticia',
+      presentation: 'Manojo',
+      pieces: '5',
+      packageCost: '130,50',
+    });
+
+    const legacy = parseSheet117(textOf([
+      { name: 'Rosa ficticia', unit: TALLO, base: '12.50', kind: KIND_LABEL },
+    ]));
+    expect(legacy).toEqual([
+      {
+        name: 'Rosa ficticia',
+        unit: TALLO,
+        base: '12.50',
+        kind: '',
+        skip: false,
+      },
+    ]);
+  });
+
+  it('señala presentaciones ambiguas y no aplica un grupo inválido a medias', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        presentations: [
+          { id: 'pres-caja-a', label: 'Caja', unitsPerPackage: 10, packagePriceCents: 1000, active: true },
+          { id: 'pres-caja-b', label: 'caja', unitsPerPackage: 5, packagePriceCents: 500, active: true },
+        ],
+      }),
+    );
+    const items = await materialsOf(d);
+    const ambiguous = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tCaja\ttallo\t12\t30.00']),
+    );
+    const ambiguousReview = reviewSheet117(ambiguous, items);
+    expect(ambiguousReview[0]?.error).toMatch(/varias presentaciones/i);
+    await expect(
+      applySheet117(d, () => true, taller, ambiguous, items),
+    ).rejects.toThrow();
+
+    const repeatedPresentation = parseSheet117(
+      presentationText([
+        'Rosa ficticia\tFlor\tNueva\ttallo\t3\t10.00',
+        'Rosa ficticia\tFlor\tNueva\ttallo\t4\t12.00',
+      ]),
+    );
+    const repeatedReview = reviewSheet117(repeatedPresentation, items);
+    expect(repeatedReview[1]?.error).toMatch(/repetida/i);
+    const before = await listRawRecords(d.store);
+    const opsBefore = await listRawOps(d.store);
+    await expect(
+      applySheet117(d, () => true, taller, repeatedPresentation, items),
+    ).rejects.toThrow();
+    expect(await listRawRecords(d.store)).toEqual(before);
+    expect(await listRawOps(d.store)).toEqual(opsBefore);
+  });
+
+  it('aplica una edición por insumo, conserva IDs, datos decorativos y otras presentaciones', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        icon: 'icono-ficticio',
+        color: '#aabbcc',
+        family: 'Familia ficticia',
+        notes: 'nota conservada',
+        synonyms: ['rosa alias'],
+        seasonPriceCents: 31000,
+        presentations: [
+          {
+            id: 'pres-caja',
+            label: 'Caja',
+            unitsPerPackage: 10,
+            packagePriceCents: 25000,
+            recipeUnit: 'tallo',
+            size: 'Grande',
+            seasonPriceCents: 28000,
+            active: false,
+          },
+          {
+            id: 'pres-otra',
+            label: 'Otra',
+            unitsPerPackage: 1,
+            packagePriceCents: 999,
+            active: true,
+          },
+        ],
+      }),
+    );
+    const rows = parseSheet117(
+      presentationText([
+        'Rosa ficticia\tFlor\tcaja\ttallo\t3\t10.00',
+        'Rosa ficticia\tFlor\tCubeta\ttallo\t7\t12.34',
+      ]),
+    );
+    const items = await materialsOf(d);
+    const reviewed = reviewSheet117(rows, items);
+    expect(reviewed.every((entry) => entry.error === '')).toBe(true);
+    expect(reviewed[0]?.presentationId).toBe('pres-caja');
+    expect(reviewed[0]?.packagePriceCents).toBe(1000);
+    expect(reviewed[1]?.presentationId).toBeNull();
+
+    await saveSheet117(d, () => true, taller, rows);
+    expect(await loadSheet117(d, () => true, taller)).toEqual(rows);
+    const receipt = await applySheet117(d, () => true, taller, rows, items);
+    expect(await loadSheet117(d, () => true, taller)).toBeNull();
+    expect(await listRawOps(d.store)).toHaveLength(2);
+
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.icon).toBe('icono-ficticio');
+    expect(after.color).toBe('#aabbcc');
+    expect(after.family).toBe('Familia ficticia');
+    expect(after.notes).toBe('nota conservada');
+    expect(after.synonyms).toEqual(['rosa alias']);
+    expect(after.seasonPriceCents).toBe(31000);
+    expect(after.packagePriceCents).toBe(25000);
+    const presentations = after.presentations ?? [];
+    expect(presentations).toHaveLength(3);
+
+    const caja = presentations.find((entry) => entry.id === 'pres-caja');
+    expect(caja).toMatchObject({
+      id: 'pres-caja',
+      label: 'caja',
+      unitsPerPackage: 3,
+      packagePriceCents: 1000,
+      recipeUnit: 'tallo',
+      size: 'Grande',
+      seasonPriceCents: 28000,
+      active: false,
+    });
+    const otra = presentations.find((entry) => entry.id === 'pres-otra');
+    expect(otra).toMatchObject({
+      id: 'pres-otra',
+      label: 'Otra',
+      unitsPerPackage: 1,
+      packagePriceCents: 999,
+      active: true,
+    });
+    const cubeta = presentations.find((entry) => entry.label === 'Cubeta');
+    expect(cubeta).toBeDefined();
+    expect(cubeta?.id).not.toBe('pres-caja');
+    expect(cubeta?.id).not.toBe('pres-otra');
+    expect(cubeta).toMatchObject({
+      unitsPerPackage: 7,
+      packagePriceCents: 1234,
+      recipeUnit: 'tallo',
+      active: true,
+    });
+
+    await undoSheet117(d, () => true, taller, receipt);
+    const restored = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(restored.icon).toBe('icono-ficticio');
+    expect(restored.presentations).toHaveLength(2);
+    expect(restored.presentations?.find((entry) => entry.id === 'pres-caja')).toMatchObject({
+      label: 'Caja',
+      unitsPerPackage: 10,
+      packagePriceCents: 25000,
+      seasonPriceCents: 28000,
+      active: false,
+    });
+    expect(restored.presentations?.find((entry) => entry.id === 'pres-otra')).toMatchObject({
+      packagePriceCents: 999,
+    });
+    expect(await loadSheet117(d, () => true, taller)).toEqual(rows);
+  });
+
+  it('protege ediciones posteriores al deshacer', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    const rows = parseSheet117(
+      presentationText([
+        'Clavel ficticio\tFlor\tCaja\ttallo\t3\t10.00',
+        'Clavel ficticio\tFlor\tManojo\ttallo\t2\t7.00',
+      ]),
+    );
+    const receipt = await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    expect(await listRawOps(d.store)).toHaveLength(1);
+    const created = byName(await materialsOf(d), 'Clavel ficticio');
+    expect(created.presentations).toHaveLength(2);
+    expect(created.presentations?.map((entry) => entry.packagePriceCents)).toEqual([1000, 700]);
+
+    await d.engine.update('material', created.id, { notes: 'edición posterior' });
+    await expect(
+      undoSheet117(d, () => true, taller, receipt),
+    ).rejects.toThrow(/cambió/i);
+  });
+
+  it('deshace un insumo nuevo con sus presentaciones', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    const rows = parseSheet117(
+      presentationText(['Nardo ficticio\tFlor\tCaja\ttallo\t3\t10.00']),
+    );
+    const receipt = await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    expect(byName(await materialsOf(d), 'Nardo ficticio').active).toBe(true);
+    await undoSheet117(d, () => true, taller, receipt);
+    expect(byName(await materialsOf(d), 'Nardo ficticio').active).toBe(false);
+    expect(await loadSheet117(d, () => true, taller)).toEqual(rows);
+  });
+
+  it('conserva la compra base como Actual al añadir la primera presentación a un material legado', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await createBaseMaterial(d);
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tCaja\ttallo\t3\t10.00']),
+    );
+    await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.packagePriceCents).toBe(25000);
+    expect(after.unitsPerPackage).toBe(10);
+    expect(after.recipeUnit).toBe('tallo');
+    expect(after.seasonPriceCents).toBe(31000);
+    const presentations = after.presentations ?? [];
+    expect(presentations).toHaveLength(2);
+    expect(presentations.find((entry) => entry.label === 'Actual')).toMatchObject({
+      label: 'Actual',
+      unitsPerPackage: 10,
+      packagePriceCents: 25000,
+      recipeUnit: 'tallo',
+      seasonPriceCents: 31000,
+      active: true,
+    });
+    expect(presentations.find((entry) => entry.label === 'Caja')).toMatchObject({
+      unitsPerPackage: 3,
+      packagePriceCents: 1000,
+      recipeUnit: 'tallo',
+      active: true,
+    });
+  });
+
+  it('deshace sobre insumo legado sin presentations con payload serializado válido y lectura tras undo', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await createBaseMaterial(d);
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tCaja\ttallo\t3\t10.00']),
+    );
+    const receipt = await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    await undoSheet117(d, () => true, taller, receipt);
+
+    const serialized = JSON.stringify(await listRawOps(d.store));
+    expect(serialized).not.toContain('undefined');
+    const parsed = JSON.parse(serialized) as Array<{
+      fields?: Record<string, unknown>;
+    }>;
+    const undoOp = parsed[parsed.length - 1];
+    expect(undoOp?.fields).toHaveProperty('presentations');
+    const restoredValue = undoOp?.fields?.presentations;
+    expect(restoredValue === null || restoredValue === '[]').toBe(true);
+
+    const restored = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(restored.packagePriceCents).toBe(25000);
+    expect(restored.unitsPerPackage).toBe(10);
+    expect(restored.recipeUnit).toBe('tallo');
+    expect(restored.seasonPriceCents).toBe(31000);
+    expect(restored.presentations ?? []).toEqual([]);
+    const rawRecords = await listRawRecords(d.store);
+    const rawRosa = rawRecords.find(
+      (record) => record.entity === 'material' && record.fields.name === 'Rosa ficticia',
+    );
+    expect(JSON.stringify(rawRosa?.fields)).not.toContain('undefined');
+  });
+
+  it('rechaza cambiar la unidad de una presentación existente por etiqueta y conserva compras previas', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        presentations: [
+          {
+            id: 'pres-caja',
+            label: 'Caja',
+            unitsPerPackage: 10,
+            packagePriceCents: 25000,
+            recipeUnit: 'tallo',
+            size: 'Grande',
+            seasonPriceCents: 28000,
+            active: true,
+          },
+        ],
+      }),
+    );
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tCaja\tcaja\t5\t12.00']),
+    );
+    const items = await materialsOf(d);
+    const reviewed = reviewSheet117(rows, items);
+    expect(reviewed[0]?.error).toMatch(/No se puede cambiar la unidad/i);
+    expect(reviewed[0]?.error).toMatch(/conserva las compras previas/i);
+
+    const beforeRecords = await listRawRecords(d.store);
+    const beforeOps = await listRawOps(d.store);
+    await expect(
+      applySheet117(d, () => true, taller, rows, items),
+    ).rejects.toThrow(/No se puede cambiar la unidad/i);
+    expect(await listRawRecords(d.store)).toEqual(beforeRecords);
+    expect(await listRawOps(d.store)).toEqual(beforeOps);
+
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.presentations).toHaveLength(1);
+    expect(after.presentations?.[0]).toMatchObject({
+      id: 'pres-caja',
+      label: 'Caja',
+      recipeUnit: 'tallo',
+      unitsPerPackage: 10,
+      packagePriceCents: 25000,
+      seasonPriceCents: 28000,
+      active: true,
+    });
+  });
+
+  it('conserva base:true y el precio base de temporada activa y vencida antes y después de proyectar Actual', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        packagePriceCents: 25000,
+        unitsPerPackage: 10,
+        seasonPriceCents: 31000,
+        seasonUntil117: '2026-11-30',
+      }),
+    );
+    const legacy = byName(await materialsOf(d), 'Rosa ficticia');
+    const activeBefore = purchaseFor({ ...legacy, seasonActive117: true }, null, false);
+    const expiredBefore = purchaseFor({ ...legacy, seasonActive117: false }, null, true);
+    expect(activeBefore).toMatchObject({ packagePriceCents: 31000, seasonApplied: true });
+    expect(expiredBefore).toMatchObject({ packagePriceCents: 25000, seasonApplied: false });
+
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tactual\ttallo\t10\t250.00']),
+    );
+    await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.id).toBe(legacy.id);
+    expect(after.packagePriceCents).toBe(25000);
+    expect(after.unitsPerPackage).toBe(10);
+    expect(after.seasonPriceCents).toBe(31000);
+    expect(after.presentations).toHaveLength(1);
+    const actual = after.presentations?.[0];
+    if (actual === undefined) throw new Error('Falta la presentación sintética Actual.');
+    expect(actual).toMatchObject({
+      label: 'actual',
+      unitsPerPackage: 10,
+      packagePriceCents: 25000,
+      recipeUnit: 'tallo',
+      seasonPriceCents: 31000,
+      active: true,
+      base: true,
+    });
+
+    const activeAfter = purchaseFor({ ...after, seasonActive117: true }, actual.id, false);
+    const expiredAfter = purchaseFor({ ...after, seasonActive117: false }, actual.id, true);
+    expect(activeAfter).toMatchObject({
+      packagePriceCents: activeBefore.packagePriceCents,
+      unitsPerPackage: activeBefore.unitsPerPackage,
+      seasonApplied: activeBefore.seasonApplied,
+    });
+    expect(expiredAfter).toMatchObject({
+      packagePriceCents: expiredBefore.packagePriceCents,
+      unitsPerPackage: expiredBefore.unitsPerPackage,
+      seasonApplied: expiredBefore.seasonApplied,
+    });
+  });
+
+  it('resuelve Actual por nombre normalizado sin duplicarlo y reeimporta de forma determinista', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        packagePriceCents: 25000,
+        unitsPerPackage: 10,
+      }),
+    );
+    const legacy = byName(await materialsOf(d), 'Rosa ficticia');
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\t  ACTUAL  \ttallo\t10\t260.00']),
+    );
+    const firstReview = reviewSheet117(rows, await materialsOf(d));
+    expect(firstReview[0]?.error).toBe('');
+    expect(firstReview[0]?.status).toMatch(/^Actualizar/);
+    await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+
+    const afterFirst = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(afterFirst.id).toBe(legacy.id);
+    expect(afterFirst.packagePriceCents).toBe(25000);
+    expect(afterFirst.presentations).toHaveLength(1);
+    const actualFirst = afterFirst.presentations?.[0];
+    if (actualFirst === undefined) throw new Error('Falta la presentación sintética Actual.');
+    expect(normalizeName(actualFirst.label)).toBe('actual');
+    expect(actualFirst).toMatchObject({
+      label: 'ACTUAL',
+      base: true,
+      unitsPerPackage: 10,
+      packagePriceCents: 26000,
+      recipeUnit: 'tallo',
+      active: true,
+    });
+
+    const normalizedReview = reviewSheet117(
+      parseSheet117(
+        presentationText(['Rosa ficticia\tFlor\tactual\ttallo\t10\t260.00']),
+      ),
+      await materialsOf(d),
+    );
+    expect(normalizedReview[0]?.error).toBe('');
+    expect(normalizedReview[0]?.presentationId).toBe(actualFirst.id);
+
+    await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    const afterSecond = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(afterSecond.id).toBe(legacy.id);
+    expect(afterSecond.packagePriceCents).toBe(25000);
+    expect(afterSecond.presentations).toHaveLength(1);
+    expect(afterSecond.presentations?.[0]).toMatchObject({
+      id: actualFirst.id,
+      label: 'ACTUAL',
+      base: true,
+      unitsPerPackage: 10,
+      packagePriceCents: 26000,
+      recipeUnit: 'tallo',
+      active: true,
+    });
+  });
+
+  it('rechaza Actual con unidad distinta sin mutación parcial', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await createBaseMaterial(d);
+    const beforeRecords = await listRawRecords(d.store);
+    const beforeOps = await listRawOps(d.store);
+    const rows = parseSheet117(
+      presentationText([
+        'Rosa ficticia\tFlor\tActual\tcaja\t10\t260.00',
+        'Rosa ficticia\tFlor\tCaja\ttallo\t5\t50.00',
+      ]),
+    );
+    const items = await materialsOf(d);
+    const reviewed = reviewSheet117(rows, items);
+    expect(reviewed[0]?.error).toMatch(/No se puede cambiar la unidad.*Actual/i);
+    await expect(
+      applySheet117(d, () => true, taller, rows, items),
+    ).rejects.toThrow(/No se puede cambiar la unidad/i);
+    expect(await listRawRecords(d.store)).toEqual(beforeRecords);
+    expect(await listRawOps(d.store)).toEqual(beforeOps);
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.presentations ?? []).toEqual([]);
+    expect(after.packagePriceCents).toBe(25000);
+    expect(after.seasonPriceCents).toBe(31000);
+  });
+
+  it('escala la temporada 310/10 a 155/5 al cambiar piezas de Actual con temporada activa y vencida', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        packagePriceCents: 25000,
+        unitsPerPackage: 10,
+        seasonPriceCents: 31000,
+        seasonUntil117: '2026-11-30',
+      }),
+    );
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tActual\ttallo\t5\t125.00']),
+    );
+    await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.packagePriceCents).toBe(25000);
+    expect(after.unitsPerPackage).toBe(10);
+    expect(after.seasonPriceCents).toBe(31000);
+    expect(after.seasonUntil117).toBe('2026-11-30');
+    const actual = after.presentations?.find((entry) => entry.label === 'Actual');
+    if (actual === undefined) throw new Error('Falta la presentación sintética Actual.');
+    expect(actual).toMatchObject({
+      unitsPerPackage: 5,
+      packagePriceCents: 12500,
+      seasonPriceCents: 15500,
+      base: true,
+    });
+    expect(purchaseFor({ ...after, seasonActive117: true }, actual.id, false)).toMatchObject({
+      packagePriceCents: 15500,
+      unitsPerPackage: 5,
+      seasonApplied: true,
+      otherPriceCents: 12500,
+    });
+    expect(purchaseFor({ ...after, seasonActive117: false }, actual.id, true)).toMatchObject({
+      packagePriceCents: 12500,
+      unitsPerPackage: 5,
+      seasonApplied: false,
+      otherPriceCents: 15500,
+    });
+  });
+
+  it('recalcula la temporada de Actual al cambiar piezas cuando ya existía y limpia si la ficha la quitó', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await saveMaterial117(
+      d,
+      () => true,
+      null,
+      material({
+        name: 'Rosa ficticia',
+        packagePriceCents: 25000,
+        unitsPerPackage: 10,
+        seasonPriceCents: 40000,
+        presentations: [{
+          id: 'pres-actual',
+          label: 'Actual',
+          unitsPerPackage: 10,
+          packagePriceCents: 25000,
+          recipeUnit: 'tallo',
+          seasonPriceCents: 31000,
+          active: true,
+          base: true,
+        }],
+      }),
+    );
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tActual\ttallo\t5\t120.00']),
+    );
+    await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    const after = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(after.presentations?.find((entry) => entry.id === 'pres-actual')).toMatchObject({
+      unitsPerPackage: 5,
+      packagePriceCents: 12000,
+      seasonPriceCents: 20000,
+      base: true,
+    });
+
+    await d.engine.update('material', after.id, { seasonPriceCents: null, seasonUntil117: null });
+    const noSeasonRows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tCaja\ttallo\t3\t90.00']),
+    );
+    await applySheet117(d, () => true, taller, noSeasonRows, await materialsOf(d));
+    const cleared = byName(await materialsOf(d), 'Rosa ficticia');
+    const clearedActual = cleared.presentations?.find((entry) => entry.id === 'pres-actual');
+    expect(clearedActual).toBeDefined();
+    expect(clearedActual).not.toHaveProperty('seasonPriceCents');
+    expect(purchaseFor({ ...cleared, seasonActive117: true }, 'pres-actual', true)).toMatchObject({
+      packagePriceCents: 12000,
+      seasonApplied: false,
+      otherPriceCents: null,
+    });
+  });
+
+  it('deshace a presentations null de forma repetible sin campos undefined', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await createBaseMaterial(d);
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tActual\ttallo\t5\t125.00']),
+    );
+    for (let cycle = 0; cycle < 2; cycle += 1) {
+      const receipt = await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+      await undoSheet117(d, () => true, taller, receipt);
+      const restored = byName(await materialsOf(d), 'Rosa ficticia');
+      expect(restored.presentations ?? []).toEqual([]);
+      expect(restored.packagePriceCents).toBe(25000);
+      expect(restored.seasonPriceCents).toBe(31000);
+      const serialized = JSON.stringify(await listRawOps(d.store));
+      expect(serialized).not.toContain('undefined');
+      const parsed = JSON.parse(serialized) as Array<{ fields?: Record<string, unknown> }>;
+      expect(parsed[parsed.length - 1]?.fields?.presentations).toBeNull();
+    }
+  });
+
+  it('deshace Actual legado con presentations null compatible con JSON remoto', async () => {
+    const d = memoryDeps();
+    const taller = 'taller-ficticio-608';
+    await createBaseMaterial(d);
+    const rows = parseSheet117(
+      presentationText(['Rosa ficticia\tFlor\tActual\ttallo\t10\t250.00']),
+    );
+    const receipt = await applySheet117(d, () => true, taller, rows, await materialsOf(d));
+    await undoSheet117(d, () => true, taller, receipt);
+
+    const serialized = JSON.stringify(await listRawOps(d.store));
+    expect(serialized).not.toContain('undefined');
+    const parsed = JSON.parse(serialized) as Array<{
+      fields?: Record<string, unknown>;
+    }>;
+    const undoOp = parsed[parsed.length - 1];
+    expect(undoOp?.fields?.presentations).toBeNull();
+    const restored = byName(await materialsOf(d), 'Rosa ficticia');
+    expect(restored.packagePriceCents).toBe(25000);
+    expect(restored.seasonPriceCents).toBe(31000);
+    expect(restored.presentations ?? []).toEqual([]);
+    const rawRecords = await listRawRecords(d.store);
+    const rawRosa = rawRecords.find(
+      (record) => record.entity === 'material' && record.fields.name === 'Rosa ficticia',
+    );
+    expect(JSON.stringify(rawRosa?.fields)).not.toContain('undefined');
+  });
 });

@@ -394,7 +394,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
-  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117 }) | null>(null);
+  const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number }) | null>(null);
   const [settingsState, setSettingsState] = useState<{
     counts: Record<ListaTaller117, number>;
     copies: Partial<Record<ListaTaller117, CopiaLista117 | null>>;
@@ -412,6 +412,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [startRecipe, setStartRecipe] = useState<{ id: string; sizeId: string | null } | null | undefined>(undefined);
   const [savePart, setSavePart] = useState<{ ctx: unknown; part: Part117; savedName117?: (name: string) => void; initialName?: string } | null>(null);
   const leaveRef = useRef<(() => void) | null>(null);
+  const stockFocusToken = useRef(0);
   const settingsMetaRef = useRef<MetaLotes117>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [locked, setLocked] = useState<boolean>(() => {
@@ -477,6 +478,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   }, [api.phase, notice]);
 
   useEffect(() => {
+    stockFocusToken.current = 0;
     setAgenda(null);
     setClients(null);
     setPreset(null);
@@ -760,12 +762,18 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setClients({ session, workshop });
   };
 
-  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more'): void => {
+  const openTools = (page: ToolsPage117, from: ToolsPage117 = 'more', focusStock = 0): void => {
     setEditing(false);
     setPreset(null);
     setAgenda(null);
     setClients(null);
-    setTools({ session, workshop, page, from });
+    setTools({
+      session,
+      workshop,
+      page,
+      from,
+      ...(focusStock > 0 ? { stockFocusToken: focusStock } : {}),
+    });
     setListOnOpen(false);
   };
 
@@ -1014,6 +1022,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               admin={account?.role === 'admin'}
               canCatalog={canEdit}
               back={() => openTools('more')}
+              focusStockSignal={tools.stockFocusToken ?? 0}
               appearance={aparienciaDesdePrefs117(applied.prefs.appearance)}
               onAppearance={value => {
                 // Mismo almacén que Preferencias (#548): el shell repinta toda la web al momento.
@@ -1043,7 +1052,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 await readSettingsState(session).catch(() => undefined);
                 return result ?? { ok: false, message: 'No se pudo guardar el cambio. Inténtalo de nuevo.' };
               }}
-              onStock={() => openTools('stock', 'workshopSettings')}
+              onStock={() => {
+                stockFocusToken.current += 1;
+                openTools('purchases', 'workshopSettings', stockFocusToken.current);
+              }}
               onRules={() => openTools('rules', 'workshopSettings')}
               onPreferences={() => openTools('preferences', 'workshopSettings')}
             />
@@ -1115,7 +1127,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 if (next === null) throw new Error('No autorizado');
                 return next;
               }}
-              back={() => openTools('more')}
+              back={() => openTools(
+                tools.from,
+                'more',
+                tools.from === 'workshopSettings' ? (tools.stockFocusToken ?? 0) : 0,
+              )}
               stock={() => openTools('stock')}
               openOrder={id => openAgenda(id)}
             />

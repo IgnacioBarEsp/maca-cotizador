@@ -118,6 +118,29 @@ describe('diccionario de datos (D-044)', () => {
     expect(validateRecord('material', material({ presentations: '{}' }))).toBe('bad_fields:presentations:lista');
   });
 
+  it('acepta unidad propia válida en presentaciones y rechaza una fuera del catálogo (#607)', () => {
+    expect(validateRecord('material', material({ presentations: JSON.stringify([{ ...purchase, recipeUnit: 'caja' }]) }))).toBeNull();
+    expect(validateRecord('material', material({ presentations: JSON.stringify([{ ...purchase, recipeUnit: 'caja', packagePriceCents: null }]) }))).toBeNull();
+    for (const recipeUnit of ['kilo', '', ' ', 10, null]) {
+      expect(validateRecord('material', material({ presentations: JSON.stringify([{ ...purchase, recipeUnit }]) })), String(recipeUnit)).toBe('bad_fields:presentations:elemento');
+      expect(validateRecord('material', material({ presentations: JSON.stringify([{ ...purchase, recipeUnit, packagePriceCents: null }]) })), String(recipeUnit)).toBe('bad_fields:presentations:elemento');
+    }
+  });
+
+  it('acepta icon y color opcionales del insumo, separados de colors (#607)', () => {
+    expect(validateRecord('material', material())).toBeNull();
+    expect(validateRecord('material', material({ icon: 'flor', color: '#AABBCC' }))).toBeNull();
+    expect(validateRecord('material', material({ icon: null, color: null }))).toBeNull();
+    const patches: Fields[] = [{ icon: 1 }, { icon: ' ' }, { color: false }, { color: '' }];
+    for (const patch of patches) {
+      expect(validateRecord('material', material(patch))).toMatch(/^bad_fields:/);
+    }
+    expect(validateRecord('material', material({
+      color: '#AABBCC',
+      colors: JSON.stringify([{ id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true }]),
+    }))).toBeNull();
+  });
+
   it('valida la forma de la referencia a una presentación sin consultar el catálogo', () => {
     const withPresentation = (presentationId: unknown) => model({ recipe: JSON.stringify([{ ...line, presentationId }]) });
     expect(validateRecord('model', withPresentation('p-10'))).toBeNull();
