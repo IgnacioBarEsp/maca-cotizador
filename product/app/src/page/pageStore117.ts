@@ -3,7 +3,7 @@
 // list that won; when both phones changed the same scalar to different values it throws `PageConflictError117` so the
 // screen shows both values. Price decisions and validations come from shared `page117.ts` and `page-prices117.ts`.
 
-import type { Fields } from '../../../shared/src/protocol/types';
+import { PROTOCOL_VERSION, changesPage117, type Fields, type Operation } from '../../../shared/src/protocol/types';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import {
@@ -18,12 +18,15 @@ import {
   type AuthorizedPrice117,
   type ModelPage117,
   type PagePost117,
+  type PagePostKind117,
   type PagePriceMode117,
+  type PagePublished117,
+  type PriceDecision117,
   type PageReview117,
   type SettingPage117,
 } from '../../../shared/src/domain/page117';
-import { costUnreviewed117, type PriceRow117 } from '../../../shared/src/domain/page-prices117';
-import { modelMaterialIds117, modelSizes117, publishableModel117 } from '../../../shared/src/domain/public-page117';
+import { modelCostUnreviewed117, type CostReview117, type PriceRow117 } from '../../../shared/src/domain/page-prices117';
+import { modelSizes117, publishableModel117 } from '../../../shared/src/domain/public-page117';
 import { fromModel117, pricedSize117, type Supply117 } from '../../../shared/src/domain/bouquet-size117';
 import { keepImage } from '../catalog/images';
 import { readCatalog, type CatalogDeps } from '../catalog/repository';
@@ -61,6 +64,14 @@ type Plan117 = {
   prepared?: ReadonlyMap<string, string>;
 };
 
+type RecordUpdate117 = {
+  entity: 'setting' | 'model';
+  id: string;
+  patch: Fields;
+  missingMessage: string;
+  check: (existing: LocalRecord) => void;
+};
+
 type Binding117 = {
   store: CatalogDeps['store'];
   engine: CatalogDeps['engine'];
@@ -79,8 +90,21 @@ const clonePosts = (posts: readonly PagePost117[]): PagePost117[] => posts.map((
 const cloneReview = (review: PageReview117): PageReview117 => ({ ...review });
 const cloneModelPage = (page: ModelPage117): ModelPage117 => ({
   ...page,
-  ...(page.price !== undefined ? { price: { sizes: { ...page.price.sizes }, authorizedAt: page.price.authorizedAt } } : {}),
+  ...(page.price !== undefined ? {
+    price: {
+      sizes: { ...page.price.sizes },
+      authorizedAt: page.price.authorizedAt,
+      ...(page.price.generation === undefined ? {} : { generation: page.price.generation }),
+    },
+  } : {}),
 });
+
+const sameDecision117 = (a: PriceDecision117 | undefined, b: PriceDecision117 | undefined): boolean => {
+  if (a === undefined || b === undefined) return a === b;
+  return a.generation === b.generation
+    && a.selected.length === b.selected.length
+    && a.selected.every((id, index) => id === b.selected[index]);
+};
 
 function fingerprint117(source: PageSource117): string {
   return JSON.stringify([
@@ -140,8 +164,14 @@ function readLatest117(records: readonly LocalRecord[], now: string): Latest117 
   for (const record of records) {
     if (record.entity === 'model' && !record.deleted) rawModels.set(record.id, record);
   }
-  const materials = new Map(catalog.materials.map((material) => [material.id, material] as const));
   const supplies = new Map<string, Supply117>(catalog.materials.map((material) => [material.id, material] as const));
+  const settingPage = readSettingPage117(setting.fields.page117);
+  const costMaterials = new Map<string, CostReview117>();
+  for (const record of records) {
+    if (record.entity === 'material' && !record.deleted) {
+      costMaterials.set(record.id, record.fields as unknown as CostReview117);
+    }
+  }
 
   const bouquets: PageBouquet117[] = [];
   for (const model of catalog.models) {
@@ -166,14 +196,24 @@ function readLatest117(records: readonly LocalRecord[], now: string): Latest117 
     } catch {
       // An unreadable recipe cannot be authorized; it still appears as a row with no current size.
     }
-    const materialIds = modelMaterialIds117(raw.fields);
-    const costUnreviewed = materialIds.some((id) => costUnreviewed117(materials.get(id), now));
+    let page = readModelPage117(raw.fields.page117) ?? { visible: false };
+    if (page.price !== undefined) {
+      const decision = settingPage.priceDecision;
+      const stale = decision === undefined
+        ? page.price.generation !== undefined
+        : page.price.generation !== decision.generation || !decision.selected.includes(model.id);
+      if (stale) {
+        page = { ...page };
+        delete page.price;
+      }
+    }
+    const costUnreviewed = modelCostUnreviewed117(raw.fields, costMaterials, now);
     bouquets.push({
       id: model.id,
       name: model.name,
       description: model.description ?? '',
       photoKey: model.photoKey,
-      page: readModelPage117(raw.fields.page117) ?? { visible: false },
+      page,
       sizes,
       currentSizes,
       costUnreviewed,
@@ -184,7 +224,7 @@ function readLatest117(records: readonly LocalRecord[], now: string): Latest117 
 
   const source: PageSource117 = {
     settingRevision: setting.revision,
-    page: readSettingPage117(setting.fields.page117),
+    page: settingPage,
     posts: readPagePosts117(setting.fields.pagePosts117),
     bouquets,
   };
@@ -407,9 +447,96 @@ function applyPagePatch117(
     const mine = patch.price === null ? undefined : patch.price;
     const value = mergeScalar(`Precio de ${name}`, `${pageName}:price`, basePage.price, latestPage.price, mine, showPrice);
     if (value === undefined) delete next.price;
-    else next.price = { sizes: { ...value.sizes }, authorizedAt: value.authorizedAt };
+    else {
+      next.price = {
+        sizes: { ...value.sizes },
+        authorizedAt: value.authorizedAt,
+        ...(value.generation === undefined ? {} : { generation: value.generation }),
+      };
+    }
   }
   return next;
+}
+
+function cloneDecision117(decision: PriceDecision117): PriceDecision117 {
+  return { generation: decision.generation, selected: [...decision.selected] };
+}
+
+type PriceState117 = { mode: PagePriceMode117; decision?: PriceDecision117 };
+
+const samePriceState117 = (a: PriceState117, b: PriceState117): boolean =>
+  a.mode === b.mode && sameDecision117(a.decision, b.decision);
+
+/** Mode + selection is one scalar decision: a concurrent change asks instead of silently replacing either side. */
+function mergePriceState117(base: PriceState117, latest: PriceState117, mine: PriceState117): PriceState117 {
+  if (samePriceState117(latest, base)) return mine;
+  if (samePriceState117(mine, base)) return latest;
+  if (samePriceState117(latest, mine)) return latest;
+  const showState = (state: PriceState117): string => state.mode === 'off' || state.decision === undefined
+    ? state.mode
+    : `${state.mode} (${state.decision.selected.join(', ')})`;
+  throw new PageConflictError117({
+    field: 'setting:prices',
+    label: 'Precios «Desde»',
+    theirs: showState(latest),
+    mine: showState(mine),
+  });
+}
+
+function resolvePriceDecision117(change: Extract<PageChange117, { kind: 'prices' }>, latestPage: SettingPage117): PriceDecision117 | undefined {
+  if (change.decision !== undefined) return change.decision;
+  if (change.mode === 'off') return latestPage.priceDecision;
+  const generated = Object.entries(change.prices).flatMap(([id, price]) =>
+    price !== null && price.generation !== undefined ? [{ id, generation: price.generation }] : []);
+  const generations = new Set(generated.map((entry) => entry.generation));
+  if (generations.size === 1) return { generation: [...generations][0]!, selected: generated.map((entry) => entry.id) };
+  return undefined;
+}
+
+/** p5 legacy reading of the setting when its durable section marker is absent. */
+function legacyPublished117(latest: Latest117): PagePublished117 {
+  const rawPage = latest.setting.fields.page117;
+  const settingPage = typeof rawPage === 'string' && checkSettingPage117(rawPage) === null
+    ? (JSON.parse(rawPage) as Record<string, unknown>)
+    : null;
+  const rawPosts = latest.setting.fields.pagePosts117;
+  const savedPosts = typeof rawPosts === 'string' && checkPagePosts117(rawPosts) === null;
+  return {
+    bouquets: [...latest.models.values()].some((model) => readModelPage117(model.fields.page117) !== null),
+    reviews: settingPage !== null && Object.hasOwn(settingPage, 'reviews'),
+    blog: savedPosts,
+    redes: savedPosts,
+  };
+}
+
+/** Writes the full durable marker once a section is authored, preserving any marker or p5 legacy reading. */
+function markPublished117(
+  page: SettingPage117,
+  legacy: PagePublished117,
+  marks: PagePublished117,
+): SettingPage117 {
+  const marker = page.published;
+  return {
+    ...page,
+    published: {
+      bouquets: marker?.bouquets ?? legacy.bouquets ?? false,
+      reviews: marker?.reviews ?? legacy.reviews ?? false,
+      blog: marker?.blog ?? legacy.blog ?? false,
+      redes: marker?.redes ?? legacy.redes ?? false,
+      ...marks,
+    },
+  };
+}
+
+function postKind117(
+  base: PageSource117,
+  latest: PageSource117,
+  change: Extract<PageChange117, { kind: 'post' }>,
+): PagePostKind117 | undefined {
+  if (change.post !== undefined) return change.post.kind;
+  const id = change.id;
+  if (!id) return undefined;
+  return latest.posts.find((post) => post.id === id)?.kind ?? base.posts.find((post) => post.id === id)?.kind;
 }
 
 function planModelFields117(
@@ -465,7 +592,12 @@ function planModelFields117(
   };
 }
 
-function planChange117(base: PageSource117, latest: PageSource117, change: PageChange117): Plan117 {
+function planChange117(
+  base: PageSource117,
+  latest: PageSource117,
+  change: PageChange117,
+  legacyPublished: PagePublished117,
+): Plan117 {
   const plan: Plan117 = { models: [] };
   const basePage = base.page;
   const latestPage = latest.page;
@@ -502,15 +634,15 @@ function planChange117(base: PageSource117, latest: PageSource117, change: PageC
 
   if (change.kind === 'prices') {
     const nextPage = clonePage(latestPage);
-    const mode = mergeScalar(
-      'Precios «Desde»',
-      'setting:prices',
-      basePage.prices,
-      latestPage.prices,
-      change.mode,
-      (v) => String(v ?? ''),
+    const mineDecision = resolvePriceDecision117(change, latestPage);
+    const state = mergePriceState117(
+      { mode: basePage.prices, ...(basePage.priceDecision === undefined ? {} : { decision: basePage.priceDecision }) },
+      { mode: latestPage.prices, ...(latestPage.priceDecision === undefined ? {} : { decision: latestPage.priceDecision }) },
+      { mode: change.mode, ...(mineDecision === undefined ? {} : { decision: mineDecision }) },
     );
-    nextPage.prices = (mode ?? 'off') as PagePriceMode117;
+    nextPage.prices = state.mode as PagePriceMode117;
+    if (state.decision === undefined) delete nextPage.priceDecision;
+    else nextPage.priceDecision = cloneDecision117(state.decision);
     plan.page = nextPage;
     for (const [id, price] of Object.entries(change.prices)) {
       const baseBouquet = base.bouquets.find((b) => b.id === id);
@@ -528,7 +660,13 @@ function planChange117(base: PageSource117, latest: PageSource117, change: PageC
       );
       const next = cloneModelPage(latestBouquet.page);
       if (value === undefined) delete next.price;
-      else next.price = { sizes: { ...value.sizes }, authorizedAt: value.authorizedAt };
+      else {
+        next.price = {
+          sizes: { ...value.sizes },
+          authorizedAt: value.authorizedAt,
+          ...(value.generation === undefined ? {} : { generation: value.generation }),
+        };
+      }
       plan.models.push({
         id,
         page: next,
@@ -544,13 +682,21 @@ function planChange117(base: PageSource117, latest: PageSource117, change: PageC
     const nextReviews = applyReview117(basePage.reviews ?? [], latestPage.reviews ?? [], change);
     const nextPage = clonePage(latestPage);
     nextPage.reviews = nextReviews;
-    plan.page = nextPage;
+    plan.page = markPublished117(nextPage, legacyPublished, { reviews: true });
     if (change.photos && change.photos.size > 0) plan.prepared = change.photos;
     return plan;
   }
 
   if (change.kind === 'post') {
     const nextPosts = applyPost117(base.posts, latest.posts, change);
+    const kind = postKind117(base, latest, change);
+    if (kind !== undefined) {
+      plan.page = markPublished117(
+        clonePage(latestPage),
+        legacyPublished,
+        kind === 'blog' ? { blog: true } : { redes: true },
+      );
+    }
     plan.posts = nextPosts;
     if (change.photos && change.photos.size > 0) plan.prepared = change.photos;
     return plan;
@@ -586,6 +732,16 @@ function planChange117(base: PageSource117, latest: PageSource117, change: PageC
   const nextPage = change.page
     ? applyPagePatch117(latestBouquet.name, baseBouquet.page, latestBouquet.page, change.page, `model:${change.id}`)
     : cloneModelPage(latestBouquet.page);
+  // Only an explicit visibility save decides that Ramos is authoritative. A photo, 3D or other edit of a bouquet
+  // that stays hidden preserves the previous authoritative state (including false) instead of publishing an empty catalog.
+  const decidesVisibility = change.page !== undefined
+    && Object.hasOwn(change.page, 'visible')
+    && change.page.visible !== undefined;
+  plan.page = markPublished117(
+    clonePage(latestPage),
+    legacyPublished,
+    decidesVisibility ? { bouquets: true } : {},
+  );
   const fields = change.fields
     ? planModelFields117(
         latestBouquet.name,
@@ -624,6 +780,121 @@ async function storePrepared117(store: CatalogDeps['store'], prepared: ReadonlyM
   }
 }
 
+function expects117(
+  deps: CatalogDeps,
+  current: () => boolean,
+  author: string,
+  missingMessage: string,
+  expected: Record<string, unknown>,
+): (existing: LocalRecord) => void {
+  return (existing) => {
+    ensureLive117(deps, current, author);
+    if (existing.deleted) throw new PageValidationError117(missingMessage);
+    for (const [field, value] of Object.entries(expected)) {
+      if (!same(existing.fields[field] ?? null, value)) throw new Retry117();
+    }
+  };
+}
+
+/** One transaction for every record of the save when the store exposes the optional atomic batch port. */
+async function attemptAtomic117(
+  deps: CatalogDeps,
+  current: () => boolean,
+  author: string,
+  updates: readonly RecordUpdate117[],
+): Promise<boolean> {
+  const save = deps.store.saveBatch117;
+  if (typeof save !== 'function') return false;
+  const engine = deps.engine as unknown as {
+    withImageQueue?: (work: () => Promise<void>) => Promise<void>;
+    identity?: { deviceId?: unknown };
+  };
+  if (typeof engine.withImageQueue !== 'function') return false;
+  const deviceId = engine.identity?.deviceId;
+  if (typeof deviceId !== 'string' || deviceId.length === 0) return false;
+  await engine.withImageQueue(async () => {
+    ensureLive117(deps, current, author);
+    const pending = await deps.store.listPending();
+    const previous = new Map<string, string>();
+    for (const { op } of pending) previous.set(`${op.entity}:${op.entityId}`, op.opId);
+    const entries: Array<{ record: LocalRecord; op: Operation }> = [];
+    for (const update of updates) {
+      ensureLive117(deps, current, author);
+      const existing = await deps.store.getRecord(update.entity, update.id);
+      ensureLive117(deps, current, author);
+      if (!existing || existing.deleted) throw new PageValidationError117(update.missingMessage);
+      update.check(existing);
+      const chain = changesPage117(update.entity, update.patch)
+        ? { baseRevision: existing.revision, prevOpId: previous.get(`${update.entity}:${update.id}`) ?? null }
+        : {};
+      const op: Operation = {
+        opId: deps.newId(),
+        deviceId,
+        entity: update.entity,
+        entityId: update.id,
+        kind: 'update',
+        fields: { ...update.patch },
+        protocolVersion: PROTOCOL_VERSION,
+        ...chain,
+      };
+      entries.push({
+        record: { ...existing, fields: { ...existing.fields, ...update.patch } },
+        op,
+      });
+    }
+    await save.call(deps.store, entries, {}, () => ensureLive117(deps, current, author));
+  });
+  return true;
+}
+
+/**
+ * Without an atomic store port the bouquet state is written before the setting marker. A failed bouquet write
+ * therefore never leaves the marker publishing an empty catalog, and the error is propagated instead of claiming success.
+ */
+async function saveSequential117(
+  deps: CatalogDeps,
+  current: () => boolean,
+  author: string,
+  updates: readonly RecordUpdate117[],
+): Promise<void> {
+  const ordered = [
+    ...updates.filter((update) => update.entity === 'model'),
+    ...updates.filter((update) => update.entity === 'setting'),
+  ];
+  const previous: Fields[] = [];
+  for (const update of ordered) {
+    ensureLive117(deps, current, author);
+    const existing = await deps.store.getRecord(update.entity, update.id);
+    ensureLive117(deps, current, author);
+    if (!existing || existing.deleted) throw new PageValidationError117(update.missingMessage);
+    update.check(existing);
+    previous.push({ ...existing.fields });
+  }
+  const applied: number[] = [];
+  try {
+    for (const [index, update] of ordered.entries()) {
+      await deps.engine.update(update.entity, update.id, update.patch, (existing) => {
+        update.check(existing);
+      });
+      applied.push(index);
+    }
+  } catch (error) {
+    // A failed later write restores what the earlier writes changed; the failure is never reported as success.
+    for (const index of applied.reverse()) {
+      const update = ordered[index]!;
+      const before = previous[index]!;
+      const rollback: Fields = {};
+      for (const field of Object.keys(update.patch)) rollback[field] = before[field] ?? null;
+      try {
+        await deps.engine.update(update.entity, update.id, rollback);
+      } catch {
+        // Keep the original failure; an adapter that cannot write cannot undo either.
+      }
+    }
+    throw error;
+  }
+}
+
 async function attemptSave117(
   deps: CatalogDeps,
   current: () => boolean,
@@ -636,10 +907,11 @@ async function attemptSave117(
   const records = await deps.store.listRecords();
   ensureLive117(deps, current, author);
   const latest = readLatest117(records, now);
-  const plan = planChange117(base, latest.source, change);
+  const plan = planChange117(base, latest.source, change, legacyPublished117(latest));
   const prepared = plan.prepared ?? (change.kind !== 'setting' && 'photos' in change ? change.photos : undefined);
   await storePrepared117(deps.store, prepared);
 
+  const updates: RecordUpdate117[] = [];
   if (plan.page !== undefined) {
     const currentPage = latest.source.page;
     const mergedPage = plan.page;
@@ -651,38 +923,30 @@ async function attemptSave117(
     if (nextPosts !== undefined && !same(nextPosts, latest.source.posts)) {
       patch.pagePosts117 = validatePage117(nextPosts, checkPagePosts117, 'publicaciones');
     }
-    if (Object.keys(patch).length > 0 || (nextPosts !== undefined && !same(nextPosts, latest.source.posts))) {
-      const expectedPageRaw = latest.setting.fields.page117 ?? null;
-      const expectedPostsRaw = latest.setting.fields.pagePosts117 ?? null;
-      const checkCurrent = (existing: LocalRecord): void => {
-        ensureLive117(deps, current, author);
-        if (existing.deleted) throw new PageValidationError117('El ajuste global ya no existe.');
-        if (
-          !same(existing.fields.page117 ?? null, expectedPageRaw) ||
-          !same(existing.fields.pagePosts117 ?? null, expectedPostsRaw)
-        ) {
-          throw new Retry117();
-        }
-      };
-      await deps.engine.update('setting', SETTING_ID, patch, checkCurrent);
+    if (Object.keys(patch).length > 0) {
+      updates.push({
+        entity: 'setting',
+        id: SETTING_ID,
+        patch,
+        missingMessage: 'El ajuste global ya no existe.',
+        check: expects117(deps, current, author, 'El ajuste global ya no existe.', {
+          page117: latest.setting.fields.page117 ?? null,
+          pagePosts117: latest.setting.fields.pagePosts117 ?? null,
+        }),
+      });
     }
   } else if (plan.posts !== undefined && !same(plan.posts, latest.source.posts)) {
-    const expectedPageRaw = latest.setting.fields.page117 ?? null;
-    const expectedPostsRaw = latest.setting.fields.pagePosts117 ?? null;
-    const patch: Fields = { pagePosts117: validatePage117(plan.posts, checkPagePosts117, 'publicaciones') };
-    const checkCurrent = (existing: LocalRecord): void => {
-      ensureLive117(deps, current, author);
-      if (existing.deleted) throw new PageValidationError117('El ajuste global ya no existe.');
-      if (
-        !same(existing.fields.page117 ?? null, expectedPageRaw) ||
-        !same(existing.fields.pagePosts117 ?? null, expectedPostsRaw)
-      ) {
-        throw new Retry117();
-      }
-    };
-    await deps.engine.update('setting', SETTING_ID, patch, checkCurrent);
+    updates.push({
+      entity: 'setting',
+      id: SETTING_ID,
+      patch: { pagePosts117: validatePage117(plan.posts, checkPagePosts117, 'publicaciones') },
+      missingMessage: 'El ajuste global ya no existe.',
+      check: expects117(deps, current, author, 'El ajuste global ya no existe.', {
+        page117: latest.setting.fields.page117 ?? null,
+        pagePosts117: latest.setting.fields.pagePosts117 ?? null,
+      }),
+    });
   }
-
   for (const modelPlan of plan.models) {
     const latestBouquet = latest.source.bouquets.find((b) => b.id === modelPlan.id);
     const rawModel = latest.models.get(modelPlan.id);
@@ -697,24 +961,22 @@ async function attemptSave117(
     }
     if (modelPlan.photoKey !== latestBouquet.photoKey) patch.photoKey = modelPlan.photoKey;
     if (Object.keys(patch).length === 0) continue;
-    const expectedPageRaw = rawModel.fields.page117 ?? null;
-    const expectedName = rawModel.fields.name ?? null;
-    const expectedDescription = rawModel.fields.description ?? null;
-    const expectedPhotoKey = rawModel.fields.photoKey ?? null;
-    const checkCurrent = (existing: LocalRecord): void => {
-      ensureLive117(deps, current, author);
-      if (existing.deleted) throw new PageValidationError117('Este ramo ya no está disponible.');
-      if (
-        !same(existing.fields.page117 ?? null, expectedPageRaw) ||
-        !same(existing.fields.name ?? null, expectedName) ||
-        !same(existing.fields.description ?? null, expectedDescription) ||
-        !same(existing.fields.photoKey ?? null, expectedPhotoKey)
-      ) {
-        throw new Retry117();
-      }
-    };
-    await deps.engine.update('model', modelPlan.id, patch, checkCurrent);
+    updates.push({
+      entity: 'model',
+      id: modelPlan.id,
+      patch,
+      missingMessage: 'Este ramo ya no está disponible.',
+      check: expects117(deps, current, author, 'Este ramo ya no está disponible.', {
+        page117: rawModel.fields.page117 ?? null,
+        name: rawModel.fields.name ?? null,
+        description: rawModel.fields.description ?? null,
+        photoKey: rawModel.fields.photoKey ?? null,
+      }),
+    });
   }
+  if (updates.length === 0) return;
+  if (await attemptAtomic117(deps, current, author, updates)) return;
+  await saveSequential117(deps, current, author, updates);
 }
 
 /** Saves over the read revision, rebasing list operations and asking about a scalar both phones changed. */

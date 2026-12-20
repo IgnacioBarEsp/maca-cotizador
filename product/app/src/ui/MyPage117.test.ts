@@ -171,11 +171,20 @@ function applyTestSave(source: PageSource117, change: PageChange117): PageSource
   const next = cloneSource(source);
   if (change.kind === 'prices') {
     next.page.prices = change.mode;
+    if (change.decision !== undefined) {
+      next.page.priceDecision = { generation: change.decision.generation, selected: [...change.decision.selected] };
+    }
     for (const [id, price] of Object.entries(change.prices)) {
       const bouquet = next.bouquets.find((b) => b.id === id);
       if (!bouquet) continue;
       if (price === null) delete bouquet.page.price;
-      else bouquet.page.price = { sizes: { ...price.sizes }, authorizedAt: price.authorizedAt };
+      else {
+        bouquet.page.price = {
+          sizes: { ...price.sizes },
+          authorizedAt: price.authorizedAt,
+          ...(price.generation === undefined ? {} : { generation: price.generation }),
+        };
+      }
     }
   } else if (change.kind === 'model') {
     const bouquet = next.bouquets.find((b) => b.id === change.id);
@@ -183,6 +192,15 @@ function applyTestSave(source: PageSource117, change: PageChange117): PageSource
       if (change.page?.visible !== undefined) bouquet.page.visible = change.page.visible;
       if (change.fields?.name !== undefined) bouquet.name = change.fields.name.trim();
       if (change.fields?.description !== undefined) bouquet.description = (change.fields.description ?? '').trim();
+    }
+  } else if (change.kind === 'post') {
+    if (change.action === 'add' && change.post) {
+      next.posts = [{ ...change.post }, ...next.posts];
+    } else if (change.action === 'visibility') {
+      const post = next.posts.find((entry) => entry.id === change.id);
+      if (post) post.visible = Boolean(change.visible);
+    } else if (change.action === 'remove') {
+      next.posts = next.posts.filter((entry) => entry.id !== change.id);
     }
   }
   return next;
@@ -320,16 +338,43 @@ describe('MyPage117: Mi página del taller montada', () => {
     expect(save.mock.calls[0]![1]).toMatchObject({
       kind: 'prices',
       mode: 'all',
+      decision: { selected: ['r-luna'] },
       prices: { 'r-luna': { sizes: { base: 78000 }, authorizedAt: NOW } },
     });
     expect(byTestId('mypage-price-status').textContent).toBe('El ramo visible muestra su precio.');
     expect(buttonByText('Ocultar precios')).toBeTruthy();
 
     await click(buttonByText('Ocultar precios'));
-    expect(save.mock.calls[1]![1]).toMatchObject({ kind: 'prices', mode: 'off', prices: {} });
+    expect(save.mock.calls[1]![1]).toMatchObject({
+      kind: 'prices',
+      mode: 'off',
+      decision: { selected: ['r-luna'] },
+      prices: {},
+    });
     expect(byTestId('mypage-price-status').textContent).toBe('Precios ocultos. Conservamos tu selección por ramo.');
     await click(byTestId('mypage-open-ramos'));
     expect(byTestId('mypage-ramo-r-luna').textContent).toContain('Desde $780.00');
+  });
+
+  it('abre «Elegir por ramo» con la selección guardada aunque los precios estén ocultos', async () => {
+    const source = baseSource({
+      page: { prices: 'off', priceDecision: { generation: 'g-guardada', selected: ['r-sol'] } },
+    });
+    source.bouquets[1]!.page.visible = true;
+    const save = vi.fn(async (base: PageSource117, change: PageChange117) => applyTestSave(base, change));
+    await mountPage({ source, save });
+
+    await click(byTestId('mypage-price-choose'));
+    const boxes = all('INPUT').filter((node) => reactProps(node)?.type === 'checkbox');
+    expect(boxes.map((node) => Boolean(reactProps(node)?.checked))).toEqual([false, true]);
+
+    await click(buttonByText('Aplicar selección'));
+    expect(save.mock.calls[0]![1]).toMatchObject({
+      kind: 'prices',
+      mode: 'some',
+      decision: { selected: ['r-sol'] },
+    });
+    expect(save.mock.calls[0]![1].kind === 'prices' && save.mock.calls[0]![1].decision?.selected).toEqual(['r-sol']);
   });
 
   it('deja todos los precios en pausa cuando un ramo visible tiene un costo sin revisar', async () => {

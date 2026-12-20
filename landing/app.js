@@ -1057,7 +1057,7 @@
   }
 
   // Con la respuesta pública válida: ordena y completa ramos por slug, oculta los no publicados y arma tarjetas nuevas
-  // (pagina-datos.js, combinarRamos). Sin ramos en la respuesta conserva el catálogo del paquete.
+  // (pagina-datos.js, combinarRamos). Un grupo Ramos guardado y vacío también oculta el paquete; sin señal lo conserva.
   function aplicarPaginaPublicada117(rawRamos, pagina) {
     const api = paginaDatos117();
     if (!pagina || !api || typeof api.combinarRamos !== "function") return { raw: rawRamos, modelosExtra: {}, vitrinaId: null };
@@ -1119,13 +1119,52 @@
     return rawRamos;
   }
 
-  // Mi página sobre la lista del paquete, antes de pintar (N1 de #565): Nosotras del inicio y, si publica ramos, el
-  // catálogo y el ramo de la vitrina. No pinta nada; devuelve los modelos 3D publicados, que se suman a modelos3dMap
-  // cuando llega modelos3d.json. Sin respuesta (o sin ramos) el catálogo del paquete se queda como está.
+  // Con respuesta autoritativa de ramos, el hero fijo solo conserva los ramos que siguen publicados en la lista final:
+  // oculta botón, foto, nombre y aria «Ver detalle» de Evy, Frida o Scarlett si no están. Sin señal, respuesta vieja
+  // vacía o backend caído no toca el hero estático. No agrega imágenes ni texto: la navegación sigue en «Ver ramos».
+  function aplicarHeroPublicado117(pagina, ramosFinales) {
+    if (!pagina) return;
+    const api = paginaDatos117();
+    const autoritativo = api && typeof api.grupoPublicado === "function" && api.grupoPublicado(pagina, "ramos");
+    const entradas = Array.isArray(pagina.ramos) ? pagina.ramos : [];
+    if (!autoritativo && entradas.length === 0) return;
+    const visibles = new Set((Array.isArray(ramosFinales) ? ramosFinales : [])
+      .map((ramo) => ramo && ramo.id)
+      .filter(Boolean));
+    document.querySelectorAll("[data-open-ramo]").forEach((btn) => {
+      const id = typeof btn.getAttribute === "function" ? btn.getAttribute("data-open-ramo") : null;
+      const oculto = !visibles.has(id);
+      btn.hidden = oculto;
+      if (typeof btn.setAttribute === "function") {
+        if (oculto) btn.setAttribute("hidden", "");
+        else if (typeof btn.removeAttribute === "function") btn.removeAttribute("hidden");
+      }
+      if (!oculto) return;
+      if (typeof btn.removeAttribute === "function") btn.removeAttribute("aria-label");
+      const imagenes = typeof btn.querySelectorAll === "function"
+        ? Array.from(btn.querySelectorAll("img"))
+        : Array.isArray(btn.children)
+          ? btn.children.filter((hijo) => String(hijo.tagName || "").toUpperCase() === "IMG")
+          : [];
+      for (const img of imagenes) {
+        if (typeof img.removeAttribute === "function") {
+          img.removeAttribute("alt");
+          img.removeAttribute("src");
+          img.removeAttribute("srcset");
+          img.removeAttribute("sizes");
+        }
+      }
+    });
+  }
+
+  // Mi página sobre la lista del paquete, antes de pintar (N1 de #565): Nosotras del inicio y el catálogo y la vitrina.
+  // No pinta nada; devuelve los modelos 3D publicados, que se suman a modelos3dMap cuando llega modelos3d.json. Sin
+  // respuesta, o con un grupo Ramos sin configurar, el catálogo del paquete se queda como está.
   function aplicarPaginaAlCatalogo117(rawRamos, pagina) {
     if (!pagina) return {};
     aplicarNosotrasEnInicio117(pagina);
     const ajuste = aplicarPaginaPublicada117(rawRamos, pagina);
+    aplicarHeroPublicado117(pagina, ajuste.raw);
     if (ajuste.raw === rawRamos) return {};
     const lista = enrichRamos(ajuste.raw, modelos3dMap);
     if (ajuste.vitrinaId) {
@@ -3472,6 +3511,14 @@
     // el paquete (N1 de #565). Nunca se pinta dos veces.
     const modelosPromise = loadModelos3dMap();
     const paginaPromise = cargarPaginaPublicada117();
+    // El hero fijo se ajusta en cuanto llega la respuesta autoritativa, sin esperar a ramos.json ni pintar el catálogo.
+    paginaPromise.then((pagina) => {
+      if (typeof aplicarHeroPublicado117 !== "function") return;
+      const ramosHero = pagina && Array.isArray(pagina.ramos)
+        ? pagina.ramos.map((ramo) => ({ id: ramo && (ramo.slug || ramo.id) }))
+        : [];
+      aplicarHeroPublicado117(pagina, ramosHero);
+    }).catch(() => {});
     const rawRamos = await loadCatalog();
     const modelosPagina = aplicarPaginaAlCatalogo117(rawRamos, await paginaPromise);
     updateFilterCounts();

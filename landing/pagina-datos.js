@@ -25,6 +25,33 @@
     return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
   }
 
+  /**
+   * Señal canónica de la proyección pública: único contrato vigente `published`, un objeto con una clave booleana por
+   * grupo (bouquets, reviews, blog, redes). Indica qué grupos guardó la florista, aunque hayan quedado vacíos a
+   * propósito al ocultar o quitar su último elemento. Sin campo o con otra forma todo queda sin configurar: una
+   * respuesta antigua sin `published` sigue mostrando sus entradas no vacías y, si vienen vacías, el paquete.
+   */
+  function normalizarPublicado(datos) {
+    var salida = { ramos: false, resenas: false, blog: false, redes: false };
+    var bruto = esObjeto(datos) ? datos.published : null;
+    if (!esObjeto(bruto)) return salida;
+    salida.ramos = bruto.bouquets === true;
+    salida.resenas = bruto.reviews === true;
+    salida.blog = bruto.blog === true;
+    salida.redes = bruto.redes === true;
+    return salida;
+  }
+
+  /** ¿La respuesta publicada guardó este grupo? Acepta la página normalizada o la respuesta cruda. */
+  function grupoPublicado(pagina, grupo) {
+    if (!esObjeto(pagina)) return false;
+    var nombre = grupo === 'bouquets' ? 'ramos' : grupo === 'reviews' ? 'resenas' : grupo;
+    if (esObjeto(pagina.publicado)) return pagina.publicado[nombre] === true;
+    if (!esObjeto(pagina.published)) return false;
+    var claves = { ramos: 'bouquets', resenas: 'reviews', blog: 'blog', redes: 'redes' };
+    return pagina.published[claves[nombre] || nombre] === true;
+  }
+
   function texto(valor, max) {
     return typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max ? valor : undefined;
   }
@@ -168,7 +195,14 @@
         : null;
     }).filter(Boolean);
     var entradas = (Array.isArray(datos.posts) ? datos.posts : []).slice(0, MAX.entradas).map(entrada).filter(Boolean);
-    return { ramos: ramos, vitrina: vitrina, nosotras: nosotras, resenas: resenas, entradas: entradas };
+    return {
+      ramos: ramos,
+      vitrina: vitrina,
+      nosotras: nosotras,
+      resenas: resenas,
+      entradas: entradas,
+      publicado: normalizarPublicado(datos),
+    };
   }
 
   /**
@@ -235,12 +269,17 @@
   /**
    * Ramos del paquete con la respuesta encima: ordena y completa por slug, oculta los no publicados y arma tarjetas
    * nuevas. Cada ramo publicado lleva fotoRespaldo: la foto del paquete si tiene slug, si no la del respaldo general; un
-   * ramo sin foto usa ese respaldo desde el inicio. Sin ramos en la respuesta conserva el catálogo del paquete.
+   * ramo sin foto usa ese respaldo desde el inicio. Sin señal y sin ramos conserva el paquete; con Ramos guardado y
+   * vacío devuelve una lista vacía para que no reaparezcan los ocultos ni sus fichas.
    */
   function combinarRamos(rawRamos, pagina) {
     var lista = Array.isArray(rawRamos) ? rawRamos : [];
-    if (!pagina || !Array.isArray(pagina.ramos) || pagina.ramos.length === 0) {
+    if (!pagina || !Array.isArray(pagina.ramos)) {
       return { raw: lista, modelosExtra: {}, vitrinaId: null };
+    }
+    if (pagina.ramos.length === 0) {
+      // Un 200 autoritativo con Ramos guardado y cero visibles oculta también los del paquete y sus fichas.
+      return { raw: grupoPublicado(pagina, 'ramos') ? [] : lista, modelosExtra: {}, vitrinaId: null };
     }
     var empaquetados = new Map(lista.map(function (r) { return [r.id, r]; }));
     var usados = new Set();
@@ -400,6 +439,8 @@
 
   raiz.MacaPaginaDatos = {
     normalizarPagina: normalizarPagina,
+    normalizarPublicado: normalizarPublicado,
+    grupoPublicado: grupoPublicado,
     cargarPagina: cargarPagina,
     ponerTexto: ponerTexto,
     formatoPrecio: formatoPrecio,

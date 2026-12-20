@@ -6,6 +6,7 @@ import type {
   PagePostKind117,
   PagePriceMode117,
   PageReview117,
+  PriceDecision117,
   SettingPage117,
 } from '../../../shared/src/domain/page117';
 import type { PrivatePhotos117 } from '../quote/privatePhotos117';
@@ -50,7 +51,13 @@ export type PageModelFields117 = {
 /** The operations Mi página can ask to save. Only list operations are rebased on a stale revision. */
 export type PageChange117 =
   | { kind: 'setting'; patch: { prices?: PagePriceMode117; featuredModelId?: string | null } }
-  | { kind: 'prices'; mode: PagePriceMode117; prices: Record<string, AuthorizedPrice117 | null>; photos?: ReadonlyMap<string, string> }
+  | {
+      kind: 'prices';
+      mode: PagePriceMode117;
+      decision?: PriceDecision117;
+      prices: Record<string, AuthorizedPrice117 | null>;
+      photos?: ReadonlyMap<string, string>;
+    }
   | {
       kind: 'review';
       action: 'add' | 'update' | 'remove' | 'visibility';

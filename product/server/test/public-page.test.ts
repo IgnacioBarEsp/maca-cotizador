@@ -134,6 +134,7 @@ describe('GET /api/v1/public/page', () => {
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(await response.json()).toEqual({
       version: 1,
+      published: { bouquets: true, reviews: true, blog: true, redes: true },
       bouquets: [{
         id: 'modelo-visible', slug: 'ramo-visible', name: 'Ramo visible', description: 'Descripción ficticia',
         technique: 'Técnica ficticia', photoKey: KEY('1'), glb: 'assets/3d-web-v2/ramo-visible.glb',
@@ -164,9 +165,81 @@ describe('GET /api/v1/public/page', () => {
     expect(off.bouquets[0]?.prices).toBeUndefined();
   });
 
+  it('solo publica la decisión vigente y revisa la presentación de la línea', async () => {
+    const presentations = (patch: Record<string, unknown>) => js([{
+      id: 'p1', label: 'Paquete', unitsPerPackage: 1, packagePriceCents: 1000, active: true, ...patch,
+    }]);
+    const updated = (patch: Record<string, unknown>) => env.DB.prepare(
+      "UPDATE records SET fields = json_set(fields, '$.presentations', ?) WHERE entity = 'material' AND id = 'mat-p'",
+    ).bind(presentations(patch)).run();
+    await insert('material', 'mat-p', {
+      createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: 'Flor ficticia', kind: 'flor', recipeUnit: 'tallo',
+      packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, active: true,
+      costChecked117: '2026-12-10T12:00:00Z', presentations: presentations({ packagePriceCents: null }),
+    });
+    await insert('model', 'modelo-pres', modelFields('Ramo con presentación', {
+      visible: true, price: { ...price, generation: 'g1' },
+    }, {
+      recipe: js([{ materialId: 'mat-p', measure: 'unidad', qty: '1', alternatives: [], presentationId: 'p1' }]),
+    }));
+    await insert('model', 'modelo-excluido', modelFields('Ramo excluido', {
+      visible: true, price: { ...price, generation: 'g1' },
+    }));
+    await insert('setting', 'global', settingFields({
+      prices: 'some', priceDecision: { generation: 'g1', selected: ['modelo-pres'] },
+    }));
+    type Body = { bouquets: { id: string; prices?: { fromCents: number } }[] };
+    const pending = (await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json()) as Body;
+    expect(pending.bouquets.map((b) => [b.id, b.prices])).toEqual([
+      ['modelo-pres', undefined], ['modelo-excluido', undefined],
+    ]);
+    await updated({ packagePriceCents: 0 });
+    const zero = (await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json()) as Body;
+    expect(zero.bouquets.map((b) => [b.id, b.prices?.fromCents])).toEqual([
+      ['modelo-pres', 85000], ['modelo-excluido', undefined],
+    ]);
+    await updated({ active: false, binnedAt117: '2026-12-17T00:00:00Z', previousActive117: true });
+    const retired = (await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json()) as Body;
+    expect(retired.bouquets[0]?.prices).toBeUndefined();
+  });
+
+  it('costea una presentación con color serializado y colorId igual en la receta; el distinto no publica', async () => {
+    await insert('material', 'mat-color', {
+      createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: 'Flor ficticia roja', kind: 'flor', recipeUnit: 'tallo',
+      packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, active: true,
+      costChecked117: '2026-12-10T12:00:00Z',
+      colors: js([{ id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true }]),
+      presentations: js([{
+        id: 'p-color', label: 'Caja roja ficticia', unitsPerPackage: 1, packagePriceCents: 1000, active: true, colorId: 'rojo',
+      }]),
+    });
+    const coloredRecipe = (colorId: string) => js([{
+      materialId: 'mat-color', measure: 'unidad', qty: '1', alternatives: [], presentationId: 'p-color', colorId,
+    }]);
+    await insert('model', 'modelo-color', modelFields('Ramo rojo', {
+      visible: true, price: { ...price, generation: 'g-color' },
+    }, { recipe: coloredRecipe('rojo') }));
+    await insert('model', 'modelo-color-distinto', modelFields('Ramo azul', {
+      visible: true, price: { ...price, generation: 'g-color' },
+    }, { recipe: coloredRecipe('azul') }));
+    await insert('setting', 'global', settingFields({
+      prices: 'some', priceDecision: { generation: 'g-color', selected: ['modelo-color', 'modelo-color-distinto'] },
+    }));
+    const body = (await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json()) as {
+      bouquets: { id: string; prices?: { fromCents: number } }[];
+    };
+    expect(body.bouquets.map((b) => [b.id, b.prices?.fromCents])).toEqual([
+      ['modelo-color', 85000], ['modelo-color-distinto', undefined],
+    ]);
+  });
+
   it('sin nada guardado responde vacío y la landing conserva su paquete', async () => {
     const body = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json();
-    expect(body).toEqual({ version: 1, bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [] });
+    expect(body).toEqual({
+      version: 1,
+      published: { bouquets: false, reviews: false, blog: false, redes: false },
+      bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [],
+    });
   });
 
   it('guarda la respuesta en KV por revisión: un cambio sin guardar no se ve, uno guardado sí', async () => {
@@ -181,6 +254,98 @@ describe('GET /api/v1/public/page', () => {
     await insert('model', 'modelo-nuevo', modelFields('Ramo nuevo', { visible: true }));
     const third = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: workshop })).json() as { bouquets: { name: string }[] };
     expect(third.bouquets.map((b) => b.name)).toEqual(['Nombre sin revisión', 'Ramo nuevo']);
+  });
+
+  it('el último visible oculto deja el grupo guardado vacío y autoritativo, sin filtrar sus ids', async () => {
+    await insert('model', 'modelo-oculto', modelFields('Ramo oculto', { visible: false }));
+    await insert('setting', 'global', settingFields(
+      {
+        prices: 'off',
+        reviews: [{ id: 'r-oculta', key: KEY('c'), alt: 'Reseña oculta', visible: false }],
+      },
+      [
+        { id: 'p-blog-oculta', kind: 'blog', title: 'Blog oculto', date: '2026-12-18', visible: false },
+        { id: 'p-red-oculta', kind: 'red', title: 'Red oculta', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: false },
+      ],
+    ));
+    const response = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() });
+    const body = await response.json() as {
+      published: Record<string, boolean>; bouquets: unknown[]; reviews: unknown[]; posts: unknown[];
+    };
+    expect(body.published).toEqual({ bouquets: true, reviews: true, blog: true, redes: true });
+    expect(body.bouquets).toEqual([]);
+    expect(body.reviews).toEqual([]);
+    expect(body.posts).toEqual([]);
+    const text = JSON.stringify(body);
+    for (const hidden of ['modelo-oculto', 'Ramo oculto', 'r-oculta', 'Reseña oculta', 'p-blog-oculta', 'p-red-oculta', KEY('c')]) {
+      expect(text, hidden).not.toContain(hidden);
+    }
+  });
+
+  it('la caché se ata a época y secuencia: una restauración con la misma secuencia se lee de nuevo', async () => {
+    await seedWorkshop();
+    const workshop = nextWorkshop();
+    const patch = { PUBLIC_PAGE_WORKSHOP: workshop };
+    await env.KV.put(`img:${KEY('1')}`, new Uint8Array([1]), { metadata: { type: 'image/png' } });
+    await env.KV.put(`img:${KEY('2')}`, new Uint8Array([2]), { metadata: { type: 'image/png' } });
+    const before = await env.DB.prepare('SELECT MAX(seq) AS seq FROM records').first<{ seq: number }>();
+    const first = await (await call('/api/v1/public/page', patch)).json() as { bouquets: { name: string; photoKey?: string }[] };
+    expect(first.bouquets[0]).toMatchObject({ name: 'Ramo visible', photoKey: KEY('1') });
+    expect((await call(`/api/v1/public/page/img/${KEY('1')}`, patch)).status).toBe(200);
+    // Restauración en el mismo D1: otra historia en la misma secuencia y una época nueva.
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_set(fields, '$.name', 'Ramo restaurado', '$.photoKey', ?) WHERE entity = 'model' AND id = 'modelo-visible'",
+    ).bind(KEY('2')).run();
+    await env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").bind('f'.repeat(32)).run();
+    expect((await env.DB.prepare('SELECT MAX(seq) AS seq FROM records').first<{ seq: number }>())?.seq).toBe(before?.seq);
+    const second = await (await call('/api/v1/public/page', patch)).json() as { bouquets: { name: string; photoKey?: string }[] };
+    expect(second.bouquets[0]).toMatchObject({ name: 'Ramo restaurado', photoKey: KEY('2') });
+    expect((await call(`/api/v1/public/page/img/${KEY('1')}`, patch)).status).toBe(404);
+    expect((await call(`/api/v1/public/page/img/${KEY('2')}`, patch)).status).toBe(200);
+  });
+
+  it('una restauración a mitad de lectura no mezcla historia ni guarda la mezcla en caché', async () => {
+    await seedWorkshop();
+    const workshop = nextWorkshop();
+    let raced = false;
+    const DB = new Proxy(env.DB, {
+      get(target, property) {
+        if (property === 'prepare') {
+          return (query: string) => {
+            const statement = target.prepare(query);
+            if (!raced && query.includes("entity = 'model'")) {
+              return new Proxy(statement, {
+                get(st: object, prop) {
+                  if (prop === 'all') {
+                    return async (...args: unknown[]) => {
+                      const raw = statement as unknown as { all: (...a: unknown[]) => Promise<unknown> };
+                      const result = await raw.all(...args);
+                      raced = true;
+                      await target.prepare(
+                        "UPDATE records SET fields = json_set(fields, '$.name', 'Ramo restaurado en carrera') WHERE entity = 'model' AND id = 'modelo-visible'",
+                      ).run();
+                      await target.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").bind('e'.repeat(32)).run();
+                      return result;
+                    };
+                  }
+                  const value = Reflect.get(st, prop, st) as unknown;
+                  return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(statement) : value;
+                },
+              });
+            }
+            return statement;
+          };
+        }
+        const value = Reflect.get(target, property, target) as unknown;
+        return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const patch = { PUBLIC_PAGE_WORKSHOP: workshop, DB };
+    const body = await (await call('/api/v1/public/page', patch)).json() as { bouquets: { name: string }[] };
+    expect(raced).toBe(true);
+    expect(body.bouquets[0]?.name).toBe('Ramo restaurado en carrera');
+    const stored = await env.KV.list({ prefix: 'public-page:v1:' });
+    expect(stored.keys.some((key) => key.name.includes(`:${'e'.repeat(32)}:`))).toBe(true);
   });
 
   it('la segunda lectura no vuelve a recorrer cotizaciones ni pedidos (M2)', async () => {

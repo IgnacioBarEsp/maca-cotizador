@@ -33,10 +33,29 @@ export type PagePriceMode117 = (typeof PAGE_PRICE_MODES_117)[number];
 export const PAGE_POST_KINDS_117 = ['blog', 'red'] as const;
 export type PagePostKind117 = (typeof PAGE_POST_KINDS_117)[number];
 
+/** Coherent authorization decision stored once in the setting: branch (`prices`) plus chosen bouquet ids. */
+export interface PriceDecision117 {
+  generation: string;
+  selected: string[];
+}
+
+/**
+ * Durable authorship by section stored in the setting: keeps a saved section authoritative after hiding or removing
+ * its last item (and after a p5 client deletes the last bouquet). Absent keys fall back to the p5 legacy reading.
+ */
+export interface PagePublished117 {
+  bouquets?: boolean;
+  reviews?: boolean;
+  blog?: boolean;
+  redes?: boolean;
+}
+
 /** Authorized price: a copy in cents per size taken the day the florist authorized it. Never a cost. */
 export interface AuthorizedPrice117 {
   sizes: Record<string, number>;
   authorizedAt: string;
+  /** Generation of the coherent authorization decision this copy belongs to; absent on phase A copies. */
+  generation?: string;
 }
 
 export interface ModelPage117 {
@@ -55,6 +74,10 @@ export interface PageReview117 {
 
 export interface SettingPage117 {
   prices: PagePriceMode117;
+  /** Mode + selected ids written together by a CAS save; absent on phase A records. */
+  priceDecision?: PriceDecision117;
+  /** Durable section authorship; optional per key for p5 legacy records. */
+  published?: PagePublished117;
   featuredModelId?: string;
   nosotras?: Partial<Record<NosotrasSlot117, string>>;
   reviews?: PageReview117[];
@@ -196,12 +219,33 @@ function parseJson(value: unknown, maxBytes: number): { ok: true; value: unknown
 }
 
 function checkPrice(value: unknown): string | null {
-  if (!isRecord(value) || !onlyKeys(value, ['sizes', 'authorizedAt'])) return 'precio';
+  if (!isRecord(value) || !onlyKeys(value, ['sizes', 'authorizedAt', 'generation'])) return 'precio';
   if (!isInstant(value.authorizedAt)) return 'precio';
+  if (value.generation !== undefined && (typeof value.generation !== 'string' || !PAGE_ID_117.test(value.generation))) {
+    return 'precio';
+  }
   if (!isRecord(value.sizes)) return 'precio';
   const entries = Object.entries(value.sizes);
   if (entries.length === 0 || entries.length > PAGE_PRICE_SIZES_MAX_117) return 'precio';
   return entries.every(([size, cents]) => PAGE_ID_117.test(size) && isCents(cents)) ? null : 'precio';
+}
+
+function checkPriceDecision(value: unknown): string | null {
+  if (!isRecord(value) || !onlyKeys(value, ['generation', 'selected'])) return 'decision';
+  if (typeof value.generation !== 'string' || !PAGE_ID_117.test(value.generation)) return 'decision';
+  if (!Array.isArray(value.selected)) return 'decision';
+  const seen = new Set<string>();
+  for (const id of value.selected) {
+    if (typeof id !== 'string' || !PAGE_ID_117.test(id) || seen.has(id)) return 'decision';
+    seen.add(id);
+  }
+  return null;
+}
+
+function checkPublished(value: unknown): string | null {
+  if (!isRecord(value) || !onlyKeys(value, ['bouquets', 'reviews', 'blog', 'redes'])) return 'publicado';
+  for (const flag of Object.values(value)) if (typeof flag !== 'boolean') return 'publicado';
+  return null;
 }
 
 /** Check of `page117` of a model: `{ visible, slug?, glb?, price? }`, at most 2 KiB. */
@@ -232,14 +276,22 @@ function checkReviews(value: unknown): string | null {
   return null;
 }
 
-/** Check of `page117` of the setting: `{ prices, featuredModelId?, nosotras?, reviews? }`, at most 16 KiB. */
+/** Check of `page117` of the setting: `{ prices, priceDecision?, featuredModelId?, published?, nosotras?, reviews? }`, at most 16 KiB. */
 export function checkSettingPage117(value: unknown): string | null {
   const parsed = parseJson(value, PAGE_FIELD_MAX_BYTES_117);
   if (!parsed.ok) return parsed.reason;
   const page = parsed.value;
   if (!isRecord(page)) return 'objeto';
-  if (!onlyKeys(page, ['prices', 'featuredModelId', 'nosotras', 'reviews'])) return 'desconocido';
+  if (!onlyKeys(page, ['prices', 'priceDecision', 'featuredModelId', 'published', 'nosotras', 'reviews'])) return 'desconocido';
   if (!(PAGE_PRICE_MODES_117 as readonly unknown[]).includes(page.prices)) return 'precios';
+  if (page.priceDecision !== undefined) {
+    const problem = checkPriceDecision(page.priceDecision);
+    if (problem !== null) return problem;
+  }
+  if (page.published !== undefined) {
+    const problem = checkPublished(page.published);
+    if (problem !== null) return problem;
+  }
   if (page.featuredModelId !== undefined && (typeof page.featuredModelId !== 'string' || !PAGE_ID_117.test(page.featuredModelId))) {
     return 'protagonista';
   }

@@ -12,6 +12,7 @@ class FakeElement {
   readonly attributes = new Map<string, string>();
   className = '';
   textContent = '';
+  hidden = false;
   constructor(readonly tagName: string) {}
   set innerHTML(_value: string) {
     throw new Error('innerHTML prohibido para datos de Mi página');
@@ -46,7 +47,10 @@ interface Api {
     nosotras: Record<string, string>;
     resenas: { foto: string; alt: string }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string; texto?: string; foto?: string; enlace?: string }[];
+    publicado: { ramos: boolean; resenas: boolean; blog: boolean; redes: boolean };
   };
+  normalizarPublicado(datos: unknown): { ramos: boolean; resenas: boolean; blog: boolean; redes: boolean };
+  grupoPublicado(pagina: unknown, grupo: string): boolean;
   cargarPagina(opciones?: { fetch?: (url: string, init?: unknown) => Promise<unknown>; timeoutMs?: number }): Promise<null | {
     ramos: { id: string; nombre: string; slug?: string }[];
     vitrina: string | null;
@@ -244,9 +248,78 @@ describe('landing/pagina-datos.js', () => {
     expect(api.respaldoRamo).toBe('assets/maca-wordmark-440.webp');
     expect(modelosExtra).toEqual({ frida: { glb: 'assets/3d-web-v2/frida.glb' } });
     expect(vitrinaId).toBe('frida');
-    // Sin ramos publicados, el catálogo del paquete se queda tal cual (la misma lista).
+    // Sin señal, una respuesta vacía antigua deja el catálogo del paquete tal cual (la misma lista).
     expect(api.combinarRamos(paquete, { ramos: [] }).raw).toBe(paquete);
     expect(api.combinarRamos(paquete, null).raw).toBe(paquete);
+  });
+
+  it('un 200 publicado con el último ramo visible oculto no revive el paquete ni la ficha de su slug', () => {
+    const api = load();
+    const paquete = [{ id: 'frida', nombre: 'Frida', fotoNormalizada: 'assets/ramos-norm/frida.webp' }];
+    const respuesta = {
+      ...response,
+      bouquets: [],
+      published: { bouquets: true, reviews: true, blog: true, redes: true },
+    };
+    const page = api.normalizarPagina(respuesta)!;
+    expect(page.ramos).toEqual([]);
+    expect(page.publicado).toEqual({ ramos: true, resenas: true, blog: true, redes: true });
+    expect(api.grupoPublicado(page, 'ramos')).toBe(true);
+    expect(api.grupoPublicado(page, 'resenas')).toBe(true);
+    expect(api.grupoPublicado(page, 'blog')).toBe(true);
+    expect(api.grupoPublicado(page, 'redes')).toBe(true);
+    expect(api.combinarRamos(paquete, page)).toEqual({ raw: [], modelosExtra: {}, vitrinaId: null });
+    // El 404 o la caída (null) siguen dejando el paquete inicial intacto.
+    expect(api.combinarRamos(paquete, null).raw).toBe(paquete);
+  });
+
+  it('la señal publicada solo acepta el contrato vigente published como objeto por grupo', () => {
+    const api = load();
+    const published = api.normalizarPublicado({
+      published: { bouquets: true, reviews: false, blog: true, redes: false },
+    });
+    expect(published).toEqual({ ramos: true, resenas: false, blog: true, redes: false });
+    expect(Object.keys(published)).toEqual(['ramos', 'resenas', 'blog', 'redes']);
+    const todosFalsos = { ramos: false, resenas: false, blog: false, redes: false };
+    // Respuestas viejas sin campo: las entradas no vacías se muestran y las vacías caen al paquete.
+    expect(api.normalizarPublicado({ bouquets: [], reviews: [], posts: [] })).toEqual(todosFalsos);
+    expect(api.normalizarPublicado(api.normalizarPagina({ version: 1, bouquets: [] }))).toEqual(todosFalsos);
+    // Alias y formas inventadas por fase A no son contrato y se ignoran.
+    for (const alias of [
+      { publicado: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { grupos: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { groups: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { secciones: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { sections: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { senal: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { 'señal': { bouquets: true, reviews: true, blog: true, redes: true } },
+      { configured: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { configurado: { bouquets: true, reviews: true, blog: true, redes: true } },
+      { published: true },
+      { published: ['bouquets', 'reviews', 'blog', 'redes'] },
+      { published: { ramos: true, resenas: true, posts: true, social: true } },
+    ]) {
+      expect(api.normalizarPublicado(alias), JSON.stringify(alias)).toEqual(todosFalsos);
+    }
+    const page = api.normalizarPagina({ version: 1, bouquets: [], published: { bouquets: true } })!;
+    expect(page.publicado).toEqual({ ramos: true, resenas: false, blog: false, redes: false });
+    expect('published' in page).toBe(false);
+    expect(api.grupoPublicado({ publicado: { ramos: true } }, 'ramos')).toBe(true);
+    expect(api.grupoPublicado({ published: { bouquets: true } }, 'bouquets')).toBe(true);
+    expect(api.grupoPublicado({ publicado: { ramos: true } }, 'bouquets')).toBe(true);
+    expect(api.grupoPublicado({ published: { ramos: true } }, 'ramos')).toBe(false);
+    expect(api.grupoPublicado({ published: true }, 'ramos')).toBe(false);
+    expect(api.grupoPublicado({ published: ['bouquets'] }, 'ramos')).toBe(false);
+  });
+
+  it('landings.js usa la señal para vaciar reseñas, blog y redes sin caer al paquete, y conserva la estructura v1.17', () => {
+    expect(landingsSource).toContain('grupoPublicadoPagina("resenas")');
+    expect(landingsSource).toContain('grupoPublicadoPagina("blog")');
+    expect(landingsSource).toContain('grupoPublicadoPagina("redes")');
+    expect(landingsSource).toMatch(/renderRedesView\(container, feed\.map\(entradaAPostPublicada\), true\)/);
+    expect(landingsSource).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, paginaPublicada\.resenas\);/);
+    expect(landingsSource).toMatch(/if \(grupoPublicadoPagina\("blog"\)\) \{\s+blog\.hidden = true;/);
+    expect(landingsSource).toContain('Pronto compartiremos más del taller.');
   });
 
   it('separa las entradas por tipo: una sola de un tipo no vacía ni duplica la otra sección (M3)', () => {
@@ -449,6 +522,110 @@ describe('landing/app.js · catálogo (B1 y N1 de #565)', () => {
     expect(abiertos).toEqual(['frida']);
     expect(desplazamientos).toEqual([{ behavior: 'smooth', block: 'start' }]);
   });
+
+  it('con respuesta autoritativa de ramos oculta del hero fijo los no publicados sin reintroducir el catálogo', () => {
+    const api = load();
+    const heroFuente = appSource.slice(
+      appSource.indexOf('function aplicarHeroPublicado117('),
+      appSource.indexOf('// Mi página sobre la lista del paquete'),
+    );
+    expect(appSource).toContain('aplicarHeroPublicado117(pagina, ajuste.raw);');
+    const paquete = [
+      { id: 'evy', nombre: 'Evy', fotoNormalizada: 'assets/ramos-norm/evy.webp' },
+      { id: 'frida', nombre: 'Frida', fotoNormalizada: 'assets/ramos-norm/frida.webp' },
+      { id: 'scarlett', nombre: 'Scarlett', fotoNormalizada: 'assets/ramos-norm/scarlett.webp' },
+      { id: 'lyla', nombre: 'Lyla', fotoNormalizada: 'assets/ramos-norm/lyla.webp' },
+    ];
+    function montarHero() {
+      return ['evy', 'frida', 'scarlett'].map((id) => {
+        const boton = new FakeElement('BUTTON');
+        boton.setAttribute('data-open-ramo', id);
+        boton.setAttribute('aria-label', `Ver detalle del ramo ${id}`);
+        const img = new FakeElement('IMG');
+        img.setAttribute('src', `assets/ramos-norm/${id}.webp`);
+        img.setAttribute('srcset', `assets/ramos-norm/360/${id}.webp 360w`);
+        img.setAttribute('sizes', '200px');
+        img.setAttribute('alt', `Ramo ${id}`);
+        boton.appendChild(img);
+        return boton;
+      });
+    }
+    function correrHero(pagina: unknown, ramosFinales: unknown) {
+      const botones = montarHero();
+      const documento = {
+        querySelectorAll: (selector: string) => (selector === '[data-open-ramo]' ? botones : []),
+      };
+      const aplicar = new Function('document', 'paginaDatos117', `${heroFuente}\nreturn aplicarHeroPublicado117;`)(
+        documento,
+        () => api,
+      ) as (page: unknown, raw: unknown) => void;
+      aplicar(pagina, ramosFinales);
+      return botones.map((boton) => ({
+        id: boton.getAttribute('data-open-ramo'),
+        hidden: boton.hidden === true,
+        hiddenAttr: boton.getAttribute('hidden'),
+        aria: boton.getAttribute('aria-label'),
+        img: boton.children[0]!,
+      }));
+    }
+
+    // Autoritativa: solo Frida sigue publicada; Evy y Scarlett desaparecen del hero y del catálogo.
+    const conFrida = api.normalizarPagina({
+      version: 1,
+      published: { bouquets: true, reviews: false, blog: false, redes: false },
+      bouquets: [{ id: 'modelo-frida', slug: 'frida', name: 'Frida publicada' }],
+    })!;
+    const ajusteFrida = api.combinarRamos(paquete, conFrida);
+    expect(ajusteFrida.raw.map((ramo) => ramo.id)).toEqual(['frida']);
+    const heroFrida = correrHero(conFrida, ajusteFrida.raw);
+    expect(heroFrida.map((boton) => boton.hidden)).toEqual([true, false, true]);
+    expect(heroFrida.map((boton) => boton.hiddenAttr)).toEqual(['', null, '']);
+    expect(heroFrida.map((boton) => boton.aria)).toEqual([null, 'Ver detalle del ramo frida', null]);
+    expect(heroFrida[0]!.img.getAttribute('alt')).toBeNull();
+    expect(heroFrida[0]!.img.getAttribute('src')).toBeNull();
+    expect(heroFrida[0]!.img.getAttribute('srcset')).toBeNull();
+    expect(heroFrida[1]!.img.getAttribute('src')).toBe('assets/ramos-norm/frida.webp');
+
+    // Ramos guardado y vacío: hero oculto y catálogo vacío, sin revivir el paquete.
+    const vacia = api.normalizarPagina({
+      version: 1,
+      published: { bouquets: true, reviews: false, blog: false, redes: false },
+      bouquets: [],
+    })!;
+    const ajusteVacio = api.combinarRamos(paquete, vacia);
+    expect(ajusteVacio).toEqual({ raw: [], modelosExtra: {}, vitrinaId: null });
+    expect(correrHero(vacia, ajusteVacio.raw).map((boton) => boton.hidden)).toEqual([true, true, true]);
+
+    // Sin backend, sin señal o con respuesta vieja vacía: el hero estático actual queda intacto.
+    for (const [pagina, ramos] of [
+      [null, paquete],
+      [api.normalizarPagina({ version: 1, published: { bouquets: false, reviews: false, blog: false, redes: false }, bouquets: [] }), paquete],
+      [api.normalizarPagina({ version: 1, bouquets: [] }), paquete],
+    ] as [unknown, unknown][]) {
+      if (pagina) expect(api.combinarRamos(paquete, pagina).raw).toBe(paquete);
+      const hero = correrHero(pagina, ramos);
+      expect(hero.map((boton) => boton.hidden)).toEqual([false, false, false]);
+      expect(hero.map((boton) => boton.aria)).toEqual([
+        'Ver detalle del ramo evy',
+        'Ver detalle del ramo frida',
+        'Ver detalle del ramo scarlett',
+      ]);
+      expect(hero.map((boton) => boton.img.getAttribute('src'))).toEqual([
+        'assets/ramos-norm/evy.webp',
+        'assets/ramos-norm/frida.webp',
+        'assets/ramos-norm/scarlett.webp',
+      ]);
+    }
+
+    // Respuesta antigua sin published pero con entradas no vacías: muestra Frida y oculta los demás del hero.
+    const vieja = api.normalizarPagina({
+      version: 1,
+      bouquets: [{ id: 'modelo-frida', slug: 'frida', name: 'Frida antigua' }],
+    })!;
+    const ajusteVieja = api.combinarRamos(paquete, vieja);
+    expect(ajusteVieja.raw.map((ramo) => ramo.id)).toEqual(['frida']);
+    expect(correrHero(vieja, ajusteVieja.raw).map((boton) => boton.hidden)).toEqual([true, false, true]);
+  });
 });
 
 // m5 de #565: con reseñas publicadas, landings.js cambia solo las tarjetas y conserva la navegación del apartado.
@@ -548,5 +725,258 @@ describe('landing/landings.js · reseñas publicadas (m5 de #565)', () => {
     expect(fuente).not.toMatch(/container\.replaceChildren\(\)|container\.innerHTML/);
     expect(landingsSource).toMatch(/<\/section>\s+\$\{resenasNavHtml\(\)\}\s+`;\s+\}/);
     expect(landingsSource.match(/data-resenas-paquete>/g) ?? []).toHaveLength(2);
+  });
+});
+
+// Blog estático (#565, Major): con Redes publicadas y sin Blog guardado ni entradas del Blog, blog.json se conserva;
+// solo hay que ocultarlo cuando el Blog es autoritativo (guardado, aunque vacío) o llegan entradas del Blog.
+describe('landing/landings.js · Blog estático en Redes (DOM real)', () => {
+  class BlogNodo {
+    readonly children: BlogNodo[] = [];
+    readonly attributes = new Map<string, string>();
+    parentNode: BlogNodo | null = null;
+    className = '';
+    id = '';
+    hidden = false;
+    dataset: Record<string, string> = {};
+    readonly tagName: string;
+    private ownText = '';
+    constructor(tag: string) { this.tagName = tag.toUpperCase(); }
+    get textContent(): string { return this.ownText + this.children.map((child) => child.textContent).join(''); }
+    set textContent(value: string) { this.ownText = String(value ?? ''); }
+    setAttribute(name: string, value: string): void {
+      this.attributes.set(name, String(value));
+      if (name === 'hidden') this.hidden = true;
+    }
+    getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
+    removeAttribute(name: string): void {
+      this.attributes.delete(name);
+      if (name === 'hidden') this.hidden = false;
+    }
+    private adopt(child: BlogNodo): BlogNodo {
+      child.parentNode?.children.splice(child.parentNode.children.indexOf(child), 1);
+      child.parentNode = this;
+      return child;
+    }
+    appendChild(child: BlogNodo): BlogNodo { this.children.push(this.adopt(child)); return child; }
+    append(...nodes: BlogNodo[]): void { for (const node of nodes) this.appendChild(node); }
+    replaceChildren(...nodes: BlogNodo[]): void {
+      for (const child of this.children) child.parentNode = null;
+      this.children.length = 0;
+      this.ownText = '';
+      this.append(...nodes);
+    }
+    remove(): void {
+      if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+      this.parentNode = null;
+    }
+    private matches(selector: string): boolean {
+      if (selector.startsWith('#')) return this.id === selector.slice(1);
+      if (selector.startsWith('.')) return this.className.split(/\s+/).includes(selector.slice(1));
+      const attr = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(selector);
+      if (attr) {
+        if (attr[2] === undefined) return this.attributes.has(attr[1]!) || Object.hasOwn(this.dataset, attr[1]!);
+        return this.attributes.get(attr[1]!) === attr[2] || this.dataset[attr[1]!] === attr[2];
+      }
+      return this.tagName === selector.toUpperCase();
+    }
+    querySelectorAll(selector: string): BlogNodo[] {
+      return this.children.flatMap((child) => [
+        ...(child.matches(selector) ? [child] : []),
+        ...child.querySelectorAll(selector),
+      ]);
+    }
+    querySelector(selector: string): BlogNodo | null { return this.querySelectorAll(selector)[0] ?? null; }
+    closest(selector: string): BlogNodo | null {
+      let current: BlogNodo | null = this;
+      while (current) {
+        if (current.matches(selector)) return current;
+        current = current.parentNode;
+      }
+      return null;
+    }
+    scrollIntoView(): void {}
+  }
+
+  const RED_POST = {
+    id: 'red-1', kind: 'red', title: 'Publicación ficticia', date: '2026-12-17',
+    url: 'https://www.instagram.com/p/Ficticio1/',
+  };
+  const BLOG_POST = {
+    id: 'blog-1', kind: 'blog', title: 'Entrada ficticia', date: '2026-12-18', text: 'Texto ficticio del blog.',
+  };
+
+  function crearHarness() {
+    const api = load();
+    const location = { hash: '#blog' };
+    const mounted: BlogNodo[] = [];
+    const builtViews = new Set<string>();
+    let currentPage: unknown = null;
+    let currentRedes: BlogNodo | null = null;
+    const doc = {
+      createElement: (tag: string) => new BlogNodo(tag),
+      querySelector: (_selector: string) => null,
+      querySelectorAll: (_selector: string) => [] as BlogNodo[],
+      getElementById: (id: string) => (id === 'view-redes' ? currentRedes : null),
+    };
+    const win = { MacaBlog: { montar: (node: BlogNodo) => { mounted.push(node); } } };
+    const observer = class { observe(): void {} disconnect(): void {} };
+    const helperFuente = landingsSource.slice(
+      landingsSource.indexOf('  // El blog del paquete (blog.json)'),
+      landingsSource.indexOf('  // Enlace de una entrada de redes'),
+    );
+    const blogFuente = landingsSource.slice(
+      landingsSource.indexOf('  // Solo con al menos una entrada del blog'),
+      landingsSource.indexOf('  function makeCurtainSvg'),
+    );
+    const codigo = `
+      let paginaPublicada = null;
+      let igEmbedScriptPromise = null;
+      const paginaLista = Promise.resolve(null);
+      const REDES_PAGE_SIZE = 6;
+      const feedBrowsers = new WeakMap();
+      ${helperFuente}
+      ${blogFuente}
+      return {
+        conectarBlogEnRedes,
+        aplicarPaginaPublicada,
+        setPagina: (pagina) => { paginaPublicada = pagina; },
+      };
+    `;
+    const nombres = [
+      'document', 'window', 'location', 'IntersectionObserver', 'requestAnimationFrame',
+      'apiPaginaDatos', 'textoPagina', 'rutaImagenPagina', 'entradasPorTipo', 'feedDeRedesPagina',
+      'grupoPublicadoPagina', 'ranuraPublicada', 'REDES_MACA', 'flecha', 'waUrl', 'appApi',
+      'MacaBlog', 'builtViews', 'renderResenasPublicadas', 'sortRedesPosts', 'entradaAPostPublicada',
+      'ajustarFiltrosRedes', 'paintRedesPosts',
+    ];
+    const valores = [
+      doc, win, location, observer, (fn: () => void) => fn(),
+      () => api,
+      (el: BlogNodo, valor: unknown) => api.ponerTexto(el as never, valor),
+      (key: string) => api.rutaImagen(key),
+      () => api.dividirEntradas(currentPage && Array.isArray((currentPage as { entradas?: unknown[] }).entradas)
+        ? (currentPage as { entradas: unknown[] }).entradas : []),
+      () => api.feedDeRedes(currentPage && Array.isArray((currentPage as { entradas?: unknown[] }).entradas)
+        ? (currentPage as { entradas: unknown[] }).entradas : []),
+      (grupo: string) => api.grupoPublicado(currentPage, grupo),
+      () => '',
+      [],
+      () => '',
+      () => '',
+      () => ({ prefersReducedMotion: () => true }),
+      win.MacaBlog,
+      builtViews,
+      () => {},
+      (posts: unknown[]) => [...posts],
+      (entrada: { id: string }) => ({ id: entrada.id, red: 'instagram', categoria: 'fotos', fecha: '2026-12-17', titulo: 'x', texto: '', enlace: '' }),
+      () => {},
+      () => {},
+    ];
+    const run = (new Function(...nombres, codigo) as (...args: unknown[]) => {
+      conectarBlogEnRedes(container: BlogNodo): void;
+      aplicarPaginaPublicada(): void;
+      setPagina(page: unknown): void;
+    })(...valores);
+    const pagina = (published: object, posts: unknown[]) => api.normalizarPagina({
+      version: 1,
+      bouquets: [],
+      published: { bouquets: false, reviews: false, blog: false, redes: false, ...published },
+      posts,
+    })!;
+    return {
+      api, builtViews, mounted, location, run,
+      pagina,
+      setPagina(page: unknown): void { currentPage = page; run.setPagina(page); },
+      setRedes(container: BlogNodo): void { currentRedes = container; },
+    };
+  }
+
+  function montarRedes(): { container: BlogNodo; blog: BlogNodo } {
+    const container = new BlogNodo('div');
+    const blog = new BlogNodo('section');
+    blog.id = 'blog-integrado';
+    blog.hidden = true;
+    blog.textContent = 'Blog estático del paquete';
+    container.appendChild(blog);
+    return { container, blog };
+  }
+
+  const flush = async (): Promise<void> => {
+    for (let round = 0; round < 4; round += 1) await Promise.resolve();
+  };
+
+  it('al arrancar con Redes publicadas y blog no guardado conserva y monta el Blog estático', async () => {
+    const h = crearHarness();
+    const { container, blog } = montarRedes();
+    h.setRedes(container);
+    h.setPagina(h.pagina({ redes: true }, [RED_POST]));
+    h.run.conectarBlogEnRedes(container);
+    await flush();
+    expect(blog.hidden).toBe(false);
+    expect(h.mounted).toEqual([blog]);
+    expect(blog.textContent).toContain('Blog estático del paquete');
+  });
+
+  it('si Mi página llega tarde con Redes y sin Blog publicado, conserva el Blog estático ya montado', async () => {
+    const h = crearHarness();
+    const { container, blog } = montarRedes();
+    h.setRedes(container);
+    h.builtViews.add('redes');
+    h.run.conectarBlogEnRedes(container);
+    await flush();
+    expect(h.mounted).toEqual([blog]);
+
+    h.setPagina(h.pagina({ redes: true }, [RED_POST]));
+    h.run.aplicarPaginaPublicada();
+    expect(blog.hidden).toBe(false);
+    expect(h.mounted).toEqual([blog]);
+    expect(blog.textContent).toContain('Blog estático del paquete');
+  });
+
+  it('un Blog autoritativo vacío oculta el Blog estático aunque haya Redes, al arrancar y en respuesta tardía', async () => {
+    const arranque = crearHarness();
+    const { container, blog } = montarRedes();
+    arranque.setRedes(container);
+    arranque.setPagina(arranque.pagina({ redes: true, blog: true }, [RED_POST]));
+    arranque.run.conectarBlogEnRedes(container);
+    await flush();
+    expect(blog.hidden).toBe(true);
+    expect(arranque.mounted).toEqual([]);
+
+    const tardia = crearHarness();
+    const { container: container2, blog: blog2 } = montarRedes();
+    tardia.setRedes(container2);
+    tardia.builtViews.add('redes');
+    tardia.run.conectarBlogEnRedes(container2);
+    await flush();
+    expect(tardia.mounted).toEqual([blog2]);
+    tardia.setPagina(tardia.pagina({ redes: true, blog: true }, [RED_POST]));
+    tardia.run.aplicarPaginaPublicada();
+    expect(blog2.hidden).toBe(true);
+  });
+
+  it('las entradas del Blog sustituyen al Blog estático; si hay Redes, van en el feed y el estático se oculta', async () => {
+    const soloBlog = crearHarness();
+    const { container, blog } = montarRedes();
+    soloBlog.setRedes(container);
+    soloBlog.setPagina(soloBlog.pagina({ blog: true }, [BLOG_POST]));
+    soloBlog.run.conectarBlogEnRedes(container);
+    await flush();
+    expect(blog.hidden).toBe(false);
+    expect(soloBlog.mounted).toEqual([]);
+    expect(blog.textContent).toContain('Blog de MACA');
+    expect(blog.textContent).toContain('Entrada ficticia');
+    expect(blog.textContent).not.toContain('Blog estático del paquete');
+
+    const conRedes = crearHarness();
+    const { container: container2, blog: blog2 } = montarRedes();
+    conRedes.setRedes(container2);
+    conRedes.setPagina(conRedes.pagina({ redes: true }, [RED_POST, BLOG_POST]));
+    conRedes.run.conectarBlogEnRedes(container2);
+    await flush();
+    expect(blog2.hidden).toBe(true);
+    expect(conRedes.mounted).toEqual([]);
+    expect(blog2.textContent).toContain('Blog estático del paquete');
   });
 });

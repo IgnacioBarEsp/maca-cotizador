@@ -38,6 +38,8 @@ export const PUBLIC_IMAGE_LIMIT_PER_MINUTE = 240;
  */
 export const PUBLIC_PAGE_KV_TTL = 300;
 const PUBLIC_PAGE_KV_PREFIX = 'public-page:v1:';
+/** Retries when a save or a D1 restore commits between the snapshot's reads; never caches a mixed history. */
+const SNAPSHOT_ATTEMPTS = 4;
 
 /**
  * Headers of the landing's Pages function (landing/functions/datos/[[ruta]].js). From Pages to workers.dev every
@@ -146,12 +148,12 @@ async function readPage(env: Env, now: string): Promise<PublicPage117> {
   const setting = await env.DB.prepare("SELECT fields FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL")
     .bind(SETTING_ID).first<{ fields: string }>();
   const materialRows = await env.DB.prepare(
-    "SELECT id, json_extract(fields, '$.costChecked117') AS checked FROM records WHERE entity = 'material' AND deleted_at IS NULL",
-  ).all<{ id: string; checked: unknown }>();
+    "SELECT id, fields FROM records WHERE entity = 'material' AND deleted_at IS NULL",
+  ).all<{ id: string; fields: string }>();
 
   const records: PageRecord117[] = models.results.map((row) => ({ id: row.id, fields: parseFields(row.fields) }));
   const materials = new Map<string, CostReview117>(
-    materialRows.results.map((row) => [row.id, { costChecked117: typeof row.checked === 'string' ? row.checked : null }]),
+    materialRows.results.map((row) => [row.id, parseFields(row.fields) as CostReview117]),
   );
   const base = { models: records, setting: setting ? parseFields(setting.fields) : null, materials, now };
 
@@ -159,42 +161,70 @@ async function readPage(env: Env, now: string): Promise<PublicPage117> {
   return buildPublicPage117({ ...base, blockedKeys });
 }
 
-type CachedPage117 = { page: PublicPage117; imageKeys: string[] };
+type PageRevision117 = { epoch: string; seq: number };
+type CachedPage117 = { page: PublicPage117; imageKeys: string[]; epoch: string; seq: number };
 
-const isCachedPage = (value: unknown): value is CachedPage117 => {
+const isCachedPage = (value: unknown, revision: PageRevision117): value is CachedPage117 => {
   if (typeof value !== 'object' || value === null) return false;
-  const { page, imageKeys } = value as Partial<CachedPage117>;
-  return typeof page === 'object' && page !== null && Array.isArray(imageKeys) && imageKeys.every((key) => typeof key === 'string');
+  const { page, imageKeys, epoch, seq } = value as Partial<CachedPage117>;
+  return typeof page === 'object' && page !== null && Array.isArray(imageKeys) && imageKeys.every((key) => typeof key === 'string')
+    && epoch === revision.epoch && seq === revision.seq;
 };
 
-/** Revision of everything the answer reads: any write moves MAX(seq), and records_seq answers it from the index. */
-async function recordsRevision(env: Env): Promise<string> {
-  const row = await env.DB.prepare('SELECT MAX(seq) AS seq FROM records').first<{ seq: unknown }>();
-  return typeof row?.seq === 'number' ? String(row.seq) : '0';
+const sameRevision = (a: PageRevision117, b: PageRevision117): boolean => a.epoch === b.epoch && a.seq === b.seq;
+
+/**
+ * Revision of everything the answer reads: any write moves MAX(seq) and every restore rotates meta.epoch, so a
+ * restored history with the same sequence is still a different cache entry. records_seq answers MAX(seq) from the index.
+ */
+async function pageRevision(env: Env): Promise<PageRevision117> {
+  const row = await env.DB.prepare(
+    "SELECT COALESCE(MAX(seq), 0) AS seq, COALESCE((SELECT value FROM meta WHERE key = 'epoch'), '') AS epoch FROM records",
+  ).first<{ seq: unknown; epoch: unknown }>();
+  const seq = row?.seq;
+  return {
+    epoch: typeof row?.epoch === 'string' ? row.epoch : '',
+    seq: typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0 ? seq : 0,
+  };
+}
+
+function cacheKey(workshop: string, revision: PageRevision117): string {
+  return `${PUBLIC_PAGE_KV_PREFIX}${workshop}:${revision.epoch}:${revision.seq}`;
 }
 
 /**
- * The current answer and its allowed image keys: from KV when this revision was built in the last PUBLIC_PAGE_KV_TTL
- * seconds, else built (reference photo check included) and kept. A KV failure, a full write quota included, only
- * costs the rebuild.
+ * The current answer and its allowed image keys: from KV when this epoch and revision were built in the last
+ * PUBLIC_PAGE_KV_TTL seconds, else built (reference photo check included) and kept. The snapshot is read between two
+ * revision probes; if a save or restore commits in between, it is discarded and read again, so a mixed history is never
+ * cached or returned. A KV failure, a full write quota included, only costs the rebuild.
  */
 async function currentPage(env: Env, workshop: string, now: string): Promise<{ page: PublicPage117; imageKeys: Set<string> }> {
-  const key = `${PUBLIC_PAGE_KV_PREFIX}${workshop}:${await recordsRevision(env)}`;
-  try {
-    const hit: unknown = await env.KV.get(key, 'json');
-    if (isCachedPage(hit)) return { page: hit.page, imageKeys: new Set(hit.imageKeys) };
-  } catch {
-    // A broken or unreadable entry is rebuilt below.
+  for (let attempt = 0; attempt < SNAPSHOT_ATTEMPTS; attempt += 1) {
+    const revision = await pageRevision(env);
+    const key = cacheKey(workshop, revision);
+    try {
+      const hit: unknown = await env.KV.get(key, 'json');
+      if (isCachedPage(hit, revision)) {
+        // Confirm the cache hit still belongs to the current epoch and sequence before answering.
+        if (sameRevision(await pageRevision(env), revision)) return { page: hit.page, imageKeys: new Set(hit.imageKeys) };
+        continue;
+      }
+    } catch {
+      // A broken or unreadable entry is rebuilt below.
+    }
+    const page = await readPage(env, now);
+    const after = await pageRevision(env);
+    if (!sameRevision(after, revision)) continue;
+    const imageKeys = publicPageImageKeys117(page);
+    try {
+      const entry: CachedPage117 = { page, imageKeys: [...imageKeys], epoch: revision.epoch, seq: revision.seq };
+      await env.KV.put(key, JSON.stringify(entry), { expirationTtl: PUBLIC_PAGE_KV_TTL });
+    } catch {
+      // Without the entry the next request builds again.
+    }
+    return { page, imageKeys };
   }
-  const page = await readPage(env, now);
-  const imageKeys = publicPageImageKeys117(page);
-  try {
-    const entry: CachedPage117 = { page, imageKeys: [...imageKeys] };
-    await env.KV.put(key, JSON.stringify(entry), { expirationTtl: PUBLIC_PAGE_KV_TTL });
-  } catch {
-    // Without the entry the next request builds again.
-  }
-  return { page, imageKeys };
+  throw new HttpError('server_error');
 }
 
 /**

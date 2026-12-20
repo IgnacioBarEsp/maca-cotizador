@@ -5,11 +5,16 @@ import {
   costUnreviewed117,
   hidePrices117,
   joinNames117,
+  materialUseUnreviewed117,
+  modelCostUnreviewed117,
+  newPriceGeneration117,
   priceButtons117,
   priceNeedsReview117,
+  priceSelection117,
   priceStatus117,
   publishesPrice117,
   showAllPrices117,
+  type CostReview117,
   type PriceRow117,
 } from '../src/domain/page-prices117';
 
@@ -39,18 +44,24 @@ describe('autorizar precios (#565, tarea 2.2)', () => {
     expect(authorizedCopy117({}, now)).toBeNull();
   });
 
-  it('«Mostrar precios» autoriza juntos los ramos visibles', () => {
+  it('«Mostrar precios» autoriza juntos los ramos visibles con una decisión generacional', () => {
     const action = showAllPrices117([row('a'), row('b'), row('c', { visible: false })], now);
     expect(action.mode).toBe('all');
     expect(action.paused).toEqual([]);
+    expect(action.decision?.selected).toEqual(['a', 'b']);
+    expect(action.decision?.generation).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     expect(Object.keys(action.prices)).toEqual(['a', 'b']);
-    expect(action.prices.a).toEqual({ sizes: { base: 85000, v1: 120000 }, authorizedAt: now });
+    expect(action.prices.a).toEqual({
+      sizes: { base: 85000, v1: 120000 }, authorizedAt: now, generation: action.decision!.generation,
+    });
+    expect(action.prices.a?.generation).toBe(action.decision?.generation);
     expect(JSON.stringify(action)).not.toMatch(/cost/i);
   });
 
   it('un costo sin revisar pone todos en pausa y no autoriza ninguno', () => {
     const action = showAllPrices117([row('a'), row('b', { costUnreviewed: true })], now);
-    expect(action).toEqual({ mode: 'all', prices: {}, paused: ['b'] });
+    expect(action).toMatchObject({ mode: 'all', prices: {}, paused: ['b'] });
+    expect(action.decision?.selected).toEqual(['a', 'b']);
   });
 
   it('un costo sin revisar de un ramo oculto no detiene nada', () => {
@@ -63,12 +74,30 @@ describe('autorizar precios (#565, tarea 2.2)', () => {
     const rows = [row('a'), row('b', { price: copy }), row('c', { costUnreviewed: true }), row('d', { visible: false, price: copy })];
     const action = choosePrices117(rows, ['a', 'c', 'd'], now);
     expect(action.mode).toBe('some');
+    expect(action.decision?.selected).toEqual(['a', 'c']);
     expect(action.paused).toEqual(['c']);
-    expect(action.prices).toEqual({ a: { sizes: { base: 85000, v1: 120000 }, authorizedAt: now }, b: null });
+    expect(action.prices).toEqual({
+      a: { sizes: { base: 85000, v1: 120000 }, authorizedAt: now, generation: action.decision!.generation },
+      b: null,
+    });
   });
 
-  it('«Ocultar precios» apaga y conserva la selección', () => {
+  it('«Ocultar precios» apaga y conserva la selección de la decisión', () => {
+    const decision = { generation: 'gen-1', selected: ['a'] };
     expect(hidePrices117()).toEqual({ mode: 'off', prices: {}, paused: [] });
+    expect(hidePrices117(decision)).toEqual({
+      mode: 'off', decision: { generation: 'gen-1', selected: ['a'] }, prices: {}, paused: [],
+    });
+    const rows = [row('a', { price: { ...copy, generation: 'gen-1' } }), row('b')];
+    expect(priceSelection117('off', rows, decision)).toEqual(['a']);
+    expect(priceSelection117('off', rows)).toEqual(['a']);
+  });
+
+  it('la generación es un token seguro y estable cuando se pasa explícita', () => {
+    expect(newPriceGeneration117(now)).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    const action = showAllPrices117([row('a')], now, 'gen-explicita');
+    expect(action.decision).toEqual({ generation: 'gen-explicita', selected: ['a'] });
+    expect(action.prices.a?.generation).toBe('gen-explicita');
   });
 
   it('marca «Revisar precio» si cambió el precio o un costo después de autorizar', () => {
@@ -148,5 +177,115 @@ describe('qué precio sale en la página pública', () => {
   it('sin copia u oculto, nada', () => {
     expect(publishesPrice117('all', { visible: true, costUnreviewed: false }, false)).toBe(false);
     expect(publishesPrice117('all', { ...visible, visible: false }, false)).toBe(false);
+  });
+
+  it('decisión coherente: solo la generación vigente y los ids elegidos, nunca en off', () => {
+    const decision = { generation: 'g2', selected: ['a', 'b'] };
+    const fresh = { ...copy, generation: 'g2' };
+    const old = { ...copy, generation: 'g1' };
+    expect(publishesPrice117('some', { id: 'a', ...visible, price: fresh }, false, decision)).toBe(true);
+    expect(publishesPrice117('some', { id: 'c', ...visible, price: fresh }, false, decision)).toBe(false);
+    expect(publishesPrice117('some', { id: 'a', ...visible, price: old }, false, decision)).toBe(false);
+    expect(publishesPrice117('some', { id: 'a', ...visible, price: { ...copy } }, false, decision)).toBe(false);
+    expect(publishesPrice117('off', { id: 'a', ...visible, price: fresh }, false, decision)).toBe(false);
+    expect(publishesPrice117('all', { id: 'a', ...visible, price: fresh }, true, decision)).toBe(false);
+  });
+
+  it('conserva el legado fase A sin decisión', () => {
+    const legacy = { visible: true, costUnreviewed: false, price: copy };
+    expect(publishesPrice117('all', legacy, false)).toBe(true);
+    expect(publishesPrice117('some', legacy, false)).toBe(true);
+    expect(publishesPrice117('off', legacy, false)).toBe(false);
+  });
+});
+
+describe('presentación de cada línea en la revisión de costo', () => {
+  const material = (presentation: Record<string, unknown>): CostReview117 => ({
+    costChecked117: before,
+    packagePriceCents: 30000,
+    unitsPerPackage: 3,
+    active: true,
+    presentations: [{
+      id: 'p1', label: 'Paquete', unitsPerPackage: 1, packagePriceCents: 1000, active: true, ...presentation,
+    }],
+  });
+  const use = { materialId: 'm1', presentationId: 'p1' };
+
+  it('pendiente null o retirada son costo sin revisar; costo 0 válido no', () => {
+    expect(materialUseUnreviewed117(new Map([['m1', material({ packagePriceCents: null })]]), use, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', material({
+      active: false, binnedAt117: '2026-12-17T00:00:00Z', previousActive117: true,
+    })]]), use, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', material({ packagePriceCents: 0 })]]), use, now)).toBe(false);
+  });
+
+  it('presentación ausente, duplicada o sin sello no se autoriza', () => {
+    expect(materialUseUnreviewed117(new Map([['m1', material({})]]), { materialId: 'm1', presentationId: 'otra' }, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', {
+      ...material({}), presentations: [
+        { id: 'p1', label: 'A', unitsPerPackage: 1, packagePriceCents: 100, active: true },
+        { id: 'p1', label: 'B', unitsPerPackage: 1, packagePriceCents: 100, active: true },
+      ],
+    }]]), use, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', { ...material({}), costChecked117: null }]]), use, now)).toBe(true);
+  });
+
+  it('un alias de material resuelve al canónico y falla cerrado si falta o hay ciclo', () => {
+    const target = material({ packagePriceCents: 0 });
+    const materials = new Map<string, CostReview117>([
+      ['alias', { mergedInto117: 'm1' }],
+      ['m1', target],
+      ['ciclo-a', { mergedInto117: 'ciclo-b' }],
+      ['ciclo-b', { mergedInto117: 'ciclo-a' }],
+    ]);
+    expect(materialUseUnreviewed117(materials, { materialId: 'alias', presentationId: 'p1' }, now)).toBe(false);
+    expect(materialUseUnreviewed117(materials, { materialId: 'falta' }, now)).toBe(true);
+    expect(materialUseUnreviewed117(materials, { materialId: 'ciclo-a' }, now)).toBe(true);
+  });
+});
+
+describe('color serializado en la revisión de costo', () => {
+  const colors = JSON.stringify([{ id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true }]);
+  const presentation = (patch: Record<string, unknown> = {}) => JSON.stringify([{
+    id: 'p1', label: 'Caja roja', unitsPerPackage: 1, packagePriceCents: 1000, active: true, colorId: 'rojo', ...patch,
+  }]);
+  const coloredMaterial = (patch: Record<string, unknown> = {}): CostReview117 => ({
+    costChecked117: before,
+    packagePriceCents: 30000,
+    unitsPerPackage: 3,
+    active: true,
+    colors,
+    presentations: presentation(),
+    ...patch,
+  });
+  const recipe = (colorId: string) => JSON.stringify([{
+    materialId: 'm1', measure: 'unidad', qty: '1', alternatives: [], presentationId: 'p1', colorId,
+  }]);
+
+  it('receta normal con colorId igual al de la presentación y colors serializado se costea', () => {
+    const materials = new Map<string, CostReview117>([['m1', coloredMaterial()]]);
+    expect(materialUseUnreviewed117(materials, { materialId: 'm1', presentationId: 'p1', colorId: 'rojo' }, now)).toBe(false);
+    expect(modelCostUnreviewed117({ recipe: recipe('rojo'), variants: '[]' }, materials, now)).toBe(false);
+  });
+
+  it('colorId distinto entre presentación y receta, o ausente en colors, sigue sin revisar', () => {
+    const materials = new Map<string, CostReview117>([['m1', coloredMaterial()]]);
+    expect(materialUseUnreviewed117(materials, { materialId: 'm1', presentationId: 'p1', colorId: 'azul' }, now)).toBe(true);
+    expect(modelCostUnreviewed117({ recipe: recipe('azul'), variants: '[]' }, materials, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', coloredMaterial({ colors: 'no es json' })]]), {
+      materialId: 'm1', presentationId: 'p1', colorId: 'rojo',
+    }, now)).toBe(true);
+  });
+
+  it('pendiente, retirada y costo 0 se mantienen con color serializado', () => {
+    expect(materialUseUnreviewed117(new Map([['m1', coloredMaterial({ presentations: presentation({ packagePriceCents: null }) })]]), {
+      materialId: 'm1', presentationId: 'p1', colorId: 'rojo',
+    }, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', coloredMaterial({
+      presentations: presentation({ active: false, binnedAt117: '2026-12-17T00:00:00Z', previousActive117: true }),
+    })]]), { materialId: 'm1', presentationId: 'p1', colorId: 'rojo' }, now)).toBe(true);
+    expect(materialUseUnreviewed117(new Map([['m1', coloredMaterial({ presentations: presentation({ packagePriceCents: 0 }) })]]), {
+      materialId: 'm1', presentationId: 'p1', colorId: 'rojo',
+    }, now)).toBe(false);
   });
 });

@@ -70,6 +70,8 @@ describe('page117 de un ramo (#565, tarea 2.1)', () => {
     expect(page({ sizes: { base: 100 } })).toBe('precio');
     expect(page({ sizes: { base: 100 }, authorizedAt: 'ayer' })).toBe('precio');
     expect(page({ sizes: { base: 100 }, authorizedAt: at, costCents: 50 })).toBe('precio');
+    expect(page({ sizes: { base: 100 }, authorizedAt: at, generation: 'gen-1' })).toBeNull();
+    expect(page({ sizes: { base: 100 }, authorizedAt: at, generation: 'con espacio' })).toBe('precio');
     expect(page({ sizes: { 'mal id': 100 }, authorizedAt: at })).toBe('precio');
     const eleven = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`s${i}`, 100]));
     const twelve = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i}`, 100]));
@@ -107,6 +109,28 @@ describe('page117 del ajuste (#565, tarea 2.1)', () => {
     expect(checkSettingPage117(js({}))).toBe('precios');
     expect(checkSettingPage117(js({ prices: 'on' }))).toBe('precios');
     expect(checkSettingPage117(js({ prices: 'off', extra: 1 }))).toBe('desconocido');
+  });
+
+  it('valida la decisión coherente de precios: generación e ids únicos', () => {
+    expect(checkSettingPage117(js({ prices: 'some', priceDecision: { generation: 'g1', selected: ['m1', 'm2'] } }))).toBeNull();
+    expect(checkSettingPage117(js({ prices: 'off', priceDecision: { generation: 'g1', selected: [] } }))).toBeNull();
+    expect(checkSettingPage117(js({ prices: 'some', priceDecision: { generation: 'g1' } }))).toBe('decision');
+    expect(checkSettingPage117(js({ prices: 'some', priceDecision: { generation: 'con espacio', selected: [] } }))).toBe('decision');
+    expect(checkSettingPage117(js({ prices: 'some', priceDecision: { generation: 'g1', selected: ['m1', 'm1'] } }))).toBe('decision');
+    expect(checkSettingPage117(js({ prices: 'some', priceDecision: { generation: 'g1', selected: ['mal id'] } }))).toBe('decision');
+    expect(checkSettingPage117(js({ prices: 'some', priceDecision: { generation: 'g1', selected: [], extra: true } }))).toBe('decision');
+  });
+
+  it('acepta marcadores durables opcionales de autoría por sección y rechaza formas inválidas', () => {
+    expect(checkSettingPage117(js({ prices: 'off', published: {} }))).toBeNull();
+    expect(checkSettingPage117(js({ prices: 'off', published: { bouquets: true, blog: true, redes: false } }))).toBeNull();
+    expect(readSettingPage117(js({ prices: 'off', published: { bouquets: true } }))).toEqual({
+      prices: 'off', published: { bouquets: true },
+    });
+    expect(checkSettingPage117(js({ prices: 'off', published: { bouquets: 'sí' } }))).toBe('publicado');
+    expect(checkSettingPage117(js({ prices: 'off', published: { blog: null } }))).toBe('publicado');
+    expect(checkSettingPage117(js({ prices: 'off', published: [] }))).toBe('publicado');
+    expect(checkSettingPage117(js({ prices: 'off', published: { ramos: true } }))).toBe('publicado');
   });
 
   it('valida protagonista y ranuras de Nosotras', () => {

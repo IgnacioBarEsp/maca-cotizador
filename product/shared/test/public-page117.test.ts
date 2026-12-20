@@ -50,8 +50,71 @@ const input = (patch: Partial<PublicPageInput117>): PublicPageInput117 => ({
 describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
   it('sin nada guardado: sin ramos, sin vitrina, sin precios', () => {
     expect(buildPublicPage117(input({ models: [model('a', undefined)] }))).toEqual({
-      version: 1, bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [],
+      version: 1,
+      published: { bouquets: false, reviews: false, blog: false, redes: false },
+      bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [],
     });
+  });
+
+  it('señal canónica: distingue grupos guardados y vacíos a propósito de grupos sin configurar', () => {
+    const hidden = buildPublicPage117(input({
+      models: [model('a', { visible: false })],
+      setting: setting(
+        {
+          prices: 'off',
+          reviews: [{ id: 'r1', key: KEY('c'), alt: 'Reseña oculta', visible: false }],
+        },
+        [
+          { id: 'p1', kind: 'blog', title: 'Blog oculto', date: '2026-12-18', visible: false },
+          { id: 'p2', kind: 'red', title: 'Red oculta', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: false },
+        ],
+      ),
+    }));
+    expect(hidden.bouquets).toEqual([]);
+    expect(hidden.reviews).toEqual([]);
+    expect(hidden.posts).toEqual([]);
+    expect(hidden.published).toEqual({ bouquets: true, reviews: true, blog: true, redes: true });
+    const text = JSON.stringify(hidden);
+    expect(text).not.toContain('"a"');
+    expect(text).not.toContain('r1');
+    expect(text).not.toContain('p1');
+    expect(text).not.toContain(KEY('c'));
+
+    // Guardar solo precios no vuelve autoritativa la sección de reseñas.
+    const partial = buildPublicPage117(input({
+      models: [model('a', { visible: true })],
+      setting: setting({ prices: 'all' }),
+    }));
+    expect(partial.published).toEqual({ bouquets: true, reviews: false, blog: false, redes: false });
+    // Guardar Blog y redes con un solo tipo (o una lista vacía) vuelve autoritativos ambos grupos.
+    const oneKind = buildPublicPage117(input({
+      setting: setting({ prices: 'off' }, [
+        { id: 'p1', kind: 'blog', title: 'Blog visible', date: '2026-12-18', visible: true },
+      ]),
+    }));
+    expect(oneKind.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: true });
+    const empty = buildPublicPage117(input({ setting: setting({ prices: 'off' }, []) }));
+    expect(empty.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: true });
+  });
+
+  it('marcador durable: ramos sigue guardado con el último ramo eliminado y Blog no depende de Redes', () => {
+    const marker = { bouquets: true, reviews: false, blog: true, redes: false };
+    const removed = buildPublicPage117(input({
+      models: [],
+      setting: setting({ prices: 'off', published: marker }),
+    }));
+    expect(removed.bouquets).toEqual([]);
+    expect(removed.published).toEqual(marker);
+    // Legacy p5 fields absent from the marker still use their old reading; explicit false wins over the shared array.
+    const partial = buildPublicPage117(input({
+      models: [model('a', { visible: false })],
+      setting: setting(
+        { prices: 'off', published: { bouquets: false, redes: false } },
+        [{ id: 'p1', kind: 'blog', title: 'Blog visible', date: '2026-12-18', visible: true }],
+      ),
+    }));
+    expect(partial.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(partial.posts.map((post) => post.id)).toEqual(['p1']);
   });
 
   it('lista solo ramos visibles, activos y fuera de la Papelera, campo por campo', () => {
@@ -182,6 +245,79 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
   it('una foto de catálogo que no es llave del pipeline no sale', () => {
     const page = buildPublicPage117(input({ models: [model('a', { visible: true }, { photoKey: 'https://otro.example/x.jpg' })] }));
     expect(page.bouquets[0]?.photoKey).toBeUndefined();
+  });
+
+  it('decisión coherente: excluye copias viejas y apagado no expone ninguna', () => {
+    const modelA = model('a', { visible: true, price: { ...price, generation: 'g2' } });
+    const modelB = model('b', { visible: true, price: { ...price, generation: 'g2' } });
+    const decision = { generation: 'g2', selected: ['a'] };
+    const some = buildPublicPage117(input({
+      models: [modelA, modelB],
+      setting: setting({ prices: 'some', priceDecision: decision }),
+    }));
+    expect(some.bouquets.map((b) => b.prices?.fromCents)).toEqual([85000, undefined]);
+
+    const stale = buildPublicPage117(input({
+      models: [model('a', { visible: true, price: { ...price, generation: 'g1' } })],
+      setting: setting({ prices: 'all', priceDecision: { generation: 'g2', selected: ['a'] } }),
+    }));
+    expect(stale.bouquets[0]?.prices).toBeUndefined();
+
+    const off = buildPublicPage117(input({
+      models: [modelA],
+      setting: setting({ prices: 'off', priceDecision: decision }),
+    }));
+    expect(off.bouquets[0]?.prices).toBeUndefined();
+
+    const mixed = buildPublicPage117(input({
+      models: [modelA],
+      setting: setting({ prices: 'all' }),
+    }));
+    expect(mixed.bouquets[0]?.prices).toBeUndefined();
+  });
+
+  it('revisa la presentación de cada línea, no solo el sello del material', () => {
+    const line = (presentationId: string) => [
+      { materialId: 'mat-rosa', measure: 'unidad', qty: '3', alternatives: [], presentationId },
+    ];
+    const withLine = (presentationId: string) => model('a', { visible: true, price }, { recipe: js(line(presentationId)) });
+    const present = (presentation: Record<string, unknown>, patch: Record<string, unknown> = {}) => new Map<string, CostReview117>([
+      ['mat-rosa', {
+        costChecked117: checked,
+        packagePriceCents: 30000,
+        unitsPerPackage: 3,
+        active: true,
+        presentations: [{ id: 'p1', label: 'Paquete', unitsPerPackage: 1, packagePriceCents: 1000, active: true, ...presentation }],
+      }],
+      ['mat-alt', { costChecked117: checked }],
+      ...(Object.entries(patch) as [string, CostReview117][]),
+    ]);
+
+    const pending = buildPublicPage117(input({
+      models: [withLine('p1')], materials: present({ packagePriceCents: null }),
+      setting: setting({ prices: 'some' }),
+    }));
+    expect(pending.bouquets[0]?.prices).toBeUndefined();
+
+    const retired = buildPublicPage117(input({
+      models: [withLine('p1')],
+      materials: present({ active: false, binnedAt117: '2026-12-17T00:00:00Z', previousActive117: true }),
+      setting: setting({ prices: 'some' }),
+    }));
+    expect(retired.bouquets[0]?.prices).toBeUndefined();
+
+    const zero = buildPublicPage117(input({
+      models: [withLine('p1')], materials: present({ packagePriceCents: 0 }),
+      setting: setting({ prices: 'some' }),
+    }));
+    expect(zero.bouquets[0]?.prices?.fromCents).toBe(85000);
+
+    const aliased = buildPublicPage117(input({
+      models: [withLine('p1')],
+      materials: present({ packagePriceCents: 0 }, { 'mat-rosa': { mergedInto117: 'mat-alt' } }),
+      setting: setting({ prices: 'some' }),
+    }));
+    expect(aliased.bouquets[0]?.prices).toBeUndefined();
   });
 });
 

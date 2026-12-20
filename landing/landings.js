@@ -89,6 +89,21 @@
     return "/datos/img/" + llave;
   }
 
+  // Un grupo guardado en Mi página es autoritativo aunque hoy esté vacío (su último visible se ocultó). Sin señal,
+  // como en una respuesta antigua o una caída, se conserva el paquete.
+  function grupoPublicadoPagina(grupo) {
+    const api = apiPaginaDatos();
+    if (api && typeof api.grupoPublicado === "function") return api.grupoPublicado(paginaPublicada, grupo);
+    if (!paginaPublicada) return false;
+    const nombre = grupo === "bouquets" ? "ramos" : grupo === "reviews" ? "resenas" : grupo;
+    if (paginaPublicada.publicado && typeof paginaPublicada.publicado === "object") {
+      return paginaPublicada.publicado[nombre] === true;
+    }
+    if (!paginaPublicada.published || typeof paginaPublicada.published !== "object") return false;
+    const claves = { ramos: "bouquets", resenas: "reviews", blog: "blog", redes: "redes" };
+    return paginaPublicada.published[claves[nombre] || nombre] === true;
+  }
+
   function ranuraPublicada(slot) {
     return paginaPublicada && paginaPublicada.nosotras ? paginaPublicada.nosotras[slot] : "";
   }
@@ -127,6 +142,12 @@
     if (api && typeof api.feedDeRedes === "function") return api.feedDeRedes(entradas);
     const { redes, blogs } = entradasPorTipo();
     return redes.length > 0 ? { feed: [...redes, ...blogs], blogAparte: [] } : { feed: [], blogAparte: blogs };
+  }
+
+  // El blog del paquete (blog.json) se conserva mientras no haya entradas del blog publicadas ni un blog guardado
+  // (aunque esté vacío). Con solo entradas de redes, Mi página no vuelve autoritativo el blog ni lo oculta.
+  function blogEstaticoBloqueado() {
+    return entradasPorTipo().blogs.length > 0 || grupoPublicadoPagina("blog");
   }
 
   // Enlace de una entrada de redes: https y solo los hosts permitidos (pagina-datos.js); otro, ninguno.
@@ -1520,7 +1541,8 @@
   }
 
   function renderResenasView(container) {
-    if (paginaPublicada && paginaPublicada.resenas && paginaPublicada.resenas.length > 0) {
+    if (paginaPublicada && Array.isArray(paginaPublicada.resenas)
+      && (paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"))) {
       container.innerHTML = resenasNavHtml();
       renderResenasPublicadas(container, paginaPublicada.resenas);
       return;
@@ -2561,7 +2583,7 @@
   const FEED_LIST_TIMEOUT_MS = 8000;
 
   async function hydrateFeedFromJson(container) {
-    if (entradasPorTipo().redes.length > 0) return;
+    if (entradasPorTipo().redes.length > 0 || grupoPublicadoPagina("redes")) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS);
     try {
@@ -2571,7 +2593,7 @@
       if (!Array.isArray(data?.publicaciones) || data.publicaciones.length === 0) return;
 
       const state = feedBrowsers.get(container);
-      if (!state || state.publicadas || entradasPorTipo().redes.length > 0) return;
+      if (!state || state.publicadas || entradasPorTipo().redes.length > 0 || grupoPublicadoPagina("redes")) return;
       const posts = sortRedesPosts(data.publicaciones);
       if (JSON.stringify(posts) !== JSON.stringify(state.posts)) {
         state.posts = posts;
@@ -3397,17 +3419,25 @@
     const blog = container.querySelector("#blog-integrado");
     let mounted = false;
     container.dataset.redesModo = "debajo";
-    // Con entradas de redes en Mi página el blog va dentro del feed (v1.17): esta sección no sale.
-    if (feedDeRedesPagina().feed.length > 0) {
+    // Con entradas de redes en Mi página el blog va dentro del feed (v1.17): esta sección no sale. Si el blog no
+    // está guardado y no hay entradas del blog, el blog.json del paquete se conserva.
+    if (feedDeRedesPagina().feed.length > 0 && blogEstaticoBloqueado()) {
       blog.hidden = true;
       blogEnFeedUI(container);
       return;
     }
-    blog.hidden = false;
     if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) {
+      blog.hidden = false;
       redesBlogUI = { mostrar: () => {} };
       return;
     }
+    // Blog guardado sin visibles: no reaparece blog.json ni se monta el blog del paquete.
+    if (grupoPublicadoPagina("blog")) {
+      blog.hidden = true;
+      redesBlogUI = { mostrar: () => {} };
+      return;
+    }
+    blog.hidden = false;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) mount();
     }, {rootMargin: "420px"});
@@ -3417,12 +3447,17 @@
       mounted = true;
       observer.disconnect();
       if (!paginaPublicada) await paginaLista;
-      if (feedDeRedesPagina().feed.length > 0) {
+      if (feedDeRedesPagina().feed.length > 0 && blogEstaticoBloqueado()) {
         blog.hidden = true;
         blogEnFeedUI(container);
         return;
       }
       if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) return;
+      if (grupoPublicadoPagina("blog")) {
+        blog.hidden = true;
+        return;
+      }
+      blog.hidden = false;
       if (!window.MacaBlog) return;
       MacaBlog.montar(blog, {
         integrado: true, redes: REDES_MACA, flecha, waUrl,
@@ -3445,7 +3480,7 @@
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
       const { feed } = feedDeRedesPagina();
-      const publicadas = feed.length > 0;
+      const publicadas = feed.length > 0 || grupoPublicadoPagina("redes");
       if (publicadas) renderRedesView(container, feed.map(entradaAPostPublicada), true);
       else renderRedesView(container, FEED_FALLBACK);
       conectarBlogEnRedes(container);
@@ -3493,13 +3528,15 @@
   function aplicarPaginaPublicada() {
     if (!paginaPublicada) return;
     aplicarNosotrasPublicadas();
-    if (builtViews.has("resenas") && paginaPublicada.resenas.length > 0) {
+    if (builtViews.has("resenas") && Array.isArray(paginaPublicada.resenas)
+      && (paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"))) {
       const resenas = document.getElementById("view-resenas");
       if (resenas) renderResenasPublicadas(resenas, paginaPublicada.resenas);
     }
     const { feed, blogAparte } = feedDeRedesPagina();
     const redes = builtViews.has("redes") ? document.getElementById("view-redes") : null;
-    if (redes && feed.length > 0) {
+    const hayRedesPublicadas = feed.length > 0 || grupoPublicadoPagina("redes");
+    if (redes && hayRedesPublicadas) {
       const actual = feedBrowsers.get(redes);
       const posts = sortRedesPosts(feed.map(entradaAPostPublicada));
       if (actual) {
@@ -3512,13 +3549,22 @@
       ajustarFiltrosRedes(redes);
       paintRedesPosts(redes, { announce: false });
       const blogSeccion = redes.querySelector("#blog-integrado");
-      if (blogSeccion) blogSeccion.hidden = true;
+      if (blogSeccion && (feed.length > 0
+        ? blogEstaticoBloqueado()
+        : entradasPorTipo().blogs.length === 0 && grupoPublicadoPagina("blog"))) blogSeccion.hidden = true;
       // La nota de cookies sigue solo si el paquete ya pidió embed.js antes de que llegara Mi página.
       const nota = redes.querySelector(".redes-privacidad");
       if (nota) nota.hidden = !igEmbedScriptPromise && !document.querySelector('script[data-maca-ig-embed="1"]');
-      blogEnFeedUI(redes);
+      if (feed.length > 0 && blogEstaticoBloqueado()) blogEnFeedUI(redes);
     }
-    if (redes) aplicarBlogPublicado(redes, blogAparte);
+    if (redes) {
+      if (aplicarBlogPublicado(redes, blogAparte)) {
+        // El blog publicado reemplaza al del paquete y vuelve a mostrarse si estaba oculto.
+      } else if (feed.length === 0 && grupoPublicadoPagina("blog")) {
+        const blogSeccion = redes.querySelector("#blog-integrado");
+        if (blogSeccion) blogSeccion.hidden = true;
+      }
+    }
   }
 
   function makeCurtainSvg(vb, w, h, cls, innerHtml) {

@@ -2,15 +2,18 @@
 // GET /api/v1/public/page field by field from a whitelist: it never forwards a record. No cost, recipe, material,
 // factor, note, client, order, quote, account or reference photo key can reach it.
 
-import { costUnreviewed117, publishesPrice117, type CostReview117 } from './page-prices117';
+import { modelCostUnreviewed117, publishesPrice117, type CostReview117 } from './page-prices117';
 import {
   BASE_SIZE_ID_117,
   NOSOTRAS_SLOTS_117,
+  checkPagePosts117,
+  checkSettingPage117,
   isPageImageKey117,
   readModelPage117,
   readPagePosts117,
   readSettingPage117,
   type NosotrasSlot117,
+  type PagePost117,
   type PagePostKind117,
 } from './page117';
 
@@ -50,8 +53,20 @@ export interface PublicPost117 {
   url?: string;
 }
 
+/**
+ * Canonical, backward-compatible signal of the groups the florist saved, including a group left intentionally empty
+ * after hiding or removing its last item. It is only four booleans: never hidden ids, names, keys or any other data.
+ */
+export interface PublicPagePublished117 {
+  bouquets: boolean;
+  reviews: boolean;
+  blog: boolean;
+  redes: boolean;
+}
+
 export interface PublicPage117 {
   version: typeof PUBLIC_PAGE_VERSION_117;
+  published: PublicPagePublished117;
   bouquets: PublicBouquet117[];
   /** Bouquet id that opens the 3D showcase, or null: the landing keeps its packaged showcase. */
   showcase: string | null;
@@ -150,13 +165,39 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
   const posts = readPagePosts117(input.setting?.pagePosts117);
   const okKey = (key: unknown): key is string => isPageImageKey117(key) && !input.blockedKeys.has(key);
 
+  const rawSettingPage = input.setting?.page117;
+  const settingPage = typeof rawSettingPage === 'string' && checkSettingPage117(rawSettingPage) === null
+    ? (JSON.parse(rawSettingPage) as Record<string, unknown>)
+    : null;
+  const rawPosts = input.setting?.pagePosts117;
+  const savedPosts = typeof rawPosts === 'string' && checkPagePosts117(rawPosts) === null
+    ? (JSON.parse(rawPosts) as PagePost117[])
+    : null;
+  // p5 legacy reading: used for any key absent from the durable setting marker, so old records keep their behavior.
+  const legacyPublished = {
+    // A valid page117 on any live bouquet means Ramos y precios was saved, even when all are hidden or inactive.
+    bouquets: input.models.some((model) => readModelPage117(model.fields.page117) !== null),
+    // Only an explicit reviews list counts: saving prices alone does not make the packaged reviews disappear.
+    reviews: settingPage !== null && Object.hasOwn(settingPage, 'reviews'),
+    // A saved list made both groups authoritative on p5; new saves write separate blog and redes markers.
+    blog: savedPosts !== null,
+    redes: savedPosts !== null,
+  };
+  const marker = page.published;
+  const publishedGroups: PublicPagePublished117 = {
+    bouquets: marker?.bouquets ?? legacyPublished.bouquets,
+    reviews: marker?.reviews ?? legacyPublished.reviews,
+    blog: marker?.blog ?? legacyPublished.blog,
+    redes: marker?.redes ?? legacyPublished.redes,
+  };
+
   const published = input.models
     .filter((model) => model.id.length > 0 && publishableModel117(model.fields))
     .map((model) => ({ model, page: readModelPage117(model.fields.page117) }))
     .filter((entry) => entry.page?.visible === true);
 
   const hasUnreviewedCost = (fields: Record<string, unknown>) =>
-    modelMaterialIds117(fields).some((id) => costUnreviewed117(input.materials.get(id), input.now));
+    modelCostUnreviewed117(fields, input.materials, input.now);
   // With prices off nothing is published, so the materials are not even looked at.
   const unreviewed = new Map(published.map((entry) => [entry.model.id, page.prices !== 'off' && hasUnreviewedCost(entry.model.fields)]));
   const anyVisibleUnreviewed = [...unreviewed.values()].some(Boolean);
@@ -174,8 +215,10 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
     if (technique !== undefined) bouquet.technique = technique;
     if (okKey(fields.photoKey)) bouquet.photoKey = fields.photoKey;
     if (modelPage.glb !== undefined) bouquet.glb = modelPage.glb;
-    const row = { visible: true, costUnreviewed: unreviewed.get(model.id) === true, ...(modelPage.price ? { price: modelPage.price } : {}) };
-    if (modelPage.price !== undefined && publishesPrice117(page.prices, row, anyVisibleUnreviewed)) {
+    const row = { id: model.id, visible: true, costUnreviewed: unreviewed.get(model.id) === true, ...(modelPage.price ? { price: modelPage.price } : {}) };
+    const completePrice = modelPage.price !== undefined
+      && (page.priceDecision !== undefined || modelPage.price.generation === undefined);
+    if (completePrice && publishesPrice117(page.prices, row, anyVisibleUnreviewed, page.priceDecision)) {
       const sizes = modelSizes117(fields)
         .filter((size) => Object.hasOwn(modelPage.price!.sizes, size.id))
         .map((size) => ({ label: size.label, cents: modelPage.price!.sizes[size.id]! }));
@@ -206,6 +249,7 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
 
   return {
     version: PUBLIC_PAGE_VERSION_117,
+    published: publishedGroups,
     bouquets,
     showcase: resolveShowcase117(bouquets, page.featuredModelId),
     nosotras,

@@ -19,6 +19,7 @@ import {
   hidePrices117,
   priceButtons117,
   priceNeedsReview117,
+  priceSelection117,
   priceStatus117,
   publishesPrice117,
   showAllPrices117,
@@ -549,11 +550,16 @@ export function MyPage117(props: MyPageProps117) {
     const buttons = priceButtons117(priceMode, rows);
     const status = priceStatus117(priceMode, rows);
     const openChooser = (): void => {
-      setChosen(rows.filter((row) => row.visible).map((row) => row.id));
+      setChosen(priceSelection117(priceMode, rows, src.page.priceDecision));
       setShowChooser(true);
     };
     const apply = async (action: PriceAction117): Promise<void> => {
-      const ok = await commit({ kind: 'prices', mode: action.mode, prices: action.prices });
+      const ok = await commit({
+        kind: 'prices',
+        mode: action.mode,
+        ...(action.decision === undefined ? {} : { decision: action.decision }),
+        prices: action.prices,
+      });
       if (ok) setShowChooser(false);
     };
     return (
@@ -568,7 +574,7 @@ export function MyPage117(props: MyPageProps117) {
               type="button"
               className="link"
               disabled={ro}
-              onClick={() => { void apply(hidePrices117()); }}
+              onClick={() => { void apply(hidePrices117(src.page.priceDecision)); }}
             >
               {buttons.hide}
             </button>
@@ -580,7 +586,7 @@ export function MyPage117(props: MyPageProps117) {
             disabled={ro}
             onClick={() => {
               if (buttons.primary === 'Revisar autorización') openChooser();
-              else void apply(showAllPrices117(rows, nowIso()));
+              else void apply(showAllPrices117(rows, nowIso(), newId()));
             }}
           >
             {buttons.primary}
@@ -621,7 +627,7 @@ export function MyPage117(props: MyPageProps117) {
                 type="button"
                 className="btn"
                 disabled={ro}
-                onClick={() => { void apply(choosePrices117(rows, chosen, nowIso())); }}
+                onClick={() => { void apply(choosePrices117(rows, chosen, nowIso(), newId())); }}
               >
                 Aplicar selección
               </button>
