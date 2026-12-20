@@ -42,19 +42,31 @@ export interface DeliveryEditPlan117 {
   trace: string;
 }
 
-export const DELIVERY_EDIT_FIELDS_117 = [
+const DELIVERY_EDIT_BASE_FIELDS_117 = [
   'deliveryDate', 'modality', 'deliveryTime', 'shiftId', 'zoneId', 'address', 'addressRefs',
   'recipientName', 'recipientPhone', 'cardMessage', 'deliveryMedium',
+] as const;
+/** Fields written only by the v1.17 «Editar entrega» contract. */
+const DELIVERY_EDIT_OWN_FIELDS_117 = [
   'deliveryJob117', 'deliveryDriver117', 'deliverySurprise117', 'deliveryShift117',
   'deliveryZone117', 'deliveryReason117', 'booking117',
 ] as const;
 
-const DELIVERY_EDIT_FIELD_SET = new Set<string>(DELIVERY_EDIT_FIELDS_117);
+export const DELIVERY_EDIT_FIELDS_117 = [
+  ...DELIVERY_EDIT_BASE_FIELDS_117,
+  ...DELIVERY_EDIT_OWN_FIELDS_117,
+] as const;
+
+const DELIVERY_EDIT_OWN_FIELD_SET = new Set<string>(DELIVERY_EDIT_OWN_FIELDS_117);
 /** Additive delivery data kept on legacy orders that have no booking117. */
 const LEGACY_DELIVERY_FIELDS_117 = [
   'deliveryJob117', 'deliveryDriver117', 'deliverySurprise117', 'deliveryShift117',
   'deliveryZone117', 'deliveryReason117',
 ] as const;
+const DELIVERY_EDIT_BUILD_REQUIRED_117 = [...DELIVERY_EDIT_BASE_FIELDS_117, 'ruleOverrides'] as const;
+const DELIVERY_EDIT_BUILD_ALLOWED_117 = new Set<string>([
+  ...DELIVERY_EDIT_FIELDS_117, 'ruleOverrides', 'state', 'stateHistory',
+]);
 
 export interface DeliveryEditRuleEnv117 {
   rules: DeliveryRules;
@@ -311,9 +323,21 @@ function checkLengths(input: DeliveryEditInput117, ship: boolean): void {
   if (text(input.card).length > 500) throw new Error('La tarjeta es demasiado larga.');
 }
 
-/** True when a patch attempts the new «Editar entrega» mutation contract. */
+/**
+ * True when a patch attempts the new «Editar entrega» mutation contract: either it carries a field
+ * exclusive to that contract, or it has the exact shape emitted by prepareDeliveryEdit117. A
+ * simple legacy patch (for example only recipientName) is an ordinary order update.
+ */
 export function isDeliveryEditFields117(fields: Fields): boolean {
-  return Object.keys(fields).some((key) => DELIVERY_EDIT_FIELD_SET.has(key));
+  const keys = Object.keys(fields);
+  if (keys.some((key) => DELIVERY_EDIT_OWN_FIELD_SET.has(key))) return true;
+  if (!DELIVERY_EDIT_BUILD_REQUIRED_117.every((key) => Object.hasOwn(fields, key))) return false;
+  if (!keys.every((key) => DELIVERY_EDIT_BUILD_ALLOWED_117.has(key))) return false;
+  const hasBooking = Object.hasOwn(fields, 'booking117');
+  const legacyCount = LEGACY_DELIVERY_FIELDS_117.filter((key) => Object.hasOwn(fields, key)).length;
+  if (hasBooking && legacyCount > 0) return false;
+  if (legacyCount > 0 && legacyCount !== LEGACY_DELIVERY_FIELDS_117.length) return false;
+  return Object.hasOwn(fields, 'state') === Object.hasOwn(fields, 'stateHistory');
 }
 
 export function isActiveOrder117(state: unknown): state is OrderState {

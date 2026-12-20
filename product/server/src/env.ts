@@ -21,6 +21,8 @@ export interface Env {
   HOLD_ACCOUNT_REMOVAL117?: string;
   /** "true" holds the #615 reader phase: material presentation lists and presentation stock rows off. */
   HOLD_MATERIAL_PRESENTATIONS117?: string;
+  /** "true" enables the v1.17 order-extension writes (#622) in the Worker before the #628 cut; readers stay compatible. */
+  ORDER_EXTENSIONS117_ENABLED?: string;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
   isolatedWorkshop?: { id: unknown };
   /** Cloudflare version metadata binding, present only in workshop deployments. */
@@ -39,4 +41,9 @@ export interface DeviceContext {
 /** #615: only the exact marker, typed on Env, holds writes; aliases and other values do not. */
 export function presentationWriterHeld(env: Env): boolean {
   return env.HOLD_MATERIAL_PRESENTATIONS117 === 'true';
+}
+
+/** #622/#628: only the exact marker enables «Editar entrega» writes; absent or any other value keeps them off. */
+export function orderExtensionsEnabled117(env: Env): boolean {
+  return env.ORDER_EXTENSIONS117_ENABLED === 'true';
 }
