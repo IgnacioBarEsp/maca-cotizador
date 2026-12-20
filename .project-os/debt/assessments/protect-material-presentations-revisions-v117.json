@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "protect-material-presentations-revisions-v117",
+  "date": "2026-12-20",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La escritura sin antecedente válido se conserva para revisión. Confirmar visibilidad y recuperación en la activación #615 con el cliente integrado."
+}

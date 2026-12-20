@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**505 de 1109 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**508 de 1112 escenarios con cobertura** y 10 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -456,6 +456,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Protect the private v1.17 options on one quote record | Check the draft envelope | Manual `docs/residencia/evidence/E-498-borrador-protegido.md` “Taller, autor o propuesta incorrectos, una proyección alterada, un adjunto, la opción inactiva dañada y el exceso de tamaño fueron rechazados.” |
 | Protect the private v1.17 options on one quote record | Preserve protected edits | Manual `docs/residencia/evidence/E-498-borrador-protegido.md` “Repetir la operación no duplicó la cotización y la versión atrasada de otro dispositivo no sustituyó las dos opciones actualizadas.” |
 | Protect the private v1.17 options on one quote record | Respect retention and recovery | Manual `docs/residencia/evidence/E-498-borrador-protegido.md` “La restauración privada recuperó las dos opciones, la mensual excluyó el contenido privado y el servidor rechazó reintroducirlo tras la anonimización.” |
+
+| Revisar actualizaciones de presentaciones de un insumo existente | Dos dispositivos editan la misma lista | Vitest `product/server/test/sync.test.ts` “rechaza el segundo cambio con la misma base sin borrar la lista anterior” |
+| Revisar actualizaciones de presentaciones de un insumo existente | Dos operaciones encadenadas desde el mismo dispositivo | Manual `docs/residencia/evidence/E-611-revision-presentaciones.md` “39 pruebas correctas” |
+| Revisar actualizaciones de presentaciones de un insumo existente | Rechazar una actualización sin revisión | Vitest `product/server/test/sync.test.ts` “rechaza una actualización de presentaciones sin revisión base, incluso null” |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 

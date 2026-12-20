@@ -498,3 +498,452 @@ describe('canje que el servidor guarda con los ids del grupo (#566 m-c)', () => 
     expect(await store.listPending()).toHaveLength(0);
   });
 });
+
+describe('presentaciones de material con revisión (#611)', () => {
+  const materialFields = (presentations: string | null) => ({ name: 'Material ficticio', presentations });
+
+  async function seededMaterial() {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await store.applyPullPage([{
+      entity: 'material',
+      id: 'mat-presentaciones',
+      revision: 3,
+      seq: 1,
+      lastOpId: 'op-remoto',
+      updatedBy: 'B2',
+      deleted: false,
+      fields: materialFields(JSON.stringify([])),
+    }], {});
+    return { store, engine };
+  }
+
+  it('encadena dos cambios pendientes de presentaciones con base y antecedente', async () => {
+    const { store, engine } = await seededMaterial();
+    const first = await engine.update('material', 'mat-presentaciones', { presentations: JSON.stringify([{ id: 'pre-uno' }]) });
+    const second = await engine.update('material', 'mat-presentaciones', { presentations: JSON.stringify([{ id: 'pre-dos' }]) });
+    expect(first).toMatchObject({ baseRevision: 3, prevOpId: null });
+    expect(second).toMatchObject({ baseRevision: 3, prevOpId: first.opId });
+    const pending = await store.listPending();
+    expect(pending.map(({ op }) => ({ opId: op.opId, baseRevision: op.baseRevision, prevOpId: op.prevOpId }))).toEqual([
+      { opId: first.opId, baseRevision: 3, prevOpId: null },
+      { opId: second.opId, baseRevision: 3, prevOpId: first.opId },
+    ]);
+  });
+
+  it('deja sin revisión los cambios de otros campos y la creación', async () => {
+    const { engine } = await seededMaterial();
+    const other = await engine.update('material', 'mat-presentaciones', { name: 'Material ficticio actualizado' });
+    expect(other.baseRevision).toBeUndefined();
+    expect(other.prevOpId).toBeUndefined();
+    const created = await engine.create('material', 'mat-nuevo', materialFields(JSON.stringify([])));
+    expect(created.baseRevision).toBeUndefined();
+    expect(created.prevOpId).toBeUndefined();
+  });
+
+  it('protege el lote de Excel cuando cambia presentaciones', async () => {
+    const { store, engine } = await seededMaterial();
+    const previous = await engine.update('material', 'mat-presentaciones', { presentations: JSON.stringify([{ id: 'pre-uno' }]) });
+    await engine.materialBatch117(
+      () => [{ id: 'mat-presentaciones', create: false, fields: { presentations: null } }],
+      {},
+      () => true,
+    );
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(2);
+    expect(pending[1]?.op).toMatchObject({
+      entity: 'material',
+      entityId: 'mat-presentaciones',
+      kind: 'update',
+      fields: { presentations: null },
+      baseRevision: 3,
+      prevOpId: previous.opId,
+    });
+  });
+
+  it('encadena una edición de presentaciones al último op pendiente aunque sea un renombre ordinario', async () => {
+    const { store, engine } = await seededMaterial();
+    const rename = await engine.update('material', 'mat-presentaciones', { name: 'Material renombrado' });
+    expect(rename.baseRevision).toBeUndefined();
+    expect(rename.prevOpId).toBeUndefined();
+    const listed = await engine.update('material', 'mat-presentaciones', { presentations: JSON.stringify([{ id: 'pre-uno' }]) });
+    expect(listed).toMatchObject({ baseRevision: 3, prevOpId: rename.opId });
+    const pending = await store.listPending();
+    expect(pending.map(({ op }) => ({ kind: op.kind, baseRevision: op.baseRevision, prevOpId: op.prevOpId }))).toEqual([
+      { kind: 'update', baseRevision: undefined, prevOpId: undefined },
+      { kind: 'update', baseRevision: 3, prevOpId: rename.opId },
+    ]);
+  });
+
+  it('el lote de Excel de presentaciones usa el último op pendiente aunque sea un renombre ordinario', async () => {
+    const { store, engine } = await seededMaterial();
+    const rename = await engine.update('material', 'mat-presentaciones', { name: 'Material renombrado' });
+    await engine.materialBatch117(
+      () => [{ id: 'mat-presentaciones', create: false, fields: { presentations: null } }],
+      {},
+      () => true,
+    );
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(2);
+    expect(pending[0]?.op.opId).toBe(rename.opId);
+    expect(pending[0]?.op).toMatchObject({ kind: 'update', fields: { name: 'Material renombrado' } });
+    expect(pending[0]?.op.baseRevision).toBeUndefined();
+    expect(pending[1]?.op).toMatchObject({
+      entity: 'material',
+      entityId: 'mat-presentaciones',
+      kind: 'update',
+      fields: { presentations: null },
+      baseRevision: 3,
+      prevOpId: rename.opId,
+    });
+  });
+
+  it('encadena dos ediciones offline sobre un alta local usando la revisión realmente vista', async () => {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    const created = await engine.create('material', 'mat-local', materialFields(JSON.stringify([{ id: 'pre-cero' }])));
+    const first = await engine.update('material', 'mat-local', { presentations: JSON.stringify([{ id: 'pre-uno' }]) });
+    const second = await engine.update('material', 'mat-local', { presentations: JSON.stringify([{ id: 'pre-dos' }]) });
+    expect(created.baseRevision).toBeUndefined();
+    expect(created.prevOpId).toBeUndefined();
+    expect(first).toMatchObject({ baseRevision: 0, prevOpId: created.opId });
+    expect(second).toMatchObject({ baseRevision: 0, prevOpId: first.opId });
+    expect((await store.getRecord('material', 'mat-local'))?.revision).toBe(0);
+    const pending = await store.listPending();
+    expect(pending.map(({ op }) => ({ opId: op.opId, kind: op.kind, baseRevision: op.baseRevision, prevOpId: op.prevOpId }))).toEqual([
+      { opId: created.opId, kind: 'create', baseRevision: undefined, prevOpId: undefined },
+      { opId: first.opId, kind: 'update', baseRevision: 0, prevOpId: created.opId },
+      { opId: second.opId, kind: 'update', baseRevision: 0, prevOpId: first.opId },
+    ]);
+  });
+
+  const list = (id: string) => JSON.stringify([{ id }]);
+
+  async function lostAckThenPrefix() {
+    const store = new MemoryRecordStore();
+    const push = vi.fn<Transport['push']>();
+    const transport: Transport = {
+      push,
+      pull: async () => ({
+        status: 200,
+        body: { epoch: 'e1', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+      }),
+    };
+    let ops = 0;
+    const engine = new SyncEngine(store, transport, { deviceId: 'dev-a', deviceCode: 'A1' }, () => 'op-local-' + (ops++));
+    await store.applyPullPage([{
+      entity: 'material',
+      id: 'mat-presentaciones',
+      revision: 1,
+      seq: 1,
+      lastOpId: 'op-remoto',
+      updatedBy: 'B2',
+      deleted: false,
+      fields: materialFields(list('pre-inicial')),
+    }], {});
+    await engine.update('material', 'mat-presentaciones', { presentations: list('pre-p1') });
+    await engine.update('material', 'mat-presentaciones', { name: 'Material renombrado' });
+    const [p1, rename] = await store.listPending();
+    const listB = list('pre-b');
+    const authoritative: RemoteRecord = {
+      entity: 'material',
+      id: 'mat-presentaciones',
+      revision: 3,
+      seq: 2,
+      lastOpId: rename!.op.opId,
+      updatedBy: 'A1',
+      deleted: false,
+      fields: { name: 'Material renombrado', presentations: listB },
+    };
+    // First push reaches the Worker (P1 conflict, R applied rev3) but its ACK is lost.
+    push.mockRejectedValueOnce(new NetworkError());
+    expect((await engine.sync()).state).toBe('offline');
+    // Retry returns only P1's conflict as a prefix, then the connection drops before R is retried.
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{ opId: p1!.op.opId, status: 'conflict', reason: 'stale_revision', record: authoritative }],
+      },
+    });
+    push.mockRejectedValueOnce(new NetworkError());
+    expect((await engine.sync()).state).toBe('offline');
+    expect((await store.listPending()).map(({ op }) => op.opId)).toEqual([rename!.op.opId]);
+    expect(await store.listConflicts()).toMatchObject([{ opId: p1!.op.opId, op: { opId: p1!.op.opId } }]);
+    expect(await store.getRecord('material', 'mat-presentaciones')).toMatchObject({
+      revision: 3,
+      fields: { name: 'Material renombrado', presentations: listB },
+    });
+    return { store, engine, rename: rename!.op };
+  }
+
+  it.each(['normal', 'batch'] as const)(
+    'reconstruye presentaciones autoritativas tras ACK perdido y prefijo (%s)',
+    async (mode) => {
+      const { store, engine, rename } = await lostAckThenPrefix();
+      const listP2 = list('pre-p2');
+      let op: Operation;
+      if (mode === 'normal') {
+        op = await engine.update('material', 'mat-presentaciones', { presentations: listP2 });
+      } else {
+        await engine.materialBatch117(
+          () => [{ id: 'mat-presentaciones', create: false, fields: { presentations: listP2 } }],
+          {},
+          () => true,
+        );
+        op = (await store.listPending()).at(-1)!.op;
+      }
+      expect(op).toMatchObject({
+        entity: 'material',
+        entityId: 'mat-presentaciones',
+        kind: 'update',
+        fields: { presentations: listP2 },
+        baseRevision: 3,
+        prevOpId: rename.opId,
+      });
+      expect((await store.listPending()).map(({ op }) => op.opId)).toEqual([rename.opId, op.opId]);
+    },
+  );
+
+  it('conserva un cambio de presentación posterior con su dependencia rechazada', async () => {
+    const store = new MemoryRecordStore();
+    const push = vi.fn<Transport['push']>();
+    const transport: Transport = {
+      push,
+      pull: async () => ({
+        status: 200,
+        body: { epoch: 'e1', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+      }),
+    };
+    let ops = 0;
+    const engine = new SyncEngine(store, transport, { deviceId: 'dev-a', deviceCode: 'A1' }, () => 'op-local-' + (ops++));
+    await store.applyPullPage([{
+      entity: 'material',
+      id: 'mat-presentaciones',
+      revision: 1,
+      seq: 1,
+      lastOpId: 'op-remoto',
+      updatedBy: 'B2',
+      deleted: false,
+      fields: materialFields(list('pre-inicial')),
+    }], {});
+    await engine.update('material', 'mat-presentaciones', { presentations: list('pre-p1') });
+    await engine.update('material', 'mat-presentaciones', { presentations: list('pre-p1b') });
+    const [p1, next] = await store.listPending();
+    expect(next!.op).toMatchObject({ baseRevision: 1, prevOpId: p1!.op.opId });
+    const listB = list('pre-b');
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{
+          opId: p1!.op.opId,
+          status: 'conflict',
+          reason: 'stale_revision',
+          record: {
+            entity: 'material',
+            id: 'mat-presentaciones',
+            revision: 2,
+            seq: 2,
+            lastOpId: 'op-b',
+            updatedBy: 'B2',
+            deleted: false,
+            fields: { name: 'Material ficticio', presentations: listB },
+          },
+        }],
+      },
+    });
+    push.mockRejectedValueOnce(new NetworkError());
+    expect((await engine.sync()).state).toBe('offline');
+    const pending = await store.listPending();
+    expect(pending).toMatchObject([{ op: { opId: next!.op.opId, baseRevision: 1, prevOpId: p1!.op.opId } }]);
+    expect(await store.getRecord('material', 'mat-presentaciones')).toMatchObject({
+      revision: 2,
+      fields: { presentations: listB },
+    });
+  });
+
+  it.each(['normal', 'batch'] as const)(
+    'conserva la base original tras prefijos y deja la lista nueva en conflicto con su parche (%s)',
+    async (mode) => {
+      const store = new MemoryRecordStore();
+      const push = vi.fn<Transport['push']>();
+      const transport: Transport = {
+        push,
+        pull: async () => ({
+          status: 200,
+          body: { epoch: 'e1', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+        }),
+      };
+      let ops = 0;
+      const engine = new SyncEngine(store, transport, { deviceId: 'dev-a', deviceCode: 'A1' }, () => 'op-local-' + (ops++));
+      const material = 'mat-presentaciones';
+      const baseFields = { name: 'Material ficticio', notes: 'inicial' };
+      await store.applyPullPage([{
+        entity: 'material',
+        id: material,
+        revision: 1,
+        seq: 1,
+        lastOpId: 'op-remoto',
+        updatedBy: 'B2',
+        deleted: false,
+        fields: { ...baseFields, presentations: list('pre-inicial') },
+      }], {});
+      const p1 = await engine.update('material', material, { presentations: list('pre-p1') });
+      const r1 = await engine.update('material', material, { notes: 'R1' });
+      const p2 = await engine.update('material', material, { presentations: list('pre-p2') });
+      const r2 = await engine.update('material', material, { notes: 'R2' });
+      expect(p1).toMatchObject({ baseRevision: 1, prevOpId: null });
+      expect(r1.baseRevision).toBeUndefined();
+      expect(p2).toMatchObject({ baseRevision: 1, prevOpId: r1.opId });
+      expect(r2.baseRevision).toBeUndefined();
+      const authoritative: RemoteRecord = {
+        entity: 'material',
+        id: material,
+        revision: 4,
+        seq: 4,
+        lastOpId: r2.opId,
+        updatedBy: 'A1',
+        deleted: false,
+        fields: { ...baseFields, notes: 'R2', presentations: list('pre-b') },
+      };
+      // First push applied R1/R2 and rejected P1/P2, but its ACK was lost.
+      push.mockRejectedValueOnce(new NetworkError());
+      expect((await engine.sync()).state).toBe('offline');
+      // Retry answers only P1's conflict, then only R1's duplicate, then fails before P2/R2.
+      push.mockResolvedValueOnce({
+        status: 200,
+        body: {
+          epoch: 'e1',
+          results: [{ opId: p1.opId, status: 'conflict', reason: 'stale_revision', record: authoritative }],
+        },
+      });
+      push.mockResolvedValueOnce({
+        status: 200,
+        body: {
+          epoch: 'e1',
+          results: [{ opId: r1.opId, status: 'duplicate', record: authoritative }],
+        },
+      });
+      push.mockRejectedValueOnce(new NetworkError());
+      expect((await engine.sync()).state).toBe('offline');
+      expect((await store.listPending()).map(({ op }) => op.opId)).toEqual([p2.opId, r2.opId]);
+      // The second prefix must not keep the elevated server revision while a pending presentation stays.
+      expect(await store.getRecord('material', material)).toMatchObject({
+        revision: 1,
+        fields: { presentations: list('pre-p2'), notes: 'R2' },
+      });
+      let p3: Operation;
+      if (mode === 'normal') {
+        p3 = await engine.update('material', material, { presentations: list('pre-p3') });
+      } else {
+        await engine.materialBatch117(
+          () => [{ id: material, create: false, fields: { presentations: list('pre-p3') } }],
+          {},
+          () => true,
+        );
+        p3 = (await store.listPending()).at(-1)!.op;
+      }
+      expect(p3).toMatchObject({ baseRevision: 1, prevOpId: r2.opId });
+      push.mockResolvedValueOnce({
+        status: 200,
+        body: {
+          epoch: 'e1',
+          results: [
+            { opId: p2.opId, status: 'conflict', reason: 'stale_revision', record: authoritative },
+            { opId: r2.opId, status: 'duplicate', record: authoritative },
+            { opId: p3.opId, status: 'conflict', reason: 'stale_revision', record: authoritative },
+          ],
+        },
+      });
+      expect((await engine.sync()).state).toBe('synced');
+      expect(await store.listPending()).toEqual([]);
+      expect(await store.getRecord('material', material)).toMatchObject({
+        revision: 4,
+        fields: { presentations: list('pre-b'), notes: 'R2' },
+      });
+      expect((await store.listConflicts()).find(({ opId }) => opId === p3.opId)).toMatchObject({
+        op: { opId: p3.opId, fields: { presentations: list('pre-p3') } },
+      });
+      // Seeing the remote state with nothing pending allows a new list from the authoritative revision.
+      let p4: Operation;
+      if (mode === 'normal') {
+        p4 = await engine.update('material', material, { presentations: list('pre-p4') });
+      } else {
+        await engine.materialBatch117(
+          () => [{ id: material, create: false, fields: { presentations: list('pre-p4') } }],
+          {},
+          () => true,
+        );
+        p4 = (await store.listPending()).at(-1)!.op;
+      }
+      expect(p4).toMatchObject({ baseRevision: 4, prevOpId: null });
+      const accepted: RemoteRecord = {
+        ...authoritative,
+        revision: 5,
+        lastOpId: p4.opId,
+        fields: { ...authoritative.fields, presentations: list('pre-p4') },
+      };
+      push.mockResolvedValueOnce({
+        status: 200,
+        body: { epoch: 'e1', results: [{ opId: p4.opId, status: 'applied', record: accepted }] },
+      });
+      expect((await engine.sync()).state).toBe('synced');
+      expect(await store.getRecord('material', material)).toMatchObject({
+        revision: 5,
+        fields: { presentations: list('pre-p4') },
+      });
+    },
+  );
+
+  it('recupera el alta reconocida con una lista pendiente al restaurar una copia anterior al alta', async () => {
+    const store = new MemoryRecordStore();
+    const push = vi.fn<Transport['push']>();
+    const transport: Transport = {
+      push,
+      pull: async () => ({
+        status: 200,
+        body: { epoch: 'e2', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+      }),
+    };
+    let ops = 0;
+    const engine = new SyncEngine(store, transport, { deviceId: 'dev-a', deviceCode: 'A1' }, () => 'op-local-' + (ops++));
+    const created = await engine.create('material', 'mat-nuevo', materialFields(list('pre-cero')));
+    const listed = await engine.update('material', 'mat-nuevo', { presentations: list('pre-uno') });
+    expect(listed).toMatchObject({ baseRevision: 0, prevOpId: created.opId });
+    const authoritative: RemoteRecord = {
+      entity: 'material',
+      id: 'mat-nuevo',
+      revision: 1,
+      seq: 7,
+      lastOpId: created.opId,
+      updatedBy: 'A1',
+      deleted: false,
+      fields: materialFields(list('pre-cero')),
+    };
+    // El alta se reconoce, pero la lista sigue pendiente y la conexión se corta antes de enviarla.
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: { epoch: 'e1', results: [{ opId: created.opId, status: 'applied', record: authoritative }] },
+    });
+    push.mockRejectedValueOnce(new NetworkError());
+    expect((await engine.sync()).state).toBe('offline');
+    expect((await store.listPending()).map(({ op }) => op.opId)).toEqual([listed.opId]);
+    expect(await store.getRecord('material', 'mat-nuevo')).toMatchObject({
+      revision: 0,
+      seq: 7,
+      fields: { presentations: list('pre-uno') },
+    });
+    // La copia restaurada es anterior al alta: el material pasa a Recuperados y la lista sale del outbox.
+    push.mockResolvedValueOnce({
+      status: 409,
+      body: { error: 'epoch_changed', epoch: 'e2', restoredAtSeq: 6 },
+    });
+    expect((await engine.sync()).state).toBe('synced');
+    expect(await store.listPending()).toEqual([]);
+    expect(JSON.parse((await store.getMeta(META.recovered)) ?? '[]')).toMatchObject([
+      { entity: 'material', id: 'mat-nuevo', deleted: false, fields: { presentations: list('pre-uno') } },
+    ]);
+    expect(push).toHaveBeenCalledTimes(3);
+  });
+});
