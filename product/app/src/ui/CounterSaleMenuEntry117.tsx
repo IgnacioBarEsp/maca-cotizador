@@ -19,6 +19,9 @@ export type CounterSaleMenuEntry117Props = {
   night?: boolean;
   textScale?: number;
   onOpen: (info: CounterSale117Info) => void;
+  /** #624 · Borrador propio aún sin escribir: la fila se ofrece y el escritorio guarda antes de abrir P-129. */
+  pending?: boolean;
+  onOpenPending?: () => void;
 };
 
 export function useCounterSale117Eligibility(props: CounterSaleMenuEntry117Props) {
@@ -31,18 +34,29 @@ export function useCounterSale117Eligibility(props: CounterSaleMenuEntry117Props
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const enabled = counterSale117EntryEnabled();
+  const baseRef = useRef<{ deps: CatalogDeps; quoteId: string; expectedRevision: number | undefined } | null>(null);
 
   useEffect(() => {
     let alive = true;
     if (!enabled) {
+      baseRef.current = null;
       setLoading(false);
       setError(null);
       setInfo(null);
       return;
     }
-    setLoading(true);
-    setError(null);
-    setInfo(null);
+    const sameBase = baseRef.current !== null
+      && baseRef.current.deps === deps
+      && baseRef.current.quoteId === quoteId
+      && baseRef.current.expectedRevision === expectedRevision;
+    baseRef.current = { deps, quoteId, expectedRevision };
+    if (!sameBase) {
+      setLoading(true);
+      setError(null);
+      setInfo(null);
+    } else {
+      setError(null);
+    }
     void (async () => {
       try {
         const next = await counterQuoteSaleInfo117(deps, quoteId, {
@@ -76,7 +90,9 @@ export function useCounterSale117Eligibility(props: CounterSaleMenuEntry117Props
 export function CounterSaleMenuEntry117(props: CounterSaleMenuEntry117Props) {
   const enabled = counterSale117EntryEnabled();
   const { info, loading, eligible } = useCounterSale117Eligibility(props);
-  if (!enabled || loading || !eligible || info === null) return null;
+  const permission = typeof props.permission === 'function' ? props.permission() !== false : props.permission !== false;
+  const pending = props.pending === true && props.onOpenPending !== undefined && permission;
+  if (!enabled || (!pending && (loading || !eligible || info === null))) return null;
   const scale = Math.min(2, Math.max(1, Number.isFinite(props.textScale) ? props.textScale ?? 1 : 1));
   const disabled = props.disabled === true;
   const ink = props.night ? '#FFF9EF' : '#153253';
@@ -88,7 +104,10 @@ export function CounterSaleMenuEntry117(props: CounterSaleMenuEntry117Props) {
       accessibilityHint="Abre la hoja de venta en mostrador con el total del borrador."
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={() => props.onOpen(info)}
+      onPress={() => {
+        if (pending) props.onOpenPending?.();
+        else if (info !== null) props.onOpen(info);
+      }}
       style={({ pressed }) => [
         styles.entry,
         {

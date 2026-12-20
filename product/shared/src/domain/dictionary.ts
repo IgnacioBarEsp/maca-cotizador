@@ -33,7 +33,7 @@ export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material'
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
-  order: ['quoteId', 'folio', 'origin'],
+  order: ['quoteId', 'folio', 'origin', 'counterReversal117'],
   // #609: mergedInto117 sólo lo escribe el Worker de unión; sync normal no lo crea ni lo cambia.
   material: ['seedDigest', 'mergedInto117'],
   model: ['seedDigest'],
@@ -45,7 +45,7 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
   material: ['mergedInto117'],
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
-  order: ['folioReview', 'anonymizedAt'],
+  order: ['folioReview', 'anonymizedAt', 'counterReversal117'],
 };
 
 /**
@@ -218,6 +218,30 @@ const counterSale117Check: Check = (value) => {
   if (typeof createdAt !== 'string' || auditInstant(createdAt, {}) !== null) return 'createdAt';
   if (entry.attemptId !== undefined && (typeof entry.attemptId !== 'string' || !ID.test(entry.attemptId))) return 'attemptId';
   if (entry.scope !== undefined && (typeof entry.scope !== 'string' || entry.scope.length === 0 || entry.scope.length > 120)) return 'scope';
+  return null;
+};
+
+const counterReversal117Check: Check = (value) => {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > JSON_FIELD_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'objeto';
+  const entry = parsed as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  const allowed = ['version', 'orderId', 'quoteId', 'reversalPaymentId', 'originalPaymentId', 'cancelledAt'];
+  if (keys.some((key) => !allowed.includes(key))) return 'campos';
+  if (entry.version !== 1) return 'version';
+  if (typeof entry.orderId !== 'string' || !ID.test(entry.orderId)) return 'orderId';
+  if (typeof entry.quoteId !== 'string' || !ID.test(entry.quoteId)) return 'quoteId';
+  if (typeof entry.reversalPaymentId !== 'string' || !ID.test(entry.reversalPaymentId)) return 'reversalPaymentId';
+  if (typeof entry.originalPaymentId !== 'string' || !ID.test(entry.originalPaymentId)) return 'originalPaymentId';
+  const cancelledAt = entry.cancelledAt;
+  if (typeof cancelledAt !== 'string' || auditInstant(cancelledAt, {}) !== null) return 'cancelledAt';
   return null;
 };
 
@@ -603,6 +627,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     imageNotes: opt(imageNotes),
     notes: opt(text(NOTE_MAX)),
     paymentChecks117: opt(paymentChecks117Check),
+    counterReversal117: opt(counterReversal117Check),
     anonymizedAt: opt(auditInstant),
   },
   payment: {

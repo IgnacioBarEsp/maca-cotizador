@@ -30,23 +30,26 @@ export const COUNTER_SALE_117_MENU = 'quote-menu-117' as const;
 
 export const COUNTER_SALE_117_LABELS = {
   title: 'Venta en mostrador',
-  menuButton: 'Menú',
-  menuLabel: 'Menú de la cotización',
-  menuEntry: 'Cobrar en mostrador',
+  menuButton: 'Más opciones de cotización',
+  menuLabel: 'Más opciones de cotización',
+  menuEntry: 'Venta en mostrador',
   close: 'Volver al menú',
   confirmDeliver: 'Sí, cobrar y entregar',
   confirmReady: 'No, cobrar y dejar listo',
+  question: '¿Se lleva el ramo ahora?',
+  noteText: 'Registra el pago recibido en caja. MACA no mueve dinero.',
   reviewAck: 'Revisar cobro',
   undo: 'Deshacer',
   returnToMenu: 'Volver al menú',
   total: 'Total',
   bouquet: 'Ramo',
   size: 'Tamaño',
-  method: 'Forma de pago',
-  recipient: 'Nombre de quien recibe (opcional)',
-  note: 'Nota del pago (opcional)',
+  method: 'Pago completo recibido por',
   busy: 'Registrando venta…',
   reviewingAck: 'Revisando cobro…',
   undoing: 'Deshaciendo venta…',
   loading: 'Cargando venta en mostrador…',
 } as const;
+
+/** Visual order of the payment selector in the v1.17 reference sheet. */
+export const COUNTER_SALE_117_METHOD_ORDER = ['efectivo', 'tarjeta', 'transferencia', 'deposito'] as const;

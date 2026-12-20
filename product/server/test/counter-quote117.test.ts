@@ -7,13 +7,15 @@ import {
   counterSalePaymentReversalFields117,
   counterSaleQuoteAfter117,
   counterSaleRestoredQuoteFields117,
+  readCounterReversalMarker117,
   readCounterSaleMarker117,
 } from '../../shared/src/domain/counter-quote117';
+import { reactivationState555 } from '../../shared/src/domain/bin555';
 import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { countingDb, D1_QUERY_LIMIT, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { push, RESERVED_PER_ATTEMPT } from '../src/sync';
-import { deviceOf, newClient, quoteFields, serverRecord, type TestClient } from './helpers';
+import { acceptedQuote, deviceOf, newClient, orderFields, quoteFields, serverRecord, type TestClient } from './helpers';
 
 const asOf = Date.parse('2026-11-29T06:00:00Z');
 const at = new Date(asOf).toISOString();
@@ -55,6 +57,10 @@ async function count(sql: string, ...values: string[]) {
   return (await env.DB.prepare(sql).bind(...values).first<{ n: number }>())?.n;
 }
 
+async function revision(entity: string, entityId: string): Promise<number> {
+  return (await serverRecord(entity, entityId))!.revision;
+}
+
 async function seedQuote(user: TestClient, quoteId: string): Promise<Fields> {
   const fields = quoteFields(user, 1000, {
     entry: 'modelo', status: 'borrador', draft117: JSON.stringify({ version: 1 }), shareImage: false,
@@ -67,11 +73,11 @@ async function seedQuote(user: TestClient, quoteId: string): Promise<Fields> {
   return fields;
 }
 
-function counterSaleOperation(user: TestClient, quoteId: string, quote: Fields, options: { deliverNow?: boolean; baseRevision?: number } = {}) {
+function counterSaleOperation(user: TestClient, quoteId: string, quote: Fields, options: { deliverNow?: boolean; baseRevision?: number; folio?: string } = {}) {
   const orderId = id();
   const paymentId = id();
   const deliverNow = options.deliverNow ?? true;
-  const folio = `${user.link.deviceCode}-0001`;
+  const folio = options.folio ?? `${user.link.deviceCode}-0001`;
   const orderFields = {
     ...counterSaleOrderFields117(quoteId, quote, {
       orderId, actor: user.link.uid, at, deliverNow, name: 'Lía ficticia',
@@ -229,6 +235,113 @@ describe('counter sale v1.17 on the Worker (#624)', () => {
     expect(readCounterSaleMarker117(JSON.parse((await serverRecord('quote', quoteId))!.fields))).toBeNull();
     expect(await count('SELECT COUNT(*) AS n FROM order_quote WHERE quote_id = ?', quoteId)).toBe(0);
     expect(await count('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?', sale.paymentId)).toBe(1);
+  });
+
+  it('persists the reversal mark, refuses reviving the cancelled order and allows reselling the restored draft', async () => {
+    const user = await newClient();
+    const quoteId = id();
+    const quote = await seedQuote(user, quoteId);
+    const sale = counterSaleOperation(user, quoteId, quote);
+    expect((await send(user, sale.create)).results[0]?.status).toBe('applied');
+    const orderBefore = JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields;
+    const quoteRow = (await serverRecord('quote', quoteId))!;
+    const quoteBefore = JSON.parse(quoteRow.fields) as Fields;
+    const reversalId = id();
+    const reversalFields = counterSalePaymentReversalFields117(
+      { ...sale.paymentFields, id: sale.paymentId },
+      { orderId: sale.orderId, actor: user.link.uid, at, reason: 'Error de captura' },
+    );
+    const reversal = op(user, 'order', sale.orderId, 'update', counterSaleOrderPatch117(orderBefore, { actor: user.link.uid, at, reason: 'Error de captura' }), {
+      baseRevision: 1, prevOpId: null,
+      counterReversal117: {
+        payment: { id: reversalId, fields: reversalFields },
+        quote: { id: quoteId, fields: counterSaleRestoredQuoteFields117(quoteBefore), baseRevision: quoteRow.revision, prevOpId: null },
+      },
+    });
+    expect((await send(user, reversal)).results[0]).toMatchObject({ status: 'applied' });
+
+    const orderAfter = JSON.parse((await serverRecord('order', sale.orderId))!.fields) as Fields;
+    expect(readCounterReversalMarker117(orderAfter)).toEqual({
+      version: 1,
+      orderId: sale.orderId,
+      quoteId,
+      reversalPaymentId: reversalId,
+      originalPaymentId: sale.paymentId,
+      cancelledAt: at,
+    });
+    expect(reactivationState555(orderAfter)).toBeNull();
+
+    const history = JSON.parse(String(orderAfter.stateHistory)) as unknown[];
+    const direct = op(user, 'order', sale.orderId, 'update', {
+      state: 'confirmado',
+      stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'confirmado', at, by: user.link.uid }]),
+    }, { baseRevision: await revision('order', sale.orderId) });
+    expect((await send(user, direct)).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
+
+    // Even if the UI/stored outcome tried to make it look refundable, the refund lane is blocked by the mark.
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'order' AND id = ?")
+      .bind(JSON.stringify({ ...orderAfter, cancelOutcome: 'reembolso' }), sale.orderId).run();
+    const refund = op(user, 'order', sale.orderId, 'update', {
+      state: 'pendiente_anticipo',
+      stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+    }, {
+      baseRevision: await revision('order', sale.orderId),
+      reactivateRefund117: { confirmedCents: 0, reversals: [], effectiveDate: '2026-11-29' },
+    });
+    expect((await send(user, refund)).results[0]).toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'order' AND id = ?")
+      .bind(JSON.stringify(orderAfter), sale.orderId).run();
+
+    const forge = op(user, 'order', sale.orderId, 'update', { counterReversal117: null }, {
+      baseRevision: await revision('order', sale.orderId),
+    });
+    expect((await send(user, forge)).results[0]).toMatchObject({ status: 'invalid', reason: 'server_only_field:counterReversal117' });
+
+    const restoredQuote = (await serverRecord('quote', quoteId))!;
+    const resale = counterSaleOperation(user, quoteId, quote, {
+      baseRevision: restoredQuote.revision,
+      folio: `${user.link.deviceCode}-0002`,
+    });
+    expect((await send(user, resale.create)).results[0]).toMatchObject({
+      status: 'applied',
+      record: { id: resale.orderId, fields: { state: 'confirmado', totalCents: 1000 } },
+    });
+    expect(JSON.parse((await serverRecord('order', sale.orderId))!.fields)).toMatchObject({
+      state: 'cancelado',
+      counterReversal117: expect.any(String),
+    });
+  });
+
+  it('keeps ordinary cancelled orders available for reactivation', async () => {
+    const user = await newClient();
+    const quoteId = id();
+    const accepted = await acceptedQuote(user, quoteId);
+    await user.engine.sync();
+    const orderId = id();
+    const folio = `${user.link.deviceCode}-0450`;
+    expect((await send(user, op(user, 'order', orderId, 'create', orderFields(user, quoteId, accepted, { folio })))).results[0])
+      .toMatchObject({ status: 'applied' });
+    const cancel = {
+      state: 'cancelado',
+      cancelledAt: at,
+      cancelOutcome: 'ninguno',
+      stateHistory: JSON.stringify([{ from: 'pendiente_anticipo', to: 'cancelado', at, by: user.link.uid }]),
+    };
+    expect((await send(user, op(user, 'order', orderId, 'update', cancel, {
+      baseRevision: await revision('order', orderId),
+    }))).results[0]).toMatchObject({ status: 'applied' });
+    const cancelled = JSON.parse((await serverRecord('order', orderId))!.fields) as Fields;
+    expect(readCounterReversalMarker117(cancelled)).toBeNull();
+    expect(reactivationState555(cancelled)).toBe('pendiente_anticipo');
+    const history = JSON.parse(String(cancelled.stateHistory)) as unknown[];
+    const reactivate = op(user, 'order', orderId, 'update', {
+      state: 'pendiente_anticipo',
+      stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+    }, { baseRevision: await revision('order', orderId) });
+    expect((await send(user, reactivate)).results[0]).toMatchObject({
+      status: 'applied',
+      record: { fields: { state: 'pendiente_anticipo' } },
+    });
   });
 
   it('holds only new extension writes when ORDER_EXTENSIONS117_ENABLED is not literally true', async () => {

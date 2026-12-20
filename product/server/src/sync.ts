@@ -27,11 +27,15 @@ import {
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
 import {
+  COUNTER_REVERSAL_117_FIELD,
+  counterReversalMarker117,
+  counterReversalMarkerFields117,
   counterSaleEligibilityProblem117,
   counterSaleOrderPatch117,
   counterSaleQuoteUpdateProblem117,
   counterSaleRestoredQuoteFields117,
   counterSaleReversalProblem117,
+  readCounterReversalMarker117,
   readCounterSaleMarker117,
   sameFields117,
 } from '../../shared/src/domain/counter-quote117';
@@ -817,6 +821,7 @@ async function planOperation(
       if (refundPlan && 'status' in refundPlan) return refundPlan;
       const counterReversal = op.entity === 'order' ? counterReversalOf(op) : undefined;
       if (counterReversal) {
+        if (Object.hasOwn(before, COUNTER_REVERSAL_117_FIELD)) return invalid(op, 'bad_fields:counterReversal117:estado', current);
         if (merged.state !== 'cancelado'
           || Object.keys(op.fields).some((key) => !['state', 'stateHistory', 'cancelledAt', 'cancelOutcome', 'cancelNote'].includes(key))) {
           return invalid(op, 'bad_conversion', current);
@@ -871,6 +876,20 @@ async function planOperation(
           actor: device.uid, canSell: can(device, permissionFor('order')),
         });
         if (reversalProblem) return invalid(op, reversalProblem, current);
+        // #624: the order carries the server-authorized reversal mark written in this same batch, so it cannot be
+        // reactivated later and duplicate the restored draft's sale.
+        const reversalMarker = counterReversalMarker117({
+          orderId: op.entityId,
+          quoteId,
+          reversalPaymentId: counterReversal.payment.id,
+          originalPaymentId: marker.paymentId,
+          cancelledAt: String(merged.cancelledAt ?? ''),
+        });
+        const markerFields = counterReversalMarkerFields117(reversalMarker);
+        Object.assign(merged, markerFields);
+        const markedOrderProblem = validateRecord('order', merged)
+          ?? newImpossibleInstant('order', before, markerFields);
+        if (markedOrderProblem) return invalid(op, markedOrderProblem, current);
         const statements: D1PreparedStatement[] = [applied];
         statements.push(log('payment', counterReversal.payment.id, 'append'));
         statements.push(env.DB.prepare(
@@ -2019,6 +2038,10 @@ async function validateOrderChange(
   env: Env, id: string, before: Fields, after: Fields, uid: string, now: number, role: DeviceContext['role'],
   atomicRefund = false, counterReversal = false,
 ): Promise<string | null> {
+  // #624: a counter sale undone through counterReversal117 is compensated and can never be revived, directly or refund.
+  if (before.state === 'cancelado' && after.state !== 'cancelado' && readCounterReversalMarker117(before) !== null) {
+    return 'bad_state_transition';
+  }
   if (atomicRefund) {
     // Only a cancelled order whose cancellation refunded the money, coming back to «Falta anticipo».
     if (before.state !== 'cancelado' || before.cancelOutcome !== 'reembolso') return 'bad_state_transition';

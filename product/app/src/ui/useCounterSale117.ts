@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import type { CatalogDeps } from '../catalog/repository';
 import {
   COUNTER_SALE_117_CONFIRMATIONS,
+  acknowledgeCounterQuoteReversal117,
   acknowledgeCounterQuoteSale117,
   canSellCounterQuote117,
   confirmCounterQuoteSale117,
@@ -37,6 +37,8 @@ export type CounterSale117Props = {
   textScale?: number;
   onClose?: (notice?: string) => void;
   onReturn?: (exit: CounterSale117Exit) => void;
+  /** Called only after the canonical sale ACK, so the shell can open the real order detail behind Deshacer. */
+  onConfirmed?: (order: NonNullable<CounterSale117ConfirmResult['order']>) => void;
 };
 
 export type CounterSaleLayout117 = {
@@ -105,6 +107,7 @@ export function useCounterSale117(props: CounterSale117Props) {
   const submittingRef = useRef(false);
   const undoBusyRef = useRef(false);
   const attemptIdRef = useRef<string | null>(null);
+  const undoAttemptedRef = useRef(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const methodTouchedRef = useRef(false);
   const previousScopeRef = useRef<{ deps: CatalogDeps; quoteId: string } | null>(null);
@@ -119,8 +122,6 @@ export function useCounterSale117(props: CounterSale117Props) {
   const [checkingAck, setCheckingAck] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
   const [method, setMethodState] = useState<PaymentMethod>('efectivo');
-  const [name, setNameState] = useState('');
-  const [note, setNoteState] = useState('');
   const [knownOrderId, setKnownOrderId] = useState<string | null>(initialInfo?.saleOrderId ?? null);
   const [undoAction, setUndoAction] = useState<CounterSaleUndoAction117 | null>(null);
   const [undoExpired, setUndoExpired] = useState(false);
@@ -134,10 +135,6 @@ export function useCounterSale117(props: CounterSale117Props) {
   knownOrderIdRef.current = knownOrderId;
   const methodRef = useRef<PaymentMethod>(method);
   methodRef.current = method;
-  const nameRef = useRef(name);
-  nameRef.current = name;
-  const noteRef = useRef(note);
-  noteRef.current = note;
 
   const clearUndoTimer = useCallback((): void => {
     if (undoTimerRef.current !== null) {
@@ -162,6 +159,7 @@ export function useCounterSale117(props: CounterSale117Props) {
     previousScopeRef.current = { deps: portDeps, quoteId };
     if (previous === null || (previous.deps === portDeps && previous.quoteId === quoteId)) return;
     attemptIdRef.current = null;
+    undoAttemptedRef.current = false;
     methodTouchedRef.current = false;
     clearUndoTimer();
     setUndoAction(null);
@@ -182,14 +180,6 @@ export function useCounterSale117(props: CounterSale117Props) {
     if (retained.method && methods.includes(retained.method)) {
       methodRef.current = retained.method;
       setMethodState(retained.method);
-    }
-    if (typeof retained.name === 'string') {
-      nameRef.current = retained.name;
-      setNameState(retained.name);
-    }
-    if (typeof retained.note === 'string') {
-      noteRef.current = retained.note;
-      setNoteState(retained.note);
     }
   }, []);
 
@@ -300,16 +290,6 @@ export function useCounterSale117(props: CounterSale117Props) {
     setMethodState(next);
   }, []);
 
-  const setName = useCallback((text: string): void => {
-    nameRef.current = text.slice(0, SHORT_TEXT_MAX);
-    setNameState(nameRef.current);
-  }, []);
-
-  const setNote = useCallback((text: string): void => {
-    noteRef.current = text.slice(0, NOTE_MAX);
-    setNoteState(noteRef.current);
-  }, []);
-
   const applyResult = useCallback((result: CounterSale117ConfirmResult): void => {
     if (result.retained) applyRetained(result.retained);
     if (result.info) setInfo(result.info);
@@ -318,10 +298,12 @@ export function useCounterSale117(props: CounterSale117Props) {
       setKnownOrderId(result.order.id);
     }
     if (result.status === 'confirmed' && result.acknowledged) {
+      undoAttemptedRef.current = false;
       statusRef.current = 'confirmed';
       setStatus('confirmed');
       setFeedback({ tone: 'verde', message: result.message });
       startUndoWindow(result.action);
+      if (result.order) propsRef.current.onConfirmed?.(result.order);
       return;
     }
     clearUndoTimer();
@@ -350,15 +332,11 @@ export function useCounterSale117(props: CounterSale117Props) {
     const retained = {
       deliverNow,
       method: methodRef.current,
-      name: nameRef.current,
-      note: noteRef.current,
     };
     try {
       const input: CounterSale117Input = {
         deliverNow,
         method: retained.method,
-        name: retained.name,
-        note: retained.note,
         permission: allowedRef.current,
         expectedRevision: currentInfo.revision,
         attemptId: ensureAttemptId(),
@@ -390,6 +368,39 @@ export function useCounterSale117(props: CounterSale117Props) {
     setBusy(true);
     setCheckingAck(true);
     try {
+      if (undoAttemptedRef.current) {
+        const ack = await execute((deps) => acknowledgeCounterQuoteReversal117(deps, orderId, quoteId));
+        if (!mountedRef.current) return;
+        if (ack.order) {
+          knownOrderIdRef.current = ack.order.id;
+          setKnownOrderId(ack.order.id);
+        }
+        if (ack.acknowledged) {
+          clearUndoTimer();
+          setUndoAction(null);
+          setUndoExpired(false);
+          knownOrderIdRef.current = null;
+          setKnownOrderId(null);
+          attemptIdRef.current = null;
+          undoAttemptedRef.current = false;
+          statusRef.current = 'idle';
+          setStatus('idle');
+          setFeedback({ tone: 'verde', message: ack.message });
+          returnToMenu(ack.message);
+          try {
+            const refreshed = await execute((deps) => counterQuoteSaleInfo117(deps, quoteId, { permission: allowedRef.current }));
+            if (mountedRef.current && refreshed) setInfo(refreshed);
+          } catch {
+            // El menú de origen ya recibió el aviso de reversión.
+          }
+        } else {
+          const failed = ack.conflict || ack.failed;
+          statusRef.current = failed ? 'conflict' : 'pending_ack';
+          setStatus(failed ? 'conflict' : 'pending_ack');
+          setFeedback({ tone: failed ? 'terracota' : 'ocre', message: ack.message });
+        }
+        return;
+      }
       const ack = await execute((deps) => acknowledgeCounterQuoteSale117(deps, orderId, quoteId));
       if (!mountedRef.current) return;
       if (ack.order) {
@@ -397,10 +408,12 @@ export function useCounterSale117(props: CounterSale117Props) {
         setKnownOrderId(ack.order.id);
       }
       if (ack.acknowledged) {
+        undoAttemptedRef.current = false;
         statusRef.current = 'confirmed';
         setStatus('confirmed');
         setFeedback({ tone: 'verde', message: ack.message });
         startUndoWindow(defaultUndoAction());
+        if (ack.order) propsRef.current.onConfirmed?.(ack.order);
         try {
           const refreshed = await execute((deps) => counterQuoteSaleInfo117(deps, quoteId, { permission: allowedRef.current }));
           if (mountedRef.current && refreshed) setInfo(refreshed);
@@ -426,7 +439,7 @@ export function useCounterSale117(props: CounterSale117Props) {
         setCheckingAck(false);
       }
     }
-  }, [execute, quoteId, startUndoWindow]);
+  }, [clearUndoTimer, execute, quoteId, returnToMenu, startUndoWindow]);
 
   const undo = useCallback(async (): Promise<void> => {
     if (submittingRef.current || undoBusyRef.current) return;
@@ -437,6 +450,7 @@ export function useCounterSale117(props: CounterSale117Props) {
       return;
     }
     undoBusyRef.current = true;
+    undoAttemptedRef.current = true;
     setUndoBusy(true);
     try {
       const permissionNow = allowedRef.current;
@@ -444,28 +458,41 @@ export function useCounterSale117(props: CounterSale117Props) {
         quoteId,
         permission: permissionNow,
         scope: scopeNow(),
+        attemptId: ensureAttemptId(),
       }));
       if (!mountedRef.current) return;
       clearUndoTimer();
-      setUndoAction(null);
-      setUndoExpired(false);
-      knownOrderIdRef.current = null;
-      setKnownOrderId(null);
-      attemptIdRef.current = null;
-      statusRef.current = 'idle';
-      setStatus('idle');
-      setFeedback({ tone: 'verde', message: result.notice });
-      returnToMenu(result.notice);
-      if (result.focus === 'menu' && result.returnTo === 'menu') {
+      if (result.status === 'undone' && result.acknowledged) {
+        setUndoAction(null);
+        setUndoExpired(false);
+        knownOrderIdRef.current = null;
+        setKnownOrderId(null);
+        attemptIdRef.current = null;
+        undoAttemptedRef.current = false;
+        statusRef.current = 'idle';
+        setStatus('idle');
+        setFeedback({ tone: 'verde', message: result.notice });
+        returnToMenu(result.notice);
         try {
           const refreshed = await execute((deps) => counterQuoteSaleInfo117(deps, quoteId, { permission: permissionNow }));
           if (mountedRef.current && refreshed) setInfo(refreshed);
         } catch {
           // El menú de origen ya recibió el aviso de reversión.
         }
+        return;
       }
+      setUndoAction(null);
+      setUndoExpired(false);
+      statusRef.current = result.status === 'conflict' ? 'conflict' : 'pending_ack';
+      setStatus(result.status === 'conflict' ? 'conflict' : 'pending_ack');
+      setFeedback({ tone: result.tone, message: result.message });
     } catch (error) {
       if (!mountedRef.current) return;
+      clearUndoTimer();
+      setUndoAction(null);
+      setUndoExpired(false);
+      statusRef.current = 'conflict';
+      setStatus('conflict');
       setFeedback({
         tone: 'terracota',
         message: error instanceof Error && error.message.trim() ? error.message : 'No se pudo deshacer la venta.',
@@ -474,7 +501,7 @@ export function useCounterSale117(props: CounterSale117Props) {
       undoBusyRef.current = false;
       if (mountedRef.current) setUndoBusy(false);
     }
-  }, [clearUndoTimer, execute, quoteId, returnToMenu, scopeNow]);
+  }, [clearUndoTimer, ensureAttemptId, execute, quoteId, returnToMenu, scopeNow]);
 
   const close = useCallback((): void => {
     if (submittingRef.current || undoBusyRef.current || statusRef.current === 'pending_ack') return;
@@ -514,8 +541,6 @@ export function useCounterSale117(props: CounterSale117Props) {
     checkingAck,
     undoBusy,
     method,
-    name,
-    note,
     knownOrderId,
     selectedMethods: info?.methods ?? PAYMENT_METHODS,
     defaultMethod: info?.defaultMethod ?? 'efectivo',
@@ -536,8 +561,6 @@ export function useCounterSale117(props: CounterSale117Props) {
       : null,
     reloadInfo,
     setMethod: chooseMethod,
-    setName,
-    setNote,
     submit,
     checkAck,
     undo,

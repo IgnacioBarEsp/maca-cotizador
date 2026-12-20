@@ -1,6 +1,8 @@
 import type { AgendaItem117, OrdersProps117 } from './orderTypes117';
 import { readBooking117 } from '../../../shared/src/domain/booking-fields117';
 import { agreedOrder117, matchesAgreed117 } from '../../../shared/src/domain/booking117';
+import { readCounterSaleLink117 } from '../../../shared/src/domain/counter-quote117';
+import type { Fields } from '../../../shared/src/protocol/types';
 import { readOrders, type OrderRecord } from './repository';
 import { paymentSummary, type Payment } from './payments';
 import { readPaymentChecks117 } from '../../../shared/src/domain/payment-review';
@@ -46,6 +48,25 @@ function photoKey(fields: unknown): string | null {
     return typeof first === 'string' && /^[0-9a-f]{32}$/i.test(first) ? first : null;
   } catch { return null; }
 }
+function counterSaleMeta117(order: OrderRecord, quote: Fields): AgendaItem117['meta'] {
+  const recipient = field(order.fields, 'recipientName');
+  const buyer = typeof recipient === 'string' && recipient.trim().length > 0 ? recipient.trim() : 'Mostrador';
+  return {
+    buyer,
+    channel: 'Mostrador',
+    job: typeof quote.title === 'string' ? quote.title : order.description,
+    zone: '',
+    shift: '',
+    driver: '',
+    option: '',
+    receivedBy: '',
+    answeredAt: '',
+    reason: '',
+    surprise: false,
+    extras: [],
+  } as unknown as AgendaItem117['meta'];
+}
+
 function impacted(entry: OpLike, order: OrderRecord, paymentIds: ReadonlySet<string>): boolean {
   const { entity, entityId, fields } = entry.op;
   const current = field(entry, 'current');
@@ -119,17 +140,42 @@ export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem11
   const { orders, payments } = readOrders(records);
   const readablePaymentIds = new Set(payments.map((payment) => payment.id));
   const quotes = new Map<string, (typeof records)[number]['fields']>();
-  for (const record of records) if (record.entity === 'quote' && !record.deleted) quotes.set(record.id, record.fields);
+  const rawPaymentsByOrder = new Map<string, { id: string; fields: Fields }[]>();
+  for (const record of records) {
+    if (record.entity === 'quote' && !record.deleted) quotes.set(record.id, record.fields);
+    if (record.entity === 'payment' && !record.deleted && readablePaymentIds.has(record.id)) {
+      const orderId = field(record.fields, 'orderId');
+      if (typeof orderId !== 'string' || orderId.length === 0) continue;
+      const list = rawPaymentsByOrder.get(orderId);
+      if (list) list.push({ id: record.id, fields: record.fields });
+      else rawPaymentsByOrder.set(orderId, [{ id: record.id, fields: record.fields }]);
+    }
+  }
   const unreadablePaymentOrders = new Set(records.filter((record) => record.entity === 'payment' && !record.deleted && !readablePaymentIds.has(record.id)).map((record) => field(record.fields, 'orderId')).filter((id): id is string => typeof id === 'string'));
   const rows: AgendaItem117[] = [];
   for (const order of orders) {
-    const meta = readBooking117(order.fields.booking117);
-    if (!meta) continue;
     const proposal = order.quoteId;
     const quote = proposal ? quotes.get(proposal) : undefined;
     if (!quote) continue;
-    const agreed = agreedOrder117(quote, { workshop: props.ctx.data.workshop, proposal, session: props.ctx.data.sessionKey });
-    if (agreed === null || !matchesAgreed117(order.fields, agreed)) continue;
+    let meta: AgendaItem117['meta'];
+    let size: string | undefined;
+    if (order.fields.booking117 != null) {
+      // Reserved orders keep the strict booking117 + sent/accepted agreement requirement; arbitrary orders never enter here.
+      const bookingMeta = readBooking117(order.fields.booking117);
+      if (bookingMeta === null) continue;
+      const agreed = agreedOrder117(quote, { workshop: props.ctx.data.workshop, proposal, session: props.ctx.data.sessionKey });
+      if (agreed === null || !matchesAgreed117(order.fields, agreed)) continue;
+      meta = bookingMeta;
+      size = agreed.size;
+    } else {
+      // P-129 counter sales keep their paired draft plus the sale marker; reversals restore it and cancel the order.
+      const link = readCounterSaleLink117({
+        quoteId: proposal, quoteFields: quote, orderId: order.id, orderFields: order.fields,
+        payments: rawPaymentsByOrder.get(order.id) ?? [],
+      });
+      if (!link) continue;
+      meta = counterSaleMeta117(order, quote);
+    }
     const ps = payments.filter((payment) => payment.orderId === order.id);
     const summary = paymentSummary(order.totalCents, ps);
     const paid = safeNumber(summary.paid);
@@ -142,7 +188,8 @@ export async function readAgenda117(props: OrdersProps117): Promise<AgendaItem11
     const conflictOpIds = orderConflicts.flatMap((entry) => typeof entry.opId === 'string' && entry.opId !== '' ? [entry.opId] : []);
     rows.push({
       order, meta, payments: ps, paid, balance, turn: meta.shift || order.deliveryTime || '', stage: stageOf(String(order.state)),
-      photoKey: photoKey(order.fields), blocked, size: agreed.size,
+      photoKey: photoKey(order.fields), blocked,
+      ...(size !== undefined ? { size } : {}),
       ...(conflictOpIds.length > 0 ? { conflictOpIds } : {}),
       ...(conflictNotice ? { notice: conflictNotice.notice, ...(conflictNotice.conflictOpId ? { conflictOpId: conflictNotice.conflictOpId } : {}) } : {}),
     });

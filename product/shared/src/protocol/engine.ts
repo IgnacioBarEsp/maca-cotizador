@@ -140,6 +140,8 @@ export interface ReverseCounterSale117 {
   payment: { id: string; fields: Fields };
   quote: { id: string; fields: Fields };
   reason?: string;
+  /** Stable operation id for a retried undo attempt (#624). */
+  opId?: string;
 }
 
 export interface RecoveredRecord {
@@ -590,15 +592,21 @@ export class SyncEngine {
       if (Object.hasOwn(input.quote.fields, 'counterSale117') || readCounterSaleMarker117(input.quote.fields)) {
         throw new Error('Revisa la cotización antes de deshacer la venta.');
       }
-      if (await this.store.getRecord('payment', input.payment.id)) throw new Error('Este pago ya estaba guardado.');
+      const existingReversal = await this.store.getRecord('payment', input.payment.id);
+      // A tombstone left by a refused reversal attempt does not own the id: the same attempt can retry (#624).
+      if (existingReversal && !existingReversal.deleted) throw new Error('Este pago ya estaba guardado.');
+      if (input.opId !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(input.opId)) {
+        throw new Error('No se pudo preparar la reversión de la venta.');
+      }
       const orderFields = { ...order.fields, ...input.orderPatch };
       if (validateRecord('order', orderFields)) throw new Error('Revisa el pedido antes de deshacer la venta.');
       if (validateRecord('quote', input.quote.fields)) throw new Error('Revisa la cotización antes de deshacer la venta.');
       if (validateRecord('payment', input.payment.fields)) throw new Error('Revisa el pago antes de deshacer la venta.');
-      const op = this.op('order', input.orderId, 'update', input.orderPatch, {
+      const built = this.op('order', input.orderId, 'update', input.orderPatch, {
         baseRevision: order.revision,
         prevOpId: await this.lastPendingOpId('order', input.orderId),
       });
+      const op = input.opId !== undefined ? { ...built, opId: input.opId } : built;
       const quotePrevOpId = await this.lastPendingMutationOpId(recordKey('quote', input.quote.id));
       op.counterReversal117 = {
         payment: input.payment,
@@ -612,6 +620,10 @@ export class SyncEngine {
         previousQuoteFields: { ...quote.fields },
         previousOrderFields: { ...order.fields },
       };
+      // Retrying with the same attempt opId replaces its earlier rejected notice instead of queueing a second reversal.
+      const previousFailed = (await this.store.listFailed()).find((entry) =>
+        entry.op.opId === op.opId && entry.op.counterReversal117 !== undefined && entry.op.entityId === input.orderId);
+      if (previousFailed) await this.store.discardFailed(previousFailed.op.opId, null);
       await this.store.saveLocalMutation(
         { ...order, fields: orderFields },
         op,

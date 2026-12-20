@@ -7,13 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { formatMoney } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
-import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_SCREEN } from './counterSale117Contract';
+import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_METHOD_ORDER, COUNTER_SALE_117_SCREEN } from './counterSale117Contract';
 import {
   counterSaleLayout117,
   useCounterSale117,
@@ -74,8 +73,6 @@ export function CounterSale117(props: CounterSale117Props) {
     checkingAck,
     undoBusy,
     method,
-    name,
-    note,
     knownOrderId,
     selectedMethods,
     confirmations,
@@ -93,8 +90,6 @@ export function CounterSale117(props: CounterSale117Props) {
     ineligibleMessage,
     reloadInfo,
     setMethod,
-    setName,
-    setNote,
     submit,
     checkAck,
     undo,
@@ -143,6 +138,95 @@ export function CounterSale117(props: CounterSale117Props) {
 
   // La hoja no aparece en borradores externos, enviados o con apartado vigente.
   if (!loading && info !== null && !eligible && status === 'idle' && !busy && !undoBusy) return null;
+
+  const orderedMethods = [...selectedMethods].sort((a, b) => {
+    const order = COUNTER_SALE_117_METHOD_ORDER as readonly string[];
+    return order.indexOf(a) - order.indexOf(b);
+  });
+
+  // After the canonical ACK only the compact notice with Deshacer stays visible over the real order detail.
+  if (status === 'confirmed' && feedback !== null && palette !== null) {
+    return (
+      <View testID="counter-sale-117-sheet" style={[styles.overlay, { backgroundColor: 'transparent', justifyContent: 'flex-end' }]} pointerEvents="box-none">
+        <View
+          testID="counter-sale-117-notice"
+          accessible
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          style={[
+            styles.notice,
+            {
+              backgroundColor: palette.background,
+              borderColor: palette.border,
+              width: '100%',
+              maxWidth: layout.sheetMaxWidth,
+              alignSelf: 'center',
+              margin: layout.gutter,
+            },
+          ]}
+        >
+          <Text
+            allowFontScaling={Platform.OS !== 'web'}
+            style={{ color: palette.text, fontSize: 15 * scale, lineHeight: 21 * scale, fontWeight: '600' }}
+          >
+            {feedback.message}
+          </Text>
+          {undoVisible && undoAction !== null ? (
+            <Pressable
+              ref={undoRef}
+              testID="counter-sale-117-undo"
+              accessibilityRole="button"
+              accessibilityLabel={undoAction.label}
+              accessibilityState={{ disabled: busy || undoBusy }}
+              disabled={busy || undoBusy}
+              onPress={() => {
+                void undo();
+              }}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                {
+                  minHeight: layout.minTarget,
+                  alignSelf: 'flex-start',
+                  opacity: busy || undoBusy ? 0.55 : pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Text allowFontScaling={Platform.OS !== 'web'} style={[styles.primaryText, { fontSize: 15 * scale, lineHeight: 20 * scale }]}>
+                {undoBusy ? COUNTER_SALE_117_LABELS.undoing : undoAction.label}
+              </Text>
+            </Pressable>
+          ) : null}
+          {undoBusy ? (
+            <Text testID="counter-sale-117-busy" accessibilityRole="alert" style={{ color: palette.text, fontSize: 14 * scale, lineHeight: 20 * scale }}>
+              {COUNTER_SALE_117_LABELS.undoing}
+            </Text>
+          ) : null}
+          {undoExpired ? (
+            <Pressable
+              testID="counter-sale-117-return"
+              accessibilityRole="button"
+              accessibilityLabel={COUNTER_SALE_117_LABELS.returnToMenu}
+              disabled={!canClose}
+              onPress={close}
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                {
+                  minHeight: layout.minTarget,
+                  borderColor: border,
+                  backgroundColor: night ? '#1B2A3D' : '#FFFFFF',
+                  opacity: !canClose ? 0.5 : pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Text allowFontScaling={Platform.OS !== 'web'} style={[styles.secondaryText, { color: ink, fontSize: 15 * scale, lineHeight: 20 * scale }]}>
+                {COUNTER_SALE_117_LABELS.returnToMenu}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -288,7 +372,7 @@ export function CounterSale117(props: CounterSale117Props) {
                 </View>
               </View>
 
-              {!eligible && status !== 'pending_ack' && status !== 'confirmed' ? (
+              {!eligible && status === 'idle' ? (
                 <Text testID="counter-sale-117-ineligible" accessibilityRole="alert" style={{ color: palette?.text ?? (night ? '#FCA5A5' : '#7A271A'), fontSize: 15 * scale, lineHeight: 21 * scale }}>
                   {ineligibleMessage ?? 'No se puede vender este borrador en mostrador.'}
                 </Text>
@@ -299,7 +383,7 @@ export function CounterSale117(props: CounterSale117Props) {
                   {COUNTER_SALE_117_LABELS.method}
                 </Text>
                 <View accessibilityRole="radiogroup" accessibilityLabel={COUNTER_SALE_117_LABELS.method} style={styles.methods}>
-                  {selectedMethods.map((item) => {
+                  {orderedMethods.map((item) => {
                     const selected = method === item;
                     return (
                       <Pressable
@@ -337,65 +421,6 @@ export function CounterSale117(props: CounterSale117Props) {
                     );
                   })}
                 </View>
-              </View>
-
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: ink, fontSize: 14 * scale, lineHeight: 19 * scale, fontWeight: '600' }}>
-                  {COUNTER_SALE_117_LABELS.recipient}
-                </Text>
-                <TextInput
-                  testID="counter-sale-117-recipient"
-                  accessibilityLabel={COUNTER_SALE_117_LABELS.recipient}
-                  value={name}
-                  editable={fieldsEditable}
-                  maxLength={120}
-                  autoCapitalize="words"
-                  onChangeText={setName}
-                  placeholder="Opcional"
-                  placeholderTextColor={muted}
-                  style={[
-                    styles.input,
-                    {
-                      borderColor: border,
-                      backgroundColor: inputBackground,
-                      color: ink,
-                      fontSize: 16 * scale,
-                      lineHeight: 22 * scale,
-                      minHeight: layout.minTarget,
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: ink, fontSize: 14 * scale, lineHeight: 19 * scale, fontWeight: '600' }}>
-                  {COUNTER_SALE_117_LABELS.note}
-                </Text>
-                <TextInput
-                  testID="counter-sale-117-note"
-                  accessibilityLabel={COUNTER_SALE_117_LABELS.note}
-                  value={note}
-                  editable={fieldsEditable}
-                  maxLength={500}
-                  multiline
-                  numberOfLines={3}
-                  textAlignVertical="top"
-                  onChangeText={setNote}
-                  placeholder="Opcional"
-                  placeholderTextColor={muted}
-                  style={[
-                    styles.input,
-                    styles.multiline,
-                    {
-                      borderColor: border,
-                      backgroundColor: inputBackground,
-                      color: ink,
-                      fontSize: 16 * scale,
-                      lineHeight: 22 * scale,
-                      minHeight: 84,
-                    },
-                  ]}
-                />
               </View>
 
               {feedback !== null && palette !== null ? (
@@ -476,52 +501,69 @@ export function CounterSale117(props: CounterSale117Props) {
               ) : null}
 
               {showConfirmations ? (
-                <View style={{ gap: 10 }}>
-                  {confirmations.map((confirmation) => {
-                    const isDeliver = confirmation.deliverNow === true;
-                    const label = isDeliver
-                      ? COUNTER_SALE_117_LABELS.confirmDeliver
-                      : COUNTER_SALE_117_LABELS.confirmReady;
-                    const disabled = !canConfirm;
-                    const primary = isDeliver;
-                    return (
-                      <Pressable
-                        key={String(confirmation.deliverNow)}
-                        testID={isDeliver ? 'counter-sale-117-confirm-deliver' : 'counter-sale-117-confirm-ready'}
-                        accessibilityRole="button"
-                        accessibilityLabel={label}
-                        accessibilityState={{ disabled, busy: busy && !checkingAck }}
-                        disabled={disabled}
-                        onPress={() => {
-                          void submit(confirmation.deliverNow);
-                        }}
-                        style={({ pressed }) => [
-                          primary ? styles.primaryButton : styles.secondaryButton,
-                          {
-                            minHeight: layout.minTarget,
-                            borderColor: primary ? INK : border,
-                            backgroundColor: primary ? INK : night ? '#1B2A3D' : '#FFFFFF',
-                            opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
-                          allowFontScaling={Platform.OS !== 'web'}
-                          style={[
-                            primary ? styles.primaryText : styles.secondaryText,
+                <>
+                  <Text
+                    testID="counter-sale-117-question"
+                    accessibilityRole="header"
+                    allowFontScaling={Platform.OS !== 'web'}
+                    style={{ color: ink, fontSize: 17 * scale, lineHeight: 23 * scale, fontWeight: '700' }}
+                  >
+                    {COUNTER_SALE_117_LABELS.question}
+                  </Text>
+                  <View style={{ gap: 10 }}>
+                    {confirmations.map((confirmation) => {
+                      const isDeliver = confirmation.deliverNow === true;
+                      const label = isDeliver
+                        ? COUNTER_SALE_117_LABELS.confirmDeliver
+                        : COUNTER_SALE_117_LABELS.confirmReady;
+                      const disabled = !canConfirm;
+                      const primary = isDeliver;
+                      return (
+                        <Pressable
+                          key={String(confirmation.deliverNow)}
+                          testID={isDeliver ? 'counter-sale-117-confirm-deliver' : 'counter-sale-117-confirm-ready'}
+                          accessibilityRole="button"
+                          accessibilityLabel={label}
+                          accessibilityState={{ disabled, busy: busy && !checkingAck }}
+                          disabled={disabled}
+                          onPress={() => {
+                            void submit(confirmation.deliverNow);
+                          }}
+                          style={({ pressed }) => [
+                            primary ? styles.primaryButton : styles.secondaryButton,
                             {
-                              color: primary ? '#FFFFFF' : ink,
-                              fontSize: 16 * scale,
-                              lineHeight: 22 * scale,
+                              minHeight: layout.minTarget,
+                              borderColor: primary ? INK : border,
+                              backgroundColor: primary ? INK : night ? '#1B2A3D' : '#FFFFFF',
+                              opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
                             },
                           ]}
                         >
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                          <Text
+                            allowFontScaling={Platform.OS !== 'web'}
+                            style={[
+                              primary ? styles.primaryText : styles.secondaryText,
+                              {
+                                color: primary ? '#FFFFFF' : ink,
+                                fontSize: 16 * scale,
+                                lineHeight: 22 * scale,
+                              },
+                            ]}
+                          >
+                            {label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text
+                    testID="counter-sale-117-note-text"
+                    allowFontScaling={Platform.OS !== 'web'}
+                    style={{ color: muted, fontSize: 13 * scale, lineHeight: 18 * scale }}
+                  >
+                    {COUNTER_SALE_117_LABELS.noteText}
+                  </Text>
+                </>
               ) : null}
 
               {status === 'confirmed' && undoExpired ? (

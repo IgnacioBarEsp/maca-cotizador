@@ -519,6 +519,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<boolean>(false);
   const [agenda, setAgenda] = useState<AgendaState117 | null>(null);
+  const [counterSaleDetail, setCounterSaleDetail] = useState<{
+    session: NonNullable<SessionApi['session']>;
+    workshop: string;
+    orderId: string;
+    quoteId: string;
+  } | null>(null);
+  const [counterSaleCloseToken, setCounterSaleCloseToken] = useState(0);
   const [clients, setClients] = useState<ClientsState117 | null>(null);
   const [preset, setPreset] = useState<PresetState117 | null>(null);
   const [tools, setTools] = useState<(ClientsState117 & { page: ToolsPage117; from: ToolsPage117; stockFocusToken?: number; moreFocus?: { target: 'review'; token: number } }) | null>(null);
@@ -617,6 +624,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     stockFocusToken.current = 0;
     moreFocusToken.current = 0;
     setAgenda(null);
+    setCounterSaleDetail(null);
     setClients(null);
     setPreset(null);
     setTools(null);
@@ -1364,6 +1372,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     ...orderBaseProps,
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
   } : null;
+  const counterSaleDetailOn = counterSaleDetail !== null
+    && counterSaleDetail.session === session
+    && counterSaleDetail.workshop === workshop
+    && Platform.OS === 'web'
+    && api.phase === 'lista'
+    && !api.viewStale
+    && photos !== undefined;
+  const counterSaleOrderProps: OrdersProps117 | null = counterSaleDetailOn && counterSaleDetail !== null
+    ? { ...orderBaseProps, initialId: counterSaleDetail.orderId }
+    : null;
 
   // Si la pausa se activa con la ruta de Papelera ya abierta, se muestra Más sin perder el lector ni el tracker.
   const toolsPage: ToolsPage117 | undefined = tools && hold555 && tools.page === 'bin' ? 'more' : tools?.page;
@@ -1699,6 +1717,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           canCounterSale117={canCounterSale117}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
+          counterSaleCloseToken={counterSaleCloseToken}
+          onSaleOrder117={(orderId, quoteId) => {
+            setCounterSaleDetail({ session, workshop, orderId, quoteId });
+          }}
+          onSaleClosed117={() => setCounterSaleDetail(null)}
           {...(Platform.OS === 'web' ? {
             reviewFactory: reviewFactory117(api, port, ctx, {
               can: canWritePermission,
@@ -1761,6 +1784,45 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           }}
         />
       )}
+      {counterSaleDetailOn && counterSaleOrderProps !== null && counterSaleDetail !== null ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 40,
+            backgroundColor: night ? '#101C2C' : '#FFF9EF',
+          }}
+        >
+          <WorkshopFrame117
+            current="agenda"
+            onOpen={target => {
+              setCounterSaleDetail(null);
+              setCounterSaleCloseToken(token => token + 1);
+              if (target === 'home') home();
+              else if (target === 'agenda') openAgenda();
+              else if (target === 'clients') openClients();
+              else if (target === 'more') openTools('more');
+              else if ((target as string) === 'dates' || (target as string) === 'alerts') {
+                openTools((target as string) === 'dates' ? 'dates' : 'alerts');
+              } else setNotice(UNAVAILABLE117);
+            }}
+            night={night}
+            reducedMotion={reducedMotion}
+            textScale={textScale}
+            accountName={session.linkedCode ? api.account?.name ?? null : null}
+            alerts={dateAlerts}
+            late={0}
+          >
+            <Orders117
+              key={`counter-sale-order:${counterSaleDetail.session.dataScope ?? ''}:${counterSaleDetail.orderId}`}
+              {...counterSaleOrderProps}
+            />
+          </WorkshopFrame117>
+        </View>
+      ) : null}
       {savePart !== null && canEdit && allowedRef.current && writeLive117(writeGuard(), 'catalogo') ? (
         <SaveBouquet117
           port={bouquetPort}

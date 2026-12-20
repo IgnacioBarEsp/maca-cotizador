@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, Pressable, Text, View, type ImageSourcePropType } from 'react-native';
+import { AppState, Text, View, type ImageSourcePropType } from 'react-native';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { QuoteHome117 } from './QuoteHomeScreen117';
 import { BudgetScreen117 } from './BudgetScreen117';
@@ -17,10 +17,7 @@ import { DiscountSheet117 } from './DiscountSheet117';
 import { validPromos117 } from '../quote/discount117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { DraftRow117 } from '../quote/listDrafts117';
-import type { CatalogDeps } from '../catalog/repository';
-import type { CounterSale117Info } from '../order/counterQuote117';
-import { CounterSaleMenuEntry117 } from './CounterSaleMenuEntry117';
-import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_MENU } from './counterSale117Contract';
+
 
 type Draft117 = ReturnType<typeof read117>;
 
@@ -70,11 +67,6 @@ type QuoteWorkspace117Props = {
   onEditing117?: (editing: boolean) => void;
   /** #597 · `false` oculta «Apartar pedido» del borrador: la cuenta no puede apartar pedidos. */
   canBook117?: boolean;
-  /** #624 · P-129: puerto y permiso para la entrada de venta en mostrador en el menú de la cotización v1.17. */
-  counterSalePort?: { deps: CatalogDeps };
-  canCounterSale117?: boolean;
-  counterSaleRefreshKey?: number;
-  onCounterSale117?: (quoteId: string, info: CounterSale117Info) => void;
   photos?: Parameters<typeof useQuotePhoto117>[0]['photos'];
 };
 
@@ -101,10 +93,6 @@ export function QuoteWorkspace117({
   onDesk,
   onEditing117,
   canBook117,
-  counterSalePort,
-  canCounterSale117,
-  counterSaleRefreshKey,
-  onCounterSale117,
   people,
   presetClient,
   presetModel,
@@ -175,7 +163,6 @@ export function QuoteWorkspace117({
     token: number;
     history: boolean;
   } | null>(null);
-  const [quoteMenuOpen, setQuoteMenuOpen] = useState(false);
 
   useLayoutEffect117(() => {
     const editing = shown.page === 'editor';
@@ -183,11 +170,6 @@ export function QuoteWorkspace117({
     return () => { onEditing117?.(false); };
   }, [shown.page, onEditing117]);
 
-  useEffect(() => {
-    if (shown.page !== 'editor' || shown.binding === null || shown.dialog !== null || locked) {
-      setQuoteMenuOpen(false);
-    }
-  }, [shown.page, shown.binding, shown.dialog, locked]);
   const offersRef = useRef<Offers117 | undefined>(offers);
   offersRef.current = offers;
   const currentRef = useRef<Workspace117>(shown);
@@ -584,13 +566,6 @@ export function QuoteWorkspace117({
   };
 
   const renderKey = JSON.stringify([ctx.key, ctx.data.workshop, ctx.data.sessionKey]) ?? '';
-  const counterSaleQuoteId = state.page === 'editor' && state.binding !== null
-    ? state.binding.pair.scope.proposal
-    : null;
-  const menuScale = Math.min(2, Math.max(1, Number.isFinite(scale) ? scale : 1));
-  const menuInk = night ? '#FFF9EF' : '#153253';
-  const menuSurface = night ? '#1F2937' : '#FFF9EF';
-  const menuBorder = night ? '#94A3B8' : '#153253';
 
   return (
     <View
@@ -646,6 +621,22 @@ export function QuoteWorkspace117({
           textScale={scale}
           canBook={canBook117}
           onEvent={(event) => {
+            if (event.kind === 'menu') {
+              if (!mountedRef.current || lockedRef.current || token !== sessionRef.current) return;
+              const menuState = currentRef.current;
+              if (menuState.page !== 'editor' || menuState.binding === null) return;
+              const handoff: Handoff117 = { input: { kind: 'editor', event }, state: menuState };
+              if (onDesk !== undefined) {
+                onDesk(handoff, () => (
+                  mountedRef.current && !lockedRef.current && token === sessionRef.current
+                    ? currentRef.current
+                    : null
+                ));
+              } else {
+                onHandoffRef.current(handoff);
+              }
+              return;
+            }
             if (
               photos !== undefined &&
               (event.kind === 'photo' || event.kind === 'noPhoto')
@@ -734,97 +725,6 @@ export function QuoteWorkspace117({
         />
       ) : null}
 
-      {counterSaleQuoteId !== null && counterSalePort !== undefined && onCounterSale117 !== undefined && !locked && state.dialog === null ? (
-        <View
-          pointerEvents="box-none"
-          style={{ position: 'absolute', top: 12, right: 16, zIndex: 25, alignItems: 'flex-end', maxWidth: '92%' }}
-        >
-          <Pressable
-            testID={COUNTER_SALE_117_MENU}
-            accessibilityRole="button"
-            accessibilityLabel={COUNTER_SALE_117_LABELS.menuLabel}
-            accessibilityState={{ expanded: quoteMenuOpen }}
-            onPress={() => setQuoteMenuOpen((open) => !open)}
-            style={({ pressed }) => [{
-              minHeight: 48,
-              minWidth: 48,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: '#153253',
-              backgroundColor: '#153253',
-              paddingHorizontal: 16,
-              paddingVertical: 10,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.78 : 1,
-            }]}
-          >
-            <Text
-              allowFontScaling={false}
-              style={{ color: '#FFFFFF', fontSize: 15 * menuScale, lineHeight: 20 * menuScale, fontWeight: '700', textAlign: 'center' }}
-            >
-              {COUNTER_SALE_117_LABELS.menuButton}
-            </Text>
-          </Pressable>
-          {quoteMenuOpen ? (
-            <View
-              testID="quote-menu-panel-117"
-              accessibilityLabel={COUNTER_SALE_117_LABELS.menuLabel}
-              style={{
-                marginTop: 8,
-                minWidth: 220,
-                maxWidth: '100%',
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: menuBorder,
-                backgroundColor: menuSurface,
-                padding: 12,
-                gap: 8,
-                shadowColor: '#000000',
-                shadowOpacity: 0.18,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: 4 },
-                elevation: 12,
-              }}
-            >
-              <CounterSaleMenuEntry117
-                port={counterSalePort}
-                quoteId={counterSaleQuoteId}
-                permission={canCounterSale117 !== false}
-                refreshKey={`${counterSaleQuoteId}:${counterSaleRefreshKey ?? 0}`}
-                night={night}
-                textScale={menuScale}
-                onOpen={(info) => onCounterSale117(counterSaleQuoteId, info)}
-              />
-              <Pressable
-                testID="quote-menu-close-117"
-                accessibilityRole="button"
-                accessibilityLabel="Cerrar menú"
-                onPress={() => setQuoteMenuOpen(false)}
-                style={({ pressed }) => [{
-                  minHeight: 48,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: menuBorder,
-                  backgroundColor: 'transparent',
-                  paddingHorizontal: 16,
-                  paddingVertical: 10,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: pressed ? 0.78 : 1,
-                }]}
-              >
-                <Text
-                  allowFontScaling={false}
-                  style={{ color: menuInk, fontSize: 14 * menuScale, lineHeight: 19 * menuScale, fontWeight: '600', textAlign: 'center' }}
-                >
-                  Cerrar menú
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
     </WorkshopFrame117>
     {people !== undefined &&
     clientPick !== null &&

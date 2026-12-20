@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import type { PaymentMethod } from '../../../shared/src/domain/order';
 import { formatMoney } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
-import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_SCREEN } from './counterSale117Contract';
+import { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_METHOD_ORDER, COUNTER_SALE_117_SCREEN } from './counterSale117Contract';
 import {
   counterSaleLayout117,
   useCounterSale117,
@@ -15,6 +16,7 @@ export { COUNTER_SALE_117_LABELS, COUNTER_SALE_117_SCREEN, COUNTER_SALE_117_SCRE
 const CSS_117 = `
 .cs117-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(19,46,82,.5);overflow:hidden}
 .cs117-overlay.night{background:rgba(0,0,0,.72)}
+.cs117-overlay.cs117-confirmed-toast{align-items:flex-end;justify-content:center;background:transparent;padding:20px;pointer-events:none}
 .cs117-overlay *{box-sizing:border-box}
 .cs117-sheet{width:100%;max-width:480px;max-height:calc(100dvh - 40px);overflow-y:auto;overflow-x:hidden;padding:20px;border-radius:24px;border:1px solid #5B6B7E;background:#FFF9EF;color:#153253;overflow-wrap:anywhere;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .cs117-overlay.night .cs117-sheet{border-color:#94A3B8;background:#101C2C;color:#FFF9EF}
@@ -24,17 +26,14 @@ const CSS_117 = `
 .cs117-summary{display:flex;flex-direction:column;gap:10px;border:1px solid #5B6B7E;border-radius:16px;padding:14px;background:#fff}
 .cs117-overlay.night .cs117-summary{border-color:#94A3B8;background:#16263A}
 .cs117-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.cs117-methods{display:flex;flex-wrap:wrap;gap:8px}
 .cs117-btn{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;border-radius:16px;border:1px solid #153253;background:#153253;color:#fff;padding:12px 16px;font-weight:700;line-height:1.35;text-align:center;cursor:pointer;white-space:normal}
 .cs117-btn:disabled{opacity:.5;cursor:default}
 .cs117-btn.secondary{background:#fff;color:#153253;border-color:#5B6B7E}
 .cs117-overlay.night .cs117-btn.secondary{background:#1B2A3D;color:#FFF9EF;border-color:#94A3B8}
-.cs117-chip{min-height:48px;border-radius:16px;border:1px solid #5B6B7E;background:#fff;color:#153253;padding:10px 16px;font-weight:600;line-height:1.35;cursor:pointer;max-width:100%}
-.cs117-chip[aria-checked="true"]{background:#153253;border-color:#153253;color:#fff;font-weight:700}
-.cs117-overlay.night .cs117-chip{background:#16263A;border-color:#94A3B8;color:#FFF9EF}
-.cs117-overlay.night .cs117-chip[aria-checked="true"]{background:#FFF9EF;border-color:#FFF9EF;color:#153253}
-.cs117-chip:disabled{opacity:.55;cursor:default}
 .cs117-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cs117-select{width:100%;max-width:100%;min-height:48px;border:1px solid #5B6B7E;border-radius:16px;padding:10px 14px;background:#fff;color:#153253;font:inherit;line-height:1.4;cursor:pointer}
+.cs117-select:disabled{opacity:.55;cursor:default}
+.cs117-overlay.night .cs117-select{border-color:#94A3B8;background:#16263A;color:#FFF9EF}
 .cs117-input{width:100%;max-width:100%;min-height:48px;border:1px solid #5B6B7E;border-radius:16px;padding:10px 14px;background:#fff;color:#153253;font:inherit;line-height:1.4}
 .cs117-input:disabled{opacity:.55}
 textarea.cs117-input{min-height:84px;resize:vertical}
@@ -42,7 +41,7 @@ textarea.cs117-input{min-height:84px;resize:vertical}
 .cs117-notice{display:flex;flex-direction:column;gap:10px;border-width:1px;border-style:solid;border-radius:16px;padding:14px}
 .cs117-notice .cs117-btn{align-self:flex-start;width:auto;max-width:100%}
 .cs117-actions{display:flex;flex-direction:column;gap:10px}
-button.cs117-btn:focus-visible,.cs117-chip:focus-visible,.cs117-input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+button.cs117-btn:focus-visible,.cs117-select:focus-visible,.cs117-input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
 @media (max-width:560px){
   .cs117-overlay{align-items:flex-end;padding:20px 0 0}
   .cs117-sheet{max-height:calc(100dvh - 20px);border-radius:24px 24px 0 0;padding:20px}
@@ -82,8 +81,6 @@ export function CounterSale117(props: CounterSale117Props) {
     checkingAck,
     undoBusy,
     method,
-    name,
-    note,
     knownOrderId,
     selectedMethods,
     confirmations,
@@ -101,8 +98,6 @@ export function CounterSale117(props: CounterSale117Props) {
     ineligibleMessage,
     reloadInfo,
     setMethod,
-    setName,
-    setNote,
     submit,
     checkAck,
     undo,
@@ -110,6 +105,9 @@ export function CounterSale117(props: CounterSale117Props) {
   } = useCounterSale117(props);
 
   const undoRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const compactConfirmed = status === 'confirmed' && feedback !== null;
+  const hiddenIneligible = !loading && info !== null && !eligible && status === 'idle' && !busy && !undoBusy;
   useEffect(() => {
     if (undoFocusToken === 0 || !undoVisible || busy || undoBusy) return;
     let cancelled = false;
@@ -130,8 +128,51 @@ export function CounterSale117(props: CounterSale117Props) {
     };
   }, [undoFocusToken, undoVisible, busy, undoBusy]);
 
+  // La hoja modal conserva el foco dentro mientras está abierta; el menú de origen lo recupera al cerrar.
+  useEffect(() => {
+    if (compactConfirmed || hiddenIneligible) return;
+    if (typeof document === 'undefined') return;
+    const root = dialogRef.current;
+    if (root === null || root.contains(document.activeElement)) return;
+    const target = root.querySelector<HTMLElement>('[data-testid="counter-sale-117-close"]') ?? root;
+    if (target === root && !root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1');
+    target.focus();
+  }, [compactConfirmed, hiddenIneligible, loading, info]);
+
+  useEffect(() => {
+    if (compactConfirmed || hiddenIneligible) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Tab') return;
+      const root = dialogRef.current;
+      if (root === null) return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(
+        'button, select, input, textarea, a[href], [tabindex]:not([tabindex="-1"])',
+      )).filter((el) => !el.hasAttribute('disabled')
+        && el.getAttribute('aria-disabled') !== 'true'
+        && el.closest('[inert]') === null);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      const index = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+      if (event.shiftKey) {
+        if (index <= 0) {
+          event.preventDefault();
+          focusables[focusables.length - 1]!.focus();
+        }
+      } else if (index === -1 || index === focusables.length - 1) {
+        event.preventDefault();
+        focusables[0]!.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [compactConfirmed, hiddenIneligible, loading, info]);
+
   // La hoja no aparece en borradores externos, enviados o con apartado vigente.
-  if (!loading && info !== null && !eligible && status === 'idle' && !busy && !undoBusy) return null;
+  if (hiddenIneligible) return null;
 
   const ink = night ? '#FFF9EF' : '#153253';
   const muted = night ? '#CBD5E1' : '#465568';
@@ -147,9 +188,76 @@ export function CounterSale117(props: CounterSale117Props) {
         color: night ? tone.nightText : tone.text,
       }
     : undefined;
+  const orderedMethods = [...selectedMethods].sort((a, b) => {
+    const order = COUNTER_SALE_117_METHOD_ORDER as readonly string[];
+    return order.indexOf(a) - order.indexOf(b);
+  });
+
+  // After the canonical ACK the real order detail opens underneath; only the compact notice with Deshacer stays on top.
+  if (status === 'confirmed' && feedback !== null && tone !== null) {
+    return (
+      <div
+        className={`cs117-overlay cs117-confirmed-toast${night ? ' night' : ''}`}
+        data-workshop-screen={COUNTER_SALE_117_SCREEN}
+        data-testid="counter-sale-117-sheet"
+        role="status"
+        aria-live="polite"
+      >
+        <style>{CSS_117}</style>
+        <div
+          className="cs117-notice"
+          data-testid="counter-sale-117-notice"
+          style={{
+            backgroundColor: night ? tone.nightBg : tone.bg,
+            borderColor: night ? tone.nightBorder : tone.border,
+            color: night ? tone.nightText : tone.text,
+            width: '100%',
+            maxWidth: layout.sheetMaxWidth,
+            pointerEvents: 'auto',
+            boxShadow: '0 8px 24px rgba(0,0,0,.22)',
+          }}
+        >
+          <strong style={{ fontSize: px(15) }}>{feedback.message}</strong>
+          {undoVisible && undoAction !== null ? (
+            <button
+              ref={undoRef}
+              type="button"
+              className="cs117-btn"
+              data-testid="counter-sale-117-undo"
+              aria-label={undoAction.label}
+              disabled={busy || undoBusy}
+              onClick={() => { void undo(); }}
+              style={{ minHeight: layout.minTarget, fontSize: px(15) }}
+            >
+              {undoBusy ? COUNTER_SALE_117_LABELS.undoing : undoAction.label}
+            </button>
+          ) : null}
+          {undoBusy ? (
+            <span data-testid="counter-sale-117-busy" role="status" style={{ fontSize: px(14) }}>
+              {COUNTER_SALE_117_LABELS.undoing}
+            </span>
+          ) : null}
+          {undoExpired ? (
+            <button
+              type="button"
+              className="cs117-btn secondary"
+              data-testid="counter-sale-117-return"
+              aria-label={COUNTER_SALE_117_LABELS.returnToMenu}
+              disabled={!canClose}
+              onClick={close}
+              style={{ minHeight: layout.minTarget, color: ink, fontSize: px(15) }}
+            >
+              {COUNTER_SALE_117_LABELS.returnToMenu}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
+      ref={dialogRef}
       className={`cs117-overlay${night ? ' night' : ''}`}
       data-workshop-screen={COUNTER_SALE_117_SCREEN}
       data-testid="counter-sale-117-sheet"
@@ -226,68 +334,30 @@ export function CounterSale117(props: CounterSale117Props) {
                 </div>
               </div>
 
-              {!eligible && status !== 'pending_ack' && status !== 'confirmed' ? (
+              {!eligible && status === 'idle' ? (
                 <p data-testid="counter-sale-117-ineligible" role="alert" style={{ color: night ? '#FCA5A5' : '#7A271A', fontSize: px(15), margin: 0 }}>
                   {ineligibleMessage ?? 'No se puede vender este borrador en mostrador.'}
                 </p>
               ) : null}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <label className="cs117-field" htmlFor="counterSale117Method">
                 <span style={{ color: ink, fontSize: px(15), fontWeight: 600 }}>{COUNTER_SALE_117_LABELS.method}</span>
-                <div className="cs117-methods" role="radiogroup" aria-label={COUNTER_SALE_117_LABELS.method}>
-                  {selectedMethods.map((item) => {
-                    const selected = method === item;
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={PAYMENT_NAMES[item]}
-                        data-testid={`counter-sale-117-method-${item}`}
-                        className="cs117-chip"
-                        disabled={!fieldsEditable}
-                        onClick={() => setMethod(item)}
-                        style={{ minHeight: layout.minTarget, fontSize: px(15) }}
-                      >
-                        {PAYMENT_NAMES[item]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <label className="cs117-field">
-                <span style={{ color: ink, fontSize: px(14), fontWeight: 600 }}>{COUNTER_SALE_117_LABELS.recipient}</span>
-                <input
-                  className="cs117-input"
-                  data-testid="counter-sale-117-recipient"
-                  aria-label={COUNTER_SALE_117_LABELS.recipient}
-                  value={name}
+                <select
+                  id="counterSale117Method"
+                  className="cs117-select"
+                  data-testid="counter-sale-117-method"
+                  aria-label={COUNTER_SALE_117_LABELS.method}
+                  value={method}
                   disabled={!fieldsEditable}
-                  maxLength={120}
-                  autoCapitalize="words"
-                  autoComplete="off"
-                  placeholder="Opcional"
-                  onChange={(event) => setName(event.currentTarget.value)}
-                  style={{ minHeight: layout.minTarget, fontSize: px(16) }}
-                />
-              </label>
-
-              <label className="cs117-field">
-                <span style={{ color: ink, fontSize: px(14), fontWeight: 600 }}>{COUNTER_SALE_117_LABELS.note}</span>
-                <textarea
-                  className="cs117-input"
-                  data-testid="counter-sale-117-note"
-                  aria-label={COUNTER_SALE_117_LABELS.note}
-                  value={note}
-                  disabled={!fieldsEditable}
-                  maxLength={500}
-                  rows={3}
-                  placeholder="Opcional"
-                  onChange={(event) => setNote(event.currentTarget.value)}
-                  style={{ fontSize: px(16) }}
-                />
+                  onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+                  style={{ minHeight: layout.minTarget, fontSize: px(15) }}
+                >
+                  {orderedMethods.map((item) => (
+                    <option key={item} value={item} data-testid={`counter-sale-117-method-${item}`}>
+                      {PAYMENT_NAMES[item]}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               {feedback !== null && noticeStyle !== undefined ? (
@@ -344,34 +414,48 @@ export function CounterSale117(props: CounterSale117Props) {
               ) : null}
 
               {showConfirmations ? (
-                <div className="cs117-actions">
-                  {confirmations.map((confirmation) => {
-                    const isDeliver = confirmation.deliverNow === true;
-                    const label = isDeliver
-                      ? COUNTER_SALE_117_LABELS.confirmDeliver
-                      : COUNTER_SALE_117_LABELS.confirmReady;
-                    const disabled = !canConfirm;
-                    return (
-                      <button
-                        key={String(confirmation.deliverNow)}
-                        type="button"
-                        className={`cs117-btn${isDeliver ? '' : ' secondary'}`}
-                        data-testid={isDeliver ? 'counter-sale-117-confirm-deliver' : 'counter-sale-117-confirm-ready'}
-                        aria-label={label}
-                        disabled={disabled}
-                        aria-busy={busy && !checkingAck}
-                        onClick={() => { void submit(confirmation.deliverNow); }}
-                        style={{
-                          minHeight: layout.minTarget,
-                          fontSize: px(16),
-                          ...(isDeliver ? {} : { color: ink }),
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <>
+                  <h3
+                    data-testid="counter-sale-117-question"
+                    style={{ margin: 0, color: ink, fontSize: px(17), lineHeight: 1.3 }}
+                  >
+                    {COUNTER_SALE_117_LABELS.question}
+                  </h3>
+                  <div className="cs117-actions">
+                    {confirmations.map((confirmation) => {
+                      const isDeliver = confirmation.deliverNow === true;
+                      const label = isDeliver
+                        ? COUNTER_SALE_117_LABELS.confirmDeliver
+                        : COUNTER_SALE_117_LABELS.confirmReady;
+                      const disabled = !canConfirm;
+                      return (
+                        <button
+                          key={String(confirmation.deliverNow)}
+                          type="button"
+                          className={`cs117-btn${isDeliver ? '' : ' secondary'}`}
+                          data-testid={isDeliver ? 'counter-sale-117-confirm-deliver' : 'counter-sale-117-confirm-ready'}
+                          aria-label={label}
+                          disabled={disabled}
+                          aria-busy={busy && !checkingAck}
+                          onClick={() => { void submit(confirmation.deliverNow); }}
+                          style={{
+                            minHeight: layout.minTarget,
+                            fontSize: px(16),
+                            ...(isDeliver ? {} : { color: ink }),
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <small
+                    data-testid="counter-sale-117-note-text"
+                    style={{ color: muted, fontSize: px(13), lineHeight: 1.4 }}
+                  >
+                    {COUNTER_SALE_117_LABELS.noteText}
+                  </small>
+                </>
               ) : null}
 
               {status === 'confirmed' && undoExpired ? (

@@ -9,6 +9,9 @@ import type { Fields, FieldValue } from '../protocol/types';
 export const COUNTER_SALE_117_FIELD = 'counterSale117';
 export const COUNTER_SALE_117_VERSION = 1;
 export const COUNTER_SALE_117_REASON = 'Venta revertida en mostrador';
+/** #624: server-written mark on the cancelled order of a compensatory counter-sale reversal. */
+export const COUNTER_REVERSAL_117_FIELD = 'counterReversal117';
+export const COUNTER_REVERSAL_117_VERSION = 1;
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FOLIO = /^(?:L0-\d{4,9}|D\d{1,9}-\d{4,9}(?:-[B-Z])?)$/;
@@ -28,6 +31,17 @@ export interface CounterSaleMarker117 {
 
 export type CounterSaleMarkerDraft117 = Omit<CounterSaleMarker117, 'folio'>;
 
+export interface CounterReversalMarker117 {
+  version: 1;
+  orderId: string;
+  quoteId: string;
+  reversalPaymentId: string;
+  originalPaymentId: string;
+  cancelledAt: string;
+}
+
+export type CounterReversalMarkerInput117 = Omit<CounterReversalMarker117, 'version'>;
+
 export interface CounterSaleOrderInput117 {
   quoteId: string;
   orderId: string;
@@ -42,6 +56,22 @@ export interface CounterSaleReversalPlan117 {
   orderPatch: Fields;
   quoteFields: Fields;
   payment: { id: string; fields: Fields };
+}
+
+/** Canonical read of the quote marker/order/payment link, either live or already reversed (#624). */
+export interface CounterSaleLink117 {
+  kind: 'sale' | 'reversal';
+  quoteId: string;
+  orderId: string;
+  /** Original positive payment of the sale. */
+  paymentId: string;
+  /** Inverse payment of an undone sale; null while the sale is live. */
+  reversalPaymentId: string | null;
+  folio: string;
+  deliverNow: boolean;
+  method: PaymentMethod;
+  amountCents: number;
+  createdAt: string;
 }
 
 function clean(value: string | null | undefined): string | null {
@@ -97,6 +127,154 @@ export function readCounterSaleMarker117(fields: Fields | null | undefined): Cou
 
 export function counterSaleMarkerFields117(marker: CounterSaleMarker117): Fields {
   return { [COUNTER_SALE_117_FIELD]: JSON.stringify(marker) };
+}
+
+function reversalMarkerFrom(value: unknown): CounterReversalMarker117 | null {
+  if (typeof value !== 'string') return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  const entry = parsed as Record<string, unknown>;
+  if (entry.version !== COUNTER_REVERSAL_117_VERSION) return null;
+  if (!isShortId(entry.orderId) || !isShortId(entry.quoteId)
+    || !isShortId(entry.reversalPaymentId) || !isShortId(entry.originalPaymentId)) return null;
+  if (typeof entry.cancelledAt !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(entry.cancelledAt)) return null;
+  return {
+    version: 1,
+    orderId: entry.orderId,
+    quoteId: entry.quoteId,
+    reversalPaymentId: entry.reversalPaymentId,
+    originalPaymentId: entry.originalPaymentId,
+    cancelledAt: entry.cancelledAt,
+  };
+}
+
+export function readCounterReversalMarker117(fields: Fields | null | undefined): CounterReversalMarker117 | null {
+  if (!fields) return null;
+  return reversalMarkerFrom(fields[COUNTER_REVERSAL_117_FIELD]);
+}
+
+export function counterReversalMarkerFields117(marker: CounterReversalMarker117): Fields {
+  return { [COUNTER_REVERSAL_117_FIELD]: JSON.stringify(marker) };
+}
+
+/** Builds the server-authorized mark persisted on the order inside the reversal batch. */
+export function counterReversalMarker117(input: CounterReversalMarkerInput117): CounterReversalMarker117 {
+  const marker: CounterReversalMarker117 = { version: 1, ...input };
+  if (!reversalMarkerFrom(JSON.stringify(marker))) {
+    throw new Error('No se pudo preparar la marca de reversión.');
+  }
+  return marker;
+}
+
+function counterSaleSnapshotMatches117(quoteFields: Fields, orderFields: Fields): boolean {
+  const snapshot = orderQuoteSnapshot(quoteFields);
+  if (Object.entries(snapshot).some(([key, value]) => (orderFields[key] ?? null) !== (value ?? null))) return false;
+  return (orderFields.imageNotes ?? null) === (snapshot.imageNotes ?? null);
+}
+
+function counterSaleHistory117(orderFields: Fields): StateChange[] | null {
+  try {
+    const parsed: unknown = JSON.parse(String(orderFields.stateHistory ?? '[]'));
+    return Array.isArray(parsed) ? parsed as StateChange[] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads the canonical link between a paired v1.17 draft (`draft117` plus its `counterSale117` marker) and its
+ * counter-sale order/payment, or the canonical reversal left by Deshacer (cancelado order, inverse payment and the
+ * restored draft). Anything else — an arbitrary order, a mismatched marker/payment or an unrelated cancellation — is null.
+ */
+export function readCounterSaleLink117(input: {
+  quoteId: string;
+  quoteFields: Fields | null | undefined;
+  orderId: string;
+  orderFields: Fields | null | undefined;
+  payments: readonly { id: string; fields: Fields | null | undefined }[];
+}): CounterSaleLink117 | null {
+  const { quoteId, quoteFields, orderId, orderFields, payments } = input;
+  if (!quoteFields || !orderFields) return null;
+  if (validateRecord('quote', quoteFields) || validateRecord('order', orderFields)) return null;
+  if (orderFields.quoteId !== quoteId || orderFields.origin !== 'propio' || orderFields.modality !== 'recoleccion') return null;
+  if (orderFields.booking117 != null) return null;
+  if (orderFields.createdBy !== quoteFields.createdBy) return null;
+  if (!counterSaleSnapshotMatches117(quoteFields, orderFields)) return null;
+
+  const marker = readCounterSaleMarker117(quoteFields);
+  if (marker) {
+    if (quoteFields.status !== 'borrador' || quoteFields.draft117 == null) return null;
+    if (marker.orderId !== orderId || orderFields.folio !== marker.folio) return null;
+    if (orderFields.createdAt !== marker.createdAt) return null;
+    if (orderFields.state === 'cancelado') return null;
+    if (Number(orderFields.totalCents) !== marker.amountCents
+      || Number(orderFields.itemsCents) !== marker.amountCents
+      || Number(orderFields.shippingCents) !== 0) return null;
+    if (payments.length !== 1) return null;
+    const payment = payments[0]!;
+    if (payment.id !== marker.paymentId || !payment.fields || validateRecord('payment', payment.fields)) return null;
+    if (payment.fields.orderId !== orderId
+      || Number(payment.fields.amountCents) !== marker.amountCents
+      || payment.fields.method !== marker.method
+      || payment.fields.createdBy !== quoteFields.createdBy
+      || payment.fields.createdAt !== marker.createdAt
+      || payment.fields.reverses != null || payment.fields.replaces != null) return null;
+    return {
+      kind: 'sale', quoteId, orderId, paymentId: marker.paymentId, reversalPaymentId: null,
+      folio: marker.folio, deliverNow: marker.deliverNow, method: marker.method,
+      amountCents: marker.amountCents, createdAt: marker.createdAt,
+    };
+  }
+
+  // Reversed sale: the marker is gone and the draft is back; the cancelled order and its inverse payment prove it.
+  if (quoteFields.status !== 'borrador' || quoteFields.draft117 == null) return null;
+  if (Object.hasOwn(quoteFields, COUNTER_SALE_117_FIELD)) return null;
+  if (quoteFields.sent117 != null || quoteFields.answer117 != null
+    || quoteFields.sentAt != null || quoteFields.validUntil != null) return null;
+  if (orderFields.state !== 'cancelado') return null;
+  if (typeof orderFields.cancelNote !== 'string' || orderFields.cancelNote.trim().length === 0) return null;
+  if (typeof orderFields.cancelledAt !== 'string' || orderFields.cancelledAt.length === 0) return null;
+  const total = Number(orderFields.totalCents);
+  if (!Number.isSafeInteger(total) || total <= 0
+    || Number(orderFields.itemsCents) !== total || Number(orderFields.shippingCents) !== 0) return null;
+  const history = counterSaleHistory117(orderFields);
+  if (!history) return null;
+  if (payments.length !== 2) return null;
+  const originals = payments.filter((payment) => payment.fields && payment.fields.reverses == null
+    && payment.fields.replaces == null && Number(payment.fields.amountCents) === total);
+  const reversals = payments.filter((payment) => payment.fields && typeof payment.fields.reverses === 'string'
+    && Number(payment.fields.amountCents) === -total);
+  if (originals.length !== 1 || reversals.length !== 1) return null;
+  const original = originals[0]!;
+  const reversal = reversals[0]!;
+  if (!original.fields || !reversal.fields) return null;
+  if (validateRecord('payment', original.fields) || validateRecord('payment', reversal.fields)) return null;
+  if (original.fields.orderId !== orderId || reversal.fields.orderId !== orderId) return null;
+  if (reversal.fields.reverses !== original.id) return null;
+  if (reversal.fields.method !== original.fields.method) return null;
+  if (original.fields.createdBy !== orderFields.createdBy || reversal.fields.createdBy !== orderFields.createdBy) return null;
+  if (original.fields.createdAt !== orderFields.createdAt || reversal.fields.createdAt !== orderFields.cancelledAt) return null;
+  if (typeof reversal.fields.note === 'string' && reversal.fields.note !== orderFields.cancelNote) return null;
+  if (!isMethod(original.fields.method)) return null;
+  const reversalMarker = readCounterReversalMarker117(orderFields);
+  if (Object.hasOwn(orderFields, COUNTER_REVERSAL_117_FIELD) && !reversalMarker) return null;
+  if (reversalMarker && (reversalMarker.orderId !== orderId
+    || reversalMarker.quoteId !== quoteId
+    || reversalMarker.originalPaymentId !== original.id
+    || reversalMarker.reversalPaymentId !== reversal.id
+    || reversalMarker.cancelledAt !== orderFields.cancelledAt)) return null;
+  return {
+    kind: 'reversal', quoteId, orderId, paymentId: original.id, reversalPaymentId: reversal.id,
+    folio: String(orderFields.folio),
+    deliverNow: history.some((change) => change.to === 'entregado'),
+    method: original.fields.method, amountCents: total, createdAt: String(orderFields.createdAt),
+  };
 }
 
 export function counterSaleEligibilityProblem117(input: {

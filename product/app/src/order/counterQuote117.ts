@@ -7,6 +7,7 @@ import {
   counterSalePaymentFields117,
   counterSaleReversalErrorMessage117,
   counterSaleReversalPlan117,
+  readCounterSaleLink117,
   readCounterSaleMarker117,
   type CounterSaleMarker117,
   type CounterSaleReversalPlan117,
@@ -142,17 +143,36 @@ export interface CounterSale117ConfirmResult {
   reason: string | null;
 }
 
+export interface CounterSale117ReversalAck {
+  acknowledged: boolean;
+  acked: boolean;
+  order: OrderRecord | null;
+  quoteRestored: boolean;
+  pending: boolean;
+  conflict: boolean;
+  failed: boolean;
+  state: string;
+  message: string;
+  opId: string | null;
+}
+
 export interface CounterSale117UndoResult {
-  status: 'undone';
+  status: 'undone' | 'pending_ack' | 'conflict';
+  acknowledged: boolean;
   order: OrderRecord;
   quoteId: string;
   message: string;
   notice: string;
+  tone: 'verde' | 'terracota' | 'ocre';
   /** After reverting, focus returns to the origin menu. */
-  focus: 'menu';
-  returnTo: 'menu';
+  focus: 'menu' | null;
+  returnTo: 'menu' | null;
   action: null;
+  ack: CounterSale117ReversalAck | null;
+  reason: string | null;
 }
+
+export const COUNTER_SALE_117_UNDONE_NOTICE = 'Venta deshecha. La cotización volvió a borrador.';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -593,8 +613,10 @@ export async function undoCounterQuote117(
   }
   const scope = input.scope;
   const attemptId = input.attemptId;
+  const reversalKey = attemptId ?? `undo-order-${order.id}`;
   const reversalId = input.reversalId
-    ?? (attemptId ? scopedId117('cr117', scope ?? 'default', quoteId, attemptId, deps.author) : deps.newId());
+    ?? scopedId117('cr117', scope ?? 'default', quoteId, reversalKey, deps.author);
+  const reversalOpId = scopedId117('cro117', scope ?? 'default', quoteId, reversalKey, deps.author);
   if (!ID.test(reversalId)) throw new Error('No se pudo preparar la reversión de la venta.');
   const rawPayments = records.filter((entry) => entry.entity === 'payment' && !entry.deleted && entry.fields.orderId === order.id)
     .map((entry) => ({ id: entry.id, fields: { ...entry.fields } }));
@@ -628,6 +650,7 @@ export async function undoCounterQuote117(
     payment: plan.payment,
     quote: { id: quoteId, fields: plan.quoteFields },
     ...(input.reason !== undefined ? { reason: input.reason } : {}),
+    ...(reversalOpId !== undefined ? { opId: reversalOpId } : {}),
   });
   return currentOrder117(deps, order.id);
 }
@@ -665,15 +688,8 @@ function counterSaleTraceTouches117(op: Operation, orderId: string, quoteId: str
   return false;
 }
 
-/**
- * #624 · P-129: waits for the account ACK and only then reports the charge as confirmed. The canonical order, its
- * unique full payment and the paired draft marker must all be local and confirmed (no pending/conflict/failed trace).
- */
-export async function acknowledgeCounterQuoteSale117(
-  deps: CatalogDeps,
-  orderId: string,
-  quoteId: string,
-): Promise<CounterSale117Ack> {
+/** Shared observation pass for sale and reversal ACKs: sync once, then read the canonical local account state. */
+async function observeCounterSaleAccount117(deps: CatalogDeps, orderId: string, quoteId: string) {
   let report: Awaited<ReturnType<CatalogDeps['engine']['sync']>> | null = null;
   let syncError: string | null = null;
   try {
@@ -689,7 +705,20 @@ export async function acknowledgeCounterQuoteSale117(
     deps.store.listFailed(),
     deps.store.listConflicts(),
   ]);
-  const order = readOrder(orderRecord);
+  return { report, syncError, orderRecord, quoteRecord, records, pending, failed, conflicts, order: readOrder(orderRecord) };
+}
+
+/**
+ * #624 · P-129: waits for the account ACK and only then reports the charge as confirmed. The canonical order, its
+ * unique full payment and the paired draft marker must all be local and confirmed (no pending/conflict/failed trace).
+ */
+export async function acknowledgeCounterQuoteSale117(
+  deps: CatalogDeps,
+  orderId: string,
+  quoteId: string,
+): Promise<CounterSale117Ack> {
+  const { report, syncError, orderRecord, quoteRecord, records, pending, failed, conflicts, order } =
+    await observeCounterSaleAccount117(deps, orderId, quoteId);
   const marker = quoteRecord && !quoteRecord.deleted ? readCounterSaleMarker117(quoteRecord.fields) : null;
   const paymentId = marker?.paymentId ?? null;
   const touches = (op: Operation) => counterSaleTraceTouches117(op, orderId, quoteId, paymentId);
@@ -734,6 +763,89 @@ export async function acknowledgeCounterQuoteSale117(
     state: report?.state ?? 'offline',
     message,
   };
+}
+
+/**
+ * #624 · P-129 Undo ACK: reuses the sale observation pass and only accepts the canonical reversal result:
+ * cancelled order, its inverse payment and the restored paired draft, all confirmed by the account.
+ */
+export async function acknowledgeCounterQuoteReversal117(
+  deps: CatalogDeps,
+  orderId: string,
+  quoteId: string,
+): Promise<CounterSale117ReversalAck> {
+  const { report, syncError, orderRecord, quoteRecord, records, pending, failed, conflicts, order } =
+    await observeCounterSaleAccount117(deps, orderId, quoteId);
+  const paymentRecords = records.filter((entry) =>
+    entry.entity === 'payment' && !entry.deleted && String(entry.fields.orderId ?? '') === orderId);
+  const paymentIds = new Set(paymentRecords.map((entry) => entry.id));
+  const allTraceOps = [
+    ...pending.map((entry) => entry.op),
+    ...failed.map((entry) => entry.op),
+    ...conflicts.map((entry) => entry.op),
+  ];
+  for (const op of allTraceOps) {
+    if (op.counterReversal117 && op.entityId === orderId) paymentIds.add(op.counterReversal117.payment.id);
+  }
+  const touches = (op: Operation): boolean => {
+    if (op.entity === 'order') {
+      if (op.entityId === orderId) return true;
+      if (String(op.fields.quoteId ?? '') === quoteId) return true;
+      return Boolean(op.counterReversal117 && op.counterReversal117.quote.id === quoteId);
+    }
+    if (op.entity === 'quote') return op.entityId === quoteId;
+    if (op.entity === 'payment') return paymentIds.has(op.entityId) || op.fields.orderId === orderId;
+    return false;
+  };
+  const pendingReversal = pending.some(({ op }) => touches(op));
+  const failedReversal = failed.filter(({ op }) => touches(op));
+  const conflictReversal = conflicts.filter(({ op }) => touches(op));
+  const quoteFields = quoteRecord && !quoteRecord.deleted ? quoteRecord.fields : null;
+  const orderFields = orderRecord && !orderRecord.deleted ? orderRecord.fields : null;
+  const link = quoteFields && orderFields
+    ? readCounterSaleLink117({
+        quoteId, quoteFields, orderId, orderFields,
+        payments: paymentRecords.map((entry) => ({ id: entry.id, fields: entry.fields })),
+      })
+    : null;
+  const confirmedRecords = Boolean(
+    order && orderRecord && !orderRecord.deleted && orderRecord.seq > 0 && orderRecord.revision > 0
+    && quoteRecord && !quoteRecord.deleted && quoteRecord.seq > 0 && quoteRecord.revision > 0
+    && link && link.kind === 'reversal'
+    && paymentRecords.length === 2 && paymentRecords.every((entry) => entry.seq > 0),
+  );
+  const stalled = !pendingReversal && !syncError && report?.state === 'synced' && !confirmedRecords;
+  const conflict = failedReversal.length > 0 || conflictReversal.length > 0 || stalled;
+  const quoteRestored = Boolean(normalizeReversalDraft117(quoteFields));
+  const acknowledged = !syncError && report?.state === 'synced' && !pendingReversal && !conflict && confirmedRecords;
+  let message: string;
+  if (acknowledged) {
+    message = COUNTER_SALE_117_UNDONE_NOTICE;
+  } else if (conflict) {
+    message = 'No se pudo deshacer la venta: la cotización o el pedido cambiaron. Revisa los datos antes de intentar de nuevo.';
+  } else if (syncError || report?.state !== 'synced' || pendingReversal) {
+    message = 'Sin conexión. La venta aún no se deshace en la cuenta.';
+  } else {
+    message = 'La venta aún no se deshace en la cuenta.';
+  }
+  const traceOp = allTraceOps.find((op) => op.counterReversal117 !== undefined && op.entityId === orderId);
+  return {
+    acknowledged,
+    acked: acknowledged,
+    order,
+    quoteRestored,
+    pending: pendingReversal,
+    conflict,
+    failed: failedReversal.length > 0,
+    state: report?.state ?? 'offline',
+    message,
+    opId: traceOp?.opId ?? null,
+  };
+}
+
+function normalizeReversalDraft117(fields: Fields | null): boolean {
+  if (!fields) return false;
+  return fields.draft117 != null && fields.status === 'borrador' && readCounterSaleMarker117(fields) == null;
 }
 
 /**
@@ -833,8 +945,8 @@ export async function confirmCounterQuoteSale117(
 }
 
 /**
- * #624 · P-129 Undo: performs the atomic reversal through the existing domain and tells the screen to return to
- * the origin menu with focus there (the notice already placed focus on Deshacer right after charging).
+ * #624 · P-129 Undo: queues the atomic reversal and waits for its canonical account observation. Only a confirmed
+ * cancelled order + inverse payment + restored draft returns to the origin menu; offline or conflict keeps the notice.
  */
 export async function undoCounterQuoteSale117(
   deps: CatalogDeps,
@@ -842,16 +954,39 @@ export async function undoCounterQuoteSale117(
   third?: CounterReversal117Input,
 ): Promise<CounterSale117UndoResult> {
   const order = await undoCounterQuote117(deps, second, third);
-  const notice = 'Venta deshecha. La cotización volvió a borrador.';
+  const quoteId = order.quoteId;
+  const ack = await acknowledgeCounterQuoteReversal117(deps, order.id, quoteId);
+  if (ack.acknowledged) {
+    return {
+      status: 'undone',
+      acknowledged: true,
+      order: ack.order ?? order,
+      quoteId,
+      message: ack.message,
+      notice: ack.message,
+      tone: 'verde',
+      focus: 'menu',
+      returnTo: 'menu',
+      action: null,
+      ack,
+      reason: null,
+    };
+  }
+  const conflict = ack.conflict || (!ack.pending && ack.state === 'synced');
+  const message = ack.message;
   return {
-    status: 'undone',
-    order,
-    quoteId: order.quoteId,
-    message: notice,
-    notice,
-    focus: 'menu',
-    returnTo: 'menu',
+    status: conflict ? 'conflict' : 'pending_ack',
+    acknowledged: false,
+    order: ack.order ?? order,
+    quoteId,
+    message,
+    notice: message,
+    tone: conflict ? 'terracota' : 'ocre',
+    focus: null,
+    returnTo: null,
     action: null,
+    ack,
+    reason: conflict ? 'conflict' : 'pending_ack',
   };
 }
 

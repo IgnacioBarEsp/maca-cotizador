@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFonts } from 'expo-font';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DraftList117, type DraftFilter117 } from './DraftList117';
 import { LeaveSheet117 } from './LeaveSheet117';
 import { QuoteWorkspace117 } from './QuoteWorkspace117';
@@ -28,7 +28,8 @@ import {
   type CounterSale117Info,
 } from '../order/counterQuote117';
 import { CounterSale117 } from './CounterSale117';
-import { counterSale117EntryEnabled } from './counterSale117Contract';
+import { CounterSaleMenuEntry117 } from './CounterSaleMenuEntry117';
+import { COUNTER_SALE_117_MENU, counterSale117EntryEnabled } from './counterSale117Contract';
 import { counterSale117EligibilityMessage } from './useCounterSale117';
 
 type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
@@ -39,6 +40,12 @@ type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
   /** #624 · P-129: permiso de pedidos y ejecutor con el guard de escritura de la sesión. */
   canCounterSale117?: boolean;
   runCounterSale117?: <T>(work: (deps: CatalogDeps) => Promise<T>) => Promise<T | null>;
+  /** #624: abre el detalle del pedido canónico tras el ACK sin desmontar la hoja que conserva Deshacer. */
+  onSaleOrder117?: (orderId: string, quoteId: string) => void;
+  /** #624: cierra el detalle del pedido cuando la reversión vuelve al menú de origen. */
+  onSaleClosed117?: () => void;
+  /** #624: cierre externo (navegación desde el detalle) de la hoja de venta en mostrador. */
+  counterSaleCloseToken?: number;
 };
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
@@ -48,7 +55,12 @@ type Leave117 = WorkshopTarget117 | 'back';
 type LeaveAsk117 = { leave: Leave117; fresh: boolean; incomplete: boolean };
 
 /** #597 · Qué recibe el foco después de una transición (web). */
-type Focus117 = 'book' | 'editor' | 'heading' | 'menu';
+type Focus117 = 'book' | 'editor' | 'heading' | 'menu' | 'editorMenu';
+type QuoteMenu117 = {
+  state: Workspace117;
+  current: () => Workspace117 | null;
+  quoteId: string;
+};
 type Opened117 = {
   state: Workspace117;
   base: SavedWorkspace117['base'];
@@ -70,7 +82,8 @@ const FOCUS117: Record<Focus117, string> = {
   book: '[data-testid="book-page"] h1',
   editor: '[data-testid="editor-book"], [data-testid="editor-preview"]',
   heading: 'h1, [role="heading"]',
-  menu: '[data-testid="quote-menu-117"], [data-testid="counter-sale-117-menu-entry"], [data-testid="quote-menu-panel-117"], [role="heading"], h1',
+  menu: '[data-testid="counter-sale-117-menu-entry"], [aria-label="Más opciones de cotización"], [data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [role="heading"], h1',
+  editorMenu: '[data-testid="editor-menu"], [aria-label="Más opciones de cotización"]',
 };
 /** #597 · Destinos que la entrada sabe abrir; salir del borrador hacia ellos lo guarda primero. */
 const LEAVE_TARGETS117: ReadonlySet<WorkshopTarget117> = new Set<WorkshopTarget117>(['home', 'agenda', 'clients', 'more', 'alerts']);
@@ -109,7 +122,19 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [leaveAsk, setLeaveAsk] = useState<LeaveAsk117 | null>(null);
   const [counterSale, setCounterSale] = useState<{ key: number; quoteId: string } | null>(null);
   const [counterSaleRefreshKey, setCounterSaleRefreshKey] = useState(0);
+  const [quoteMenu, setQuoteMenu] = useState<QuoteMenu117 | null>(null);
+  const [menuSaving, setMenuSaving] = useState(false);
+  const [menuCheck, setMenuCheck] = useState<{ quoteId: string; saved: boolean } | null>(null);
   const rootRef = useRef<View>(null);
+  const mainRef = useRef<View>(null);
+  const menuPanelRef = useRef<View>(null);
+  const quoteMenuRef = useRef<QuoteMenu117 | null>(quoteMenu);
+  quoteMenuRef.current = quoteMenu;
+  const menuSavingRef = useRef(menuSaving);
+  menuSavingRef.current = menuSaving;
+  const counterSaleRef = useRef(counterSale);
+  counterSaleRef.current = counterSale;
+  const menuOriginRef = useRef<HTMLElement | null>(null);
   const listRef = useRef(list);
   listRef.current = list;
   const originRef = useRef<Origin117>(props.presetClient !== undefined ? { kind: 'clients' } : { kind: 'home' });
@@ -123,7 +148,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   canCounterSaleRef.current = props.canCounterSale117;
   const counterSaleOriginRef = useRef<HTMLElement | null>(null);
   const counterSaleSeqRef = useRef(0);
+  const counterSaleCloseTokenRef = useRef(props.counterSaleCloseToken ?? 0);
 
+  const propsRef = useRef(props);
+  propsRef.current = props;
   const ctxRef = useRef(props.ctx);
   const portRef = useRef(props.port);
   const lockedRef = useRef(props.locked);
@@ -165,7 +193,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (info !== undefined && !canSellCounterQuote117(info)) return;
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const active = document.activeElement;
-      counterSaleOriginRef.current = active instanceof HTMLElement ? active : null;
+      counterSaleOriginRef.current = active instanceof HTMLElement && active !== document.body
+        ? active
+        : null;
     }
     setToast(null);
     setCounterSale((previous) => {
@@ -177,12 +207,169 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
 
   /** #624 · Cierra P-129, avisa si hubo reversión y devuelve el foco al menú de origen. */
   const closeCounterSale = useCallback((notice?: string): void => {
-    counterSaleOriginRef.current = null;
     setCounterSale(null);
     setCounterSaleRefreshKey((key) => key + 1);
+    propsRef.current.onSaleClosed117?.();
     if (notice !== undefined && notice.trim().length > 0) showToast(notice);
     focusRef.current = 'menu';
   }, [showToast]);
+
+  /** #624 · Abre el menú real de opciones desde el único ⋮ del editor (QuoteWorkspace → QuoteDesk). */
+  const openQuoteMenu = useCallback((state: Workspace117, current: () => Workspace117 | null, quoteId: string): void => {
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+    if (quoteMenuRef.current !== null) return;
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const active = document.activeElement;
+      menuOriginRef.current = active instanceof HTMLElement && active !== document.body
+        ? active
+        : null;
+    }
+    setMenuCheck(null);
+    setQuoteMenu({ state, current, quoteId });
+  }, []);
+
+  const closeQuoteMenu = useCallback((): void => {
+    if (menuSavingRef.current) return;
+    setQuoteMenu(null);
+    setMenuCheck(null);
+    setMenuSaving(false);
+    menuSavingRef.current = false;
+    focusRef.current = 'editorMenu';
+  }, []);
+
+  /** #624 · «Venta en mostrador» desde el menú: guarda el borrador propio si aún no existe y abre P-129. */
+  const openCounterSaleFromMenu = useCallback((): void => {
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+    if (canCounterSaleRef.current === false) {
+      showToast('Tu cuenta no puede vender en mostrador.');
+      return;
+    }
+    const menu = quoteMenuRef.current;
+    if (menu === null) return;
+    const state = menu.current() ?? menu.state;
+    const quoteId = state.binding?.pair.scope.proposal ?? menu.quoteId;
+    if (quoteId.length === 0 || quoteId !== menu.quoteId) return;
+    const portNow = portRef.current;
+    const ctxNow = ctxRef.current;
+    if (!portNow.current(ctxNow)) return;
+    const generation = generationRef.current;
+    const key = ctxNow.key;
+    const ticket = ++ticketRef.current;
+    const openedNow = openedRef.current;
+    const base = openedNow !== null && openedNow.baseVersion === baseVersionRef.current && openedNow.key === key
+      ? openedNow.base
+      : null;
+    busyRef.current = true;
+    setBusy(true);
+    setMenuSaving(true);
+    menuSavingRef.current = true;
+    setToast(null);
+    const release = (): void => {
+      busyRef.current = false;
+      if (mountedRef.current) {
+        setBusy(false);
+        setMenuSaving(false);
+      }
+      menuSavingRef.current = false;
+    };
+    const stale = (): boolean => (
+      ticketRef.current !== ticket
+      || generationRef.current !== generation
+      || ctxRef.current !== ctxNow
+      || ctxRef.current.key !== key
+      || portRef.current !== portNow
+    );
+    void (async () => {
+      try {
+        let recordExists = false;
+        try {
+          const record = await portNow.deps.store.getRecord('quote', quoteId);
+          recordExists = record !== null && !record.deleted;
+        } catch {
+          recordExists = false;
+        }
+        if (stale()) return;
+        if (!mountedRef.current || lockedRef.current) {
+          release();
+          return;
+        }
+        if (!portNow.current(ctxNow)) {
+          release();
+          return;
+        }
+        let currentQuoteId = quoteId;
+        if (!recordExists) {
+          let saved: SavedWorkspace117 | null;
+          try {
+            const commit = commitRef.current ?? saveWorkspace117;
+            saved = await commit(portNow, state, menu.current, base);
+          } catch {
+            saved = null;
+          }
+          if (stale()) return;
+          if (!mountedRef.current) return;
+          if (lockedRef.current) {
+            release();
+            return;
+          }
+          if (!portNow.current(ctxNow)) {
+            release();
+            return;
+          }
+          if (saved === null) {
+            release();
+            showToast('Sin guardar');
+            return;
+          }
+          currentQuoteId = saved.state.binding?.pair.scope.proposal ?? quoteId;
+          const nextLast = saved.state.binding?.pair.scope.proposal ?? null;
+          if (typeof nextLast === 'string') setLastId(nextLast);
+          setOpenedSafe({ state: saved.state, base: saved.base, key, baseVersion: baseVersionRef.current });
+          setMenuCheck({ quoteId, saved: true });
+          setCounterSaleRefreshKey((value) => value + 1);
+          setQuoteMenu((previous) => (previous === null ? previous : { ...previous, state: saved.state }));
+        }
+        let info: CounterSale117Info;
+        try {
+          info = await counterQuoteSaleInfo117(portNow.deps, currentQuoteId, {
+            permission: canCounterSaleRef.current !== false,
+          });
+        } catch (error) {
+          release();
+          if (mountedRef.current && !lockedRef.current) {
+            showToast(error instanceof Error && error.message.trim()
+              ? error.message
+              : counterSale117EligibilityMessage(null));
+          }
+          return;
+        }
+        if (stale()) return;
+        if (!mountedRef.current || lockedRef.current) {
+          release();
+          return;
+        }
+        if (!portNow.current(ctxNow)) {
+          release();
+          return;
+        }
+        if (!canSellCounterQuote117(info)) {
+          release();
+          setCounterSaleRefreshKey((value) => value + 1);
+          showToast(counterSale117EligibilityMessage(info.reason));
+          return;
+        }
+        release();
+        openCounterSale(currentQuoteId, info);
+      } catch (error) {
+        release();
+        if (mountedRef.current && !lockedRef.current) {
+          showToast(error instanceof Error && error.message.trim()
+            ? error.message
+            : counterSale117EligibilityMessage(null));
+        }
+      }
+    })();
+  }, [openCounterSale, setOpenedSafe, showToast]);
 
   const loadDrafts = useCallback(async (): Promise<void> => {
     const read = ++readSeqRef.current;
@@ -569,6 +756,16 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const receive = useCallback((handoff: Handoff117, current: () => Workspace117 | null): void => {
     if (!mountedRef.current || lockedRef.current) return;
     const input = handoff.input;
+    if (input.kind === 'editor' && input.event.kind === 'menu') {
+      if (busyRef.current) return;
+      const currentState = current();
+      const state = currentState ?? handoff.state;
+      if (state.page !== 'editor' || state.binding === null) return;
+      const quoteId = state.binding.pair.scope.proposal;
+      if (quoteId.length === 0) return;
+      openQuoteMenu(state, current, quoteId);
+      return;
+    }
     const editorEventKind = input.kind === 'editor'
       ? String((input.event as { kind?: unknown }).kind ?? '')
       : '';
@@ -726,7 +923,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       return;
     }
     onHandoffRef.current(handoff);
-  }, [goLeave, loadDrafts, openCounterSale, openDraft, openList, openReview, rowsState, setOpenedSafe, showToast, startBook]);
+  }, [goLeave, loadDrafts, openCounterSale, openDraft, openList, openQuoteMenu, openReview, rowsState, setOpenedSafe, showToast, startBook]);
 
   useLayoutEffect(() => {
     mountedRef.current = true;
@@ -780,6 +977,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setBusy(false);
       setToast(null);
       setLeaveAsk(null);
+      setQuoteMenu(null);
+      quoteMenuRef.current = null;
+      menuOriginRef.current = null;
+      setMenuCheck(null);
+      setMenuSaving(false);
+      menuSavingRef.current = false;
       setLoading(false);
       setFailed(false);
       setRowsState(null);
@@ -803,7 +1006,14 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setToast(null);
       setLeaveAsk(null);
       setCounterSale(null);
+      propsRef.current.onSaleClosed117?.();
       counterSaleOriginRef.current = null;
+      setQuoteMenu(null);
+      quoteMenuRef.current = null;
+      menuOriginRef.current = null;
+      setMenuCheck(null);
+      setMenuSaving(false);
+      menuSavingRef.current = false;
       setLoading(false);
       setFailed(false);
       setRowsState(null);
@@ -814,6 +1024,204 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (props.locked) return;
     void loadDrafts();
   }, [props.ctx, props.ctx.key, props.port, props.locked, loadDrafts]);
+
+  useEffect(() => {
+    const token = props.counterSaleCloseToken ?? 0;
+    if (token === counterSaleCloseTokenRef.current) return;
+    counterSaleCloseTokenRef.current = token;
+    setCounterSale(null);
+    counterSaleOriginRef.current = null;
+    setCounterSaleRefreshKey((key) => key + 1);
+    setQuoteMenu(null);
+    quoteMenuRef.current = null;
+    menuOriginRef.current = null;
+    setMenuCheck(null);
+    setMenuSaving(false);
+    menuSavingRef.current = false;
+  }, [props.counterSaleCloseToken]);
+
+  // #624 · El menú real consulta si el borrador ya existe para ofrecer la fila solo cuando corresponde.
+  useEffect(() => {
+    if (quoteMenu === null) {
+      setMenuCheck(null);
+      return;
+    }
+    const quoteId = quoteMenu.quoteId;
+    let alive = true;
+    const openedNow = openedRef.current;
+    const knownSaved = openedNow !== null && openedNow.key === ctxRef.current.key;
+    setMenuCheck((previous) => (
+      previous !== null && previous.quoteId === quoteId ? previous : { quoteId, saved: knownSaved }
+    ));
+    void (async () => {
+      let saved = false;
+      try {
+        const record = await portRef.current.deps.store.getRecord('quote', quoteId);
+        saved = record !== null && !record.deleted;
+      } catch {
+        saved = false;
+      }
+      if (!alive) return;
+      setMenuCheck((previous) => (
+        previous !== null && previous.quoteId === quoteId && previous.saved === saved
+          ? previous
+          : { quoteId, saved }
+      ));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [quoteMenu]);
+
+  // #624 · La hoja y el menú son modales: el fondo queda inerte y el foco no se escapa a la pantalla de atrás.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const main = mainRef.current as unknown as HTMLElement | null;
+    const panel = menuPanelRef.current as unknown as HTMLElement | null;
+    const toggle = (el: HTMLElement | null, on: boolean): void => {
+      if (el === null) return;
+      if (on) {
+        el.setAttribute('inert', '');
+        el.setAttribute('aria-hidden', 'true');
+      } else {
+        el.removeAttribute('inert');
+        el.removeAttribute('aria-hidden');
+      }
+    };
+    const menuOpen = quoteMenu !== null;
+    const saleOpen = counterSale !== null && !props.locked;
+    toggle(main, menuOpen || saleOpen);
+    toggle(panel, menuOpen && saleOpen);
+    return () => {
+      toggle(main, false);
+      toggle(panel, false);
+    };
+  }, [quoteMenu !== null, counterSale !== null, props.locked]);
+
+  // #624 · Al abrir el menú desde ⋮ el foco entra en la opción (o en el propio panel si aún no hay fila).
+  useEffect(() => {
+    if (quoteMenu === null || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const hasRaf = typeof requestAnimationFrame === 'function';
+    let cancelled = false;
+    let frame = 0;
+    let placed = false;
+    let tries = 0;
+    const place = (): void => {
+      if (cancelled) return;
+      const panel = menuPanelRef.current as unknown as HTMLElement | null;
+      if (panel === null) return;
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      const row = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
+      const close = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
+      const active = document.activeElement;
+      if (row !== null) {
+        if (!placed || active === panel || active === close || active === document.body || active === null) {
+          row.focus();
+          placed = true;
+        }
+        return;
+      }
+      if (placed && active instanceof HTMLElement && panel.contains(active)) {
+        if (tries < 10 && hasRaf) {
+          tries += 1;
+          frame = requestAnimationFrame(place);
+        }
+        return;
+      }
+      const target = close ?? panel;
+      if (target === panel && !panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      target.focus();
+      placed = true;
+      if (tries < 10 && hasRaf) {
+        tries += 1;
+        frame = requestAnimationFrame(place);
+      }
+    };
+    place();
+    return () => {
+      cancelled = true;
+      if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    };
+  }, [quoteMenu !== null]);
+
+  // #624 · Si la fila se actualiza o desaparece, el foco modal nunca cae al fondo: vuelve a la fila o al panel.
+  useEffect(() => {
+    if (quoteMenu === null || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const panel = menuPanelRef.current as unknown as HTMLElement | null;
+    if (panel === null) return;
+    let frame = 0;
+    const keepFocusInside = (): void => {
+      if (counterSaleRef.current !== null) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && panel.contains(active)) return;
+      const row = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
+      const close = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
+      const target = row ?? close ?? panel;
+      if (target === panel && !panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      target.focus();
+    };
+    const schedule = (): void => {
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keepFocusInside);
+      else keepFocusInside();
+    };
+    const onFocusOut = (event: FocusEvent): void => {
+      if (counterSaleRef.current !== null || menuSavingRef.current) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && panel.contains(next)) return;
+      schedule();
+    };
+    panel.addEventListener('focusout', onFocusOut);
+    const observer = typeof MutationObserver === 'function'
+      ? new MutationObserver(() => { schedule(); })
+      : null;
+    observer?.observe(panel, { childList: true, subtree: true });
+    return () => {
+      panel.removeEventListener('focusout', onFocusOut);
+      observer?.disconnect();
+      if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    };
+  }, [quoteMenu !== null]);
+
+  // #624 · Escape cierra el menú y Tab/Shift+Tab recorre solo sus acciones; con P-129 abierta manda la hoja.
+  useEffect(() => {
+    if (quoteMenu === null || Platform.OS !== 'web' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (counterSaleRef.current !== null) return;
+      if (event.key === 'Escape') {
+        if (menuSavingRef.current || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeQuoteMenu();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = menuPanelRef.current as unknown as HTMLElement | null;
+      if (panel === null) return;
+      const focusables = Array.from(panel.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])',
+      )).filter((el) => !el.hasAttribute('disabled')
+        && el.getAttribute('aria-disabled') !== 'true'
+        && el.closest('[inert]') === null);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      const index = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+      if (event.shiftKey) {
+        if (index <= 0) {
+          event.preventDefault();
+          focusables[focusables.length - 1]!.focus();
+        }
+      } else if (index === -1 || index === focusables.length - 1) {
+        event.preventDefault();
+        focusables[0]!.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [quoteMenu !== null, closeQuoteMenu]);
 
   // #597 · Regla 08 de avisos breves: con el borrador a la vista el aviso no tapa su pie; se apoya justo encima.
   useLayoutEffect(() => {
@@ -850,9 +1258,30 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       if (focusRef.current !== want) return;
       const root = rootRef.current as unknown as HTMLElement | null;
       let el: HTMLElement | null = null;
-      if (want === 'menu') {
-        const origin = counterSaleOriginRef.current;
-        if (origin !== null && origin.isConnected) el = origin;
+      let deferForMenuRow = false;
+      if (want === 'menu' && quoteMenuRef.current !== null) {
+        const panel = menuPanelRef.current as unknown as HTMLElement | null;
+        if (panel !== null) {
+          const origin = counterSaleOriginRef.current;
+          if (origin !== null && origin.isConnected && panel.contains(origin)) el = origin;
+          if (el === null) el = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
+          if (el === null && hasRaf && frames < 30) deferForMenuRow = true;
+          if (!deferForMenuRow && el === null) {
+            el = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
+            if (el === null) {
+              if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+              el = panel;
+            }
+          }
+        }
+      } else if (want === 'menu' || want === 'editorMenu') {
+        const origin = want === 'menu' ? counterSaleOriginRef.current : menuOriginRef.current;
+        if (origin !== null && origin.isConnected && origin !== document.body && origin !== document.documentElement) el = origin;
+      }
+      if (deferForMenuRow) {
+        frames += 1;
+        frame = requestAnimationFrame(tick);
+        return;
       }
       if (el === null && root !== null && typeof root.querySelector === 'function') {
         el = root.querySelector<HTMLElement>(FOCUS117[want]);
@@ -860,7 +1289,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       if (el !== null) {
         focusRef.current = null;
         if (want === 'menu') counterSaleOriginRef.current = null;
-        const originControl = want === 'menu' && (
+        if (want === 'editorMenu') menuOriginRef.current = null;
+        const originControl = (want === 'menu' || want === 'editorMenu') && (
           el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'INPUT'
           || el.tagName === 'TEXTAREA' || el.getAttribute('role') === 'button'
         );
@@ -888,6 +1318,17 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const scale = Platform.OS === 'web' && typeof rawScale === 'number' && Number.isFinite(rawScale) && rawScale > 0
     ? rawScale
     : 1;
+  const menuQuoteId = quoteMenu?.quoteId ?? '';
+  const menuRecordSaved = quoteMenu !== null && (
+    menuCheck !== null && menuCheck.quoteId === menuQuoteId
+      ? menuCheck.saved
+      : openedRef.current !== null && openedRef.current.key === props.ctx.key
+  );
+  const menuPending = quoteMenu !== null && !menuRecordSaved && props.canCounterSale117 !== false;
+  const menuBg = props.night ? '#101C2C' : '#FFF9EF';
+  const menuInk = props.night ? '#FFF9EF' : '#153253';
+  const menuBorder = props.night ? '#94A3B8' : '#5B6B7E';
+  const menuCloseBg = props.night ? '#1B2A3D' : '#FFFFFF';
 
   return (
     <View
@@ -897,6 +1338,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       accessibilityElementsHidden={props.locked}
       importantForAccessibility={props.locked ? 'no-hide-descendants' : 'auto'}
     >
+      <View ref={mainRef} style={styles.main}>
       {list !== null || answering !== null ? (
         <WorkshopFrame117
           current="home"
@@ -963,13 +1405,91 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           initialEditor={opened?.state}
           busy={busy}
           drafts={rows}
-          counterSalePort={props.port}
-          canCounterSale117={props.canCounterSale117}
-          counterSaleRefreshKey={counterSaleRefreshKey}
-          onCounterSale117={openCounterSale}
           onDesk={receive}
         />
       )}
+      </View>
+      {quoteMenu !== null && !props.locked ? (
+        <View style={[styles.menuOverlay, props.night ? { backgroundColor: 'rgba(0,0,0,.72)' } : null]}>
+          <Pressable
+            accessible={false}
+            focusable={false}
+            importantForAccessibility="no-hide-descendants"
+            onPress={closeQuoteMenu}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            ref={menuPanelRef}
+            testID={COUNTER_SALE_117_MENU}
+            accessibilityLabel="Opciones de cotización"
+            accessibilityViewIsModal
+            style={[styles.menuPanel, { backgroundColor: menuBg, borderColor: menuBorder }]}
+          >
+            <View style={styles.menuHeader}>
+              <Text
+                accessibilityRole="header"
+                allowFontScaling={Platform.OS !== 'web'}
+                style={[
+                  styles.menuTitle,
+                  {
+                    color: menuInk,
+                    fontFamily: fontsLoaded ? 'Caslon400' : undefined,
+                    fontSize: 24 * scale,
+                    lineHeight: 30 * scale,
+                  },
+                ]}
+              >
+                Opciones de cotización
+              </Text>
+              <Pressable
+                testID="quote-menu-close-117"
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar menú"
+                accessibilityState={{ disabled: menuSaving }}
+                disabled={menuSaving}
+                onPress={closeQuoteMenu}
+                style={({ pressed }) => [
+                  styles.menuClose,
+                  {
+                    backgroundColor: menuCloseBg,
+                    borderColor: menuBorder,
+                    opacity: menuSaving ? 0.5 : pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  allowFontScaling={Platform.OS !== 'web'}
+                  style={{
+                    color: menuInk,
+                    fontFamily: fontsLoaded ? 'Jakarta600' : undefined,
+                    fontSize: 14 * scale,
+                    lineHeight: 19 * scale,
+                    fontWeight: '600',
+                    textAlign: 'center',
+                  }}
+                >
+                  Cerrar
+                </Text>
+              </Pressable>
+            </View>
+            <CounterSaleMenuEntry117
+              port={props.port}
+              quoteId={quoteMenu.quoteId}
+              permission={props.canCounterSale117 !== false}
+              refreshKey={counterSaleRefreshKey}
+              disabled={menuSaving || busy}
+              night={props.night}
+              textScale={props.textScale ?? 1}
+              pending={menuPending}
+              onOpenPending={openCounterSaleFromMenu}
+              onOpen={(info) => {
+                if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+                openCounterSale(info.quoteId || quoteMenu.quoteId, info);
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
       {answering === null && review !== null && !props.locked && sameReviewScope117(props.ctx, props.port, review.ctx, review.port) && review.current() ? (
         <ReviewQuote117 {...review} />
       ) : null}
@@ -1030,6 +1550,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           night={props.night}
           textScale={props.textScale ?? 1}
           onClose={closeCounterSale}
+          onConfirmed={(order) => {
+            propsRef.current.onSaleOrder117?.(order.id, order.quoteId || counterSale.quoteId);
+          }}
         />
       ) : null}
     </View>
@@ -1039,6 +1562,51 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  main: {
+    flex: 1,
+  },
+  menuOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 30,
+    elevation: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(19,46,82,.5)',
+  },
+  menuPanel: {
+    width: '100%',
+    maxWidth: 480,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 20,
+    gap: 16,
+  },
+  menuHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  menuTitle: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  menuClose: {
+    minHeight: 48,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   toast: {
     position: 'absolute',

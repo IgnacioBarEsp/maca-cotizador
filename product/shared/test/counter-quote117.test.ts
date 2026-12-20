@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  counterReversalMarkerFields117,
   counterSaleEligibilityProblem117,
   counterSaleMarkerFields117,
   counterSaleOrderFields117,
   counterSaleOrderPatch117,
   counterSalePaymentFields117,
   counterSalePaymentReversalFields117,
+  counterSaleQuoteAfter117,
   counterSaleReversalPlan117,
+  readCounterReversalMarker117,
+  readCounterSaleLink117,
   readCounterSaleMarker117,
 } from '../src/domain/counter-quote117';
+import { reactivationState555 } from '../src/domain/bin555';
+import { changedImmutableField, serverOnlyField } from '../src/domain/dictionary';
 import { storedNumbers } from '../src/domain/quote';
 import type { Fields } from '../src/protocol/types';
 
@@ -62,6 +68,25 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
       method: 'efectivo' as const, amountCents: 500, createdAt: at,
     };
     expect(readCounterSaleMarker117(counterSaleMarkerFields117(marker))).toEqual(marker);
+    const saleQuote = counterSaleQuoteAfter117(quoteFields(), marker);
+    const payment = counterSalePaymentFields117({ orderId: 'venta-1', actor: 'uid-ficticio', at, amountCents: 500, method: 'efectivo' });
+    expect(readCounterSaleLink117({
+      quoteId: 'cotizacion-1', quoteFields: saleQuote, orderId: 'venta-1',
+      orderFields: { ...orderFields(true), folio: 'D3-0001' }, payments: [{ id: 'pago-1', fields: payment }],
+    })).toEqual({
+      kind: 'sale', quoteId: 'cotizacion-1', orderId: 'venta-1', paymentId: 'pago-1', reversalPaymentId: null,
+      folio: 'D3-0001', deliverNow: true, method: 'efectivo', amountCents: 500, createdAt: at,
+    });
+    // An arbitrary order without marker or with a mismatched payment is never accepted.
+    expect(readCounterSaleLink117({
+      quoteId: 'cotizacion-1', quoteFields: quoteFields(), orderId: 'venta-1',
+      orderFields: { ...orderFields(true), folio: 'D3-0001' }, payments: [{ id: 'pago-1', fields: payment }],
+    })).toBeNull();
+    expect(readCounterSaleLink117({
+      quoteId: 'cotizacion-1', quoteFields: saleQuote, orderId: 'venta-1',
+      orderFields: { ...orderFields(true), folio: 'D3-0001' },
+      payments: [{ id: 'pago-1', fields: payment }, { id: 'otro-pago', fields: payment }],
+    })).toBeNull();
   });
 
   it('plans an atomic reversal that restores draft/folio marker and preserves order/payment history', () => {
@@ -86,9 +111,43 @@ describe('counter sale from paired v1.17 draft (#624)', () => {
     expect(plan.quoteFields.draft117).toBe(quote.draft117);
     expect(plan.payment).toMatchObject({ id: 'reversa-1', fields: { reverses: 'pago-1', amountCents: -500, method: 'efectivo' } });
     expect(plan.orderPatch).toMatchObject({ state: 'cancelado', cancelledAt: at });
+    expect(readCounterSaleLink117({
+      quoteId: 'cotizacion-1', quoteFields: plan.quoteFields, orderId: 'venta-1',
+      orderFields: { ...order, ...plan.orderPatch },
+      payments: [{ id: 'pago-1', fields: original }, { id: 'reversa-1', fields: plan.payment.fields }],
+    })).toMatchObject({
+      kind: 'reversal', orderId: 'venta-1', paymentId: 'pago-1', reversalPaymentId: 'reversa-1',
+      deliverNow: false, amountCents: 500, folio: 'D3-0001',
+    });
     const history = JSON.parse(String(plan.orderPatch.stateHistory)) as { from: string; to: string }[];
     expect(history.slice(2).map(({ from, to }) => `${from}>${to}`)).toEqual(['listo>en_produccion', 'en_produccion>cancelado']);
     expect(counterSalePaymentReversalFields117({ ...original, id: 'pago-1' }, { orderId: 'venta-1', actor: 'uid-ficticio', at }))
       .toMatchObject({ reverses: 'pago-1', amountCents: -500 });
+  });
+
+  it('reads the persisted reversal mark and omits only that compensated cancellation from reactivation', () => {
+    const order: Fields = {
+      state: 'cancelado',
+      cancelOutcome: 'credito',
+      stateHistory: JSON.stringify([{ from: 'confirmado', to: 'cancelado', at, by: 'uid-ficticio' }]),
+    };
+    expect(reactivationState555(order)).toBe('confirmado');
+    const marker = {
+      version: 1 as const,
+      orderId: 'venta-1',
+      quoteId: 'cotizacion-1',
+      reversalPaymentId: 'reversa-1',
+      originalPaymentId: 'pago-1',
+      cancelledAt: at,
+    };
+    const marked = { ...order, ...counterReversalMarkerFields117(marker) };
+    expect(readCounterReversalMarker117(order)).toBeNull();
+    expect(readCounterReversalMarker117(marked)).toEqual(marker);
+    expect(reactivationState555(marked)).toBeNull();
+    const refunded: Fields = { ...order, cancelOutcome: 'reembolso' };
+    expect(reactivationState555(refunded)).toBe('pendiente_anticipo');
+    expect(reactivationState555({ ...refunded, ...counterReversalMarkerFields117(marker) })).toBeNull();
+    expect(serverOnlyField('order', counterReversalMarkerFields117(marker))).toBe('counterReversal117');
+    expect(changedImmutableField('order', marked, { counterReversal117: null })).toBe('counterReversal117');
   });
 });
