@@ -85,7 +85,7 @@ describe('Vigilar respaldo del taller', () => {
     assert.ok(!/secrets\.(PROD_)?CLOUDFLARE_API_TOKEN \}\}/.test(text), 'no usa el token de despliegue');
     assert.match(text, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.QA_CLOUDFLARE_API_TOKEN_LECTURA_KV \}\}/);
     assert.match(text, /produccion\.mjs configurar-lectura/);
-    assert.match(text, /produccion\.mjs revisar-configuracion/);
+    assert.match(text, /produccion\.mjs revisar-configuracion-taller(?=\s|$)/);
     assert.ok(!/produccion\.mjs configurar --salida/.test(text));
   });
 

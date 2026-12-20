@@ -152,6 +152,7 @@ const ALLOWED_OPTIONS = {
   'version-anterior': ['config'],
   'revisar-migraciones': ['config'],
   'revisar-configuracion': [],
+  'revisar-configuracion-taller': [],
   'configurar-lectura': ['salida'],
   'huellas-qa': ['tipo'],
   'huella-firma': ['archivo'],
@@ -470,7 +471,7 @@ export async function workshopKeyConfig(configText, env) {
  * Builds the production deploy config from wrangler.app.jsonc. Returns { config, thumbprint }.
  * Collects every problem and throws one error that names variables only, never their values.
  */
-export async function productionConfig(baseText, env, { compareWithQa = true } = {}) {
+export async function productionConfig(baseText, env, { compareWithQa = true, allowReservedFirebaseProjectId = false } = {}) {
   const problems = REQUIRED.filter((name) => !filled(env[name])).map((name) => `falta ${name}`);
   const value = (name) => env[name]?.trim();
   const check = (name, test, message) => {
@@ -482,7 +483,7 @@ export async function productionConfig(baseText, env, { compareWithQa = true } =
   check('PROD_WORKER_NAME', (v) => WORKER_NAME.test(v), 'no es un nombre de Worker válido (minúsculas, números y guiones)');
   check('PROD_WORKSHOP_ID', (v) => WORKSHOP_ID_PATTERN.test(v), 'no es un ID de taller válido (minúsculas, números y guiones; hasta 64)');
   for (const name of ['PROD_WORKER_NAME', 'PROD_D1_DATABASE_NAME', 'PROD_FIREBASE_PROJECT_ID', 'PROD_WORKSHOP_ID']) {
-    check(name, (v) => !PLACEHOLDERS.has(v), 'tiene el valor de ejemplo de wrangler.app.jsonc');
+    check(name, (v) => !PLACEHOLDERS.has(v) || (allowReservedFirebaseProjectId && name === 'PROD_FIREBASE_PROJECT_ID' && v === 'maca-producto-ficticio'), 'tiene el valor de ejemplo de wrangler.app.jsonc');
   }
   let host = '';
   check('PROD_EXPO_PUBLIC_API_URL', (v) => {
@@ -862,6 +863,11 @@ export async function main(argv, { env = process.env, print = console.log, run =
   }
   if (command === 'revisar-configuracion') {
     const { thumbprint } = await productionConfig(readFileSync(join(SERVER, 'wrangler.app.jsonc'), 'utf8'), env, { compareWithQa: false });
+    print(`PASS configuración de producción completa. Huella de la llave pública de respaldo: ${thumbprint}`);
+    return 0;
+  }
+  if (command === 'revisar-configuracion-taller') {
+    const { thumbprint } = await productionConfig(readFileSync(join(SERVER, 'wrangler.app.jsonc'), 'utf8'), env, { compareWithQa: false, allowReservedFirebaseProjectId: true });
     print(`PASS configuración de producción completa. Huella de la llave pública de respaldo: ${thumbprint}`);
     return 0;
   }

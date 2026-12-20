@@ -100,7 +100,7 @@ jobs:
           }
           # También avisa si la configuración o la llave pública dejaron de estar en GitHub: el próximo despliegue fallaría.
           # Solo valida; no arma la copia de despliegue.
-          if ! node scripts/produccion.mjs revisar-configuracion >/dev/null 2>&1; then
+          if ! node scripts/produccion.mjs revisar-configuracion-taller >/dev/null 2>&1; then
             alert 'ALERTA respaldo: la configuración del taller en GitHub está incompleta o falta QA_BACKUP_PUBLIC_JWK o no es válida'
           fi
           if [[ -z "${CLOUDFLARE_API_TOKEN//[[:space:]]/}" ]]; then
