@@ -10,9 +10,10 @@ import { serveRouteFixture } from './web-route-fixture.mjs';
  *
  * One compact browser script, reusing the loopback route fixture. Each target (WebKit at 360 and Edge at PC)
  * opens fresh contexts: first the empty inbox, then a collaborator without «pedidos», and finally the real
- * fixture: one order + one payment marked pending (#550). Login, link, pull and account come from the fictional
- * fixture in test-active-entry-117.mjs; the order/payment fields follow shared/src/domain/dictionary.ts and
- * markPayment117's unresolved check ({ issue, by, at } with issue 'fecha_incorrecta').
+ * fixture: one order + one payment marked pending (#550), including the real Tab/Enter/Escape/Volver journey
+ * with exact row focus and the 200% effective font-size range + overflow/clipping check. Login, link, pull and
+ * account come from the fictional fixture in test-active-entry-117.mjs; the order/payment fields follow
+ * shared/src/domain/dictionary.ts and markPayment117's unresolved check ({ issue, by, at } with issue 'fecha_incorrecta').
  *
  * Env: MACA_PLAYWRIGHT_MODULE, MACA_ENTRY_DIST, optional MACA_CAPTURE_DIR, optional MACA_BROWSER=edge|webkit,
  * optional MACA_PROTOCOL_VERSION=4|5 (default 4).
@@ -696,6 +697,34 @@ async function runStage({ browser, target, origin, stage, captureDir, fixture })
         assert.match(rowText, PAYMENT_TEXT, `row without payment amount: ${rowText}`);
         await assertNoHorizontalOverflow(page, `${target.key} pending inbox`);
         await shot(page, captureDir, target.key, shotName('01-review-list'));
+        await assertEffectiveTextAt200(page, `${target.key} pending inbox`, captureDir, target.key, shotName('07-review-zoom200'));
+
+        // Real keyboard journey: Tab reaches the row, Enter opens the sheet, Escape closes it, and
+        // Enter on «Abrir pedido» + Enter on detail «Volver» must return focus to the exact row.
+        await tabToControl(page, row, `${target.key} pending review row`);
+        await expectOpenedRowFocused(page, `${target.key} keyboard Tab`);
+        await page.keyboard.press('Enter');
+        const keyboardOpenOrder = page.getByRole('button', { name: 'Abrir pedido', exact: true }).filter(VISIBLE).first();
+        await keyboardOpenOrder.waitFor({ state: 'visible' });
+        await page.keyboard.press('Escape');
+        await keyboardOpenOrder.waitFor({ state: 'hidden' });
+        await row.waitFor({ state: 'visible' });
+        await expectOpenedRowFocused(page, `${target.key} keyboard Escape`);
+        await page.keyboard.press('Enter');
+        await keyboardOpenOrder.waitFor({ state: 'visible' });
+        await tabToControl(page, keyboardOpenOrder, `${target.key} Abrir pedido`);
+        await page.keyboard.press('Enter');
+        await review.waitFor({ state: 'hidden' });
+        await detailMarker(page).waitFor({ state: 'visible' });
+        const keyboardBack = detailBack(page);
+        await keyboardBack.waitFor({ state: 'visible' });
+        const keyboardBackText = normalize(`${await keyboardBack.innerText()} ${await keyboardBack.getAttribute('aria-label') ?? ''}`);
+        assert.match(keyboardBackText, /Pagos por revisar/i, 'keyboard detail Volver must identify Pagos por revisar');
+        await tabToControl(page, keyboardBack, `${target.key} detail Volver`);
+        await page.keyboard.press('Enter');
+        await review.waitFor({ state: 'visible' });
+        await row.waitFor({ state: 'visible' });
+        await expectOpenedRowFocused(page, `${target.key} keyboard Volver`);
 
         // Open the order row → payment issue sheet → «Abrir pedido» → order detail.
         await openOrderFromReview(page, row);
@@ -849,24 +878,192 @@ async function assertNoHorizontalOverflow(page, label) {
   assert.ok(metrics.scrollWidth <= metrics.width + 1, `${label}: horizontal overflow ${metrics.scrollWidth} > ${metrics.width}`);
 }
 
+async function tabToControl(page, control, label, maxTabs = 60) {
+  const focused = () => control.evaluate(element => element === document.activeElement).catch(() => false);
+  if (await focused()) return;
+  for (let index = 0; index < maxTabs; index += 1) {
+    await page.keyboard.press('Tab');
+    if (await focused()) return;
+  }
+  const active = await page.evaluate(() => {
+    const element = document.activeElement;
+    return {
+      tag: element?.tagName ?? null,
+      testId: element?.getAttribute('data-testid') ?? null,
+      text: (element?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
+    };
+  });
+  assert.fail(`${label}: Tab did not reach the control in ${maxTabs} presses; activeElement=${JSON.stringify(active)}`);
+}
+
+async function nextPaint(page) {
+  await page.evaluate(() => new Promise(done => {
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
+}
+
+async function readReviewTextMetrics(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('[data-testid="review-page"]');
+    if (!root) return { count: 0, min: 0, max: 0, overflow: [], clipped: [] };
+    const skipped = new Set(['STYLE', 'SCRIPT', 'NOSCRIPT', 'TEMPLATE']);
+    const describe = element => {
+      const testId = element.getAttribute('data-testid');
+      if (testId) return `[data-testid="${testId}"]`;
+      const tag = element.tagName.toLowerCase();
+      const cls = typeof element.className === 'string'
+        ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.')
+        : '';
+      return cls ? `${tag}.${cls}` : tag;
+    };
+    const visible = element => {
+      if (skipped.has(element.tagName)) return false;
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const ownsText = element => Array.from(element.childNodes).some(node =>
+      node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '');
+    const all = [root, ...root.querySelectorAll('*')].filter(element => element instanceof HTMLElement && visible(element));
+    const sizes = all
+      .filter(ownsText)
+      .map(element => parseFloat(getComputedStyle(element).fontSize))
+      .filter(value => Number.isFinite(value) && value > 0);
+    const overflow = [];
+    const clipped = [];
+    const viewportWidth = window.innerWidth;
+    for (const element of all) {
+      if ((element.textContent ?? '').trim() === '') continue;
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      if (rect.left < -1 || rect.right > viewportWidth + 1) {
+        clipped.push({
+          element: describe(element),
+          reason: 'viewport',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          viewportWidth,
+        });
+      }
+      const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+      const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+      const overflowX = clipsX && element.scrollWidth > element.clientWidth + 1;
+      const overflowY = clipsY && element.scrollHeight > element.clientHeight + 1;
+      if (overflowX || overflowY) {
+        overflow.push({
+          element: describe(element),
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          scrollHeight: element.scrollHeight,
+          clientHeight: element.clientHeight,
+        });
+      }
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const clippedText = new Set();
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if ((node.textContent ?? '').trim() === '') continue;
+      const parent = node.parentElement;
+      if (!parent || !visible(parent)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+      for (const rect of rects) {
+        if (rect.left < -1 || rect.right > viewportWidth + 1) {
+          clippedText.add(`${describe(parent)}:viewport-text`);
+        }
+        for (let ancestor = parent; ancestor && ancestor !== root.parentElement; ancestor = ancestor.parentElement) {
+          if (!(ancestor instanceof HTMLElement) || !visible(ancestor)) break;
+          const style = getComputedStyle(ancestor);
+          const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+          const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+          if (!clipsX && !clipsY) continue;
+          const box = ancestor.getBoundingClientRect();
+          const outside = (clipsX && (rect.left < box.left - 2 || rect.right > box.right + 2))
+            || (clipsY && (rect.top < box.top - 2 || rect.bottom > box.bottom + 2));
+          if (outside) {
+            clippedText.add(`${describe(ancestor)}:${describe(parent)}`);
+            break;
+          }
+        }
+      }
+    }
+    for (const item of clippedText) clipped.push({ element: item, reason: 'clipped-text' });
+    return {
+      count: sizes.length,
+      min: sizes.length > 0 ? Math.min(...sizes) : 0,
+      max: sizes.length > 0 ? Math.max(...sizes) : 0,
+      overflow,
+      clipped,
+    };
+  });
+}
+
+async function assertEffectiveTextAt200(page, label, captureDir, targetKey, shotName) {
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await nextPaint(page);
+  const before = await readReviewTextMetrics(page);
+  assert.ok(before.count > 0 && before.min > 0 && before.max >= before.min,
+    `${label}: no effective text before 200%: ${JSON.stringify(before)}`);
+  assert.deepEqual(before.overflow, [], `${label}: text overflow before 200%: ${JSON.stringify(before.overflow)}`);
+  assert.deepEqual(before.clipped, [], `${label}: clipped text before 200%: ${JSON.stringify(before.clipped)}`);
+  const previousFontSize = await page.evaluate(() => document.documentElement.style.fontSize);
+  let after;
+  try {
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = '200%';
+      await document.fonts.ready;
+    });
+    await nextPaint(page);
+    after = await readReviewTextMetrics(page);
+    assert.ok(after.count >= before.count && after.count > 0,
+      `${label}: effective text disappeared at 200% (${before.count} → ${after.count})`);
+    assert.ok(after.max >= after.min, `${label}: invalid font-size range at 200%: ${after.min}-${after.max}`);
+    for (const edge of ['min', 'max']) {
+      const ratio = after[edge] / before[edge];
+      assert.ok(ratio >= 1.9 && ratio <= 2.1,
+        `${label}: effective font-size ${edge} must scale to 200% (${before[edge]}px → ${after[edge]}px, x${ratio.toFixed(3)})`);
+    }
+    assert.deepEqual(after.overflow, [], `${label}: text overflow at 200%: ${JSON.stringify(after.overflow)}`);
+    assert.deepEqual(after.clipped, [], `${label}: clipped text at 200%: ${JSON.stringify(after.clipped)}`);
+    await assertNoHorizontalOverflow(page, `${label} at 200%`);
+    await shot(page, captureDir, targetKey, shotName);
+  } finally {
+    await page.evaluate(previous => {
+      if (previous) document.documentElement.style.fontSize = previous;
+      else document.documentElement.style.removeProperty('font-size');
+    }, previousFontSize);
+    await nextPaint(page);
+  }
+  const restored = await readReviewTextMetrics(page);
+  assert.ok(Math.abs(restored.min - before.min) <= 0.1 && Math.abs(restored.max - before.max) <= 0.1,
+    `${label}: font-size scale must be restored after 200% (expected ${before.min}-${before.max}px, got ${restored.min}-${restored.max}px)`);
+}
+
 async function expectOpenedRowFocused(page, label) {
   try {
-    await page.waitForFunction(folio => {
+    await page.waitForFunction(({ folio, orderId, paymentId }) => {
       const active = document.activeElement;
       return !!active
         && active.getAttribute('data-testid') === 'review-row'
+        && active.getAttribute('data-review-order') === orderId
+        && active.getAttribute('data-review-payment') === paymentId
         && (active.textContent ?? '').includes(folio);
-    }, FOLIO);
+    }, { folio: FOLIO, orderId: ORDER_ID, paymentId: PAYMENT_ID });
   } catch {
     const active = await page.evaluate(() => {
       const element = document.activeElement;
       return {
         tag: element?.tagName ?? null,
         testId: element?.getAttribute('data-testid') ?? null,
+        orderId: element?.getAttribute('data-review-order') ?? null,
+        paymentId: element?.getAttribute('data-review-payment') ?? null,
         text: (element?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
       };
     });
-    assert.fail(`${label}: focus must return to the exact opened review row (${FOLIO}); activeElement=${JSON.stringify(active)}`);
+    assert.fail(`${label}: focus must return to the exact opened review row (${ORDER_ID}/${PAYMENT_ID}, ${FOLIO}); activeElement=${JSON.stringify(active)}`);
   }
 }
 

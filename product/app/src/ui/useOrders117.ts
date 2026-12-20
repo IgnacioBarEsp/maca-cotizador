@@ -315,14 +315,19 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     if (!aliveRef.current || writeRef.current !== 0) return;
     const cur = snapRef.current;
     if (cur.scope !== scopeRef.current || !cur.ready) return;
+    let reloadSoft = false;
     if (busyRef.current !== 0) {
       if (softRef.current !== busyRef.current) return;
       cancelSoft();
+      reloadSoft = true;
     }
     selectedIdRef.current = null;
     pendingActionRef.current = null;
     showNotice("");
     put({ ...cur, selected: null });
+    // The cancelled soft read already consumed the snapshot signal: reread in the background for the list,
+    // keeping its rows mounted and without reopening a sheet or busy/focus lock.
+    if (reloadSoft) startLoad(null, true, true);
   };
 
   const refresh = (): void => {

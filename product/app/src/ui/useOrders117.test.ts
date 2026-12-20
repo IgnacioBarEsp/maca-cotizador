@@ -635,6 +635,7 @@ describe('useOrders117: #605 permiso de lectura y refresco suave', () => {
     let releaseRefresh: ((rows: AgendaItem117[]) => void) | null = null;
     let releaseOpen: ((rows: AgendaItem117[]) => void) | null = null;
     let releaseBack: ((rows: AgendaItem117[]) => void) | null = null;
+    let releaseBackReload: ((rows: AgendaItem117[]) => void) | null = null;
     mocks.readAgenda.mockResolvedValueOnce([row('o1'), row('o2')]);
     await screen.mount(() => createElement(Harness, { props: makeProps({ initialId: 'o1' }) }));
     await settle();
@@ -659,10 +660,13 @@ describe('useOrders117: #605 permiso de lectura y refresco suave', () => {
     expect(latest?.selected?.balance).toBe(500);
     expect(latest?.busy).toBe(false);
 
-    mocks.readAgenda.mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseBack = resolve; }));
+    mocks.readAgenda
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseBack = resolve; }))
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseBackReload = resolve; }));
     await act(async () => { latest!.refresh(); });
     expect(releaseBack).not.toBeNull();
     await act(async () => { latest!.back(); });
+    expect(releaseBackReload).not.toBeNull();
     expect(latest?.selected).toBeNull();
     expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
     expect(latest?.busy).toBe(false);
@@ -672,5 +676,52 @@ describe('useOrders117: #605 permiso de lectura y refresco suave', () => {
     expect(latest?.selected).toBeNull();
     expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
     expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseBackReload?.([row('o1'), row('o2')]); });
+    await settle();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.busy).toBe(false);
+  });
+
+  it('Minor: back cancela refresco suave y relee filas nuevas sin abrir hoja ni bloquear foco', async () => {
+    let releaseCancelled: ((rows: AgendaItem117[]) => void) | null = null;
+    let releaseReload: ((rows: AgendaItem117[]) => void) | null = null;
+    mocks.readAgenda.mockResolvedValueOnce([row('o1'), row('o2')]);
+    const live = makeProps({ initialId: 'o1', snapshot: 's1' });
+    await screen.mount(() => createElement(Harness, { props: live }));
+    await settle();
+    expect(latest?.selected?.order.id).toBe('o1');
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+
+    mocks.readAgenda
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseCancelled = resolve; }))
+      .mockImplementationOnce(() => new Promise<AgendaItem117[]>((resolve) => { releaseReload = resolve; }));
+    live.snapshot = 's2';
+    await screen.redraw();
+    await settle();
+    expect(releaseCancelled).not.toBeNull();
+
+    await act(async () => { latest!.back(); });
+    await settle();
+    expect(mocks.readAgenda).toHaveBeenCalledTimes(3);
+    expect(releaseReload).not.toBeNull();
+    expect(latest?.selected).toBeNull();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseCancelled?.([row('o1'), row('o2'), row('o-stale')]); });
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2']);
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(false);
+
+    await act(async () => { releaseReload?.([row('o1'), row('o2'), row('o3', { balance: 500 })]); });
+    await settle();
+    expect(latest?.rows.map((entry) => entry.order.id)).toEqual(['o1', 'o2', 'o3']);
+    expect(latest?.rows.find((entry) => entry.order.id === 'o3')?.balance).toBe(500);
+    expect(latest?.selected).toBeNull();
+    expect(latest?.busy).toBe(false);
+    expect(latest?.error).toBe('');
   });
 });
