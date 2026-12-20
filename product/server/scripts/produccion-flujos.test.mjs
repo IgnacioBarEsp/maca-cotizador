@@ -89,6 +89,21 @@ describe('Vigilar respaldo del taller', () => {
     assert.ok(!/produccion\.mjs configurar --salida/.test(text));
   });
 
+  it('captura el fallo del monitor con asignación condicional y valida la salida', () => {
+    assert.match(
+      text,
+      /^\s*if line=\$\(node scripts\/produccion\.mjs estado-respaldo --config "\$config" --max-horas 48 2>\/dev\/null\); then$/m,
+      'la asignación debe ir condicionada para capturar el estado sin que bash -e aborte',
+    );
+    assert.ok(
+      !/^\s*line=\$\(node scripts\/produccion\.mjs estado-respaldo[^\n]*\)\n\s*status=\$\?/m.test(text),
+      'no debe capturar el estado con status=$? tras una asignación sin proteger',
+    );
+    assert.match(text, /\[\[ "\$line" == "PASS respaldo: "\* && "\$line" != \*\$'\\n'\* && "\$line" != \*\$'\\r'\* \]\]/);
+    assert.match(text, /\[\[ "\$line" == "ALERTA respaldo: "\* && "\$line" != \*\$'\\n'\* && "\$line" != \*\$'\\r'\* \]\]/);
+    assert.match(text, /if \[\[ "\$line" == "ALERTA respaldo: "\* && "\$line" != \*\$'\\n'\* && "\$line" != \*\$'\\r'\* \]\]; then\n\s*alert "\$line"\n\s*else\n\s*alert 'ALERTA respaldo: no se pudo revisar el respaldo'/);
+  });
+
   it('busca el issue en todas las páginas', () => {
     const aviso = job(text, 'aviso');
     assert.match(aviso, /gh api --paginate "repos\/\$REPO\/issues\?state=open/);
