@@ -462,7 +462,8 @@ function confirmationChanged555(
  * amount shown must still be the same before any write is queued; otherwise it throws ReactivationChanged555 with
  * the fresh entry so the sheet reopens showing the new amount. A refunded cancellation travels as one protected order
  * operation with the exact confirmed/current payment snapshot (`reactivateRefund117`), so the Worker writes every
- * reversal in the same batch and the phone sees none until the ack returns them.
+ * reversal in the same batch and a linked phone sees none until the ack returns them. A local guest phone has no ack,
+ * so the engine applies the reactivation and those same reversals atomically in its local store.
  */
 export async function reactivateOrder555(
   deps: CatalogDeps,

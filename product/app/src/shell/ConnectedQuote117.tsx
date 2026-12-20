@@ -115,9 +115,11 @@ function useBinTracker555(scopeKey: string | null, session: unknown) {
   const [stored, setStored] = useState<{ owner: unknown; state: BinTrackerState555 }>(() => ({
     owner: session, state: initialBinTracker555(key),
   }));
+  const trackerRef = useRef({ owner: session, scope: key, state: initialBinTracker555(key) });
+  if (trackerRef.current.owner !== session || trackerRef.current.scope !== key) {
+    trackerRef.current = { owner: session, scope: key, state: initialBinTracker555(key) };
+  }
   const state = stored.owner === session ? binTrackerForScope555(stored.state, key) : initialBinTracker555(key);
-  const activeRef = useRef({ session, key });
-  activeRef.current = { session, key };
   useEffect(() => {
     setStored((previous) => (
       previous.owner === session && previous.state.scope === key
@@ -125,19 +127,22 @@ function useBinTracker555(scopeKey: string | null, session: unknown) {
         : { owner: session, state: initialBinTracker555(key) }
     ));
   }, [key, session]);
-  const update = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555) => {
-    if (scopeKey === null) return;
+  const transact = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555 | null): BinTrackerState555 | null => {
+    if (scopeKey === null) return null;
+    const current = trackerRef.current;
     // A late response from an unmounted screen of a previous session/scope is ignored, never written into this one.
-    if (activeRef.current.session !== session || activeRef.current.key !== key) return;
-    setStored((previous) => {
-      const base = previous.owner === session && previous.state.scope === key
-        ? previous.state
-        : initialBinTracker555(key);
-      const next = updater(base);
-      return next.scope === key ? { owner: session, state: next } : { owner: session, state: base };
-    });
+    if (current.owner !== session || current.scope !== key) return null;
+    if (current.state.scope !== key) return null;
+    const next = updater(current.state);
+    if (!next || next.scope !== key) return null;
+    trackerRef.current = { owner: session, scope: key, state: next };
+    setStored({ owner: session, state: next });
+    return next;
   }, [key, scopeKey, session]);
-  return { state, update };
+  const update = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555) => {
+    transact(updater);
+  }, [transact]);
+  return { state, update, transact };
 }
 
 function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode }) {
@@ -902,7 +907,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       return result;
     },
     restoreState: restoreStateForBin555,
-    tracker: { scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update },
+    tracker: { scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact },
     // M3 and m4: the active bouquets that lose their price while this supply is in the bin (not its alternatives).
     affected: (entity, id) => entity === 'material' ? bouquetsLosingPrice555(api.catalog?.models ?? [], id) : [],
     admin: isAdmin,
@@ -1237,7 +1242,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 (api.catalog?.materials ?? []).map((m) => [m.id, m.binnedAt117 ?? null]),
                 api.conflicts, api.failed, api.pending,
               ])}
-              tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update }}
+              tracker={{ scope: binScopeKey ?? '', state: binTracker.state, update: binTracker.update, transact: binTracker.transact }}
               back={() => openTools('more')}
             />
           ) : tools.page === 'rules' ? (

@@ -18,8 +18,7 @@ import { paymentSummary, readPayments } from '../order/payments';
 
 const NOW = '2026-11-29T05:00:00.000Z';
 
-async function deps(): Promise<CatalogDeps> {
-  const store = new MemoryRecordStore();
+async function deps(store: MemoryRecordStore = new MemoryRecordStore()): Promise<CatalogDeps> {
   await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
   let n = 0;
   const newId = () => `id-${++n}`;
@@ -69,10 +68,13 @@ const record = (entity: LocalRecord['entity'], id: string, fields: Fields): Loca
   ({ entity, id, revision: 3, lastOpId: null, updatedBy: 'D9', seq: 3, deleted: false, fields });
 
 function cancelledOrder(id: string, patch: Fields = {}): LocalRecord {
-  const lines = JSON.stringify([{ type: 'ajuste', label: 'Envoltura ficticia', amountCents: 500, applyFactor: false }]);
+  const totalCents = typeof patch.totalCents === 'number' ? patch.totalCents : 500;
+  const shippingCents = typeof patch.shippingCents === 'number' ? patch.shippingCents : 0;
+  const itemsCents = typeof patch.itemsCents === 'number' ? patch.itemsCents : totalCents - shippingCents;
+  const lines = JSON.stringify([{ type: 'ajuste', label: 'Envoltura ficticia', amountCents: itemsCents, applyFactor: false }]);
   return record('order', id, {
     createdBy: 'uid-ficticio', createdAt: '2026-11-20T18:00:00Z', quoteId: 'q-1', folio: 'D3-0007', origin: 'propio',
-    description: 'Ramo ficticio', lines, itemsCents: 500, shippingCents: 0, totalCents: 500, modality: 'recoleccion',
+    description: 'Ramo ficticio', lines, itemsCents, shippingCents, totalCents, modality: 'recoleccion',
     deliveryDate: '2026-12-01', recipientName: 'Alma Ficticia',
     state: 'cancelado', cancelledAt: '2026-11-21T18:00:00Z', cancelOutcome: 'reembolso',
     stateHistory: JSON.stringify([
@@ -502,7 +504,7 @@ describe('papelera (#555)', () => {
   });
 
   it('si entra un pago nuevo entre la hoja y confirmar, rechaza sin encolar reversas y muestra el monto nuevo', async () => {
-    const d = await deps();
+    const d = await linkedDeps(() => []);
     const payment = (id: string, amountCents: number, seq: number) => ({
       ...record('payment', id, {
         orderId: 'o-1', amountCents, method: 'efectivo', effectiveDate: '2026-11-20', createdAt: '2026-11-20T18:00:00Z', createdBy: 'uid-ficticio',
@@ -561,5 +563,187 @@ describe('papelera (#555)', () => {
     expect(await d.store.getRecord('payment', 'id-1')).toBeNull();
     expect(readPayments(await d.store.listRecords()).filter((entry) => entry.reverses != null)).toEqual([]);
     expect((await d.store.getRecord('order', 'o-1'))?.fields.state).toBe('cancelado');
+  });
+
+  it('invitado L0 con varios abonos reactiva y escribe sus reversas en una sola transacción local', async () => {
+    const d = await deps();
+    const base = cancelledOrder('o-1', { totalCents: 50000 });
+    expect(validateRecord('order', base.fields)).toBeNull();
+    const payment = (id: string, amountCents: number, method: string, patch: Fields = {}) => record('payment', id, {
+      orderId: 'o-1', amountCents, method, effectiveDate: '2026-11-20', createdAt: '2026-11-20T18:00:00Z', createdBy: 'uid-ficticio', ...patch,
+    });
+    await d.store.applyPullPage([
+      base,
+      payment('p-1', 30000, 'efectivo'),
+      payment('p-2', 10000, 'transferencia'),
+      payment('p-3', 5000, 'tarjeta'),
+      payment('p-3r', -5000, 'tarjeta', { reverses: 'p-3' }),
+    ], {});
+    const [entry] = readBin555(await d.store.listRecords());
+    if (!entry) throw new Error('La papelera de prueba no devolvió la entrada del pedido con abonos.');
+    expect(entry).toMatchObject({
+      outcome: 'reembolso', refundCents: 40000, refundReceipts: [{ id: 'p-1', amountCents: 30000 }, { id: 'p-2', amountCents: 10000 }],
+    });
+    const result = await reactivateOrder555(d, () => true, entry);
+    expect(result).toMatchObject({ status: 'pending', returnsTo: 'pendiente_anticipo' });
+    if (result.status !== 'pending') throw new Error('La reactivación del invitado debía quedar pendiente.');
+
+    const records = await d.store.listRecords();
+    const order = records.find((item) => item.entity === 'order' && item.id === 'o-1');
+    expect(order).toMatchObject({ revision: 3, seq: 3, fields: { state: 'pendiente_anticipo', cancelOutcome: 'reembolso' } });
+    expect(validateRecord('order', order!.fields)).toBeNull();
+    expect(JSON.parse(String(order?.fields.stateHistory)).at(-1)).toEqual({ from: 'cancelado', to: 'pendiente_anticipo', at: NOW, by: 'uid-ficticio' });
+    expect(readBin555(records)).toEqual([]);
+
+    const reversals = records.filter((item) => item.entity === 'payment' && item.fields.orderId === 'o-1'
+      && typeof item.fields.reverses === 'string' && item.id.startsWith('id-'));
+    expect(reversals).toHaveLength(2);
+    const byOrigin = new Map(reversals.map((item) => [String(item.fields.reverses), item]));
+    expect(byOrigin.get('p-1')).toMatchObject({
+      id: 'id-1', revision: 0, lastOpId: null, updatedBy: 'L0', seq: 0, deleted: false,
+      fields: {
+        orderId: 'o-1', amountCents: -30000, method: 'efectivo', effectiveDate: localDate(new Date(NOW)),
+        reverses: 'p-1', note: 'Reembolso al cancelar', createdAt: NOW, createdBy: 'uid-ficticio',
+      },
+    });
+    expect(byOrigin.get('p-2')).toMatchObject({
+      id: 'id-2', revision: 0, lastOpId: null, updatedBy: 'L0', seq: 0, deleted: false,
+      fields: {
+        orderId: 'o-1', amountCents: -10000, method: 'transferencia', effectiveDate: localDate(new Date(NOW)),
+        reverses: 'p-2', note: 'Reembolso al cancelar', createdAt: NOW, createdBy: 'uid-ficticio',
+      },
+    });
+    for (const item of reversals) {
+      const original = records.find((entryRecord) => entryRecord.entity === 'payment' && entryRecord.id === item.fields.reverses)!;
+      expect(validateRecord('payment', item.fields)).toBeNull();
+      expect(item.fields.amountCents).toBe(-Number(original.fields.amountCents));
+      expect(item.fields.method).toBe(original.fields.method);
+    }
+    expect(reversals.reduce((sum, item) => sum + Number(item.fields.amountCents), 0)).toBe(-40000);
+    const payments = readPayments(records).filter((item) => item.orderId === 'o-1');
+    expect(paymentSummary(50000, payments).paid).toBe(0n);
+
+    const pending = await d.store.listPending();
+    expect(pending.map(({ localSeq, op }) => `${localSeq}:${op.entity}:${op.kind}:${op.entityId}`)).toEqual([
+      '1:payment:append:id-1',
+      '2:payment:append:id-2',
+      '3:order:update:o-1',
+    ]);
+    const orderOp = pending.at(-1)!.op;
+    expect(orderOp).toMatchObject({ opId: result.opId, baseRevision: 3, prevOpId: null });
+    expect(orderOp.reactivateRefund117).toEqual({
+      confirmedCents: 40000,
+      reversals: [{ paymentId: 'p-1', reversalId: 'id-1' }, { paymentId: 'p-2', reversalId: 'id-2' }],
+      effectiveDate: localDate(new Date(NOW)),
+    });
+    expect(pending.slice(0, 2).map(({ op }) => op.fields)).toMatchObject([
+      { orderId: 'o-1', amountCents: -30000, method: 'efectivo', reverses: 'p-1' },
+      { orderId: 'o-1', amountCents: -10000, method: 'transferencia', reverses: 'p-2' },
+    ]);
+    expect(reactivateState555(records, pending, [], [], { opId: result.opId, kind: 'order', id: 'o-1', returnsTo: result.returnsTo, local: true }))
+      .toEqual({ status: 'reactivated' });
+  });
+
+  it('invitado L0: si la transacción local se corta no deja pedido reactivado, reversas ni operaciones', async () => {
+    const store = new MemoryRecordStore();
+    const d = await deps(store);
+    const base = cancelledOrder('o-1', { totalCents: 50000 });
+    const original = record('payment', 'p-1', {
+      orderId: 'o-1', amountCents: 30000, method: 'efectivo', effectiveDate: '2026-11-20', createdAt: '2026-11-20T18:00:00Z', createdBy: 'uid-ficticio',
+    });
+    await store.applyPullPage([base, original], {});
+    const save = store.saveBatch117!.bind(store);
+    let checks = 0;
+    store.saveBatch117 = async (entries, meta, check) => {
+      checks = 0;
+      await save(entries, meta, () => {
+        checks += 1;
+        check();
+        if (checks === 2) throw new Error('corte local');
+      });
+    };
+    await expect(reactivateOrder555(d, () => true, 'o-1')).rejects.toThrow('corte local');
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.getRecord('order', 'o-1')).toMatchObject({
+      fields: { state: 'cancelado', cancelOutcome: 'reembolso' },
+    });
+    expect(JSON.parse(String((await store.getRecord('order', 'o-1'))?.fields.stateHistory))).toHaveLength(2);
+    expect(await store.getRecord('payment', 'id-1')).toBeNull();
+    expect(readPayments(await store.listRecords()).filter((item) => item.reverses === 'p-1')).toEqual([]);
+    expect(readBin555(await store.listRecords())).toMatchObject([
+      { id: 'o-1', outcome: 'reembolso', refundCents: 30000, refundReceipts: [{ id: 'p-1', amountCents: 30000 }] },
+    ]);
+  });
+
+  it('al copiar el trabajo del invitado a una cuenta no vuelve a aplicar las reversas', async () => {
+    const d = await deps();
+    const base = cancelledOrder('o-1', { totalCents: 50000 });
+    const payment = (id: string, amountCents: number, method: string) => record('payment', id, {
+      orderId: 'o-1', amountCents, method, effectiveDate: '2026-11-20', createdAt: '2026-11-20T18:00:00Z', createdBy: 'uid-ficticio',
+    });
+    const originals = [payment('p-1', 30000, 'efectivo'), payment('p-2', 10000, 'transferencia')];
+    await d.store.applyPullPage([base, ...originals], {});
+    const [entry] = readBin555(await d.store.listRecords());
+    if (!entry) throw new Error('La papelera de prueba no devolvió la entrada del pedido copiado.');
+    const result = await reactivateOrder555(d, () => true, entry);
+    if (result.status !== 'pending') throw new Error('La reactivación del invitado debía quedar pendiente.');
+
+    const pushed: Operation[] = [];
+    const transport = {
+      push: async (request: { ops: Operation[] }) => {
+        pushed.push(...request.ops);
+        return {
+          status: 200 as const,
+          body: {
+            epoch: '',
+            results: request.ops.map((op): OpResult => {
+              if (op.entity !== 'order') return { opId: op.opId, status: 'applied', record: null };
+              const payload = op.reactivateRefund117;
+              if (!payload) throw new Error('La operación copiada debía conservar el snapshot de reembolso.');
+              const related: RemoteRecord[] = payload.reversals.map((reversal, index) => {
+                const original = originals.find((item) => item.id === reversal.paymentId);
+                if (!original) throw new Error('Pago original de prueba no encontrado.');
+                const method = original.fields.method;
+                if (typeof method !== 'string') throw new Error('Pago original de prueba sin método.');
+                return {
+                  entity: 'payment', id: reversal.reversalId, revision: 1, lastOpId: op.opId, updatedBy: 'A1',
+                  seq: base.seq + 2 + index, deleted: false,
+                  fields: {
+                    orderId: 'o-1', amountCents: -Number(original.fields.amountCents), method,
+                    effectiveDate: payload.effectiveDate, reverses: reversal.paymentId, note: 'Reembolso al cancelar',
+                    createdAt: NOW, createdBy: 'uid-ficticio',
+                  },
+                };
+              });
+              return { opId: op.opId, status: 'applied', record: remoteOrder(base, op.fields), related };
+            }),
+          },
+        };
+      },
+      pull: async () => ({
+        status: 200 as const,
+        body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] },
+      }),
+    };
+    const copied = new SyncEngine(d.store, transport, { deviceId: 'linked-copy', deviceCode: 'A1' }, (() => {
+      let n = 100;
+      return () => `copy-${++n}`;
+    })());
+    await expect(copied.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, conflicts: 0, failed: 0 });
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toMatchObject({
+      entity: 'order', entityId: 'o-1',
+      reactivateRefund117: { confirmedCents: 40000, reversals: [{ paymentId: 'p-1', reversalId: 'id-1' }, { paymentId: 'p-2', reversalId: 'id-2' }] },
+    });
+    expect(await d.store.listPending()).toEqual([]);
+    const records = await d.store.listRecords();
+    const reversals = readPayments(records).filter((item) => item.orderId === 'o-1' && item.reverses != null);
+    expect(reversals).toHaveLength(2);
+    expect(reversals.map((item) => item.reverses).sort()).toEqual(['p-1', 'p-2']);
+    expect(reversals.reduce((sum, item) => sum + item.amountCents, 0)).toBe(-40000);
+    expect(paymentSummary(50000, readPayments(records).filter((item) => item.orderId === 'o-1')).paid).toBe(0n);
+    expect(await d.store.getRecord('order', 'o-1')).toMatchObject({
+      revision: 4, fields: { state: 'pendiente_anticipo' },
+    });
   });
 });

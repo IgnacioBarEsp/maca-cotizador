@@ -4,6 +4,7 @@ import {
   duplicateRestoreNotice555, isLateUndoReason555, restorePendingNotice555, restoreRefusalReason555, restoredNotice555,
   withPendingEntries555,
   type BinEntry555, type BinFilter555, type BinPendingEntry555, type BinScreenPort555, type BinTrack555, type BinTrackerState555,
+  type BinTrackerTransact555,
   type ReactivateResult555, type ReactivateState555, type ReactivateTrack555, type RestoreState555, type RestoreTrack555,
 } from '../catalog/bin555';
 import { formatMoney, formatShopDate } from '../catalog/format';
@@ -18,10 +19,14 @@ import { BIN_ASK_ADMIN555, BIN_UNDO_LATE555, binStyle555 } from './MoveToBin555.
  * workshop, with the filters Todo, Clientes, Pedidos, Ramos e Insumos and the search «Nombre o folio».
  */
 
+export type { BinTrackerTransact555 };
+
 export type BinTrackerProps555 = {
   scope: string;
   state: BinTrackerState555;
   update: (updater: (previous: BinTrackerState555) => BinTrackerState555) => void;
+  /** Synchronous owner-backed transaction; its result is reflected into React state by the shell. */
+  transact?: BinTrackerTransact555;
 };
 
 export type BinProps555 = {
@@ -84,6 +89,46 @@ const joinNotice555 = (previous: string, next: string): string => {
   if (!before) return after;
   if (!after || before.includes(after)) return before;
   return `${before} ${after}`;
+};
+
+type PendingAttempt555 = {
+  attemptId: string;
+  action: 'restore' | 'reactivate';
+  entry: BinEntry555;
+};
+type BinTrackerStateWithAttempts555 = BinTrackerState555 & { attempts?: PendingAttempt555[] };
+type FallbackTracker555 = {
+  prop: BinTrackerState555;
+  state: BinTrackerState555;
+  pending: BinTrackerState555[];
+};
+
+let attemptSeq555 = 0;
+const nextAttemptId555 = (): string => `attempt-${++attemptSeq555}`;
+const pendingAttempts555 = (state: BinTrackerState555): readonly PendingAttempt555[] =>
+  (state as BinTrackerStateWithAttempts555).attempts ?? [];
+const pendingFromAttempts555 = (attempts: readonly PendingAttempt555[]): BinPendingEntry555[] =>
+  attempts.map(({ action, entry }) => ({ action, entry }));
+const withPendingAttempts555 = (state: BinTrackerState555, attempts: readonly PendingAttempt555[]): BinTrackerState555 => {
+  const { scope, tracks, status, alert } = state;
+  if (attempts.length === 0) return { scope, tracks, status, alert };
+  const next: BinTrackerStateWithAttempts555 = { scope, tracks, status, alert, attempts: [...attempts] };
+  return next;
+};
+const stateWaitsFor555 = (
+  state: BinTrackerState555,
+  action: PendingAttempt555['action'],
+  entry: Pick<BinEntry555, 'kind' | 'id'>,
+): boolean => {
+  if (pendingAttempts555(state).some((item) => (
+    item.action === action && item.entry.kind === entry.kind && item.entry.id === entry.id
+  ))) return true;
+  if (action === 'restore') {
+    return state.tracks.some((item) => (
+      item.action === 'restore' && item.track.kind === entry.kind && item.track.id === entry.id
+    ));
+  }
+  return state.tracks.some((item) => item.action === 'reactivate' && item.track.id === entry.id);
 };
 
 const style555 = answerStyle117 + clientStyle117 + binStyle555 + `
@@ -158,6 +203,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   const attemptedRef = useRef<{ snapshot: string; opIds: Set<string> }>({ snapshot: '', opIds: new Set() });
   const busyRef = useRef<string | null>(null);
   const sendingRef = useRef<BinPendingEntry555 | null>(null);
+  const localAttemptRef = useRef<string | null>(null);
 
   const activeTracker = tracker
     ? binTrackerForScope555(tracker.state, tracker.scope)
@@ -167,37 +213,103 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   scopeRef.current = scopeNow;
   const previousScopeRef = useRef(scopeNow);
   const tracks = activeTracker.tracks;
+  const activeAttempts = pendingAttempts555(activeTracker);
+  const attemptsKey = activeAttempts
+    .map((item) => `${item.attemptId}:${item.action}:${item.entry.kind}:${item.entry.id}`)
+    .join('|');
   const status = activeTracker.status;
   const alert = activeTracker.alert;
   const trackerRef = useRef(activeTracker);
   trackerRef.current = activeTracker;
-  const updateTracker = (updater: (previous: BinTrackerState555) => BinTrackerState555) => {
+  const fallbackTrackerRef = useRef<FallbackTracker555>({ prop: activeTracker, state: activeTracker, pending: [] });
+  const fallbackTracker = fallbackTrackerRef.current;
+  if (fallbackTracker.prop !== activeTracker) {
+    fallbackTracker.prop = activeTracker;
+    if (fallbackTracker.pending.length > 0) {
+      if (activeTracker === fallbackTracker.pending[fallbackTracker.pending.length - 1]) {
+        fallbackTracker.state = activeTracker;
+        fallbackTracker.pending.length = 0;
+      } else if (fallbackTracker.pending.includes(activeTracker)) {
+        fallbackTracker.pending.splice(0, fallbackTracker.pending.indexOf(activeTracker) + 1);
+      } else {
+        fallbackTracker.state = activeTracker;
+        fallbackTracker.pending.length = 0;
+      }
+    } else {
+      fallbackTracker.state = activeTracker;
+    }
+  }
+  const applyTracker = (
+    updater: (previous: BinTrackerState555) => BinTrackerState555 | null,
+  ): BinTrackerState555 | null => {
     if (tracker) {
       const scope = tracker.scope;
-      // Never carry a late result into another workshop/session scope.
-      tracker.update((previous) => (previous.scope === scope ? updater(previous) : previous));
-    } else {
-      setLocalTracker((previous) => (previous.scope === 'local' ? updater(previous) : previous));
+      const scoped = (previous: BinTrackerState555): BinTrackerState555 | null => (
+        previous.scope === scope ? updater(previous) : null
+      );
+      if (tracker.transact) return tracker.transact(scoped);
+      const next = scoped(fallbackTrackerRef.current.state);
+      if (!next) return null;
+      fallbackTrackerRef.current.state = next;
+      fallbackTrackerRef.current.pending.push(next);
+      tracker.update((previous) => (previous.scope === next.scope ? next : previous));
+      return next;
     }
+    const next = updater(fallbackTrackerRef.current.state);
+    if (!next) return null;
+    fallbackTrackerRef.current.state = next;
+    fallbackTrackerRef.current.pending.push(next);
+    setLocalTracker((previous) => (previous.scope === next.scope ? next : previous));
+    return next;
   };
-  const updateTrackerRef = useRef(updateTracker);
-  updateTrackerRef.current = updateTracker;
 
   const portRef = useRef(port);
   portRef.current = port;
 
   const isWaitingRestore = (entry: BinEntry555): boolean => {
-    if (trackerRef.current.tracks.some((item) => (
-      item.action === 'restore' && item.track.kind === entry.kind && item.track.id === entry.id
-    ))) return true;
+    if (stateWaitsFor555(trackerRef.current, 'restore', entry)) return true;
     const current = sendingRef.current;
     return current?.action === 'restore' && current.entry.kind === entry.kind && current.entry.id === entry.id;
   };
   const isWaitingReactivation = (entry: BinEntry555): boolean => {
-    if (trackerRef.current.tracks.some((item) => item.action === 'reactivate' && item.track.id === entry.id)) return true;
+    if (stateWaitsFor555(trackerRef.current, 'reactivate', entry)) return true;
     const current = sendingRef.current;
     return current?.action === 'reactivate' && current.entry.id === entry.id;
   };
+
+  const claimAttempt555 = (
+    action: PendingAttempt555['action'],
+    snapshot: BinEntry555,
+    actionScope: string,
+    attemptId: string,
+  ): boolean => applyTracker((previous) => {
+    if (previous.scope !== actionScope) return null;
+    if (stateWaitsFor555(previous, action, snapshot)) return null;
+    const attempts = [...pendingAttempts555(previous), { attemptId, action, entry: snapshot }];
+    const next = withPendingAttempts555(previous, attempts);
+    return {
+      ...next,
+      status: pendingStatus555(previous.tracks, pendingFromAttempts555(attempts)),
+      alert: '',
+    };
+  }) !== null;
+
+  const settleAttempt555 = (
+    actionScope: string,
+    attemptId: string,
+    updater: (
+      previous: BinTrackerState555,
+      reservation: PendingAttempt555,
+      remaining: readonly PendingAttempt555[],
+    ) => BinTrackerState555,
+  ): boolean => applyTracker((previous) => {
+    if (previous.scope !== actionScope) return null;
+    const attempts = pendingAttempts555(previous);
+    const reservation = attempts.find((item) => item.attemptId === attemptId);
+    if (!reservation) return null;
+    const remaining = attempts.filter((item) => item.attemptId !== attemptId);
+    return updater(withPendingAttempts555(previous, remaining), reservation, remaining);
+  }) !== null;
 
   const reload = useCallback(() => {
     const mine = ++seq.current;
@@ -222,6 +334,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     previousScopeRef.current = scopeNow;
     busyRef.current = null;
     sendingRef.current = null;
+    localAttemptRef.current = null;
     setBusy(null);
     setSending(null);
     setConfirm(null);
@@ -261,15 +374,17 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
 
   // Show the pending summary again when coming back to Papelera with tracked operations from the shell.
   useEffect(() => {
-    if (tracks.length === 0 || status || alert) return;
-    const summary = pendingStatus555(tracks);
+    if ((tracks.length === 0 && activeAttempts.length === 0) || status || alert) return;
+    const summary = pendingStatus555(tracks, pendingFromAttempts555(activeAttempts));
     if (!summary) return;
-    updateTrackerRef.current((previous) => (
-      previous.tracks.length > 0 && !previous.status && !previous.alert
-        ? { ...previous, status: summary }
-        : previous
-    ));
-  }, [tracks, status, alert]);
+    applyTracker((previous) => {
+      const previousAttempts = pendingAttempts555(previous);
+      if ((previous.tracks.length === 0 && previousAttempts.length === 0) || previous.status || previous.alert) return null;
+      const pending = pendingStatus555(previous.tracks, pendingFromAttempts555(previousAttempts));
+      return pending ? { ...previous, status: pending } : null;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracks, attemptsKey, status, alert]);
 
   const trackKey = tracks.map((item) => item.action === 'restore'
     ? `restore:${item.track.opId}:${item.track.kind}:${item.track.id}`
@@ -348,7 +463,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         }
       }
       for (const opId of done) attemptedRef.current.opIds.delete(opId);
-      updateTrackerRef.current((previous) => {
+      applyTracker((previous) => {
         const remaining = previous.tracks.filter((item) => !done.has(item.track.opId));
         const joinedFailures = failures.join(' ');
         const joinedSuccesses = successes.join(' ');
@@ -356,7 +471,12 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         const nextStatus = joinedFailures
           ? ''
           : joinedSuccesses
-            ? (previous.alert ? previous.status : joinNotice555(pendingStatus555(remaining), joinedSuccesses))
+            ? (previous.alert
+                ? previous.status
+                : joinNotice555(
+                    pendingStatus555(remaining, pendingFromAttempts555(pendingAttempts555(previous))),
+                    joinedSuccesses,
+                  ))
             : previous.status;
         return { ...previous, tracks: remaining, status: nextStatus, alert: nextAlert };
       });
@@ -372,16 +492,15 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     const snapshot: BinEntry555 = { ...entry };
     const actionScope = scopeRef.current;
     const usingShellTracker = tracker !== undefined;
-    const record = (updater: (previous: BinTrackerState555) => BinTrackerState555) => {
-      updateTrackerRef.current((previous) => (previous.scope === actionScope ? updater(previous) : previous));
-    };
+    const attemptId = nextAttemptId555();
+    if (!claimAttempt555('restore', snapshot, actionScope, attemptId)) return;
     const pending: BinPendingEntry555 = { action: 'restore', entry: snapshot };
     busyRef.current = entry.id;
     sendingRef.current = pending;
+    localAttemptRef.current = attemptId;
     setBusy(entry.id);
     setSending(pending);
     setConfirm(null);
-    updateTrackerRef.current((previous) => ({ ...previous, status: pendingStatus555(previous.tracks, [pending]), alert: '' }));
     let focus = true;
     try {
       const result = await portRef.current.restore(entry);
@@ -393,20 +512,38 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         return;
       }
       if (result.status === 'duplicate') {
-        record((previous) => ({ ...previous, status: '', alert: duplicateText555(result.name) }));
+        const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
+          ...previous, status: '', alert: duplicateText555(result.name),
+        }));
+        if (!applied) {
+          focus = false;
+          return;
+        }
       } else if (result.status === 'pending') {
-        focus = false;
         const track: RestoreTrack555 = { opId: result.opId, kind, id: snapshot.id };
         const item: BinTrack555 = { action: 'restore', track, name: snapshot.name, entry: snapshot };
-        record((previous) => {
+        const applied = settleAttempt555(actionScope, attemptId, (previous, _reservation, remaining) => {
           const already = previous.tracks.some((existing) => existing.action === 'restore' && (
             existing.track.opId === track.opId || (existing.track.kind === kind && existing.track.id === snapshot.id)
           ));
           const nextTracks = already ? previous.tracks : [...previous.tracks, item];
-          return { ...previous, tracks: nextTracks, status: pendingStatus555(nextTracks), alert: '' };
+          return {
+            ...previous,
+            tracks: nextTracks,
+            status: pendingStatus555(nextTracks, pendingFromAttempts555(remaining)),
+            alert: '',
+          };
         });
+        focus = false;
+        if (!applied) return;
       } else {
-        record((previous) => ({ ...previous, status: restoredNotice555(snapshot.name), alert: '' }));
+        const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
+          ...previous, status: restoredNotice555(snapshot.name), alert: '',
+        }));
+        if (!applied) {
+          focus = false;
+          return;
+        }
       }
     } catch (cause) {
       if (alive.current) {
@@ -414,15 +551,16 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
       } else if (!usingShellTracker) {
         return;
       }
-      record((previous) => ({
+      settleAttempt555(actionScope, attemptId, (previous) => ({
         ...previous,
         status: '',
         alert: cause instanceof Error && cause.message ? cause.message : 'No se pudo recuperar.',
       }));
     } finally {
-      if (alive.current && scopeRef.current === actionScope) {
+      if (alive.current && scopeRef.current === actionScope && localAttemptRef.current === attemptId) {
         busyRef.current = null;
         sendingRef.current = null;
+        localAttemptRef.current = null;
         setBusy(null);
         setSending(null);
         if (focus) setFocusMessage((n) => n + 1);
@@ -435,18 +573,26 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     if (busyRef.current !== null || isWaitingReactivation(entry)) return;
     const snapshot: BinEntry555 = { ...entry };
     const actionScope = scopeRef.current;
+    const usingShellTracker = tracker !== undefined;
+    const stillOwned = (): boolean => (alive.current ? scopeRef.current === actionScope : usingShellTracker);
+    const attemptId = nextAttemptId555();
+    if (!claimAttempt555('reactivate', snapshot, actionScope, attemptId)) return;
     const pending: BinPendingEntry555 = { action: 'reactivate', entry: snapshot };
     busyRef.current = entry.id;
     sendingRef.current = pending;
+    localAttemptRef.current = attemptId;
     setBusy(entry.id);
     setSending(pending);
-    updateTrackerRef.current((previous) => ({ ...previous, status: pendingStatus555(previous.tracks, [pending]), alert: '' }));
     let focus = true;
     let keepConfirm = false;
-    const reopenChanged = (fresh: BinEntry555) => {
+    const reopenChanged = (fresh: BinEntry555): boolean => {
+      const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
+        ...previous, status: '', alert: changedText555(fresh),
+      }));
+      if (!applied) return false;
       keepConfirm = true;
-      setConfirm(fresh);
-      updateTrackerRef.current((previous) => ({ ...previous, status: '', alert: changedText555(fresh) }));
+      if (alive.current && scopeRef.current === actionScope) setConfirm(fresh);
+      return true;
     };
     const staleEntry = (cause: unknown): BinEntry555 | null => {
       if (cause && typeof cause === 'object' && 'entry' in cause) {
@@ -467,51 +613,70 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     };
     try {
       const result: ReactivateResult555 = await portRef.current.reactivate(snapshot);
-      if (!alive.current || scopeRef.current !== actionScope) return;
+      // Volver may unmount this screen while port.reactivate is still resolving its opId. The shell tracker, tied to the
+      // same workshop/session scope, is the source that must keep the follow-up in that case.
+      if (!stillOwned()) return;
       if (result.status === 'pending') {
-        focus = false;
         const track: ReactivateTrack555 = {
           opId: result.opId, kind: 'order', id: snapshot.id, returnsTo: result.returnsTo ?? snapshot.returnsTo ?? 'pendiente_anticipo',
         };
         const item: BinTrack555 = { action: 'reactivate', track, name: snapshot.name, folio: snapshot.folio, entry: snapshot };
-        updateTrackerRef.current((previous) => {
-          const nextTracks = previous.tracks.some((existing) => existing.track.opId === track.opId)
-            ? previous.tracks
-            : [...previous.tracks, item];
-          return { ...previous, tracks: nextTracks, status: pendingStatus555(nextTracks), alert: '' };
+        const applied = settleAttempt555(actionScope, attemptId, (previous, _reservation, remaining) => {
+          const already = previous.tracks.some((existing) => existing.action === 'reactivate' && (
+            existing.track.opId === track.opId || existing.track.id === snapshot.id
+          ));
+          const nextTracks = already ? previous.tracks : [...previous.tracks, item];
+          return {
+            ...previous,
+            tracks: nextTracks,
+            status: pendingStatus555(nextTracks, pendingFromAttempts555(remaining)),
+            alert: '',
+          };
         });
+        focus = false;
+        if (!applied) return;
       } else if (result.status === 'reactivated') {
-        updateTrackerRef.current((previous) => ({
+        const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
           ...previous, status: reactivatedText555(snapshot.folio, snapshot.name), alert: '',
         }));
+        if (!applied) {
+          focus = false;
+          return;
+        }
       } else if (result.status === 'changed') {
         const fresh = result.entry ?? await loadFresh();
-        if (!alive.current || scopeRef.current !== actionScope) return;
-        if (fresh) reopenChanged(fresh);
-        else throw new Error('No se pudo reactivar el pedido.');
+        if (!stillOwned()) return;
+        if (fresh) {
+          if (!reopenChanged(fresh)) {
+            focus = false;
+            return;
+          }
+        } else throw new Error('No se pudo reactivar el pedido.');
       } else {
         throw new Error('No se pudo reactivar el pedido.');
       }
     } catch (cause) {
-      if (!alive.current || scopeRef.current !== actionScope) return;
+      if (!stillOwned()) return;
       const changed = staleEntry(cause)
         ?? (cause instanceof Error && (cause.name === 'ReactivationChanged555' || cause.message === REACTIVATION_CHANGED_555)
           ? await loadFresh()
           : null);
-      if (!alive.current || scopeRef.current !== actionScope) return;
+      if (!stillOwned()) return;
       if (changed) {
-        reopenChanged(changed);
+        if (!reopenChanged(changed)) focus = false;
       } else {
-        updateTrackerRef.current((previous) => ({
+        const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
           ...previous,
           status: '',
           alert: cause instanceof Error && cause.message ? cause.message : 'No se pudo reactivar el pedido.',
         }));
+        if (!applied) focus = false;
       }
     } finally {
-      if (alive.current && scopeRef.current === actionScope) {
+      if (alive.current && scopeRef.current === actionScope && localAttemptRef.current === attemptId) {
         busyRef.current = null;
         sendingRef.current = null;
+        localAttemptRef.current = null;
         if (!keepConfirm) setConfirm(null);
         setBusy(null);
         setSending(null);
@@ -521,16 +686,19 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     }
   };
 
-  const pendingSending = sending ? [sending] : [];
+  const pendingSending = [
+    ...(sending ? [sending] : []),
+    ...pendingFromAttempts555(activeAttempts),
+  ];
   const shownEntries = entries === null ? null : withPendingEntries555(entries, tracks, pendingSending);
   const view = shownEntries === null ? null : viewBin555(shownEntries, filter, query);
 
   const waiting = (entry: BinEntry555): boolean =>
     (sending?.action === 'restore' && sending.entry.kind === entry.kind && sending.entry.id === entry.id)
-    || tracks.some((item) => item.action === 'restore' && item.track.kind === entry.kind && item.track.id === entry.id);
+    || stateWaitsFor555(activeTracker, 'restore', entry);
   const waitingReactivation = (entry: BinEntry555): boolean =>
     (sending?.action === 'reactivate' && sending.entry.id === entry.id)
-    || tracks.some((item) => item.action === 'reactivate' && item.track.id === entry.id);
+    || stateWaitsFor555(activeTracker, 'reactivate', entry);
 
   const action = (entry: BinEntry555) => {
     if (entry.kind === 'order' && entry.retired) return <span>{RETIRED555}</span>;
@@ -546,7 +714,11 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
             if (busy !== null || isWaiting) return;
             modalTriggerRef.current = event?.currentTarget ?? activeElement555();
             rememberActionFocus(modalTriggerRef.current, null);
-            updateTrackerRef.current((previous) => ({ ...previous, status: pendingStatus555(previous.tracks), alert: '' }));
+            applyTracker((previous) => ({
+              ...previous,
+              status: pendingStatus555(previous.tracks, pendingFromAttempts555(pendingAttempts555(previous))),
+              alert: '',
+            }));
             setConfirm(entry);
           }}>
           {isWaiting ? 'Reactivando…' : 'Reactivar'}

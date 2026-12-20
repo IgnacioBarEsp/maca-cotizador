@@ -37,7 +37,7 @@ import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, reque
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
   countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
-  switchAccount, switchWarning, localWarning, carryLocalWork, describeCarry, CARRY_REVOKED, carryRefused, dropCarried, sendCarried, tokenEmail, tokenUid, UID_META,
+  switchAccount, switchWarning, localWarning, carryLocalWork, describeCarry, CARRY_REVOKED, carryRefused, dropCarried, sendCarriedWork, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
 import { dismissRecovered, hideRecovered, readRecovered, showHiddenRecovered } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
@@ -967,17 +967,19 @@ export function useSession() {
             if (carried) {
               // The account takes every carried change before the phone is wiped: a refusal (author, role, a reference that
               // did not travel) erases nothing (revisión #384, Blocker; Gemini B-1). Taken twice is answered as a duplicate.
+              // Goes through the engine so materialized reversals follow their atomic order payload and protected CAS
+              // revisions use the exact Worker revision, keeping the canonical ACK in the parked copy.
+              const carriedOps = carried.ops;
               const transport = new HttpTransport(apiBase, () => linked.credential);
-              const refused = await sendCarried(carried, linked.epoch, async (request) => {
-                const response = await transport.push(request);
-                if (response.status !== 200 || !('results' in response.body)) throw new Error('No pude llegar a tu cuenta. No se borró nada: vuelve a intentarlo.');
-                return response.body.results;
-              });
+              const refused = await sendCarriedWork(
+                current.store, carried, linked.epoch,
+                { deviceId: linked.deviceId, deviceCode: linked.deviceCode }, transport, () => Crypto.randomUUID(),
+              );
               if (refused.length > 0) {
                 await dropCarried(current.store);
                 throw new Error(carryRefused(refused.length));
               }
-              const renumbered = carried.ops.filter((op) => op.entity === 'order' && op.kind === 'create' && carried.carried?.opIds.includes(op.opId));
+              const renumbered = carriedOps.filter((op) => op.entity === 'order' && op.kind === 'create' && carried.carried?.opIds.includes(op.opId));
               if (renumbered.length > 0) carriedNote = renumbered.length === 1 ? `Tu pedido tiene folio nuevo: ${String(renumbered[0]!.fields.folio)}.` : `Tus ${renumbered.length} pedidos tienen folio nuevo, desde ${String(renumbered[0]!.fields.folio)}.`;
             }
             dataScope = Crypto.randomUUID();

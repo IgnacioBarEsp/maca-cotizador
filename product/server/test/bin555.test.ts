@@ -4,7 +4,7 @@ import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { refundablePayments555, type RefundPayment555 } from '../../shared/src/domain/bin555';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { DeviceContext, Env } from '../src/env';
-import { push } from '../src/sync';
+import { push, RESERVED_PER_ATTEMPT } from '../src/sync';
 import { acceptedQuote, clientFields, confirmOrderFields, deviceOf, materialFields, newClient, orderFields, paymentFields, quoteFields, serverRecord, type TestClient } from './helpers';
 
 // Papelera del taller (#555). Fictitious data only: the repository is public (D-060).
@@ -652,6 +652,119 @@ describe('papelera del taller (#555)', () => {
       });
       expect(await paymentsOf(oid)).toBe(2);
       expect(await received(oid)).toBe(0);
+      expect(await reversalIdsOf(payment!)).toEqual([reversalId]);
+    });
+
+    it('reactiva con 60 abonos reales en un batch set-based constante dentro de 50 consultas', async () => {
+      const user = await newClient();
+      const { oid, history } = await cancelled(user, { confirm: true, outcome: 'reembolso' });
+      const payments: { id: string; amountCents: number }[] = [];
+      for (let index = 0; index < 60; index += 1) {
+        const paymentId = id();
+        const amountCents = 100 + index;
+        expect(await send(user, op(user, 'payment', paymentId, 'append', paymentFields(user, oid, amountCents)))).toMatchObject({ status: 'applied' });
+        payments.push({ id: paymentId, amountCents });
+      }
+      const reversals = payments.map(() => ({ paymentId: '', reversalId: id() }));
+      reversals.forEach((entry, index) => { entry.paymentId = payments[index]!.id; });
+      const activation = op(user, 'order', oid, 'update', {
+        state: 'pendiente_anticipo',
+        stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+      }, {
+        baseRevision: await revision('order', oid),
+        reactivateRefund117: {
+          confirmedCents: payments.reduce((sum, payment) => sum + payment.amountCents, 0),
+          reversals,
+          effectiveDate: '2026-11-29',
+        },
+      });
+      const budget = new QueryBudget();
+      const outcome = await push({ ...env, DB: countingDb(env.DB, budget) } as Env, device(user), [activation], budget, asOf);
+      const result = outcome.results[0]!;
+      expect(result).toMatchObject({ status: 'applied', record: { fields: { state: 'pendiente_anticipo' } } });
+      expect(result.related).toHaveLength(60);
+      expect(budget.used).toBeLessThanOrEqual(50);
+      expect(await paymentsOf(oid)).toBe(120);
+      expect(await received(oid)).toBe(0);
+      const { results: rows } = await env.DB.prepare(
+        `SELECT r.id, r.seq, r.created_seq, r.received, r.last_op_id, r.updated_by, r.fields,
+                c.seq AS log_seq, c.entity, c.entity_id, c.kind, c.actor, c.at
+         FROM records r LEFT JOIN change_log c ON c.seq = r.seq
+         WHERE r.entity = 'payment' AND r.last_op_id = ? ORDER BY r.seq`,
+      ).bind(activation.opId).all<Record<string, unknown>>();
+      expect(rows).toHaveLength(60);
+      const byReversal = new Map(rows.map((row) => [String(row.id), row]));
+      const { results: links } = await env.DB.prepare(
+        `SELECT pr.reverses, pr.payment_id FROM payment_reversal pr
+         JOIN records r ON r.id = pr.payment_id
+         WHERE r.entity = 'payment' AND r.last_op_id = ?`,
+      ).bind(activation.opId).all<{ reverses: string; payment_id: string }>();
+      expect(links).toHaveLength(60);
+      const linksByReversal = new Map(links.map((link) => [link.payment_id, link.reverses]));
+      for (const [index, entry] of reversals.entries()) {
+        const row = byReversal.get(entry.reversalId);
+        expect(row).toMatchObject({
+          seq: row?.log_seq, created_seq: row?.log_seq, received: null,
+          last_op_id: activation.opId, updated_by: user.link.deviceCode,
+          entity: 'payment', entity_id: entry.reversalId, kind: 'append',
+          actor: user.link.deviceCode, at: new Date(asOf).toISOString(),
+        });
+        expect(JSON.parse(String(row?.fields))).toMatchObject({
+          orderId: oid, amountCents: -payments[index]!.amountCents, reverses: entry.paymentId,
+          createdBy: user.link.uid, createdAt: new Date(asOf).toISOString(),
+          effectiveDate: '2026-11-29', note: 'Reembolso al cancelar',
+        });
+        expect(linksByReversal.get(entry.reversalId)).toBe(entry.paymentId);
+      }
+      const replay = await send(user, activation);
+      expect(replay).toMatchObject({ status: 'duplicate' });
+      expect(replay.related).toHaveLength(60);
+      expect(await paymentsOf(oid)).toBe(120);
+      expect(await reversalIdsOf(payments[0]!.id)).toEqual([reversals[0]!.reversalId]);
+    });
+
+    it('deja prefijo cerca del presupuesto con reintento y el siguiente push completa sin duplicar', async () => {
+      const user = await newClient();
+      const { oid, history, payment } = await cancelled(user, { confirm: true, outcome: 'reembolso', paid: 300 });
+      const reversalId = id();
+      const activation = op(user, 'order', oid, 'update', {
+        state: 'pendiente_anticipo',
+        stateHistory: JSON.stringify([...history, { from: 'cancelado', to: 'pendiente_anticipo', at, by: user.link.uid }]),
+      }, {
+        baseRevision: await revision('order', oid),
+        reactivateRefund117: {
+          confirmedCents: 300,
+          reversals: [{ paymentId: payment!, reversalId }],
+          effectiveDate: '2026-11-29',
+        },
+      });
+      let fail = true;
+      const flaky = new Proxy(env.DB, {
+        get(target, property) {
+          if (property === 'batch') {
+            return async (statements: D1PreparedStatement[]) => {
+              if (fail) {
+                fail = false;
+                throw new Error('guard');
+              }
+              return target.batch(statements);
+            };
+          }
+          const value = Reflect.get(target, property, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      const budget = new QueryBudget(RESERVED_PER_ATTEMPT * 2 - 1);
+      const first = await push({ ...env, DB: countingDb(flaky, budget) } as Env, device(user), [activation], budget, asOf);
+      expect(first.results).toEqual([]);
+      expect(first.retries).toBe(1);
+      expect(budget.used).toBeLessThanOrEqual(budget.limit);
+      expect(await fields('order', oid)).toMatchObject({ state: 'cancelado' });
+      expect(await paymentsOf(oid)).toBe(1);
+      expect(await reversalIdsOf(payment!)).toEqual([]);
+      const retry = await send(user, activation);
+      expect(retry).toMatchObject({ status: 'applied', related: [{ id: reversalId }] });
+      expect(await paymentsOf(oid)).toBe(2);
       expect(await reversalIdsOf(payment!)).toEqual([reversalId]);
     });
 

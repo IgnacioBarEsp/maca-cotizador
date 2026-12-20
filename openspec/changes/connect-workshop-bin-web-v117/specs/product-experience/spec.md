@@ -88,11 +88,11 @@ A cancelled order SHALL return to its previous state and to Agenda with its date
 #### Scenario: The cancellation refunded the money
 
 - **WHEN** an administrator reactivates an order whose cancellation recorded a refund
-- **THEN** the order returns to «Falta anticipo», the confirmation says the advance is charged again and which amount it writes down as given back, the same confirmation appends the reversal of each positive payment still counted, with the note «Reembolso al cancelar», ahead of the order, «Recibido» reads 0, and confirming it later asks for a payment or a reason
+- **THEN** the order returns to «Falta anticipo», the confirmation says the advance is charged again and which amount it writes down as given back, the same confirmation appends the reversal of each positive payment still counted, with the note «Reembolso al cancelar», in one atomic write with the order, «Recibido» reads 0, and confirming it later asks for a payment or a reason
 
 #### Scenario: A refund without its reversals
 
-- **WHEN** a reactivation of an order cancelled with a refund reaches the server while a positive payment of that order has no reversal
+- **WHEN** a reactivation of an order cancelled with a refund reaches the server without the exact confirmed set of effective payments and their reversals
 - **THEN** the server rejects it with `refund_reversal_required` and the order stays cancelled
 
 #### Scenario: Delivery data already retired

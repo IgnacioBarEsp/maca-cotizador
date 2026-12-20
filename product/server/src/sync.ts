@@ -57,6 +57,7 @@ const PRESENTATIONS_LOG_KIND = 'update_presentations';
 const FOLIO_PATTERN = /^D\d{1,9}-\d{4,9}$/;
 /**
  * Most D1 statements one attempt of one operation can prepare (measured per kind in budget.test.ts).
+ * The #555 refund lane is constant too: up to 60 reversals prepare three set-based writes and stay at 12.
  * An attempt starts only when this much budget is left, so a push never crosses the per-invocation limit.
  */
 export const RESERVED_PER_ATTEMPT = 12;
@@ -659,18 +660,32 @@ async function planOperation(
       let returnedRecord: number | undefined;
       if (refundPlan) {
         // Same batch as the order and the revision guard: each reversal is written once, with its payment_reversal row.
-        for (const reversal of refundPlan.reversals) {
+        // #555: three set-based statements keep the refund lane constant (up to 60 reversals) inside the D1 budget.
+        if (refundPlan.reversals.length > 0) {
+          const bundle = JSON.stringify(refundPlan.reversals.map(({ paymentId, reversalId, fields }) => ({
+            paymentId, reversalId, fields: JSON.stringify(fields),
+            received: receivedInstants('payment', null, fields, null, nowIso),
+          })));
           statements.push(
-            log('payment', reversal.reversalId, 'append'),
+            env.DB.prepare(
+              `INSERT INTO change_log (entity, entity_id, kind, actor, at)
+               SELECT 'payment', json_extract(j.value, '$.reversalId'), 'append', ?, ?
+               FROM json_each(?) AS j ORDER BY j.key`,
+            ).bind(device.code, nowIso, bundle),
             env.DB.prepare(
               `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
-               VALUES ('payment', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?)`,
-            ).bind(
-              reversal.reversalId, op.opId, device.code, JSON.stringify(reversal.fields),
-              receivedInstants('payment', null, reversal.fields, null, nowIso),
-            ),
-            env.DB.prepare('INSERT INTO payment_reversal (reverses, payment_id) VALUES (?, ?)')
-              .bind(reversal.paymentId, reversal.reversalId),
+               SELECT 'payment', json_extract(j.value, '$.reversalId'), 1, ?, ?, c.seq, c.seq, NULL,
+                 json_extract(j.value, '$.fields'), json_extract(j.value, '$.received')
+               FROM json_each(?) AS j
+               JOIN change_log c ON c.entity = 'payment' AND c.entity_id = json_extract(j.value, '$.reversalId')
+                 AND c.seq > (SELECT seq FROM records WHERE entity = 'order' AND id = ?)
+               ORDER BY j.key`,
+            ).bind(op.opId, device.code, bundle, op.entityId),
+            env.DB.prepare(
+              `INSERT INTO payment_reversal (reverses, payment_id)
+               SELECT json_extract(j.value, '$.paymentId'), json_extract(j.value, '$.reversalId')
+               FROM json_each(?) AS j ORDER BY j.key`,
+            ).bind(bundle),
           );
         }
         returnedRecord = statements.length;

@@ -1,13 +1,13 @@
 // Which account the local data belong to, and what signing in does with them (#262).
 // Kept apart from useSession so the decisions can be tested without React or the phone.
-import { META, hiddenKeys } from '../../../shared/src/protocol/engine';
+import { META, hiddenKeys, sendCarriedWork117, type CarriedRefusal, type EngineIdentity, type Transport } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { recordKey } from '../../../shared/src/protocol/store';
-import type { EntityName, Operation } from '../../../shared/src/protocol/types';
+import type { EntityName, Operation, OpResult, PushRequest } from '../../../shared/src/protocol/types';
 import { carryOp, LOCAL_AUTHOR_ID, reauthor, splitCarried } from '../../../shared/src/protocol/carry';
 
 // The pure part of «Llevarlo a mi cuenta» lives in shared, so the Worker's tests check it without the app (P-43, #384).
-export { CARRIED, LOCAL_AUTHOR_ID, reauthor, sendCarried } from '../../../shared/src/protocol/carry';
+export { CARRIED, LOCAL_AUTHOR_ID, reauthor } from '../../../shared/src/protocol/carry';
 import { pendingImages } from '../catalog/images';
 import { recoveredMeta } from '../sync/recovered';
 
@@ -467,7 +467,9 @@ export async function restoreParked(store: RecordStore, parked: ParkedWork): Pro
   }
   const known = new Set((await store.listConflicts()).map((conflict) => conflict.opId));
   const conflicts = parked.conflicts.filter((conflict) => !known.has(conflict.opId));
-  if (conflicts.length > 0) await store.applyPullPage([], {}, conflicts);
+  const queuedKeys = new Set(parked.ops.map((op) => recordKey(op.entity, op.entityId)));
+  const rest = parked.records.filter((record) => !queuedKeys.has(recordKey(record.entity, record.id)));
+  if (conflicts.length > 0 || rest.length > 0) await store.applyPullPage(rest, {}, conflicts);
   const current = await store.getMeta(META.recovered);
   const recovered = parked.recovered ? mergeRecovered(current, parked.recovered) : null;
   // P-19 B: what she had marked «Ya lo capturé» stays hidden, for the records that are in the list again.
@@ -695,6 +697,63 @@ export async function carryLocalWork(store: RecordStore, target: CarryTarget): P
   };
   await writeAside(store, { ...aside, parked: [...aside.parked.filter((item) => item.uid !== target.uid), entry] });
   return entry;
+}
+
+/** Copies the canonical ACK of a carried send back onto the parked copy before the switch restores it. */
+function applyCarriedAck(carried: ParkedWork, result: Awaited<ReturnType<typeof sendCarriedWork117>>): void {
+  carried.ops = result.pending;
+  carried.records = result.records;
+}
+
+/**
+ * Sends the guest work through the protocol engine (same ordering, idempotency, atomic refund payload and exact CAS
+ * revisions as a linked device). The promise returns the refused operations, or none after updating the carried copy
+ * with the Worker's canonical ACK. Throwing or returning refusals leaves the original guest work untouched.
+ */
+export async function sendCarried(
+  carried: ParkedWork,
+  epoch: string,
+  push: (request: PushRequest) => Promise<OpResult[]>,
+): Promise<CarriedRefusal[]> {
+  let count = 0;
+  const transport: Transport = {
+    push: async (request) => ({ status: 200, body: { epoch, results: await push(request) } }),
+    pull: async () => ({
+      status: 200,
+      body: { epoch, records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, capabilities: ['orders-v1'] },
+    }),
+  };
+  const result = await sendCarriedWork117(
+    carried, epoch, { deviceId: carried.deviceId, deviceCode: carried.deviceCode }, transport, () => `carried-${++count}`,
+  );
+  if (result.refused.length > 0) return result.refused;
+  applyCarriedAck(carried, result);
+  return [];
+}
+
+/**
+ * Real «Llevarlo a mi cuenta» send: runs the engine against the linked credential, persists the canonical ACK in the
+ * parked copy (the phone is wiped after it), and keeps the copy and the guest work untouched on refusal or failure.
+ */
+export async function sendCarriedWork(
+  store: RecordStore,
+  carried: ParkedWork,
+  epoch: string,
+  identity: EngineIdentity,
+  transport: Transport,
+  newId: () => string,
+): Promise<CarriedRefusal[]> {
+  const result = await sendCarriedWork117(carried, epoch, identity, transport, newId);
+  if (result.refused.length > 0) return result.refused;
+  applyCarriedAck(carried, result);
+  const aside = await readAside(store);
+  if (aside.parked.some((entry) => entry.uid === carried.uid && entry.deviceId === carried.deviceId)) {
+    await writeAside(store, {
+      ...aside,
+      parked: aside.parked.map((entry) => entry.uid === carried.uid && entry.deviceId === carried.deviceId ? carried : entry),
+    });
+  }
+  return [];
 }
 
 /** Takes back what «Llevarlo a mi cuenta» put aside, when she erases or stays instead (revisión #384, m1). */

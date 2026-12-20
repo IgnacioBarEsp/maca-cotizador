@@ -1,9 +1,10 @@
 // Papelera montada (#555) sobre un DOM falso, como Dates117.test.ts. Datos ficticios.
-import { act, createElement, useEffect, useState, type ReactNode } from 'react';
+import { act, createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   binTrackerForScope555, initialBinTracker555,
-  type BinEntry555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type ReactivateResult555, type ReactivateState555,
+  type BinEntry555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type BinTrackerTransact555,
+  type ReactivateResult555, type ReactivateState555,
   type ReactivateTrack555, type RestoreResult555, type RestoreState555, type RestoreTrack555,
 } from '../catalog/bin555';
 import { Bin555 } from './Bin555.web';
@@ -150,44 +151,73 @@ async function renderSnapshot(port: BinScreenPort555, snapshot: string) {
   await settle();
 }
 
-function TrackerHost({ port, snapshot, show, scope }: {
+type TrackerControl555 = {
+  transact: BinTrackerTransact555;
+  state: () => BinTrackerState555;
+};
+type TrackerControlRef555 = { current: TrackerControl555 | null };
+
+function useSyncTracker555(scope: string) {
+  const [stored, setStored] = useState<BinTrackerState555>(() => initialBinTracker555(scope));
+  const owner = useRef<{ scope: string; state: BinTrackerState555 }>({ scope, state: stored });
+  if (owner.current.scope !== scope) owner.current = { scope, state: initialBinTracker555(scope) };
+  useEffect(() => {
+    setStored((previous) => (previous.scope === scope ? previous : initialBinTracker555(scope)));
+  }, [scope]);
+  const transact = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555 | null) => {
+    const current = owner.current;
+    if (current.scope !== scope) return null;
+    const next = updater(current.state);
+    if (!next || next.scope !== scope) return null;
+    owner.current = { scope, state: next };
+    setStored(next);
+    return next;
+  }, [scope]);
+  const update = useCallback((updater: (previous: BinTrackerState555) => BinTrackerState555) => {
+    transact(updater);
+  }, [transact]);
+  return { state: binTrackerForScope555(stored, scope), owner, update, transact };
+}
+
+function TrackerHost({ port, snapshot, show, scope, control }: {
   port: BinScreenPort555;
   snapshot: string;
   show: boolean;
   scope: string;
+  control?: TrackerControlRef555;
 }) {
-  const [stored, setStored] = useState<BinTrackerState555>(() => initialBinTracker555(scope));
-  useEffect(() => {
-    setStored((previous) => (previous.scope === scope ? previous : initialBinTracker555(scope)));
-  }, [scope]);
-  const state = binTrackerForScope555(stored, scope);
+  const tracker = useSyncTracker555(scope);
+  if (control) control.current = { transact: tracker.transact, state: () => tracker.owner.current.state };
   if (!show) return createElement('div', { 'data-testid': 'elsewhere' });
   return createElement(Bin555, {
     port,
     snapshot,
     back() {},
-    tracker: { scope, state, update: setStored },
+    tracker: { scope, state: tracker.state, update: tracker.update, transact: tracker.transact },
   });
 }
 
-async function mountHost(port: BinScreenPort555, options: { show?: boolean; scope?: string; snapshot?: string } = {}) {
+async function mountHost(port: BinScreenPort555, options: { show?: boolean; scope?: string; snapshot?: string; control?: TrackerControlRef555 } = {}) {
   container = Object.assign(makeNode(1, 'DIV'), { ownerDocument: fakeDoc });
   root = createRoot(container);
   await renderHost(port, options);
 }
 
-async function renderHost(port: BinScreenPort555, options: { show?: boolean; scope?: string; snapshot?: string } = {}) {
-  const { show = true, scope = 'w1\u0002s1', snapshot = '1' } = options;
-  await act(async () => { root?.render(createElement(TrackerHost, { port, snapshot, show, scope })); });
+async function renderHost(port: BinScreenPort555, options: { show?: boolean; scope?: string; snapshot?: string; control?: TrackerControlRef555 } = {}) {
+  const { show = true, scope = 'w1\u0002s1', snapshot = '1', control } = options;
+  await act(async () => { root?.render(createElement(TrackerHost, { port, snapshot, show, scope, control })); });
   await settle();
 }
 
 function MoveTrackerHarness({ base, tick, scope }: { base: Omit<BinPort555, 'tracker'>; tick: number; scope: string }) {
-  const [tracker, setTracker] = useState<BinTrackerState555>(() => initialBinTracker555(scope));
-  const move = useBinMove555({ ...base, tracker: { scope, state: tracker, update: setTracker } });
+  const tracker = useSyncTracker555(scope);
+  const move = useBinMove555({
+    ...base,
+    tracker: { scope, state: tracker.state, update: tracker.update, transact: tracker.transact },
+  });
   return createElement('div', null,
     createElement('button', { 'data-testid': 'bin-open-move', onClick: () => move.open('material', 'm-1', 'Rosa ficticia') }, 'Abrir'),
-    createElement('div', { 'data-testid': 'bin-tracker-state' }, JSON.stringify(tracker)),
+    createElement('div', { 'data-testid': 'bin-tracker-state' }, JSON.stringify(tracker.state)),
     move.sheet,
     move.notice,
   );
@@ -640,6 +670,201 @@ describe('Papelera web (#555)', () => {
     expect(byTestId('bin-reactivate')[0]?.textContent).toBe('Reactivando…');
   });
 
+  it('conserva el seguimiento si se vuelve antes de que port.reactivate devuelva el opId', async () => {
+    let rows: BinEntry555[] = [ORDER];
+    let resolveReactivate!: (result: ReactivateResult555) => void;
+    const reactivate = vi.fn(() => new Promise<ReactivateResult555>((resolve) => { resolveReactivate = resolve; }));
+    let acked = false;
+    const reactivateState = vi.fn(async (track: ReactivateTrack555): Promise<ReactivateState555> => (
+      acked ? { status: 'reactivated' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = makePort([], { load: async () => rows, reactivate, reactivateState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false });
+    expect(byTestId('bin-screen')).toHaveLength(0);
+    await act(async () => { resolveReactivate({ status: 'pending', opId: 'op-r', returnsTo: 'pendiente_anticipo' }); });
+    await settle();
+    rows = [];
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: true });
+    expect(reactivateState).toHaveBeenCalledWith({ opId: 'op-r', kind: 'order', id: 'o-1', returnsTo: 'pendiente_anticipo' });
+    expect(byTestId('bin-row')).toHaveLength(1);
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Reactivación pendiente: Pedido D3-0007. Te avisaremos cuando quede confirmada.');
+    const pendingButton = byTestId('bin-reactivate')[0];
+    if (!pendingButton) throw new Error('No se encontró el botón pendiente');
+    expect(isDisabled555(pendingButton)).toBe(true);
+    expect(pendingButton.textContent).toBe('Reactivando…');
+    await press(pendingButton);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    expect(byTestId('bin-reactivate-confirm')).toHaveLength(0);
+    acked = true;
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '3', show: true });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    expect(byTestId('bin-row')).toHaveLength(0);
+  });
+
+  it('conserva el aviso de reactivado si port.reactivate confirma después de volver', async () => {
+    let resolveReactivate!: (result: ReactivateResult555) => void;
+    const reactivate = vi.fn(() => new Promise<ReactivateResult555>((resolve) => { resolveReactivate = resolve; }));
+    const reactivateState = vi.fn(async (track: ReactivateTrack555): Promise<ReactivateState555> => ({ status: 'pending', opId: track.opId }));
+    const port = makePort([ORDER], { reactivate, reactivateState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false });
+    await act(async () => { resolveReactivate({ status: 'reactivated', returnsTo: 'pendiente_anticipo' }); });
+    await settle();
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: true });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    expect(reactivateState).not.toHaveBeenCalled();
+  });
+
+  it('al volver y reentrar antes de que port.reactivate resuelva la fila sigue reservada y no se reintenta', async () => {
+    let rows: BinEntry555[] = [ORDER];
+    let resolveReactivate!: (result: ReactivateResult555) => void;
+    const reactivate = vi.fn(() => new Promise<ReactivateResult555>((resolve) => { resolveReactivate = resolve; }));
+    let acked = false;
+    const reactivateState = vi.fn(async (track: ReactivateTrack555): Promise<ReactivateState555> => (
+      acked ? { status: 'reactivated' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = makePort([], { load: async () => rows, reactivate, reactivateState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false });
+    expect(byTestId('bin-screen')).toHaveLength(0);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: true });
+    expect(byTestId('bin-row')).toHaveLength(1);
+    const pendingButton = byTestId('bin-reactivate')[0];
+    if (!pendingButton) throw new Error('No se encontró el botón pendiente');
+    expect(isDisabled555(pendingButton)).toBe(true);
+    expect(pendingButton.textContent).toBe('Reactivando…');
+    expect(pendingButton.attributes['aria-label']).toBe('Reactivando pedido D3-0007');
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Reactivación pendiente: Pedido D3-0007. Te avisaremos cuando quede confirmada.');
+    expect(byTestId('bin-reactivate-confirm')).toHaveLength(0);
+    await press(pendingButton);
+    await press(pendingButton);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    expect(reactivateState).not.toHaveBeenCalled();
+    await act(async () => { resolveReactivate({ status: 'pending', opId: 'op-r', returnsTo: 'pendiente_anticipo' }); });
+    await settle();
+    expect(reactivateState).toHaveBeenCalledWith({ opId: 'op-r', kind: 'order', id: 'o-1', returnsTo: 'pendiente_anticipo' });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Reactivación pendiente: Pedido D3-0007. Te avisaremos cuando quede confirmada.');
+    acked = true;
+    rows = [];
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: true });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    expect(byTestId('bin-row')).toHaveLength(0);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+  });
+
+  it('al volver y reentrar antes de que port.restore resuelva la fila sigue reservada y no se reintenta', async () => {
+    let rows: BinEntry555[] = [SUPPLY];
+    let resolveRestore!: (result: RestoreResult555) => void;
+    const restore = vi.fn(() => new Promise<RestoreResult555>((resolve) => { resolveRestore = resolve; }));
+    let acked = false;
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => (
+      acked ? { status: 'restored' } : { status: 'pending', opId: track.opId }
+    ));
+    const port = makePort([], { load: async () => rows, restore, restoreState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-restore')[0]);
+    expect(restore).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false });
+    expect(byTestId('bin-screen')).toHaveLength(0);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: true });
+    expect(byTestId('bin-row')).toHaveLength(1);
+    const pendingButton = byTestId('bin-restore')[0];
+    if (!pendingButton) throw new Error('No se encontró el botón pendiente');
+    expect(isDisabled555(pendingButton)).toBe(true);
+    expect(pendingButton.textContent).toBe('Recuperando…');
+    expect(pendingButton.attributes['aria-label']).toBe('Recuperando Rosa ficticia');
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperación pendiente: Rosa ficticia. Te avisaremos cuando quede guardada.');
+    await press(pendingButton);
+    await press(pendingButton);
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(restoreState).not.toHaveBeenCalled();
+    await act(async () => { resolveRestore({ status: 'pending', opId: 'op-1' }); });
+    await settle();
+    expect(restoreState).toHaveBeenCalledWith({ opId: 'op-1', kind: 'material', id: 'm-1' });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperación pendiente: Rosa ficticia. Te avisaremos cuando quede guardada.');
+    acked = true;
+    rows = [];
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '2', show: true });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Recuperado: Rosa ficticia.');
+    expect(byTestId('bin-row')).toHaveLength(0);
+    expect(restore).toHaveBeenCalledTimes(1);
+  });
+
+  it('un intento viejo del mismo scope no pisa el aviso de una reactivación posterior', async () => {
+    let resolveFirst!: (result: ReactivateResult555) => void;
+    let calls = 0;
+    const reactivate = vi.fn((_entry: BinEntry555) => {
+      calls += 1;
+      if (calls === 1) return new Promise<ReactivateResult555>((resolve) => { resolveFirst = resolve; });
+      return Promise.resolve<ReactivateResult555>({ status: 'reactivated', returnsTo: 'pendiente_anticipo' });
+    });
+    const reactivateState = vi.fn(async (track: ReactivateTrack555): Promise<ReactivateState555> => ({
+      status: 'pending', opId: track.opId,
+    }));
+    const port = makePort([ORDER], { reactivate, reactivateState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w2\u0002s2', snapshot: '2', show: true });
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '3', show: true });
+    expect(byTestId('bin-status')).toHaveLength(0);
+    expect(isDisabled555(byTestId('bin-reactivate')[0])).toBe(false);
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(2);
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    await act(async () => { resolveFirst({ status: 'pending', opId: 'op-old', returnsTo: 'pendiente_anticipo' }); });
+    await settle();
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    expect(byTestId('bin-alert')).toHaveLength(0);
+    expect(reactivateState).not.toHaveBeenCalled();
+  });
+
+  it('una reactivación retenida no cruza de scope ni vuelve al anterior', async () => {
+    let resolveFirst!: (result: ReactivateResult555) => void;
+    let calls = 0;
+    const reactivate = vi.fn((_entry: BinEntry555) => {
+      calls += 1;
+      if (calls === 1) return new Promise<ReactivateResult555>((resolve) => { resolveFirst = resolve; });
+      return Promise.resolve<ReactivateResult555>({ status: 'reactivated', returnsTo: 'pendiente_anticipo' });
+    });
+    const reactivateState = vi.fn(async (track: ReactivateTrack555): Promise<ReactivateState555> => ({
+      status: 'pending', opId: track.opId,
+    }));
+    const port = makePort([ORDER], { reactivate, reactivateState });
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1' });
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w2\u0002s2', snapshot: '2', show: true });
+    expect(byTestId('bin-status')).toHaveLength(0);
+    expect(byTestId('bin-alert')).toHaveLength(0);
+    expect(isDisabled555(byTestId('bin-reactivate')[0])).toBe(false);
+    await press(byTestId('bin-reactivate')[0]);
+    await press(byTestId('bin-reactivate-confirm')[0]);
+    expect(reactivate).toHaveBeenCalledTimes(2);
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    await act(async () => { resolveFirst({ status: 'pending', opId: 'op-old', returnsTo: 'pendiente_anticipo' }); });
+    await settle();
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Pedido D3-0007 reactivado. Volvió a Agenda.');
+    expect(reactivateState).not.toHaveBeenCalled();
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '3', show: true });
+    expect(byTestId('bin-status')).toHaveLength(0);
+    expect(byTestId('bin-alert')).toHaveLength(0);
+    expect(isDisabled555(byTestId('bin-reactivate')[0])).toBe(false);
+    expect(byTestId('bin-reactivate')[0]?.textContent).toBe('Reactivar');
+  });
+
   it('el seguimiento está ligado al scope de taller y sesión y no se fuga al cambiar de scope', async () => {
     const restore = vi.fn(async () => ({ status: 'pending', opId: 'op-1' }) as const);
     const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => ({ status: 'pending', opId: track.opId }));
@@ -746,8 +971,61 @@ describe('Papelera web (#555)', () => {
     expect(restoreState).not.toHaveBeenCalled();
     await renderHost(port, { scope: 'w1\u0002s1', snapshot: '3', show: true });
     expect(byTestId('bin-status')).toHaveLength(0);
-    expect(byTestId('bin-restore')[0]?.textContent).toBe('Recuperar');
     expect(restoreState).not.toHaveBeenCalled();
+  });
+
+  it('un guardado externo síncrono no se pierde al remontar cuando termina una recuperación atrasada', async () => {
+    let resolveRestore!: (result: RestoreResult555) => void;
+    const restore = vi.fn(() => new Promise<RestoreResult555>((resolve) => { resolveRestore = resolve; }));
+    const restoreState = vi.fn(async (track: RestoreTrack555): Promise<RestoreState555> => (
+      { status: 'pending', opId: track.opId }
+    ));
+    const port = makePort([SUPPLY], { restore, restoreState });
+    const control: TrackerControlRef555 = { current: null };
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1', control });
+    await press(byTestId('bin-restore')[0]);
+    expect(restore).toHaveBeenCalledTimes(1);
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: false, control });
+    let external: BinTrackerState555 | null = null;
+    await act(async () => {
+      external = control.current?.transact((previous) => ({
+        ...previous,
+        tracks: [
+          ...previous.tracks,
+          {
+            action: 'restore',
+            track: { opId: 'op-externo', kind: 'client', id: 'c-1' },
+            name: 'Inés Ficticia',
+          },
+        ],
+        status: 'Guardado externo pendiente.',
+      })) ?? null;
+    });
+    expect(external?.tracks.map((item) => item.track.opId)).toContain('op-externo');
+    await renderHost(port, { scope: 'w1\u0002s1', snapshot: '1', show: true, control });
+    expect(byTestId('bin-status')[0]?.textContent).toBe('Guardado externo pendiente.');
+    await act(async () => { resolveRestore({ status: 'pending', opId: 'op-1' }); });
+    await settle();
+    expect(control.current?.state().tracks.map((item) => item.track.opId).sort())
+      .toEqual(['op-1', 'op-externo']);
+  });
+
+  it('varias transacciones síncronas seguidas leen el estado actual y una transacción no cambia el scope', async () => {
+    const port = makePort([SUPPLY]);
+    const control: TrackerControlRef555 = { current: null };
+    await mountHost(port, { scope: 'w1\u0002s1', snapshot: '1', control });
+    let results: (BinTrackerState555 | null)[] = [];
+    await act(async () => {
+      const first = control.current?.transact((previous) => ({ ...previous, status: `${previous.status}uno` })) ?? null;
+      const second = control.current?.transact((previous) => ({ ...previous, status: `${previous.status} dos` })) ?? null;
+      const rejected = control.current?.transact((previous) => ({ ...previous, scope: 'w2\u0002s2' })) ?? null;
+      results = [first, second, rejected];
+    });
+    expect(results[0]?.status).toBe('uno');
+    expect(results[1]?.status).toBe('uno dos');
+    expect(results[2]).toBeNull();
+    expect(control.current?.state().status).toBe('uno dos');
+    expect(control.current?.state().scope).toBe('w1\u0002s1');
   });
 });
 
