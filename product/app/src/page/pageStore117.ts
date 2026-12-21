@@ -518,20 +518,16 @@ function legacyPublished117(latest: Latest117): PagePublished117 {
   };
 }
 
-/** Writes the full durable marker once a section is authored, preserving any marker or p5 legacy reading. */
-function markPublished117(
-  page: SettingPage117,
-  legacy: PagePublished117,
-  marks: PagePublished117,
-): SettingPage117 {
+/**
+ * Adds only the marks decided by this change. Existing true/false keys and absent keys of other groups stay
+ * untouched, so a p5 legacy reading remains effective without being materialized into the marker.
+ */
+function markPublished117(page: SettingPage117, marks: PagePublished117): SettingPage117 {
   const marker = page.published;
   return {
     ...page,
     published: {
-      bouquets: marker?.bouquets ?? legacy.bouquets ?? false,
-      reviews: marker?.reviews ?? legacy.reviews ?? false,
-      blog: marker?.blog ?? legacy.blog ?? false,
-      redes: marker?.redes ?? legacy.redes ?? false,
+      ...(marker ?? {}),
       ...marks,
     },
   };
@@ -691,7 +687,7 @@ function planChange117(
     const nextReviews = applyReview117(basePage.reviews ?? [], latestPage.reviews ?? [], change);
     const nextPage = clonePage(latestPage);
     nextPage.reviews = nextReviews;
-    plan.page = markPublished117(nextPage, legacyPublished, { reviews: true });
+    plan.page = markPublished117(nextPage, { reviews: true });
     if (change.photos && change.photos.size > 0) plan.prepared = change.photos;
     return plan;
   }
@@ -702,7 +698,6 @@ function planChange117(
     if (kind !== undefined) {
       plan.page = markPublished117(
         clonePage(latestPage),
-        legacyPublished,
         kind === 'blog' ? { blog: true } : { redes: true },
       );
     }
@@ -746,17 +741,23 @@ function planChange117(
   const decidesVisibility = change.page !== undefined
     && Object.hasOwn(change.page, 'visible')
     && change.page.visible !== undefined;
-  const markerAlready = latestPage.published?.bouquets === true;
+  const markerBouquets = latestPage.published?.bouquets;
+  const markerAlready = markerBouquets === true;
   const firstVisibility = decidesVisibility && !markerAlready;
   if (firstVisibility) {
     // First explicit decision (#565 p7): model + durable marker travel in one typed companion operation.
-    plan.page = markPublished117(clonePage(latestPage), legacyPublished, { bouquets: true });
+    // Other groups keep their durable marks, or stay absent so their p5 legacy reading remains effective.
+    plan.page = markPublished117(clonePage(latestPage), { bouquets: true });
   } else if (markerAlready) {
     // Common transition after the marker is durable: the model update alone stays valid.
     plan.page = undefined;
+  } else if (markerBouquets === undefined && !legacyPublished.bouquets) {
+    // Remaining edits (photo, 3D, name...) never decide visibility; lock the previous non-authoritative state
+    // only when the p5 reading is false, without materializing legacy true or any other group.
+    plan.page = markPublished117(clonePage(latestPage), { bouquets: false });
   } else {
-    // Remaining edits (photo, 3D, name...) never decide visibility; preserve the previous authoritative state.
-    plan.page = markPublished117(clonePage(latestPage), legacyPublished, {});
+    // Durable false or an already-effective legacy true stays as it is; an ordinary edit never materializes it.
+    plan.page = undefined;
   }
   const fields = change.fields
     ? planModelFields117(

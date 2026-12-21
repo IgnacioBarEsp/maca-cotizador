@@ -53,7 +53,7 @@ import { JSON_FIELD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAl
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
 import { readPaired117 } from '../../shared/src/domain/paired-quote117';
-import { readModelPage117, readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
+import { checkPagePosts117, readModelPage117, readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
 import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
@@ -971,22 +971,31 @@ async function planOperation(
         if (afterSettingPage.published?.bouquets !== true) {
           return invalid(op, 'bad_fields:page117:publicado', current);
         }
-        const comparableSettingPage = (page: typeof beforeSettingPage) => JSON.stringify({
-          prices: page.prices,
-          ...(page.priceDecision === undefined ? {} : { priceDecision: page.priceDecision }),
-          ...(page.featuredModelId === undefined ? {} : { featuredModelId: page.featuredModelId }),
-          ...(page.nosotras === undefined ? {} : {
-            nosotras: Object.fromEntries(Object.entries(page.nosotras).sort(([a], [b]) => a.localeCompare(b))),
-          }),
-          ...(page.reviews === undefined ? {} : { reviews: page.reviews }),
-          // Keep every other published flag in the comparison, normalized to false when absent: only bouquets changes.
-          published: {
-            reviews: page.published?.reviews ?? false,
-            blog: page.published?.blog ?? false,
-            redes: page.published?.redes ?? false,
-          },
-        });
-        if (comparableSettingPage(beforeSettingPage) !== comparableSettingPage(afterSettingPage)) {
+        const effectiveOtherPublished = (fields: Fields) => {
+          const page = readSettingPage117(fields.page117);
+          // p5 legacy fallback: an absent mark is effective through the saved lists, not automatically false.
+          const savedPosts = typeof fields.pagePosts117 === 'string' && checkPagePosts117(fields.pagePosts117) === null;
+          return {
+            reviews: page.published?.reviews ?? Object.hasOwn(page, 'reviews'),
+            blog: page.published?.blog ?? savedPosts,
+            redes: page.published?.redes ?? savedPosts,
+          };
+        };
+        const comparableSettingPage = (fields: Fields) => {
+          const page = readSettingPage117(fields.page117);
+          return JSON.stringify({
+            prices: page.prices,
+            ...(page.priceDecision === undefined ? {} : { priceDecision: page.priceDecision }),
+            ...(page.featuredModelId === undefined ? {} : { featuredModelId: page.featuredModelId }),
+            ...(page.nosotras === undefined ? {} : {
+              nosotras: Object.fromEntries(Object.entries(page.nosotras).sort(([a], [b]) => a.localeCompare(b))),
+            }),
+            ...(page.reviews === undefined ? {} : { reviews: page.reviews }),
+            // Only bouquets changes: other groups keep their durable mark or their effective p5 legacy reading.
+            published: effectiveOtherPublished(fields),
+          });
+        };
+        if (comparableSettingPage(beforeSetting) !== comparableSettingPage(mergedSetting)) {
           return invalid(op, 'bad_fields:page117:publicado', current);
         }
         const beforeModelPage = readModelPage117(before.page117) ?? { visible: false };
@@ -1009,9 +1018,12 @@ async function planOperation(
       } else if (op.entity === 'setting' && op.fields.page117 !== undefined) {
         const beforeSettingPage = readSettingPage117(before.page117);
         const afterSettingPage = readSettingPage117(merged.page117);
-        // An ordinary setting write never makes bouquets authoritative (false -> true), not even together with prices,
-        // posts or reviews; only the typed companion may do that. Other sections that keep bouquets equal stay valid.
-        if (beforeSettingPage.published?.bouquets !== true && afterSettingPage.published?.bouquets === true) {
+        // An ordinary setting write never makes bouquets authoritative (false/absent -> true) nor erases durable
+        // authority (true -> false/absent), even together with prices, posts or reviews; only the typed companion
+        // may make bouquets authoritative. Writes that keep that authority state equal stay valid.
+        const beforeAuthoritative = beforeSettingPage.published?.bouquets === true;
+        const afterAuthoritative = afterSettingPage.published?.bouquets === true;
+        if (beforeAuthoritative !== afterAuthoritative) {
           return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
         }
       }

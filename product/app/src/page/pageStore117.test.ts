@@ -398,11 +398,11 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       },
     });
     expect(JSON.parse(String(pending[0]?.op.pageVisibility117?.fields.page117))).toEqual({
-      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
+      prices: 'off', published: { bouquets: true },
     });
     const storedSetting = await store.getRecord('setting', SETTING_ID);
     expect(JSON.parse(String(storedSetting?.fields.page117))).toEqual({
-      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
+      prices: 'off', published: { bouquets: true },
     });
   });
 
@@ -418,8 +418,8 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       visible: true,
     });
     const setting = await store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(setting?.fields.page117))).toMatchObject({
-      published: { bouquets: true, reviews: false, blog: false, redes: false },
+    expect(JSON.parse(String(setting?.fields.page117))).toEqual({
+      prices: 'off', published: { bouquets: true },
     });
     await ackPageVisibility117(store, (op, { model, setting: currentSetting }) => ({
       opId: op.opId,
@@ -435,7 +435,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     await store.applyPullPage([deleted], {});
     const after = await loadPage117(deps, live, NOW);
     expect(after.bouquets).toEqual([]);
-    expect(after.page.published).toEqual({ bouquets: true, reviews: false, blog: false, redes: false });
+    expect(after.page.published).toEqual({ bouquets: true });
     const publicPage = await publicPage117(store);
     expect(publicPage.published.bouquets).toBe(true);
     expect(publicPage.bouquets).toEqual([]);
@@ -449,7 +449,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     source = await savePage117(deps, live, source, {
       kind: 'model', id: 'r-luna', fields: { photoKey: KEY_A },
     }, NOW);
-    expect(source.page.published).toEqual({ bouquets: false, reviews: false, blog: false, redes: false });
+    expect(source.page.published).toEqual({ bouquets: false });
     expect((await publicPage117(store)).published.bouquets).toBe(false);
     await ackPending117(store);
     source = await loadPage117(deps, live, NOW);
@@ -572,16 +572,14 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const base = await loadPage117(deps, live, NOW);
     const blog = { id: 'b1', kind: 'blog' as const, title: 'Entrada ficticia', date: '2026-12-18', visible: true };
     const withBlog = await savePage117(deps, live, base, { kind: 'post', action: 'add', post: blog }, NOW);
-    expect(withBlog.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(withBlog.page.published).toEqual({ blog: true });
     const hidden = await savePage117(deps, live, withBlog, { kind: 'post', action: 'visibility', id: 'b1', visible: false }, NOW);
-    expect(hidden.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(hidden.page.published).toEqual({ blog: true });
     const removed = await savePage117(deps, live, hidden, { kind: 'post', action: 'remove', id: 'b1' }, NOW);
     expect(removed.posts).toEqual([]);
-    expect(removed.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(removed.page.published).toEqual({ blog: true });
     const stored = await store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(stored?.fields.page117)).published).toEqual({
-      bouquets: false, reviews: false, blog: true, redes: false,
-    });
+    expect(JSON.parse(String(stored?.fields.page117)).published).toEqual({ blog: true });
     const withRed = await savePage117(deps, live, removed, {
       kind: 'post',
       action: 'add',
@@ -590,25 +588,86 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
         url: 'https://www.instagram.com/p/Ficticio1/', visible: true,
       },
     }, NOW);
-    expect(withRed.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: true });
+    expect(withRed.page.published).toEqual({ blog: true, redes: true });
   });
 
-  it('al crear el marcador conserva los defaults p5 legados de secciones ya guardadas', async () => {
+  it('al crear el marcador sobre legado conserva las marcas ausentes y su lectura efectiva sin materializarlas', async () => {
+    const reviews = [{ id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true }];
+    const posts = [
+      { id: 'r1', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: true },
+    ];
     const { deps, store } = await setup({ page117: JSON.stringify({ visible: true }) }, {
       page117: JSON.stringify({
         prices: 'off',
-        reviews: [{ id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true }],
+        reviews,
       }),
-      pagePosts117: JSON.stringify([
-        { id: 'r1', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: true },
-      ]),
+      pagePosts117: JSON.stringify(posts),
     });
     const base = await loadPage117(deps, live, NOW);
     await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: false } }, NOW);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(JSON.parse(String(pending[0]?.op.pageVisibility117?.fields.page117))).toEqual({
+      prices: 'off', reviews, published: { bouquets: true },
+    });
     const stored = await store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(stored?.fields.page117)).published).toEqual({
+    expect(JSON.parse(String(stored?.fields.page117))).toEqual({
+      prices: 'off', reviews, published: { bouquets: true },
+    });
+    expect((await publicPage117(store)).published).toEqual({
       bouquets: true, reviews: true, blog: true, redes: true,
     });
+  });
+
+  it('una reseña o publicación sobre legado no materializa bouquets ni las otras marcas ausentes', async () => {
+    const reviews = [{ id: 'r-legacy', key: KEY_A, alt: 'Reseña ficticia', visible: true }];
+    const posts = [{ id: 'p-legacy', kind: 'blog' as const, title: 'Nota ficticia', date: '2026-11-13', visible: true }];
+    const cases: Array<{ name: string; change: PageChange117; mark: Record<string, boolean> }> = [
+      {
+        name: 'reseña',
+        change: { kind: 'review', action: 'visibility', id: 'r-legacy', visible: false },
+        mark: { reviews: true },
+      },
+      {
+        name: 'publicación',
+        change: { kind: 'post', action: 'visibility', id: 'p-legacy', visible: false },
+        mark: { blog: true },
+      },
+    ];
+    for (const { name, change, mark } of cases) {
+      const { deps, store } = await setup({ page117: JSON.stringify({ visible: false }) }, {
+        page117: JSON.stringify({ prices: 'off', reviews }),
+        pagePosts117: JSON.stringify(posts),
+      });
+      const base = await loadPage117(deps, live, NOW);
+      await savePage117(deps, live, base, change, NOW);
+      const stored = await store.getRecord('setting', SETTING_ID);
+      expect(JSON.parse(String(stored?.fields.page117)).published, name).toEqual(mark);
+      expect((await publicPage117(store)).published, name).toEqual({
+        bouquets: true, reviews: true, blog: true, redes: true,
+      });
+    }
+  });
+
+  it('una edición normal de un ramo sobre legado no materializa bouquets ni agrega un ajuste ordinario', async () => {
+    const reviews = [{ id: 'r-legacy', key: KEY_A, alt: 'Reseña ficticia', visible: true }];
+    const posts = [{ id: 'p-legacy', kind: 'blog' as const, title: 'Nota ficticia', date: '2026-11-13', visible: true }];
+    const legacyPage = { prices: 'off', reviews };
+    const { deps, store } = await setup({ page117: JSON.stringify({ visible: false }) }, {
+      page117: JSON.stringify(legacyPage),
+      pagePosts117: JSON.stringify(posts),
+    });
+    const base = await loadPage117(deps, live, NOW);
+    const saved = await savePage117(deps, live, base, {
+      kind: 'model', id: 'r-luna', fields: { description: 'Descripción ficticia nueva' },
+    }, NOW);
+    expect(saved.bouquets[0]!.description).toBe('Descripción ficticia nueva');
+    const stored = await store.getRecord('setting', SETTING_ID);
+    expect(JSON.parse(String(stored?.fields.page117))).toEqual(legacyPage);
+    expect((await publicPage117(store)).published).toEqual({
+      bouquets: true, reviews: true, blog: true, redes: true,
+    });
+    expect((await store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
   });
 
   it('un ramo en la Papelera no aparece en Mi página aunque diga visible', async () => {
