@@ -147,6 +147,10 @@ vi.mock('../ui/QuoteDesk117', () => ({
       quoteId, revision: 0, eligible: false, eligibleDiscard: false, eligibleRestore: false,
       reason: null, marker: null, pending: null,
     }),
+    observe: async (_ctx, input) => ({
+      status: 'rejected', action: input.action, quoteId: input.quoteId, discardId: input.discardId ?? null,
+      opId: input.opId ?? null, marker: null, revision: null, fields: null, message: 'stub', reason: 'stub',
+    }),
     discard: async (_ctx, input) => ({
       status: 'rejected', action: 'discard', quoteId: input.quoteId, discardId: input.discardId ?? null,
       opId: null, marker: null, revision: null, fields: null, message: 'stub', reason: 'stub',

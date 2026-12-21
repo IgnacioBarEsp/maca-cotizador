@@ -93,10 +93,12 @@ vi.mock('../quote/bookFromEditor117', () => ({
 
 import {
   QuoteDesk117,
+  createQuoteDeskDiscard117Port,
   discardQuoteDeskDraft117,
   quoteDeskDiscard117Enabled,
   readQuoteDeskDiscard117,
   restoreQuoteDeskDraft117,
+  type QuoteDeskDiscard117Runner,
 } from './QuoteDesk117';
 
 // QuoteDesk117 pide sus fuentes con require('…ttf'); en Node basta un número como el que da Metro.
@@ -943,13 +945,14 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
           quoteId: DISCARD_QUOTE, revision: 1, eligible: true, eligibleDiscard: true, eligibleRestore: false,
           reason: null, marker: null, pending: null,
         })),
-        discard: vi.fn()
-          .mockImplementationOnce(() => first)
+        observe: vi.fn()
           .mockResolvedValueOnce({
             status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-remontado',
             opId: prior.opId, marker: { version: 1, discardId: 'descarte-remontado', discardedAt: DISCARD_NOW },
             revision: 2, fields: null, message: '', reason: null,
           }),
+        discard: vi.fn()
+          .mockImplementationOnce(() => first),
         restore: vi.fn(),
       };
       const made = world({
@@ -979,9 +982,10 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
       await settle();
       await act(async () => { setVisible(true); });
       await settle();
-      expect(discardPort.discard).toHaveBeenCalledTimes(2);
-      expect(discardPort.discard.mock.calls[1]![1]).toEqual({
-        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-remontado', opId: prior.opId,
+      expect(discardPort.discard).toHaveBeenCalledTimes(1);
+      expect(discardPort.observe).toHaveBeenCalledTimes(1);
+      expect(discardPort.observe.mock.calls[0]![1]).toEqual({
+        action: 'discard', quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-remontado', opId: prior.opId,
       });
 
       await act(async () => {
@@ -1014,6 +1018,7 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
           quoteId: DISCARD_QUOTE, revision: 1, eligible: true, eligibleDiscard: true, eligibleRestore: false,
           reason: null, marker: null, pending: null,
         })),
+        observe: vi.fn(),
         discard: vi.fn(() => first),
         restore: vi.fn(),
       };
@@ -1033,11 +1038,12 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
       );
       const readOnlyPort = {
         read: vi.fn(),
-        discard: vi.fn(async (_ctx: unknown, _input: unknown) => ({
+        observe: vi.fn(async (_ctx: unknown, _input: unknown) => ({
           status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-solo-lectura',
           opId: prior.opId, marker: { version: 1, discardId: 'descarte-solo-lectura', discardedAt: DISCARD_NOW },
           revision: 2, fields: null, message: '', reason: null,
         })),
+        discard: vi.fn(),
         restore: vi.fn(),
       };
       const readOnlyProps = {
@@ -1064,20 +1070,23 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
       await settle();
       await act(async () => { rerender(readOnlyProps); });
       await settle();
+      expect(readOnlyPort.observe).not.toHaveBeenCalled();
       expect(readOnlyPort.discard).not.toHaveBeenCalled();
 
       await act(async () => { rerender(null); });
       await settle();
       await act(async () => { releasePrior(priorEntries); });
       await settle();
+      expect(readOnlyPort.observe).not.toHaveBeenCalled();
       expect(readOnlyPort.discard).not.toHaveBeenCalled();
 
       await act(async () => { rerender(readOnlyProps); });
       await settle();
-      expect(readOnlyPort.discard).toHaveBeenCalledTimes(1);
-      expect(readOnlyPort.discard.mock.calls[0]![1]).toEqual({
-        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-solo-lectura', opId: prior.opId,
+      expect(readOnlyPort.observe).toHaveBeenCalledTimes(1);
+      expect(readOnlyPort.observe.mock.calls[0]![1]).toEqual({
+        action: 'discard', quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-solo-lectura', opId: prior.opId,
       });
+      expect(readOnlyPort.discard).not.toHaveBeenCalled();
 
       await act(async () => {
         releaseFirst({
@@ -1164,6 +1173,142 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
       });
       expect(again.status).toBe('acknowledged');
       expect(world.account.ops).toHaveLength(2);
+    });
+  });
+
+  it('el observador real del factory en restitución tampoco ejecuta run ni sync y reconoce el ACK exacto', async () => {
+    await withWritersGate('true', async () => {
+      const world = await discardWorld();
+      const discarded = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-observar-restituir',
+      });
+      expect(discarded.status).toBe('acknowledged');
+      world.account.failNext(true);
+      const pending = await restoreQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, discardId: 'descarte-observar-restituir', expectedRevision: 2,
+      });
+      expect(pending.status).toBe('pending');
+      expect(pending.opId).not.toBeNull();
+      expect(world.account.ops).toHaveLength(1);
+
+      let runCalls = 0;
+      const run: QuoteDeskDiscard117Runner = async (work) => {
+        runCalls += 1;
+        return await work(world.deps, () => true);
+      };
+      const syncSpy = vi.spyOn(world.engine, 'sync');
+      const port = createQuoteDeskDiscard117Port({
+        deps: () => world.deps,
+        live: () => true,
+        run,
+      });
+      const observing = await port.observe(DISCARD_CTX, {
+        action: 'restore', quoteId: DISCARD_QUOTE, discardId: 'descarte-observar-restituir',
+        expectedRevision: 2, opId: pending.opId!,
+      });
+      expect(observing.status).toBe('pending');
+      expect(runCalls).toBe(0);
+      expect(syncSpy).not.toHaveBeenCalled();
+      expect(world.account.ops).toHaveLength(1);
+      expect(await world.store.listPending()).toHaveLength(1);
+
+      world.account.failNext(false);
+      const report = await world.engine.sync();
+      expect(report.state).toBe('synced');
+      expect(await world.store.listPending()).toHaveLength(0);
+      expect(world.account.ops).toHaveLength(2);
+
+      runCalls = 0;
+      syncSpy.mockClear();
+      const ack = await port.observe(DISCARD_CTX, {
+        action: 'restore', quoteId: DISCARD_QUOTE, discardId: 'descarte-observar-restituir',
+        expectedRevision: 2, opId: pending.opId!,
+      });
+      expect(ack.status).toBe('acknowledged');
+      expect(runCalls).toBe(0);
+      expect(syncSpy).not.toHaveBeenCalled();
+      expect(world.account.ops).toHaveLength(2);
+    });
+  });
+
+  it('el observador real del factory no ejecuta run ni sync ni crea otra op al recrear el port y luego reconoce el ACK', async () => {
+    await withWritersGate('true', async () => {
+      const engineWorld = await discardWorld();
+      engineWorld.account.failNext(true);
+      let runCalls = 0;
+      const run: QuoteDeskDiscard117Runner = async (work) => {
+        runCalls += 1;
+        return await work(engineWorld.deps, () => true);
+      };
+      const syncSpy = vi.spyOn(engineWorld.engine, 'sync');
+      const makePort = () => createQuoteDeskDiscard117Port({
+        deps: () => engineWorld.deps,
+        live: () => true,
+        run,
+      });
+      const made = world({
+        port: { ...port, deps: engineWorld.deps },
+        discardPort: makePort(),
+        nextId: () => 'descarte-factory',
+      });
+      let rerender: (next: Props) => void = () => {};
+      function Host() {
+        const [current, setCurrent] = useState<Props>(made.props);
+        rerender = setCurrent;
+        return createElement(QuoteDesk117, current as never);
+      }
+      await screen.mount(() => createElement(Host));
+      await settle();
+      await send(editor('menu'));
+      await act(async () => { ui.buttons['discard-draft-117-menu-entry']!.onPress(); });
+      await settle();
+      await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+      await settle();
+      expect(ui.texts).toContain('Pendiente de confirmar en tu cuenta.');
+      expect(await engineWorld.store.listPending()).toHaveLength(1);
+      expect(engineWorld.account.ops).toHaveLength(0);
+
+      runCalls = 0;
+      syncSpy.mockClear();
+      await act(async () => {
+        rerender({
+          ...made.props,
+          ctx: { ...ctx, key: 'ctx-refresh' },
+          port: { ...port, deps: engineWorld.deps },
+          discardPort: makePort(),
+        });
+      });
+      await settle();
+      expect(runCalls).toBe(0);
+      expect(syncSpy).not.toHaveBeenCalled();
+      expect(await engineWorld.store.listPending()).toHaveLength(1);
+      expect(engineWorld.account.ops).toHaveLength(0);
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(true);
+      expect(ui.texts).toContain('Pendiente de confirmar en tu cuenta.');
+
+      engineWorld.account.failNext(false);
+      const report = await engineWorld.engine.sync();
+      expect(report.state).toBe('synced');
+      expect(await engineWorld.store.listPending()).toHaveLength(0);
+      expect(engineWorld.account.ops).toHaveLength(1);
+
+      runCalls = 0;
+      syncSpy.mockClear();
+      await act(async () => {
+        rerender({
+          ...made.props,
+          ctx: { ...ctx, key: 'ctx-ack' },
+          port: { ...port, deps: engineWorld.deps },
+          discardPort: makePort(),
+        });
+      });
+      await settle();
+      expect(runCalls).toBe(0);
+      expect(syncSpy).not.toHaveBeenCalled();
+      expect(engineWorld.account.ops).toHaveLength(1);
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(false);
+      expect(ui.seen.has('discard-draft-117-notice')).toBe(true);
+      expect(ui.texts).toContain('Borrador descartado');
     });
   });
 });
