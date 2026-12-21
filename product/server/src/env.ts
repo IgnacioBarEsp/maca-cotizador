@@ -59,7 +59,11 @@ export interface Env {
   CLUB_HISTORICAL_CUTOFF117?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
-  /** #640: exact flags for the four p7 writers; only the literal "true" enables each one. */
+  /**
+   * #635/#640: exact literal "true" enables #635 reversible discard/restore of an own paired v1.17 quote draft in the
+   * Worker. Only the exact literal "true" enables these writes; absent, false or aliases keep them blocked while
+   * replays stay idempotent, and production requires it for the active p7 workshop.
+   */
   QUOTE_DRAFT_DISCARD117_ENABLED?: string;
   /**
    * "true" enables the v1.17 client-profile extension writers (#636 portrait117 and instagramHandle117) in the
@@ -240,3 +244,11 @@ export function clubRedemption117Enabled(env: Pick<Env, 'CLUB_REDEMPTION117_ENAB
 export function clubHistoricalCutoff117(env: Pick<Env, 'CLUB_HISTORICAL_CUTOFF117'>): string | null {
   return canonicalInstant117(env.CLUB_HISTORICAL_CUTOFF117);
 }
+
+/** #635: only the exact literal "true" enables new paired draft discard/restore writes; aliases keep them blocked. */
+export function quoteDraftDiscard117Enabled(env: Pick<Env, 'QUOTE_DRAFT_DISCARD117_ENABLED'>): boolean {
+  return env.QUOTE_DRAFT_DISCARD117_ENABLED === 'true';
+}
+
+/** #635 alias in the same order as the existing order-extensions helpers. */
+export const quoteDraftDiscardEnabled117 = quoteDraftDiscard117Enabled;

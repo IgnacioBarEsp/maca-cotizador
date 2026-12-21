@@ -1,9 +1,16 @@
 // #597 (P-122 A-R2 + S1-R2) · El escritorio de cotizar recibe «Apartar pedido», «Volver» y la barra desde el borrador
 // sin el aviso falso «Esta función aún no está disponible.». Datos ficticios; los componentes de pantalla son dobles.
+// #635 · P-132: también se prueba el descarte reversible desde Opciones de cotización.
 import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeScreen } from './mountedDom';
+import type { Fields, Operation, RemoteRecord } from '../../../shared/src/protocol/types';
+import { NetworkError, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { pairedFields117 } from '../../../shared/src/domain/paired-quote117';
+import type { Pair117, Part117 } from '../../../shared/src/domain/quote-options117';
+import type { Catalog117 } from '../quote/openEditor117';
 
 type Props = Record<string, any>;
 const ui = vi.hoisted(() => ({
@@ -15,6 +22,9 @@ const ui = vi.hoisted(() => ({
   leave: null as Props | null,
   panel: null as Props | null,
   alert: null as string | null,
+  buttons: {} as Record<string, Props>,
+  texts: [] as string[],
+  seen: new Set<string>(),
   clear() {
     this.workspace = null;
     this.list = null;
@@ -24,6 +34,9 @@ const ui = vi.hoisted(() => ({
     this.leave = null;
     this.panel = null;
     this.alert = null;
+    this.buttons = {};
+    this.texts = [];
+    this.seen = new Set<string>();
   },
 }));
 const book = vi.hoisted(() => ({
@@ -32,19 +45,30 @@ const book = vi.hoisted(() => ({
   reopen: null as null | ((...args: unknown[]) => Promise<unknown>),
 }));
 
-vi.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-  StyleSheet: { create: (styles: Props) => styles },
-  Text: () => null,
-  Pressable: ({ children }: Props) => (typeof children === 'function' ? children({ pressed: false }) : children ?? null),
-  View: ({ children, accessibilityRole, accessibilityLabel, testID }: Props) => {
-    if (accessibilityRole === 'alert') ui.alert = accessibilityLabel;
-    if (testID === 'quote-menu-117' || accessibilityLabel === 'Opciones de cotización') {
-      ui.panel = { testID, accessibilityLabel };
-    }
-    return children ?? null;
-  },
-}));
+vi.mock('react-native', () => {
+  const textOf = (node: unknown): string => Array.isArray(node)
+    ? node.map(textOf).join('')
+    : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
+  return {
+    Platform: { OS: 'web' },
+    StyleSheet: { create: (styles: Props) => styles },
+    useWindowDimensions: () => ({ width: 360, height: 800, fontScale: 1 }),
+    Text: ({ children }: Props) => { ui.texts.push(textOf(children)); return null; },
+    Pressable: (props: Props) => {
+      if (props.testID) { ui.buttons[props.testID] = props; ui.seen.add(props.testID); }
+      return typeof props.children === 'function' ? props.children({ pressed: false }) : props.children ?? null;
+    },
+    View: ({ children, accessibilityRole, accessibilityLabel, testID }: Props) => {
+      if (accessibilityRole === 'alert') ui.alert = accessibilityLabel;
+      if (testID) ui.seen.add(testID);
+      if (testID === 'quote-menu-117' || accessibilityLabel === 'Opciones de cotización') {
+        ui.panel = { testID, accessibilityLabel };
+      }
+      return children ?? null;
+    },
+  };
+});
+vi.mock('./sheet', () => ({ Modal: ({ children }: Props) => children ?? null }));
 vi.mock('expo-font', () => ({ useFonts: () => [true] }));
 vi.mock('../shell/reviewFactory117', () => ({
   sameReviewScope117: (a: Props, pa: Props, b: Props, pb: Props) => a.data.workshop === b.data.workshop
@@ -67,7 +91,13 @@ vi.mock('../quote/bookFromEditor117', () => ({
   undoFromEditor117: (...args: unknown[]) => book.undo!(...args),
 }));
 
-import { QuoteDesk117 } from './QuoteDesk117';
+import {
+  QuoteDesk117,
+  discardQuoteDeskDraft117,
+  quoteDeskDiscard117Enabled,
+  readQuoteDeskDiscard117,
+  restoreQuoteDeskDraft117,
+} from './QuoteDesk117';
 
 // QuoteDesk117 pide sus fuentes con require('…ttf'); en Node basta un número como el que da Metro.
 (createRequire(import.meta.url) as unknown as { extensions: Record<string, (module: { exports: unknown }) => void> }).extensions['.ttf'] = (module) => { module.exports = 1; };
@@ -87,7 +117,16 @@ const reopened = { state: { ...editing, binding: scope('op-2'), job: 'reabierto'
 /** Un borrador con algo escrito: salir sin guardar lo perdería. */
 const written = { ...editing, binding: scope('op-2', { ...blank, recipe: { rows: [{ id: 'r' }] } }) };
 
-type World = { canOrders?: boolean; commit?: unknown; canBook117?: boolean; initialList?: boolean; presetClient?: string };
+type World = {
+  canOrders?: boolean;
+  commit?: unknown;
+  canBook117?: boolean;
+  initialList?: boolean;
+  presetClient?: string;
+  discardPort?: unknown;
+  nextId?: () => string;
+  locked?: boolean;
+};
 
 function world(patch: World = {}) {
   const onHandoff = vi.fn();
@@ -101,11 +140,13 @@ function world(patch: World = {}) {
     close: () => {},
   }));
   const props = {
-    ctx, port, commit, reviewFactory: factory, onHandoff, locked: false, night: false, reducedMotion: false, textScale: 1,
+    ctx, port, commit, reviewFactory: factory, onHandoff, locked: patch.locked ?? false, night: false, reducedMotion: false, textScale: 1,
     accountName: null, alerts: 0, late: 0,
     ...(patch.canBook117 !== undefined ? { canBook117: patch.canBook117 } : {}),
     ...(patch.initialList ? { initialList: true } : {}),
     ...(patch.presetClient !== undefined ? { presetClient: patch.presetClient } : {}),
+    ...(patch.discardPort !== undefined ? { discardPort: patch.discardPort } : {}),
+    ...(patch.nextId !== undefined ? { nextId: patch.nextId } : {}),
   };
   return { props, onHandoff, commit, factory };
 }
@@ -497,5 +538,409 @@ describe('QuoteDesk117 · salir del borrador guarda primero (#597)', () => {
       testID: 'quote-menu-117',
       accessibilityLabel: 'Opciones de cotización',
     }));
+  });
+});
+
+const DISCARD_ACTOR = 'uid-ficticio';
+const DISCARD_NOW = '2026-12-19T10:00:00.000Z';
+const DISCARD_QUOTE = 'propuesta-1';
+const DISCARD_CTX = {
+  key: 'ctx-1',
+  data: { workshop: 'taller-ficticio', sessionKey: 'scope-1' },
+} as unknown as Catalog117;
+
+function discardDraftFields(): Fields {
+  const scope = { workshop: 'taller-ficticio', proposal: DISCARD_QUOTE, session: 'scope-1', option: 'a', revision: 0 };
+  const part: Part117 = {
+    id: 'a', model: null, size: null,
+    recipe: {
+      scope,
+      rows: [{
+        id: 'fila-a',
+        line: {
+          type: 'material', measure: 'unidad', qty: '2', materialId: 'material-1', name: 'Rosa ficticia',
+          kind: 'flor', recipeUnit: 'pieza', packagePriceCents: 200, unitsPerPackage: 1, applyFactor: true, seasonApplied: false,
+        },
+      }],
+    },
+    intent: { kind: 'fixed', cents: 900, source: 'typed', reason: 'precio ficticio' },
+    status: 'ready', description: 'receta ficticia', photoKey: '0123456789abcdef0123456789abcdef',
+  };
+  const pair: Pair117 = {
+    scope,
+    parts: [part],
+    budget: 70000,
+    factors: [{ id: 'base', label: 'Base', multiplier: '2.6', isBase: true }],
+  };
+  const fields = pairedFields117(pair, scope, {
+    createdBy: DISCARD_ACTOR, createdAt: DISCARD_NOW, entry: 'presupuesto', useSeasonPrices: false,
+  }, { job: 'encargo ficticio', channel: 'WhatsApp', names: [{ option: 'a', name: 'Ramo ficticio' }] });
+  if (fields === null) throw new Error('expected paired fields');
+  return fields;
+}
+
+function discardAccount() {
+  let seq = 1;
+  let fail = false;
+  const rows = new Map<string, RemoteRecord>();
+  const ops: Operation[] = [];
+  const transport: Transport = {
+    async push(request) {
+      if (fail) throw new NetworkError('sin red');
+      const results = request.ops.map((op) => {
+        ops.push(op);
+        const key = `${op.entity}:${op.entityId}`;
+        const current = rows.get(key);
+        if (!current) return { opId: op.opId, status: 'invalid' as const, record: null, reason: 'unknown_record' };
+        const fields: Fields = { ...current.fields };
+        for (const [name, value] of Object.entries(op.fields)) {
+          if (value === null) delete fields[name];
+          else fields[name] = value;
+        }
+        const next: RemoteRecord = {
+          ...current,
+          revision: current.revision + 1,
+          lastOpId: op.opId,
+          updatedBy: 'D1',
+          seq: ++seq,
+          fields,
+        };
+        rows.set(key, next);
+        return { opId: op.opId, status: 'applied' as const, record: next };
+      });
+      return { status: 200, body: { epoch: '', results } };
+    },
+    async pull() {
+      return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } };
+    },
+  };
+  return {
+    rows, ops, transport,
+    failNext(value: boolean) { fail = value; },
+  };
+}
+
+async function discardWorld() {
+  const store = new MemoryRecordStore();
+  const account = discardAccount();
+  let nextId = 0;
+  const newId = () => `id-${++nextId}`;
+  const engine = new SyncEngine(store, account.transport, { deviceId: 'device-1', deviceCode: 'D1' }, newId);
+  const fields = discardDraftFields();
+  const record: RemoteRecord = {
+    entity: 'quote', id: DISCARD_QUOTE, revision: 1, lastOpId: 'seed', updatedBy: 'D1', seq: 1, deleted: false, fields,
+  };
+  await store.applyPullPage([record], {});
+  account.rows.set(`quote:${DISCARD_QUOTE}`, record);
+  return {
+    store, engine, account, fields,
+    deps: { store, engine, author: DISCARD_ACTOR, now: () => DISCARD_NOW, newId },
+  };
+}
+
+function withWritersGate<T>(value: string | undefined, work: () => Promise<T>): Promise<T> {
+  const previous = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED;
+  if (value === undefined) delete process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED;
+  else process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED = value;
+  return work().finally(() => {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED;
+    else process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED = previous;
+  });
+}
+
+describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
+  it('sólo EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED exactamente true enciende el descarte', async () => {
+    for (const value of [undefined, '', 'false', 'TRUE', '1', 'true ']) {
+      await withWritersGate(value, async () => {
+        expect(quoteDeskDiscard117Enabled()).toBe(false);
+        const world = await discardWorld();
+        const result = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+          quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-1',
+        });
+        expect(result.status).toBe('rejected');
+        expect(world.account.ops).toHaveLength(0);
+      });
+    }
+    await withWritersGate('true', async () => expect(quoteDeskDiscard117Enabled()).toBe(true));
+  });
+
+  it('descarta y restituye con campos exactos, revisión exacta y sin predecesor, conservando receta y fotos', async () => {
+    await withWritersGate('true', async () => {
+      const world = await discardWorld();
+      const discarded = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-1',
+      });
+      expect(discarded.status).toBe('acknowledged');
+      expect(discarded.revision).toBe(2);
+      expect(world.account.ops).toHaveLength(1);
+      const op = world.account.ops[0]!;
+      expect(op.entity).toBe('quote');
+      expect(op.entityId).toBe(DISCARD_QUOTE);
+      expect(op.kind).toBe('update');
+      expect(Object.keys(op.fields)).toEqual(['discard117']);
+      expect(op.baseRevision).toBe(1);
+      expect(op.prevOpId == null).toBe(true);
+      expect(op.discardId).toBe('descarte-1');
+      const marked = op.fields.discard117;
+      expect(typeof marked).toBe('string');
+      expect(JSON.parse(String(marked))).toEqual({ version: 1, discardId: 'descarte-1', discardedAt: DISCARD_NOW });
+      const stored = await world.store.getRecord('quote', DISCARD_QUOTE);
+      expect(stored).not.toBeNull();
+      expect(stored!.fields.draft117).toBe(world.fields.draft117);
+      expect(stored!.fields.lines).toBe(world.fields.lines);
+      expect(stored!.fields.imageKeys).toBe(world.fields.imageKeys);
+
+      const restored = await restoreQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, discardId: 'descarte-1', expectedRevision: 2,
+      });
+      expect(restored.status).toBe('acknowledged');
+      expect(world.account.ops).toHaveLength(2);
+      const undo = world.account.ops[1]!;
+      expect(Object.keys(undo.fields)).toEqual(['discard117']);
+      expect(undo.fields.discard117).toBeNull();
+      expect(undo.baseRevision).toBe(2);
+      expect(undo.prevOpId == null).toBe(true);
+      expect(undo.discardId).toBe('descarte-1');
+      const after = await world.store.getRecord('quote', DISCARD_QUOTE);
+      expect(after!.fields).toEqual(world.fields);
+    });
+  });
+
+  it('queda pendiente sin éxito hasta el ACK de la misma cotización y el reintento no duplica la escritura', async () => {
+    await withWritersGate('true', async () => {
+      const world = await discardWorld();
+      world.account.failNext(true);
+      const pending = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-2',
+      });
+      expect(pending.status).toBe('pending');
+      expect((await world.store.listPending())).toHaveLength(1);
+      const info = await readQuoteDeskDiscard117(world.deps, DISCARD_CTX, DISCARD_QUOTE);
+      expect(info.pending).toEqual(expect.objectContaining({ action: 'discard', discardId: 'descarte-2' }));
+      expect(info.eligibleDiscard).toBe(false);
+
+      world.account.failNext(false);
+      const ack = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-2',
+      });
+      expect(ack.status).toBe('acknowledged');
+      expect(world.account.ops).toHaveLength(1);
+      expect(await world.store.listPending()).toHaveLength(0);
+    });
+  });
+
+  it('no actúa sobre enviada, apartada o cobrada ni con revisión distinta', async () => {
+    await withWritersGate('true', async () => {
+      for (const variant of ['enviada', 'apartada', 'cobrada']) {
+        const world = await discardWorld();
+        const record = await world.store.getRecord('quote', DISCARD_QUOTE);
+        if (variant === 'enviada') {
+          await world.store.applyPullPage([{ ...record!, fields: { ...record!.fields, status: 'enviada' } }], {});
+        } else if (variant === 'apartada') {
+          await world.store.applyPullPage([{
+            entity: 'order', id: 'pedido-1', revision: 1, lastOpId: 'o', updatedBy: 'D1', seq: 2, deleted: false,
+            fields: { quoteId: DISCARD_QUOTE },
+          }], {});
+        } else {
+          await world.store.applyPullPage([{ ...record!, fields: { ...record!.fields, counterSale117: '{}' } }], {});
+        }
+        const info = await readQuoteDeskDiscard117(world.deps, DISCARD_CTX, DISCARD_QUOTE);
+        expect(info.eligibleDiscard).toBe(false);
+        const result = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+          quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-3',
+        });
+        expect(result.status).toBe('rejected');
+        expect(world.account.ops).toHaveLength(0);
+      }
+      const world = await discardWorld();
+      const stale = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 99, discardId: 'descarte-4',
+      });
+      expect(stale.status).toBe('conflict');
+      expect(world.account.ops).toHaveLength(0);
+    });
+  });
+
+  it('menú, confirmación, pendiente, acuse enfocado y restitución con foco en la ficha', async () => {
+    await withWritersGate('true', async () => {
+      const discardPort = {
+        read: vi.fn(async () => ({
+          quoteId: DISCARD_QUOTE, revision: 5, eligible: true, eligibleDiscard: true, eligibleRestore: false,
+          reason: null, marker: null, pending: null,
+        })),
+        discard: vi.fn()
+          .mockResolvedValueOnce({
+            status: 'pending', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-ui',
+            opId: 'op-1', marker: null, revision: 5, fields: null, message: 'Pendiente de confirmar en tu cuenta.', reason: 'pendiente',
+          })
+          .mockResolvedValueOnce({
+            status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-ui',
+            opId: 'op-1', marker: { version: 1, discardId: 'descarte-ui', discardedAt: DISCARD_NOW },
+            revision: 6, fields: null, message: '', reason: null,
+          }),
+        restore: vi.fn()
+          .mockResolvedValueOnce({
+            status: 'pending', action: 'restore', quoteId: DISCARD_QUOTE, discardId: 'descarte-ui',
+            opId: 'op-2', marker: null, revision: 6, fields: null, message: 'Pendiente de confirmar en tu cuenta.', reason: 'pendiente',
+          })
+          .mockResolvedValueOnce({
+            status: 'acknowledged', action: 'restore', quoteId: DISCARD_QUOTE, discardId: 'descarte-ui',
+            opId: 'op-2', marker: null, revision: 7, fields: null, message: '', reason: null,
+          }),
+      };
+      await mount({ discardPort, nextId: () => 'descarte-ui' });
+      await send(editor('menu'));
+      expect(discardPort.read).toHaveBeenCalledWith(DISCARD_CTX, DISCARD_QUOTE);
+      expect(ui.buttons['discard-draft-117-menu-entry']).toBeDefined();
+      expect(ui.texts.some((text) => text.includes('Opciones de cotización'))).toBe(true);
+      expect(ui.texts).toContain('Descartar borrador');
+
+      await act(async () => { ui.buttons['discard-draft-117-menu-entry']!.onPress(); });
+      await settle();
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(true);
+      expect(ui.texts).toContain('¿Descartar el borrador?');
+      expect(ui.texts).toContain('Se quitará de Mis cotizaciones.');
+      expect(ui.texts).toContain('Descartar');
+      expect(ui.texts).toContain('Volver');
+
+      await act(async () => { ui.buttons['discard-draft-117-back']!.onPress(); });
+      await settle();
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(false);
+      expect(ui.panel).not.toBeNull();
+
+      await act(async () => { ui.buttons['discard-draft-117-menu-entry']!.onPress(); });
+      await settle();
+      await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+      await settle();
+      expect(discardPort.discard).toHaveBeenCalledWith(DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 5, discardId: 'descarte-ui',
+      });
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(true);
+      expect(ui.texts).toContain('Pendiente de confirmar en tu cuenta.');
+      expect(ui.list).toBeNull();
+      expect(ui.seen.has('discard-draft-117-notice')).toBe(false);
+
+      const focusTargets: string[] = [];
+      const focusSpy = vi.fn();
+      const previousQuery = (globalThis.document as unknown as { querySelector?: unknown }).querySelector;
+      (globalThis.document as unknown as { querySelector: (selector: string) => unknown }).querySelector = (selector: string) => {
+        focusTargets.push(selector);
+        return selector.includes('discard-draft-117-undo') ? { focus: focusSpy } : null;
+      };
+      try {
+        await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+        await settle();
+        expect(discardPort.discard).toHaveBeenCalledTimes(2);
+        expect(discardPort.discard.mock.calls[1]![1]).toEqual({
+          quoteId: DISCARD_QUOTE, expectedRevision: 5, discardId: 'descarte-ui', opId: 'op-1',
+        });
+        expect(ui.seen.has('discard-draft-117-sheet')).toBe(false);
+        expect(ui.list).toEqual(expect.objectContaining({ back: false, waiting: false }));
+        expect(ui.seen.has('discard-draft-117-notice')).toBe(true);
+        expect(ui.texts).toContain('Borrador descartado');
+        expect(ui.texts).toContain('Deshacer');
+        expect(focusTargets.some((selector) => selector.includes('discard-draft-117-undo'))).toBe(true);
+        expect(focusSpy).toHaveBeenCalled();
+
+        await act(async () => { ui.buttons['discard-draft-117-undo']!.onPress(); });
+        await settle();
+        expect(discardPort.restore).toHaveBeenCalledWith(DISCARD_CTX, {
+          quoteId: DISCARD_QUOTE, discardId: 'descarte-ui', expectedRevision: 6,
+        });
+        expect(ui.seen.has('discard-draft-117-notice')).toBe(true);
+        expect(ui.texts).not.toContain('Cambio deshecho');
+        expect(ui.list!.lastId).toBeNull();
+
+        await act(async () => { ui.buttons['discard-draft-117-undo']!.onPress(); });
+        await settle();
+        expect(discardPort.restore).toHaveBeenCalledTimes(2);
+        expect(discardPort.restore.mock.calls[1]![1]).toEqual({
+          quoteId: DISCARD_QUOTE, discardId: 'descarte-ui', expectedRevision: 6, opId: 'op-2',
+        });
+        expect(ui.seen.has('discard-draft-117-notice')).toBe(false);
+        expect(ui.list!.lastId).toBe(DISCARD_QUOTE);
+        expect(ui.alert).toBe('Cambio deshecho');
+      } finally {
+        if (previousQuery === undefined) delete (globalThis.document as unknown as { querySelector?: unknown }).querySelector;
+        else (globalThis.document as unknown as { querySelector?: unknown }).querySelector = previousQuery;
+      }
+    });
+  });
+
+  it('un ACK tardío de descarte se reconoce por su opId exacto aunque salga del outbox y un fallo viejo de otro opId no contamina', async () => {
+    await withWritersGate('true', async () => {
+      const world = await discardWorld();
+      world.account.failNext(true);
+      const pending = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-tardio',
+      });
+      expect(pending.status).toBe('pending');
+      expect(pending.opId).not.toBeNull();
+      world.account.failNext(false);
+      const report = await world.engine.sync();
+      expect(report.state).toBe('synced');
+      expect(await world.store.listPending()).toHaveLength(0);
+      expect(world.account.ops).toHaveLength(1);
+
+      const record = await world.store.getRecord('quote', DISCARD_QUOTE);
+      expect(record).not.toBeNull();
+      const oldOp: Operation = {
+        opId: 'op-viejo', deviceId: 'device-1', entity: 'quote', entityId: DISCARD_QUOTE, kind: 'update',
+        fields: { discard117: JSON.stringify({ version: 1, discardId: 'descarte-viejo', discardedAt: DISCARD_NOW }) },
+        baseRevision: 1, discardId: 'descarte-viejo', protocolVersion: 6,
+      };
+      await world.store.saveLocalMutation(record!, oldOp);
+      await world.store.applyPushResults({
+        removeOpIds: [oldOp.opId], records: [], conflicts: [],
+        failed: [{ localSeq: 1, op: oldOp, reason: 'bad_fields', record: null }],
+        meta: {},
+      });
+
+      const retired = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-tardio',
+      });
+      expect(retired.status).toBe('acknowledged');
+      expect(retired.opId).toBe(pending.opId);
+      expect(world.account.ops).toHaveLength(1);
+      const again = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-tardio', opId: pending.opId!,
+      });
+      expect(again.status).toBe('acknowledged');
+      expect(world.account.ops).toHaveLength(1);
+    });
+  });
+
+  it('un ACK tardío de recuperar se reconoce sin crear otra escritura aunque ya no esté en el outbox', async () => {
+    await withWritersGate('true', async () => {
+      const world = await discardWorld();
+      const discarded = await discardQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-recuperar',
+      });
+      expect(discarded.status).toBe('acknowledged');
+      world.account.failNext(true);
+      const pending = await restoreQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, discardId: 'descarte-recuperar', expectedRevision: 2,
+      });
+      expect(pending.status).toBe('pending');
+      expect(pending.opId).not.toBeNull();
+      world.account.failNext(false);
+      const report = await world.engine.sync();
+      expect(report.state).toBe('synced');
+      expect(await world.store.listPending()).toHaveLength(0);
+      expect(world.account.ops).toHaveLength(2);
+
+      const ack = await restoreQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, discardId: 'descarte-recuperar', expectedRevision: 2,
+      });
+      expect(ack.status).toBe('acknowledged');
+      expect(ack.opId).toBe(pending.opId);
+      expect(ack.revision).toBe(3);
+      expect(world.account.ops).toHaveLength(2);
+      const again = await restoreQuoteDeskDraft117(world.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, discardId: 'descarte-recuperar', expectedRevision: 2, opId: pending.opId!,
+      });
+      expect(again.status).toBe('acknowledged');
+      expect(world.account.ops).toHaveLength(2);
+    });
   });
 });

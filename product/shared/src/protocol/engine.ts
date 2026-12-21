@@ -59,8 +59,18 @@ import {
   referenceImages,
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
-import { anonymizeFields, changesTrackNew117, validateRecord } from '../domain/dictionary';
+import {
+  DISCARD_117_FIELD,
+  anonymizeFields,
+  changesTrackNew117,
+  encodeDiscard117,
+  hasDiscard117,
+  parseDiscard117,
+  readDiscard117,
+  validateRecord,
+} from '../domain/dictionary';
 import { resolveRedemptionRace, type ClubRedemption } from '../domain/club-florece';
+import { markDiscardDraft117, withdrawDiscard117 } from '../domain/paired-quote117';
 import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 import {
   counterSaleQuoteAfter117,
@@ -89,6 +99,7 @@ const HELD_WRITE_REASONS: ReadonlySet<string> = new Set([
   CLUB_REDEMPTION_HOLD_REASON,
   'page_editor_disabled',
   'client_profile_extensions_disabled',
+  'quote_draft_discard_disabled',
 ]);
 
 export interface TransportResponse<T> {
@@ -149,6 +160,90 @@ export interface CreateCounterSale117 {
   marker: CounterSaleMarkerDraft117;
 }
 
+/** #635: reversible discard/restore of an own paired v1.17 draft. */
+export interface QuoteDraftDiscard117Input {
+  /** Stable mark key; restore must repeat it. */
+  discardId: string;
+  /** Instant written in the mark; defaults to the current UTC instant. */
+  discardedAt?: string;
+}
+
+/** #635: exact queue/shape of a discard or restore update on a quote. */
+export function quoteDiscard117Op117(op: Operation): {
+  action: 'discard' | 'restore';
+  discardId: string;
+  discardedAt: string | null;
+} | null {
+  if (op.entity !== 'quote' || op.kind !== 'update') return null;
+  const keys = Object.keys(op.fields);
+  if (keys.length !== 1 || keys[0] !== DISCARD_117_FIELD) return null;
+  const value = op.fields[DISCARD_117_FIELD];
+  if (value === null) {
+    if (typeof op.discardId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(op.discardId)) return null;
+    return { action: 'restore', discardId: op.discardId, discardedAt: null };
+  }
+  if (typeof value !== 'string') return null;
+  const marker = parseDiscard117(value);
+  if (marker === null) return null;
+  if (op.discardId !== undefined && op.discardId !== marker.discardId) return null;
+  return { action: 'discard', discardId: marker.discardId, discardedAt: marker.discardedAt };
+}
+
+/** #635: bounded metadata of answered discard/restore ops, newest last. */
+export const QUOTE_DISCARD117_OUTCOMES_LIMIT = 16;
+
+export type QuoteDiscard117Outcome = {
+  opId: string;
+  quoteId: string;
+  discardId: string;
+  action: 'discard' | 'restore';
+  status: 'acknowledged' | 'conflict' | 'failed' | 'gone';
+  reason: string | null;
+  discardedAt: string | null;
+  baseRevision: number | null;
+  canonicalRevision: number | null;
+};
+
+function quoteDiscard117Outcome117(raw: string | null): QuoteDiscard117Outcome[] {
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: QuoteDiscard117Outcome[] = [];
+    for (const entry of parsed.slice(-QUOTE_DISCARD117_OUTCOMES_LIMIT)) {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+      const value = entry as Record<string, unknown>;
+      if (typeof value.opId !== 'string' || value.opId.length === 0 || value.opId.length > 128) continue;
+      if (typeof value.quoteId !== 'string' || value.quoteId.length === 0 || value.quoteId.length > 128) continue;
+      if (typeof value.discardId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value.discardId)) continue;
+      if (value.action !== 'discard' && value.action !== 'restore') continue;
+      if (value.status !== 'acknowledged' && value.status !== 'conflict' && value.status !== 'failed' && value.status !== 'gone') continue;
+      if (value.reason !== null && (typeof value.reason !== 'string' || value.reason.length > 200)) continue;
+      if (value.discardedAt !== null && (typeof value.discardedAt !== 'string' || value.discardedAt.length > 64)) continue;
+      if (value.baseRevision !== null && (typeof value.baseRevision !== 'number' || !Number.isSafeInteger(value.baseRevision) || value.baseRevision < 0)) continue;
+      if (value.canonicalRevision !== null && (typeof value.canonicalRevision !== 'number' || !Number.isSafeInteger(value.canonicalRevision) || value.canonicalRevision < 0)) continue;
+      out.push({
+        opId: value.opId,
+        quoteId: value.quoteId,
+        discardId: value.discardId,
+        action: value.action as QuoteDiscard117Outcome['action'],
+        status: value.status as QuoteDiscard117Outcome['status'],
+        reason: value.reason as string | null,
+        discardedAt: value.discardedAt as string | null,
+        baseRevision: value.baseRevision as number | null,
+        canonicalRevision: value.canonicalRevision as number | null,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function readQuoteDiscard117Outcomes117(raw: string | null): QuoteDiscard117Outcome[] {
+  return quoteDiscard117Outcome117(raw);
+}
+
 export interface ReverseCounterSale117 {
   orderId: string;
   orderPatch: Fields;
@@ -171,6 +266,20 @@ export interface RecoveredRecord {
 
 function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
+}
+
+/** Workshop embedded in a canonical paired v1.17 draft; local transport validation only, never authorization. */
+function pairedDraftWorkshop117(fields: Fields): string | null {
+  const raw = fields.draft117;
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const workshop = (parsed as Record<string, unknown>).workshop;
+    return typeof workshop === 'string' && workshop.length > 0 ? workshop : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -316,6 +425,12 @@ export const META = {
    * store's current epoch. Only the exact opId and status are stored; an epoch change or wipe invalidates it.
    */
   clubAck117: CLUB_ACK_117,
+  /**
+   * #635: bounded outcomes (`opId`, `quoteId`, `discardId`, action, status and canonical revision) of answered
+   * discard/restore ops. They let a late retry recognize the exact result after the op left the outbox without
+   * inferring it from absence or from a mark of another operation; no quote fields or personal data are stored.
+   */
+  quoteDiscard117Outcomes: 'quoteDiscard117Outcomes',
 } as const;
 
 /**
@@ -507,6 +622,7 @@ export class SyncEngine {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
+      if (entity === 'quote' && Object.hasOwn(fields, DISCARD_117_FIELD)) throw new Error('Un borrador no se crea ya descartado.');
       if (checkBeforeWrite) await checkBeforeWrite();
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
       const meta = entity === 'quote' && fields.draft117 && photos && photos.size > 0
@@ -596,6 +712,8 @@ export class SyncEngine {
       if (existing && !existing.deleted) throw new Error('Este pedido ya estaba guardado.');
       const quoteId = String(fields.quoteId);
       const existingQuote = await this.store.getRecord('quote', quoteId);
+      // #635 pre-handler: a discarded paired draft is inert for Mostrador and Apartar.
+      if (existingQuote && hasDiscard117(existingQuote.fields)) throw new Error('Este borrador fue descartado.');
       const pairedDraft = existingQuote?.fields.draft117 != null;
       if (counterSale) {
         if (counterQuote || booking || fields.booking117 != null) throw new Error('Revisa la cotización antes de guardar.');
@@ -868,6 +986,62 @@ export class SyncEngine {
   }
 
   /**
+   * #635: queues the reversible discard mark as an exclusive discard117 patch keyed by discardId. The revision is the
+   * exact one seen in confirmation or in the discard ACK: it is checked against the current record and never adopted.
+   */
+  async discardQuoteDraft117(
+    quoteId: string,
+    input: QuoteDraftDiscard117Input | string,
+    expectedRevision: number,
+  ): Promise<Operation> {
+    const mark: QuoteDraftDiscard117Input = typeof input === 'string'
+      ? { discardId: input, discardedAt: new Date().toISOString() }
+      : {
+          discardId: input.discardId,
+          ...(input.discardedAt !== undefined
+            ? { discardedAt: input.discardedAt }
+            : { discardedAt: new Date().toISOString() }),
+        };
+    const encoded = encodeDiscard117({ discardId: mark.discardId, discardedAt: String(mark.discardedAt) });
+    if (encoded === null) throw new Error('No se pudo preparar el descarte.');
+    return this.updateWith(
+      'quote', quoteId, { [DISCARD_117_FIELD]: encoded },
+      undefined, undefined, undefined, undefined, true, undefined, expectedRevision,
+    );
+  }
+
+  /** #635 alias matching the domain helper naming. */
+  discardDraft117(
+    quoteId: string,
+    input: QuoteDraftDiscard117Input | string,
+    expectedRevision: number,
+  ): Promise<Operation> {
+    return this.discardQuoteDraft117(quoteId, input, expectedRevision);
+  }
+
+  /**
+   * #635: removes the mark only while its discardId still matches the stored one and on the exact revision seen in the
+   * discard ACK; it never adopts a newer current revision nor chains on pending work.
+   */
+  restoreQuoteDraft117(quoteId: string, discardId: string, expectedRevision: number): Promise<Operation> {
+    return this.updateWith(
+      'quote', quoteId, { [DISCARD_117_FIELD]: null },
+      (existing) => {
+        const marker = readDiscard117(existing.fields);
+        if (marker === null || marker.discardId !== discardId) {
+          throw new Error('El descarte cambió. Vuelve a abrir la cotización.');
+        }
+      },
+      undefined, undefined, undefined, true, undefined, expectedRevision,
+    );
+  }
+
+  /** #635 alias matching the restore action. */
+  restoreDraft117(quoteId: string, discardId: string, expectedRevision: number): Promise<Operation> {
+    return this.restoreQuoteDraft117(quoteId, discardId, expectedRevision);
+  }
+
+  /**
    * Deshacer of a move to the bin (#555): the write names the operation that moved the record as its predecessor, also
    * when that operation already reached the server, so the server accepts it from this phone only while nothing else
    * was written in between.
@@ -905,32 +1079,90 @@ export class SyncEngine {
     prevOverride?: string,
     project = true,
     reactivateRefund117?: Operation['reactivateRefund117'],
+    discardExpectedRevision117?: number,
   ): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      // #635: discard/restore travels as an exclusive discard117 patch with the mark key; old edits never touch a marked draft.
+      const discardPatch117 = entity === 'quote' && Object.hasOwn(patch, DISCARD_117_FIELD);
+      let discardBaseRevision117: number | null = null;
+      if (discardPatch117) {
+        if (!Number.isSafeInteger(discardExpectedRevision117) || (discardExpectedRevision117 as number) < 0) {
+          throw new Error('Revisa el borrador antes de descartarlo.');
+        }
+        const expectedRevision = discardExpectedRevision117 as number;
+        if (existing.revision !== expectedRevision) {
+          throw new Error('El descarte cambió. Vuelve a abrir la cotización.');
+        }
+        const quoteKey = recordKey('quote', id);
+        if ((await this.store.listPending()).some(({ op }) =>
+          mutationKeys(op).includes(quoteKey)
+          || (op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id))) {
+          throw new Error('La cotización tiene cambios pendientes. Vuelve a intentarlo cuando se sincronice.');
+        }
+        discardBaseRevision117 = expectedRevision;
+      }
+      if (discardPatch117 && Object.keys(patch).length !== 1) throw new Error('Revisa el borrador antes de descartarlo.');
+      if (discardPatch117 && hasDiscard117(existing.fields)
+        && !(patch[DISCARD_117_FIELD] === null)) throw new Error('Este borrador ya está descartado.');
+      if (entity === 'quote' && hasDiscard117(existing.fields)
+        && !(discardPatch117 && patch[DISCARD_117_FIELD] === null)) throw new Error('Este borrador fue descartado.');
+      let quoteDiscardId117: string | null = null;
+      let quoteDiscardFields117: Fields | null = null;
+      if (discardPatch117) {
+        const value = patch[DISCARD_117_FIELD];
+        const workshop = pairedDraftWorkshop117(existing.fields);
+        if (workshop === null) throw new Error('Esta cotización no es un borrador pareado.');
+        const owner = { workshop, proposal: id, session: 'local' };
+        if (typeof value === 'string') {
+          const marker = parseDiscard117(value);
+          if (marker === null || encodeDiscard117({ discardId: marker.discardId, discardedAt: marker.discardedAt }) !== value) {
+            throw new Error('No se pudo preparar el descarte.');
+          }
+          const marked = markDiscardDraft117(existing.fields, owner, {
+            discardId: marker.discardId,
+            discardedAt: marker.discardedAt,
+          });
+          if (marked === null) throw new Error('Esta cotización no es un borrador pareado.');
+          quoteDiscardId117 = marker.discardId;
+          quoteDiscardFields117 = marked;
+        } else if (value === null) {
+          const marker = readDiscard117(existing.fields);
+          if (marker === null) throw new Error('Este borrador no está descartado.');
+          const stripped = withdrawDiscard117(existing.fields, owner);
+          if (stripped === null) throw new Error('Esta cotización no es un borrador pareado.');
+          quoteDiscardId117 = marker.discardId;
+          quoteDiscardFields117 = stripped;
+        } else {
+          throw new Error('No se pudo preparar el descarte.');
+        }
+      }
       const presentations = changesPresentations(entity, patch);
       const pureSettingShelf = entity === 'setting' && id === SETTING_ID
         && Object.keys(patch).length === 1 && Object.hasOwn(patch, 'shelf117');
-      const chain = prevOverride !== undefined
-        ? { baseRevision: existing.revision, prevOpId: prevOverride }
-        : reactivateRefund117 !== undefined
-          ? { baseRevision: existing.revision, prevOpId: null }
-          : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-            || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-            || changesBin555(entity, patch) || changesPage117(entity, patch) || presentations || changesTrackNew117(entity, patch)
-          ? {
-              baseRevision: presentations
-                ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
-                : pureSettingShelf
-                  ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
-                  : existing.revision,
-              prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
-            }
-          : {};
+      const chain = discardBaseRevision117 !== null
+        ? { baseRevision: discardBaseRevision117, prevOpId: null }
+        : prevOverride !== undefined
+          ? { baseRevision: existing.revision, prevOpId: prevOverride }
+          : reactivateRefund117 !== undefined
+            ? { baseRevision: existing.revision, prevOpId: null }
+            : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+              || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
+              || changesBin555(entity, patch) || changesPage117(entity, patch) || presentations || changesTrackNew117(entity, patch)
+            ? {
+                baseRevision: presentations
+                  ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
+                  : pureSettingShelf
+                    ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
+                    : existing.revision,
+                prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
+              }
+            : {};
       const op = this.op(entity, id, 'update', patch, chain);
+      if (discardPatch117 && quoteDiscardId117 !== null) op.discardId = quoteDiscardId117;
       if (reactivateRefund117 !== undefined) {
         op.reactivateRefund117 = {
           confirmedCents: reactivateRefund117.confirmedCents,
@@ -939,7 +1171,7 @@ export class SyncEngine {
         };
       }
       let meta: Record<string, string | null> = {};
-      const nextFields: Fields = { ...existing.fields, ...patch };
+      const nextFields: Fields = quoteDiscardFields117 ?? { ...existing.fields, ...patch };
       // #560: turning tracking back on locally invalidates the previous activation's code; only a new Worker ACK brings the next one.
       if (project && entity === 'order' && patch.track117 !== undefined
         && trackSwitch117(readTrack117(existing.fields.track117), readTrack117(patch.track117)) === 'enciende') {
@@ -1834,6 +2066,41 @@ export class SyncEngine {
     // A receipt belongs only to the store and epoch that sent the operation; an epoch reset or wipe invalidates it.
     if (clubAckRecorded && ((await this.store.getMeta(META.epoch)) ?? '') === epoch) {
       meta[CLUB_ACK_117] = JSON.stringify(Object.fromEntries([...clubAcks].slice(-CLUB_ACK_LIMIT_117)));
+    }
+    const discardOutcomes: QuoteDiscard117Outcome[] = [];
+    results.forEach((result, index) => {
+      const entry = batch[index];
+      if (!entry || heldOpIds.has(entry.op.opId)) return;
+      const opInfo = quoteDiscard117Op117(entry.op);
+      if (opInfo === null) return;
+      const acknowledged = result.status === 'applied' || result.status === 'duplicate';
+      discardOutcomes.push({
+        opId: entry.op.opId,
+        quoteId: entry.op.entityId,
+        discardId: opInfo.discardId,
+        action: opInfo.action,
+        status: acknowledged
+          ? 'acknowledged'
+          : result.status === 'conflict'
+            ? 'conflict'
+            : result.status === 'gone'
+              ? 'gone'
+              : 'failed',
+        reason: acknowledged ? null : (result.reason ?? result.status),
+        discardedAt: opInfo.discardedAt,
+        baseRevision: typeof entry.op.baseRevision === 'number' ? entry.op.baseRevision : null,
+        canonicalRevision: result.record?.revision ?? null,
+      });
+    });
+    if (discardOutcomes.length > 0) {
+      const previous = quoteDiscard117Outcome117(await this.store.getMeta(META.quoteDiscard117Outcomes));
+      const byOp = new Map(previous.map((entry) => [entry.opId, entry]));
+      for (const outcome of discardOutcomes) byOp.set(outcome.opId, outcome);
+      const deletedQuotes = new Set(records.filter((record) => record.entity === 'quote' && record.deleted).map((record) => record.id));
+      const next = [...byOp.values()]
+        .filter((entry) => !deletedQuotes.has(entry.quoteId))
+        .slice(-QUOTE_DISCARD117_OUTCOMES_LIMIT);
+      meta[META.quoteDiscard117Outcomes] = next.length > 0 ? JSON.stringify(next) : null;
     }
     await this.store.applyPushResults({
       removeOpIds,

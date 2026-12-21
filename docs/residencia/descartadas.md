@@ -320,3 +320,7 @@ El HTML v1.17 muestra ramos y detalles adicionales al apartar. «Editar entrega�
 El HTML pierde foco al cerrar el selector de foto y abandona una ficha editada sin aviso. Se conserva el recorrido y se recupera el foco en la foto, además de usar el aviso de cambios pendiente ya acordado en F-10. Los destinos de muestra pasan a los canales reales cuando están confirmados.
 
 El retrato conectado se guarda como miniatura personal acotada dentro de la ficha. Se descarta una referencia de KV separada para que el respaldo diario pueda recuperar los mismos bytes con el registro.
+
+## Descartar borrador desde Opciones de cotización · #635
+
+El aviso Deshacer del HTML caduca a siete segundos y requiere diez Tab. Se conserva su diseño y se cambia el foco y la persistencia del aviso. La confirmación y el acuse cuidan la misma ficha.

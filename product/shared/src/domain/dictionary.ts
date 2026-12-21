@@ -54,11 +54,12 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
 /**
  * Personal fields that the retention clears (10-data-model §6, D-019, D-029). A required one stops being required once
  * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them, and the free text of
- * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields).
+ * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields). A quote clears its draft
+ * together with its `discard117` mark so the anonymous record stays valid and cannot be listed or restored.
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['name', 'phone', 'notes', 'portrait117', 'instagramHandle117'],
-  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117', 'counterSale117'],
+  quote: ['imageKeys', 'imageNotes', 'draft117', 'discard117', 'sent117', 'answer117', 'counterSale117'],
   order: [
     'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
     'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117', 'buyer',
@@ -299,6 +300,98 @@ const sent117Check: Check = (value) => {
   if (!Array.isArray(meta.options) || meta.options.length < 1 || meta.options.length > 2) return 'options';
   return null;
 };
+
+export const DISCARD_117_FIELD = 'discard117';
+export const DISCARD_117_VERSION = 1;
+export const DISCARD_117_MAX_BYTES = 16 * 1024;
+
+export type Discard117 = Readonly<{
+  version: 1;
+  discardId: string;
+  discardedAt: string;
+}>;
+
+export type Discard117Input = Readonly<{
+  discardId: string;
+  discardedAt: string;
+}>;
+
+export type DiscardDraftMarker117 = Discard117;
+
+/** Why a raw `discard117` field value is not a valid marker, or null when it is. */
+export function discard117Problem(value: unknown): string | null {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > DISCARD_117_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return 'objeto';
+  const entry = parsed as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  if (keys.some((key) => key !== 'version' && key !== 'discardId' && key !== 'discardedAt')) return 'campos';
+  if (entry.version !== DISCARD_117_VERSION) return 'version';
+  if (typeof entry.discardId !== 'string' || !ID.test(entry.discardId)) return 'discardId';
+  if (typeof entry.discardedAt !== 'string' || auditInstant(entry.discardedAt, {}) !== null) return 'discardedAt';
+  return null;
+}
+
+/** Reads the serialized mark without consulting the paired draft or any other quote field. */
+export function parseDiscard117(raw: unknown): Discard117 | null {
+  if (discard117Problem(raw) !== null) return null;
+  const parsed = JSON.parse(raw as string) as Discard117Input;
+  return Object.freeze({
+    version: DISCARD_117_VERSION,
+    discardId: parsed.discardId,
+    discardedAt: parsed.discardedAt,
+  });
+}
+
+/** Reads the mark from quote fields, from a raw serialized marker, or returns null when absent/invalid. */
+export function readDiscard117(value: Fields | string | null | undefined): Discard117 | null {
+  if (typeof value === 'string') return parseDiscard117(value);
+  if (!value) return null;
+  return parseDiscard117(value[DISCARD_117_FIELD]);
+}
+
+export const readDiscardMarker117 = readDiscard117;
+
+/** Whether the field is present with a non-null value (valid or not). */
+export function hasDiscard117(fields: Fields | null | undefined): boolean {
+  if (!fields) return false;
+  const value = fields[DISCARD_117_FIELD];
+  return value !== undefined && value !== null;
+}
+
+/** Canonical serialized marker for the quote field, or null when its identity or instant is invalid. */
+export function encodeDiscard117(input: Discard117Input): string | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const candidate: Discard117 = {
+    version: DISCARD_117_VERSION,
+    discardId: input.discardId,
+    discardedAt: input.discardedAt,
+  };
+  const text = JSON.stringify(candidate);
+  return discard117Problem(text) === null ? text : null;
+}
+
+/** Patch fields with a validated mark, matching the marker helpers used by other v1.17 fields. */
+export function discardMarkerFields117(input: Discard117Input): Fields {
+  const encoded = encodeDiscard117(input);
+  if (encoded === null) throw new Error('No se pudo preparar la marca de descarte.');
+  return { [DISCARD_117_FIELD]: encoded };
+}
+
+/** The quote fields without the discard mark, preserving every other field exactly. */
+export function withoutDiscard117(fields: Fields): Fields {
+  const out: Fields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (key !== DISCARD_117_FIELD) out[key] = value;
+  }
+  return out;
+}
 
 /** A JSON list stored as text, at most 16 KB and LIST_MAX_ITEMS items, whose items pass `item`. */
 const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LIST_MAX_ITEMS, whole?: (items: unknown[]) => boolean): Check =>
@@ -597,6 +690,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
     useSeasonPrices: req(bool),
     draft117: opt(draft117Check),
+    discard117: opt((value) => discard117Problem(value)),
     counterSale117: opt(counterSale117Check),
     sent117: opt(sent117Check),
     answer117: opt((value, fields) => {
@@ -775,6 +869,9 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecord
     }
     if (fields.counterSale117 != null && (!paired117 || status !== 'borrador' || fields.sent117 != null)) {
       return 'bad_fields:counterSale117:estado';
+    }
+    if (fields.discard117 != null && (!paired117 || status !== 'borrador' || fields.counterSale117 != null)) {
+      return 'bad_fields:discard117:estado';
     }
     if (pairedSent117) {
       if (status !== 'enviada') return 'bad_fields:sent117:estado';

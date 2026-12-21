@@ -50,10 +50,27 @@ import {
   readCounterSaleMarker117,
   sameFields117,
 } from '../../shared/src/domain/counter-quote117';
-import { JSON_FIELD_MAX_BYTES, RECORD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import {
+  DISCARD_117_FIELD,
+  JSON_FIELD_MAX_BYTES,
+  RECORD_MAX_BYTES,
+  changedImmutableField,
+  changesTrackNew117,
+  discard117Problem,
+  encodeDiscard117,
+  hasDiscard117,
+  kindAllowed,
+  newImpossibleInstant,
+  parseDiscard117,
+  readDiscard117,
+  serverOnlyField,
+  validateRecord,
+  writesPersonalField,
+  type Discard117,
+} from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
-import { readPaired117 } from '../../shared/src/domain/paired-quote117';
+import { readPaired117, markDiscardDraft117, readOwnCurrentPairedDraft117, withdrawDiscard117 } from '../../shared/src/domain/paired-quote117';
 import { readModelPage117, readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
 import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
@@ -78,6 +95,8 @@ import {
   orderExtensions117Enabled,
   orderExtensionsEnabled117,
   presentationWriterHeld,
+  quoteDraftDiscard117Enabled,
+  quoteDraftDiscardEnabled117,
   type DeviceContext,
   type Env,
 } from './env';
@@ -96,6 +115,8 @@ export {
   orderExtensions117Enabled,
   orderExtensionsEnabled117,
   presentationWriterHeld,
+  quoteDraftDiscard117Enabled,
+  quoteDraftDiscardEnabled117,
 };
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
@@ -123,6 +144,11 @@ export const RESERVED_PER_ATTEMPT = 12;
  * never crosses the per-invocation D1 limit, while other lanes keep RESERVED_PER_ATTEMPT.
  */
 export const COUNTER_RESERVED_PER_ATTEMPT_624 = 24;
+/**
+ * #635: discard/restore reserves its live guard, epoch pin, replay checks and write lane so a push never crosses
+ * the per-invocation D1 limit. It is a compact update over one quote record.
+ */
+export const QUOTE_DRAFT_DISCARD_RESERVED_PER_ATTEMPT_117 = 14;
 
 export interface PushOutcome {
   /** One result per processed op, in order. Fewer than sent means the budget ran out or a revoked session stopped the prefix. */
@@ -214,6 +240,8 @@ interface Plan {
   epochGuarded117?: boolean;
   /** #565 p7: the model + setting first-visibility batch rechecks the live session/account/scope/permission. */
   pageVisibilityGuard117?: CounterGuard624;
+  /** #635: discard/restore batches always pin and recheck the request epoch and live quote authorization. */
+  quoteDraftDiscard117?: boolean;
 }
 
 interface SqlCondition117 {
@@ -616,6 +644,19 @@ export const PAGE_VISIBILITY_COMPANION_REQUIRED117 = 'page_visibility_requires_c
 /** #636: client-profile extension writes stay paused until the Worker flag is exactly `true`. */
 export const CLIENT_PROFILE_EXTENSIONS_DISABLED_REASON117 = 'client_profile_extensions_disabled';
 const CLIENT_PROFILE_FIELDS117 = ['portrait117', 'instagramHandle117'] as const;
+/** #635: new discard/restore routes stay off until QUOTE_DRAFT_DISCARD117_ENABLED is exactly `true`. */
+export const QUOTE_DRAFT_DISCARD_DISABLED_REASON117 = 'quote_draft_discard_disabled';
+
+function touchesQuoteDraftDiscard117(op: Operation): boolean {
+  if (op.entity !== 'quote') return false;
+  const hasField = typeof op.fields === 'object' && op.fields !== null
+    && Object.prototype.hasOwnProperty.call(op.fields, DISCARD_117_FIELD);
+  return hasField || op.discardId !== undefined;
+}
+
+function isQuoteDraftDiscard117(op: Operation): boolean {
+  return op.entity === 'quote' && op.kind === 'update' && touchesQuoteDraftDiscard117(op);
+}
 
 function isOrderExtension117(op: Operation): boolean {
   return op.counterSale117 !== undefined || op.counterReversal117 !== undefined;
@@ -627,9 +668,9 @@ function touchesClientProfile117(op: Operation): boolean {
   return CLIENT_PROFILE_FIELDS117.some((field) => Object.hasOwn(op.fields, field));
 }
 
-/** #624: counter sale/reversal reserve their full measured lane; #565 p7 companion and #636 client-profile keep the same safe lane. */
-
+/** #624/#635: extension lanes reserve their measured lane; every other op keeps the generic reservation. */
 function perAttemptReservation(op: Operation): number {
+  if (isQuoteDraftDiscard117(op)) return QUOTE_DRAFT_DISCARD_RESERVED_PER_ATTEMPT_117;
   return isOrderExtension117(op) || op.pageVisibility117 !== undefined ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
 }
 
@@ -696,6 +737,46 @@ export function isClubWrite117(op: Operation): boolean {
  */
 export function heldClubWrite117(env: Env, op: Operation): boolean {
   return !clubRedemption117Enabled(env) && isClubWrite117(op);
+}
+
+type QuoteDraftDiscardRequest117 =
+  | { action: 'discard'; marker: Discard117 }
+  | { action: 'restore'; discardId: string }
+  | { error: string };
+
+/**
+ * #635: reads an exclusive `discard117` patch. A marker string discards an unmarked own paired draft; null restores
+ * the mark named by `op.discardId`. Any other field in the patch is refused so record data stays intact.
+ */
+function quoteDraftDiscardRequest117(op: Operation): QuoteDraftDiscardRequest117 | null {
+  if (op.entity !== 'quote' || op.kind !== 'update') return null;
+  const hasField = Object.prototype.hasOwnProperty.call(op.fields, DISCARD_117_FIELD);
+  if (!hasField) return op.discardId !== undefined ? { error: 'bad_conversion' } : null;
+  if (Object.keys(op.fields).length !== 1) return { error: 'bad_fields:discard117:solo' };
+  if (op.discardId !== undefined && (typeof op.discardId !== 'string' || !ID_PATTERN.test(op.discardId))) {
+    return { error: 'bad_fields:discard117:discardId' };
+  }
+  const value = op.fields[DISCARD_117_FIELD];
+  if (value === null) {
+    if (typeof op.discardId !== 'string') return { error: 'bad_fields:discard117:discardId' };
+    return { action: 'restore', discardId: op.discardId };
+  }
+  if (typeof value !== 'string') return { error: 'bad_fields:discard117:json' };
+  const problem = discard117Problem(value);
+  if (problem) return { error: `bad_fields:discard117:${problem}` };
+  const marker = parseDiscard117(value);
+  if (marker === null) return { error: 'bad_fields:discard117:json' };
+  const canonical = encodeDiscard117({ discardId: marker.discardId, discardedAt: marker.discardedAt });
+  if (canonical !== value) return { error: 'bad_fields:discard117:json' };
+  if (op.discardId !== undefined && op.discardId !== marker.discardId) {
+    return { error: 'bad_fields:discard117:discardId' };
+  }
+  return { action: 'discard', marker };
+}
+
+function isExclusiveDiscardRestore117(op: Operation): boolean {
+  return Object.keys(op.fields).length === 1 && Object.hasOwn(op.fields, DISCARD_117_FIELD)
+    && op.fields[DISCARD_117_FIELD] === null;
 }
 
 export async function push(
@@ -855,11 +936,19 @@ async function applyOperation(
     if (isOrderExtension117(op) && !orderExtensions117Enabled(env)) {
       return withCounterRelated117(env, op, invalid(op, ORDER_EXTENSIONS_DISABLED_REASON117, current));
     }
-    // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     const beforeHold = current ? parseFields(current) : null;
     // #636: a missing profile capability pauses only new portrait/Instagram writes; ordinary client writes stay untouched.
     if (touchesClientProfile117(op) && !clientProfileExtensions117Enabled(env)) {
       return invalid(op, CLIENT_PROFILE_EXTENSIONS_DISABLED_REASON117, current);
+    }
+    // #635: a marked draft is inert for old clients; only an exclusive restore patch may touch it.
+    if (
+      op.entity === 'quote' && op.kind === 'update' && beforeHold && hasDiscard117(beforeHold)
+      && !isExclusiveDiscardRestore117(op)
+    ) return invalid(op, 'bad_fields:discard117:estado', current);
+    // #635: new discard/restore writes stay off unless the flag is the exact literal "true"; replays stay available.
+    if (touchesQuoteDraftDiscard117(op) && !quoteDraftDiscard117Enabled(env)) {
+      return withCounterRelated117(env, op, invalid(op, QUOTE_DRAFT_DISCARD_DISABLED_REASON117, current));
     }
     // #622/#628: an already-applied op was answered above (idempotent replay); refuse only the new editDelivery
     // contract unless the exact release flag enables it. A simple legacy patch stays an ordinary order update,
@@ -897,7 +986,12 @@ async function applyOperation(
     const checksEpoch = requestEpoch !== undefined && isOrderExtension117(op);
     const guardedEpoch = plan.epochGuarded117 ? requestEpoch : undefined;
     if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
-    const epochForBatch = guardedEpoch ?? (checksEpoch ? requestEpoch : undefined)
+    // #635: pin the epoch even when a direct lab push omits requestEpoch; the batch guard rechecks it atomically.
+    const discardEpoch = plan.quoteDraftDiscard117
+      ? (requestEpoch ?? (await currentEpoch(env)).epoch)
+      : undefined;
+    if (discardEpoch !== undefined) await requireEpoch117(env, discardEpoch);
+    const epochForBatch = discardEpoch ?? guardedEpoch ?? (checksEpoch ? requestEpoch : undefined)
       ?? (plan.deliveryEditGuard622 || plan.pageVisibilityGuard117 ? requestEpoch : undefined);
     let extraRelated: RemoteRecord[] = [];
     try {
@@ -1129,6 +1223,10 @@ async function planOperation(
           return invalid(op, 'forbidden', null);
         }
       }
+      // #635: a marked draft is only created by discarding an existing own paired draft, never already marked.
+      if (op.entity === 'quote' && Object.hasOwn(op.fields, DISCARD_117_FIELD)) {
+        return invalid(op, 'bad_fields:discard117:estado', null);
+      }
       // #560: el alta de un pedido descarta la metadata implícita de seguimiento antes de validar; decide el Worker.
       const recordFields = op.entity === 'order' ? { ...op.fields } : op.fields;
       if (op.entity === 'order') delete recordFields.track117;
@@ -1303,6 +1401,11 @@ async function planOperation(
       }
       if (op.initialPayment) {
         const payment = op.initialPayment;
+        // #635: a counter sale only confirms order/payment when this batch's quote update won. A lost update leaves
+        // the CASE NULL and aborts the batch; Apartar keeps the un-incremented revision in this same check.
+        const quoteCheckoutGuard = order.quoteCheckoutMarker === undefined
+          ? ''
+          : ` AND last_op_id = ?2 AND json_extract(fields, '$.counterSale117') = ?10`;
         // One log statement and one record statement keep checkout within the same budget as conversion alone.
         const checkoutLog = env.DB.prepare(
           `INSERT INTO change_log (entity, entity_id, kind, actor, at)
@@ -1312,13 +1415,14 @@ async function planOperation(
           `WITH marker(seq) AS MATERIALIZED (SELECT last_insert_rowid())
            INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
            SELECT 'order', ?1, 1, ?2, ?3, seq - 1, seq - 1, NULL,
-             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END, ?9
+             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL${quoteCheckoutGuard}) THEN ?6 END, ?9
            FROM marker
            UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8, NULL FROM marker
            RETURNING *`,
         ).bind(
           op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields),
           receivedInstants('order', null, order.fields, null, nowIso),
+          ...(order.quoteCheckoutMarker === undefined ? [] : [order.quoteCheckoutMarker]),
         );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
         const checkoutIndex = prefix.length;
@@ -1360,6 +1464,40 @@ async function planOperation(
     case 'update': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
+      const discardRequest = op.entity === 'quote' ? quoteDraftDiscardRequest117(op) : null;
+      if (discardRequest && 'error' in discardRequest) return invalid(op, discardRequest.error, current);
+      const discardIntent = discardRequest && !('error' in discardRequest) ? discardRequest : null;
+      const discardRequested = discardIntent !== null;
+      let discardFields117: Fields | null = null;
+      if (discardIntent !== null) {
+        // #635: exact revision and no predecessor; only an own current paired draft can be marked or restored.
+        if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
+        if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
+        const beforeDraft = parseFields(current);
+        const workshop = env.isolatedWorkshop?.id;
+        if (typeof workshop !== 'string') return invalid(op, 'bad_fields:draft117:datos', current);
+        const owner = { workshop, proposal: op.entityId, session: 'server', actor: device.uid };
+        const linkedOrder = await env.DB.prepare('SELECT 1 AS ok FROM order_quote WHERE quote_id = ?').bind(op.entityId).first();
+        if (linkedOrder) return invalid(op, 'bad_fields:discard117:estado', current);
+        if (discardIntent.action === 'discard') {
+          if (readOwnCurrentPairedDraft117(beforeDraft, owner) === null) return invalid(op, 'bad_fields:discard117:estado', current);
+          const marked = markDiscardDraft117(beforeDraft, owner, {
+            discardId: discardIntent.marker.discardId,
+            discardedAt: discardIntent.marker.discardedAt,
+          });
+          if (marked === null) return invalid(op, 'bad_fields:discard117:estado', current);
+          discardFields117 = marked;
+        } else {
+          const marker = readDiscard117(beforeDraft);
+          if (!marker) return invalid(op, 'bad_fields:discard117:estado', current);
+          if (marker.discardId !== discardIntent.discardId) {
+            return invalid(op, 'bad_fields:discard117:discardId', current);
+          }
+          const stripped = withdrawDiscard117(beforeDraft, owner);
+          if (stripped === null) return invalid(op, 'bad_fields:discard117:estado', current);
+          discardFields117 = stripped;
+        }
+      }
       const pricing = changesPricing(op.entity, op.fields);
       const deliveryEdit = op.entity === 'order' && isDeliveryEditFields117(op.fields);
       const counterReversalFlow = counterReversalOf(op) !== undefined;
@@ -1446,7 +1584,8 @@ async function planOperation(
           return conflict(op, current, 'stale_revision');
         }
       }
-      const merged = { ...before, ...op.fields };
+      let merged = { ...before, ...op.fields };
+      if (discardFields117 !== null) merged = discardFields117;
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
       }
@@ -1556,7 +1695,7 @@ async function planOperation(
       if (op.entity === 'quote') {
         const beforeDraft117 = before.draft117;
         const mergedDraft117 = merged.draft117;
-        if (beforeDraft117 != null || mergedDraft117 != null) {
+        if (!discardRequested && (beforeDraft117 != null || mergedDraft117 != null)) {
           const workshop = env.isolatedWorkshop?.id;
           if (
             typeof workshop !== 'string'
@@ -1970,7 +2109,7 @@ async function planOperation(
       const updateOrder = env.DB.prepare(
         `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?${refundPlan ? ', seq = last_insert_rowid()' : ''}
          WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL
-           ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
+           ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && (before.sent117 != null || discardRequested) ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
       ).bind(
         JSON.stringify(merged),
         // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
@@ -2060,11 +2199,18 @@ async function planOperation(
           counterGuard624: await liveEntityGuard117(env, device, permissionFor('client')),
           epochGuarded117: true,
         } : {}),
+        ...(discardRequested && {
+          quoteDraftDiscard117: true,
+          counterGuard624: await quoteDraftDiscardGuard117(env, device),
+        }),
       };
     }
 
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
+      if (op.entity === 'quote' && Object.hasOwn(op.fields, DISCARD_117_FIELD)) {
+        return invalid(op, 'bad_fields:discard117:estado', current);
+      }
       if (op.entity === 'quote' && parseFields(current).draft117 != null) {
         return invalid(op, 'bad_fields:draft117:datos', current);
       }
@@ -2498,6 +2644,8 @@ type PreparedOrder = {
   quoteRevision: number;
   /** #624: counter sale writes the paired draft in the same batch and returns it with the order/payment. */
   counterSale?: boolean;
+  /** #635: exact sale marker checkout must find on the quote this batch updated. */
+  quoteCheckoutMarker?: string;
   dependency?: { entity: EntityName; id: string; revision?: number };
   /** Statements that must run before inserting the order, such as the atomic platform reference guard. */
   beforeInsert?: D1PreparedStatement[];
@@ -2578,6 +2726,8 @@ async function prepareOrder(
   }
   const quote = await readRow(env, 'quote', quoteId);
   const before = quote && !quote.deleted_at ? parseFields(quote) : null;
+  // #635: a marked draft is inert for Apartar or Mostrador; no order or payment may originate from it.
+  if (hasDiscard117(before)) return invalid(op, 'bad_fields:discard117:estado', null);
   if (op.fields.booking117 != null && (before == null || quote?.deleted_at)) {
     return invalid(op, 'bad_fields:booking117:datos', null);
   }
@@ -2822,7 +2972,7 @@ async function prepareOrder(
     fields: finalOrderFields,
     quoteRevision,
     quoteWrites,
-    ...(counterFlow ? { counterSale: true } : {}),
+    ...(counterFlow ? { counterSale: true, quoteCheckoutMarker: String(accepted.counterSale117) } : {}),
     extra: [
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
@@ -3008,6 +3158,50 @@ function counterBatchGuard624(
   ]);
 }
 
+/**
+ * #635: live authorization for discard/restore, reusing the existing permission condition. It checks device/account/
+ * allowlist/role/workshop (quote permission is open to every active collaborator) and keeps revoked separate so a
+ * revoked refusal never returns the current record or leaks the suffix.
+ */
+async function quoteDraftDiscardGuard117(env: Env, device: DeviceContext): Promise<CounterGuard624> {
+  const session = papeleraPermissionInvalid555({ ...env, isolatedWorkshop: undefined }, device, {
+    allowOwnUndo: false,
+    permission: permissionFor('quote'),
+    allowCollaborator: true,
+  });
+  const conditions: SqlCondition117[] = [session];
+  const isolated = env.isolatedWorkshop;
+  if (isolated !== undefined) {
+    if (typeof isolated.id !== 'string') {
+      conditions.push({ sql: '1', params: [] });
+    } else {
+      // An isolated deployment always requires its expected workshop row, even if it vanished temporarily.
+      conditions.push({
+        sql: "NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)",
+        params: [isolated.id],
+      });
+    }
+  } else {
+    const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'workshop_id'").first<{ value: string }>();
+    if (row) {
+      conditions.push({
+        sql: "NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)",
+        params: [row.value],
+      });
+    } else {
+      conditions.push({ sql: "EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id')", params: [] });
+    }
+  }
+  const sql = conditions.map(({ sql: condition }) => `(${condition})`).join(' OR ');
+  return {
+    invalid: { sql, params: conditions.flatMap(({ params }) => params) },
+    revoked: {
+      sql: `NOT EXISTS (SELECT 1 FROM devices d WHERE d.id = ? AND d.uid = ? AND d.revoked_at IS NULL)`,
+      params: [device.id, device.uid],
+    },
+  };
+}
+
 async function counterGuardFailure624(
   env: Env,
   op: Operation,
@@ -3187,10 +3381,15 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const allowedOperationKeys = new Set([
     'opId', 'deviceId', 'entity', 'entityId', 'kind', 'fields', 'baseRevision', 'prevOpId',
-    'counterQuote', 'counterSale117', 'counterReversal117', 'initialPayment', 'redemption', 'giftCancel',
+    'counterQuote', 'counterSale117', 'counterReversal117', 'discardId', 'initialPayment', 'redemption', 'giftCancel',
     'reactivateRefund117', 'pageVisibility117', 'protocolVersion',
   ]);
   if (Object.keys(op).some((key) => !allowedOperationKeys.has(key))) return 'bad_conversion';
+  if (op.discardId !== undefined) {
+    if (op.entity !== 'quote' || op.kind !== 'update' || typeof op.discardId !== 'string' || !ID_PATTERN.test(op.discardId)) {
+      return 'bad_conversion';
+    }
+  }
   const problem = validatePatch(op.fields, op.entity);
   if (problem) return problem;
   if (op.counterQuote !== undefined) {
@@ -3251,7 +3450,8 @@ function validate(op: Operation, device: DeviceContext): string | null {
     if (refundProblem) return refundProblem;
   }
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
-  if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number'
+    && !touchesQuoteDraftDiscard117(op)) return 'missing_revision';
   return null;
 }
 

@@ -9,7 +9,8 @@ import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
 import { reviewFactory117 } from './reviewFactory117';
 import { Loading } from '../ui/kit';
-import { QuoteDesk117 } from '../ui/QuoteDesk117';
+import { createQuoteDeskDiscard117Port, QuoteDesk117 } from '../ui/QuoteDesk117';
+import type { QuoteDeskDiscard117Port } from '../ui/QuoteDesk117';
 import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
@@ -2115,6 +2116,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     ? <T,>(work: (deps: CatalogDeps) => Promise<T>): Promise<T | null> =>
         mutateOrders('pedidos', (deps) => work(deps))
     : undefined;
+  // #635 · P-132: port de descarte ligado al Engine candidato en paralelo, con el guard de la sesión.
+  const quoteDeskDiscardPort: QuoteDeskDiscard117Port | undefined = port
+    ? createQuoteDeskDiscard117Port({
+        deps: () => port.deps,
+        live: () => writeLive117(writeGuard(), null),
+        run: (work) => mutateOrders(null, work, writeGuard()),
+      })
+    : undefined;
   const presentationBinMetaEntries = (): PresentationBinMeta117[] => {
     const current = presentationBinMetaRef.current;
     if (current.session !== session || current.scope !== presentationBinScope) {
@@ -3096,6 +3105,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           canCounterSale117={canCounterSale117}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
+          {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}
           onSaleOrder117={(orderId, quoteId) => {
             setCounterSaleDetail({ session, workshop, orderId, quoteId });

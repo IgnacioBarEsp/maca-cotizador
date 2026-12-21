@@ -1,7 +1,9 @@
 import type * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFonts } from 'expo-font';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
+import { Modal } from './sheet';
 import { DraftList117, type DraftFilter117 } from './DraftList117';
 import { LeaveSheet117 } from './LeaveSheet117';
 import { QuoteWorkspace117 } from './QuoteWorkspace117';
@@ -22,6 +24,20 @@ import { sameReviewScope117, type ReviewFactory117 } from '../shell/reviewFactor
 import { acceptFromEditor117, undoFromEditor117 } from '../quote/bookFromEditor117';
 import type { WorkshopTarget117 } from './workshopNav117';
 import type { CatalogDeps } from '../catalog/repository';
+import type { Catalog117 } from '../quote/openEditor117';
+import type { Fields, Operation } from '../../../shared/src/protocol/types';
+import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
+import {
+  META,
+  quoteDiscard117Op117,
+  readQuoteDiscard117Outcomes117,
+  type QuoteDraftDiscard117Input,
+} from '../../../shared/src/protocol/engine';
+import type { Discard117 } from '../../../shared/src/domain/dictionary';
+import {
+  DISCARD_117_FIELD, encodeDiscard117, hasDiscard117, parseDiscard117, readDiscard117, withoutDiscard117,
+} from '../../../shared/src/domain/dictionary';
+import { readOwnCurrentPairedDraft117, withdrawDiscard117 } from '../../../shared/src/domain/paired-quote117';
 import {
   canSellCounterQuote117,
   counterQuoteSaleInfo117,
@@ -31,6 +47,951 @@ import { CounterSale117 } from './CounterSale117';
 import { CounterSaleMenuEntry117 } from './CounterSaleMenuEntry117';
 import { COUNTER_SALE_117_MENU, counterSale117EntryEnabled } from './counterSale117Contract';
 import { counterSale117EligibilityMessage } from './useCounterSale117';
+
+// #635 · P-132 (v1.17): descarte reversible de un borrador pareado propio desde Opciones de cotización.
+export const QUOTE_DESK_DISCARD_117_ENV = 'EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED';
+
+/** Sólo el literal exacto `true` enciende la entrada del menú y la escritura del descarte. */
+export function quoteDeskDiscard117Enabled(): boolean {
+  return process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
+}
+
+export const QUOTE_DESK_DISCARD_117_LABELS = {
+  menuEntry: 'Descartar borrador',
+  title: '¿Descartar el borrador?',
+  consequence: 'Se quitará de Mis cotizaciones.',
+  discard: 'Descartar',
+  back: 'Volver',
+  close: 'Volver',
+  undo: 'Deshacer',
+  discarded: 'Borrador descartado',
+  undone: 'Cambio deshecho',
+  busy: 'Descartando…',
+  undoBusy: 'Restaurando…',
+  retry: 'Reintentar',
+  pending: 'Pendiente de confirmar en tu cuenta.',
+  conflict: 'La cotización cambió. Vuelve a abrirla.',
+  unavailable: 'No se pudo preparar el descarte.',
+  restoreUnavailable: 'No se pudo preparar la restitución.',
+  session: 'La sesión cambió. Vuelve a abrir la cotización.',
+  notDraft: 'Esta cotización ya no se puede descartar.',
+} as const;
+
+export const QUOTE_DESK_DISCARD_117_MENU_ENTRY = 'discard-draft-117-menu-entry';
+export const QUOTE_DESK_DISCARD_117_SHEET = 'discard-draft-117-sheet';
+export const QUOTE_DESK_DISCARD_117_CONFIRM = 'discard-draft-117-confirm';
+export const QUOTE_DESK_DISCARD_117_BACK = 'discard-draft-117-back';
+export const QUOTE_DESK_DISCARD_117_CLOSE = 'discard-draft-117-close';
+export const QUOTE_DESK_DISCARD_117_MESSAGE = 'discard-draft-117-message';
+export const QUOTE_DESK_DISCARD_117_NOTICE = 'discard-draft-117-notice';
+export const QUOTE_DESK_DISCARD_117_UNDO = 'discard-draft-117-undo';
+
+const QD_ID_117 = /^[A-Za-z0-9_-]{1,64}$/;
+
+type QdPendingScope117 = { author: string; workshop: string; session: string };
+
+type QdStoredPending117 = {
+  quoteId: string;
+  action: 'discard' | 'restore';
+  discardId: string;
+  opId: string;
+  expectedRevision: number;
+};
+
+const QD_PENDING_PREFIX_117 = 'maca.quoteDiscard117:pending:';
+const qdPendingMemory117 = new Map<string, string>();
+
+function qdPendingStorage117(): Storage | null {
+  try {
+    return (globalThis as { sessionStorage?: Storage }).sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function qdPendingKey117(scope: QdPendingScope117, action: 'discard' | 'restore', quoteId: string): string {
+  return `${QD_PENDING_PREFIX_117}${encodeURIComponent(scope.author)}\u0002${encodeURIComponent(scope.workshop)}\u0002${encodeURIComponent(scope.session)}\u0002${action}\u0002${encodeURIComponent(quoteId)}`;
+}
+
+function qdPendingScopePrefix117(scope: QdPendingScope117, action: 'discard' | 'restore'): string {
+  return `${QD_PENDING_PREFIX_117}${encodeURIComponent(scope.author)}\u0002${encodeURIComponent(scope.workshop)}\u0002${encodeURIComponent(scope.session)}\u0002${action}\u0002`;
+}
+
+function qdParsePending117(
+  raw: string | null,
+  scope: QdPendingScope117,
+  action: 'discard' | 'restore',
+  quoteId?: string,
+): QdStoredPending117 | null {
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (parsed === null || typeof parsed !== 'object' || parsed.version !== 1) return null;
+    if (parsed.author !== scope.author || parsed.workshop !== scope.workshop || parsed.session !== scope.session) return null;
+    if (parsed.action !== action) return null;
+    if (typeof parsed.quoteId !== 'string' || parsed.quoteId.length === 0 || parsed.quoteId.length > 128) return null;
+    if (quoteId !== undefined && parsed.quoteId !== quoteId) return null;
+    if (typeof parsed.discardId !== 'string' || !QD_ID_117.test(parsed.discardId)) return null;
+    if (typeof parsed.opId !== 'string' || parsed.opId.length === 0 || parsed.opId.length > 128) return null;
+    if (typeof parsed.expectedRevision !== 'number' || !Number.isSafeInteger(parsed.expectedRevision) || parsed.expectedRevision < 0) return null;
+    return {
+      quoteId: parsed.quoteId,
+      action,
+      discardId: parsed.discardId,
+      opId: parsed.opId,
+      expectedRevision: parsed.expectedRevision,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function qdReadPending117(scope: QdPendingScope117, action: 'discard' | 'restore', quoteId: string): QdStoredPending117 | null {
+  const key = qdPendingKey117(scope, action, quoteId);
+  try {
+    const storage = qdPendingStorage117();
+    const raw = storage ? storage.getItem(key) : null;
+    if (raw !== null) return qdParsePending117(raw, scope, action, quoteId);
+  } catch {
+    /* La copia en memoria conserva el mismo opId durante esta sesión. */
+  }
+  return qdParsePending117(qdPendingMemory117.get(key) ?? null, scope, action, quoteId);
+}
+
+function qdListPending117(scope: QdPendingScope117, action: 'discard' | 'restore'): QdStoredPending117[] {
+  const prefix = qdPendingScopePrefix117(scope, action);
+  const keys = new Set<string>();
+  try {
+    const storage = qdPendingStorage117();
+    if (storage) {
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index);
+        if (typeof key === 'string' && key.startsWith(prefix)) keys.add(key);
+      }
+    }
+  } catch {
+    /* La copia en memoria sigue disponible. */
+  }
+  for (const key of qdPendingMemory117.keys()) if (key.startsWith(prefix)) keys.add(key);
+  const out: QdStoredPending117[] = [];
+  for (const key of keys) {
+    let raw: string | null = null;
+    try {
+      const storage = qdPendingStorage117();
+      raw = storage ? storage.getItem(key) : null;
+    } catch {
+      raw = null;
+    }
+    const entry = qdParsePending117(raw ?? qdPendingMemory117.get(key) ?? null, scope, action);
+    if (entry !== null) out.push(entry);
+  }
+  return out;
+}
+
+function qdWritePending117(scope: QdPendingScope117, entry: QdStoredPending117): void {
+  const key = qdPendingKey117(scope, entry.action, entry.quoteId);
+  const raw = JSON.stringify({
+    version: 1,
+    author: scope.author,
+    workshop: scope.workshop,
+    session: scope.session,
+    action: entry.action,
+    quoteId: entry.quoteId,
+    discardId: entry.discardId,
+    opId: entry.opId,
+    expectedRevision: entry.expectedRevision,
+  });
+  try {
+    const storage = qdPendingStorage117();
+    if (storage) {
+      storage.setItem(key, raw);
+      qdPendingMemory117.delete(key);
+      return;
+    }
+  } catch {
+    /* La copia en memoria sigue disponible. */
+  }
+  qdPendingMemory117.set(key, raw);
+}
+
+function qdClearPending117(scope: QdPendingScope117, action: 'discard' | 'restore', quoteId: string): void {
+  const key = qdPendingKey117(scope, action, quoteId);
+  qdPendingMemory117.delete(key);
+  try {
+    qdPendingStorage117()?.removeItem(key);
+  } catch {
+    /* Nada más que limpiar. */
+  }
+}
+
+export type QuoteDeskDiscard117Pending = {
+  action: 'discard' | 'restore';
+  opId: string;
+  discardId: string;
+};
+
+export type QuoteDeskDiscard117Info = {
+  quoteId: string;
+  revision: number;
+  eligible: boolean;
+  eligibleDiscard: boolean;
+  eligibleRestore: boolean;
+  reason: string | null;
+  marker: Discard117 | null;
+  pending: QuoteDeskDiscard117Pending | null;
+};
+
+export type QuoteDeskDiscard117DiscardInput = {
+  quoteId: string;
+  expectedRevision: number;
+  discardId?: string;
+  discardedAt?: string;
+  /** #635: exact op already queued when this is a retry/observation; never queues another. */
+  opId?: string;
+};
+
+export type QuoteDeskDiscard117RestoreInput = {
+  quoteId: string;
+  discardId: string;
+  expectedRevision?: number;
+  /** #635: exact op already queued when this is a retry/observation; never queues another. */
+  opId?: string;
+};
+
+export type QuoteDeskDiscard117Result = {
+  status: 'acknowledged' | 'pending' | 'conflict' | 'rejected';
+  action: 'discard' | 'restore';
+  quoteId: string;
+  discardId: string | null;
+  opId: string | null;
+  marker: Discard117 | null;
+  revision: number | null;
+  fields: Fields | null;
+  message: string;
+  reason: string | null;
+};
+
+/** Punto de enlace focal con el Engine candidato: el actor Worker aporta estos métodos al motor. */
+export interface QuoteDeskDiscard117Engine {
+  discardQuoteDraft117(quoteId: string, input: QuoteDraftDiscard117Input | string, expectedRevision: number): Promise<Operation>;
+  restoreQuoteDraft117(quoteId: string, discardId: string, expectedRevision: number): Promise<Operation>;
+}
+
+export interface QuoteDeskDiscard117Port {
+  read(ctx: Catalog117, quoteId: string): Promise<QuoteDeskDiscard117Info>;
+  discard(ctx: Catalog117, input: QuoteDeskDiscard117DiscardInput): Promise<QuoteDeskDiscard117Result>;
+  restore(ctx: Catalog117, input: QuoteDeskDiscard117RestoreInput): Promise<QuoteDeskDiscard117Result>;
+}
+
+function qdValidAuthor117(author: string): boolean {
+  const clean = author.trim();
+  return clean.length > 0 && clean.toLowerCase() !== 'local';
+}
+
+function qdSameFields117(a: Fields, b: Fields): boolean {
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(b, key) || a[key] !== b[key]) return false;
+  }
+  return true;
+}
+
+function qdLinkedOrder117(records: ReadonlyArray<{ entity: string; deleted: boolean; fields: Fields }>, quoteId: string): boolean {
+  return records.some((record) => record.entity === 'order' && !record.deleted
+    && record.fields.state !== 'cancelado'
+    && String(record.fields.quoteId ?? '') === quoteId);
+}
+
+function qdResult117(
+  action: QuoteDeskDiscard117Result['action'],
+  quoteId: string,
+  status: QuoteDeskDiscard117Result['status'],
+  message: string,
+  patch: Partial<QuoteDeskDiscard117Result> = {},
+): QuoteDeskDiscard117Result {
+  return {
+    status,
+    action,
+    quoteId,
+    discardId: patch.discardId ?? null,
+    opId: patch.opId ?? null,
+    marker: patch.marker ?? null,
+    revision: patch.revision ?? null,
+    fields: patch.fields ?? null,
+    message,
+    reason: patch.reason ?? null,
+  };
+}
+
+export async function readQuoteDeskDiscard117(
+  deps: CatalogDeps,
+  ctx: Catalog117,
+  quoteId: string,
+): Promise<QuoteDeskDiscard117Info> {
+  const empty: QuoteDeskDiscard117Info = {
+    quoteId,
+    revision: 0,
+    eligible: false,
+    eligibleDiscard: false,
+    eligibleRestore: false,
+    reason: null,
+    marker: null,
+    pending: null,
+  };
+  if (!qdValidAuthor117(deps.author)) return { ...empty, reason: 'sin_autor' };
+  let record: LocalRecord | null;
+  let records: LocalRecord[];
+  let pendingEntries: PendingOp[];
+  try {
+    [record, records, pendingEntries] = await Promise.all([
+      deps.store.getRecord('quote', quoteId),
+      deps.store.listRecords(),
+      deps.store.listPending(),
+    ]);
+  } catch {
+    return { ...empty, reason: 'lectura' };
+  }
+  if (!record || record.deleted) return { ...empty, reason: 'no_encontrada' };
+  const fields = record.fields;
+  const marker = readDiscard117(fields);
+  const pendingOp = pendingEntries.find(({ op }) => op.entityId === quoteId && quoteDiscard117Op117(op) !== null);
+  let pending: QuoteDeskDiscard117Pending | null = null;
+  if (pendingOp) {
+    const pendingInfo = quoteDiscard117Op117(pendingOp.op);
+    if (pendingInfo !== null) {
+      pending = { action: pendingInfo.action, opId: pendingOp.op.opId, discardId: pendingInfo.discardId };
+    }
+  }
+  const base = { ...empty, revision: record.revision, marker, pending };
+  if (qdLinkedOrder117(records, quoteId)) return { ...base, reason: 'apartada' };
+  if (fields.counterSale117 != null) return { ...base, reason: 'cobrada' };
+  if (fields.status === 'enviada' || fields.sent117 != null || fields.sentAt != null || fields.validUntil != null) {
+    return { ...base, reason: 'enviada' };
+  }
+  if (fields.draft117 == null) return { ...base, reason: 'no_pareada' };
+  if (hasDiscard117(fields) && marker === null) return { ...base, reason: 'marca_invalida' };
+  const owner = {
+    workshop: ctx.data.workshop,
+    proposal: quoteId,
+    session: ctx.data.sessionKey,
+    actor: deps.author,
+  };
+  if (fields.createdBy !== deps.author) return { ...base, reason: 'ajena' };
+
+  if (marker !== null) {
+    const stripped = withdrawDiscard117(fields, owner);
+    if (stripped === null) return { ...base, reason: 'no_borrador' };
+    const eligibleRestore = pending === null;
+    return {
+      ...base,
+      eligible: eligibleRestore,
+      eligibleRestore,
+      eligibleDiscard: false,
+      reason: pending === null ? null : 'pendiente',
+    };
+  }
+
+  const own = readOwnCurrentPairedDraft117(fields, owner);
+  if (own === null) return { ...base, reason: fields.status === 'borrador' ? 'no_borrador' : 'enviada' };
+  if (pending !== null) {
+    return {
+      ...base,
+      eligible: false,
+      eligibleDiscard: false,
+      eligibleRestore: false,
+      reason: 'pendiente',
+    };
+  }
+  return {
+    ...base,
+    eligible: true,
+    eligibleDiscard: true,
+    eligibleRestore: false,
+    reason: null,
+  };
+}
+
+function qdValidateOp117(
+  op: Operation,
+  quoteId: string,
+  action: 'discard' | 'restore',
+  expectedRevision: number,
+  discardId: string,
+  encodedMarker: string | null,
+): string | null {
+  if (op.entity !== 'quote' || op.entityId !== quoteId || op.kind !== 'update') return 'unavailable';
+  if (op.baseRevision !== expectedRevision) return 'revision';
+  if (op.prevOpId !== undefined && op.prevOpId !== null) return 'revision';
+  if (action === 'restore' && op.discardId !== discardId) return 'unavailable';
+  if (action === 'discard' && op.discardId !== undefined && op.discardId !== discardId) return 'unavailable';
+  const keys = Object.keys(op.fields);
+  if (keys.length !== 1 || keys[0] !== DISCARD_117_FIELD) return 'unavailable';
+  const value = op.fields[DISCARD_117_FIELD];
+  if (action === 'restore') return value === null ? null : 'unavailable';
+  if (typeof value !== 'string' || value !== encodedMarker) return 'unavailable';
+  const marker = parseDiscard117(value);
+  if (marker === null || marker.discardId !== discardId) return 'unavailable';
+  if (encodeDiscard117({ discardId: marker.discardId, discardedAt: marker.discardedAt }) !== value) return 'unavailable';
+  return null;
+}
+
+function qdEngine117(deps: CatalogDeps): QuoteDeskDiscard117Engine | null {
+  const engine = deps.engine as unknown as Partial<QuoteDeskDiscard117Engine>;
+  return typeof engine.discardQuoteDraft117 === 'function' && typeof engine.restoreQuoteDraft117 === 'function'
+    ? engine as QuoteDeskDiscard117Engine
+    : null;
+}
+
+type QdObserve117 = {
+  action: 'discard' | 'restore';
+  quoteId: string;
+  discardId: string;
+  discardedAt: string | null;
+  expectedFields: Fields;
+  opId: string;
+};
+
+type QdPrior117 = {
+  opId: string;
+  action: 'discard' | 'restore';
+  discardId: string;
+  discardedAt: string | null;
+};
+
+/** Exact prior attempt for this discard action/discardId or opId; old failures of other ops never match. */
+async function qdFindPrior117(
+  deps: CatalogDeps,
+  quoteId: string,
+  action: 'discard' | 'restore',
+  filter: { opId?: string; discardId?: string },
+): Promise<QdPrior117 | null> {
+  if (filter.opId === undefined && filter.discardId === undefined) return null;
+  let pending: PendingOp[];
+  let failed: FailedOp[];
+  let conflicts: Conflict[];
+  let outcomeRaw: string | null;
+  try {
+    [pending, failed, conflicts, outcomeRaw] = await Promise.all([
+      deps.store.listPending(),
+      deps.store.listFailed(),
+      deps.store.listConflicts(),
+      deps.store.getMeta(META.quoteDiscard117Outcomes),
+    ]);
+  } catch {
+    return null;
+  }
+  const candidates: QdPrior117[] = [];
+  const pushOp = (op: Operation): void => {
+    if (op.entityId !== quoteId) return;
+    const info = quoteDiscard117Op117(op);
+    if (info === null || info.action !== action) return;
+    candidates.push({ opId: op.opId, action: info.action, discardId: info.discardId, discardedAt: info.discardedAt });
+  };
+  for (const entry of pending) pushOp(entry.op);
+  for (const entry of failed) pushOp(entry.op);
+  for (const entry of conflicts) pushOp(entry.op);
+  const outcomes = readQuoteDiscard117Outcomes117(outcomeRaw);
+  for (let index = outcomes.length - 1; index >= 0; index -= 1) {
+    const entry = outcomes[index];
+    if (entry === undefined || entry.quoteId !== quoteId || entry.action !== action) continue;
+    candidates.push({
+      opId: entry.opId,
+      action: entry.action,
+      discardId: entry.discardId,
+      discardedAt: entry.discardedAt,
+    });
+  }
+  if (filter.opId !== undefined) return candidates.find((entry) => entry.opId === filter.opId) ?? null;
+  return candidates.find((entry) => entry.discardId === filter.discardId) ?? null;
+}
+
+async function qdObserveAck117(
+  deps: CatalogDeps,
+  input: QdObserve117,
+  live: () => boolean,
+): Promise<QuoteDeskDiscard117Result> {
+  let syncState: string | null = null;
+  let syncError = false;
+  try {
+    const report = await deps.engine.sync();
+    syncState = report.state;
+  } catch {
+    syncError = true;
+  }
+  if (!live()) {
+    return qdResult117(input.action, input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+  }
+  let record: LocalRecord | null;
+  let pending: PendingOp[];
+  let failed: FailedOp[];
+  let conflicts: Conflict[];
+  let outcomeRaw: string | null;
+  try {
+    [record, pending, failed, conflicts, outcomeRaw] = await Promise.all([
+      deps.store.getRecord('quote', input.quoteId),
+      deps.store.listPending(),
+      deps.store.listFailed(),
+      deps.store.listConflicts(),
+      deps.store.getMeta(META.quoteDiscard117Outcomes),
+    ]);
+  } catch {
+    return qdResult117(input.action, input.quoteId, 'rejected',
+      input.action === 'discard' ? QUOTE_DESK_DISCARD_117_LABELS.unavailable : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable,
+      { reason: 'lectura' });
+  }
+  if (!live()) {
+    return qdResult117(input.action, input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+  }
+  const outcome = readQuoteDiscard117Outcomes117(outcomeRaw)
+    .filter((entry) => entry.opId === input.opId
+      && entry.quoteId === input.quoteId
+      && entry.action === input.action
+      && entry.discardId === input.discardId)
+    .at(-1) ?? null;
+  const pendingExact = pending.find(({ op }) => op.opId === input.opId);
+  const pendingMine = pendingExact !== undefined && pendingExact.op.entityId === input.quoteId
+    ? quoteDiscard117Op117(pendingExact.op) : null;
+  const failedExact = failed.find(({ op }) => op.opId === input.opId);
+  const conflictExact = conflicts.find((entry) => entry.opId === input.opId || entry.op.opId === input.opId);
+  const canonical = record && !record.deleted ? record : null;
+  const currentMarker = canonical ? readDiscard117(canonical.fields) : null;
+  const currentRevision = canonical ? canonical.revision : null;
+  const currentFields = canonical ? canonical.fields : null;
+
+  const outcomeFailure = outcome !== null && outcome.status !== 'acknowledged'
+    ? (outcome.reason ?? (outcome.status === 'gone' ? 'gone' : outcome.status === 'conflict' ? 'conflicto' : 'invalid'))
+    : null;
+  if (failedExact !== undefined || conflictExact !== undefined || outcomeFailure !== null) {
+    const failure = failedExact?.reason ?? outcomeFailure ?? (conflictExact !== undefined ? 'conflicto' : null);
+    const denied = failure === 'sin_permiso' || failure === 'forbidden' || failure === 'device_revoked';
+    const message = denied
+      ? 'No tienes permiso para cambiar este borrador.'
+      : input.action === 'discard'
+        ? QUOTE_DESK_DISCARD_117_LABELS.conflict
+        : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable;
+    return qdResult117(input.action, input.quoteId, 'conflict', message, {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: currentMarker,
+      revision: currentRevision,
+      fields: currentFields,
+      reason: failure ?? 'conflicto',
+    });
+  }
+  if (pendingExact !== undefined && pendingMine !== null
+    && pendingMine.action === input.action && pendingMine.discardId === input.discardId) {
+    return qdResult117(input.action, input.quoteId, 'pending', QUOTE_DESK_DISCARD_117_LABELS.pending, {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: currentMarker,
+      revision: currentRevision,
+      fields: currentFields,
+      reason: 'pendiente',
+    });
+  }
+  if (pendingExact !== undefined) {
+    return qdResult117(input.action, input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.unavailable, {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: currentMarker,
+      revision: currentRevision,
+      fields: currentFields,
+      reason: 'pendiente',
+    });
+  }
+
+  const exactCanonical = (): boolean => {
+    if (canonical === null || canonical.seq <= 0 || canonical.revision <= 0) return false;
+    if (canonical.lastOpId !== input.opId) return false;
+    if (outcome !== null && outcome.status === 'acknowledged') {
+      if (outcome.canonicalRevision !== null && canonical.revision !== outcome.canonicalRevision) return false;
+      if (outcome.discardedAt !== null && input.discardedAt !== null && outcome.discardedAt !== input.discardedAt) return false;
+    }
+    if (input.action === 'discard') {
+      const marker = readDiscard117(canonical.fields);
+      const expectedAt = input.discardedAt ?? outcome?.discardedAt ?? null;
+      if (marker === null || marker.discardId !== input.discardId) return false;
+      if (expectedAt !== null && marker.discardedAt !== expectedAt) return false;
+      return qdSameFields117(withoutDiscard117(canonical.fields), input.expectedFields);
+    }
+    const raw = canonical.fields[DISCARD_117_FIELD];
+    if (raw !== undefined && raw !== null) return false;
+    return qdSameFields117(withoutDiscard117(canonical.fields), input.expectedFields);
+  };
+  if (exactCanonical()) {
+    return qdResult117(input.action, input.quoteId, 'acknowledged', '', {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: input.action === 'discard' ? currentMarker : null,
+      revision: currentRevision,
+      fields: currentFields,
+    });
+  }
+  if (outcome?.status === 'acknowledged') {
+    return qdResult117(input.action, input.quoteId, 'conflict',
+      input.action === 'discard' ? QUOTE_DESK_DISCARD_117_LABELS.conflict : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+        discardId: input.discardId,
+        opId: input.opId,
+        marker: currentMarker,
+        revision: currentRevision,
+        fields: currentFields,
+        reason: 'cambio',
+      });
+  }
+  if (syncError || syncState !== 'synced') {
+    return qdResult117(input.action, input.quoteId, 'pending', QUOTE_DESK_DISCARD_117_LABELS.pending, {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: currentMarker,
+      revision: currentRevision,
+      fields: currentFields,
+      reason: 'pendiente',
+    });
+  }
+  if (canonical === null || canonical.seq <= 0 || canonical.revision <= 0) {
+    return qdResult117(input.action, input.quoteId, 'pending', QUOTE_DESK_DISCARD_117_LABELS.pending, {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: currentMarker,
+      revision: currentRevision,
+      fields: currentFields,
+      reason: 'pendiente',
+    });
+  }
+  return qdResult117(input.action, input.quoteId, 'conflict',
+    input.action === 'discard' ? QUOTE_DESK_DISCARD_117_LABELS.conflict : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+      discardId: input.discardId,
+      opId: input.opId,
+      marker: currentMarker,
+      revision: currentRevision,
+      fields: currentFields,
+      reason: 'cambio',
+    });
+}
+
+export async function discardQuoteDeskDraft117(
+  deps: CatalogDeps,
+  ctx: Catalog117,
+  input: QuoteDeskDiscard117DiscardInput,
+  live: () => boolean = () => true,
+): Promise<QuoteDeskDiscard117Result> {
+  if (!quoteDeskDiscard117Enabled()) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.unavailable, { reason: 'gate' });
+  }
+  if (!live()) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+  }
+  const prior = await qdFindPrior117(deps, input.quoteId, 'discard', {
+    ...(input.opId !== undefined ? { opId: input.opId } : {}),
+    ...(input.discardId !== undefined ? { discardId: input.discardId } : {}),
+  });
+  if (input.opId !== undefined || prior !== null) {
+    if (!live()) {
+      return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+    }
+    if (prior !== null && input.discardId !== undefined && prior.discardId !== input.discardId) {
+      return qdResult117('discard', input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.unavailable, {
+        discardId: input.discardId, opId: prior.opId, reason: 'discardId',
+      });
+    }
+    const local = await deps.store.getRecord('quote', input.quoteId);
+    if (!local || local.deleted) {
+      return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.notDraft, {
+        discardId: prior?.discardId ?? input.discardId ?? null,
+        opId: prior?.opId ?? input.opId ?? null,
+        reason: 'no_encontrada',
+      });
+    }
+    const marker = readDiscard117(local.fields);
+    const discardId = prior?.discardId ?? input.discardId ?? marker?.discardId;
+    const opId = prior?.opId ?? input.opId;
+    if (discardId === undefined || opId === undefined || !QD_ID_117.test(discardId) || opId.length === 0) {
+      return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.unavailable, {
+        discardId: discardId ?? null, opId: opId ?? null, reason: 'opId',
+      });
+    }
+    return await qdObserveAck117(deps, {
+      action: 'discard',
+      quoteId: input.quoteId,
+      discardId,
+      discardedAt: prior?.discardedAt ?? marker?.discardedAt ?? input.discardedAt ?? null,
+      expectedFields: withoutDiscard117(local.fields),
+      opId,
+    }, live);
+  }
+  const info = await readQuoteDeskDiscard117(deps, ctx, input.quoteId);
+  if (!live()) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+  }
+  if (info.pending !== null) {
+    const pendingId = info.pending.discardId;
+    if (info.pending.action === 'discard'
+      && (input.discardId === undefined || input.discardId === pendingId)) {
+      const local = await deps.store.getRecord('quote', input.quoteId);
+      if (!local || local.deleted) {
+        return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.notDraft, { reason: 'no_encontrada' });
+      }
+      const marker = readDiscard117(local.fields);
+      return await qdObserveAck117(deps, {
+        action: 'discard',
+        quoteId: input.quoteId,
+        discardId: pendingId,
+        discardedAt: marker?.discardedAt ?? input.discardedAt ?? null,
+        expectedFields: withoutDiscard117(local.fields),
+        opId: info.pending.opId,
+      }, live);
+    }
+    return qdResult117('discard', input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.unavailable, {
+      discardId: input.discardId ?? pendingId,
+      reason: 'pendiente',
+    });
+  }
+  if (!info.eligibleDiscard || info.reason !== null || info.marker !== null) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.notDraft, {
+      reason: info.reason ?? 'no_borrador',
+    });
+  }
+  if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision !== info.revision) {
+    return qdResult117('discard', input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.conflict, {
+      discardId: input.discardId ?? null,
+      revision: info.revision,
+      reason: 'revision',
+    });
+  }
+  const engine = qdEngine117(deps);
+  if (engine === null) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.unavailable, { reason: 'engine' });
+  }
+  const discardId = input.discardId ?? deps.newId();
+  if (!QD_ID_117.test(discardId)) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.unavailable, { reason: 'discardId' });
+  }
+  const discardedAt = input.discardedAt ?? deps.now();
+  const encoded = encodeDiscard117({ discardId, discardedAt });
+  if (encoded === null) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.unavailable, { discardId, reason: 'fecha' });
+  }
+  let op: Operation;
+  try {
+    op = await engine.discardQuoteDraft117(input.quoteId, { discardId, discardedAt }, input.expectedRevision);
+  } catch (error) {
+    const message = error instanceof Error && error.message.trim() ? error.message.trim() : QUOTE_DESK_DISCARD_117_LABELS.unavailable;
+    const stale = /cambi[oó]|revisi[oó]n/i.test(message);
+    return qdResult117('discard', input.quoteId, stale ? 'conflict' : 'rejected', message, { discardId, reason: stale ? 'revision' : 'escritura' });
+  }
+  if (!live()) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { discardId, opId: op.opId, reason: 'sesion' });
+  }
+  const opProblem = qdValidateOp117(op, input.quoteId, 'discard', input.expectedRevision, discardId, encoded);
+  if (opProblem !== null) {
+    return qdResult117('discard', input.quoteId, 'conflict',
+      opProblem === 'revision' ? QUOTE_DESK_DISCARD_117_LABELS.conflict : QUOTE_DESK_DISCARD_117_LABELS.unavailable,
+      { discardId, opId: op.opId, reason: opProblem });
+  }
+  const local = await deps.store.getRecord('quote', input.quoteId);
+  if (!local || local.deleted) {
+    return qdResult117('discard', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.notDraft, {
+      discardId, opId: op.opId, reason: 'no_encontrada',
+    });
+  }
+  return await qdObserveAck117(deps, {
+    action: 'discard',
+    quoteId: input.quoteId,
+    discardId,
+    discardedAt,
+    expectedFields: withoutDiscard117(local.fields),
+    opId: op.opId,
+  }, live);
+}
+
+export async function restoreQuoteDeskDraft117(
+  deps: CatalogDeps,
+  ctx: Catalog117,
+  input: QuoteDeskDiscard117RestoreInput,
+  live: () => boolean = () => true,
+): Promise<QuoteDeskDiscard117Result> {
+  if (!quoteDeskDiscard117Enabled()) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, { reason: 'gate' });
+  }
+  if (!live()) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+  }
+  if (typeof input.discardId !== 'string' || !QD_ID_117.test(input.discardId)) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, { reason: 'discardId' });
+  }
+  const prior = await qdFindPrior117(deps, input.quoteId, 'restore', {
+    ...(input.opId !== undefined ? { opId: input.opId } : {}),
+    discardId: input.discardId,
+  });
+  if (input.opId !== undefined || prior !== null) {
+    if (!live()) {
+      return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+    }
+    if (prior !== null && prior.discardId !== input.discardId) {
+      return qdResult117('restore', input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+        discardId: input.discardId, opId: prior.opId, reason: 'discardId',
+      });
+    }
+    const local = await deps.store.getRecord('quote', input.quoteId);
+    if (!local || local.deleted) {
+      return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+        discardId: input.discardId,
+        opId: prior?.opId ?? input.opId ?? null,
+        reason: 'no_encontrada',
+      });
+    }
+    const opId = prior?.opId ?? input.opId;
+    if (opId === undefined || opId.length === 0) {
+      return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+        discardId: input.discardId, reason: 'opId',
+      });
+    }
+    return await qdObserveAck117(deps, {
+      action: 'restore',
+      quoteId: input.quoteId,
+      discardId: input.discardId,
+      discardedAt: null,
+      expectedFields: withoutDiscard117(local.fields),
+      opId,
+    }, live);
+  }
+  const info = await readQuoteDeskDiscard117(deps, ctx, input.quoteId);
+  if (!live()) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, { reason: 'sesion' });
+  }
+  if (info.pending !== null) {
+    if (info.pending.action !== 'restore' || info.pending.discardId !== input.discardId) {
+      return qdResult117('restore', input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+        discardId: input.discardId, reason: 'pendiente',
+      });
+    }
+    const local = await deps.store.getRecord('quote', input.quoteId);
+    if (!local || local.deleted) {
+      return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+        discardId: input.discardId, reason: 'no_encontrada',
+      });
+    }
+    return await qdObserveAck117(deps, {
+      action: 'restore',
+      quoteId: input.quoteId,
+      discardId: input.discardId,
+      discardedAt: null,
+      expectedFields: withoutDiscard117(local.fields),
+      opId: info.pending.opId,
+    }, live);
+  }
+  if (!info.eligibleRestore || info.marker === null || info.marker.discardId !== input.discardId) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+      discardId: input.discardId,
+      marker: info.marker,
+      revision: info.revision,
+      reason: info.reason ?? 'no_descartado',
+    });
+  }
+  if (input.expectedRevision !== undefined && input.expectedRevision !== info.revision) {
+    return qdResult117('restore', input.quoteId, 'conflict', QUOTE_DESK_DISCARD_117_LABELS.conflict, {
+      discardId: input.discardId, marker: info.marker, revision: info.revision, reason: 'revision',
+    });
+  }
+  const expectedRevision = input.expectedRevision ?? info.revision;
+  const engine = qdEngine117(deps);
+  if (engine === null) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+      discardId: input.discardId, reason: 'engine',
+    });
+  }
+  const before = await deps.store.getRecord('quote', input.quoteId);
+  if (!before || before.deleted) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable, {
+      discardId: input.discardId, reason: 'no_encontrada',
+    });
+  }
+  const expectedFields = withoutDiscard117(before.fields);
+  let op: Operation;
+  try {
+    op = await engine.restoreQuoteDraft117(input.quoteId, input.discardId, expectedRevision);
+  } catch (error) {
+    const message = error instanceof Error && error.message.trim() ? error.message.trim() : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable;
+    const stale = /cambi[oó]|revisi[oó]n/i.test(message);
+    return qdResult117('restore', input.quoteId, stale ? 'conflict' : 'rejected', message, { discardId: input.discardId, reason: stale ? 'revision' : 'escritura' });
+  }
+  if (!live()) {
+    return qdResult117('restore', input.quoteId, 'rejected', QUOTE_DESK_DISCARD_117_LABELS.session, {
+      discardId: input.discardId, opId: op.opId, reason: 'sesion',
+    });
+  }
+  const opProblem = qdValidateOp117(op, input.quoteId, 'restore', expectedRevision, input.discardId, null);
+  if (opProblem !== null) {
+    return qdResult117('restore', input.quoteId, 'conflict',
+      opProblem === 'revision' ? QUOTE_DESK_DISCARD_117_LABELS.conflict : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable,
+      { discardId: input.discardId, opId: op.opId, reason: opProblem });
+  }
+  return await qdObserveAck117(deps, {
+    action: 'restore',
+    quoteId: input.quoteId,
+    discardId: input.discardId,
+    discardedAt: null,
+    expectedFields,
+    opId: op.opId,
+  }, live);
+}
+
+export type QuoteDeskDiscard117Runner = <T>(
+  work: (deps: CatalogDeps, live: () => boolean) => Promise<T>,
+) => Promise<T | null>;
+
+/** Construye el port de QuoteDesk con el guard de sesión que aporta el shell. */
+export function createQuoteDeskDiscard117Port(options: {
+  deps: () => CatalogDeps;
+  live: () => boolean;
+  run: QuoteDeskDiscard117Runner;
+}): QuoteDeskDiscard117Port {
+  const rejected = (
+    action: 'discard' | 'restore',
+    quoteId: string,
+    reason: string,
+    patch: Partial<QuoteDeskDiscard117Result> = {},
+  ): QuoteDeskDiscard117Result => qdResult117(
+    action,
+    quoteId,
+    'rejected',
+    reason === 'sesion'
+      ? QUOTE_DESK_DISCARD_117_LABELS.session
+      : action === 'discard'
+        ? QUOTE_DESK_DISCARD_117_LABELS.unavailable
+        : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable,
+    { reason, ...patch },
+  );
+  return {
+    read: async (ctx, quoteId) => {
+      if (!options.live()) {
+        return {
+          quoteId,
+          revision: 0,
+          eligible: false,
+          eligibleDiscard: false,
+          eligibleRestore: false,
+          reason: 'sesion',
+          marker: null,
+          pending: null,
+        };
+      }
+      return await readQuoteDeskDiscard117(options.deps(), ctx, quoteId);
+    },
+    discard: async (ctx, input) => {
+      if (!options.live()) return rejected('discard', input.quoteId, 'sesion');
+      const result = await options.run((deps, live) => discardQuoteDeskDraft117(deps, ctx, input, live));
+      return result ?? rejected('discard', input.quoteId, 'sesion');
+    },
+    restore: async (ctx, input) => {
+      if (!options.live()) return rejected('restore', input.quoteId, 'sesion');
+      const result = await options.run((deps, live) => restoreQuoteDeskDraft117(deps, ctx, input, live));
+      return result ?? rejected('restore', input.quoteId, 'sesion');
+    },
+  };
+}
 
 type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
   port: Port117;
@@ -51,6 +1012,8 @@ type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
   initialQuoteAction?: 'draft' | 'book';
   /** «Volver» de un borrador o Apartar abiertos desde Avisos regresa a la bandeja con el foco en el aviso. */
   onNoticeBack?: () => void;
+  /** #635: port de descarte/restitución ligado al Engine candidato. */
+  discardPort?: QuoteDeskDiscard117Port;
 };
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
@@ -60,7 +1023,7 @@ type Leave117 = WorkshopTarget117 | 'back';
 type LeaveAsk117 = { leave: Leave117; fresh: boolean; incomplete: boolean };
 
 /** #597 · Qué recibe el foco después de una transición (web). */
-type Focus117 = 'book' | 'editor' | 'heading' | 'menu' | 'editorMenu';
+type Focus117 = 'book' | 'editor' | 'heading' | 'menu' | 'editorMenu' | 'discardMenu' | 'discardUndo' | 'restoredRow';
 type QuoteMenu117 = {
   state: Workspace117;
   current: () => Workspace117 | null;
@@ -74,6 +1037,22 @@ type Opened117 = {
 };
 type Feed117 = { key: string; port: Port117; rows: DraftRow117[] };
 type Toast117 = { id: number; text: string };
+type DiscardConfirm117 = {
+  quoteId: string;
+  expectedRevision: number;
+  discardId: string;
+  opId: string | null;
+  phase: 'confirm' | 'busy' | 'pending' | 'error';
+  message: string | null;
+};
+type DiscardUndo117 = {
+  quoteId: string;
+  discardId: string;
+  expectedRevision: number;
+  opId: string | null;
+  phase: 'ready' | 'busy' | 'pending' | 'error';
+  message: string | null;
+};
 
 const EMPTY_DRAFTS117: DraftRow117[] = [];
 const SAVED117 = 'Borrador guardado en Mis cotizaciones';
@@ -83,12 +1062,16 @@ const BOOK_WAITING117 = 'No se pudo apartar. Quedó en Por responder.';
 /** El pedido ya existe (se guardó mientras se salía de Apartar): no se deshizo nada. */
 const BOOKED117 = 'El pedido ya quedó apartado.';
 const UNAVAILABLE117 = 'Esta función aún no está disponible.';
+const MENU_ENTRY_SELECTOR117 = '[data-testid="counter-sale-117-menu-entry"], [data-testid="discard-draft-117-menu-entry"]';
 const FOCUS117: Record<Focus117, string> = {
   book: '[data-testid="book-page"] h1',
   editor: '[data-testid="editor-book"], [data-testid="editor-preview"]',
   heading: 'h1, [role="heading"]',
-  menu: '[data-testid="counter-sale-117-menu-entry"], [data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [role="heading"], h1',
+  menu: `[data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [data-testid="discard-draft-117-menu-entry"], [data-testid="counter-sale-117-menu-entry"], [role="heading"], h1`,
   editorMenu: '[data-testid="editor-menu"]',
+  discardMenu: '[data-testid="discard-draft-117-menu-entry"]',
+  discardUndo: '[data-testid="discard-draft-117-undo"]',
+  restoredRow: '[data-testid="draft-resume"], [data-testid^="draft-row-"]',
 };
 /** Un `document` falso de pruebas puede existir sin los constructores del DOM. */
 const isHTMLElement117 = (value: unknown): value is HTMLElement =>
@@ -137,6 +1120,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [quoteMenu, setQuoteMenu] = useState<QuoteMenu117 | null>(null);
   const [menuSaving, setMenuSaving] = useState(false);
   const [menuCheck, setMenuCheck] = useState<{ quoteId: string; saved: boolean } | null>(null);
+  const [discardCheck, setDiscardCheck] = useState<{ quoteId: string; info: QuoteDeskDiscard117Info | null; loading: boolean } | null>(null);
+  const [discardConfirm, setDiscardConfirm] = useState<DiscardConfirm117 | null>(null);
+  const [discardUndo, setDiscardUndo] = useState<DiscardUndo117 | null>(null);
   const rootRef = useRef<View>(null);
   const mainRef = useRef<View>(null);
   const menuPanelRef = useRef<View>(null);
@@ -146,6 +1132,16 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   menuSavingRef.current = menuSaving;
   const counterSaleRef = useRef(counterSale);
   counterSaleRef.current = counterSale;
+  const discardPortRef = useRef(props.discardPort);
+  discardPortRef.current = props.discardPort;
+  const discardConfirmRef = useRef<DiscardConfirm117 | null>(discardConfirm);
+  discardConfirmRef.current = discardConfirm;
+  const discardUndoRef = useRef<DiscardUndo117 | null>(discardUndo);
+  discardUndoRef.current = discardUndo;
+  const discardBusyRef = useRef(false);
+  const discardUndoBusyRef = useRef(false);
+  const discardTicketRef = useRef(0);
+  const discardSeqRef = useRef(0);
   const menuOriginRef = useRef<HTMLElement | null>(null);
   const listRef = useRef(list);
   listRef.current = list;
@@ -242,13 +1238,16 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         : null;
     }
     setMenuCheck(null);
+    setDiscardCheck(null);
+    setDiscardConfirm(null);
     setQuoteMenu({ state, current, quoteId });
   }, []);
 
   const closeQuoteMenu = useCallback((): void => {
-    if (menuSavingRef.current) return;
+    if (menuSavingRef.current || discardConfirmRef.current !== null) return;
     setQuoteMenu(null);
     setMenuCheck(null);
+    setDiscardCheck(null);
     setMenuSaving(false);
     menuSavingRef.current = false;
     focusRef.current = 'editorMenu';
@@ -444,6 +1443,356 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     void loadDrafts();
   }, [loadDrafts, setOpenedSafe]);
 
+  const nextDiscardId117 = useCallback((): string => {
+    let raw = '';
+    try {
+      const current = propsRef.current as { nextId?: () => string; port: Port117 };
+      const generate = current.nextId ?? current.port.deps.newId;
+      if (typeof generate === 'function') raw = String(generate());
+    } catch {
+      raw = '';
+    }
+    if (QD_ID_117.test(raw)) return raw;
+    discardSeqRef.current += 1;
+    return `qd117_${Date.now().toString(36)}_${discardSeqRef.current}`;
+  }, []);
+
+  const pendingScope117 = useCallback((): QdPendingScope117 => ({
+    author: String(portRef.current.deps.author ?? ''),
+    workshop: String(ctxRef.current.data.workshop ?? ''),
+    session: String(ctxRef.current.data.sessionKey ?? ''),
+  }), []);
+
+  const finishDiscardAck117 = useCallback((
+    quoteId: string,
+    discardId: string,
+    expectedRevision: number,
+    result: QuoteDeskDiscard117Result,
+  ): void => {
+    setDiscardConfirm(null);
+    setDiscardCheck(null);
+    setQuoteMenu(null);
+    quoteMenuRef.current = null;
+    menuOriginRef.current = null;
+    setMenuCheck(null);
+    setMenuSaving(false);
+    menuSavingRef.current = false;
+    setToast(null);
+    setLastId(null);
+    setDiscardUndo({
+      quoteId,
+      discardId: result.discardId ?? discardId,
+      expectedRevision: result.revision ?? expectedRevision + 1,
+      opId: null,
+      phase: 'ready',
+      message: null,
+    });
+    openList(false, false);
+    focusRef.current = 'discardUndo';
+  }, [openList]);
+
+  const observeDiscardPending117 = useCallback(async (
+    quoteId: string,
+    stored: QdStoredPending117,
+  ): Promise<QuoteDeskDiscard117Result | null> => {
+    const portNow = discardPortRef.current;
+    if (portNow === undefined || !quoteDeskDiscard117Enabled()) return null;
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return null;
+    const ctxNow = ctxRef.current;
+    const port = portRef.current;
+    if (!port.current(ctxNow)) return null;
+    const ticket = ++discardTicketRef.current;
+    const generation = generationRef.current;
+    const key = ctxNow.key;
+    const scope = pendingScope117();
+    let result: QuoteDeskDiscard117Result;
+    try {
+      result = await portNow.discard(ctxNow, {
+        quoteId,
+        expectedRevision: stored.expectedRevision,
+        discardId: stored.discardId,
+        opId: stored.opId,
+      });
+    } catch {
+      return null;
+    }
+    if (!mountedRef.current || discardTicketRef.current !== ticket) return null;
+    if (lockedRef.current || generationRef.current !== generation || ctxRef.current !== ctxNow
+      || ctxRef.current.key !== key || portRef.current !== port || !port.current(ctxNow)) return null;
+    if (result.status === 'rejected' && (result.reason === 'sesion' || result.reason === 'gate')) return null;
+    if (result.status === 'acknowledged') {
+      qdClearPending117(scope, 'discard', quoteId);
+      finishDiscardAck117(quoteId, stored.discardId, stored.expectedRevision, result);
+      return result;
+    }
+    if (result.status === 'pending') {
+      const opId = result.opId ?? stored.opId;
+      setDiscardConfirm({
+        quoteId,
+        expectedRevision: stored.expectedRevision,
+        discardId: stored.discardId,
+        opId,
+        phase: 'pending',
+        message: result.message,
+      });
+      if (result.opId !== null) {
+        qdWritePending117(scope, {
+          quoteId,
+          action: 'discard',
+          discardId: stored.discardId,
+          opId: result.opId,
+          expectedRevision: stored.expectedRevision,
+        });
+      }
+      return result;
+    }
+    qdClearPending117(scope, 'discard', quoteId);
+    setDiscardConfirm({
+      quoteId,
+      expectedRevision: stored.expectedRevision,
+      discardId: stored.discardId,
+      opId: result.opId ?? stored.opId,
+      phase: 'error',
+      message: result.message,
+    });
+    return result;
+  }, [finishDiscardAck117, pendingScope117]);
+
+  const openDiscardConfirm = useCallback((): void => {
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+    const menu = quoteMenuRef.current;
+    if (menu === null) return;
+    if (!portRef.current.current(ctxRef.current)) return;
+    const stored = qdReadPending117(pendingScope117(), 'discard', menu.quoteId);
+    if (stored !== null) {
+      setToast(null);
+      setDiscardConfirm({
+        quoteId: menu.quoteId,
+        expectedRevision: stored.expectedRevision,
+        discardId: stored.discardId,
+        opId: stored.opId,
+        phase: 'pending',
+        message: QUOTE_DESK_DISCARD_117_LABELS.pending,
+      });
+      void observeDiscardPending117(menu.quoteId, stored);
+      return;
+    }
+    const info = discardCheck !== null && discardCheck.quoteId === menu.quoteId ? discardCheck.info : null;
+    if (info === null || !info.eligibleDiscard || info.marker !== null || info.pending !== null) return;
+    setToast(null);
+    setDiscardConfirm({
+      quoteId: menu.quoteId,
+      expectedRevision: info.revision,
+      discardId: nextDiscardId117(),
+      opId: null,
+      phase: 'confirm',
+      message: null,
+    });
+  }, [discardCheck, nextDiscardId117, observeDiscardPending117, pendingScope117]);
+
+  const closeDiscardConfirm = useCallback((): void => {
+    if (discardBusyRef.current) return;
+    discardTicketRef.current += 1;
+    setDiscardConfirm(null);
+    focusRef.current = 'discardMenu';
+  }, []);
+
+  const confirmDiscard117 = useCallback(async (): Promise<void> => {
+    if (discardBusyRef.current) return;
+    const confirm = discardConfirmRef.current;
+    if (confirm === null) return;
+    const portNow = discardPortRef.current;
+    if (portNow === undefined || !quoteDeskDiscard117Enabled()) return;
+    if (!mountedRef.current || lockedRef.current) return;
+    const ctxNow = ctxRef.current;
+    const port = portRef.current;
+    if (!port.current(ctxNow)) return;
+    discardBusyRef.current = true;
+    setDiscardConfirm((previous) => previous === null ? previous : { ...previous, phase: 'busy', message: null });
+    const ticket = ++discardTicketRef.current;
+    const generation = generationRef.current;
+    const key = ctxNow.key;
+    try {
+      const result = await portNow.discard(ctxNow, {
+        quoteId: confirm.quoteId,
+        expectedRevision: confirm.expectedRevision,
+        discardId: confirm.discardId,
+        ...(confirm.opId !== null ? { opId: confirm.opId } : {}),
+      });
+      if (!mountedRef.current || discardTicketRef.current !== ticket) return;
+      if (lockedRef.current || generationRef.current !== generation || ctxRef.current !== ctxNow
+        || ctxRef.current.key !== key || portRef.current !== port || !port.current(ctxNow)) return;
+      const scope = pendingScope117();
+      if (result.status === 'acknowledged') {
+        qdClearPending117(scope, 'discard', confirm.quoteId);
+        finishDiscardAck117(confirm.quoteId, confirm.discardId, confirm.expectedRevision, result);
+        return;
+      }
+      if (result.status === 'pending') {
+        const opId = result.opId ?? confirm.opId;
+        setDiscardConfirm({ ...confirm, opId, phase: 'pending', message: result.message });
+        if (opId !== null) {
+          qdWritePending117(scope, {
+            quoteId: confirm.quoteId,
+            action: 'discard',
+            discardId: confirm.discardId,
+            opId,
+            expectedRevision: confirm.expectedRevision,
+          });
+        }
+        return;
+      }
+      qdClearPending117(scope, 'discard', confirm.quoteId);
+      setDiscardConfirm({ ...confirm, opId: result.opId ?? confirm.opId, phase: 'error', message: result.message });
+    } catch (error) {
+      if (!mountedRef.current || discardTicketRef.current !== ticket) return;
+      setDiscardConfirm({
+        ...confirm,
+        phase: 'error',
+        message: error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : QUOTE_DESK_DISCARD_117_LABELS.unavailable,
+      });
+    } finally {
+      if (discardTicketRef.current === ticket) discardBusyRef.current = false;
+    }
+  }, [finishDiscardAck117, openList, pendingScope117]);
+
+  const undoDiscard117 = useCallback(async (): Promise<void> => {
+    if (discardUndoBusyRef.current) return;
+    const undo = discardUndoRef.current;
+    if (undo === null) return;
+    const portNow = discardPortRef.current;
+    if (portNow === undefined || !quoteDeskDiscard117Enabled()) return;
+    if (!mountedRef.current || lockedRef.current) return;
+    const ctxNow = ctxRef.current;
+    const port = portRef.current;
+    if (!port.current(ctxNow)) return;
+    discardUndoBusyRef.current = true;
+    setDiscardUndo((previous) => previous === null ? previous : { ...previous, phase: 'busy', message: null });
+    const ticket = ++discardTicketRef.current;
+    const generation = generationRef.current;
+    const key = ctxNow.key;
+    try {
+      const result = await portNow.restore(ctxNow, {
+        quoteId: undo.quoteId,
+        discardId: undo.discardId,
+        expectedRevision: undo.expectedRevision,
+        ...(undo.opId !== null ? { opId: undo.opId } : {}),
+      });
+      if (!mountedRef.current || discardTicketRef.current !== ticket) return;
+      if (lockedRef.current || generationRef.current !== generation || ctxRef.current !== ctxNow
+        || ctxRef.current.key !== key || portRef.current !== port || !port.current(ctxNow)) return;
+      const scope = pendingScope117();
+      if (result.status === 'acknowledged') {
+        qdClearPending117(scope, 'restore', undo.quoteId);
+        setDiscardUndo(null);
+        setLastId(undo.quoteId);
+        focusRef.current = 'restoredRow';
+        showToast(QUOTE_DESK_DISCARD_117_LABELS.undone);
+        await loadDrafts();
+        return;
+      }
+      if (result.status === 'pending') {
+        const opId = result.opId ?? undo.opId;
+        setDiscardUndo({ ...undo, opId, phase: 'pending', message: result.message });
+        if (opId !== null) {
+          qdWritePending117(scope, {
+            quoteId: undo.quoteId,
+            action: 'restore',
+            discardId: undo.discardId,
+            opId,
+            expectedRevision: undo.expectedRevision,
+          });
+        }
+        return;
+      }
+      qdClearPending117(scope, 'restore', undo.quoteId);
+      setDiscardUndo({
+        ...undo,
+        opId: result.opId ?? undo.opId,
+        phase: 'error',
+        message: result.message,
+        ...(result.revision !== null ? { expectedRevision: result.revision } : {}),
+      });
+    } catch (error) {
+      if (!mountedRef.current || discardTicketRef.current !== ticket) return;
+      setDiscardUndo({
+        ...undo,
+        phase: 'error',
+        message: error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : QUOTE_DESK_DISCARD_117_LABELS.restoreUnavailable,
+      });
+    } finally {
+      if (discardTicketRef.current === ticket) discardUndoBusyRef.current = false;
+    }
+  }, [loadDrafts, pendingScope117, showToast]);
+
+  const observeRestorePending117 = useCallback(async (
+    stored: QdStoredPending117,
+  ): Promise<QuoteDeskDiscard117Result | null> => {
+    const portNow = discardPortRef.current;
+    if (portNow === undefined || !quoteDeskDiscard117Enabled()) return null;
+    if (!mountedRef.current || lockedRef.current) return null;
+    const ctxNow = ctxRef.current;
+    const port = portRef.current;
+    if (!port.current(ctxNow)) return null;
+    const ticket = ++discardTicketRef.current;
+    const generation = generationRef.current;
+    const key = ctxNow.key;
+    const scope = pendingScope117();
+    let result: QuoteDeskDiscard117Result;
+    try {
+      result = await portNow.restore(ctxNow, {
+        quoteId: stored.quoteId,
+        discardId: stored.discardId,
+        expectedRevision: stored.expectedRevision,
+        opId: stored.opId,
+      });
+    } catch {
+      return null;
+    }
+    if (!mountedRef.current || discardTicketRef.current !== ticket) return null;
+    if (lockedRef.current || generationRef.current !== generation || ctxRef.current !== ctxNow
+      || ctxRef.current.key !== key || portRef.current !== port || !port.current(ctxNow)) return null;
+    if (result.status === 'rejected' && (result.reason === 'sesion' || result.reason === 'gate')) return null;
+    if (result.status === 'acknowledged') {
+      qdClearPending117(scope, 'restore', stored.quoteId);
+      setDiscardUndo(null);
+      setLastId(stored.quoteId);
+      focusRef.current = 'restoredRow';
+      showToast(QUOTE_DESK_DISCARD_117_LABELS.undone);
+      await loadDrafts();
+      return result;
+    }
+    if (result.status === 'pending') {
+      const opId = result.opId ?? stored.opId;
+      setDiscardUndo({
+        quoteId: stored.quoteId,
+        discardId: stored.discardId,
+        expectedRevision: stored.expectedRevision,
+        opId,
+        phase: 'pending',
+        message: result.message,
+      });
+      if (result.opId !== null) {
+        qdWritePending117(scope, { ...stored, opId: result.opId });
+      }
+      return result;
+    }
+    qdClearPending117(scope, 'restore', stored.quoteId);
+    setDiscardUndo({
+      quoteId: stored.quoteId,
+      discardId: stored.discardId,
+      expectedRevision: result.revision ?? stored.expectedRevision,
+      opId: result.opId ?? stored.opId,
+      phase: 'error',
+      message: result.message,
+    });
+    return result;
+  }, [loadDrafts, pendingScope117, showToast]);
+
   const openReview = useCallback((
     factory: ReviewFactory117,
     proposal: string,
@@ -488,6 +1837,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const openDraft = useCallback((id: string, keepOrigin = false, then?: () => void): boolean => {
     if (id.length === 0) return false;
     if (!mountedRef.current || lockedRef.current || busyRef.current) return false;
+    setDiscardUndo(null);
     const ctx = ctxRef.current;
     const port = portRef.current;
     if (!port.current(ctx)) return false;
@@ -569,6 +1919,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
 
   const goHome = useCallback((): void => {
     if (!mountedRef.current || lockedRef.current) return;
+    setDiscardUndo(null);
+    setDiscardConfirm(null);
     ticketRef.current += 1;
     busyRef.current = false;
     setBusy(false);
@@ -629,6 +1981,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
    */
   const goLeave = useCallback((leave: Leave117, notice: string | null, filter?: DraftFilter117): void => {
     if (!mountedRef.current || lockedRef.current) return;
+    setDiscardUndo(null);
+    setDiscardConfirm(null);
     const origin = originRef.current;
     if (leave === 'back' && origin.kind === 'notices') {
       onNoticeBackRef.current?.();
@@ -1050,6 +2404,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       quoteMenuRef.current = null;
       menuOriginRef.current = null;
       setMenuCheck(null);
+      setDiscardCheck(null);
+      setDiscardConfirm(null);
+      setDiscardUndo(null);
+      discardBusyRef.current = false;
+      discardUndoBusyRef.current = false;
+      discardTicketRef.current += 1;
       setMenuSaving(false);
       menuSavingRef.current = false;
       setLoading(false);
@@ -1081,6 +2441,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       quoteMenuRef.current = null;
       menuOriginRef.current = null;
       setMenuCheck(null);
+      setDiscardCheck(null);
+      setDiscardConfirm(null);
+      setDiscardUndo(null);
+      discardBusyRef.current = false;
+      discardUndoBusyRef.current = false;
+      discardTicketRef.current += 1;
       setMenuSaving(false);
       menuSavingRef.current = false;
       setLoading(false);
@@ -1142,6 +2508,69 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     };
   }, [quoteMenu]);
 
+  // #635 · P-132: elegibilidad del descarte para el borrador del menú abierto; al reabrir observa el opId exacto pendiente.
+  useEffect(() => {
+    if (quoteMenu === null || !quoteDeskDiscard117Enabled()) {
+      setDiscardCheck(null);
+      return;
+    }
+    const port = discardPortRef.current;
+    if (port === undefined) {
+      setDiscardCheck({ quoteId: quoteMenu.quoteId, info: null, loading: false });
+      return;
+    }
+    const quoteId = quoteMenu.quoteId;
+    let alive = true;
+    setDiscardCheck((previous) => (
+      previous !== null && previous.quoteId === quoteId && previous.loading
+        ? previous
+        : { quoteId, info: null, loading: true }
+    ));
+    void (async () => {
+      const stored = qdReadPending117(pendingScope117(), 'discard', quoteId);
+      if (stored !== null) {
+        const observed = await observeDiscardPending117(quoteId, stored);
+        if (!alive) return;
+        if (observed !== null) {
+          if (observed.status !== 'acknowledged') setDiscardCheck({ quoteId, info: null, loading: false });
+          return;
+        }
+      }
+      let info: QuoteDeskDiscard117Info | null = null;
+      try {
+        info = await port.read(ctxRef.current, quoteId);
+      } catch {
+        info = null;
+      }
+      if (!alive) return;
+      setDiscardCheck({ quoteId, info, loading: false });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [quoteMenu, observeDiscardPending117, pendingScope117]);
+
+  // #635 · P-132: al reabrir con una restitución pendiente guardada, observa su opId exacto antes de ofrecer Deshacer.
+  useEffect(() => {
+    if (props.locked || !quoteDeskDiscard117Enabled() || discardPortRef.current === undefined) return;
+    const entries = qdListPending117(pendingScope117(), 'restore');
+    if (entries.length === 0) return;
+    let alive = true;
+    void (async () => {
+      for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const entry = entries[index];
+        if (!alive || entry === undefined) return;
+        const observed = await observeRestorePending117(entry);
+        if (!alive) return;
+        if (observed === null) continue;
+        return;
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [observeRestorePending117, pendingScope117, props.ctx.key, props.locked, props.port]);
+
   // #624 · La hoja y el menú son modales: el fondo queda inerte y el foco no se escapa a la pantalla de atrás.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -1159,13 +2588,14 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     };
     const menuOpen = quoteMenu !== null;
     const saleOpen = counterSale !== null && !props.locked;
-    toggle(main, menuOpen || saleOpen);
-    toggle(panel, menuOpen && saleOpen);
+    const discardOpen = discardConfirm !== null && !props.locked;
+    toggle(main, menuOpen || saleOpen || discardOpen);
+    toggle(panel, menuOpen && (saleOpen || discardOpen));
     return () => {
       toggle(main, false);
       toggle(panel, false);
     };
-  }, [quoteMenu !== null, counterSale !== null, props.locked]);
+  }, [quoteMenu !== null, counterSale !== null, discardConfirm !== null, props.locked]);
 
   // #624 · Al abrir el menú desde ⋮ el foco entra en la opción (o en el propio panel si aún no hay fila).
   useEffect(() => {
@@ -1181,7 +2611,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       if (panel === null) return;
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-modal', 'true');
-      const row = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
+      const row = panel.querySelector<HTMLElement>(MENU_ENTRY_SELECTOR117);
       const close = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
       const active = document.activeElement;
       if (row !== null) {
@@ -1221,10 +2651,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (panel === null) return;
     let frame = 0;
     const keepFocusInside = (): void => {
-      if (counterSaleRef.current !== null) return;
+      if (counterSaleRef.current !== null || discardConfirmRef.current !== null) return;
       const active = document.activeElement;
       if (isHTMLElement117(active) && panel.contains(active)) return;
-      const row = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
+      const row = panel.querySelector<HTMLElement>(MENU_ENTRY_SELECTOR117);
       const close = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
       const target = row ?? close ?? panel;
       if (target === panel && !panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
@@ -1235,7 +2665,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       else keepFocusInside();
     };
     const onFocusOut = (event: FocusEvent): void => {
-      if (counterSaleRef.current !== null || menuSavingRef.current) return;
+      if (counterSaleRef.current !== null || discardConfirmRef.current !== null || menuSavingRef.current) return;
       const next = event.relatedTarget;
       if (isNode117(next) && panel.contains(next)) return;
       schedule();
@@ -1256,7 +2686,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   useEffect(() => {
     if (quoteMenu === null || Platform.OS !== 'web' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (counterSaleRef.current !== null) return;
+      if (counterSaleRef.current !== null || discardConfirmRef.current !== null) return;
       if (event.key === 'Escape') {
         if (menuSavingRef.current || event.defaultPrevented) return;
         event.preventDefault();
@@ -1333,7 +2763,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         if (panel !== null) {
           const origin = counterSaleOriginRef.current;
           if (origin !== null && origin.isConnected && panel.contains(origin)) el = origin;
-          if (el === null) el = panel.querySelector<HTMLElement>('[data-testid="counter-sale-117-menu-entry"]');
+          if (el === null) el = panel.querySelector<HTMLElement>(MENU_ENTRY_SELECTOR117);
           if (el === null && hasRaf && frames < 30) deferForMenuRow = true;
           if (!deferForMenuRow && el === null) {
             el = panel.querySelector<HTMLElement>('[data-testid="quote-menu-close-117"]');
@@ -1394,6 +2824,16 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       : openedRef.current !== null && openedRef.current.key === props.ctx.key
   );
   const menuPending = quoteMenu !== null && !menuRecordSaved && props.canCounterSale117 !== false;
+  const discardMenuInfo = quoteMenu !== null && discardCheck !== null && discardCheck.quoteId === menuQuoteId
+    ? discardCheck.info
+    : null;
+  const discardMenuReady = quoteDeskDiscard117Enabled()
+    && props.discardPort !== undefined
+    && quoteMenu !== null
+    && discardMenuInfo !== null
+    && discardMenuInfo.eligibleDiscard
+    && discardMenuInfo.marker === null
+    && discardMenuInfo.pending === null;
   const menuBg = props.night ? '#101C2C' : '#FFF9EF';
   const menuInk = props.night ? '#FFF9EF' : '#153253';
   const menuBorder = props.night ? '#94A3B8' : '#5B6B7E';
@@ -1556,11 +2996,68 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
                 openCounterSale(info.quoteId || quoteMenu.quoteId, info);
               }}
             />
+            {discardMenuReady ? (
+              <Pressable
+                testID={QUOTE_DESK_DISCARD_117_MENU_ENTRY}
+                accessibilityRole="button"
+                accessibilityLabel={QUOTE_DESK_DISCARD_117_LABELS.menuEntry}
+                accessibilityState={{ disabled: menuSaving || busy }}
+                disabled={menuSaving || busy}
+                onPress={openDiscardConfirm}
+                style={({ pressed }) => [
+                  styles.menuEntry,
+                  {
+                    borderColor: menuInk,
+                    backgroundColor: props.night ? '#243447' : '#FFFFFF',
+                    opacity: menuSaving || busy ? 0.5 : pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  allowFontScaling={Platform.OS !== 'web'}
+                  style={{
+                    color: menuInk,
+                    fontSize: 15 * scale,
+                    lineHeight: 20 * scale,
+                    fontWeight: '600',
+                    textAlign: 'left',
+                    flexShrink: 1,
+                  }}
+                >
+                  {QUOTE_DESK_DISCARD_117_LABELS.menuEntry}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       ) : null}
       {answering === null && review !== null && !props.locked && sameReviewScope117(props.ctx, props.port, review.ctx, review.port) && review.current() ? (
         <ReviewQuote117 {...review} />
+      ) : null}
+      {discardConfirm !== null && !props.locked ? (
+        <DiscardDraftSheet117
+          night={props.night}
+          textScale={scale}
+          busy={discardConfirm.phase === 'busy'}
+          pending={discardConfirm.phase === 'pending'}
+          message={discardConfirm.message}
+          onBack={closeDiscardConfirm}
+          onDiscard={() => { void confirmDiscard117(); }}
+        />
+      ) : null}
+      {!props.locked && discardUndo !== null ? (
+        <DiscardDraftNotice117
+          label={QUOTE_DESK_DISCARD_117_LABELS.discarded}
+          actionLabel={QUOTE_DESK_DISCARD_117_LABELS.undo}
+          message={discardUndo.message}
+          pending={discardUndo.phase === 'pending'}
+          busy={discardUndo.phase === 'busy'}
+          night={props.night}
+          textScale={scale}
+          actionTestID={QUOTE_DESK_DISCARD_117_UNDO}
+          testID={QUOTE_DESK_DISCARD_117_NOTICE}
+          onAction={() => { void undoDiscard117(); }}
+        />
       ) : null}
       {leaveAsk !== null && !props.locked ? (
         <LeaveSheet117
@@ -1628,6 +3125,285 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   );
 }
 
+type DiscardDraftSheet117Props = {
+  night: boolean;
+  textScale: number;
+  busy: boolean;
+  pending: boolean;
+  message: string | null;
+  onBack: () => void;
+  onDiscard: () => void;
+};
+
+const DiscardDialogView117 = View as unknown as React.ComponentType<
+  Omit<React.ComponentProps<typeof View>, 'role' | 'aria-modal'> & { role?: 'dialog'; 'aria-modal'?: boolean }
+>;
+const DISCARD_FOCUS_RING117 = Platform.OS === 'web'
+  ? ({ outlineWidth: 2, outlineStyle: 'solid', outlineColor: '#b7873f', outlineOffset: 2 } as unknown as TextStyle)
+  : null;
+const DISCARD_BLUR117 = Platform.OS === 'web'
+  ? ({ backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)' } as unknown as ViewStyle)
+  : null;
+
+function DiscardDraftSheet117({
+  night, textScale, busy, pending, message, onBack, onDiscard,
+}: DiscardDraftSheet117Props) {
+  const web = Platform.OS === 'web';
+  const { width } = useWindowDimensions();
+  const compact = width <= 600;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  const [focused, setFocused] = useState<'close' | 'confirm' | 'back' | null>(null);
+  const sz = (value: number): number => (Platform.OS === 'web' ? value * textScale : value);
+
+  useEffect(() => {
+    if (!web || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        (event as unknown as { stopImmediatePropagation?: () => void }).stopImmediatePropagation?.();
+        if (!busyRef.current) onBackRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      if (typeof document.querySelector !== 'function') return;
+      const root = document.querySelector<HTMLElement>(`[data-testid="${QUOTE_DESK_DISCARD_117_SHEET}"]`);
+      if (root === null) return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])',
+      )).filter((el) => !el.hasAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true');
+      event.preventDefault();
+      event.stopPropagation();
+      (event as unknown as { stopImmediatePropagation?: () => void }).stopImmediatePropagation?.();
+      if (focusables.length === 0) return;
+      const active = document.activeElement;
+      const index = typeof HTMLElement !== 'undefined' && active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+      const next = event.shiftKey
+        ? (index <= 0 ? focusables.length - 1 : index - 1)
+        : (index === -1 || index >= focusables.length - 1 ? 0 : index + 1);
+      focusables[next]?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [web]);
+
+  useEffect(() => {
+    if (!web || typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const focus = (): void => {
+      const target = document.querySelector<HTMLElement>(`[data-testid="${QUOTE_DESK_DISCARD_117_BACK}"]`);
+      if (target !== null && typeof target.focus === 'function') target.focus();
+    };
+    focus();
+    const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(focus) : 0;
+    return () => {
+      if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    };
+  }, [web]);
+
+  const ink = night ? '#f2e6d2' : '#183551';
+  const bodyBg = night ? '#101C2C' : '#FFF9EF';
+  const border = night ? '#94A3B8' : '#5B6B7E';
+  const danger = night ? '#e07a6f' : '#9B2C2C';
+  const primaryLabel = busy
+    ? QUOTE_DESK_DISCARD_117_LABELS.busy
+    : pending
+      ? QUOTE_DESK_DISCARD_117_LABELS.retry
+      : QUOTE_DESK_DISCARD_117_LABELS.discard;
+
+  return (
+    <Modal visible transparent onRequestClose={() => { if (!busyRef.current) onBackRef.current(); }}>
+      <View style={[styles.sheetOverlay, compact ? styles.sheetOverlayCompact : null]}>
+        <Pressable
+          accessible={false}
+          focusable={false}
+          onPress={busy ? undefined : onBack}
+          style={[styles.sheetBackdrop, DISCARD_BLUR117]}
+        />
+        <DiscardDialogView117
+          testID={QUOTE_DESK_DISCARD_117_SHEET}
+          accessibilityViewIsModal
+          importantForAccessibility="yes"
+          accessibilityLabel={QUOTE_DESK_DISCARD_117_LABELS.title}
+          role={web ? 'dialog' : undefined}
+          aria-modal={web ? true : undefined}
+          style={[
+            styles.discardSheet,
+            compact ? styles.discardSheetCompact : null,
+            { backgroundColor: bodyBg, borderColor: border, padding: 20 },
+          ]}
+        >
+          <View style={styles.discardSheetHeader}>
+            <Text
+              accessibilityRole="header"
+              allowFontScaling={!web}
+              style={[styles.discardSheetTitle, { color: ink, fontSize: sz(28), lineHeight: sz(34) }]}
+            >
+              {QUOTE_DESK_DISCARD_117_LABELS.title}
+            </Text>
+            <Pressable
+              testID={QUOTE_DESK_DISCARD_117_CLOSE}
+              accessibilityRole="button"
+              accessibilityLabel={QUOTE_DESK_DISCARD_117_LABELS.close}
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={onBack}
+              onFocus={() => setFocused('close')}
+              onBlur={() => setFocused((value) => (value === 'close' ? null : value))}
+              style={({ pressed }) => [
+                styles.discardSheetClose,
+                {
+                  borderColor: '#8a6a3b',
+                  backgroundColor: night ? '#1B2A3D' : '#FFFFFF',
+                  opacity: busy ? 0.5 : pressed ? 0.78 : 1,
+                },
+                focused === 'close' && DISCARD_FOCUS_RING117,
+              ]}
+            >
+              <Text allowFontScaling={!web} style={{ color: ink, fontSize: sz(24), lineHeight: sz(26), textAlign: 'center' }}>
+                ×
+              </Text>
+            </Pressable>
+          </View>
+          <Text
+            allowFontScaling={!web}
+            style={[styles.discardSheetCopy, { color: ink, fontSize: sz(15.36), lineHeight: sz(23.04) }]}
+          >
+            {QUOTE_DESK_DISCARD_117_LABELS.consequence}
+          </Text>
+          {message !== null && message.length > 0 ? (
+            <Text
+              testID={QUOTE_DESK_DISCARD_117_MESSAGE}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              allowFontScaling={!web}
+              style={[styles.discardSheetMessage, { color: ink, fontSize: sz(14.4), lineHeight: sz(20) }]}
+            >
+              {message}
+            </Text>
+          ) : null}
+          <Pressable
+            testID={QUOTE_DESK_DISCARD_117_CONFIRM}
+            accessibilityRole="button"
+            accessibilityLabel={primaryLabel}
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={onDiscard}
+            onFocus={() => setFocused('confirm')}
+            onBlur={() => setFocused((value) => (value === 'confirm' ? null : value))}
+            style={({ pressed }) => [
+              styles.discardSheetPrimary,
+              { backgroundColor: danger, opacity: busy ? 0.6 : pressed ? 0.86 : 1 },
+              focused === 'confirm' && DISCARD_FOCUS_RING117,
+            ]}
+          >
+            <Text
+              allowFontScaling={!web}
+              style={[styles.discardSheetPrimaryText, { color: '#ffffff', fontSize: sz(17.12), lineHeight: sz(22.2) }]}
+            >
+              {primaryLabel}
+            </Text>
+          </Pressable>
+          <Pressable
+            testID={QUOTE_DESK_DISCARD_117_BACK}
+            accessibilityRole="button"
+            accessibilityLabel={QUOTE_DESK_DISCARD_117_LABELS.back}
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={onBack}
+            onFocus={() => setFocused('back')}
+            onBlur={() => setFocused((value) => (value === 'back' ? null : value))}
+            style={({ pressed }) => [
+              styles.discardSheetBack,
+              { opacity: busy ? 0.5 : pressed ? 0.7 : 1 },
+              focused === 'back' && DISCARD_FOCUS_RING117,
+            ]}
+          >
+            <Text
+              allowFontScaling={!web}
+              style={[styles.discardSheetBackText, { color: ink, fontSize: sz(15.36), lineHeight: sz(21.6) }]}
+            >
+              {QUOTE_DESK_DISCARD_117_LABELS.back}
+            </Text>
+          </Pressable>
+        </DiscardDialogView117>
+      </View>
+    </Modal>
+  );
+}
+
+type DiscardDraftNotice117Props = {
+  label: string;
+  actionLabel: string;
+  message: string | null;
+  pending: boolean;
+  busy: boolean;
+  night: boolean;
+  textScale: number;
+  actionTestID: string;
+  testID: string;
+  onAction: () => void;
+};
+
+function DiscardDraftNotice117({
+  label, actionLabel, message, pending, busy, night, textScale, actionTestID, testID, onAction,
+}: DiscardDraftNotice117Props) {
+  const sz = (value: number): number => (Platform.OS === 'web' ? value * textScale : value);
+  useEffect(() => {
+    if (busy || Platform.OS !== 'web' || typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const focus = (): void => {
+      const target = document.querySelector<HTMLElement>(`[data-testid="${actionTestID}"]`);
+      if (target !== null && typeof target.focus === 'function') target.focus();
+    };
+    focus();
+    const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(focus) : 0;
+    return () => {
+      if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    };
+  }, [actionTestID, busy]);
+  const statusText = message ?? (pending ? QUOTE_DESK_DISCARD_117_LABELS.pending : busy ? QUOTE_DESK_DISCARD_117_LABELS.undoBusy : null);
+  return (
+    <View testID={testID} style={[styles.discardNotice, { backgroundColor: night ? '#324854' : '#173653' }]}>
+      <View style={styles.discardNoticeRow}>
+        <Text
+          accessibilityLiveRegion="assertive"
+          allowFontScaling={Platform.OS !== 'web'}
+          style={[styles.discardNoticeLabel, { color: '#ffffff', fontSize: sz(14.88), lineHeight: sz(22.32) }]}
+        >
+          {label}
+        </Text>
+        <Pressable
+          testID={actionTestID}
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={onAction}
+          style={({ pressed }) => [styles.discardNoticeAction, { opacity: busy ? 0.55 : pressed ? 0.7 : 1 }]}
+        >
+          <Text
+            allowFontScaling={Platform.OS !== 'web'}
+            style={[styles.discardNoticeActionText, { color: '#ffdf9e', fontSize: sz(14.88), lineHeight: sz(22.32) }]}
+          >
+            {actionLabel}
+          </Text>
+        </Pressable>
+      </View>
+      {statusText !== null && statusText.length > 0 ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          allowFontScaling={Platform.OS !== 'web'}
+          style={[styles.discardNoticeStatus, { color: '#ffffff', fontSize: sz(13.6), lineHeight: sz(19.2) }]}
+        >
+          {statusText}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -1676,6 +3452,142 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  menuEntry: {
+    minHeight: 48,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  sheetOverlay: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  sheetOverlayCompact: {
+    justifyContent: 'flex-end',
+    paddingHorizontal: 0,
+  },
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: '#0e233e75',
+  },
+  discardSheet: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '92%',
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 16,
+    overflow: 'hidden',
+  },
+  discardSheetCompact: {
+    maxWidth: 520,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    borderBottomWidth: 0,
+  },
+  discardSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  discardSheetTitle: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    fontFamily: 'Caslon400',
+    fontWeight: '400',
+  },
+  discardSheetClose: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  discardSheetCopy: {
+    fontFamily: 'Jakarta400',
+    fontWeight: '400',
+  },
+  discardSheetMessage: {
+    fontFamily: 'Jakarta400',
+    fontWeight: '400',
+  },
+  discardSheetPrimary: {
+    width: '100%',
+    minHeight: 56,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  discardSheetPrimaryText: {
+    fontFamily: 'Caslon400',
+    fontWeight: '400',
+    textAlign: 'center',
+  },
+  discardSheetBack: {
+    minHeight: 48,
+    minWidth: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  discardSheetBackText: {
+    fontFamily: 'Jakarta600',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+    textAlign: 'center',
+  },
+  discardNotice: {
+    position: 'absolute',
+    left: '4%',
+    right: '4%',
+    bottom: 96,
+    alignSelf: 'center',
+    maxWidth: '92%',
+    zIndex: 25,
+    elevation: 12,
+    borderRadius: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  discardNoticeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 14,
+  },
+  discardNoticeLabel: {
+    flexShrink: 1,
+    fontFamily: 'Jakarta400',
+  },
+  discardNoticeAction: {
+    minHeight: 48,
+    minWidth: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  discardNoticeActionText: {
+    fontFamily: 'Jakarta600',
+  },
+  discardNoticeStatus: {
+    fontFamily: 'Jakarta400',
   },
   toast: {
     position: 'absolute',

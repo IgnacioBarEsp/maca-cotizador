@@ -4,7 +4,16 @@ import type { Pair117 } from './quote-options117';
 import { encodeDetailed117, restoreDetailed117, type Details117, type DetailedPair117 } from './quote-details117';
 import { editorPrice117 } from './editor-price117';
 import { storedNumbers } from './quote';
-import { validateRecord } from './dictionary';
+import {
+  DISCARD_117_FIELD,
+  encodeDiscard117,
+  hasDiscard117,
+  readDiscard117,
+  validateRecord,
+  withoutDiscard117,
+  type Discard117,
+  type Discard117Input,
+} from './dictionary';
 
 export type Origin117 = { workshop: string; proposal: string; session: string };
 export type Header117 = {
@@ -365,8 +374,16 @@ export function readPaired117(
   let f: unknown = fields;
   if (!isRec(f)) return null;
 
+  if (f[DISCARD_117_FIELD] !== undefined && f[DISCARD_117_FIELD] !== null) return null;
+  if (Object.prototype.hasOwnProperty.call(f, DISCARD_117_FIELD) && f[DISCARD_117_FIELD] === null) {
+    const rest = { ...f };
+    delete rest[DISCARD_117_FIELD];
+    f = rest;
+  }
+
   const org = readOrigin(owner);
   if (org === null) return null;
+  if (!isRec(f)) return null;
   if (Object.prototype.hasOwnProperty.call(f, 'answer117') && f.answer117 !== null) return null;
   if (f.status === 'borrador' && f.sent117 === null && f.sentAt === null && f.validUntil === null) {
     const rest = { ...f };
@@ -441,3 +458,108 @@ export function readPaired117(
     return null;
   }
 }
+
+export type DiscardOwner117 = Origin117 & {
+  actor?: string;
+  author?: string;
+  createdBy?: string;
+  revision?: number;
+  expectedRevision?: number;
+};
+
+/**
+ * #635 · validates that `fields` are the caller's current paired v1.17 draft: canonical paired draft, own
+ * author when given, optional revision, no existing discard mark, and still editable.
+ */
+export function readOwnCurrentPairedDraft117(
+  fields: Fields | null | undefined,
+  owner: DiscardOwner117,
+): ReturnType<typeof readPaired117> {
+  try {
+    if (!isRec(fields) || !isRec(owner)) return null;
+    if (hasDiscard117(fields)) return null;
+    const actor = owner.actor ?? owner.author ?? owner.createdBy;
+    if (actor !== undefined && (typeof actor !== 'string' || fields.createdBy !== actor)) return null;
+    const revision = owner.revision ?? owner.expectedRevision;
+    if (revision !== undefined && (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0)) return null;
+    const pair = readPaired117(fields, owner);
+    if (pair === null) return null;
+    if (revision !== undefined && pair.scope.revision !== revision) return null;
+    return pair;
+  } catch {
+    return null;
+  }
+}
+
+export const readOwnPairedDraft117 = readOwnCurrentPairedDraft117;
+export const validateOwnCurrentPairedDraft117 = readOwnCurrentPairedDraft117;
+export const isOwnCurrentPairedDraft117 = (fields: Fields | null | undefined, owner: DiscardOwner117): boolean =>
+  readOwnCurrentPairedDraft117(fields, owner) !== null;
+export const isOwnPairedDraft117 = isOwnCurrentPairedDraft117;
+
+/** #635 · adds the reversible discard mark to an own current paired draft, preserving every field. */
+export function markDiscardDraft117(
+  fields: Fields | null | undefined,
+  owner: DiscardOwner117,
+  mark: Discard117Input | Discard117 | string,
+  discardedAt?: string,
+): Fields | null {
+  try {
+    if (!isRec(fields)) return null;
+    if (readOwnCurrentPairedDraft117(fields, owner) === null) return null;
+    const raw: Record<string, unknown> | null = typeof mark === 'object' && mark !== null && !Array.isArray(mark)
+      ? mark as unknown as Record<string, unknown>
+      : null;
+    const input: Discard117Input = typeof mark === 'string'
+      ? { discardId: mark, discardedAt: discardedAt ?? '' }
+      : {
+          discardId: typeof raw?.discardId === 'string' ? raw.discardId : '',
+          discardedAt: typeof raw?.discardedAt === 'string' ? raw.discardedAt : '',
+        };
+    const encoded = encodeDiscard117(input);
+    if (encoded === null) return null;
+    const next: Fields = { ...fields, [DISCARD_117_FIELD]: encoded };
+    return validateRecord('quote', next) === null ? next : null;
+  } catch {
+    return null;
+  }
+}
+
+export const markDiscard117 = markDiscardDraft117;
+export const discardDraft117 = markDiscardDraft117;
+export const discardDraftFields117 = markDiscardDraft117;
+
+/** #635 · withdraws a valid discard mark; with `owner`, also validates the own current paired draft. */
+export function withdrawDiscard117(
+  fields: Fields | null | undefined,
+  owner?: DiscardOwner117,
+): Fields | null {
+  try {
+    if (!isRec(fields)) return null;
+    if (readDiscard117(fields) === null) return null;
+    const stripped = withoutDiscard117(fields);
+    if (owner !== undefined && readOwnCurrentPairedDraft117(stripped, owner) === null) return null;
+    return validateRecord('quote', stripped) === null ? stripped : null;
+  } catch {
+    return null;
+  }
+}
+
+export const clearDiscard117 = withdrawDiscard117;
+export const removeDiscard117 = withdrawDiscard117;
+export const clearDiscardDraft117 = withdrawDiscard117;
+
+export {
+  DISCARD_117_FIELD,
+  DISCARD_117_MAX_BYTES,
+  DISCARD_117_VERSION,
+  discard117Problem,
+  discardMarkerFields117,
+  encodeDiscard117,
+  hasDiscard117,
+  parseDiscard117,
+  readDiscard117,
+  readDiscardMarker117,
+  withoutDiscard117,
+} from './dictionary';
+export type { Discard117, Discard117Input, DiscardDraftMarker117 } from './dictionary';
