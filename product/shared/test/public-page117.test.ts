@@ -11,6 +11,7 @@ import {
   type PublicPageInput117,
 } from '../src/domain/public-page117';
 import type { CostReview117 } from '../src/domain/page-prices117';
+import { checkModelPage117, modelPageDecidesVisibility117 } from '../src/domain/page117';
 
 // Fictitious workshop data only.
 const now = '2026-12-18T22:00:00Z';
@@ -54,6 +55,26 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
       published: { bouquets: false, reviews: false, blog: false, redes: false },
       bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [],
     });
+  });
+
+  it('borrador de medios sigue oculto sin volver autoritativo el catálogo; el legado oculto se respeta', () => {
+    expect(checkModelPage117(js({ visible: false, draft: true }))).toBeNull();
+    expect(checkModelPage117(js({ visible: true, draft: true }))).toBe('borrador');
+    expect(checkModelPage117(js({ visible: false, draft: 'sí' }))).toBe('borrador');
+    expect(modelPageDecidesVisibility117(js({ visible: false, draft: true }))).toBe(false);
+    expect(modelPageDecidesVisibility117(js({ visible: false }))).toBe(true);
+    const draft = buildPublicPage117(input({
+      models: [model('a', { visible: false, draft: true, slug: 'ramo-a', glb: 'assets/3d-web-v2/ramo-a.glb' })],
+      setting: setting({ prices: 'off' }),
+    }));
+    expect(draft.published.bouquets).toBe(false);
+    expect(draft.bouquets).toEqual([]);
+    const legacy = buildPublicPage117(input({
+      models: [model('a', { visible: false })],
+      setting: setting({ prices: 'off' }),
+    }));
+    expect(legacy.published.bouquets).toBe(true);
+    expect(legacy.bouquets).toEqual([]);
   });
 
   it('señal canónica: distingue grupos guardados y vacíos a propósito de grupos sin configurar', () => {

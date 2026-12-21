@@ -635,3 +635,72 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
     });
   });
 });
+
+describe('borrador de medios de Mi página sin autoridad legacy (#565)', () => {
+  beforeEach(async () => {
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_remove(fields, '$.page117', '$.pagePosts117') WHERE entity = 'setting' AND id = ?",
+    ).bind(SETTING_ID).run();
+  });
+
+  const draftPage = (patch: Record<string, unknown> = {}) => JSON.stringify({
+    visible: false,
+    slug: 'ramo-borrador',
+    glb: 'assets/3d-web-v2/ramo-borrador.glb',
+    draft: true,
+    ...patch,
+  });
+
+  it('acepta borrador oculto y rechaza patch ordinario que fabrique o promueva autoridad legacy', async () => {
+    const client = await newClient();
+    const modelId = `borrador-${crypto.randomUUID()}`;
+    expect(await pushOne(client, 'model', modelId, 'create', modelFields(), 0)).toMatchObject({ status: 'applied' });
+    const created = (await serverRecord('model', modelId))!;
+    const settingBefore = (await serverRecord('setting', SETTING_ID))!;
+    const noDraft = JSON.stringify({
+      visible: false,
+      slug: 'ramo-borrador',
+      glb: 'assets/3d-web-v2/ramo-borrador.glb',
+    });
+
+    const fabricated = await pushOne(client, 'model', modelId, 'update', { page117: noDraft }, created.revision);
+    expect(fabricated).toMatchObject({ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 });
+    expect(await serverRecord('model', modelId)).toEqual(created);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(settingBefore);
+
+    const drafted = await pushOne(client, 'model', modelId, 'update', { page117: draftPage() }, created.revision);
+    expect(drafted).toMatchObject({ status: 'applied', record: { revision: created.revision + 1 } });
+    const withDraft = (await serverRecord('model', modelId))!;
+    expect((JSON.parse(withDraft.fields) as Fields).page117).toBe(draftPage());
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(settingBefore);
+
+    const promoted = await pushOne(client, 'model', modelId, 'update', { page117: noDraft }, withDraft.revision);
+    expect(promoted).toMatchObject({ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 });
+    expect(await serverRecord('model', modelId)).toEqual(withDraft);
+
+    const visibleDraft = await pushOne(client, 'model', modelId, 'update', {
+      page117: draftPage({ visible: true }),
+    }, withDraft.revision);
+    expect(visibleDraft).toMatchObject({ status: 'invalid', reason: 'bad_fields:page117:borrador' });
+    expect(await serverRecord('model', modelId)).toEqual(withDraft);
+
+    const createdVisibleDraft = await pushOne(
+      client, 'model', `borrador-visible-${crypto.randomUUID()}`, 'create', modelFields({ page117: draftPage({ visible: true }) }), 0,
+    );
+    expect(createdVisibleDraft).toMatchObject({ status: 'invalid', reason: 'bad_fields:page117:borrador' });
+  });
+
+  it('conserva la interpretación de un oculto legado previo al editar su 3D', async () => {
+    const client = await newClient();
+    const modelId = `legado-oculto-${crypto.randomUUID()}`;
+    expect(await pushOne(client, 'model', modelId, 'create',
+      modelFields({ page117: JSON.stringify({ visible: false, slug: 'legado', glb: 'assets/3d-web-v2/legado.glb' }) }), 0))
+      .toMatchObject({ status: 'applied' });
+    const legacy = (await serverRecord('model', modelId))!;
+    const nextPage = JSON.stringify({ visible: false, slug: 'legado-dos', glb: 'assets/3d-web-v2/legado-dos.glb' });
+    const updated = await pushOne(client, 'model', modelId, 'update', { page117: nextPage }, legacy.revision);
+    expect(updated).toMatchObject({ status: 'applied', record: { revision: legacy.revision + 1 } });
+    const stored = (await serverRecord('model', modelId))!;
+    expect((JSON.parse(stored.fields) as Fields).page117).toBe(nextPage);
+  });
+});

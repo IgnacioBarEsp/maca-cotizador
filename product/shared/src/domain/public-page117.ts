@@ -9,6 +9,7 @@ import {
   checkPagePosts117,
   checkSettingPage117,
   isPageImageKey117,
+  modelPageDecidesVisibility117,
   readModelPage117,
   readPagePosts117,
   readSettingPage117,
@@ -175,8 +176,9 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
     : null;
   // p5 legacy reading: used for any key absent from the durable setting marker, so old records keep their behavior.
   const legacyPublished = {
-    // A valid page117 on any live bouquet means Ramos y precios was saved, even when all are hidden or inactive.
-    bouquets: input.models.some((model) => readModelPage117(model.fields.page117) !== null),
+    // A valid legacy page117 (no `draft: true`) on any live bouquet means Ramos y precios was saved, even when all
+    // are hidden or inactive. A media draft does not decide visibility.
+    bouquets: input.models.some((model) => modelPageDecidesVisibility117(model.fields.page117)),
     // Only an explicit reviews list counts: saving prices alone does not make the packaged reviews disappear.
     reviews: settingPage !== null && Object.hasOwn(settingPage, 'reviews'),
     // A saved list made both groups authoritative on p5; new saves write separate blog and redes markers.
@@ -194,7 +196,7 @@ export function buildPublicPage117(input: PublicPageInput117): PublicPage117 {
   const published = input.models
     .filter((model) => model.id.length > 0 && publishableModel117(model.fields))
     .map((model) => ({ model, page: readModelPage117(model.fields.page117) }))
-    .filter((entry) => entry.page?.visible === true);
+    .filter((entry) => entry.page?.visible === true && entry.page.draft !== true);
 
   const hasUnreviewedCost = (fields: Record<string, unknown>) =>
     modelCostUnreviewed117(fields, input.materials, input.now);
