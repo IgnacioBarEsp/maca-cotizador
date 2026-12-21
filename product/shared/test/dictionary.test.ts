@@ -253,6 +253,25 @@ describe('diccionario de datos (D-044)', () => {
     expect(kindAllowed('material', 'delete')).toBe(true);
     expect(kindAllowed('model', 'append')).toBe(false);
   });
+
+  it('valida la entidad redemption y su kind create/update (#566)', () => {
+    const redemption = (patch: Fields = {}): Fields => ({
+      ...author,
+      clientId: 'cliente-ficticia',
+      cardNumber: 1,
+      attempt: 1,
+      giftOrderId: 'cf-cliente-ficticia-1-r1',
+      redeemedAt: '2026-12-14T18:00:00Z',
+      redeemedBy: 'uid-ficticio',
+      undoneAt: null,
+      ...patch,
+    });
+    expect(validateRecord('redemption', redemption())).toBeNull();
+    expect(validateRecord('redemption', redemption({ attempt: 0 }))).toBe('bad_fields:attempt:entero');
+    expect(kindAllowed('redemption', 'create')).toBe(true);
+    expect(kindAllowed('redemption', 'update')).toBe(true);
+    expect(kindAllowed('redemption', 'delete')).toBe(false);
+  });
 });
 
 describe('instantes que no existen (#268)', () => {

@@ -18,6 +18,8 @@ import type { SheetRow117 } from '../catalog/sheet117';
 import { fakeScreen } from '../ui/mountedDom';
 import { PageConflictError117, PageStaleError117, PageValidationError117 } from '../page/myPageTypes117';
 import { LANDING_URL_DEFAULT_117, landingUrl117 } from '../page/landingUrl117';
+import { firstGiftDay, giftCalendar117 } from '../../../shared/src/domain/club-gift-day117';
+import { localDate } from '../../../shared/src/domain/quote';
 
 type Props = Record<string, any>;
 const photos = vi.hoisted(() => ({
@@ -371,6 +373,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
@@ -1001,6 +1004,47 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     third.release();
     await expect(undoing).resolves.toBeUndefined();
     expect((await loadCatalog(world.store)).materials.find((m) => m.name === 'Flor Hoja Ficticia')?.active ?? false).toBe(false);
+  });
+  it('Club Florece web (#566): leer el jardín no pide permiso; canjear pide «pedidos» y sin él no escribe nada', async () => {
+    const world = await makeWorld([]);
+    await openMore();
+    await frameOpen('clients');
+    const club = ui.clients!.people.club;
+    expect(club).toBeTruthy();
+    const read = await club.load('cliente-ficticia-1');
+    expect(read.count).toBe(0);
+    expect(read.canRedeem).toBe(false);
+    const today = localDate(new Date());
+    const day = firstGiftDay(today, giftCalendar117({ ...SEED_SETTINGS }, today))!;
+    const pickup = { date: day, time: '12:00', card: '' };
+    const before = world.changes();
+    await expect(club.redeem('cliente-ficticia-1', 1, pickup)).rejects.toThrow('No tienes permiso para pedidos y pagos');
+    await expect(club.undo('cliente-ficticia-1', 'cf-cliente-ficticia-1-1')).rejects.toThrow('No tienes permiso para pedidos y pagos');
+    expect(world.changes()).toBe(before);
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    await world.setPermissions(['pedidos']);
+    expect(ui.clients!.people.club.canWrite()).toBe(true);
+    await expect(ui.clients!.people.club.redeem('cliente-ficticia-1', 1, pickup)).rejects.toThrow('Revisa el jardín. No hay ocho sellos disponibles.');
+    expect(await world.store.getMeta('clubFloreceRedemptions')).toBeNull();
+  });
+
+  it('Club Florece web (#566): con la pausa P7 el jardín se lee y canjear o deshacer no escriben', async () => {
+    const world = await makeWorld(['pedidos']);
+    await openMore();
+    await frameOpen('clients');
+    const club = ui.clients!.people.club;
+    expect(club.canWrite()).toBe(false);
+    const read = await club.load('cliente-ficticia-1');
+    expect(read.count).toBe(0);
+    expect(read.canRedeem).toBe(false);
+    const today = localDate(new Date());
+    const day = firstGiftDay(today, giftCalendar117({ ...SEED_SETTINGS }, today))!;
+    const pickup = { date: day, time: '12:00', card: '' };
+    const before = world.changes();
+    await expect(club.redeem('cliente-ficticia-1', 1, pickup)).rejects.toThrow('No tienes permiso para pedidos y pagos');
+    await expect(club.undo('cliente-ficticia-1', 'cf-cliente-ficticia-1-1')).rejects.toThrow('No tienes permiso para pedidos y pagos');
+    expect(world.changes()).toBe(before);
+    expect(await world.store.getMeta('clubFloreceRedemptions')).toBeNull();
   });
 
   it('#605: sin permiso de pedidos, la agenda y el detalle regulares conservan la lectura', async () => {

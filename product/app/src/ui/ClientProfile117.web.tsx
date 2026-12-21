@@ -7,6 +7,7 @@ import { channels117, clientInstagram117, clientPortrait117, type ClientsProps11
 import { useEffect, useRef, useState } from 'react';
 import { mxn117 } from './budgetPanel117';
 import type { DraftRow117 } from '../quote/listDrafts117';
+import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
 
 const day = (value: string): string => value.slice(0, 10);
 
@@ -18,7 +19,7 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, toBin, photoUndo, onPhotoUndone }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void }) {
   const writers = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -181,6 +182,17 @@ export function ClientProfile117({ client, props, back, edit, toBin, photoUndo, 
           </div>
         </dialog>
       </section>
+
+      {club === undefined ? null : (
+        <ClubPanel117
+          {...club}
+          openOrder={openOrder}
+          canOpen={(id) => {
+            const order = props.people.orders.find((item) => item.id === id);
+            return order !== undefined && canOrder(order);
+          }}
+        />
+      )}
 
       <section className="panel stack">
         <h2>Pedidos · {orders.length}</h2>

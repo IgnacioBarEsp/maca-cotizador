@@ -3,6 +3,7 @@ import { ProfileSchemaUnavailableError, updateOwnProfile117 } from './account-pr
 import { changeAccount, deleteOwnAccount, listAccounts, myAccount, requestAccess } from './accounts';
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
+import { readClientGroup } from './club';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
@@ -165,6 +166,13 @@ export default {
           status: 200,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...diagnostics() },
         });
+      }
+
+      // #566 M1(b): the app has no alias records of its own; the Club read gives it the group of merged client cards.
+      if (request.method === 'GET' && url.pathname === '/api/v1/club/group') {
+        const clientId = url.searchParams.get('clientId') ?? '';
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(clientId)) throw new HttpError('bad_request', { message: 'Ficha inválida.' });
+        return json({ clientIds: await readClientGroup(env.DB, clientId) });
       }
 
       if (request.method === 'GET' && url.pathname === '/api/v1/account') return json(await myAccount(env, device));

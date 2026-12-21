@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { discardErases, erasingNotices, LocalWriteScopeError, META, NetworkError, SyncEngine, type Transport } from '../src/protocol/engine';
+import { giftOrderIdFor, redemptionId } from '../src/domain/club-florece';
+import {
+  CLUB_ACK_117, discardErases, erasingNotices, LocalWriteScopeError, META, NetworkError, SyncEngine, type Transport,
+} from '../src/protocol/engine';
 import { MemoryRecordStore } from '../src/protocol/memory-store';
-import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type RemoteRecord } from '../src/protocol/types';
+import {
+  CLUB_REDEMPTION_HOLD_REASON, ORDERS_CAPABILITY, PRESENTATIONS_HOLD_REASON, PROTOCOL_VERSION,
+  type Fields, type Operation, type RemoteRecord,
+} from '../src/protocol/types';
 
 const revoked = { status: 401, body: { error: 'device_revoked' } } as const;
 
@@ -442,6 +448,302 @@ describe('leer la cuenta tras restaurar (re-revisión 2 nube 262a, m3)', () => {
 
   it('un pull que llega a la última página lo quita', async () => {
     expect(await (await restore([{ hasMore: true }, { hasMore: false }])).getMeta(META.restorePull)).toBeNull();
+  });
+});
+
+describe('canje que el servidor guarda con los ids del grupo (#566 m-c)', () => {
+  it('pone lápida al regalo y al canje locales con el id viejo y se queda con los del servidor', async () => {
+    // Datos ficticios. El teléfono, sin su grupo guardado, nombra la ficha fusionada; el Worker guarda el canje y su
+    // regalo con la titular del grupo (la ficha de id menor) y responde `applied` con esos ids.
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e1' });
+    const alias = 'cli-ficticia-b';
+    const holder = 'cli-ficticia-a';
+    const localRedemption = redemptionId(alias, 1);
+    const localGift = giftOrderIdFor(localRedemption, 1);
+    const canonicalRedemption = redemptionId(holder, 1);
+    const canonicalGift = giftOrderIdFor(canonicalRedemption, 1);
+    const at = '2026-12-14T18:00:00.000Z';
+    const gift = {
+      createdBy: 'uid-ficticio', createdAt: at, gift: true, clientId: alias, description: 'Arreglo sorpresa · Club Florece',
+      lines: JSON.stringify([{ type: 'ajuste', label: 'Arreglo sorpresa · Club Florece', amountCents: 0, applyFactor: false }]),
+      itemsCents: 0, shippingCents: 0, totalCents: 0, modality: 'recoleccion', deliveryDate: '2026-12-16', deliveryTime: '12:00',
+      origin: 'propio', state: 'confirmado', stateHistory: '[]',
+    };
+    const redemption = {
+      createdBy: 'uid-ficticio', createdAt: at, clientId: alias, cardNumber: 1, attempt: 1, giftOrderId: localGift,
+      redeemedAt: at, redeemedBy: 'uid-ficticio', undoneAt: null,
+    };
+    const push = vi.fn<Transport['push']>(async (request) => {
+      const op = request.ops[0]!;
+      const base = { revision: 1, lastOpId: op.opId, updatedBy: 'D7', deleted: false };
+      const record: RemoteRecord = { ...base, entity: 'order', id: canonicalGift, seq: 5, fields: { ...op.fields, clientId: holder } };
+      const stored: RemoteRecord = {
+        ...base, entity: 'redemption', id: canonicalRedemption, seq: 4,
+        fields: { ...op.redemption!.fields, clientId: holder, giftOrderId: canonicalGift },
+      };
+      return { status: 200, body: { epoch: 'e1', results: [{ opId: op.opId, status: 'applied', record, related: [stored] }] } };
+    });
+    const pull = vi.fn<Transport['pull']>(async () => { throw new NetworkError(); });
+    let ops = 0;
+    const engine = new SyncEngine(store, { push, pull }, { deviceId: 'canje-fixture', deviceCode: 'D7' }, () => `canje-op-${ops++}`);
+    await engine.createRedemptionGift(localGift, gift, { id: localRedemption, kind: 'create', fields: redemption });
+
+    await expect(engine.sync()).resolves.toMatchObject({ pushed: 1, failed: 0, conflicts: 0 });
+    expect(push.mock.calls[0]![0].ops[0]).toMatchObject({ entityId: localGift, redemption: { id: localRedemption } });
+    expect(await store.getRecord('order', localGift)).toMatchObject({ deleted: true });
+    expect(await store.getRecord('redemption', localRedemption)).toMatchObject({ deleted: true });
+    expect(await store.getRecord('order', canonicalGift)).toMatchObject({ deleted: false, revision: 1, fields: { clientId: holder } });
+    expect(await store.getRecord('redemption', canonicalRedemption)).toMatchObject({
+      deleted: false, revision: 1, fields: { clientId: holder, giftOrderId: canonicalGift },
+    });
+    const live = (await store.listRecords()).filter((item) => !item.deleted);
+    expect(live.filter((item) => item.entity === 'order')).toHaveLength(1);
+    expect(live.filter((item) => item.entity === 'redemption')).toHaveLength(1);
+    expect(await store.listPending()).toHaveLength(0);
+  });
+
+  it('reconcilia el canje provisional con la identidad durable aunque el estado ya cambió y no haya related', async () => {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e1' });
+    const alias = 'cli-ficticia-b';
+    const holder = 'cli-ficticia-a';
+    const localRedemption = redemptionId(alias, 1);
+    const localGift = giftOrderIdFor(localRedemption, 1);
+    const canonicalRedemption = redemptionId(holder, 1);
+    const canonicalGift = giftOrderIdFor(canonicalRedemption, 1);
+    const at = '2026-12-14T18:00:00.000Z';
+    const gift = {
+      createdBy: 'uid-ficticio', createdAt: at, gift: true, clientId: alias, description: 'Arreglo sorpresa · Club Florece',
+      lines: JSON.stringify([{ type: 'ajuste', label: 'Arreglo sorpresa · Club Florece', amountCents: 0, applyFactor: false }]),
+      itemsCents: 0, shippingCents: 0, totalCents: 0, modality: 'recoleccion', deliveryDate: '2026-12-16', deliveryTime: '12:00',
+      origin: 'propio', state: 'confirmado', stateHistory: '[]',
+    };
+    const redemption = {
+      createdBy: 'uid-ficticio', createdAt: at, clientId: alias, cardNumber: 1, attempt: 1, giftOrderId: localGift,
+      redeemedAt: at, redeemedBy: 'uid-ficticio', undoneAt: null,
+    };
+    const push = vi.fn<Transport['push']>(async (request) => {
+      const op = request.ops[0]!;
+      const record: RemoteRecord = {
+        entity: 'order', id: canonicalGift, revision: 2, lastOpId: 'op-otra-florista', updatedBy: 'D9', seq: 6, deleted: false,
+        fields: { ...op.fields, clientId: holder, state: 'cancelado' },
+      };
+      return {
+        status: 200,
+        body: {
+          epoch: 'e1',
+          results: [{
+            opId: op.opId,
+            status: 'duplicate',
+            record,
+            canonical: [{ entity: 'order', id: canonicalGift }, { entity: 'redemption', id: canonicalRedemption }],
+          }],
+        },
+      };
+    });
+    const pull = vi.fn<Transport['pull']>(async () => { throw new NetworkError(); });
+    let ops = 0;
+    const engine = new SyncEngine(store, { push, pull }, { deviceId: 'canje-fixture', deviceCode: 'D7' }, () => `canje-op-${ops++}`);
+    await engine.createRedemptionGift(localGift, gift, { id: localRedemption, kind: 'create', fields: redemption });
+
+    await expect(engine.sync()).resolves.toMatchObject({ pushed: 1, failed: 0, conflicts: 0 });
+    expect(await store.getRecord('order', localGift)).toMatchObject({ deleted: true });
+    expect(await store.getRecord('redemption', localRedemption)).toMatchObject({ deleted: true });
+    expect(await store.getRecord('order', canonicalGift)).toMatchObject({
+      deleted: false, revision: 2, fields: { clientId: holder, state: 'cancelado' },
+    });
+    expect(await store.getRecord('redemption', canonicalRedemption)).toBeNull();
+    expect((await store.listRecords()).filter((item) => !item.deleted).map((item) => `${item.entity}:${item.id}`))
+      .toEqual([`order:${canonicalGift}`]);
+    expect(await store.listPending()).toHaveLength(0);
+  });
+});
+
+describe('deshacer y rehacer un canje sin proyección optimista (#566)', () => {
+  const CLIENT = 'cli-ficticia-566';
+  const AUTHOR = 'uid-ficticio';
+  const AT = '2026-12-14T18:00:00.000Z';
+  const UNDONE = '2026-12-14T18:05:00.000Z';
+  const LATER = '2026-12-14T18:30:00.000Z';
+  const REDEMPTION = redemptionId(CLIENT, 1);
+  const GIFT = giftOrderIdFor(REDEMPTION, 1);
+  const REDO_GIFT = giftOrderIdFor(REDEMPTION, 2);
+
+  const giftFields = (overrides: Fields = {}): Fields => ({
+    createdBy: AUTHOR, createdAt: AT, gift: true, clientId: CLIENT, description: 'Arreglo sorpresa · Club Florece',
+    lines: JSON.stringify([{ type: 'ajuste', label: 'Arreglo sorpresa · Club Florece', amountCents: 0, applyFactor: false }]),
+    itemsCents: 0, shippingCents: 0, totalCents: 0, modality: 'recoleccion', deliveryDate: '2026-12-16', deliveryTime: '12:00',
+    origin: 'propio', state: 'confirmado', stateHistory: '[]', ...overrides,
+  });
+  const redemptionFields = (overrides: Fields = {}): Fields => ({
+    createdBy: AUTHOR, createdAt: AT, clientId: CLIENT, cardNumber: 1, attempt: 1, giftOrderId: GIFT,
+    redeemedAt: AT, redeemedBy: AUTHOR, undoneAt: null, ...overrides,
+  });
+
+  async function seeded(redemption: Fields = redemptionFields(), gift: Fields = giftFields()) {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e1', [META.cursor]: '2' });
+    const canonicalGift: RemoteRecord = {
+      entity: 'order', id: GIFT, revision: 2, lastOpId: 'op-regalo', updatedBy: 'A1', seq: 1, deleted: false, fields: gift,
+    };
+    const canonicalRedemption: RemoteRecord = {
+      entity: 'redemption', id: REDEMPTION, revision: 3, lastOpId: 'op-canje', updatedBy: 'A1', seq: 2, deleted: false,
+      fields: redemption,
+    };
+    await store.applyPullPage([canonicalGift, canonicalRedemption], {});
+    return { store, canonicalGift, canonicalRedemption };
+  }
+
+  function engineFor(store: MemoryRecordStore, pushImpl: Transport['push']) {
+    const push = vi.fn<Transport['push']>(pushImpl);
+    const pull = vi.fn<Transport['pull']>(async () => ({
+      status: 200,
+      body: { epoch: 'e1', records: [], nextCursor: 2, hasMore: false, folioHighWater: 0 },
+    }));
+    let ops = 0;
+    const engine = new SyncEngine(store, { push, pull }, { deviceId: 'canje-566', deviceCode: 'D7' }, () => `canje-566-op-${ops++}`);
+    return { engine, push, pull };
+  }
+
+  it('undo rechazado sin related tras sync conserva el canje y el regalo intactos', async () => {
+    const { store, canonicalGift, canonicalRedemption } = await seeded();
+    const cancelFields: Fields = {
+      state: 'cancelado', cancelledAt: LATER,
+      stateHistory: JSON.stringify([{ at: LATER, by: AUTHOR, state: 'cancelado' }]),
+    };
+    const { engine, pull } = engineFor(store, async (request) => {
+      const op = request.ops[0]!;
+      return {
+        status: 200,
+        body: {
+          epoch: 'e1',
+          results: [{ opId: op.opId, status: 'invalid' as const, reason: 'regalo_entregado', record: canonicalRedemption }],
+        },
+      };
+    });
+    const op = await engine.undoRedemption(REDEMPTION, { undoneAt: LATER }, { orderId: GIFT, fields: cancelFields });
+    expect(op).toMatchObject({
+      entity: 'redemption', entityId: REDEMPTION, kind: 'update', fields: { undoneAt: LATER }, baseRevision: 3,
+      giftCancel: { orderId: GIFT, baseRevision: 2, fields: cancelFields },
+    });
+    expect(await store.getRecord('redemption', REDEMPTION)).toEqual(canonicalRedemption);
+    expect(await store.getRecord('order', GIFT)).toEqual(canonicalGift);
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 0, failed: 1, pending: 0 });
+    expect(pull).toHaveBeenCalledWith(2, 'e1');
+    expect(await store.getRecord('redemption', REDEMPTION)).toEqual(canonicalRedemption);
+    expect(await store.getRecord('order', GIFT)).toEqual(canonicalGift);
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toMatchObject([{ op: { opId: op.opId }, reason: 'regalo_entregado' }]);
+  });
+
+  it('undo aplicado con related actualiza el canje y el regalo con la respuesta del servidor', async () => {
+    const { store, canonicalGift, canonicalRedemption } = await seeded();
+    const cancelFields: Fields = {
+      state: 'cancelado', cancelledAt: LATER,
+      stateHistory: JSON.stringify([{ at: LATER, by: AUTHOR, state: 'cancelado' }]),
+    };
+    const { engine, push } = engineFor(store, async (request) => {
+      const op = request.ops[0]!;
+      const redemption: RemoteRecord = {
+        ...canonicalRedemption, revision: 4, lastOpId: op.opId, updatedBy: 'D7',
+        fields: { ...canonicalRedemption.fields, undoneAt: LATER },
+      };
+      const gift: RemoteRecord = {
+        ...canonicalGift, revision: 3, lastOpId: op.opId, updatedBy: 'D7', seq: 3, fields: { ...canonicalGift.fields, ...cancelFields },
+      };
+      return {
+        status: 200,
+        body: { epoch: 'e1', results: [{ opId: op.opId, status: 'applied' as const, record: redemption, related: [gift] }] },
+      };
+    });
+    const op = await engine.undoRedemption(REDEMPTION, { undoneAt: LATER }, { orderId: GIFT, fields: cancelFields });
+    expect(await store.getRecord('redemption', REDEMPTION)).toEqual(canonicalRedemption);
+    expect(await store.getRecord('order', GIFT)).toEqual(canonicalGift);
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, failed: 0, pending: 0 });
+    expect(push.mock.calls[0]![0].ops[0]).toMatchObject({
+      opId: op.opId, entity: 'redemption', entityId: REDEMPTION, kind: 'update', fields: { undoneAt: LATER },
+      baseRevision: 3, giftCancel: { orderId: GIFT, baseRevision: 2, fields: cancelFields },
+    });
+    expect(await store.getRecord('redemption', REDEMPTION)).toMatchObject({
+      revision: 4, lastOpId: op.opId, fields: { undoneAt: LATER },
+    });
+    expect(await store.getRecord('order', GIFT)).toMatchObject({
+      revision: 3, lastOpId: op.opId, deleted: false, fields: { state: 'cancelado', cancelledAt: LATER },
+    });
+  });
+
+  it('redo rechazado sin related tras sync conserva el canje deshecho y limpia la orden provisional', async () => {
+    const { store, canonicalGift, canonicalRedemption } = await seeded(
+      redemptionFields({ undoneAt: UNDONE }),
+      giftFields({ state: 'cancelado' }),
+    );
+    const redoFields = redemptionFields({ attempt: 2, giftOrderId: REDO_GIFT, undoneAt: null });
+    const { engine, pull } = engineFor(store, async (request) => {
+      const op = request.ops[0]!;
+      return {
+        status: 200,
+        body: { epoch: 'e1', results: [{ opId: op.opId, status: 'invalid' as const, reason: 'conflicto', record: null }] },
+      };
+    });
+    const op = await engine.createRedemptionGift(REDO_GIFT, giftFields(), {
+      id: REDEMPTION, kind: 'update', baseRevision: 3, fields: redoFields,
+    });
+    expect(op).toMatchObject({
+      entity: 'order', entityId: REDO_GIFT, kind: 'create',
+      redemption: { id: REDEMPTION, kind: 'update', baseRevision: 3, fields: { attempt: 2, giftOrderId: REDO_GIFT, undoneAt: null } },
+    });
+    expect(await store.getRecord('redemption', REDEMPTION)).toEqual(canonicalRedemption);
+    expect(await store.getRecord('order', GIFT)).toEqual(canonicalGift);
+    expect(await store.getRecord('order', REDO_GIFT)).toMatchObject({ deleted: false, revision: 0, fields: { gift: true, state: 'confirmado' } });
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 0, failed: 1, pending: 0 });
+    expect(pull).toHaveBeenCalledWith(2, 'e1');
+    expect(await store.getRecord('redemption', REDEMPTION)).toEqual(canonicalRedemption);
+    expect(await store.getRecord('order', GIFT)).toEqual(canonicalGift);
+    expect(await store.getRecord('order', REDO_GIFT)).toMatchObject({ deleted: true });
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toMatchObject([{ op: { opId: op.opId }, reason: 'conflicto' }]);
+  });
+
+  it('redo aplicado con related actualiza el canje y guarda la orden nueva', async () => {
+    const { store, canonicalRedemption } = await seeded(
+      redemptionFields({ undoneAt: UNDONE }),
+      giftFields({ state: 'cancelado' }),
+    );
+    const redoFields = redemptionFields({ attempt: 2, giftOrderId: REDO_GIFT, undoneAt: null });
+    const { engine, push } = engineFor(store, async (request) => {
+      const op = request.ops[0]!;
+      const gift: RemoteRecord = {
+        entity: 'order', id: REDO_GIFT, revision: 1, lastOpId: op.opId, updatedBy: 'D7', seq: 3, deleted: false, fields: { ...op.fields },
+      };
+      const redemption: RemoteRecord = {
+        ...canonicalRedemption, revision: 4, lastOpId: op.opId, updatedBy: 'D7',
+        fields: { ...canonicalRedemption.fields, ...redoFields },
+      };
+      return {
+        status: 200,
+        body: { epoch: 'e1', results: [{ opId: op.opId, status: 'applied' as const, record: gift, related: [redemption] }] },
+      };
+    });
+    const op = await engine.createRedemptionGift(REDO_GIFT, giftFields(), {
+      id: REDEMPTION, kind: 'update', baseRevision: 3, fields: redoFields,
+    });
+    expect(await store.getRecord('redemption', REDEMPTION)).toEqual(canonicalRedemption);
+
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, failed: 0, pending: 0 });
+    expect(push.mock.calls[0]![0].ops[0]).toMatchObject({
+      opId: op.opId, entity: 'order', entityId: REDO_GIFT, kind: 'create',
+      redemption: { id: REDEMPTION, kind: 'update', baseRevision: 3, fields: { attempt: 2, giftOrderId: REDO_GIFT, undoneAt: null } },
+    });
+    expect(await store.getRecord('redemption', REDEMPTION)).toMatchObject({
+      revision: 4, lastOpId: op.opId, deleted: false, fields: { attempt: 2, giftOrderId: REDO_GIFT, undoneAt: null },
+    });
+    expect(await store.getRecord('order', REDO_GIFT)).toMatchObject({
+      revision: 1, lastOpId: op.opId, deleted: false, fields: { gift: true, state: 'confirmado' },
+    });
   });
 });
 
@@ -1061,5 +1363,283 @@ describe('#624: guardia de revisión al deshacer', () => {
       revision: 2,
       fields: { quoteId: 'cotizacion-1', scheduledAt: '2026-12-21T10:30:00' },
     });
+  });
+});
+
+describe('#566: recibo club-ack-117 en el commit del push', () => {
+  const HOLDER = 'cli-ficticia-a';
+  const ALIAS = 'cli-ficticia-b';
+  const AUTHOR = 'uid-ficticio';
+  const AT = '2026-12-14T18:00:00.000Z';
+  const LATER = '2026-12-14T18:30:00.000Z';
+
+  const giftFields = (clientId: string, overrides: Fields = {}): Fields => ({
+    createdBy: AUTHOR, createdAt: AT, gift: true, clientId, description: 'Arreglo sorpresa · Club Florece',
+    lines: JSON.stringify([{ type: 'ajuste', label: 'Arreglo sorpresa · Club Florece', amountCents: 0, applyFactor: false }]),
+    itemsCents: 0, shippingCents: 0, totalCents: 0, modality: 'recoleccion', deliveryDate: '2026-12-16', deliveryTime: '12:00',
+    origin: 'propio', state: 'confirmado', stateHistory: '[]', ...overrides,
+  });
+  const redemptionFields = (clientId: string, giftOrderId: string, overrides: Fields = {}): Fields => ({
+    createdBy: AUTHOR, createdAt: AT, clientId, cardNumber: 1, attempt: 1, giftOrderId,
+    redeemedAt: AT, redeemedBy: AUTHOR, undoneAt: null, ...overrides,
+  });
+
+  async function redeemable(client = ALIAS) {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e1' });
+    const push = vi.fn<Transport['push']>();
+    const pull = vi.fn<Transport['pull']>(async () => ({
+      status: 200,
+      body: { epoch: 'e1', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+    }));
+    let ops = 0;
+    const engine = new SyncEngine(store, { push, pull }, { deviceId: 'canje-566', deviceCode: 'D7' }, () => `canje-566-ack-${++ops}`);
+    const redemption = redemptionId(client, 1);
+    const gift = giftOrderIdFor(redemption, 1);
+    const op = await engine.createRedemptionGift(gift, giftFields(client), {
+      id: redemption, kind: 'create', fields: redemptionFields(client, gift),
+    });
+    return { store, engine, push, pull, op, redemption, gift };
+  }
+
+  async function undoable() {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e1', [META.cursor]: '2' });
+    const redemption = redemptionId(HOLDER, 1);
+    const gift = giftOrderIdFor(redemption, 1);
+    const canonicalGiftRecord: RemoteRecord = {
+      entity: 'order', id: gift, revision: 2, lastOpId: 'op-regalo', updatedBy: 'A1', seq: 1, deleted: false,
+      fields: giftFields(HOLDER),
+    };
+    const canonicalRedemption: RemoteRecord = {
+      entity: 'redemption', id: redemption, revision: 3, lastOpId: 'op-canje', updatedBy: 'A1', seq: 2, deleted: false,
+      fields: redemptionFields(HOLDER, gift),
+    };
+    await store.applyPullPage([canonicalGiftRecord, canonicalRedemption], {});
+    const push = vi.fn<Transport['push']>();
+    const pull = vi.fn<Transport['pull']>(async () => ({
+      status: 200,
+      body: { epoch: 'e1', records: [], nextCursor: 2, hasMore: false, folioHighWater: 0 },
+    }));
+    const engine = new SyncEngine(store, { push, pull }, { deviceId: 'canje-566', deviceCode: 'D7' }, () => 'canje-566-undo');
+    const cancelFields: Fields = {
+      state: 'cancelado', cancelledAt: LATER,
+      stateHistory: JSON.stringify([{ at: LATER, by: AUTHOR, state: 'cancelado' }]),
+    };
+    const op = await engine.undoRedemption(redemption, { undoneAt: LATER }, { orderId: gift, fields: cancelFields });
+    return { store, engine, push, pull, op, redemption, gift, canonicalGiftRecord, canonicalRedemption };
+  }
+
+  const appliedGift = (op: Operation, overrides: Partial<RemoteRecord> = {}): RemoteRecord => ({
+    entity: 'order', id: op.entityId, revision: 1, lastOpId: op.opId, updatedBy: 'D7', seq: 1, deleted: false,
+    fields: { ...op.fields }, ...overrides,
+  });
+
+  it('guarda applied bajo el opId exacto aunque el Worker normalice ids y el estado cambie después', async () => {
+    const { store, engine, push, pull, op, redemption, gift } = await redeemable(ALIAS);
+    const holderRedemption = redemptionId(HOLDER, 1);
+    const holderGift = giftOrderIdFor(holderRedemption, 1);
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{
+          opId: op.opId, status: 'applied',
+          record: {
+            entity: 'order', id: holderGift, revision: 1, lastOpId: op.opId, updatedBy: 'D1', seq: 4, deleted: false,
+            fields: { ...op.fields, clientId: HOLDER },
+          },
+          related: [{
+            entity: 'redemption', id: holderRedemption, revision: 1, lastOpId: op.opId, updatedBy: 'D1', seq: 5, deleted: false,
+            fields: { ...op.redemption!.fields, clientId: HOLDER, giftOrderId: holderGift },
+          }],
+        }],
+      },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    const saved = JSON.stringify({ [op.opId]: 'applied' });
+    expect(await store.getMeta(CLUB_ACK_117)).toBe(saved);
+    expect(await store.getMeta(CLUB_ACK_117)).not.toMatch(/cli-ficticia|2026-12-14/);
+    expect(await store.getRecord('order', gift)).toMatchObject({ deleted: true });
+    expect(await store.getRecord('redemption', redemption)).toMatchObject({ deleted: true });
+
+    pull.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        records: [
+          {
+            entity: 'order', id: holderGift, revision: 3, lastOpId: 'op-otra-sesion', updatedBy: 'D9', seq: 6, deleted: false,
+            fields: { ...op.fields, clientId: HOLDER, state: 'entregado', deliveredAt: LATER },
+          },
+          {
+            entity: 'redemption', id: holderRedemption, revision: 2, lastOpId: 'op-otra-sesion', updatedBy: 'D9', seq: 7, deleted: false,
+            fields: { ...op.redemption!.fields, clientId: HOLDER, giftOrderId: holderGift, undoneAt: LATER },
+          },
+        ],
+        nextCursor: 7,
+        hasMore: false,
+        folioHighWater: 0,
+      },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced' });
+    expect(await store.getMeta(CLUB_ACK_117)).toBe(saved);
+  });
+
+  it('conserva el opId en duplicate al reintentar aunque otra sesión ya cambió el estado', async () => {
+    const { store, engine, push, op, gift } = await redeemable(HOLDER);
+    push.mockRejectedValueOnce(new NetworkError());
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'offline' });
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{
+          opId: op.opId, status: 'duplicate',
+          record: appliedGift(op, {
+            id: gift, revision: 4, lastOpId: 'op-otra-sesion', updatedBy: 'D9', seq: 6,
+            fields: { ...op.fields, state: 'entregado', deliveredAt: LATER },
+          }),
+          canonical: [{ entity: 'order', id: gift }, { entity: 'redemption', id: redemptionId(HOLDER, 1) }],
+        }],
+      },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    expect(await store.getMeta(CLUB_ACK_117)).toBe(JSON.stringify({ [op.opId]: 'duplicate' }));
+  });
+
+  it.each(['applied', 'duplicate'] as const)('guarda %s para deshacer canje bajo su opId', async (status) => {
+    const { store, engine, push, op, canonicalGiftRecord, canonicalRedemption } = await undoable();
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{
+          opId: op.opId, status,
+          record: {
+            ...canonicalRedemption, revision: 4, lastOpId: status === 'applied' ? op.opId : 'op-otra-sesion',
+            updatedBy: 'D7', fields: { ...canonicalRedemption.fields, undoneAt: LATER },
+          },
+          related: [{
+            ...canonicalGiftRecord, revision: 3, lastOpId: op.opId, updatedBy: 'D7', seq: 3,
+            fields: { ...canonicalGiftRecord.fields, ...(op.giftCancel?.fields ?? {}) },
+          }],
+        }],
+      },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    expect(await store.getMeta(CLUB_ACK_117)).toBe(JSON.stringify({ [op.opId]: status }));
+  });
+
+  it.each(['jardin_incompleto', PRESENTATIONS_HOLD_REASON])('no guarda recibo cuando el canje recibe %s', async (reason) => {
+    const { store, engine, push, op } = await redeemable(HOLDER);
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: { epoch: 'e1', results: [{ opId: op.opId, status: 'invalid', reason, record: null }] },
+    });
+    const report = await engine.sync();
+    if (reason === PRESENTATIONS_HOLD_REASON) {
+      expect(report).toMatchObject({ state: 'synced', pending: 1 });
+    } else {
+      expect(report).toMatchObject({ state: 'synced', failed: 1, pending: 0 });
+    }
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
+  });
+
+  it('trata el hold del canje como recuperable y conserva la cola y sus dependientes sin recibo', async () => {
+    const { store, engine, push, op, gift } = await redeemable(HOLDER);
+    const dependent = await engine.update('order', gift, { notes: 'Nota ficticia' });
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: { epoch: 'e1', results: [{ opId: op.opId, status: 'invalid', reason: CLUB_REDEMPTION_HOLD_REASON, record: null }] },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', failed: 0, pending: 2 });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push.mock.calls[0]![0].ops.map(({ opId }) => opId)).toEqual([op.opId]);
+    expect(await store.listFailed()).toEqual([]);
+    expect((await store.listPending()).map(({ op: pending }) => pending.opId)).toEqual([op.opId, dependent.opId]);
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
+  });
+
+  it('no guarda recibo cuando se rechaza deshacer canje', async () => {
+    const { store, engine, push, op, canonicalRedemption } = await undoable();
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{ opId: op.opId, status: 'invalid', reason: 'regalo_entregado', record: canonicalRedemption }],
+      },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', failed: 1, pending: 0 });
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
+  });
+
+  it('fusiona recibos previos y conserva solo los 64 más recientes', async () => {
+    const { store, engine, push, op } = await redeemable(HOLDER);
+    const previous = Object.fromEntries(Array.from({ length: 64 }, (_, index) => [
+      `op-viejo-${index}`, index % 2 === 0 ? 'applied' : 'duplicate',
+    ]));
+    await store.setMeta({ [CLUB_ACK_117]: JSON.stringify(previous) });
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{ opId: op.opId, status: 'applied', record: appliedGift(op) }],
+      },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    const saved = JSON.parse((await store.getMeta(CLUB_ACK_117))!) as Record<string, string>;
+    expect(Object.keys(saved)).toHaveLength(64);
+    expect(saved['op-viejo-0']).toBeUndefined();
+    expect(saved['op-viejo-1']).toBe('duplicate');
+    expect(saved[op.opId]).toBe('applied');
+  });
+
+  it('invalida los recibos al cambiar la época', async () => {
+    const { store, engine, push, pull, op } = await redeemable(HOLDER);
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: { epoch: 'e1', results: [{ opId: op.opId, status: 'applied', record: appliedGift(op) }] },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    expect(await store.getMeta(CLUB_ACK_117)).toBe(JSON.stringify({ [op.opId]: 'applied' }));
+
+    pull.mockResolvedValueOnce({
+      status: 409,
+      body: { error: 'epoch_changed', epoch: 'e2', restoredAtSeq: 0 },
+    }).mockResolvedValueOnce({
+      status: 200,
+      body: { epoch: 'e2', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', epochChanged: true });
+    expect(await store.getMeta(META.epoch)).toBe('e2');
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
+  });
+
+  it('no persiste el recibo si la época del almacén cambia antes del commit', async () => {
+    const { store, engine, push, op } = await redeemable(HOLDER);
+    push.mockImplementationOnce(async () => {
+      await store.setMeta({ [META.epoch]: 'e2' });
+      return {
+        status: 200,
+        body: { epoch: 'e2', results: [{ opId: op.opId, status: 'applied', record: appliedGift(op) }] },
+      };
+    });
+    await engine.sync();
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
+  });
+
+  it('invalida los recibos al limpiar el almacén por revocación', async () => {
+    const { store, engine, push, pull, op } = await redeemable(HOLDER);
+    push.mockResolvedValueOnce({
+      status: 200,
+      body: { epoch: 'e1', results: [{ opId: op.opId, status: 'applied', record: appliedGift(op) }] },
+    });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'synced', pushed: 1, pending: 0 });
+    expect(await store.getMeta(CLUB_ACK_117)).toBe(JSON.stringify({ [op.opId]: 'applied' }));
+    pull.mockResolvedValueOnce({ status: 401, body: { error: 'device_revoked' } });
+    await expect(engine.sync()).resolves.toMatchObject({ state: 'revoked' });
+    expect(await store.getMeta(CLUB_ACK_117)).toBeNull();
   });
 });

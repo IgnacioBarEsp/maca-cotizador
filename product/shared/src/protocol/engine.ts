@@ -18,6 +18,7 @@ import { localDate } from '../domain/quote';
 import { readModelPage117, readSettingPage117 } from '../domain/page117';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
+  CLUB_REDEMPTION_HOLD_REASON,
   ORDERS_CAPABILITY,
   PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
@@ -59,6 +60,7 @@ import {
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
 import { anonymizeFields, changesTrackNew117, validateRecord } from '../domain/dictionary';
+import { resolveRedemptionRace, type ClubRedemption } from '../domain/club-florece';
 import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 import {
   counterSaleQuoteAfter117,
@@ -81,6 +83,14 @@ export class LocalWriteScopeError extends Error {
   }
 }
 
+/** Paused writers whose invalid answer is a recoverable hold: keep the op and its dependents in the outbox. */
+const HELD_WRITE_REASONS: ReadonlySet<string> = new Set([
+  PRESENTATIONS_HOLD_REASON,
+  CLUB_REDEMPTION_HOLD_REASON,
+  'page_editor_disabled',
+  'client_profile_extensions_disabled',
+]);
+
 export interface TransportResponse<T> {
   status: number;
   body: T | ErrorBody;
@@ -90,6 +100,8 @@ export interface TransportResponse<T> {
 export interface Transport {
   push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
   pull(cursor: number, epoch: string, pricingReceipts?: readonly string[]): Promise<TransportResponse<PullResponse>>;
+  /** #566 M1(b): the group of merged client cards the server resolved for one client id. */
+  clubClientIds?(clientId: string): Promise<TransportResponse<{ clientIds: string[] }>>;
 }
 
 export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -265,8 +277,13 @@ export function hiddenKeys(raw: string | null): string[] {
 export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
 
 function isOrderWrite(entity: EntityName): boolean {
-  return entity === 'order' || entity === 'payment';
+  return entity === 'order' || entity === 'payment' || entity === 'redemption';
 }
+
+/** #566: durable, bounded acknowledgements of Club redemptions and undos, bounded to this store's epoch. */
+export const CLUB_ACK_117 = 'club-ack-117';
+type ClubAck117 = 'applied' | 'duplicate';
+const CLUB_ACK_LIMIT_117 = 64;
 
 export const META = {
   epoch: 'epoch',
@@ -294,6 +311,11 @@ export const META = {
    * and reloads keep it, a compatible full sync removes it, and wipe() clears it with the rest of meta.
    */
   updateRequired117: 'updateRequired117',
+  /**
+   * #566: small JSON map `opId -> applied | duplicate` of accepted Club redemption and undo operations in this
+   * store's current epoch. Only the exact opId and status are stored; an epoch change or wipe invalidates it.
+   */
+  clubAck117: CLUB_ACK_117,
 } as const;
 
 /**
@@ -367,6 +389,21 @@ export class SyncEngine {
 
   async ordersEnabled(): Promise<boolean> {
     return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
+  }
+
+  /** #566 M1(b): the client group from the transport when it offers one; null offline or on an older transport. */
+  async clubClientIds(clientId: string): Promise<readonly string[] | null> {
+    const call = this.transport.clubClientIds;
+    if (typeof call !== 'function') return null;
+    try {
+      const response = await call.call(this.transport, clientId);
+      if (response.status !== 200 || response.body === null || typeof response.body !== 'object') return null;
+      const ids = (response.body as { clientIds?: unknown }).clientIds;
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) return null;
+      return ids.length > 0 ? ids as string[] : null;
+    } catch {
+      return null;
+    }
   }
 
   private async requireOrders(entity: EntityName): Promise<void> {
@@ -479,6 +516,70 @@ export class SyncEngine {
           : undefined;
       checkCommit?.();
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta);
+      return op;
+    });
+  }
+
+  /** #566: creates the $0 gift order and its redemption in the same local transaction and operation. */
+  createRedemptionGift(
+    giftId: string,
+    fields: Fields,
+    redemption: { id: string; kind: 'create' | 'update'; baseRevision?: number; fields: Fields },
+  ): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('order');
+      if (await this.store.getRecord('order', giftId)) throw new Error('Este pedido ya estaba guardado.');
+      const existing = await this.store.getRecord('redemption', redemption.id);
+      if (redemption.kind === 'create' && existing && !existing.deleted) throw new Error('Este canje ya estaba guardado.');
+      if (redemption.kind === 'update' && (!existing || existing.deleted)) throw new Error('Este canje ya no existe.');
+      const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
+      const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
+      const next = Math.max(localHigh, serverHigh) + 1;
+      const withFolio: Fields = { ...fields, folio: formatFolio(this.identity.deviceCode, next) };
+      if (validateRecord('order', withFolio)) throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+      const fullFields: Fields = redemption.kind === 'update' && existing
+        ? {
+            ...existing.fields,
+            ...redemption.fields,
+            ...(existing.fields.createdBy === undefined ? {} : { createdBy: existing.fields.createdBy }),
+            ...(existing.fields.createdAt === undefined ? {} : { createdAt: existing.fields.createdAt }),
+          }
+        : { ...redemption.fields };
+      if (validateRecord('redemption', fullFields)) throw new Error('Revisa los datos del canje.');
+      const op = this.op('order', giftId, 'create', withFolio, { baseRevision: 0, prevOpId: null });
+      op.redemption = {
+        id: redemption.id,
+        kind: redemption.kind,
+        ...(redemption.baseRevision === undefined ? {} : { baseRevision: redemption.baseRevision }),
+        fields: fullFields,
+      };
+      // #566: a create still writes its redemption together with the gift. A redo keeps the existing (undone)
+      // redemption untouched until the ACK; its provisional gift order can be cleaned up by opId if refused.
+      const companions: LocalRecord[] = redemption.kind === 'create'
+        ? [this.localRecord('redemption', redemption.id, fullFields)]
+        : [];
+      await this.store.saveLocalMutation(this.localRecord('order', giftId, withFolio), op, { [META.folioLocalHigh]: String(next) }, companions);
+      return op;
+    });
+  }
+
+  /** #566: undoes a redemption and cancels its gift order in the same local transaction and operation. */
+  undoRedemption(id: string, patch: Fields, giftCancel?: { orderId: string; fields: Fields }): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('redemption');
+      const existing = await this.store.getRecord('redemption', id);
+      if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      const op = this.op('redemption', id, 'update', patch, {
+        baseRevision: existing.revision,
+        prevOpId: await this.lastPendingOpId('redemption', id),
+      });
+      // #566: both canonical records stay untouched until the ACK. The operation carries the patch and the gift
+      // cancellation with the revisions read, so a refusal without related leaves the intact local view in place.
+      if (giftCancel) {
+        const gift = await this.store.getRecord('order', giftCancel.orderId);
+        op.giftCancel = { orderId: giftCancel.orderId, baseRevision: gift?.revision ?? 0, fields: giftCancel.fields };
+      }
+      await this.store.saveLocalMutation(existing, op);
       return op;
     });
   }
@@ -1193,12 +1294,12 @@ export class SyncEngine {
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
     // #621: solo setting:global cuyo primer hold es un update con shelf117 ajusta por campo: los updates de campos
     // disjuntos siguen con su CAS/prev originales. Las demás fichas retenidas bloquean enteras, también sus updates.
-    // Un create material con presentaciones puede quedar en hold: su update/delete dependiente no viaja en el mismo
-    // lote, donde el Worker podría responderlo como gone mientras retiene el create.
+    // Un create material con presentaciones o un canje Club pueden quedar en hold: su update/delete dependiente no
+    // viaja en el mismo lote, donde el Worker podría responderlo como gone mientras retiene el create.
     const heldInPass = new Map<string, Set<string> | null>();
     for (;;) {
       const pending = await this.store.listPending();
-      const holdableMaterialCreates = new Set<string>();
+      const holdableCreates = new Set<string>();
       // Once the server anonymized the record there is nothing to correct first, and the answer to what waits is what
       // finishes the cleanup of this device (#222).
       const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
@@ -1224,8 +1325,10 @@ export class SyncEngine {
         if (held.has(key)) return false;
         const hold = heldInPass.get(key);
         if (hold === undefined) {
-          if (holdableMaterialCreates.has(key) && (op.kind === 'update' || op.kind === 'delete')) return false;
-          if (op.kind === 'create' && changesPresentations(op.entity, op.fields)) holdableMaterialCreates.add(key);
+          if (holdableCreates.has(key) && (op.kind === 'update' || op.kind === 'delete')) return false;
+          if (op.kind === 'create' && (changesPresentations(op.entity, op.fields) || op.redemption !== undefined)) {
+            for (const mutationKey of mutationKeys(op)) holdableCreates.add(mutationKey);
+          }
           return true;
         }
         if (hold === null || op.kind !== 'update') return false;
@@ -1248,7 +1351,7 @@ export class SyncEngine {
       // The server answers a prefix when its per-request D1 budget runs out; the rest stays pending
       // and goes in the next push of this same loop.
       if (body.results.length === 0 || body.results.length > batch.length) return this.finish(report, 'backoff');
-      const heldByServer = await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+      const heldByServer = await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report, epoch);
       for (const [key, hold] of heldByServer.held) {
         const previous = heldInPass.get(key);
         if (previous === null) continue;
@@ -1365,7 +1468,7 @@ export class SyncEngine {
     return server;
   }
 
-  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<{ held: Map<string, Set<string> | null> }> {
+  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport, epoch: string): Promise<{ held: Map<string, Set<string> | null> }> {
     // Reversal ops materialized beside a guest reactivation follow the order operation that owns their reversal ids.
     const pairedByOrder = new Map<string, PendingOp[]>();
     for (const entry of batch) {
@@ -1391,18 +1494,21 @@ export class SyncEngine {
     const restorePageModel: Operation[] = [];
     const heldOpIds = new Set<string>();
     const held = new Map<string, Set<string> | null>();
+    const clubAcks = readClubAcks117(await this.store.getMeta(CLUB_ACK_117));
+    let clubAckRecorded = false;
 
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
-      if (result.status === 'invalid' && result.reason === PRESENTATIONS_HOLD_REASON) {
-        // #615/#621: la fase lectora o el rollback retienen las presentaciones o shelf117. La op y su proyección
-        // siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta si el servidor ya lo admite.
+      if (result.status === 'invalid' && result.reason !== undefined && HELD_WRITE_REASONS.has(result.reason)) {
+        // #615/#621/#566: la fase lectora, el rollback o la bandera Club retienen escrituras recuperables. La op, su
+        // proyección y sus dependientes siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta
+        // si el servidor ya lo admite.
         heldOpIds.add(entry.op.opId);
-        const key = opRecordKey(entry.op);
-        const previous = held.get(key);
-        if (previous !== null) {
-          if (isSettingGlobalShelfUpdateHold(entry.op)) {
+        for (const key of mutationKeys(entry.op)) {
+          const previous = held.get(key);
+          if (previous === null) continue;
+          if (isSettingGlobalShelfUpdateHold(entry.op) && key === opRecordKey(entry.op)) {
             const fingerprints = adjustmentFingerprints(entry.op);
             if (previous === undefined) held.set(key, new Set(fingerprints));
             else for (const fingerprint of fingerprints) previous.add(fingerprint);
@@ -1451,7 +1557,40 @@ export class SyncEngine {
         && changesPresentations(entry.op.entity, entry.op.fields)) {
         rejectedPresentations.add(recordKey(entry.op.entity, entry.op.entityId));
       }
-      if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
+      const localRedemption = entry.op.redemption;
+      const adoptedRemote = result.status === 'invalid' && result.reason === 'id_in_use'
+        ? (entry.op.entity === 'redemption' && entry.op.kind === 'create'
+          ? result.record
+          : localRedemption
+            ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+            : null)
+        : null;
+      let adoptedRedemption = false;
+      if (adoptedRemote) {
+        const stored = fromRemote(adoptedRemote);
+        const storedFields = { id: stored.id, ...stored.fields } as unknown as ClubRedemption;
+        if (localRedemption) {
+          const localFields = { id: localRedemption.id, ...localRedemption.fields } as unknown as ClubRedemption;
+          latest.set(recordKey('redemption', stored.id), stored);
+          // The local gift never reached the server: it goes now, not at the next pull (m9). When the server keeps a
+          // gift with the same id, `result.record` below puts the server's copy back.
+          if (entry.op.entity === 'order') latest.set(recordKey('order', entry.op.entityId), tombstone('order', entry.op.entityId));
+          try {
+            const resolved = resolveRedemptionRace(localFields, storedFields);
+            if (resolved.extraGiftOrderId && resolved.extraGiftOrderId !== entry.op.entityId) {
+              latest.set(recordKey('order', resolved.extraGiftOrderId), tombstone('order', resolved.extraGiftOrderId));
+            }
+          } catch {
+            // Another record of the same card won: the local one was never stored either.
+            if (localRedemption.kind === 'create') latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+          }
+        } else {
+          latest.set(recordKey('redemption', stored.id), stored);
+        }
+        adoptedRedemption = true;
+        removeOpIds.push(entry.op.opId);
+        report.pushed += 1;
+      } else if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
         const reason = missingInitialPayment ? 'missing_order_payment' : result.status === 'gone' ? 'gone' : result.reason ?? 'invalid';
         failed.push({ localSeq: entry.localSeq, op: entry.op, reason, record: result.record });
         if (result.status === 'gone') {
@@ -1466,6 +1605,11 @@ export class SyncEngine {
           report.gone += 1;
         } else {
           report.pushed += 1;
+          if (carriesClubAck117(entry.op) && (result.status === 'applied' || result.status === 'duplicate')) {
+            clubAcks.delete(entry.op.opId);
+            clubAcks.set(entry.op.opId, result.status);
+            clubAckRecorded = true;
+          }
         }
       }
       if (result.record) latest.set(recordKey(result.record.entity, result.record.id), fromRemote(result.record));
@@ -1473,6 +1617,9 @@ export class SyncEngine {
         latest.set(recordKey(related.entity, related.id), fromRemote(related));
         if (related.entity === 'quote' && !related.deleted) authoritativeQuotes.add(related.id);
       }
+      // #566: the durable receipt may return only the verified canonical identity when the record's state changed.
+      // It reconciles the temporary key without re-injecting old related fields; the current state arrives by pull.
+      const canonical = new Map((result.canonical ?? []).map((item) => [item.entity, item.id] as const));
       if (pageVisibility && result.status !== 'applied' && result.status !== 'duplicate'
         && !result.related?.some((record) => record.entity === 'setting' && record.id === pageVisibility.settingId)) {
         // Refusal without the canonical setting: never keep the optimistic durable marker on this phone.
@@ -1485,8 +1632,33 @@ export class SyncEngine {
       if (neverStored && (entry.op.kind === 'create' || entry.op.kind === 'append' || !result.record)) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
       }
-      if (result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
+      if (!adoptedRedemption && result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      // #566 m-c: the Worker may store a create under another id, as a Club gift and its redemption under the group's
+      // canonical holder (a phone offline without its cached group, an older app). The answer is `applied` with the
+      // server's ids, which `latest` already holds: the local copies under the old ids go, or the phone would keep two
+      // gifts and two redemptions of the same card.
+      const storedByServer = result.status === 'applied' || result.status === 'duplicate';
+      const canonicalOrder = entry.op.entity === 'order' ? canonical.get('order') : undefined;
+      if (storedByServer && entry.op.kind === 'create'
+        && ((result.record && result.record.entity === entry.op.entity && result.record.id !== entry.op.entityId)
+          || (canonicalOrder !== undefined && canonicalOrder !== entry.op.entityId))) {
+        latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      const storedRedemption = storedByServer && localRedemption
+        ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+        : null;
+      const canonicalRedemption = storedByServer ? canonical.get('redemption') : undefined;
+      const redemptionId = storedRedemption?.id ?? canonicalRedemption;
+      if (localRedemption && redemptionId !== undefined && redemptionId !== localRedemption.id) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+      }
+      // A refused redemption written with its gift: a new one goes, a redo takes back the server's copy (it comes in
+      // `related`), so the card never shows a redemption the server does not have.
+      if (!adoptedRedemption && localRedemption && ['invalid', 'conflict', 'gone'].includes(result.status)
+        && localRedemption.kind === 'create' && !result.related?.some((item) => item.entity === 'redemption' && item.id === localRedemption.id)) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
       }
       if (entry.op.counterQuote && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         const quoteId = String(entry.op.fields.quoteId);
@@ -1658,13 +1830,18 @@ export class SyncEngine {
       ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
     ];
     const answered = batch.filter(({ op }) => !heldOpIds.has(op.opId)).map(({ op }) => op);
+    const meta = await this.personalTraces(records, withheld, answered, protectedFields);
+    // A receipt belongs only to the store and epoch that sent the operation; an epoch reset or wipe invalidates it.
+    if (clubAckRecorded && ((await this.store.getMeta(META.epoch)) ?? '') === epoch) {
+      meta[CLUB_ACK_117] = JSON.stringify(Object.fromEntries([...clubAcks].slice(-CLUB_ACK_LIMIT_117)));
+    }
     await this.store.applyPushResults({
       removeOpIds,
       records,
       conflicts: redactedConflicts,
       failed: redactedFailed,
       withheld,
-      meta: await this.personalTraces(records, withheld, answered, protectedFields),
+      meta,
     });
     return { held };
   }
@@ -1958,6 +2135,7 @@ export class SyncEngine {
         [META.recovered]: JSON.stringify(recovered),
         [META.restorePull]: '1',
         ...hiddenAfterRestore,
+        [META.clubAck117]: null,
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,
@@ -2079,6 +2257,26 @@ export class SyncEngine {
   }
 }
 
+function readClubAcks117(raw: string | null): Map<string, ClubAck117> {
+  const acks = new Map<string, ClubAck117>();
+  if (raw === null) return acks;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return acks;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return acks;
+  for (const [opId, status] of Object.entries(parsed as Record<string, unknown>)) {
+    if (opId.length > 0 && (status === 'applied' || status === 'duplicate')) acks.set(opId, status);
+  }
+  return new Map([...acks].slice(-CLUB_ACK_LIMIT_117));
+}
+
+function carriesClubAck117(op: Operation): boolean {
+  return op.redemption !== undefined || (op.entity === 'redemption' && op.kind === 'update');
+}
+
 function mutationKeys(op: Operation): string[] {
   const counterReversal = op.counterReversal117;
   return [
@@ -2091,6 +2289,8 @@ function mutationKeys(op: Operation): string[] {
       recordKey('quote', counterReversal.quote.id),
     ] : []),
     ...(op.pageVisibility117 ? [recordKey('setting', op.pageVisibility117.settingId)] : []),
+    ...(op.redemption ? [recordKey('redemption', op.redemption.id)] : []),
+    ...(op.giftCancel ? [recordKey('order', op.giftCancel.orderId)] : []),
   ];
 }
 

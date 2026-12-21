@@ -1,4 +1,5 @@
 import type { Permission, Role } from '../../shared/src/domain/accounts';
+import { canonicalInstant117 } from '../../shared/src/domain/club-redemption117';
 import type { BackupParams } from './backup';
 
 export interface Env {
@@ -44,6 +45,18 @@ export interface Env {
    * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /**
+   * #566/#640 (D-063 p7): only the exact literal "true" enables Club redemption/gift writes in the Worker. Absent or any
+   * other value holds new Club writes; reads, existing data and prior valid replays stay working. The DIAGNOSTICS
+   * fixture keeps the old tests writing by default; production never sets DIAGNOSTICS=1.
+   */
+  CLUB_REDEMPTION117_ENABLED?: string;
+  /**
+   * #566/#640: canonical ISO instant (`toISOString()` form) of the first paused reader publication. Only legacy
+   * historical uploads before this instant are accepted. Missing or malformed values reject historical uploads and
+   * never disable a valid current redemption; required to activate the p7 workshop.
+   */
+  CLUB_HISTORICAL_CUTOFF117?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** #640: exact flags for the four p7 writers; only the literal "true" enables each one. */
@@ -54,11 +67,8 @@ export interface Env {
    * "true" enables them; absent, false or aliases keep them paused.
    */
   CLIENT_PROFILE_EXTENSIONS117_ENABLED?: string;
-  CLUB_REDEMPTION117_ENABLED?: string;
   /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
   PAGE_EDITOR117_ENABLED?: string;
-  /** #640: canonical ISO UTC cutoff of historical Club redemptions; required to activate the p7 workshop. */
-  CLUB_HISTORICAL_CUTOFF117?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
   TRACK_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
@@ -215,3 +225,18 @@ export function clientProfileExtensions117Enabled(env: Pick<Env, 'CLIENT_PROFILE
 }
 
 export const clientProfileExtensionsEnabled117 = clientProfileExtensions117Enabled;
+
+/**
+ * #566 (D-063 p7): only the exact literal "true" enables Club writes. When the flag is absent, DIAGNOSTICS=1 fixtures
+ * keep their previous behavior; outside those fixtures (production) the default is false. Any explicit value other
+ * than "true" disables the writes, including inside fixtures.
+ */
+export function clubRedemption117Enabled(env: Pick<Env, 'CLUB_REDEMPTION117_ENABLED' | 'DIAGNOSTICS'>): boolean {
+  if (env.CLUB_REDEMPTION117_ENABLED !== undefined) return env.CLUB_REDEMPTION117_ENABLED === 'true';
+  return env.DIAGNOSTICS === '1';
+}
+
+/** #566: canonical historical cutoff from the environment, or null when absent or not a canonical ISO instant. */
+export function clubHistoricalCutoff117(env: Pick<Env, 'CLUB_HISTORICAL_CUTOFF117'>): string | null {
+  return canonicalInstant117(env.CLUB_HISTORICAL_CUTOFF117);
+}

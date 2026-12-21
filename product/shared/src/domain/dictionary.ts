@@ -30,7 +30,7 @@ export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adiciona
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
+export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
 
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
@@ -632,6 +632,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     ...common,
     createdAt: req(auditInstant),
     quoteId: opt(id),
+    /** #566: the $0 gift order of a redemption travels without a quote. */
+    gift: opt(bool),
     folio: req((value) => typeof value === 'string' && /^(?:L0-\d{4,9}|D\d{1,9}-\d{4,9}(?:-[B-Z])?)$/.test(value) ? null : 'folio'),
     folioReview: opt(bool),
     origin: req(oneOf(ORDER_ORIGINS)),
@@ -701,6 +703,19 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     // #550: the reversal or replacement of a reviewed payment carries its reason and result (only append, never edited).
     reviewIssue117: opt(oneOf(PAYMENT_ISSUES)),
     reviewResult117: opt(oneOf(PAYMENT_CLOSE_RESULTS)),
+  },
+  redemption: {
+    ...common,
+    createdAt: req(auditInstant),
+    clientId: req(id),
+    cardNumber: req(integer(1)),
+    attempt: req(integer(1)),
+    giftOrderId: req(text(64)),
+    redeemedAt: req(auditInstant),
+    redeemedBy: req(text(SHORT_TEXT_MAX)),
+    undoneAt: opt(auditInstant),
+    // #566 M2: a redemption from the old phone meta, uploaded once with its already delivered $0 gift.
+    historical: opt(bool),
   },
 };
 
@@ -773,7 +788,11 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecord
   },
   order: (fields, options) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
-    if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    if (fields.origin === 'plataforma') {
+      if (fields.quoteId != null) return 'bad_fields:quoteId:origen';
+    } else if (!fields.quoteId && fields.gift !== true) {
+      return 'bad_fields:quoteId:origen';
+    }
     // #94: external folio and buyer are required to create a platform order. Older platform rows may lack
     // them and stay readable and editable, so the obligation only applies when creating.
     if (fields.origin === 'plataforma' && options.create && !fields.anonymizedAt) {
@@ -858,6 +877,7 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   quote: ['create', 'update', 'delete'],
   order: ['create', 'update', 'delete'],
   payment: ['append'],
+  redemption: ['create', 'update'],
 };
 
 export function isDictionaryEntity(entity: EntityName): boolean {

@@ -1,7 +1,10 @@
 import type { ClientInput, ClientRecord, QuoteRecord, saveClient } from "../quote/repository";
 import type { OrderRecord } from "../order/repository";
+import type { ClubPort117 } from "../club/club117";
 import { AVATAR_ACCEPT, AVATAR_ERRORS, isJpegAvatar } from "../order/accountProfile117";
 import { visibleText } from "./phone";
+
+export type { ClubPort117 };
 
 /** Límite real del retrato de ficha (12 KiB), menor que el de «Mi cuenta». */
 export const CLIENT_PORTRAIT_MAX_BYTES = 12 * 1024;
@@ -33,12 +36,14 @@ export type PortraitUndo117 = {
 };
 
 export function storedPortrait117(record: unknown): string | null {
-  const value = (record as ClientExtras117 | null | undefined)?.portrait117;
+  if (typeof record !== 'object' || record === null || !('portrait117' in record)) return null;
+  const value = record.portrait117;
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
 export function storedInstagram117(record: unknown): string | null {
-  const value = (record as ClientExtras117 | null | undefined)?.instagramHandle117;
+  if (typeof record !== 'object' || record === null || !('instagramHandle117' in record)) return null;
+  const value = record.instagramHandle117;
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
@@ -125,6 +130,7 @@ export type ClientPort117 = {
     input: ClientInput,
     base?: ClientInput
   ) => ReturnType<typeof saveClient>;
+  club?: ClubPort117;
 };
 
 export type ClientsProps117 = {
