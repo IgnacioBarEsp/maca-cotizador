@@ -410,3 +410,14 @@ Clientes → Ficha → Editar ficha muestra iniciales o retrato. Añadir, Cambia
 ### F-02 · F-05 · Descartar borrador desde Opciones de cotización (#635)
 
 Desde el borrador, ⋮ abre Opciones de cotización. Descartar borrador abre la confirmación en hoja. Volver retorna al ⋮. Descartar devuelve a Mis cotizaciones tras acuse y ofrece Deshacer. Tres toques desde borrador, cuatro desde Mis cotizaciones y uno para recuperar. El resultado de Deshacer conserva el folio y devuelve foco a la ficha. La variante mantiene la posición y el rótulo de Deshacer. El aviso va al foco y permanece disponible mientras se actúe en él o hasta que se cierre, para quitar el límite inaccesible de siete segundos del HTML.
+
+### F-10 · Reunir y separar fichas (#629)
+
+| Paso | Pantalla | Acción y lugar | Resultado |
+| --- | --- | --- | --- |
+| 1 | Clientes | Abrir la sugerencia de duplicado en su fila. | Comparar fichas con principal, notas, folios y sellos. |
+| 2 | Comparar fichas | «Reunir fichas» o «Mantener separadas», al pie de la comparación. | Ficha principal o listas separadas. Deshacer se enfoca tras el acuse. |
+| 3 | Ficha | Abrir «Fichas reunidas» y pulsar «Separar fichas» en el recibo. | Hoja de confirmación con historial y sellos que conserva cada ficha. |
+| 4 | Hoja | Confirmar separación o volver. | Historias de origen con recuperación tras acuse, o regreso al control que abrió la hoja. |
+
+Dos toques desde Clientes para decidir. Cuatro desde la ficha ya reunida para separar. La operación se confirma en su sitio, incluso al reintentar. [E-629](../evidence/E-629-reunir-separar-fichas-v117.md).

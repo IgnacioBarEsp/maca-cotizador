@@ -324,3 +324,7 @@ El retrato conectado se guarda como miniatura personal acotada dentro de la fich
 ## Descartar borrador desde Opciones de cotización · #635
 
 El aviso Deshacer del HTML caduca a siete segundos y requiere diez Tab. Se conserva su diseño y se cambia el foco y la persistencia del aviso. La confirmación y el acuse cuidan la misma ficha.
+
+## Reunir y separar fichas · #629
+
+El HTML mueve cotizaciones y pedidos, elimina la ficha secundaria de la lista interna y hace caducar Deshacer a siete segundos. La web reúne el historial al leer, conserva los registros que lo originaron y hace que Deshacer reciba foco tras el acuse. Cuando el Club no puede atribuir los sellos usados, la separación queda pendiente y se explica junto al recibo. [E-629](evidence/E-629-reunir-separar-fichas-v117.md).
