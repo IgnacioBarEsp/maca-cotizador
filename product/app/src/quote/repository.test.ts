@@ -1117,4 +1117,57 @@ describe('cotizaciones y clientes de la app', () => {
     const loadedHuge = (await loadCatalog(deps.store)).models.find(({ id }) => id === hugeModel.id)!;
     expect(() => openBouquetQuote(loadedHuge, materials, factors, 'v2')).toThrow('límite permitido');
   });
+
+  it('guarda retrato e Instagram de la ficha, los borra con null y una edición antigua no los pisa (#636)', async () => {
+    const deps = dependencies();
+    const portrait117 = 'data:image/jpeg;base64,/9j/2Q==';
+    const otherPortrait117 = 'data:image/jpeg;base64,/9j//v/Z';
+    const created = await saveClient(deps, null, {
+      ...clientInput, portrait117, instagramHandle117: 'lia.ficticia',
+    });
+    if (created.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
+    const stored = (await deps.store.getRecord('client', created.id))!;
+    expect(stored.fields).toMatchObject({ portrait117, instagramHandle117: 'lia.ficticia' });
+
+    const read = async (id: string) => (await loadQuotes(deps.store)).clients.find((client) => client.id === id)!;
+    const loaded = await read(created.id);
+    expect(loaded).toMatchObject({ portrait117, instagramHandle117: 'lia.ficticia' });
+    expect(clientInputOf(loaded)).toMatchObject({ portrait117, instagramHandle117: 'lia.ficticia' });
+
+    const base = clientInputOf(loaded);
+    await expect(saveClient(deps, created.id, {
+      ...base, portrait117: otherPortrait117, instagramHandle117: 'otra.cuenta',
+    }, base)).resolves.toEqual({ status: 'saved', id: created.id });
+    const updated = await read(created.id);
+    expect(updated).toMatchObject({
+      portrait117: otherPortrait117, instagramHandle117: 'otra.cuenta',
+    });
+
+    const legacy = { ...clientInput, notes: 'Nota antigua' };
+    await expect(saveClient(deps, created.id, legacy, clientInput)).resolves.toEqual({ status: 'saved', id: created.id });
+    expect((await deps.store.listPending()).at(-1)?.op.fields).toEqual({ notes: 'Nota antigua' });
+    const afterLegacy = await read(created.id);
+    expect(afterLegacy).toMatchObject({
+      portrait117: otherPortrait117, instagramHandle117: 'otra.cuenta', notes: 'Nota antigua',
+    });
+
+    await expect(saveClient(deps, created.id, {
+      ...clientInputOf(afterLegacy), portrait117: null, instagramHandle117: null,
+    }, clientInputOf(afterLegacy))).resolves.toEqual({ status: 'saved', id: created.id });
+    expect((await deps.store.getRecord('client', created.id))?.fields).toMatchObject({
+      portrait117: null, instagramHandle117: null,
+    });
+    const cleared = await read(created.id);
+    expect(cleared).not.toHaveProperty('portrait117');
+    expect(cleared).not.toHaveProperty('instagramHandle117');
+    expect(clientInputOf(cleared)).not.toHaveProperty('portrait117');
+    expect(clientInputOf(cleared)).not.toHaveProperty('instagramHandle117');
+
+    await expect(saveClient(deps, null, {
+      ...clientInput, name: 'Retrato inválido', phone: '', portrait117: 'data:image/png;base64,AAAA',
+    })).rejects.toThrow('retrato JPEG');
+    await expect(saveClient(deps, null, {
+      ...clientInput, name: 'Instagram inválido', phone: '', instagramHandle117: '@NoVálido',
+    })).rejects.toThrow('Instagram');
+  });
 });

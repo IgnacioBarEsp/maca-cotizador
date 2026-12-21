@@ -22,7 +22,7 @@ import { spacing } from './system/tokens';
 const CHANNEL_NAMES: Record<ClientChannel, string> = {
   whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro', telefono: 'Teléfono',
 };
-const CHANGED: Record<keyof ClientInput, string> = { name: 'el nombre', phone: 'el teléfono', channel: 'por dónde te contacta', notes: 'la nota' };
+const CHANGED: Record<keyof ClientInput, string> = { name: 'el nombre', phone: 'el teléfono', channel: 'por dónde te contacta', notes: 'la nota', portrait117: 'la foto de perfil', instagramHandle117: 'el usuario de Instagram' };
 
 /** Lo que se escribe; el teléfono, como lo lee la florista. */
 const formOf = (client: ClientRecord | null, start?: { name?: string; phone?: string }): ClientInput => {

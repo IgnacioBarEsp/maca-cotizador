@@ -197,7 +197,10 @@ describe('ClientProfile117 · P-131 retrato e Instagram', () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith('c1', { ...base, portrait117: avatar }, base);
     expect(onPhotoUndone).toHaveBeenCalledTimes(1);
-    expect(byTestId(screen.container, 'client-photo-restored')?.textContent).toBe('Foto recuperada.');
+    const restored = byTestId(screen.container, 'client-photo-restored');
+    expect(restored?.textContent).toBe('Foto recuperada.');
+    expect(propsOf(restored!)?.tabIndex).toBe(-1);
+    expect(screen.document.activeElement).toBe(restored);
   });
 
   it('tras guardar enfoca el encabezado de la ficha una vez y respeta el foco prioritario de Deshacer', async () => {
@@ -235,6 +238,9 @@ describe('ClientProfile117 · P-131 retrato e Instagram', () => {
     await settle();
     expect(onPhotoUndone).toHaveBeenCalledTimes(1);
     expect(byTestId(screen.container, 'client-photo-restored')).toBeNull();
-    expect(byTestId(screen.container, 'client-photo-undo-error')?.textContent).toContain('cambió');
+    const error = byTestId(screen.container, 'client-photo-undo-error');
+    expect(error?.textContent).toContain('cambió');
+    expect(propsOf(error!)?.tabIndex).toBe(-1);
+    expect(screen.document.activeElement).toBe(error);
   });
 });

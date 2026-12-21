@@ -31,10 +31,21 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const startDialogRef = useRef<HTMLDialogElement>(null);
   const contactRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
+  const restoredRef = useRef<HTMLParagraphElement>(null);
+  const undoErrorRef = useRef<HTMLParagraphElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { if (photoUndo) { setUndoResolved(false); undoRef.current?.focus?.(); } }, [photoUndo]);
+  useEffect(() => {
+    if (!writers || !undoResolved) return;
+    const target = undoDone ? restoredRef.current : undoError ? undoErrorRef.current : null;
+    if (!target) return;
+    try { target.focus({ preventScroll: true }); } catch { target.focus?.(); }
+    const rect = typeof target.getBoundingClientRect === 'function' ? target.getBoundingClientRect() : null;
+    const viewport = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : null;
+    if (rect && viewport !== null && (rect.top < 0 || rect.bottom > viewport)) target.scrollIntoView?.({ block: 'nearest' });
+  }, [undoDone, undoError, undoResolved, writers]);
   useEffect(() => {
     if (!focusHeading) return;
     if (photoUndo || club?.status || club?.club?.notice) { onHeadingFocused?.(); return; }
@@ -162,8 +173,8 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
             <button ref={undoRef} type="button" className="link" data-testid="client-photo-undo" disabled={undoBusy} onClick={() => void undoPortrait()}>Deshacer</button>
           </div>
         ) : null}
-        {writers && undoDone ? <p className="msg" role="status" data-testid="client-photo-restored">Foto recuperada.</p> : null}
-        {writers && undoError ? <p className="msg warn" role="alert" data-testid="client-photo-undo-error">{undoError}</p> : null}
+        {writers && undoDone ? <p ref={restoredRef} tabIndex={-1} className="msg" role="status" data-testid="client-photo-restored">Foto recuperada.</p> : null}
+        {writers && undoError ? <p ref={undoErrorRef} tabIndex={-1} className="msg warn" role="alert" data-testid="client-photo-undo-error">{undoError}</p> : null}
         <div className="actions">
           {start === undefined ? null : <button type="button" className="btn" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para este cliente</button>}
           <button ref={contactRef} type="button" className="btn light" data-testid="client-contact" onClick={() => dialogRef.current?.showModal()}>Contactar</button>
