@@ -1,5 +1,5 @@
 import { SELF, env } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation, type OperationKind } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
@@ -157,6 +157,12 @@ describe('revisión obsoleta entre dos sesiones en Mi página (#565, tarea 4.1)'
 });
 
 describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', () => {
+  beforeEach(async () => {
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_remove(fields, '$.page117', '$.pagePosts117') WHERE entity = 'setting' AND id = ?",
+    ).bind(SETTING_ID).run();
+  });
+
   const companionPage = JSON.stringify({ prices: 'off', published: { bouquets: true } });
   const visibleModelPage = JSON.stringify({ visible: true, slug: 'ramo-companion' });
 
@@ -184,6 +190,49 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
       model: (await serverRecord('model', modelId))!,
       setting: (await serverRecord('setting', SETTING_ID))!,
     };
+  }
+
+  async function seedLegacyPage(client: TestClient) {
+    const modelId = `legacy-${crypto.randomUUID()}`;
+    expect(await pushOne(client, 'model', modelId, 'create', modelFields({ page117: JSON.stringify({ visible: false }) }), 0))
+      .toMatchObject({ status: 'applied' });
+    const currentSetting = (await serverRecord('setting', SETTING_ID))!;
+    const reviews = [{ id: 'r-legacy', key: imageKey(), alt: 'Reseña ficticia', visible: true }];
+    const posts = JSON.stringify([
+      { id: 'p-legacy', kind: 'blog', title: 'Nota ficticia', date: '2026-11-13', visible: true },
+    ]);
+    const page = { prices: 'off', reviews };
+    expect(await pushWith(client, {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting',
+      entityId: SETTING_ID,
+      kind: 'update',
+      fields: { page117: JSON.stringify(page), pagePosts117: posts },
+      baseRevision: currentSetting.revision,
+      prevOpId: null,
+    }, { PAGE_EDITOR117_ENABLED: 'true' })).toMatchObject({ results: [{ status: 'applied' }] });
+    return {
+      modelId,
+      model: (await serverRecord('model', modelId))!,
+      setting: (await serverRecord('setting', SETTING_ID))!,
+      page,
+      posts,
+    };
+  }
+
+  function legacyCompanionPage(
+    legacy: { page: { prices: string; reviews: unknown[] } },
+    published: Record<string, boolean>,
+    overrides: Record<string, unknown> = {},
+  ): string {
+    return JSON.stringify({
+      prices: legacy.page.prices,
+      reviews: legacy.page.reviews,
+      ...overrides,
+      published,
+    });
   }
 
   function visibilityOp(
@@ -449,5 +498,209 @@ describe('primera visibilidad de Mi página con compañero atómico (#565 p7)', 
       published: Record<string, boolean>;
     };
     expect(stored.published).toEqual({ bouquets: true, reviews: true, blog: false, redes: true });
+  });
+
+  it('acepta el primer compañero sobre legado sin published y conserva las marcas ausentes o efectivas de otros grupos', async () => {
+    const client = await newClient();
+    const legacy = await seedLegacyPage(client);
+    const result = (await pushWith(client, visibilityOp(client, legacy, {
+      companionPage: legacyCompanionPage(legacy, { bouquets: true }),
+    }), { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(result).toMatchObject({ status: 'applied' });
+    const storedFields = JSON.parse((await serverRecord('setting', SETTING_ID))!.fields) as Fields;
+    expect(JSON.parse(storedFields.page117 as string)).toEqual({
+      prices: 'off', reviews: legacy.page.reviews, published: { bouquets: true },
+    });
+    expect(storedFields.pagePosts117).toBe(legacy.posts);
+  });
+
+  it('materializa bouquets en legacy ausente y deja las demás marcas en true', async () => {
+    const client = await newClient();
+    const legacy = await seedLegacyPage(client);
+    const result = (await pushWith(client, visibilityOp(client, legacy, {
+      companionPage: legacyCompanionPage(legacy, {
+        bouquets: true, reviews: true, blog: true, redes: true,
+      }),
+    }), { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(result).toMatchObject({ status: 'applied' });
+  });
+
+  it('el compañero sobre legado rechaza cambios mixtos en otras marcas o secciones', async () => {
+    const client = await newClient();
+    const legacy = await seedLegacyPage(client);
+    const invalidPages = [
+      legacyCompanionPage(legacy, { bouquets: true, reviews: false }),
+      legacyCompanionPage(legacy, { bouquets: true, blog: false, redes: false }),
+      legacyCompanionPage(legacy, { bouquets: true }, { prices: 'all' }),
+    ];
+    for (const companionPage of invalidPages) {
+      const result = (await pushWith(client, visibilityOp(client, legacy, { companionPage }), {
+        PAGE_EDITOR117_ENABLED: 'true',
+      })).results[0]!;
+      expect(result).toMatchObject({ status: 'invalid', reason: 'bad_fields:page117:publicado' });
+      expect(await serverRecord('model', legacy.modelId)).toEqual(legacy.model);
+      expect(await serverRecord('setting', SETTING_ID)).toEqual(legacy.setting);
+    }
+  });
+
+  it('el ajuste ordinario sobre legado no materializa bouquets y conserva la autoridad durable true', async () => {
+    const client = await newClient();
+    const legacy = await seedLegacyPage(client);
+    const escalation = (await pushWith(client, {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting',
+      entityId: SETTING_ID,
+      kind: 'update',
+      fields: {
+        page117: JSON.stringify({
+          prices: 'all',
+          reviews: legacy.page.reviews,
+          published: { bouquets: true, reviews: true, blog: true, redes: true },
+        }),
+        pagePosts117: JSON.stringify([
+          {
+            id: 'p-new', kind: 'red', title: 'Red ficticia', date: '2026-11-14',
+            url: 'https://www.instagram.com/p/Ficticio1/', visible: true,
+          },
+        ]),
+      },
+      baseRevision: legacy.setting.revision,
+      prevOpId: null,
+    }, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(escalation).toMatchObject({ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 });
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(legacy.setting);
+
+    const marked = (await pushWith(client, visibilityOp(client, legacy, {
+      companionPage: legacyCompanionPage(legacy, { bouquets: true }),
+    }), { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(marked).toMatchObject({ status: 'applied' });
+    const currentSetting = (await serverRecord('setting', SETTING_ID))!;
+    const droppedPages = [
+      JSON.stringify({ prices: 'all', reviews: legacy.page.reviews }),
+      JSON.stringify({ prices: 'all', reviews: legacy.page.reviews, published: { bouquets: false, reviews: true } }),
+    ];
+    for (const page117 of droppedPages) {
+      const result = (await pushWith(client, {
+        opId: crypto.randomUUID(),
+        deviceId: client.link.deviceId,
+        protocolVersion: PROTOCOL_VERSION,
+        entity: 'setting',
+        entityId: SETTING_ID,
+        kind: 'update',
+        fields: {
+          page117,
+          pagePosts117: JSON.stringify([
+            {
+              id: 'p-new', kind: 'red', title: 'Red ficticia', date: '2026-11-14',
+              url: 'https://www.instagram.com/p/Ficticio1/', visible: true,
+            },
+          ]),
+        },
+        baseRevision: currentSetting.revision,
+        prevOpId: null,
+      }, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+      expect(result).toMatchObject({ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 });
+      expect(await serverRecord('setting', SETTING_ID)).toEqual(currentSetting);
+    }
+
+    const kept = (await pushWith(client, {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'setting',
+      entityId: SETTING_ID,
+      kind: 'update',
+      fields: {
+        page117: JSON.stringify({
+          prices: 'all',
+          reviews: legacy.page.reviews,
+          published: { bouquets: true },
+        }),
+        pagePosts117: JSON.stringify([
+          {
+            id: 'p-new', kind: 'red', title: 'Red ficticia', date: '2026-11-14',
+            url: 'https://www.instagram.com/p/Ficticio1/', visible: true,
+          },
+        ]),
+      },
+      baseRevision: currentSetting.revision,
+      prevOpId: null,
+    }, { PAGE_EDITOR117_ENABLED: 'true' })).results[0]!;
+    expect(kept).toMatchObject({ status: 'applied' });
+    const storedFields = JSON.parse((await serverRecord('setting', SETTING_ID))!.fields) as Fields;
+    expect(JSON.parse(storedFields.page117 as string)).toMatchObject({
+      published: { bouquets: true },
+    });
+  });
+});
+
+describe('borrador de medios de Mi página sin autoridad legacy (#565)', () => {
+  beforeEach(async () => {
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_remove(fields, '$.page117', '$.pagePosts117') WHERE entity = 'setting' AND id = ?",
+    ).bind(SETTING_ID).run();
+  });
+
+  const draftPage = (patch: Record<string, unknown> = {}) => JSON.stringify({
+    visible: false,
+    slug: 'ramo-borrador',
+    glb: 'assets/3d-web-v2/ramo-borrador.glb',
+    draft: true,
+    ...patch,
+  });
+
+  it('acepta borrador oculto y rechaza patch ordinario que fabrique o promueva autoridad legacy', async () => {
+    const client = await newClient();
+    const modelId = `borrador-${crypto.randomUUID()}`;
+    expect(await pushOne(client, 'model', modelId, 'create', modelFields(), 0)).toMatchObject({ status: 'applied' });
+    const created = (await serverRecord('model', modelId))!;
+    const settingBefore = (await serverRecord('setting', SETTING_ID))!;
+    const noDraft = JSON.stringify({
+      visible: false,
+      slug: 'ramo-borrador',
+      glb: 'assets/3d-web-v2/ramo-borrador.glb',
+    });
+
+    const fabricated = await pushOne(client, 'model', modelId, 'update', { page117: noDraft }, created.revision);
+    expect(fabricated).toMatchObject({ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 });
+    expect(await serverRecord('model', modelId)).toEqual(created);
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(settingBefore);
+
+    const drafted = await pushOne(client, 'model', modelId, 'update', { page117: draftPage() }, created.revision);
+    expect(drafted).toMatchObject({ status: 'applied', record: { revision: created.revision + 1 } });
+    const withDraft = (await serverRecord('model', modelId))!;
+    expect((JSON.parse(withDraft.fields) as Fields).page117).toBe(draftPage());
+    expect(await serverRecord('setting', SETTING_ID)).toEqual(settingBefore);
+
+    const promoted = await pushOne(client, 'model', modelId, 'update', { page117: noDraft }, withDraft.revision);
+    expect(promoted).toMatchObject({ status: 'invalid', reason: PAGE_VISIBILITY_COMPANION_REQUIRED117 });
+    expect(await serverRecord('model', modelId)).toEqual(withDraft);
+
+    const visibleDraft = await pushOne(client, 'model', modelId, 'update', {
+      page117: draftPage({ visible: true }),
+    }, withDraft.revision);
+    expect(visibleDraft).toMatchObject({ status: 'invalid', reason: 'bad_fields:page117:borrador' });
+    expect(await serverRecord('model', modelId)).toEqual(withDraft);
+
+    const createdVisibleDraft = await pushOne(
+      client, 'model', `borrador-visible-${crypto.randomUUID()}`, 'create', modelFields({ page117: draftPage({ visible: true }) }), 0,
+    );
+    expect(createdVisibleDraft).toMatchObject({ status: 'invalid', reason: 'bad_fields:page117:borrador' });
+  });
+
+  it('conserva la interpretación de un oculto legado previo al editar su 3D', async () => {
+    const client = await newClient();
+    const modelId = `legado-oculto-${crypto.randomUUID()}`;
+    expect(await pushOne(client, 'model', modelId, 'create',
+      modelFields({ page117: JSON.stringify({ visible: false, slug: 'legado', glb: 'assets/3d-web-v2/legado.glb' }) }), 0))
+      .toMatchObject({ status: 'applied' });
+    const legacy = (await serverRecord('model', modelId))!;
+    const nextPage = JSON.stringify({ visible: false, slug: 'legado-dos', glb: 'assets/3d-web-v2/legado-dos.glb' });
+    const updated = await pushOne(client, 'model', modelId, 'update', { page117: nextPage }, legacy.revision);
+    expect(updated).toMatchObject({ status: 'applied', record: { revision: legacy.revision + 1 } });
+    const stored = (await serverRecord('model', modelId))!;
+    expect((JSON.parse(stored.fields) as Fields).page117).toBe(nextPage);
   });
 });

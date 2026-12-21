@@ -439,6 +439,7 @@ function applyPagePatch117(
       showVisible,
     );
     next.visible = value === true;
+    delete next.draft;
   }
   if (Object.hasOwn(patch, 'slug')) {
     const mine = patch.slug === null ? undefined : patch.slug;
@@ -502,36 +503,16 @@ function resolvePriceDecision117(change: Extract<PageChange117, { kind: 'prices'
   return undefined;
 }
 
-/** p5 legacy reading of the setting when its durable section marker is absent. */
-function legacyPublished117(latest: Latest117): PagePublished117 {
-  const rawPage = latest.setting.fields.page117;
-  const settingPage = typeof rawPage === 'string' && checkSettingPage117(rawPage) === null
-    ? (JSON.parse(rawPage) as Record<string, unknown>)
-    : null;
-  const rawPosts = latest.setting.fields.pagePosts117;
-  const savedPosts = typeof rawPosts === 'string' && checkPagePosts117(rawPosts) === null;
-  return {
-    bouquets: [...latest.models.values()].some((model) => readModelPage117(model.fields.page117) !== null),
-    reviews: settingPage !== null && Object.hasOwn(settingPage, 'reviews'),
-    blog: savedPosts,
-    redes: savedPosts,
-  };
-}
-
-/** Writes the full durable marker once a section is authored, preserving any marker or p5 legacy reading. */
-function markPublished117(
-  page: SettingPage117,
-  legacy: PagePublished117,
-  marks: PagePublished117,
-): SettingPage117 {
+/**
+ * Adds only the marks decided by this change. Existing true/false keys and absent keys of other groups stay
+ * untouched, so a p5 legacy reading remains effective without being materialized into the marker.
+ */
+function markPublished117(page: SettingPage117, marks: PagePublished117): SettingPage117 {
   const marker = page.published;
   return {
     ...page,
     published: {
-      bouquets: marker?.bouquets ?? legacy.bouquets ?? false,
-      reviews: marker?.reviews ?? legacy.reviews ?? false,
-      blog: marker?.blog ?? legacy.blog ?? false,
-      redes: marker?.redes ?? legacy.redes ?? false,
+      ...(marker ?? {}),
       ...marks,
     },
   };
@@ -605,7 +586,7 @@ function planChange117(
   base: PageSource117,
   latest: PageSource117,
   change: PageChange117,
-  legacyPublished: PagePublished117,
+  rawModels: ReadonlyMap<string, LocalRecord>,
 ): Plan117 {
   const plan: Plan117 = { models: [] };
   const basePage = base.page;
@@ -667,7 +648,7 @@ function planChange117(
         mine,
         showPrice,
       );
-      const next = cloneModelPage(latestBouquet.page);
+      let next = cloneModelPage(latestBouquet.page);
       if (value === undefined) delete next.price;
       else {
         next.price = {
@@ -675,6 +656,11 @@ function planChange117(
           authorizedAt: value.authorizedAt,
           ...(value.generation === undefined ? {} : { generation: value.generation }),
         };
+      }
+      const rawModel = rawModels.get(id);
+      const existingPage = rawModel ? readModelPage117(rawModel.fields.page117) : null;
+      if (existingPage === null && next.visible === false && !same(next, latestBouquet.page)) {
+        next = { ...next, draft: true };
       }
       plan.models.push({
         id,
@@ -691,7 +677,7 @@ function planChange117(
     const nextReviews = applyReview117(basePage.reviews ?? [], latestPage.reviews ?? [], change);
     const nextPage = clonePage(latestPage);
     nextPage.reviews = nextReviews;
-    plan.page = markPublished117(nextPage, legacyPublished, { reviews: true });
+    plan.page = markPublished117(nextPage, { reviews: true });
     if (change.photos && change.photos.size > 0) plan.prepared = change.photos;
     return plan;
   }
@@ -702,7 +688,6 @@ function planChange117(
     if (kind !== undefined) {
       plan.page = markPublished117(
         clonePage(latestPage),
-        legacyPublished,
         kind === 'blog' ? { blog: true } : { redes: true },
       );
     }
@@ -738,25 +723,31 @@ function planChange117(
   const latestBouquet = latest.bouquets.find((b) => b.id === change.id);
   if (!latestBouquet) throw new PageValidationError117('Este ramo ya no está disponible.');
   const baseBouquet = base.bouquets.find((b) => b.id === change.id) ?? latestBouquet;
-  const nextPage = change.page
+  const rawModel = rawModels.get(change.id);
+  const existingPage = rawModel ? readModelPage117(rawModel.fields.page117) : null;
+  let nextPage = change.page
     ? applyPagePatch117(latestBouquet.name, baseBouquet.page, latestBouquet.page, change.page, `model:${change.id}`)
     : cloneModelPage(latestBouquet.page);
-  // Only an explicit visibility save decides that Ramos is authoritative. A photo, 3D or other edit of a bouquet
-  // that stays hidden preserves the previous authoritative state (including false) instead of publishing an empty catalog.
+  // Explicit visibility decides Ramos and removes any media draft mark. Legacy rows keep the mark absent.
   const decidesVisibility = change.page !== undefined
     && Object.hasOwn(change.page, 'visible')
     && change.page.visible !== undefined;
-  const markerAlready = latestPage.published?.bouquets === true;
+  if (
+    change.page !== undefined && !decidesVisibility
+    && existingPage === null && nextPage.visible === false && !same(nextPage, latestBouquet.page)
+  ) {
+    nextPage = { ...nextPage, draft: true };
+  }
+  const markerBouquets = latestPage.published?.bouquets;
+  const markerAlready = markerBouquets === true;
   const firstVisibility = decidesVisibility && !markerAlready;
   if (firstVisibility) {
     // First explicit decision (#565 p7): model + durable marker travel in one typed companion operation.
-    plan.page = markPublished117(clonePage(latestPage), legacyPublished, { bouquets: true });
-  } else if (markerAlready) {
-    // Common transition after the marker is durable: the model update alone stays valid.
-    plan.page = undefined;
+    // Other groups keep their durable marks, or stay absent so their p5 legacy reading remains effective.
+    plan.page = markPublished117(clonePage(latestPage), { bouquets: true });
   } else {
-    // Remaining edits (photo, 3D, name...) never decide visibility; preserve the previous authoritative state.
-    plan.page = markPublished117(clonePage(latestPage), legacyPublished, {});
+    // A media draft or ordinary edit never writes the setting, not even a false fallback marker.
+    plan.page = undefined;
   }
   const fields = change.fields
     ? planModelFields117(
@@ -1000,7 +991,7 @@ async function attemptSave117(
   const records = await deps.store.listRecords();
   ensureLive117(deps, current, author);
   const latest = readLatest117(records, now);
-  const plan = planChange117(base, latest.source, change, legacyPublished117(latest));
+  const plan = planChange117(base, latest.source, change, latest.models);
   const prepared = plan.prepared ?? (change.kind !== 'setting' && 'photos' in change ? change.photos : undefined);
   await storePrepared117(deps.store, prepared);
 

@@ -398,11 +398,11 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       },
     });
     expect(JSON.parse(String(pending[0]?.op.pageVisibility117?.fields.page117))).toEqual({
-      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
+      prices: 'off', published: { bouquets: true },
     });
     const storedSetting = await store.getRecord('setting', SETTING_ID);
     expect(JSON.parse(String(storedSetting?.fields.page117))).toEqual({
-      prices: 'off', published: { bouquets: true, reviews: false, blog: false, redes: false },
+      prices: 'off', published: { bouquets: true },
     });
   });
 
@@ -418,8 +418,8 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       visible: true,
     });
     const setting = await store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(setting?.fields.page117))).toMatchObject({
-      published: { bouquets: true, reviews: false, blog: false, redes: false },
+    expect(JSON.parse(String(setting?.fields.page117))).toEqual({
+      prices: 'off', published: { bouquets: true },
     });
     await ackPageVisibility117(store, (op, { model, setting: currentSetting }) => ({
       opId: op.opId,
@@ -435,7 +435,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     await store.applyPullPage([deleted], {});
     const after = await loadPage117(deps, live, NOW);
     expect(after.bouquets).toEqual([]);
-    expect(after.page.published).toEqual({ bouquets: true, reviews: false, blog: false, redes: false });
+    expect(after.page.published).toEqual({ bouquets: true });
     const publicPage = await publicPage117(store);
     expect(publicPage.published.bouquets).toBe(true);
     expect(publicPage.bouquets).toEqual([]);
@@ -445,30 +445,43 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const { deps, store } = await setup();
     let source = await loadPage117(deps, live, NOW);
 
-    // Guardar foto de un ramo oculto no publica un catálogo vacío: conserva Ramos no autoritativo.
+    // Guardar foto de un ramo oculto no publica un catálogo vacío ni escribe un ajuste de respaldo.
     source = await savePage117(deps, live, source, {
       kind: 'model', id: 'r-luna', fields: { photoKey: KEY_A },
     }, NOW);
-    expect(source.page.published).toEqual({ bouquets: false, reviews: false, blog: false, redes: false });
+    expect(source.page.published).toBeUndefined();
+    expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
     expect((await publicPage117(store)).published.bouquets).toBe(false);
-    await ackPending117(store);
+    const photoPending = await ackPending117(store);
+    expect(photoPending.map(({ entity }) => entity)).toEqual(['model']);
     source = await loadPage117(deps, live, NOW);
 
-    // Guardar 3D y slug del mismo ramo oculto tampoco lo vuelve autoritativo.
+    // Guardar 3D y slug del mismo ramo oculto crea un borrador de medios, sin ajuste separado ni autoridad legacy.
     source = await savePage117(deps, live, source, {
       kind: 'model', id: 'r-luna', page: { slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb' },
     }, NOW);
-    expect(source.bouquets[0]!.page).toMatchObject({ visible: false, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb' });
-    expect(source.page.published?.bouquets).toBe(false);
+    expect(source.bouquets[0]!.page).toEqual({
+      visible: false, draft: true, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb',
+    });
+    expect(source.page.published).toBeUndefined();
+    expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
     expect((await publicPage117(store)).published.bouquets).toBe(false);
-    await ackPending117(store);
+    const draftPending = await ackPending117(store);
+    expect(draftPending.map(({ entity }) => entity)).toEqual(['model']);
+    expect(JSON.parse(String(draftPending[0]?.fields.page117))).toEqual({
+      visible: false, draft: true, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb',
+    });
     source = await loadPage117(deps, live, NOW);
 
     // Mostrar u ocultar sí es una decisión explícita de publicación y marca Ramos como autoritativo.
     source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
+    expect(source.bouquets[0]!.page).toEqual({
+      visible: true, slug: 'luna-publicada', glb: 'assets/3d-web-v2/luna-publicada.glb',
+    });
     expect(source.page.published?.bouquets).toBe(true);
     source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: false } }, NOW);
     expect(source.page.published?.bouquets).toBe(true);
+    expect(source.bouquets[0]!.page).not.toHaveProperty('draft');
 
     // Después de una decisión explícita, otra edición conserva el estado autoritativo previo.
     source = await savePage117(deps, live, source, {
@@ -476,6 +489,88 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     }, NOW);
     expect(source.bouquets[0]!.description).toBe('Descripción ficticia nueva');
     expect(source.page.published?.bouquets).toBe(true);
+  });
+
+  it('decidir oculto explícitamente quita la marca borrador y conserva el compañero CAS', async () => {
+    const { deps, store } = await setup();
+    let source = await loadPage117(deps, live, NOW);
+    source = await savePage117(deps, live, source, {
+      kind: 'model', id: 'r-luna', page: { slug: 'luna-oculta', glb: 'assets/3d-web-v2/luna-oculta.glb' },
+    }, NOW);
+    expect(source.bouquets[0]!.page).toMatchObject({ visible: false, draft: true });
+    await ackPending117(store);
+    source = await loadPage117(deps, live, NOW);
+
+    source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: false } }, NOW);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op.pageVisibility117).toMatchObject({
+      settingId: SETTING_ID,
+      settingBaseRevision: 1,
+      visible: false,
+    });
+    expect(JSON.parse(String(pending[0]?.op.fields.page117))).toEqual({
+      visible: false, slug: 'luna-oculta', glb: 'assets/3d-web-v2/luna-oculta.glb',
+    });
+    expect(JSON.parse(String(pending[0]?.op.pageVisibility117?.fields.page117))).toEqual({
+      prices: 'off', published: { bouquets: true },
+    });
+    expect(source.bouquets[0]!.page).toEqual({
+      visible: false, slug: 'luna-oculta', glb: 'assets/3d-web-v2/luna-oculta.glb',
+    });
+    expect(source.page.published).toEqual({ bouquets: true });
+    expect((await publicPage117(store)).published.bouquets).toBe(true);
+  });
+
+  it('3D inicial con ajuste obsoleto mantiene el respaldo sin escribir un ajuste separado', async () => {
+    const { deps, store } = await setup();
+    const base = await loadPage117(deps, live, NOW);
+    await store.applyPullPage(
+      [record('setting', SETTING_ID, settingFields({ page117: JSON.stringify({ prices: 'all' }) }), 5, 10)],
+      {},
+    );
+    const saved = await savePage117(deps, live, base, {
+      kind: 'model', id: 'r-luna', page: { slug: 'luna-oculta', glb: 'assets/3d-web-v2/luna-oculta.glb' },
+    }, NOW);
+    expect(saved.bouquets[0]!.page).toEqual({
+      visible: false, draft: true, slug: 'luna-oculta', glb: 'assets/3d-web-v2/luna-oculta.glb',
+    });
+    const setting = await store.getRecord('setting', SETTING_ID);
+    expect(JSON.parse(String(setting?.fields.page117))).toEqual({ prices: 'all' });
+    const pending = await store.listPending();
+    expect(pending.map(({ op }) => op.entity)).toEqual(['model']);
+    const page = await publicPage117(store);
+    expect(page.published.bouquets).toBe(false);
+    expect(page.bouquets).toEqual([]);
+  });
+
+  it('un oculto legado conserva su interpretación al editar 3D; una edición ajena a página no materializa page117', async () => {
+    const legacyPage = { prices: 'off' };
+    const legacy = await setup({ page117: JSON.stringify({ visible: false, slug: 'legado', glb: 'assets/3d-web-v2/legado.glb' }) }, {
+      page117: JSON.stringify(legacyPage),
+    });
+    let source = await loadPage117(legacy.deps, live, NOW);
+    source = await savePage117(legacy.deps, live, source, {
+      kind: 'model', id: 'r-luna', page: { slug: 'legado-dos', glb: 'assets/3d-web-v2/legado-dos.glb' },
+    }, NOW);
+    expect(source.bouquets[0]!.page).toEqual({
+      visible: false, slug: 'legado-dos', glb: 'assets/3d-web-v2/legado-dos.glb',
+    });
+    expect((await publicPage117(legacy.store)).published.bouquets).toBe(true);
+    expect(JSON.parse(String((await legacy.store.getRecord('setting', SETTING_ID))?.fields.page117))).toEqual(legacyPage);
+    expect((await legacy.store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
+
+    const fresh = await setup();
+    const base = await loadPage117(fresh.deps, live, NOW);
+    await savePage117(fresh.deps, live, base, {
+      kind: 'model', id: 'r-luna', fields: { description: 'Descripción ficticia nueva', photoKey: KEY_A },
+    }, NOW);
+    expect((await fresh.store.getRecord('model', 'r-luna'))?.fields.page117).toBeUndefined();
+    expect((await fresh.store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
+    expect((await publicPage117(fresh.store)).published.bouquets).toBe(false);
+    const pending = await fresh.store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op.fields).not.toHaveProperty('page117');
   });
 
   it('si el guardado local de la operación inicial falla, conserva el catálogo anterior sin marca pública ni cambios', async () => {
@@ -572,16 +667,14 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const base = await loadPage117(deps, live, NOW);
     const blog = { id: 'b1', kind: 'blog' as const, title: 'Entrada ficticia', date: '2026-12-18', visible: true };
     const withBlog = await savePage117(deps, live, base, { kind: 'post', action: 'add', post: blog }, NOW);
-    expect(withBlog.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(withBlog.page.published).toEqual({ blog: true });
     const hidden = await savePage117(deps, live, withBlog, { kind: 'post', action: 'visibility', id: 'b1', visible: false }, NOW);
-    expect(hidden.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(hidden.page.published).toEqual({ blog: true });
     const removed = await savePage117(deps, live, hidden, { kind: 'post', action: 'remove', id: 'b1' }, NOW);
     expect(removed.posts).toEqual([]);
-    expect(removed.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
+    expect(removed.page.published).toEqual({ blog: true });
     const stored = await store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(stored?.fields.page117)).published).toEqual({
-      bouquets: false, reviews: false, blog: true, redes: false,
-    });
+    expect(JSON.parse(String(stored?.fields.page117)).published).toEqual({ blog: true });
     const withRed = await savePage117(deps, live, removed, {
       kind: 'post',
       action: 'add',
@@ -590,25 +683,86 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
         url: 'https://www.instagram.com/p/Ficticio1/', visible: true,
       },
     }, NOW);
-    expect(withRed.page.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: true });
+    expect(withRed.page.published).toEqual({ blog: true, redes: true });
   });
 
-  it('al crear el marcador conserva los defaults p5 legados de secciones ya guardadas', async () => {
+  it('al crear el marcador sobre legado conserva las marcas ausentes y su lectura efectiva sin materializarlas', async () => {
+    const reviews = [{ id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true }];
+    const posts = [
+      { id: 'r1', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: true },
+    ];
     const { deps, store } = await setup({ page117: JSON.stringify({ visible: true }) }, {
       page117: JSON.stringify({
         prices: 'off',
-        reviews: [{ id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true }],
+        reviews,
       }),
-      pagePosts117: JSON.stringify([
-        { id: 'r1', kind: 'red', title: 'Red ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/', visible: true },
-      ]),
+      pagePosts117: JSON.stringify(posts),
     });
     const base = await loadPage117(deps, live, NOW);
     await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: false } }, NOW);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(JSON.parse(String(pending[0]?.op.pageVisibility117?.fields.page117))).toEqual({
+      prices: 'off', reviews, published: { bouquets: true },
+    });
     const stored = await store.getRecord('setting', SETTING_ID);
-    expect(JSON.parse(String(stored?.fields.page117)).published).toEqual({
+    expect(JSON.parse(String(stored?.fields.page117))).toEqual({
+      prices: 'off', reviews, published: { bouquets: true },
+    });
+    expect((await publicPage117(store)).published).toEqual({
       bouquets: true, reviews: true, blog: true, redes: true,
     });
+  });
+
+  it('una reseña o publicación sobre legado no materializa bouquets ni las otras marcas ausentes', async () => {
+    const reviews = [{ id: 'r-legacy', key: KEY_A, alt: 'Reseña ficticia', visible: true }];
+    const posts = [{ id: 'p-legacy', kind: 'blog' as const, title: 'Nota ficticia', date: '2026-11-13', visible: true }];
+    const cases: Array<{ name: string; change: PageChange117; mark: Record<string, boolean> }> = [
+      {
+        name: 'reseña',
+        change: { kind: 'review', action: 'visibility', id: 'r-legacy', visible: false },
+        mark: { reviews: true },
+      },
+      {
+        name: 'publicación',
+        change: { kind: 'post', action: 'visibility', id: 'p-legacy', visible: false },
+        mark: { blog: true },
+      },
+    ];
+    for (const { name, change, mark } of cases) {
+      const { deps, store } = await setup({ page117: JSON.stringify({ visible: false }) }, {
+        page117: JSON.stringify({ prices: 'off', reviews }),
+        pagePosts117: JSON.stringify(posts),
+      });
+      const base = await loadPage117(deps, live, NOW);
+      await savePage117(deps, live, base, change, NOW);
+      const stored = await store.getRecord('setting', SETTING_ID);
+      expect(JSON.parse(String(stored?.fields.page117)).published, name).toEqual(mark);
+      expect((await publicPage117(store)).published, name).toEqual({
+        bouquets: true, reviews: true, blog: true, redes: true,
+      });
+    }
+  });
+
+  it('una edición normal de un ramo sobre legado no materializa bouquets ni agrega un ajuste ordinario', async () => {
+    const reviews = [{ id: 'r-legacy', key: KEY_A, alt: 'Reseña ficticia', visible: true }];
+    const posts = [{ id: 'p-legacy', kind: 'blog' as const, title: 'Nota ficticia', date: '2026-11-13', visible: true }];
+    const legacyPage = { prices: 'off', reviews };
+    const { deps, store } = await setup({ page117: JSON.stringify({ visible: false }) }, {
+      page117: JSON.stringify(legacyPage),
+      pagePosts117: JSON.stringify(posts),
+    });
+    const base = await loadPage117(deps, live, NOW);
+    const saved = await savePage117(deps, live, base, {
+      kind: 'model', id: 'r-luna', fields: { description: 'Descripción ficticia nueva' },
+    }, NOW);
+    expect(saved.bouquets[0]!.description).toBe('Descripción ficticia nueva');
+    const stored = await store.getRecord('setting', SETTING_ID);
+    expect(JSON.parse(String(stored?.fields.page117))).toEqual(legacyPage);
+    expect((await publicPage117(store)).published).toEqual({
+      bouquets: true, reviews: true, blog: true, redes: true,
+    });
+    expect((await store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
   });
 
   it('un ramo en la Papelera no aparece en Mi página aunque diga visible', async () => {

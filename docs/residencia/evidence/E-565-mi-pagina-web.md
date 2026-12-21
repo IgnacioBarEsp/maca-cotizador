@@ -103,3 +103,10 @@ Otra silla dio 0 Blocker, 0 Major y 11 Minor. Se corrigieron 6 y se aceptaron 6 
 ## Recuperación
 
 Si algo de Mi página no debe verse, ocultar el ramo, reseña o publicación en la app y volver a guardar; lo oculto se conserva y sale de la respuesta pública. Si el guardado falla, recargar y aplicar de nuevo la operación. Reversión: quitar `PUBLIC_PAGE_WORKSHOP` del Worker o `PAGINA_API` de Pages; la landing vuelve a sus JSON fijos y lo guardado en Mi página queda sin efecto (`design.md`). Ver [límites](../descartadas.md).
+
+
+## Revisión de datos legados y primer 3D · 20 de diciembre
+
+En `76b29b6e`, guardar el primer 3D de un ramo oculto solo cambia su borrador. La portada conserva su catálogo estático aunque otro dispositivo haya cambiado los ajustes. Los ramos legados conservan su autoridad. La primera decisión explícita guarda ramo y marca global en el mismo lote con las dos revisiones leídas.
+
+App 37/37, Worker 42/42 y dominio compartido 42/42. La revisión independiente cerró el Major de catálogo. El alta genérica de ramos por API conserva la compatibilidad con los metadatos legados. El alta normal de la app no emite esos metadatos.

@@ -60,6 +60,8 @@ export interface AuthorizedPrice117 {
 
 export interface ModelPage117 {
   visible: boolean;
+  /** Media saved before deciding visibility: keeps the model hidden and is not a legacy visibility decision. */
+  draft?: boolean;
   slug?: string;
   glb?: string;
   price?: AuthorizedPrice117;
@@ -248,14 +250,16 @@ function checkPublished(value: unknown): string | null {
   return null;
 }
 
-/** Check of `page117` of a model: `{ visible, slug?, glb?, price? }`, at most 2 KiB. */
+/** Check of `page117` of a model: `{ visible, draft?, slug?, glb?, price? }`, at most 2 KiB. */
 export function checkModelPage117(value: unknown): string | null {
   const parsed = parseJson(value, MODEL_PAGE_MAX_BYTES_117);
   if (!parsed.ok) return parsed.reason;
   const page = parsed.value;
   if (!isRecord(page)) return 'objeto';
-  if (!onlyKeys(page, ['visible', 'slug', 'glb', 'price'])) return 'desconocido';
+  if (!onlyKeys(page, ['visible', 'draft', 'slug', 'glb', 'price'])) return 'desconocido';
   if (typeof page.visible !== 'boolean') return 'visible';
+  if (page.draft !== undefined && typeof page.draft !== 'boolean') return 'borrador';
+  if (page.draft === true && page.visible !== false) return 'borrador';
   if (page.slug !== undefined && (typeof page.slug !== 'string' || !PAGE_SLUG_117.test(page.slug))) return 'slug';
   if (page.glb !== undefined && (typeof page.glb !== 'string' || !PAGE_GLB_117.test(page.glb))) return 'glb';
   if (page.price !== undefined) return checkPrice(page.price);
@@ -331,6 +335,15 @@ export function checkPagePosts117(value: unknown): string | null {
 /** Valid `page117` of a model, or null when absent or invalid (a record from before #565 behaves as today). */
 export function readModelPage117(value: unknown): ModelPage117 | null {
   return value != null && checkModelPage117(value) === null ? (JSON.parse(value as string) as ModelPage117) : null;
+}
+
+/**
+ * Whether a valid `page117` of a model is a p5 legacy visibility decision. Legacy rows without `draft` count; a
+ * media draft (`draft: true`) stays hidden without making Ramos y precios authoritative.
+ */
+export function modelPageDecidesVisibility117(value: unknown): boolean {
+  const page = readModelPage117(value);
+  return page !== null && page.draft !== true;
 }
 
 /** Valid `page117` of the setting, or the default (prices off) when absent or invalid. */
