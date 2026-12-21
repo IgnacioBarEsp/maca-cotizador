@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "connect-client-portrait-contact-v117",
+  "issue": 636,
+  "reviewedOn": "2026-12-20",
+  "evidenceRef": "openspec/changes/connect-client-portrait-contact-v117/design.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "El recorrido P-131 aplica retrato privado y contacto desde la ficha. La entrada de contexto y sus rutas canónicas siguen vigentes.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El recorrido P-131 aplica retrato privado y contacto desde la ficha. La entrega cubre una función prevista del taller v1.17.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "El recorrido P-131 aplica retrato privado y contacto desde la ficha. Se conserva la autorización y el alcance registrados para el taller.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El recorrido P-131 aplica retrato privado y contacto desde la ficha. El detalle de la ejecución queda en el flujo del producto y en los criterios del encargo.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El recorrido P-131 aplica retrato privado y contacto desde la ficha. La fecha de producción se asentará cuando se compruebe el despliegue.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El recorrido P-131 aplica retrato privado y contacto desde la ficha. La publicación continúa dentro del objetivo aprobado del taller conectado.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

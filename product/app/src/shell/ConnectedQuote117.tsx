@@ -9,14 +9,20 @@ import { privatePhotos117 } from '../quote/privatePhotos117';
 import { commitForSession117 } from './guardQuote117';
 import { reviewFactory117 } from './reviewFactory117';
 import { Loading } from '../ui/kit';
-import { QuoteDesk117 } from '../ui/QuoteDesk117';
+import { createQuoteDeskDiscard117Port, QuoteDesk117 } from '../ui/QuoteDesk117';
+import type { QuoteDeskDiscard117Port } from '../ui/QuoteDesk117';
 import { WorkshopFrame117 } from '../ui/WorkshopFrame117';
 import { Orders117 } from '../ui/Orders117';
 import type { OrdersProps117 } from '../order/orderTypes117';
 import { Dates117 } from '../ui/Dates117';
+import { MyPage117 } from '../ui/MyPage117';
+import { loadPage117, savePage117 } from '../page/pageStore117';
 import { loadDates547, saveDates547 } from '../order/dateStore117';
-import { canWriteAccount117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
+import { canWriteAccount117, NO_PEDIDOS_PERMISSION117, writeChange117, writeLive117, type WriteGuard117 } from './writeLive117';
+import { clubProblem117, loadClub117, redeemClub117, undoClub117, readClubAck117, type ClubAck117, type ClubData117, type ClubPort117, type ClubResult117, type ClubTrack117 } from '../club/club117';
 import { datesChange117 } from './datesWrite117';
+import { pageSaveFailure117 } from '../page/myPageTypes117';
+import { landingUrl117 } from '../page/landingUrl117';
 import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
@@ -140,7 +146,7 @@ type QuoteNoticeState117 = {
 type NoticesReturn117 =
   | { kind: 'frame'; agenda: AgendaState117 | null; clients: ClientsState117 | null; tools: ToolsState117 | null; listOnOpen: boolean; editing: boolean; preset: PresetState117 | null }
   | { kind: 'more-row' };
-type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'notices' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review' | 'account' | 'help' | 'access';
+type ToolsPage117 = 'more' | 'stock' | 'catalog' | 'season' | 'purchases' | 'preferences' | 'dates' | 'alerts' | 'manage' | 'notices' | 'rules' | 'workshopSettings' | 'people' | 'bin' | 'review' | 'account' | 'help' | 'access';
 
 type Help117Data = {
   settings: Help117Settings;
@@ -166,6 +172,8 @@ type ToolsState117 = {
   workshop: string;
   page: ToolsPage117;
   from: ToolsPage117;
+  /** #565: reseña o publicación de Mi página que se está editando en «manage». */
+  pageEditId?: string | null;
   stockFocusToken?: number;
   /** #605: al volver desde la bandeja de pagos por revisar, el foco regresa a su fila en Más. */
   moreFocus?: { target: MoreFocus117; token: number };
@@ -180,6 +188,7 @@ type ToolsState117 = {
   helpReturn?: {
     page: ToolsPage117;
     from: ToolsPage117;
+    pageEditId?: string | null;
     stockFocusToken?: number;
     moreFocus?: { target: MoreFocus117; token: number };
     noticeReturnId?: string;
@@ -888,6 +897,9 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack, priceGuide, back
 const UNAVAILABLE117 = 'Esta función aún no está disponible.';
 /** Pausa temporal de las acciones nuevas de la papelera (#555) mientras se publica la vuelta p5. */
 const PAUSA555 = 'La papelera está en pausa temporalmente.';
+/** P7 writers (#566): only the exact literal "true" enables Club redemption/undo; gardens stay readable while paused. */
+const clubWriters117Enabled = (): boolean =>
+  process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
 
 export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop: string }) {
   const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
@@ -1464,6 +1476,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   accountRef.current = account;
   const canEdit = session !== null && (!session.linkedCode || (account !== null && can(account, 'catalogo')));
   canEditRef.current = canEdit;
+  // #565 p7: Mi página lee y previsualiza siempre; editar y llamar a pageWrite solo con el flag exacto en compilación.
+  const pageWritersEnabled = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
+  const pageCanEdit = canEdit && pageWritersEnabled;
+  const pageEditId = pageWritersEnabled ? tools?.pageEditId ?? null : null;
   const presentationBinScope =
     session === null
       ? null
@@ -1594,13 +1610,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const openTools = (
     page: ToolsPage117,
     from: ToolsPage117 = 'more',
-    focusStock = 0,
-    focusMore: MoreFocus117 | null = null,
+    extraOrFocusStock:
+      | { pageEditId?: string | null; focusStock?: number; focusMore?: 'review' | null }
+      | number = {},
+    focusMoreArg: MoreFocus117 | null = null,
     noticeReturnId?: string,
     alertsOnly = false,
     initialPersonUid?: string,
     reviewTarget?: { orderId?: string; paymentId?: string },
   ): void => {
+    const extra = typeof extraOrFocusStock === 'object' && extraOrFocusStock !== null ? extraOrFocusStock : null;
+    const pageEditId = extra?.pageEditId ?? null;
+    const focusStock = extra ? extra.focusStock ?? 0 : typeof extraOrFocusStock === 'number' ? extraOrFocusStock : 0;
+    const focusMore = extra ? extra.focusMore ?? null : focusMoreArg;
     if (!noticeReturnId) {
       pendingNoticeIdRef.current = null;
       noticesReturnRef.current = null;
@@ -1616,6 +1638,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       workshop,
       page,
       from,
+      ...(pageEditId !== null ? { pageEditId } : {}),
       ...(focusStock > 0 ? { stockFocusToken: focusStock } : {}),
       ...(focusMore ? { moreFocus: { target: focusMore, token: moreFocusToken.current } } : {}),
       ...(noticeReturnId ? { noticeReturnId } : {}),
@@ -1766,6 +1789,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         helpReturn: {
           page: previous.page,
           from: previous.from,
+          ...(previous.pageEditId !== undefined ? { pageEditId: previous.pageEditId } : {}),
           ...(previous.stockFocusToken !== undefined ? { stockFocusToken: previous.stockFocusToken } : {}),
           ...(previous.moreFocus !== undefined ? { moreFocus: previous.moreFocus } : {}),
           ...(previous.noticeReturnId !== undefined ? { noticeReturnId: previous.noticeReturnId } : {}),
@@ -1814,6 +1838,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
         page: back.page,
         from: back.from,
       };
+      if (back.pageEditId !== undefined) next.pageEditId = back.pageEditId;
       if (back.stockFocusToken !== undefined) next.stockFocusToken = back.stockFocusToken;
       if (back.moreFocus !== undefined) next.moreFocus = back.moreFocus;
       if (back.noticeReturnId !== undefined) next.noticeReturnId = back.noticeReturnId;
@@ -2068,6 +2093,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     return await datesChange117(api, writeGuard(), work, 'catalogo');
   };
 
+  // Mi página usa el mismo guard con permiso 'catalogo', pero deja pasar su conflicto (diálogo «Elegir»), la revisión
+  // obsoleta y la validación con su propio texto en vez de «No autorizado» (M4 de #565). Fechas no cambia.
+  const pageWrite = async <T,>(work: (deps: CatalogDeps, live: () => boolean) => Promise<T>): Promise<T | null> => {
+    if (!pageWritersEnabled) return null;
+    return await datesChange117(api, writeGuard(), work, 'catalogo', pageSaveFailure117);
+  };
+
   const ordersCurrent = (): boolean => writeLive117(writeGuard(), null);
 
   const mutateOrders = async <T,>(
@@ -2083,6 +2115,14 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   const runCounterSale117 = counterSaleEntryEnabled117
     ? <T,>(work: (deps: CatalogDeps) => Promise<T>): Promise<T | null> =>
         mutateOrders('pedidos', (deps) => work(deps))
+    : undefined;
+  // #635 · P-132: port de descarte ligado al Engine candidato en paralelo, con el guard de la sesión.
+  const quoteDeskDiscardPort: QuoteDeskDiscard117Port | undefined = port
+    ? createQuoteDeskDiscard117Port({
+        deps: () => port.deps,
+        live: () => writeLive117(writeGuard(), null),
+        run: (work) => mutateOrders(null, work, writeGuard()),
+      })
     : undefined;
   const presentationBinMetaEntries = (): PresentationBinMeta117[] => {
     const current = presentationBinMetaRef.current;
@@ -2369,6 +2409,60 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       return reactivateState555(records, pending, failed, conflicts, { ...track, local: !session.linkedCode });
     },
   };
+  // Club Florece web (#566): the garden reads the session's orders and payments; a redemption needs «pedidos».
+  const orderData = api.orderData;
+  const clubScope = `${workshop}\u0002${session.dataScope}`;
+  const clubLocal = session.linkedCode === null;
+  const clubData = (): ClubData117 => ({
+    orders: orderData?.orders ?? [],
+    payments: orderData?.payments ?? [],
+    today: localDate(new Date()),
+    synced: api.pending === 0,
+  });
+  const clubWrite = async (work: (deps: Port117['deps'], live: () => boolean) => Promise<ClubResult117>, fallback: string): Promise<ClubResult117> => {
+    const guard = writeGuard();
+    const clubGuard: WriteGuard117 = {
+      ...guard,
+      can: (permission) => permission === 'pedidos'
+        ? clubWriters117Enabled() && guard.can(permission)
+        : guard.can(permission),
+    };
+    if (!writeLive117(clubGuard, 'pedidos')) throw new Error(NO_PEDIDOS_PERMISSION117);
+    const result = await mutateOrders('pedidos', work, clubGuard);
+    if (result === null) {
+      throw new Error(writeLive117(writeGuard(), 'pedidos') && clubWriters117Enabled() ? fallback : NO_PEDIDOS_PERMISSION117);
+    }
+    if (!result.ok) throw new Error(clubProblem117(result.reason));
+    return result;
+  };
+  const clubState = async (track: ClubTrack117): Promise<ClubAck117> => {
+    const guard = writeGuard();
+    const live = (): boolean => writeLive117(guard, null);
+    if (!live()) return { status: 'stale', opId: track.opId };
+    return await readClubAck117(session.store, live, { ...track, local: track.local ?? clubLocal });
+  };
+  const clubBase = orderData ? {
+    canWrite: () => clubWriters117Enabled() && canWritePermission('pedidos'),
+    load: async (clientId: string) => {
+      const guard = writeGuard();
+      const loaded = await loadClub117(port.deps, () => writeLive117(guard, null), clientId, clubData());
+      return { ...loaded, scope: clubScope, local: clubLocal };
+    },
+    redeem: async (clientId: string, cardNumber: number, pickup: { date: string; time: string; card: string }) => await clubWrite(
+      (deps, live) => redeemClub117(deps, live, { clientId, cardNumber, pickup, data: clubData() }),
+      'No se guardó el canje. Vuelve a intentar.',
+    ),
+    undo: async (clientId: string, id: string) => await clubWrite(
+      (deps, live) => undoClub117(deps, live, { clientId, id, data: clubData() }),
+      'No se deshizo el canje. Vuelve a intentar.',
+    ),
+  } : undefined;
+  const club: ClubPort117 | undefined = clubBase ? {
+    ...clubBase,
+    scope: clubScope,
+    local: clubLocal,
+    state: clubState,
+  } : undefined;
   const people: ClientPort117 | null = session ? {
     clients: directoryClients,
     bin: binPort(null),
@@ -2388,6 +2482,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       if (result === null) throw new Error('No se pudo guardar el cliente.');
       return result;
     },
+    ...(club !== undefined ? { club } : {}),
   } : null;
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';
@@ -2564,6 +2659,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 else if (target === 'supply') openTools('purchases');
                 else if (target === 'stock') openTools('stock');
                 else if (target === 'catalog') openTools('catalog');
+                else if (target === 'manage') openTools('manage');
                 else if (target === 'preferences') openTools('preferences');
                 else if (target === 'workshopSettings') openTools('workshopSettings');
                 else if ((target as string) === 'dates') openTools('dates');
@@ -2633,7 +2729,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               }}
               onStock={() => {
                 stockFocusToken.current += 1;
-                openTools('purchases', 'workshopSettings', stockFocusToken.current);
+                openTools('purchases', 'workshopSettings', { focusStock: stockFocusToken.current });
               }}
               {...(trackSettings117 === undefined ? {} : { track: trackSettings117 })}
               onRules={() => openTools('rules', 'workshopSettings')}
@@ -2713,10 +2809,36 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               back={() => openTools(
                 tools.from,
                 'more',
-                tools.from === 'workshopSettings' ? (tools.stockFocusToken ?? 0) : 0,
+                { focusStock: tools.from === 'workshopSettings' ? (tools.stockFocusToken ?? 0) : 0 },
               )}
               stock={() => openTools('stock')}
               openOrder={id => openAgenda(id)}
+            />
+          ) : toolsPage === 'manage' ? (
+            <MyPage117
+              key={`${workshop}|${pageCanEdit ? '1' : '0'}|${session.dataScope !== null && typeof session.dataScope !== 'object' && typeof session.dataScope !== 'function' ? String(session.dataScope) : ''}|${pageEditId ?? ''}`}
+              today={localDate(new Date())}
+              now={() => new Date().toISOString()}
+              canEdit={pageCanEdit}
+              load={() => {
+                const guard = writeGuard();
+                return loadPage117(port.deps, () => writeLive117(guard, null));
+              }}
+              save={async (base, change) => {
+                if (!pageWritersEnabled) throw new Error('No autorizado');
+                const saved = await pageWrite((deps, live) => savePage117(deps, live, base, change));
+                if (saved === null) throw new Error('No autorizado');
+                return saved;
+              }}
+              back={() => openTools('more')}
+              preview={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
+                  window.open(landingUrl117(), '_blank', 'noopener,noreferrer');
+                }
+              }}
+              editId={pageEditId}
+              newId={Crypto.randomUUID}
+              photos={photos}
             />
           ) : toolsPage === 'catalog' ? (
             <Bouquets117
@@ -2725,6 +2847,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               quote={model => { setStartRecipe(model); home(); }}
               pending={() => { home(); setListOnOpen(true); }}
               stock={() => openTools('stock')}
+              pageEdit={id => openTools('manage', 'more', pageWritersEnabled ? { pageEditId: id } : {})}
             />
           ) : toolsPage === 'preferences' ? (
             <Preferences117
@@ -2982,6 +3105,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           canCounterSale117={canCounterSale117}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
+          {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}
           onSaleOrder117={(orderId, quoteId) => {
             setCounterSaleDetail({ session, workshop, orderId, quoteId });

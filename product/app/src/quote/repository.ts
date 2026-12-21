@@ -19,6 +19,7 @@ import { photoFields, readPhotos } from './referencePhotos';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
 import { unwatchUnsent, watchUnsent } from './unsentWatch';
 import { isBinned555 } from '../../../shared/src/domain/bin555';
+import { parseClientPortrait117, readInstagramHandle117 } from '../../../shared/src/domain/client-portrait117';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -68,6 +69,8 @@ export interface ClientInput {
   phone: string;
   channel: ClientChannel;
   notes: string;
+  portrait117?: string | null;
+  instagramHandle117?: string | null;
 }
 
 export interface ClientRecord {
@@ -79,6 +82,8 @@ export interface ClientRecord {
   createdAt: string;
   /** In the bin since this instant (#555): out of Clientes and the pickers; orders and quotes still show it. */
   binnedAt117?: string;
+  portrait117?: string | null;
+  instagramHandle117?: string | null;
 }
 
 export interface QuoteBook {
@@ -172,6 +177,8 @@ export async function saveQuotePhotos(
 /** An anonymized client (#97, retention) is treated like a merged or deleted one: never listed nor offered. */
 function readClient(record: LocalRecord): ClientRecord | null {
   if (validateRecord('client', record.fields) || record.fields.mergedInto || record.fields.anonymizedAt) return null;
+  const portrait117 = parseClientPortrait117(record.fields.portrait117);
+  const instagramHandle117 = readInstagramHandle117(record.fields.instagramHandle117);
   return {
     id: record.id,
     name: record.fields.name as string,
@@ -180,6 +187,8 @@ function readClient(record: LocalRecord): ClientRecord | null {
     notes: optionalText(record.fields.notes),
     createdAt: record.fields.createdAt as string,
     ...(isBinned555(record.fields) ? { binnedAt117: String(record.fields.binnedAt117) } : {}),
+    ...(portrait117 !== null ? { portrait117 } : {}),
+    ...(instagramHandle117 !== null ? { instagramHandle117 } : {}),
   };
 }
 
@@ -991,7 +1000,14 @@ export function newClientName(clients: readonly ClientRecord[], query: string): 
 
 export function clientInputOf(client?: ClientRecord): ClientInput {
   // The dictionary requires a channel. Only use a specific one when the florist supplied it.
-  return { name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'otro', notes: client?.notes ?? '' };
+  return {
+    name: client?.name ?? '',
+    phone: client?.phone ?? '',
+    channel: client?.channel ?? 'otro',
+    notes: client?.notes ?? '',
+    ...(client?.portrait117 !== undefined ? { portrait117: client.portrait117 } : {}),
+    ...(client?.instagramHandle117 !== undefined ? { instagramHandle117: client.instagramHandle117 } : {}),
+  };
 }
 
 type ClientConflict = { status: 'conflict'; client: ClientRecord; field: keyof ClientInput };
@@ -1100,10 +1116,25 @@ export function saveClient(
 
 function clientFields(input: ClientInput): Fields {
   const phone = visibleText(input.phone);
-  return {
+  const fields: Fields = {
     name: input.name.trim(),
     phone: phone ? normalizePhone(phone) : null,
     channel: input.channel,
     notes: input.notes.trim() || null,
   };
+  if (input.portrait117 !== undefined) {
+    const portrait117 = input.portrait117 === null ? null : parseClientPortrait117(input.portrait117);
+    if (input.portrait117 !== null && portrait117 === null) {
+      throw new ValidationError('bad_fields:portrait117:retrato', 'La foto debe ser un retrato JPEG de 12 KB o menos.');
+    }
+    fields.portrait117 = portrait117;
+  }
+  if (input.instagramHandle117 !== undefined) {
+    const instagramHandle117 = input.instagramHandle117 === null ? null : readInstagramHandle117(input.instagramHandle117);
+    if (input.instagramHandle117 !== null && instagramHandle117 === null) {
+      throw new ValidationError('bad_fields:instagramHandle117:instagram', 'Revisa el usuario de Instagram.');
+    }
+    fields.instagramHandle117 = instagramHandle117;
+  }
+  return fields;
 }

@@ -1,19 +1,20 @@
 // Sync protocol shared by the Worker, the convergence simulator and the app (D-035, 10-data-model §8).
 // Ported from the ADR-001 spike; the product deltas are listed in docs/residencia/10-data-model.md §8.
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
 /** Worker per-operation reason for material presentations held in reader or rollback phase (#615). */
 export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
+export const CLUB_REDEMPTION_HOLD_REASON = 'club_redemption_en_pausa';
 
-export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'order' | 'payment';
+export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'order' | 'payment' | 'redemption';
 
 /** Editable data merged field by field: the last change the server accepts wins per field. */
 export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client'];
 /** Protected data: an update must match the expected revision or chain on the previous pending op. */
-export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'order'];
+export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'order', 'redemption'];
 /** Append-only data: created once, corrected only by a reversal entry. */
 export const APPEND_ONLY_ENTITIES: readonly EntityName[] = ['payment'];
 
@@ -43,6 +44,23 @@ export interface CounterReversal117Operation {
   previousOrderFields?: Fields;
 }
 
+/**
+ * Mi página (#565, p7): first explicit visibility decision of Ramos travels as a typed companion on the model update.
+ * One D1 batch writes the model and the durable `published.bouquets: true` marker of the global setting, checking the
+ * exact model revision and the setting id/revision read by the device. The canonical ACK carries the setting in
+ * `related`; local snapshots let the engine restore both records if the ACK is missing or refused.
+ */
+export interface PageVisibility117Operation {
+  settingId: string;
+  settingBaseRevision: number;
+  visible: boolean;
+  /** Setting patch: only `page117`, with the durable marker `published.bouquets: true`. */
+  fields: Fields;
+  /** Local snapshots for rollback when an ACK lacks the canonical setting/model. Never read by the server. */
+  previousModelFields?: Fields;
+  previousSettingFields?: Fields;
+}
+
 export interface Operation {
   opId: string;
   deviceId: string;
@@ -61,8 +79,17 @@ export interface Operation {
   counterSale117?: CounterSale117Operation;
   /** #624: atomic compensatory reversal (order cancelled, payment reversed, draft/folio restored). */
   counterReversal117?: CounterReversal117Operation;
+  /**
+   * #635: key of the discard mark being restored. The exclusive update patch carries only `discard117: null`;
+   * discard uses the marker's own id and, when repeated here, must match it.
+   */
+  discardId?: string;
   /** Optional payment captured together with the sale confirmation. */
   initialPayment?: { id: string; fields: Fields };
+  /** #566: the redemption written with its gift order (`order` create) or its redo (`baseRevision` of the undone one). */
+  redemption?: { id: string; kind: 'create' | 'update'; baseRevision?: number; fields: Fields };
+  /** #566: the cancellation of the gift written with an undo (`redemption` update), with the gift's `baseRevision`. */
+  giftCancel?: { orderId: string; baseRevision: number; fields: Fields };
   /**
    * #555: atomic reactivation of an order cancelled with a refund. The Worker reverses the listed effective payments
    * in the same D1 batch, using their real amount and method and this effective date. Never stored in the order.
@@ -72,6 +99,8 @@ export interface Operation {
     reversals: readonly { paymentId: string; reversalId: string }[];
     effectiveDate: string;
   };
+  /** #565 p7: model update plus the setting/global `published.bouquets: true` marker in one D1 batch. */
+  pageVisibility117?: PageVisibility117Operation;
   protocolVersion: number;
 }
 
@@ -97,6 +126,11 @@ export interface OpResult {
   reason?: string;
   /** Additional records written within the same logical operation. */
   related?: RemoteRecord[];
+  /**
+   * #566: verified canonical identities the first accepted operation wrote under another id, returned on replay so
+   * the phone reconciles its temporary keys without receiving the old record state again.
+   */
+  canonical?: { entity: EntityName; id: string }[];
 }
 
 export interface PushRequest {
@@ -195,6 +229,12 @@ export function changesPaymentChecks117(entity: EntityName, fields: Fields): boo
 
 export function changesDates547(entity: EntityName, fields: Fields): boolean {
   return entity === 'setting' && Object.hasOwn(fields, 'dates117');
+}
+
+/** Mi página (#565): page117 and pagePosts117 are written over the read revision so a stale phone never overwrites. */
+export function changesPage117(entity: EntityName, fields: Fields): boolean {
+  if (entity === 'setting') return Object.hasOwn(fields, 'page117') || Object.hasOwn(fields, 'pagePosts117');
+  return entity === 'model' && Object.hasOwn(fields, 'page117');
 }
 
 /** Entities that go to the workshop bin (#555) through `binnedAt117`. */

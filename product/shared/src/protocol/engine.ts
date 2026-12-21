@@ -15,8 +15,10 @@ import { agreedOrder117, matchesAgreed117 } from '../domain/booking117';
 import { REFUND_NOTE555, refundablePayments555 } from '../domain/bin555';
 import { validExtrasCatalog545 } from '../domain/addition-catalog117';
 import { localDate } from '../domain/quote';
+import { readModelPage117, readSettingPage117 } from '../domain/page117';
 import { readBooking117 } from '../domain/booking-fields117';
 import {
+  CLUB_REDEMPTION_HOLD_REASON,
   ORDERS_CAPABILITY,
   PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
@@ -26,6 +28,7 @@ import {
   changesPresentations,
   changesShelf541,
   changesDates547,
+  changesPage117,
   changesBin555,
   changesDeliveryRules,
   formatFolio,
@@ -56,7 +59,18 @@ import {
   referenceImages,
 } from './retention';
 import { SETTING_ID } from '../domain/seed';
-import { anonymizeFields, changesTrackNew117, validateRecord } from '../domain/dictionary';
+import {
+  DISCARD_117_FIELD,
+  anonymizeFields,
+  changesTrackNew117,
+  encodeDiscard117,
+  hasDiscard117,
+  parseDiscard117,
+  readDiscard117,
+  validateRecord,
+} from '../domain/dictionary';
+import { resolveRedemptionRace, type ClubRedemption } from '../domain/club-florece';
+import { markDiscardDraft117, withdrawDiscard117 } from '../domain/paired-quote117';
 import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 import {
   counterSaleQuoteAfter117,
@@ -79,6 +93,15 @@ export class LocalWriteScopeError extends Error {
   }
 }
 
+/** Paused writers whose invalid answer is a recoverable hold: keep the op and its dependents in the outbox. */
+const HELD_WRITE_REASONS: ReadonlySet<string> = new Set([
+  PRESENTATIONS_HOLD_REASON,
+  CLUB_REDEMPTION_HOLD_REASON,
+  'page_editor_disabled',
+  'client_profile_extensions_disabled',
+  'quote_draft_discard_disabled',
+]);
+
 export interface TransportResponse<T> {
   status: number;
   body: T | ErrorBody;
@@ -88,6 +111,8 @@ export interface TransportResponse<T> {
 export interface Transport {
   push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
   pull(cursor: number, epoch: string, pricingReceipts?: readonly string[]): Promise<TransportResponse<PullResponse>>;
+  /** #566 M1(b): the group of merged client cards the server resolved for one client id. */
+  clubClientIds?(clientId: string): Promise<TransportResponse<{ clientIds: string[] }>>;
 }
 
 export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -135,6 +160,90 @@ export interface CreateCounterSale117 {
   marker: CounterSaleMarkerDraft117;
 }
 
+/** #635: reversible discard/restore of an own paired v1.17 draft. */
+export interface QuoteDraftDiscard117Input {
+  /** Stable mark key; restore must repeat it. */
+  discardId: string;
+  /** Instant written in the mark; defaults to the current UTC instant. */
+  discardedAt?: string;
+}
+
+/** #635: exact queue/shape of a discard or restore update on a quote. */
+export function quoteDiscard117Op117(op: Operation): {
+  action: 'discard' | 'restore';
+  discardId: string;
+  discardedAt: string | null;
+} | null {
+  if (op.entity !== 'quote' || op.kind !== 'update') return null;
+  const keys = Object.keys(op.fields);
+  if (keys.length !== 1 || keys[0] !== DISCARD_117_FIELD) return null;
+  const value = op.fields[DISCARD_117_FIELD];
+  if (value === null) {
+    if (typeof op.discardId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(op.discardId)) return null;
+    return { action: 'restore', discardId: op.discardId, discardedAt: null };
+  }
+  if (typeof value !== 'string') return null;
+  const marker = parseDiscard117(value);
+  if (marker === null) return null;
+  if (op.discardId !== undefined && op.discardId !== marker.discardId) return null;
+  return { action: 'discard', discardId: marker.discardId, discardedAt: marker.discardedAt };
+}
+
+/** #635: bounded metadata of answered discard/restore ops, newest last. */
+export const QUOTE_DISCARD117_OUTCOMES_LIMIT = 16;
+
+export type QuoteDiscard117Outcome = {
+  opId: string;
+  quoteId: string;
+  discardId: string;
+  action: 'discard' | 'restore';
+  status: 'acknowledged' | 'conflict' | 'failed' | 'gone';
+  reason: string | null;
+  discardedAt: string | null;
+  baseRevision: number | null;
+  canonicalRevision: number | null;
+};
+
+function quoteDiscard117Outcome117(raw: string | null): QuoteDiscard117Outcome[] {
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: QuoteDiscard117Outcome[] = [];
+    for (const entry of parsed.slice(-QUOTE_DISCARD117_OUTCOMES_LIMIT)) {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+      const value = entry as Record<string, unknown>;
+      if (typeof value.opId !== 'string' || value.opId.length === 0 || value.opId.length > 128) continue;
+      if (typeof value.quoteId !== 'string' || value.quoteId.length === 0 || value.quoteId.length > 128) continue;
+      if (typeof value.discardId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value.discardId)) continue;
+      if (value.action !== 'discard' && value.action !== 'restore') continue;
+      if (value.status !== 'acknowledged' && value.status !== 'conflict' && value.status !== 'failed' && value.status !== 'gone') continue;
+      if (value.reason !== null && (typeof value.reason !== 'string' || value.reason.length > 200)) continue;
+      if (value.discardedAt !== null && (typeof value.discardedAt !== 'string' || value.discardedAt.length > 64)) continue;
+      if (value.baseRevision !== null && (typeof value.baseRevision !== 'number' || !Number.isSafeInteger(value.baseRevision) || value.baseRevision < 0)) continue;
+      if (value.canonicalRevision !== null && (typeof value.canonicalRevision !== 'number' || !Number.isSafeInteger(value.canonicalRevision) || value.canonicalRevision < 0)) continue;
+      out.push({
+        opId: value.opId,
+        quoteId: value.quoteId,
+        discardId: value.discardId,
+        action: value.action as QuoteDiscard117Outcome['action'],
+        status: value.status as QuoteDiscard117Outcome['status'],
+        reason: value.reason as string | null,
+        discardedAt: value.discardedAt as string | null,
+        baseRevision: value.baseRevision as number | null,
+        canonicalRevision: value.canonicalRevision as number | null,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function readQuoteDiscard117Outcomes117(raw: string | null): QuoteDiscard117Outcome[] {
+  return quoteDiscard117Outcome117(raw);
+}
+
 export interface ReverseCounterSale117 {
   orderId: string;
   orderPatch: Fields;
@@ -157,6 +266,20 @@ export interface RecoveredRecord {
 
 function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
+}
+
+/** Workshop embedded in a canonical paired v1.17 draft; local transport validation only, never authorization. */
+function pairedDraftWorkshop117(fields: Fields): string | null {
+  const raw = fields.draft117;
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const workshop = (parsed as Record<string, unknown>).workshop;
+    return typeof workshop === 'string' && workshop.length > 0 ? workshop : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -226,6 +349,30 @@ function counterReversalAckProblem117(op: Operation, result: OpResult): string |
   return null;
 }
 
+/**
+ * #565 p7: a first-visibility companion is only acknowledged when the account confirms both canonical records in the
+ * same answer: the visible model as `record` and the global setting carrying the durable marker as `related`.
+ */
+function pageVisibilityAckProblem117(op: Operation, result: OpResult): string | null {
+  const companion = op.pageVisibility117;
+  if (!companion) return null;
+  const model = result.record;
+  if (!model || model.entity !== 'model' || model.id !== op.entityId || model.deleted || model.seq <= 0) {
+    return 'missing_page_visibility_ack';
+  }
+  const modelPage = readModelPage117(model.fields.page117) ?? { visible: false };
+  if (modelPage.visible !== companion.visible) return 'missing_page_visibility_ack';
+  const setting = (result.related ?? []).find((record) =>
+    record.entity === 'setting' && record.id === companion.settingId);
+  if (!setting || setting.deleted || setting.seq <= 0
+    || setting.fields.page117 !== companion.fields.page117) {
+    return 'missing_page_visibility_ack';
+  }
+  const settingPage = readSettingPage117(setting.fields.page117);
+  if (settingPage.published?.bouquets !== true) return 'missing_page_visibility_ack';
+  return null;
+}
+
 /** The keys in META.recoveredHidden, or none when it is missing or unreadable (P-19). */
 export function hiddenKeys(raw: string | null): string[] {
   try {
@@ -239,8 +386,13 @@ export function hiddenKeys(raw: string | null): string[] {
 export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
 
 function isOrderWrite(entity: EntityName): boolean {
-  return entity === 'order' || entity === 'payment';
+  return entity === 'order' || entity === 'payment' || entity === 'redemption';
 }
+
+/** #566: durable, bounded acknowledgements of Club redemptions and undos, bounded to this store's epoch. */
+export const CLUB_ACK_117 = 'club-ack-117';
+type ClubAck117 = 'applied' | 'duplicate';
+const CLUB_ACK_LIMIT_117 = 64;
 
 export const META = {
   epoch: 'epoch',
@@ -268,6 +420,17 @@ export const META = {
    * and reloads keep it, a compatible full sync removes it, and wipe() clears it with the rest of meta.
    */
   updateRequired117: 'updateRequired117',
+  /**
+   * #566: small JSON map `opId -> applied | duplicate` of accepted Club redemption and undo operations in this
+   * store's current epoch. Only the exact opId and status are stored; an epoch change or wipe invalidates it.
+   */
+  clubAck117: CLUB_ACK_117,
+  /**
+   * #635: bounded outcomes (`opId`, `quoteId`, `discardId`, action, status and canonical revision) of answered
+   * discard/restore ops. They let a late retry recognize the exact result after the op left the outbox without
+   * inferring it from absence or from a mark of another operation; no quote fields or personal data are stored.
+   */
+  quoteDiscard117Outcomes: 'quoteDiscard117Outcomes',
 } as const;
 
 /**
@@ -341,6 +504,21 @@ export class SyncEngine {
 
   async ordersEnabled(): Promise<boolean> {
     return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
+  }
+
+  /** #566 M1(b): the client group from the transport when it offers one; null offline or on an older transport. */
+  async clubClientIds(clientId: string): Promise<readonly string[] | null> {
+    const call = this.transport.clubClientIds;
+    if (typeof call !== 'function') return null;
+    try {
+      const response = await call.call(this.transport, clientId);
+      if (response.status !== 200 || response.body === null || typeof response.body !== 'object') return null;
+      const ids = (response.body as { clientIds?: unknown }).clientIds;
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) return null;
+      return ids.length > 0 ? ids as string[] : null;
+    } catch {
+      return null;
+    }
   }
 
   private async requireOrders(entity: EntityName): Promise<void> {
@@ -444,6 +622,7 @@ export class SyncEngine {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
+      if (entity === 'quote' && Object.hasOwn(fields, DISCARD_117_FIELD)) throw new Error('Un borrador no se crea ya descartado.');
       if (checkBeforeWrite) await checkBeforeWrite();
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
       const meta = entity === 'quote' && fields.draft117 && photos && photos.size > 0
@@ -453,6 +632,70 @@ export class SyncEngine {
           : undefined;
       checkCommit?.();
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta);
+      return op;
+    });
+  }
+
+  /** #566: creates the $0 gift order and its redemption in the same local transaction and operation. */
+  createRedemptionGift(
+    giftId: string,
+    fields: Fields,
+    redemption: { id: string; kind: 'create' | 'update'; baseRevision?: number; fields: Fields },
+  ): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('order');
+      if (await this.store.getRecord('order', giftId)) throw new Error('Este pedido ya estaba guardado.');
+      const existing = await this.store.getRecord('redemption', redemption.id);
+      if (redemption.kind === 'create' && existing && !existing.deleted) throw new Error('Este canje ya estaba guardado.');
+      if (redemption.kind === 'update' && (!existing || existing.deleted)) throw new Error('Este canje ya no existe.');
+      const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
+      const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
+      const next = Math.max(localHigh, serverHigh) + 1;
+      const withFolio: Fields = { ...fields, folio: formatFolio(this.identity.deviceCode, next) };
+      if (validateRecord('order', withFolio)) throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+      const fullFields: Fields = redemption.kind === 'update' && existing
+        ? {
+            ...existing.fields,
+            ...redemption.fields,
+            ...(existing.fields.createdBy === undefined ? {} : { createdBy: existing.fields.createdBy }),
+            ...(existing.fields.createdAt === undefined ? {} : { createdAt: existing.fields.createdAt }),
+          }
+        : { ...redemption.fields };
+      if (validateRecord('redemption', fullFields)) throw new Error('Revisa los datos del canje.');
+      const op = this.op('order', giftId, 'create', withFolio, { baseRevision: 0, prevOpId: null });
+      op.redemption = {
+        id: redemption.id,
+        kind: redemption.kind,
+        ...(redemption.baseRevision === undefined ? {} : { baseRevision: redemption.baseRevision }),
+        fields: fullFields,
+      };
+      // #566: a create still writes its redemption together with the gift. A redo keeps the existing (undone)
+      // redemption untouched until the ACK; its provisional gift order can be cleaned up by opId if refused.
+      const companions: LocalRecord[] = redemption.kind === 'create'
+        ? [this.localRecord('redemption', redemption.id, fullFields)]
+        : [];
+      await this.store.saveLocalMutation(this.localRecord('order', giftId, withFolio), op, { [META.folioLocalHigh]: String(next) }, companions);
+      return op;
+    });
+  }
+
+  /** #566: undoes a redemption and cancels its gift order in the same local transaction and operation. */
+  undoRedemption(id: string, patch: Fields, giftCancel?: { orderId: string; fields: Fields }): Promise<Operation> {
+    return this.serializeMutation(async () => {
+      await this.requireOrders('redemption');
+      const existing = await this.store.getRecord('redemption', id);
+      if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      const op = this.op('redemption', id, 'update', patch, {
+        baseRevision: existing.revision,
+        prevOpId: await this.lastPendingOpId('redemption', id),
+      });
+      // #566: both canonical records stay untouched until the ACK. The operation carries the patch and the gift
+      // cancellation with the revisions read, so a refusal without related leaves the intact local view in place.
+      if (giftCancel) {
+        const gift = await this.store.getRecord('order', giftCancel.orderId);
+        op.giftCancel = { orderId: giftCancel.orderId, baseRevision: gift?.revision ?? 0, fields: giftCancel.fields };
+      }
+      await this.store.saveLocalMutation(existing, op);
       return op;
     });
   }
@@ -469,6 +712,8 @@ export class SyncEngine {
       if (existing && !existing.deleted) throw new Error('Este pedido ya estaba guardado.');
       const quoteId = String(fields.quoteId);
       const existingQuote = await this.store.getRecord('quote', quoteId);
+      // #635 pre-handler: a discarded paired draft is inert for Mostrador and Apartar.
+      if (existingQuote && hasDiscard117(existingQuote.fields)) throw new Error('Este borrador fue descartado.');
       const pairedDraft = existingQuote?.fields.draft117 != null;
       if (counterSale) {
         if (counterQuote || booking || fields.booking117 != null) throw new Error('Revisa la cotización antes de guardar.');
@@ -741,6 +986,62 @@ export class SyncEngine {
   }
 
   /**
+   * #635: queues the reversible discard mark as an exclusive discard117 patch keyed by discardId. The revision is the
+   * exact one seen in confirmation or in the discard ACK: it is checked against the current record and never adopted.
+   */
+  async discardQuoteDraft117(
+    quoteId: string,
+    input: QuoteDraftDiscard117Input | string,
+    expectedRevision: number,
+  ): Promise<Operation> {
+    const mark: QuoteDraftDiscard117Input = typeof input === 'string'
+      ? { discardId: input, discardedAt: new Date().toISOString() }
+      : {
+          discardId: input.discardId,
+          ...(input.discardedAt !== undefined
+            ? { discardedAt: input.discardedAt }
+            : { discardedAt: new Date().toISOString() }),
+        };
+    const encoded = encodeDiscard117({ discardId: mark.discardId, discardedAt: String(mark.discardedAt) });
+    if (encoded === null) throw new Error('No se pudo preparar el descarte.');
+    return this.updateWith(
+      'quote', quoteId, { [DISCARD_117_FIELD]: encoded },
+      undefined, undefined, undefined, undefined, true, undefined, expectedRevision,
+    );
+  }
+
+  /** #635 alias matching the domain helper naming. */
+  discardDraft117(
+    quoteId: string,
+    input: QuoteDraftDiscard117Input | string,
+    expectedRevision: number,
+  ): Promise<Operation> {
+    return this.discardQuoteDraft117(quoteId, input, expectedRevision);
+  }
+
+  /**
+   * #635: removes the mark only while its discardId still matches the stored one and on the exact revision seen in the
+   * discard ACK; it never adopts a newer current revision nor chains on pending work.
+   */
+  restoreQuoteDraft117(quoteId: string, discardId: string, expectedRevision: number): Promise<Operation> {
+    return this.updateWith(
+      'quote', quoteId, { [DISCARD_117_FIELD]: null },
+      (existing) => {
+        const marker = readDiscard117(existing.fields);
+        if (marker === null || marker.discardId !== discardId) {
+          throw new Error('El descarte cambió. Vuelve a abrir la cotización.');
+        }
+      },
+      undefined, undefined, undefined, true, undefined, expectedRevision,
+    );
+  }
+
+  /** #635 alias matching the restore action. */
+  restoreDraft117(quoteId: string, discardId: string, expectedRevision: number): Promise<Operation> {
+    return this.restoreQuoteDraft117(quoteId, discardId, expectedRevision);
+  }
+
+  /**
    * Deshacer of a move to the bin (#555): the write names the operation that moved the record as its predecessor, also
    * when that operation already reached the server, so the server accepts it from this phone only while nothing else
    * was written in between.
@@ -778,32 +1079,90 @@ export class SyncEngine {
     prevOverride?: string,
     project = true,
     reactivateRefund117?: Operation['reactivateRefund117'],
+    discardExpectedRevision117?: number,
   ): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      // #635: discard/restore travels as an exclusive discard117 patch with the mark key; old edits never touch a marked draft.
+      const discardPatch117 = entity === 'quote' && Object.hasOwn(patch, DISCARD_117_FIELD);
+      let discardBaseRevision117: number | null = null;
+      if (discardPatch117) {
+        if (!Number.isSafeInteger(discardExpectedRevision117) || (discardExpectedRevision117 as number) < 0) {
+          throw new Error('Revisa el borrador antes de descartarlo.');
+        }
+        const expectedRevision = discardExpectedRevision117 as number;
+        if (existing.revision !== expectedRevision) {
+          throw new Error('El descarte cambió. Vuelve a abrir la cotización.');
+        }
+        const quoteKey = recordKey('quote', id);
+        if ((await this.store.listPending()).some(({ op }) =>
+          mutationKeys(op).includes(quoteKey)
+          || (op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id))) {
+          throw new Error('La cotización tiene cambios pendientes. Vuelve a intentarlo cuando se sincronice.');
+        }
+        discardBaseRevision117 = expectedRevision;
+      }
+      if (discardPatch117 && Object.keys(patch).length !== 1) throw new Error('Revisa el borrador antes de descartarlo.');
+      if (discardPatch117 && hasDiscard117(existing.fields)
+        && !(patch[DISCARD_117_FIELD] === null)) throw new Error('Este borrador ya está descartado.');
+      if (entity === 'quote' && hasDiscard117(existing.fields)
+        && !(discardPatch117 && patch[DISCARD_117_FIELD] === null)) throw new Error('Este borrador fue descartado.');
+      let quoteDiscardId117: string | null = null;
+      let quoteDiscardFields117: Fields | null = null;
+      if (discardPatch117) {
+        const value = patch[DISCARD_117_FIELD];
+        const workshop = pairedDraftWorkshop117(existing.fields);
+        if (workshop === null) throw new Error('Esta cotización no es un borrador pareado.');
+        const owner = { workshop, proposal: id, session: 'local' };
+        if (typeof value === 'string') {
+          const marker = parseDiscard117(value);
+          if (marker === null || encodeDiscard117({ discardId: marker.discardId, discardedAt: marker.discardedAt }) !== value) {
+            throw new Error('No se pudo preparar el descarte.');
+          }
+          const marked = markDiscardDraft117(existing.fields, owner, {
+            discardId: marker.discardId,
+            discardedAt: marker.discardedAt,
+          });
+          if (marked === null) throw new Error('Esta cotización no es un borrador pareado.');
+          quoteDiscardId117 = marker.discardId;
+          quoteDiscardFields117 = marked;
+        } else if (value === null) {
+          const marker = readDiscard117(existing.fields);
+          if (marker === null) throw new Error('Este borrador no está descartado.');
+          const stripped = withdrawDiscard117(existing.fields, owner);
+          if (stripped === null) throw new Error('Esta cotización no es un borrador pareado.');
+          quoteDiscardId117 = marker.discardId;
+          quoteDiscardFields117 = stripped;
+        } else {
+          throw new Error('No se pudo preparar el descarte.');
+        }
+      }
       const presentations = changesPresentations(entity, patch);
       const pureSettingShelf = entity === 'setting' && id === SETTING_ID
         && Object.keys(patch).length === 1 && Object.hasOwn(patch, 'shelf117');
-      const chain = prevOverride !== undefined
-        ? { baseRevision: existing.revision, prevOpId: prevOverride }
-        : reactivateRefund117 !== undefined
-          ? { baseRevision: existing.revision, prevOpId: null }
-          : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
-            || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
-            || changesBin555(entity, patch) || presentations || changesTrackNew117(entity, patch)
-          ? {
-              baseRevision: presentations
-                ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
-                : pureSettingShelf
-                  ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
-                  : existing.revision,
-              prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
-            }
-          : {};
+      const chain = discardBaseRevision117 !== null
+        ? { baseRevision: discardBaseRevision117, prevOpId: null }
+        : prevOverride !== undefined
+          ? { baseRevision: existing.revision, prevOpId: prevOverride }
+          : reactivateRefund117 !== undefined
+            ? { baseRevision: existing.revision, prevOpId: null }
+            : isProtected(entity) || changesPricing(entity, patch) || changesDeliveryRules(entity, patch)
+              || changesShelf541(entity, patch) || changesPaymentChecks117(entity, patch) || changesDates547(entity, patch)
+              || changesBin555(entity, patch) || changesPage117(entity, patch) || presentations || changesTrackNew117(entity, patch)
+            ? {
+                baseRevision: presentations
+                  ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesPresentations)
+                  : pureSettingShelf
+                    ? await this.pendingChainBaseRevision(entity, id, existing.revision, changesShelf541)
+                    : existing.revision,
+                prevOpId: await this.lastPendingOpId(entity, id, changesShelf541(entity, patch)),
+              }
+            : {};
       const op = this.op(entity, id, 'update', patch, chain);
+      if (discardPatch117 && quoteDiscardId117 !== null) op.discardId = quoteDiscardId117;
       if (reactivateRefund117 !== undefined) {
         op.reactivateRefund117 = {
           confirmedCents: reactivateRefund117.confirmedCents,
@@ -812,7 +1171,7 @@ export class SyncEngine {
         };
       }
       let meta: Record<string, string | null> = {};
-      const nextFields: Fields = { ...existing.fields, ...patch };
+      const nextFields: Fields = quoteDiscardFields117 ?? { ...existing.fields, ...patch };
       // #560: turning tracking back on locally invalidates the previous activation's code; only a new Worker ACK brings the next one.
       if (project && entity === 'order' && patch.track117 !== undefined
         && trackSwitch117(readTrack117(existing.fields.track117), readTrack117(patch.track117)) === 'enciende') {
@@ -1167,12 +1526,12 @@ export class SyncEngine {
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
     // #621: solo setting:global cuyo primer hold es un update con shelf117 ajusta por campo: los updates de campos
     // disjuntos siguen con su CAS/prev originales. Las demás fichas retenidas bloquean enteras, también sus updates.
-    // Un create material con presentaciones puede quedar en hold: su update/delete dependiente no viaja en el mismo
-    // lote, donde el Worker podría responderlo como gone mientras retiene el create.
+    // Un create material con presentaciones o un canje Club pueden quedar en hold: su update/delete dependiente no
+    // viaja en el mismo lote, donde el Worker podría responderlo como gone mientras retiene el create.
     const heldInPass = new Map<string, Set<string> | null>();
     for (;;) {
       const pending = await this.store.listPending();
-      const holdableMaterialCreates = new Set<string>();
+      const holdableCreates = new Set<string>();
       // Once the server anonymized the record there is nothing to correct first, and the answer to what waits is what
       // finishes the cleanup of this device (#222).
       const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
@@ -1198,8 +1557,10 @@ export class SyncEngine {
         if (held.has(key)) return false;
         const hold = heldInPass.get(key);
         if (hold === undefined) {
-          if (holdableMaterialCreates.has(key) && (op.kind === 'update' || op.kind === 'delete')) return false;
-          if (op.kind === 'create' && changesPresentations(op.entity, op.fields)) holdableMaterialCreates.add(key);
+          if (holdableCreates.has(key) && (op.kind === 'update' || op.kind === 'delete')) return false;
+          if (op.kind === 'create' && (changesPresentations(op.entity, op.fields) || op.redemption !== undefined)) {
+            for (const mutationKey of mutationKeys(op)) holdableCreates.add(mutationKey);
+          }
           return true;
         }
         if (hold === null || op.kind !== 'update') return false;
@@ -1222,7 +1583,7 @@ export class SyncEngine {
       // The server answers a prefix when its per-request D1 budget runs out; the rest stays pending
       // and goes in the next push of this same loop.
       if (body.results.length === 0 || body.results.length > batch.length) return this.finish(report, 'backoff');
-      const heldByServer = await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+      const heldByServer = await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report, epoch);
       for (const [key, hold] of heldByServer.held) {
         const previous = heldInPass.get(key);
         if (previous === null) continue;
@@ -1339,7 +1700,7 @@ export class SyncEngine {
     return server;
   }
 
-  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<{ held: Map<string, Set<string> | null> }> {
+  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport, epoch: string): Promise<{ held: Map<string, Set<string> | null> }> {
     // Reversal ops materialized beside a guest reactivation follow the order operation that owns their reversal ids.
     const pairedByOrder = new Map<string, PendingOp[]>();
     for (const entry of batch) {
@@ -1360,20 +1721,26 @@ export class SyncEngine {
     const rejectedCounterSales = new Set<string>();
     const authoritativeQuotes = new Set<string>();
     const failedReversals: Operation[] = [];
+    const failedPageVisibility: Operation[] = [];
+    const restorePageSetting: Operation[] = [];
+    const restorePageModel: Operation[] = [];
     const heldOpIds = new Set<string>();
     const held = new Map<string, Set<string> | null>();
+    const clubAcks = readClubAcks117(await this.store.getMeta(CLUB_ACK_117));
+    let clubAckRecorded = false;
 
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
-      if (result.status === 'invalid' && result.reason === PRESENTATIONS_HOLD_REASON) {
-        // #615/#621: la fase lectora o el rollback retienen las presentaciones o shelf117. La op y su proyección
-        // siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta si el servidor ya lo admite.
+      if (result.status === 'invalid' && result.reason !== undefined && HELD_WRITE_REASONS.has(result.reason)) {
+        // #615/#621/#566: la fase lectora, el rollback o la bandera Club retienen escrituras recuperables. La op, su
+        // proyección y sus dependientes siguen en el outbox; este pase no repite ese ajuste y el siguiente lo reintenta
+        // si el servidor ya lo admite.
         heldOpIds.add(entry.op.opId);
-        const key = opRecordKey(entry.op);
-        const previous = held.get(key);
-        if (previous !== null) {
-          if (isSettingGlobalShelfUpdateHold(entry.op)) {
+        for (const key of mutationKeys(entry.op)) {
+          const previous = held.get(key);
+          if (previous === null) continue;
+          if (isSettingGlobalShelfUpdateHold(entry.op) && key === opRecordKey(entry.op)) {
             const fingerprints = adjustmentFingerprints(entry.op);
             if (previous === undefined) held.set(key, new Set(fingerprints));
             else for (const fingerprint of fingerprints) previous.add(fingerprint);
@@ -1404,6 +1771,15 @@ export class SyncEngine {
         }
         return;
       }
+      const pageVisibility = entry.op.pageVisibility117;
+      const pageVisibilityAckProblem = pageVisibility && (result.status === 'applied' || result.status === 'duplicate')
+        ? pageVisibilityAckProblem117(entry.op, result) : null;
+      if (pageVisibilityAckProblem) {
+        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: pageVisibilityAckProblem, record: result.record });
+        report.failed += 1;
+        failedPageVisibility.push(entry.op);
+        return;
+      }
       const initialPayment = entry.op.initialPayment;
       const missingInitialPayment = initialPayment && (result.status === 'applied' || result.status === 'duplicate')
         && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
@@ -1413,7 +1789,40 @@ export class SyncEngine {
         && changesPresentations(entry.op.entity, entry.op.fields)) {
         rejectedPresentations.add(recordKey(entry.op.entity, entry.op.entityId));
       }
-      if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
+      const localRedemption = entry.op.redemption;
+      const adoptedRemote = result.status === 'invalid' && result.reason === 'id_in_use'
+        ? (entry.op.entity === 'redemption' && entry.op.kind === 'create'
+          ? result.record
+          : localRedemption
+            ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+            : null)
+        : null;
+      let adoptedRedemption = false;
+      if (adoptedRemote) {
+        const stored = fromRemote(adoptedRemote);
+        const storedFields = { id: stored.id, ...stored.fields } as unknown as ClubRedemption;
+        if (localRedemption) {
+          const localFields = { id: localRedemption.id, ...localRedemption.fields } as unknown as ClubRedemption;
+          latest.set(recordKey('redemption', stored.id), stored);
+          // The local gift never reached the server: it goes now, not at the next pull (m9). When the server keeps a
+          // gift with the same id, `result.record` below puts the server's copy back.
+          if (entry.op.entity === 'order') latest.set(recordKey('order', entry.op.entityId), tombstone('order', entry.op.entityId));
+          try {
+            const resolved = resolveRedemptionRace(localFields, storedFields);
+            if (resolved.extraGiftOrderId && resolved.extraGiftOrderId !== entry.op.entityId) {
+              latest.set(recordKey('order', resolved.extraGiftOrderId), tombstone('order', resolved.extraGiftOrderId));
+            }
+          } catch {
+            // Another record of the same card won: the local one was never stored either.
+            if (localRedemption.kind === 'create') latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+          }
+        } else {
+          latest.set(recordKey('redemption', stored.id), stored);
+        }
+        adoptedRedemption = true;
+        removeOpIds.push(entry.op.opId);
+        report.pushed += 1;
+      } else if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
         const reason = missingInitialPayment ? 'missing_order_payment' : result.status === 'gone' ? 'gone' : result.reason ?? 'invalid';
         failed.push({ localSeq: entry.localSeq, op: entry.op, reason, record: result.record });
         if (result.status === 'gone') {
@@ -1428,6 +1837,11 @@ export class SyncEngine {
           report.gone += 1;
         } else {
           report.pushed += 1;
+          if (carriesClubAck117(entry.op) && (result.status === 'applied' || result.status === 'duplicate')) {
+            clubAcks.delete(entry.op.opId);
+            clubAcks.set(entry.op.opId, result.status);
+            clubAckRecorded = true;
+          }
         }
       }
       if (result.record) latest.set(recordKey(result.record.entity, result.record.id), fromRemote(result.record));
@@ -1435,14 +1849,48 @@ export class SyncEngine {
         latest.set(recordKey(related.entity, related.id), fromRemote(related));
         if (related.entity === 'quote' && !related.deleted) authoritativeQuotes.add(related.id);
       }
+      // #566: the durable receipt may return only the verified canonical identity when the record's state changed.
+      // It reconciles the temporary key without re-injecting old related fields; the current state arrives by pull.
+      const canonical = new Map((result.canonical ?? []).map((item) => [item.entity, item.id] as const));
+      if (pageVisibility && result.status !== 'applied' && result.status !== 'duplicate'
+        && !result.related?.some((record) => record.entity === 'setting' && record.id === pageVisibility.settingId)) {
+        // Refusal without the canonical setting: never keep the optimistic durable marker on this phone.
+        restorePageSetting.push(entry.op);
+      }
+      if (pageVisibility && result.status === 'invalid' && !result.record) restorePageModel.push(entry.op);
       // A create the server never stored (the quote already has an order, the parent was deleted)
       // leaves a local tombstone instead of an orphan record that would never synchronize.
       const neverStored = (result.status === 'conflict' || result.status === 'gone') && result.record?.id !== entry.op.entityId;
       if (neverStored && (entry.op.kind === 'create' || entry.op.kind === 'append' || !result.record)) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
       }
-      if (result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
+      if (!adoptedRedemption && result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      // #566 m-c: the Worker may store a create under another id, as a Club gift and its redemption under the group's
+      // canonical holder (a phone offline without its cached group, an older app). The answer is `applied` with the
+      // server's ids, which `latest` already holds: the local copies under the old ids go, or the phone would keep two
+      // gifts and two redemptions of the same card.
+      const storedByServer = result.status === 'applied' || result.status === 'duplicate';
+      const canonicalOrder = entry.op.entity === 'order' ? canonical.get('order') : undefined;
+      if (storedByServer && entry.op.kind === 'create'
+        && ((result.record && result.record.entity === entry.op.entity && result.record.id !== entry.op.entityId)
+          || (canonicalOrder !== undefined && canonicalOrder !== entry.op.entityId))) {
+        latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      const storedRedemption = storedByServer && localRedemption
+        ? result.related?.find((item) => item.entity === 'redemption' && !item.deleted) ?? null
+        : null;
+      const canonicalRedemption = storedByServer ? canonical.get('redemption') : undefined;
+      const redemptionId = storedRedemption?.id ?? canonicalRedemption;
+      if (localRedemption && redemptionId !== undefined && redemptionId !== localRedemption.id) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
+      }
+      // A refused redemption written with its gift: a new one goes, a redo takes back the server's copy (it comes in
+      // `related`), so the card never shows a redemption the server does not have.
+      if (!adoptedRedemption && localRedemption && ['invalid', 'conflict', 'gone'].includes(result.status)
+        && localRedemption.kind === 'create' && !result.related?.some((item) => item.entity === 'redemption' && item.id === localRedemption.id)) {
+        latest.set(recordKey('redemption', localRedemption.id), tombstone('redemption', localRedemption.id));
       }
       if (entry.op.counterQuote && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         const quoteId = String(entry.op.fields.quoteId);
@@ -1486,6 +1934,38 @@ export class SyncEngine {
       if (!latest.has(orderKey) && reversal.previousOrderFields) {
         const local = await this.store.getRecord('order', op.entityId);
         if (local && !local.deleted) latest.set(orderKey, { ...local, fields: { ...reversal.previousOrderFields } });
+      }
+    }
+    for (const op of failedPageVisibility) {
+      const companion = op.pageVisibility117;
+      if (!companion) continue;
+      const modelKey = recordKey('model', op.entityId);
+      if (!latest.has(modelKey) && companion.previousModelFields) {
+        const local = await this.store.getRecord('model', op.entityId);
+        if (local && !local.deleted) latest.set(modelKey, { ...local, fields: { ...companion.previousModelFields } });
+      }
+      const settingKey = recordKey('setting', companion.settingId);
+      if (!latest.has(settingKey) && companion.previousSettingFields) {
+        const local = await this.store.getRecord('setting', companion.settingId);
+        if (local && !local.deleted) latest.set(settingKey, { ...local, fields: { ...companion.previousSettingFields } });
+      }
+    }
+    for (const op of restorePageSetting) {
+      const companion = op.pageVisibility117;
+      if (!companion) continue;
+      const settingKey = recordKey('setting', companion.settingId);
+      if (!latest.has(settingKey) && companion.previousSettingFields) {
+        const local = await this.store.getRecord('setting', companion.settingId);
+        if (local && !local.deleted) latest.set(settingKey, { ...local, fields: { ...companion.previousSettingFields } });
+      }
+    }
+    for (const op of restorePageModel) {
+      const companion = op.pageVisibility117;
+      if (!companion) continue;
+      const modelKey = recordKey('model', op.entityId);
+      if (!latest.has(modelKey) && companion.previousModelFields) {
+        const local = await this.store.getRecord('model', op.entityId);
+        if (local && !local.deleted) latest.set(modelKey, { ...local, fields: { ...companion.previousModelFields } });
       }
     }
 
@@ -1582,13 +2062,53 @@ export class SyncEngine {
       ...redactedFailed.flatMap((entry) => entry.record ? [entry.record.fields] : []),
     ];
     const answered = batch.filter(({ op }) => !heldOpIds.has(op.opId)).map(({ op }) => op);
+    const meta = await this.personalTraces(records, withheld, answered, protectedFields);
+    // A receipt belongs only to the store and epoch that sent the operation; an epoch reset or wipe invalidates it.
+    if (clubAckRecorded && ((await this.store.getMeta(META.epoch)) ?? '') === epoch) {
+      meta[CLUB_ACK_117] = JSON.stringify(Object.fromEntries([...clubAcks].slice(-CLUB_ACK_LIMIT_117)));
+    }
+    const discardOutcomes: QuoteDiscard117Outcome[] = [];
+    results.forEach((result, index) => {
+      const entry = batch[index];
+      if (!entry || heldOpIds.has(entry.op.opId)) return;
+      const opInfo = quoteDiscard117Op117(entry.op);
+      if (opInfo === null) return;
+      const acknowledged = result.status === 'applied' || result.status === 'duplicate';
+      discardOutcomes.push({
+        opId: entry.op.opId,
+        quoteId: entry.op.entityId,
+        discardId: opInfo.discardId,
+        action: opInfo.action,
+        status: acknowledged
+          ? 'acknowledged'
+          : result.status === 'conflict'
+            ? 'conflict'
+            : result.status === 'gone'
+              ? 'gone'
+              : 'failed',
+        reason: acknowledged ? null : (result.reason ?? result.status),
+        discardedAt: opInfo.discardedAt,
+        baseRevision: typeof entry.op.baseRevision === 'number' ? entry.op.baseRevision : null,
+        canonicalRevision: result.record?.revision ?? null,
+      });
+    });
+    if (discardOutcomes.length > 0) {
+      const previous = quoteDiscard117Outcome117(await this.store.getMeta(META.quoteDiscard117Outcomes));
+      const byOp = new Map(previous.map((entry) => [entry.opId, entry]));
+      for (const outcome of discardOutcomes) byOp.set(outcome.opId, outcome);
+      const deletedQuotes = new Set(records.filter((record) => record.entity === 'quote' && record.deleted).map((record) => record.id));
+      const next = [...byOp.values()]
+        .filter((entry) => !deletedQuotes.has(entry.quoteId))
+        .slice(-QUOTE_DISCARD117_OUTCOMES_LIMIT);
+      meta[META.quoteDiscard117Outcomes] = next.length > 0 ? JSON.stringify(next) : null;
+    }
     await this.store.applyPushResults({
       removeOpIds,
       records,
       conflicts: redactedConflicts,
       failed: redactedFailed,
       withheld,
-      meta: await this.personalTraces(records, withheld, answered, protectedFields),
+      meta,
     });
     return { held };
   }
@@ -1882,6 +2402,7 @@ export class SyncEngine {
         [META.recovered]: JSON.stringify(recovered),
         [META.restorePull]: '1',
         ...hiddenAfterRestore,
+        [META.clubAck117]: null,
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,
@@ -2003,6 +2524,26 @@ export class SyncEngine {
   }
 }
 
+function readClubAcks117(raw: string | null): Map<string, ClubAck117> {
+  const acks = new Map<string, ClubAck117>();
+  if (raw === null) return acks;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return acks;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return acks;
+  for (const [opId, status] of Object.entries(parsed as Record<string, unknown>)) {
+    if (opId.length > 0 && (status === 'applied' || status === 'duplicate')) acks.set(opId, status);
+  }
+  return new Map([...acks].slice(-CLUB_ACK_LIMIT_117));
+}
+
+function carriesClubAck117(op: Operation): boolean {
+  return op.redemption !== undefined || (op.entity === 'redemption' && op.kind === 'update');
+}
+
 function mutationKeys(op: Operation): string[] {
   const counterReversal = op.counterReversal117;
   return [
@@ -2014,6 +2555,9 @@ function mutationKeys(op: Operation): string[] {
       recordKey('payment', counterReversal.payment.id),
       recordKey('quote', counterReversal.quote.id),
     ] : []),
+    ...(op.pageVisibility117 ? [recordKey('setting', op.pageVisibility117.settingId)] : []),
+    ...(op.redemption ? [recordKey('redemption', op.redemption.id)] : []),
+    ...(op.giftCancel ? [recordKey('order', op.giftCancel.orderId)] : []),
   ];
 }
 

@@ -6,6 +6,12 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 
 ## Evidencias disponibles
 
+- [E-565 · Mi página y registros legados](E-565-mi-pagina-web.md)
+- [E-566 · Club Florece y confirmación del canje](E-566-club-web.md)
+- [E-635 · Descartar y recuperar un borrador](E-635-descartar-borrador-v117.md)
+- [E-636 · Retrato privado y Contactar](E-636-retrato-contacto-v117.md)
+- [E-640 · Preparación del despliegue p7](E-640-activacion-taller-p7-v117.md)
+
 - [E-086 · Validación de la landing L-06](E-086-landing-l06.md).
 
 - [E-001 — fuente de verdad y conciliación del Project](E-001-source-of-truth-and-project-reconciliation.md)

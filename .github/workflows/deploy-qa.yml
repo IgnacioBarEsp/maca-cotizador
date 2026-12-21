@@ -34,19 +34,27 @@ on:
         type: boolean
         default: false
       preparar_reversion_presentaciones:
-        description: 'Histórico #615 deshabilitado en el flujo p6: se rechaza si es true'
+        description: 'Histórico #615 deshabilitado en el flujo p7: se rechaza si es true'
         type: boolean
         default: false
       activar_presentaciones:
-        description: 'Histórico #615 deshabilitado en el flujo p6: se rechaza si es true'
+        description: 'Histórico #615 deshabilitado en el flujo p7: se rechaza si es true'
         type: boolean
         default: false
       preparar_pedidos:
-        description: 'Preparar lector p6: publicar pedidos en pausa con Presentaciones activa'
+        description: 'Histórico #628 deshabilitado en el flujo p7: se rechaza si es true'
         type: boolean
         default: false
       activar_pedidos:
-        description: 'Activar pedidos si la versión activa previa es el lector p6 en pausa'
+        description: 'Histórico #628 deshabilitado en el flujo p7: se rechaza si es true'
+        type: boolean
+        default: false
+      preparar_taller_p7:
+        description: 'Preparar lector p7: nuevas escrituras en pausa, Pedidos y Presentaciones activos'
+        type: boolean
+        default: false
+      activar_taller_p7:
+        description: 'Activar taller p7 si el lector previo está en pausa con revisión 7, UUID y mismo SHA'
         type: boolean
         default: false
 
@@ -139,7 +147,10 @@ jobs:
           ACTIVAR_PRESENTACIONES: ${{ inputs.activar_presentaciones }}
           PREPARAR_PEDIDOS: ${{ inputs.preparar_pedidos }}
           ACTIVAR_PEDIDOS: ${{ inputs.activar_pedidos }}
-          EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED: ${{ inputs.preparar_pedidos == false }}
+          PREPARAR_TALLER_P7: ${{ inputs.preparar_taller_p7 }}
+          ACTIVAR_TALLER_P7: ${{ inputs.activar_taller_p7 }}
+          EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED: ${{ inputs.preparar_taller_p7 == false }}
+          EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED: ${{ inputs.preparar_taller_p7 == false }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
           QA_ENTRY_ART_KV_ID: ${{ secrets.QA_ENTRY_ART_KV_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -151,27 +162,27 @@ jobs:
         # «maca» a «maca-wN-<id>»: antes de publicar, nada pendiente en Ajustes › Guardado (README).
         run: |
           set -euo pipefail
-          # #628: el flujo que exporta p6 no acepta las entradas históricas de corte de Presentaciones (#615):
-          # nunca puede apagar pedidos, enlaces ni Presentaciones por esa vía. Aquel contrato solo pertenece a
-          # su flujo/base p5 anterior al corte; aquí se rechaza antes de exportar, configurar o migrar.
-          if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-            echo "::error::Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6. No se exportó la web."
+          # #640: el flujo p7 no acepta las entradas históricas de pedidos (#628) ni de Presentaciones (#615).
+          # Nunca puede apagar Pedidos, enlaces ni Presentaciones por esas vías: se rechazan antes de exportar.
+          if [[ "${EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" || "${PREPARAR_PEDIDOS:-false}" == "true" || "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+            echo "::error::Las entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7. No se exportó la web."
             exit 1
           fi
-          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
-            echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se exportó la web."
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" && "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar el taller p7 en el mismo despacho. No se exportó la web."
             exit 1
           fi
           if [[ ! "$QA_WORKSHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
             echo "::error::Falta QA_WORKSHOP_ID o no es un ID de taller válido. No se exportó la web."
             exit 1
           fi
-          # #628: el mismo indicador de pedidos controla la API y la exportación web. La preparación p6 lo apaga;
-          # la activación y la publicación habitual posterior lo conservan en el literal exacto que lee la app.
-          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" ]]; then
-            export EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED=false
+          # #640: Pedidos y Presentaciones siguen activos en las tres fases p7. La preparación pausa solo las
+          # cuatro escrituras nuevas, también en la exportación web; activar y publicar las habilitan exactamente.
+          export EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED=true
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" ]]; then
+            export EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED=false
           else
-            export EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED=true
+            export EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED=true
           fi
           export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL%/}"
           export APP_VARIANT=aislado WORKSHOP_ID="$QA_WORKSHOP_ID"
@@ -252,25 +263,42 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
           QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
+          QA_PUBLIC_PAGE_PROXY_SECRET: ${{ secrets.QA_PUBLIC_PAGE_PROXY_SECRET }}
           MIGRAR_SIN_RESPALDO_CIFRADO: ${{ inputs.migrar_sin_respaldo_cifrado }}
           HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
           HOLD_MATERIAL_PRESENTATIONS117: ${{ inputs.preparar_reversion_presentaciones }}
           ACTIVAR_PRESENTACIONES: ${{ inputs.activar_presentaciones }}
           PREPARAR_PEDIDOS: ${{ inputs.preparar_pedidos }}
           ACTIVAR_PEDIDOS: ${{ inputs.activar_pedidos }}
+          PREPARAR_TALLER_P7: ${{ inputs.preparar_taller_p7 }}
+          ACTIVAR_TALLER_P7: ${{ inputs.activar_taller_p7 }}
         shell: bash
         run: |
-          # #628: bloqueo temprano de las entradas históricas #615 antes de configurar, migrar o publicar. El
-          # flujo p6 solo publica Presentaciones activa, pedidos según su fase y seguimiento con su límite.
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-            echo "::error::Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6. No se configuró, migró ni publicó nada."
+          # #640: bloqueo temprano de las entradas históricas de pedidos y Presentaciones antes de configurar,
+          # migrar o publicar. El flujo p7 conserva Pedidos y Presentaciones activos y usa preparar/activar_taller_p7.
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" || "${PREPARAR_PEDIDOS:-false}" == "true" || "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+            echo "::error::Las entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7. No se configuró, migró ni publicó nada."
             exit 1
           fi
-          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
-            echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se aplicaron migraciones."
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" && "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar el taller p7 en el mismo despacho. No se aplicaron migraciones."
             exit 1
+          fi
+          # #565: el secreto del proxy de la página pública es opcional. Solo se admite en activación o
+          # publicación normal p7 (preparación no abre la página pública); sin valor, el despliegue no cambia.
+          if [[ "${PREPARAR_TALLER_P7:-false}" != "true" && -n "${QA_PUBLIC_PAGE_PROXY_SECRET:-}" ]]; then
+            if (( ${#QA_PUBLIC_PAGE_PROXY_SECRET} < 32 )); then
+              echo "::error::QA_PUBLIC_PAGE_PROXY_SECRET no tiene una longitud válida. No se configuró, migró ni publicó nada."
+              exit 1
+            fi
           fi
           previous_es_lector_pedidos=false
+          previous_es_taller_p7=ausente
+          previous_es_lector_p7=false
+          previous_es_lector_p7_pausa=false
+          previous_es_lector_p7_activo=false
+          club_corte_previo=""
+          club_corte_desde_metadata=false
           umask 077
           temporary=$(mktemp -d)
           config=wrangler.deploy.jsonc
@@ -280,8 +308,16 @@ jobs:
           const env = process.env;
           const prepararPresentaciones = env.HOLD_MATERIAL_PRESENTATIONS117 === 'true';
           const activarPresentaciones = env.ACTIVAR_PRESENTACIONES === 'true';
-          if (prepararPresentaciones || activarPresentaciones) {
-            console.error('Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6.');
+          const prepararPedidos = env.PREPARAR_PEDIDOS === 'true';
+          const activarPedidos = env.ACTIVAR_PEDIDOS === 'true';
+          if (prepararPresentaciones || activarPresentaciones || prepararPedidos || activarPedidos) {
+            console.error('Las entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7.');
+            process.exit(1);
+          }
+          const prepararTallerP7 = env.PREPARAR_TALLER_P7 === 'true';
+          const activarTallerP7 = env.ACTIVAR_TALLER_P7 === 'true';
+          if (prepararTallerP7 && activarTallerP7) {
+            console.error('No se pueden preparar y activar el taller p7 en el mismo despacho.');
             process.exit(1);
           }
           let origin;
@@ -299,17 +335,11 @@ jobs:
             console.error('wrangler.app.jsonc no usa la entrada aislada src/isolated.ts.');
             process.exit(1);
           }
-          // #628: metadata pública de release para certificar en la activación que el lector p6 en pausa
+          // #640: metadata pública de release para certificar en la activación que el lector p7 en pausa
           // procede del mismo commit que activa. Un SHA ausente o incompleto detiene el despacho antes de migrar.
           const releaseSha = env.GITHUB_SHA ?? '';
           if (!/^[0-9a-f]{40}$/.test(releaseSha)) {
             console.error('Falta GITHUB_SHA o no es un SHA completo de 40 caracteres hexadecimales.');
-            process.exit(1);
-          }
-          const prepararPedidos = env.PREPARAR_PEDIDOS === 'true';
-          const activarPedidos = env.ACTIVAR_PEDIDOS === 'true';
-          if (prepararPedidos && activarPedidos) {
-            console.error('No se pueden preparar y activar pedidos en el mismo despacho.');
             process.exit(1);
           }
           config.name = env.QA_WORKER_NAME;
@@ -325,11 +355,25 @@ jobs:
           config.version_metadata = { binding: 'CF_VERSION_METADATA' };
           if (env.HOLD_ACCOUNT_REMOVAL117 === 'true') config.vars.HOLD_ACCOUNT_REMOVAL117 = 'true';
           else delete config.vars.HOLD_ACCOUNT_REMOVAL117;
-          // #628: las entradas históricas #615 ya se rechazaron; p6 nunca apaga Presentaciones y solo deja
-          // pedidos en pausa durante su preparación. El seguimiento no se desactiva por esa vía histórica.
+          // #640: las entradas históricas ya se rechazaron; p7 conserva siempre Pedidos y Presentaciones
+          // activos. La preparación pausa solo las cuatro escrituras nuevas y retira PUBLIC_PAGE_WORKSHOP;
+          // activar y publicar las fijan al literal exacto "true" para el taller real.
           delete config.vars.HOLD_MATERIAL_PRESENTATIONS117;
-          if (prepararPedidos) delete config.vars.ORDER_EXTENSIONS117_ENABLED;
-          else config.vars.ORDER_EXTENSIONS117_ENABLED = 'true';
+          delete config.vars.CLUB_HISTORICAL_CUTOFF117;
+          config.vars.ORDER_EXTENSIONS117_ENABLED = 'true';
+          const p7WriterFlags = [
+            'QUOTE_DRAFT_DISCARD117_ENABLED',
+            'CLIENT_PROFILE_EXTENSIONS117_ENABLED',
+            'CLUB_REDEMPTION117_ENABLED',
+            'PAGE_EDITOR117_ENABLED',
+          ];
+          if (prepararTallerP7) {
+            for (const flag of p7WriterFlags) delete config.vars[flag];
+            delete config.vars.PUBLIC_PAGE_WORKSHOP;
+          } else {
+            for (const flag of p7WriterFlags) config.vars[flag] = 'true';
+            config.vars.PUBLIC_PAGE_WORKSHOP = env.QA_WORKSHOP_ID;
+          }
           const publicTrackExplicit = env.PUBLIC_TRACK;
           const publicTrackActivo = publicTrackExplicit === undefined ? true : publicTrackExplicit === '1';
           if (publicTrackActivo) {
@@ -347,6 +391,29 @@ jobs:
             config.vars.PUBLIC_TRACK = '1';
           } else {
             delete config.vars.PUBLIC_TRACK;
+          }
+          // #565: página pública abierta (activación o publicación normal): límites explícitos para que
+          // limitPublic no falle cerrado. Se reemplazan solo esos dos nombres y se conservan TRACK y los demás.
+          if (!prepararTallerP7) {
+            const publicRateLimits = new Map([
+              ['PUBLIC_RATE_LIMITER', { name: 'PUBLIC_RATE_LIMITER', namespace_id: '2471', simple: { limit: 60, period: 60 } }],
+              ['PUBLIC_IMAGE_RATE_LIMITER', { name: 'PUBLIC_IMAGE_RATE_LIMITER', namespace_id: '2472', simple: { limit: 240, period: 60 } }],
+            ]);
+            const seenPublic = new Set();
+            const consolidated = [];
+            for (const binding of Array.isArray(config.ratelimits) ? config.ratelimits : []) {
+              const canonical = publicRateLimits.get(binding?.name);
+              if (!canonical) {
+                consolidated.push(binding);
+              } else if (!seenPublic.has(binding.name)) {
+                consolidated.push(canonical);
+                seenPublic.add(binding.name);
+              }
+            }
+            for (const [name, canonical] of publicRateLimits) {
+              if (!seenPublic.has(name)) consolidated.push(canonical);
+            }
+            config.ratelimits = consolidated;
           }
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
@@ -381,15 +448,16 @@ jobs:
           NODE
           ) || { echo "::error::QA debe tener una única versión activa para permitir rollback."; exit 1; }
           # #628: defensa adicional contra las entradas históricas #615 aun antes de consultar la compatibilidad.
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" ]]; then
-            echo "::error::Las entradas históricas preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p6. No se aplicaron migraciones."
+          # #640: también se rechazan las entradas históricas de pedidos (#628) antes de consultar o migrar.
+          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" || "${PREPARAR_PEDIDOS:-false}" == "true" || "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
+            echo "::error::Las entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7. No se aplicaron migraciones."
+            exit 1
+          fi
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" && "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar el taller p7 en el mismo despacho. No se aplicaron migraciones."
             exit 1
           fi
           if [[ "${HOLD_ACCOUNT_REMOVAL117:-false}" != "true" ]]; then
-            if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
-              echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se aplicaron migraciones."
-              exit 1
-            fi
             api_origin="${EXPO_PUBLIC_API_URL%/}"
             if [[ ! "$api_origin" =~ ^https://[^/?#]+$ ]]; then
               echo "::error::EXPO_PUBLIC_API_URL no es un origen https válido para comprobar la compatibilidad. No se aplicaron migraciones."
@@ -423,11 +491,11 @@ jobs:
               exit 1
             fi
           fi
-          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" && "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
-            echo "::error::No se pueden preparar y activar pedidos en el mismo despacho. No se aplicaron migraciones."
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" && "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
+            echo "::error::No se pueden preparar y activar el taller p7 en el mismo despacho. No se aplicaron migraciones."
             exit 1
           fi
-          # #615 presentaciones: guarda reutilizada en p6 para exigir el escritor v5 activo exacto de la base.
+          # #615 presentaciones: guarda reutilizada en p7 para exigir el escritor v5 activo exacto de la base.
           previous_es_lector_presentaciones=false
           api_origin="${EXPO_PUBLIC_API_URL%/}"
             if [[ ! "$api_origin" =~ ^https://[^/?#]+$ ]]; then
@@ -466,33 +534,57 @@ jobs:
               exit 1
             fi
             previous_es_lector_presentaciones=true
-          # #628 pedidos: la base vigente es el lector p5 con Presentaciones activa.
-          # - Preparación (preparar_pedidos): acepta esa base real sin x-maca-release-sha (o un p6 ya en pausa) y publica p6 en pausa.
-          # - Activación explícita (activar_pedidos): exige el lector p6 previo exacto en estado pausa y procedente del mismo GITHUB_SHA.
-          # - Publicación habitual posterior: exige el escritor p6 previo exacto en estado activo; admite otro SHA más nuevo de main.
-          # Las entradas históricas #615 ya se rechazaron; p6 siempre comprueba su lector de pedidos.
+          # #640 taller p7: Pedidos y Presentaciones siguen activos en todas las fases.
+          # - Preparación (preparar_taller_p7): acepta la base p6 activa verificada o un lector p7 previo en pausa.
+          # - Activación explícita (activar_taller_p7): exige p7 en pausa, revisión 7, UUID CF y el mismo GITHUB_SHA.
+          # - Publicación habitual posterior: exige el lector p7 activo previo; admite otro SHA más nuevo de main.
+          # x-maca-pedidos-version reutiliza el UUID de la versión previa; x-maca-release-sha certifica el SHA.
           api_origin="${EXPO_PUBLIC_API_URL%/}"
             if [[ ! "$api_origin" =~ ^https://[^/?#]+$ ]]; then
               echo "::error::EXPO_PUBLIC_API_URL no es un origen https válido para comprobar el lector de pedidos. No se aplicaron migraciones."
               exit 1
             fi
             pedidos_headers="$temporary/pedidos-compat-headers"
+            club_corte_file="${temporary//\\//}/club-corte-previo"
             pedidos_status=$(curl -sS --max-time 10 -D "$pedidos_headers" -o /dev/null --write-out '%{http_code}' "$api_origin/api/v1/health?cb=$GITHUB_RUN_ID-pedidos") || {
               echo "::error::No se pudo comprobar la compatibilidad del lector de pedidos. No se aplicaron migraciones."
               exit 1
             }
-            if [[ "${PREPARAR_PEDIDOS:-false}" == "true" ]]; then
-              pedidos_modo=preparacion
-              pedidos_estado_esperado=pausa
-            elif [[ "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then
-              pedidos_modo=activacion
-              pedidos_estado_esperado=pausa
+            if [[ "${PREPARAR_TALLER_P7:-false}" == "true" ]]; then
+              taller_modo=preparacion
+              taller_estado_esperado=pausa
+            elif [[ "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
+              taller_modo=activacion
+              taller_estado_esperado=pausa
             else
-              pedidos_modo=normal
-              pedidos_estado_esperado=activo
+              taller_modo=normal
+              taller_estado_esperado=activo
             fi
-            if [[ "$pedidos_status" != "401" ]] || ! tr -d '\r' < "$pedidos_headers" | awk -v expected="$previous" -v mode="$pedidos_modo" -v expected_state="$pedidos_estado_esperado" -v expected_sha="${GITHUB_SHA:-}" '
-              BEGIN { revision_headers = 0; revision_ok = 0; version_headers = 0; version_value = ""; state_headers = 0; state_ok = 0; sha_headers = 0; sha_value = "" }
+            if [[ "$pedidos_status" != "401" ]] || ! tr -d '\r' < "$pedidos_headers" | awk -v expected="$previous" -v mode="$taller_modo" -v expected_state="$taller_estado_esperado" -v expected_sha="${GITHUB_SHA:-}" -v cutoff_file="$club_corte_file" '
+              function canonical_iso_utc(v,    len, y, m, d, h, mi, s, days) {
+                len = length(v)
+                if (len != 20 && len != 24) return 0
+                if (len == 20 && v !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/) return 0
+                if (len == 24 && v !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9][0-9][0-9]Z$/) return 0
+                y = substr(v, 1, 4) + 0
+                m = substr(v, 6, 2) + 0
+                d = substr(v, 9, 2) + 0
+                h = substr(v, 12, 2) + 0
+                mi = substr(v, 15, 2) + 0
+                s = substr(v, 18, 2) + 0
+                if (m < 1 || m > 12 || d < 1 || h > 23 || mi > 59 || s > 59) return 0
+                if (m == 2) days = ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) ? 29 : 28
+                else if (m == 4 || m == 6 || m == 9 || m == 11) days = 30
+                else days = 31
+                return d <= days
+              }
+              BEGIN {
+                revision_headers = 0; revision_ok = 0; version_headers = 0; version_value = "";
+                state_headers = 0; state_ok = 0; sha_headers = 0; sha_value = "";
+                taller_rev_headers = 0; taller_rev_ok = 0;
+                taller_state_headers = 0; taller_state_ok = 0;
+                club_headers = 0; club_value = ""; club_ok = 0;
+              }
               {
                 line = $0
                 colon = index(line, ":")
@@ -508,31 +600,77 @@ jobs:
                   version_value = value
                 } else if (name == "x-maca-pedidos-estado") {
                   state_headers++
-                  state_ok = (value == expected_state)
+                  state_ok = (value == "activo")
                 } else if (name == "x-maca-release-sha") {
                   sha_headers++
                   sha_value = value
+                } else if (name == "x-maca-taller-revision") {
+                  taller_rev_headers++
+                  taller_rev_ok = (value == "7")
+                } else if (name == "x-maca-taller-estado") {
+                  taller_state_headers++
+                  taller_state_ok = (value == expected_state)
+                } else if (name == "x-maca-club-corte") {
+                  club_headers++
+                  club_value = value
+                  club_ok = canonical_iso_utc(value)
                 }
               }
               END {
-                if (mode == "preparacion" && revision_headers == 0 && version_headers == 0 && state_headers == 0) exit 0
                 if (!(revision_headers == 1 && revision_ok && version_headers == 1 && version_value == expected && state_headers == 1 && state_ok)) exit 1
-                if (mode == "activacion") {
-                  exit !(length(expected_sha) == 40 && expected_sha ~ /^[0-9a-f]+$/ && sha_headers == 1 && sha_value == expected_sha)
+                if (sha_headers > 1) exit 1
+                if (mode == "preparacion" && taller_rev_headers == 0 && taller_state_headers == 0) {
+                  if (club_headers != 0) exit 1
+                  exit 0
                 }
+                if (!(taller_rev_headers == 1 && taller_rev_ok && taller_state_headers == 1 && taller_state_ok)) exit 1
+                if (mode == "activacion" && !(length(expected_sha) == 40 && expected_sha ~ /^[0-9a-f]+$/ && sha_headers == 1 && sha_value == expected_sha)) exit 1
+                if (!(club_headers == 1 && club_ok)) exit 1
+                print club_value > cutoff_file
+                close(cutoff_file)
                 exit 0
               }
             '; then
-              if [[ "$pedidos_modo" == "preparacion" ]]; then
-                echo "::error::La versión previa de la API no es una base compatible ni el lector p6 de pedidos en pausa (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: pausa). No se aplicaron migraciones."
-              elif [[ "$pedidos_modo" == "activacion" ]]; then
-                echo "::error::La versión previa de la API no es el lector p6 de pedidos en pausa del mismo GITHUB_SHA (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: pausa, x-maca-release-sha: ${GITHUB_SHA:-}). Publica primero con preparar_pedidos=true desde este mismo commit. No se aplicaron migraciones."
+              if [[ "$taller_modo" == "preparacion" ]]; then
+                echo "::error::La versión previa de la API no es la base p6 activa verificada ni el lector p7 en pausa con x-maca-club-corte único canónico (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: activo, x-maca-taller-revision: 7, x-maca-taller-estado: pausa). No se aplicaron migraciones."
+              elif [[ "$taller_modo" == "activacion" ]]; then
+                echo "::error::La versión previa de la API no es el lector p7 en pausa del mismo GITHUB_SHA con x-maca-club-corte único canónico (x-maca-pedidos-version: $previous, x-maca-taller-revision: 7, x-maca-taller-estado: pausa, x-maca-release-sha: ${GITHUB_SHA:-}). Publica primero con preparar_taller_p7=true desde este mismo commit. No se aplicaron migraciones."
               else
-                echo "::error::La versión previa de la API no es el escritor p6 compatible activo (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: activo). No se aplicaron migraciones."
+                echo "::error::La versión previa de la API no es el taller p7 activo con x-maca-club-corte único canónico (x-maca-pedidos-version: $previous, x-maca-taller-revision: 7, x-maca-taller-estado: activo). No se aplicaron migraciones."
               fi
               exit 1
             fi
             previous_es_lector_pedidos=true
+            if [[ "$taller_modo" == "preparacion" ]]; then
+              if tr -d '\r' < "$pedidos_headers" | grep -qi '^x-maca-taller-revision:[[:space:]]*7[[:space:]]*$'; then
+                previous_es_taller_p7=pausa
+                previous_es_lector_p7=true
+                previous_es_lector_p7_pausa=true
+              else
+                previous_es_taller_p7=p6
+                club_corte_desde_metadata=true
+              fi
+            elif [[ "$taller_modo" == "activacion" ]]; then
+              previous_es_taller_p7=pausa
+              previous_es_lector_p7=true
+              previous_es_lector_p7_pausa=true
+            else
+              previous_es_taller_p7=activo
+              previous_es_lector_p7=true
+              previous_es_lector_p7_activo=true
+            fi
+            if [[ "$previous_es_taller_p7" != "p6" ]]; then
+              if [[ ! -s "$club_corte_file" ]]; then
+                echo "::error::No se pudo extraer x-maca-club-corte de la versión previa p7. No se aplicaron migraciones."
+                exit 1
+              fi
+              club_corte_previo=$(tr -d '\r\n' < "$club_corte_file")
+              if [[ -z "$club_corte_previo" ]]; then
+                echo "::error::No se pudo extraer x-maca-club-corte de la versión previa p7. No se aplicaron migraciones."
+                exit 1
+              fi
+              club_corte_desde_metadata=false
+            fi
           if ! wrangler d1 migrations list DB --remote >"$temporary/migrations" 2>&1; then
             echo "::error::No se pudieron listar las migraciones remotas pendientes. No se aplicó ninguna migración."
             exit 1
@@ -561,6 +699,17 @@ jobs:
           elif ! grep -q 'No migrations to apply' "$temporary/migrations"; then
             echo "::error::Wrangler no dijo si hay migraciones pendientes. No se aplicó ninguna migración."
             exit 1
+          fi
+          # #640: la copia de despliegue hereda el corte Club del lector p7 verificado sin imprimir su valor;
+          # la primera preparación desde p6 lo omite para que el p7 lo derive de CF_VERSION_METADATA.timestamp.
+          if [[ -n "${club_corte_previo:-}" ]]; then
+          CLUB_HISTORICAL_CUTOFF117="$club_corte_previo" node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const config = JSON.parse(readFileSync('wrangler.deploy.jsonc', 'utf8'));
+          if (!config.vars || typeof config.vars !== 'object') config.vars = {};
+          config.vars.CLUB_HISTORICAL_CUTOFF117 = process.env.CLUB_HISTORICAL_CUTOFF117;
+          writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
+          NODE
           fi
           # Auditoría de publicación (M1): con migraciones pendientes, primero el punto de regreso de Time Travel (siempre
           # obligatorio) y luego el mismo control de respaldo que deploy-produccion.yml. La salida va al resumen y solo
@@ -607,8 +756,29 @@ jobs:
           }
           worker_health_ok() {
             local headers=$1 version=$2
+            local expected_club="${club_corte_previo:-${previous_club_corte:-${club_corte_esperado:-${club_corte:-${CLUB_HISTORICAL_CUTOFF117:-${CLUB_CORTE_PREVIO:-}}}}}}"
+            local club_desde_metadata="${club_corte_desde_metadata:-}"
             tr -d '\r' < "$headers" | awk -v expected_version="$version" -v expected_sha="${GITHUB_SHA:-}" \
-              -v expected_pedidos="$pedidos_estado_esperado" -v expected_presentaciones="$presentaciones_estado_esperado" '
+              -v expected_pedidos="$pedidos_estado_esperado" -v expected_presentaciones="$presentaciones_estado_esperado" \
+              -v expected_taller="$taller_p7_estado_esperado" -v expected_club_corte="$expected_club" \
+              -v club_desde_metadata="$club_desde_metadata" '
+              function canonical_iso_utc(v,    len, y, m, d, h, mi, s, days) {
+                len = length(v)
+                if (len != 20 && len != 24) return 0
+                if (len == 20 && v !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/) return 0
+                if (len == 24 && v !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9][0-9][0-9]Z$/) return 0
+                y = substr(v, 1, 4) + 0
+                m = substr(v, 6, 2) + 0
+                d = substr(v, 9, 2) + 0
+                h = substr(v, 12, 2) + 0
+                mi = substr(v, 15, 2) + 0
+                s = substr(v, 18, 2) + 0
+                if (m < 1 || m > 12 || d < 1 || h > 23 || mi > 59 || s > 59) return 0
+                if (m == 2) days = ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) ? 29 : 28
+                else if (m == 4 || m == 6 || m == 9 || m == 11) days = 30
+                else days = 31
+                return d <= days
+              }
               BEGIN {
                 personas_rev_headers = 0; personas_rev_ok = 0;
                 personas_version_headers = 0; personas_version = "";
@@ -618,7 +788,10 @@ jobs:
                 pedidos_rev_headers = 0; pedidos_rev_ok = 0;
                 pedidos_version_headers = 0; pedidos_version = "";
                 pedidos_state_headers = 0; pedidos_state_ok = 0;
+                taller_rev_headers = 0; taller_rev_ok = 0;
+                taller_state_headers = 0; taller_state_ok = 0;
                 release_sha_headers = 0; release_sha_ok = 0;
+                club_headers = 0; club_value = ""; club_ok = 0;
               }
               {
                 line = $0
@@ -651,9 +824,19 @@ jobs:
                 } else if (name == "x-maca-pedidos-estado") {
                   pedidos_state_headers++
                   pedidos_state_ok = (value == expected_pedidos)
+                } else if (name == "x-maca-taller-revision") {
+                  taller_rev_headers++
+                  taller_rev_ok = (value == "7")
+                } else if (name == "x-maca-taller-estado") {
+                  taller_state_headers++
+                  taller_state_ok = (value == expected_taller)
                 } else if (name == "x-maca-release-sha") {
                   release_sha_headers++
                   release_sha_ok = (value == expected_sha)
+                } else if (name == "x-maca-club-corte") {
+                  club_headers++
+                  club_value = value
+                  club_ok = canonical_iso_utc(value)
                 }
               }
               END {
@@ -667,7 +850,12 @@ jobs:
                   pedidos_rev_headers == 1 && pedidos_rev_ok &&
                   pedidos_version_headers == 1 && pedidos_version == expected_version &&
                   pedidos_state_headers == 1 && pedidos_state_ok &&
-                  release_sha_headers == 1 && release_sha_ok)
+                  taller_rev_headers == 1 && taller_rev_ok &&
+                  taller_state_headers == 1 && taller_state_ok &&
+                  release_sha_headers == 1 && release_sha_ok &&
+                  club_headers == 1 && club_ok &&
+                  ((expected_club_corte != "" && club_value == expected_club_corte) ||
+                   (expected_club_corte == "" && club_desde_metadata != "false")))
               }
             '
           }
@@ -678,12 +866,14 @@ jobs:
             [[ $(curl --silent --max-time 15 --output "$output" --write-out '%{http_code}' "$qa_origin/api/v1/account") == 401 ]] \
               && grep -q '"error":"unauthenticated"' "$output"
           }
-          # #628: p6 siempre publica Presentaciones activa; solo la preparación p6 deja pedidos en pausa.
+          # #640: p7 conserva siempre Pedidos y Presentaciones activos; solo la preparación deja pausadas
+          # las cuatro escrituras nuevas, reflejadas en X-Maca-Taller-Estado.
           presentaciones_estado_esperado=activo
-          if [[ "${PREPARAR_PEDIDOS:-false}" == "true" ]]; then
-            pedidos_estado_esperado=pausa
+          pedidos_estado_esperado=activo
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" ]]; then
+            taller_p7_estado_esperado=pausa
           else
-            pedidos_estado_esperado=activo
+            taller_p7_estado_esperado=activo
           fi
           # UUID del despliegue nuevo exacto: una sola versión activa al 100 %, distinta de la anterior.
           new_worker_version() {
@@ -698,7 +888,29 @@ jobs:
           process.stdout.write(active[0].version_id);
           NODE
           }
-          if wrangler deploy >"$temporary/deploy" 2>&1; then
+          # #565: el archivo JSON privado (0600) con PUBLIC_PAGE_PROXY_SECRET solo se crea en el despliegue real
+          # de activación o publicación normal p7. Wrangler lo añade de forma aditiva y nunca se pasa al dry-run
+          # ni al rollback.
+          deploy_args=()
+          if [[ "${PREPARAR_TALLER_P7:-false}" != "true" && -n "${QA_PUBLIC_PAGE_PROXY_SECRET:-}" ]]; then
+            if (( ${#QA_PUBLIC_PAGE_PROXY_SECRET} < 32 )); then
+              echo "::error::QA_PUBLIC_PAGE_PROXY_SECRET no tiene una longitud válida. El Worker no se publicó."
+              exit 1
+            fi
+            public_proxy_secret_file="$temporary/public-page-proxy-secret.json"
+            if ! node --input-type=module -e '
+              import { writeFileSync } from "node:fs";
+              const secret = process.env.QA_PUBLIC_PAGE_PROXY_SECRET ?? "";
+              if (secret.length < 32) process.exit(1);
+              writeFileSync(process.argv[1], JSON.stringify({ PUBLIC_PAGE_PROXY_SECRET: secret }), { mode: 0o600 });
+            ' "$public_proxy_secret_file"; then
+              echo "::error::No se pudo preparar el archivo privado del secreto del proxy. El Worker no se publicó."
+              exit 1
+            fi
+            chmod 600 "$public_proxy_secret_file"
+            deploy_args=(--secrets-file "$public_proxy_secret_file")
+          fi
+          if wrangler deploy "${deploy_args[@]}" >"$temporary/deploy" 2>&1; then
             post_deploy_version=""
             if wrangler deployments list --json >"$temporary/versions-after" 2>"$temporary/list-after-errors"; then
               post_deploy_version=$(new_worker_version "$temporary/versions-after") || post_deploy_version=""
@@ -722,20 +934,48 @@ jobs:
           fi
           echo "::error::Falló la publicación o la verificación de QA."
           # #615: con el escritor activo, el rollback solo puede volver al lector/escritor v5 exacto ya verificado, nunca a protocolo 4.
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" && "${previous_es_lector_presentaciones:-false}" != "true" ]]; then
+          if [[ "${previous_es_lector_presentaciones:-false}" != "true" ]]; then
             echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector v5 de presentaciones."
             echo "FAIL QA. Rollback bloqueado: fase 2 no puede volver a una versión sin lector v5." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          # #628: tras la activación o una publicación habitual, el rollback solo puede volver al lector p6 compatible
-          # ya verificado (en pausa durante la activación, activo después). Nunca baja a p5 una vez activada la fase.
-          if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" != "true" && "${ACTIVAR_PRESENTACIONES:-false}" != "true" && "${PREPARAR_PEDIDOS:-false}" != "true" ]]; then
-            if [[ "${ACTIVAR_PEDIDOS:-false}" == "true" || "${previous_es_lector_pedidos+x}" == "x" ]]; then
-              if [[ "${previous_es_lector_pedidos:-false}" != "true" ]]; then
-                echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector p6 compatible de pedidos."
-                echo "FAIL QA. Rollback bloqueado: no se puede volver a p5 tras la fase activa sin lector p6 de pedidos." >> "$GITHUB_STEP_SUMMARY"
-                exit 1
-              fi
+          # #640: el rollback conserva el lector compatible comprobado:
+          # - primera preparación p7 sobre p6 activo verificado: puede volver a p6 (aún no hay formas p7 escritas);
+          # - preparación sobre p7 en pausa: vuelve al p7 en pausa verificado;
+          # - primera activación: vuelve al p7 en pausa verificado;
+          # - después, la publicación normal solo vuelve al p7 activo verificado.
+          if [[ "${previous_es_lector_pedidos:-false}" != "true" ]]; then
+            echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector p6 compatible de pedidos."
+            echo "FAIL QA. Rollback bloqueado: no se puede volver sin lector de pedidos verificado." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          taller_p7_prev_pausa=false
+          taller_p7_prev_activo=false
+          taller_p7_prev_p6=false
+          case "${previous_es_taller_p7:-ausente}" in
+            pausa) taller_p7_prev_pausa=true ;;
+            activo) taller_p7_prev_activo=true ;;
+            p6) taller_p7_prev_p6=true ;;
+          esac
+          if [[ "${previous_es_lector_p7_pausa:-false}" == "true" ]]; then taller_p7_prev_pausa=true; fi
+          if [[ "${previous_es_lector_p7_activo:-false}" == "true" ]]; then taller_p7_prev_activo=true; fi
+          if [[ "${PREPARAR_TALLER_P7:-false}" == "true" ]]; then
+            if [[ "$taller_p7_prev_pausa" != "true" && "$taller_p7_prev_p6" != "true" ]]; then
+              echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como base p6 activa ni como lector p7 en pausa."
+              echo "FAIL QA. Rollback bloqueado: la preparación p7 solo puede volver a la base p6 verificada o al lector p7 en pausa." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          elif [[ "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
+            if [[ "$taller_p7_prev_pausa" != "true" ]]; then
+              echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector p7 en pausa."
+              echo "FAIL QA. Rollback bloqueado: la primera activación p7 solo puede volver al lector p7 en pausa verificado." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          else
+            if [[ "$taller_p7_prev_activo" != "true" ]]; then
+              echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como taller p7 activo."
+              echo "FAIL QA. Rollback bloqueado: la publicación normal p7 solo puede volver al taller p7 activo verificado." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
             fi
           fi
           if wrangler rollback "$previous" --yes --message "Restauración automática de QA" >"$temporary/rollback" 2>&1; then

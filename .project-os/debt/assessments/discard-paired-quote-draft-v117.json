@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "El descarte y Mostrador preservan las revisiones canónicas. La observación del acuse no inicia otra sincronización. La revisión independiente cerró las incidencias de concurrencia, seguimiento y retención.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "discard-paired-quote-draft-v117",
+  "schemaVersion": 1
+}

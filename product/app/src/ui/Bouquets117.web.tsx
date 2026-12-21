@@ -81,7 +81,7 @@ function recipeLineUnit117(
   return pricedUnit ?? presentationUnit ?? materialUnit ?? 'paquete';
 }
 
-export function Bouquets117({ port, back, quote, pending, stock, initialId }: BouquetsProps117) {
+export function Bouquets117({ port, back, quote, pending, stock, initialId, pageEdit }: BouquetsProps117) {
   const { width } = useWindowDimensions();
   const presentationView = usePresentationView117();
   const [detail, setDetail] = useState<Detail117 | null>(() => (initialId ? { id: initialId, sizeId: null } : null));
@@ -297,15 +297,28 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId }: Bo
               </>
             ) : null}
             {port.canEdit ? (
-              <button
-                type='button'
-                className='btn'
-                data-testid='bouquet-edit'
-                onClick={() => setEdit({ base: model, sizeId: chosenId })}
-                style={touch}
-              >
-                Editar ramo
-              </button>
+              <div className='links'>
+                <button
+                  type='button'
+                  className='btn'
+                  data-testid='bouquet-edit'
+                  onClick={() => setEdit({ base: model, sizeId: chosenId })}
+                  style={touch}
+                >
+                  Editar ramo
+                </button>
+                {pageEdit ? (
+                  <button
+                    type='button'
+                    className='link'
+                    data-testid='bouquet-page-edit'
+                    onClick={() => pageEdit(model.id)}
+                    style={touch}
+                  >
+                    Ver en Mi página
+                  </button>
+                ) : null}
+              </div>
             ) : null}
             {port.canEdit && bin.available ? (
               <button type='button' className='link red' data-testid='bouquet-bin' onClick={() => bin.open('model', model.id, model.name)} style={touch}>

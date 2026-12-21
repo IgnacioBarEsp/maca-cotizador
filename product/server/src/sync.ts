@@ -12,6 +12,7 @@ import { validExtrasCatalog545 } from '../../shared/src/domain/addition-catalog1
 import { agreedOrder117, matchesAgreed117 } from '../../shared/src/domain/booking117';
 import { extrasCents545 } from '../../shared/src/domain/additions117';
 import {
+  CLUB_REDEMPTION_HOLD_REASON,
   ORDERS_CAPABILITY,
   PRESENTATIONS_HOLD_REASON,
   PROTOCOL_VERSION,
@@ -20,6 +21,7 @@ import {
   changesPricing,
   changesShelf541,
   changesDates547,
+  changesPage117,
   changesBin555,
   BIN_ENTITIES555,
   changesDeliveryRules,
@@ -48,10 +50,29 @@ import {
   readCounterSaleMarker117,
   sameFields117,
 } from '../../shared/src/domain/counter-quote117';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, changesTrackNew117, kindAllowed, newImpossibleInstant, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
+import {
+  DISCARD_117_FIELD,
+  JSON_FIELD_MAX_BYTES,
+  RECORD_MAX_BYTES,
+  changedImmutableField,
+  changesTrackNew117,
+  discard117Problem,
+  encodeDiscard117,
+  hasDiscard117,
+  kindAllowed,
+  newImpossibleInstant,
+  parseDiscard117,
+  readDiscard117,
+  serverOnlyField,
+  validateRecord,
+  writesPersonalField,
+  type Discard117,
+} from '../../shared/src/domain/dictionary';
 import { readPaymentChecks117, type PaymentCheck117 } from '../../shared/src/domain/payment-review';
 import { parseStockKey541, readStock541 } from '../../shared/src/domain/shelf117';
-import { readPaired117 } from '../../shared/src/domain/paired-quote117';
+import { readPaired117, markDiscardDraft117, readOwnCurrentPairedDraft117, withdrawDiscard117 } from '../../shared/src/domain/paired-quote117';
+import { checkPagePosts117, modelPageDecidesVisibility117, readModelPage117, readPagePosts117, readSettingPage117, settingPageImageKeys117 } from '../../shared/src/domain/page117';
+import { referencePhotoKeys } from './public-page';
 import { transition117 } from '../../shared/src/domain/quote-details117';
 import { readSentFields117, matchesDraft117 } from '../../shared/src/domain/sent-fields117';
 import { answerTransition117 } from '../../shared/src/domain/answer117';
@@ -66,14 +87,39 @@ import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import { referenceImages } from '../../shared/src/protocol/retention';
 import { currentEpoch } from './auth';
 import type { QueryBudget } from './db-budget';
-import { orderExtensions117Enabled, orderExtensionsEnabled117, presentationWriterHeld, type DeviceContext, type Env } from './env';
+import {
+  clientProfileExtensions117Enabled,
+  clientProfileExtensionsEnabled117,
+  clubHistoricalCutoff117,
+  clubRedemption117Enabled,
+  orderExtensions117Enabled,
+  orderExtensionsEnabled117,
+  presentationWriterHeld,
+  quoteDraftDiscard117Enabled,
+  quoteDraftDiscardEnabled117,
+  type DeviceContext,
+  type Env,
+} from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
+import { readClubGroup, readGiftCalendar } from './club';
+import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, clubGiftStateProblem117, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
+import { giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
+import type { ClubRedemption } from '../../shared/src/domain/club-florece';
 import { prepareTrackWrite } from './tracking';
 
-export { orderExtensions117Enabled, orderExtensionsEnabled117, presentationWriterHeld };
+export {
+  CLUB_REDEMPTION_HOLD_REASON,
+  clientProfileExtensions117Enabled,
+  clientProfileExtensionsEnabled117,
+  orderExtensions117Enabled,
+  orderExtensionsEnabled117,
+  presentationWriterHeld,
+  quoteDraftDiscard117Enabled,
+  quoteDraftDiscardEnabled117,
+};
 
-const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
+const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
@@ -98,6 +144,11 @@ export const RESERVED_PER_ATTEMPT = 12;
  * never crosses the per-invocation D1 limit, while other lanes keep RESERVED_PER_ATTEMPT.
  */
 export const COUNTER_RESERVED_PER_ATTEMPT_624 = 24;
+/**
+ * #635: discard/restore reserves its live guard, epoch pin, replay checks and write lane so a push never crosses
+ * the per-invocation D1 limit. It is a compact update over one quote record.
+ */
+export const QUOTE_DRAFT_DISCARD_RESERVED_PER_ATTEMPT_117 = 14;
 
 export interface PushOutcome {
   /** One result per processed op, in order. Fewer than sent means the budget ran out or a revoked session stopped the prefix. */
@@ -138,10 +189,39 @@ interface DeliveryEditGuard622 {
   permission: string | null;
 }
 
+/** #566: one scalar SQL check captured while planning and compared again inside the D1 batch. */
+interface ClubDependencyCheck117 {
+  sql: string;
+  params: unknown[];
+  expected: string;
+}
+
+/**
+ * #566 (revisión Worker): the Club rewrite counts stamps/calendar/group state read before the batch. The snapshot
+ * stores the exact scalar checks re-evaluated in the same transaction as the write, plus the live auth permission.
+ */
+interface ClubGuard117 {
+  permission: string | null;
+  checks: ClubDependencyCheck117[];
+}
+
+interface ClubGuardDraft117 {
+  /** Client id used to resolve the group through `client_alias` both ways. */
+  seedClientId?: string;
+  /** Group decision dependencies; absent for a gift order cancelled/deleted without an active redemption decision. */
+  group?: ClubGroup117;
+  /** #566: the gift calendar depends on the canonical `setting/global` row. */
+  setting?: boolean;
+  /** Exact rows the decision read, including the current/gift row and the stored redemption. */
+  rows?: readonly { entity: EntityName; id: string }[];
+}
+
 interface Plan {
   statements: D1PreparedStatement[];
   returnedRecord?: number;
   returnedRecords?: number[];
+  /** Statements whose RETURNING rows go back in `related` (#566: the redemption written with its gift, and back). */
+  relatedRows?: number[];
   /**
    * #622 (local, combinable with the #555 live guard): «Editar entrega» rechecks inside its D1 batch that
    * the account/device/permission still holds the current session and that the setting row read for rule
@@ -152,10 +232,16 @@ interface Plan {
   permissionGuard555?: PapeleraPermission555;
   /** #94: platform order creates recheck current device/account/workshop/epoch permission inside the batch. */
   platformGuard117?: PlatformOrderGuard117;
-  /** #624: counter sale and reversal recheck current session/account/workshop/order permission inside the batch. */
+  /** #624/#636: counter sale/reversal and client-profile writes recheck current session/account/workshop/entity permission inside the batch. */
   counterGuard624?: CounterGuard624;
+  /** #566: every Club redemption write rechecks its dependency snapshot and live permission in D1. */
+  clubGuard117?: ClubGuard117;
   /** #560: a new tracking write batch must carry the exact request epoch and abort stale. */
   epochGuarded117?: boolean;
+  /** #565 p7: the model + setting first-visibility batch rechecks the live session/account/scope/permission. */
+  pageVisibilityGuard117?: CounterGuard624;
+  /** #635: discard/restore batches always pin and recheck the request epoch and live quote authorization. */
+  quoteDraftDiscard117?: boolean;
 }
 
 interface SqlCondition117 {
@@ -190,6 +276,11 @@ const counterSaleOf = (op: Operation): CounterSale117Operation | undefined => op
 const counterReversalOf = (op: Operation): CounterReversal117Operation | undefined => op.counterReversal117;
 
 const RETRY = Symbol('retry');
+/** #566: a minimal rejection that also cuts the rest of the push suffix (revoked Club session). */
+interface StopAfterResult {
+  result: OpResult;
+  stop: true;
+}
 const LIVE_CLIENT_LINK = `EXISTS (SELECT 1 FROM records
   WHERE entity IN ('quote', 'order') AND deleted_at IS NULL AND json_extract(fields, '$.clientId') = ?)`;
 const CLIENT_NOT_DELETED = "NOT EXISTS (SELECT 1 FROM records WHERE entity = 'client' AND id = ? AND deleted_at IS NOT NULL)";
@@ -218,6 +309,278 @@ export function epochGuard117(env: Pick<Env, 'DB'>, epoch: string): D1PreparedSt
 async function requireEpoch117(env: Env, expected: string): Promise<void> {
   const { epoch, restoredAtSeq } = await currentEpoch(env);
   if (epoch !== expected) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+}
+
+/**
+ * #566: real worst-case D1 statements prepared by one attempt of each Club lane, measured with `countingDb`
+ * (create 20, redo 21, undo 19, gift cancel 20, gift delete 19). An armed HTTP epoch guard adds the preflight
+ * `requireEpoch` and the batch epoch guard, and a failed batch also asks `requireEpoch` again in the catch:
+ * +3 so a just budget never crosses the 50-statement limit. The budget is checked before planning, so an
+ * insufficient request answers a prefix and executes no half write.
+ */
+const CLUB_ATTEMPT_STATEMENTS117 = { redeemCreate: 20, redeemRedo: 21, undo: 19, giftUpdate: 20, giftDelete: 19 } as const;
+
+function attemptReservation117(op: Operation, hasEpoch: boolean): number {
+  let club: number | null = null;
+  if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
+    club = op.redemption.kind === 'update' ? CLUB_ATTEMPT_STATEMENTS117.redeemRedo : CLUB_ATTEMPT_STATEMENTS117.redeemCreate;
+  } else if (op.entity === 'redemption' && op.kind === 'update') {
+    club = CLUB_ATTEMPT_STATEMENTS117.undo;
+  } else if (
+    op.entity === 'order' && op.kind === 'update' && redemptionOfGift(op.entityId) !== null
+    && (op.fields as Fields | null | undefined)?.state === 'cancelado'
+  ) {
+    club = CLUB_ATTEMPT_STATEMENTS117.giftUpdate;
+  } else if (op.entity === 'order' && op.kind === 'delete' && redemptionOfGift(op.entityId) !== null) {
+    club = CLUB_ATTEMPT_STATEMENTS117.giftDelete;
+  }
+  if (club === null) return RESERVED_PER_ATTEMPT;
+  return club + (hasEpoch ? 3 : 0);
+}
+
+/** #566: only the Club redemption/gift lanes carry the dependency snapshot and live permission guard. */
+function isClubGuardedOp117(op: Operation): boolean {
+  return attemptReservation117(op, false) > RESERVED_PER_ATTEMPT;
+}
+
+/** #566: global change sequence used as the stable-read frame around dependency reads. */
+async function readChangeSeq117(env: Env): Promise<number> {
+  const row = await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM change_log').first<{ seq: number }>();
+  return Number(row?.seq ?? 0);
+}
+
+interface AppliedOpReceipt117 {
+  op_id: string;
+  device_id: string;
+  entity: string;
+  entity_id: string;
+  applied_at: string;
+}
+
+async function readAppliedOp117(env: Env, opId: string): Promise<AppliedOpReceipt117 | null> {
+  return env.DB.prepare('SELECT op_id, device_id, entity, entity_id, applied_at FROM applied_ops WHERE op_id = ?')
+    .bind(opId)
+    .first<AppliedOpReceipt117>();
+}
+
+function recordSnapshotCheck117(entity: EntityName, id: string): { sql: string; params: unknown[] } {
+  return {
+    sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+      SELECT json_array(id, revision, deleted_at, fields) AS snap
+      FROM records WHERE entity = ? AND id = ? ORDER BY id
+    ) AS s`,
+    params: [entity, id],
+  };
+}
+
+/**
+ * #566: capture the exact dependency snapshot the Club decision used. The batch re-evaluates every expression in
+ * the same D1 transaction: alias group (both directions), group orders, live payments, live redemptions (later
+ * card), gift calendar setting row, and the exact current/gift/redemption rows. A changed snapshot aborts and the
+ * operation is replanned from fresh data, never recounted from stale rows.
+ */
+async function captureClubGuard117(env: Env, draft: ClubGuardDraft117): Promise<ClubGuard117 | typeof RETRY> {
+  const checks: { sql: string; params: unknown[] }[] = [];
+  if (draft.group) {
+    const clients = JSON.stringify([...new Set(draft.group.clientIds)].sort());
+    const orderIds = JSON.stringify(draft.group.orders.map((order) => order.id));
+    checks.push(
+      {
+        sql: `WITH RECURSIVE grp(id) AS (
+            SELECT ?
+            UNION
+            SELECT CASE WHEN link.alias_id = grp.id THEN link.target_id ELSE link.alias_id END
+            FROM client_alias AS link JOIN grp ON link.alias_id = grp.id OR link.target_id = grp.id
+          ),
+          current_group(id) AS (SELECT DISTINCT id FROM grp)
+          SELECT CASE WHEN
+            NOT EXISTS (
+              SELECT 1 FROM current_group g
+              WHERE g.id NOT IN (SELECT value FROM json_each(?))
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(?) e
+              WHERE NOT EXISTS (SELECT 1 FROM current_group g WHERE g.id = e.value)
+            )
+          THEN 'ok' ELSE 'changed' END`,
+        params: [draft.seedClientId ?? '', clients, clients],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(id, revision, deleted_at, fields) AS snap
+          FROM records
+          WHERE entity = 'order' AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))
+          ORDER BY id
+        ) AS s`,
+        params: [clients],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(id, revision, deleted_at, fields) AS snap
+          FROM records
+          WHERE entity = 'payment' AND deleted_at IS NULL
+            AND json_extract(fields, '$.orderId') IN (SELECT value FROM json_each(?))
+          ORDER BY id
+        ) AS s`,
+        params: [orderIds],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(id, revision, deleted_at, fields) AS snap
+          FROM records
+          WHERE entity = 'redemption' AND deleted_at IS NULL
+            AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))
+          ORDER BY id
+        ) AS s`,
+        params: [clients],
+      },
+    );
+  }
+  if (draft.setting) checks.push(recordSnapshotCheck117('setting', SETTING_ID));
+  for (const row of draft.rows ?? []) checks.push(recordSnapshotCheck117(row.entity, row.id));
+  const select = checks.map((_, index) => `(${checks[index]!.sql}) AS c${index}`).join(', ');
+  const row = await env.DB.prepare(`SELECT ${select}`)
+    .bind(...checks.flatMap((check) => check.params))
+    .first<Record<string, unknown>>();
+  if (!row) return RETRY;
+  const expected = checks.map((_, index) => String(row[`c${index}`] ?? ''));
+  // The alias graph must still resolve to exactly the group the plan used; otherwise replan from fresh aliases.
+  if (draft.group && expected[0] !== 'ok') return RETRY;
+  return {
+    permission: permissionFor('redemption'),
+    checks: checks.map((check, index) => ({ ...check, expected: expected[index]! })),
+  };
+}
+
+/** #566: one D1 abort guard for the snapshot, the global sequence frame and the live session/permission check. */
+function clubGuardStatement117(env: Env, device: DeviceContext, guard: ClubGuard117, sequence: number): D1PreparedStatement {
+  const session = sessionInvalid622(env, device, guard.permission);
+  const conditions: string[] = ['(SELECT COALESCE(MAX(seq), 0) FROM change_log) <> ?'];
+  const params: unknown[] = [sequence];
+  conditions.push(`(${session.sql})`);
+  params.push(...session.params);
+  for (const check of guard.checks) {
+    conditions.push(`(${check.sql}) <> ?`);
+    params.push(...check.params, check.expected);
+  }
+  return env.DB.prepare(`INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${conditions.join(' OR ')}`).bind(...params);
+}
+
+/**
+ * #566: canonical ids stored in the durable receipt, limited to the temporary keys this operation used. The ids are
+ * derived from the same-device receipt (and its deterministic gift/redemption relation), so replay still reconciles
+ * the phone's temporary key after the record changed or lost the original `lastOpId`.
+ */
+function canonicalIdentity117(op: Operation, receipt: AppliedOpReceipt117): { entity: EntityName; id: string }[] | undefined {
+  if (receipt.entity !== op.entity || !ID_PATTERN.test(receipt.entity_id)) return undefined;
+  const identities: { entity: EntityName; id: string }[] = [];
+  const addWhenDifferent = (entity: EntityName, id: string, temporaryId: string | undefined) => {
+    if (temporaryId !== undefined && temporaryId !== id && ID_PATTERN.test(id)) identities.push({ entity, id });
+  };
+  const temporaryRedemption = op.redemption?.id ?? (op.entity === 'redemption' ? op.entityId : undefined);
+  if (receipt.entity === 'order') {
+    const temporaryOrder = op.entity === 'order' ? op.entityId : op.giftCancel?.orderId;
+    addWhenDifferent('order', receipt.entity_id, temporaryOrder);
+    const canonicalRedemption = redemptionOfGift(receipt.entity_id);
+    if (canonicalRedemption !== null) addWhenDifferent('redemption', canonicalRedemption, temporaryRedemption);
+  } else if (receipt.entity === 'redemption') {
+    addWhenDifferent('redemption', receipt.entity_id, temporaryRedemption);
+  }
+  return identities.length ? identities : undefined;
+}
+
+/**
+ * #566: replay of a Club write uses the durable `applied_ops` receipt (canonical gift/redemption of the first ACK),
+ * never a fresh alias normalization. Other entity replays keep their previous answer untouched. A canonical identity
+ * only reconciles temporary keys; current record state still travels only when the first operation is still the
+ * record's `lastOpId`, so replay never re-injects stale `related` data.
+ */
+async function duplicateResult117(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  receipt: AppliedOpReceipt117,
+): Promise<OpResult | StopAfterResult> {
+  const clubReplay = op.redemption !== undefined || op.entity === 'redemption' || op.giftCancel !== undefined
+    || redemptionOfGift(receipt.entity_id) !== null;
+  if (!clubReplay) {
+    const row = await readRow(env, op.entity, op.entityId);
+    if (op.entity === 'client' && op.kind === 'delete' && row?.deleted_at && row.last_op_id === op.opId) {
+      await recordClientErasure(env, op, row.deleted_at, true);
+    }
+    const record = row ? toRemote(row) : null;
+    let related: RemoteRecord[] | undefined;
+    if (op.reactivateRefund117) {
+      const { results } = await env.DB.prepare(
+        `SELECT * FROM records
+         WHERE entity = 'payment' AND last_op_id = ? AND deleted_at IS NULL
+           AND json_extract(fields, '$.orderId') = ?
+         ORDER BY seq`,
+      ).bind(op.opId, op.entityId).all<RecordRow>();
+      related = results.map(toRemote);
+    } else {
+      const relatedRecords: RemoteRecord[] = [];
+      const addRelated = (entry: RemoteRecord | null): void => {
+        if (!entry || entry.lastOpId !== op.opId
+          || relatedRecords.some((existing) => existing.entity === entry.entity && existing.id === entry.id)) return;
+        relatedRecords.push(entry);
+      };
+      if (op.initialPayment) addRelated(await readRecord(env, 'payment', op.initialPayment.id));
+      if (op.redemption) addRelated(await readRecord(env, 'redemption', op.redemption.id));
+      const counterSale = counterSaleOf(op);
+      if (counterSale) addRelated(await readRecord(env, 'quote', String(op.fields.quoteId)));
+      const counterReversal = counterReversalOf(op);
+      if (counterReversal) {
+        addRelated(await readRecord(env, 'payment', counterReversal.payment.id));
+        addRelated(await readRecord(env, 'quote', counterReversal.quote.id));
+      }
+      if (op.pageVisibility117) addRelated(await readRecord(env, 'setting', op.pageVisibility117.settingId));
+      related = relatedRecords.length ? relatedRecords : undefined;
+    }
+    return { opId: op.opId, status: 'duplicate', record, ...(related?.length && { related }) };
+  }
+  // #566: recheck the live session/permission before replaying any stored Club data. A revoked session gets the
+  // minimal forbidden rejection (no record, related or canonical identity) and cuts the push suffix; a still-active
+  // collaborator without the right gets sin_permiso.
+  const session = await currentClubSessionState117(env, device, permissionFor(op.entity));
+  if (session === 'forbidden') return { result: invalid(op, 'forbidden', null), stop: true };
+  if (session === 'sin_permiso') return invalid(op, 'sin_permiso', null);
+  // Club replay: the stored receipt names the canonical gift order (or redemption for an undo). Never resolve the
+  // current alias graph here: when an alias changes later, the first ACK ids and rows still answer the replay.
+  const canonical = canonicalIdentity117(op, receipt);
+  const row = await readRow(env, receipt.entity as EntityName, receipt.entity_id);
+  const record = row ? toRemote(row) : null;
+  const related: RemoteRecord[] = [];
+  if (op.initialPayment) {
+    const payment = await readRecord(env, 'payment', op.initialPayment.id);
+    if (payment?.lastOpId === op.opId) related.push(payment);
+  }
+  if (op.redemption !== undefined) {
+    const canonicalRedemptionId = redemptionOfGift(receipt.entity_id) ?? op.redemption.id;
+    const redemption = await readRecord(env, 'redemption', canonicalRedemptionId);
+    if (redemption?.lastOpId === op.opId) related.push(redemption);
+  } else if (op.entity === 'redemption') {
+    if (row && !row.deleted_at) {
+      const fields = parseFields(row);
+      if (typeof fields.giftOrderId === 'string') {
+        const gift = await readRecord(env, 'order', fields.giftOrderId);
+        if (gift?.lastOpId === op.opId) related.push(gift);
+      }
+    }
+  } else {
+    const canonicalRedemptionId = redemptionOfGift(receipt.entity_id);
+    if (canonicalRedemptionId !== null) {
+      const redemption = await readRecord(env, 'redemption', canonicalRedemptionId);
+      if (redemption?.lastOpId === op.opId) related.push(redemption);
+    }
+  }
+  return {
+    opId: op.opId,
+    status: 'duplicate',
+    record,
+    ...(related.length && { related }),
+    ...(canonical?.length && { canonical }),
+  };
 }
 
 /** #615: the material presentation list is held; legacy material edits without it stay allowed. */
@@ -274,14 +637,41 @@ export const PAPELERA_HOLD_REASON = 'papelera_en_pausa';
 export const MERGED_MATERIAL_REASON_117 = 'unido_recibo';
 /** #624: new counter sale/reversal routes stay off until the Worker flag is exactly `true`. */
 export const ORDER_EXTENSIONS_DISABLED_REASON117 = 'order_extensions_disabled';
+/** #565 p7: page editor writes stay off until PAGE_EDITOR117_ENABLED is exactly `true`. */
+export const PAGE_EDITOR117_DISABLED_REASON117 = 'page_editor_disabled';
+/** #565 p7: the first explicit bouquet visibility decision must carry its typed setting companion. */
+export const PAGE_VISIBILITY_COMPANION_REQUIRED117 = 'page_visibility_requires_companion';
+/** #636: client-profile extension writes stay paused until the Worker flag is exactly `true`. */
+export const CLIENT_PROFILE_EXTENSIONS_DISABLED_REASON117 = 'client_profile_extensions_disabled';
+const CLIENT_PROFILE_FIELDS117 = ['portrait117', 'instagramHandle117'] as const;
+/** #635: new discard/restore routes stay off until QUOTE_DRAFT_DISCARD117_ENABLED is exactly `true`. */
+export const QUOTE_DRAFT_DISCARD_DISABLED_REASON117 = 'quote_draft_discard_disabled';
+
+function touchesQuoteDraftDiscard117(op: Operation): boolean {
+  if (op.entity !== 'quote') return false;
+  const hasField = typeof op.fields === 'object' && op.fields !== null
+    && Object.prototype.hasOwnProperty.call(op.fields, DISCARD_117_FIELD);
+  return hasField || op.discardId !== undefined;
+}
+
+function isQuoteDraftDiscard117(op: Operation): boolean {
+  return op.entity === 'quote' && op.kind === 'update' && touchesQuoteDraftDiscard117(op);
+}
 
 function isOrderExtension117(op: Operation): boolean {
   return op.counterSale117 !== undefined || op.counterReversal117 !== undefined;
 }
 
-/** #624: counter sale/reversal reserve their full measured lane; every other op keeps the generic reservation. */
+/** #636: any explicit portrait or Instagram handle in a client create/update enters the extension lane, even unchanged. */
+function touchesClientProfile117(op: Operation): boolean {
+  if (op.entity !== 'client' || (op.kind !== 'create' && op.kind !== 'update')) return false;
+  return CLIENT_PROFILE_FIELDS117.some((field) => Object.hasOwn(op.fields, field));
+}
+
+/** #624/#635: extension lanes reserve their measured lane; every other op keeps the generic reservation. */
 function perAttemptReservation(op: Operation): number {
-  return isOrderExtension117(op) ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
+  if (isQuoteDraftDiscard117(op)) return QUOTE_DRAFT_DISCARD_RESERVED_PER_ATTEMPT_117;
+  return isOrderExtension117(op) || op.pageVisibility117 !== undefined ? COUNTER_RESERVED_PER_ATTEMPT_624 : RESERVED_PER_ATTEMPT;
 }
 
 /**
@@ -324,6 +714,71 @@ export function heldTrackWrite117(env: Env, op: Operation, before?: Fields | nul
     Object.hasOwn(op.fields, key) && (op.fields[key] ?? null) !== (before?.[key] ?? null));
 }
 
+/**
+ * #565 p7: every candidate page-editor write (page117, pagePosts117 and the first-visibility companion) stays off
+ * unless PAGE_EDITOR117_ENABLED is exactly `true`; no p6 compatibility path or alias enables it. Replays of already
+ * applied ops are answered before this check.
+ */
+export function heldPageEditorWrite117(env: Env, op: Operation): boolean {
+  if (env.PAGE_EDITOR117_ENABLED === 'true') return false;
+  return changesPage117(op.entity, op.fields) || op.pageVisibility117 !== undefined;
+}
+/** #566 (D-063 p7): identifiers of a Club write: redemption create/update, its gift create/cancel/delete/edit. */
+export function isClubWrite117(op: Operation): boolean {
+  return op.entity === 'redemption'
+    || op.redemption !== undefined
+    || op.giftCancel !== undefined
+    || (op.entity === 'order' && redemptionOfGift(op.entityId) !== null);
+}
+
+/**
+ * #566 (D-063 p7): while CLUB_REDEMPTION117_ENABLED is not the literal "true" (and outside DIAGNOSTICS fixtures),
+ * hold new Club writes before planning. Reads, existing rows and already-applied receipt replays stay untouched.
+ */
+export function heldClubWrite117(env: Env, op: Operation): boolean {
+  return !clubRedemption117Enabled(env) && isClubWrite117(op);
+}
+
+type QuoteDraftDiscardRequest117 =
+  | { action: 'discard'; marker: Discard117 }
+  | { action: 'restore'; discardId: string }
+  | { error: string };
+
+/**
+ * #635: reads an exclusive `discard117` patch. A marker string discards an unmarked own paired draft; null restores
+ * the mark named by `op.discardId`. Any other field in the patch is refused so record data stays intact.
+ */
+function quoteDraftDiscardRequest117(op: Operation): QuoteDraftDiscardRequest117 | null {
+  if (op.entity !== 'quote' || op.kind !== 'update') return null;
+  const hasField = Object.prototype.hasOwnProperty.call(op.fields, DISCARD_117_FIELD);
+  if (!hasField) return op.discardId !== undefined ? { error: 'bad_conversion' } : null;
+  if (Object.keys(op.fields).length !== 1) return { error: 'bad_fields:discard117:solo' };
+  if (op.discardId !== undefined && (typeof op.discardId !== 'string' || !ID_PATTERN.test(op.discardId))) {
+    return { error: 'bad_fields:discard117:discardId' };
+  }
+  const value = op.fields[DISCARD_117_FIELD];
+  if (value === null) {
+    if (typeof op.discardId !== 'string') return { error: 'bad_fields:discard117:discardId' };
+    return { action: 'restore', discardId: op.discardId };
+  }
+  if (typeof value !== 'string') return { error: 'bad_fields:discard117:json' };
+  const problem = discard117Problem(value);
+  if (problem) return { error: `bad_fields:discard117:${problem}` };
+  const marker = parseDiscard117(value);
+  if (marker === null) return { error: 'bad_fields:discard117:json' };
+  const canonical = encodeDiscard117({ discardId: marker.discardId, discardedAt: marker.discardedAt });
+  if (canonical !== value) return { error: 'bad_fields:discard117:json' };
+  if (op.discardId !== undefined && op.discardId !== marker.discardId) {
+    return { error: 'bad_fields:discard117:discardId' };
+  }
+  return { action: 'discard', marker };
+}
+
+function isExclusiveDiscardRestore117(op: Operation): boolean {
+  return Object.keys(op.fields).length === 1 && Object.hasOwn(op.fields, DISCARD_117_FIELD)
+    && op.fields[DISCARD_117_FIELD] === null;
+}
+
 export async function push(
   env: Env,
   device: DeviceContext,
@@ -336,11 +791,16 @@ export async function push(
   const outcome: PushOutcome = { results: [], retries: 0 };
   // Ops are applied one by one in the order the device captured them, while the D1 budget lasts.
   for (const op of ops) {
-    const result = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, requestEpoch);
-    if (!result) break;
-    outcome.results.push(result);
+    const applied = await applyOperation(env, device, op, new Date(now).toISOString(), budget, outcome, seed, requestEpoch);
+    if (!applied) break;
+    if ('result' in applied) {
+      outcome.results.push(applied.result);
+      if (applied.stop) break;
+      continue;
+    }
+    outcome.results.push(applied);
     // #624: a revoked session stops the prefix: the suffix is neither applied nor read.
-    if (result.status === 'invalid' && result.reason === 'device_revoked') break;
+    if (applied.status === 'invalid' && applied.reason === 'device_revoked') break;
   }
   return outcome;
 }
@@ -402,71 +862,64 @@ async function applyOperation(
   op: Operation,
   nowIso: string,
   budget: QueryBudget,
-  outcome: PushOutcome, seed?: SeedGuard, requestEpoch?: string,
-): Promise<OpResult | null> {
-  const reservation = perAttemptReservation(op);
+  outcome: PushOutcome,
+  seed?: SeedGuard,
+  requestEpoch?: string,
+): Promise<OpResult | StopAfterResult | null> {
+  const rawOp = op;
+  const clubOp = isClubGuardedOp117(rawOp);
+  const reservation = Math.max(perAttemptReservation(rawOp), attemptReservation117(rawOp, requestEpoch !== undefined));
   if (!budget.canSpend(reservation)) return null;
-  const problem = validate(op, device);
+  const problem = validate(rawOp, device);
   if (!problem) {
-    const digest = op.fields.seedDigest;
-    const hasSeedDigest = Object.prototype.hasOwnProperty.call(op.fields, 'seedDigest');
-    if (!seed && hasSeedDigest) return { opId: op.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
+    const digest = rawOp.fields.seedDigest;
+    const hasSeedDigest = Object.prototype.hasOwnProperty.call(rawOp.fields, 'seedDigest');
+    if (!seed && hasSeedDigest) return { opId: rawOp.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
     if (
       seed &&
       (device.role !== 'admin' ||
-        op.deviceId !== device.id ||
-        op.kind !== 'create' ||
-        (op.entity !== 'material' && op.entity !== 'model') ||
+        rawOp.deviceId !== device.id ||
+        rawOp.kind !== 'create' ||
+        (rawOp.entity !== 'material' && rawOp.entity !== 'model') ||
         seed.epoch.length === 0 ||
         typeof digest !== 'string' ||
         digest.length === 0 ||
         env.isolatedWorkshop?.id !== seed.workshop)
-    ) return { opId: op.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
+    ) return { opId: rawOp.opId, status: 'invalid', record: null, reason: 'reserved_seed' };
   }
   if (problem) {
     // The rejection carries the current server state, so the device can restore its view (review A11).
-    const readable = ENTITIES.includes(op.entity) && typeof op.entityId === 'string' && ID_PATTERN.test(op.entityId);
-    return withCounterRelated117(env, op, { opId: op.opId, status: 'invalid', record: readable ? await readRecord(env, op.entity, op.entityId) : null, reason: problem });
+    const readable = ENTITIES.includes(rawOp.entity) && typeof rawOp.entityId === 'string' && ID_PATTERN.test(rawOp.entityId);
+    return withCounterRelated117(env, rawOp, { opId: rawOp.opId, status: 'invalid', record: readable ? await readRecord(env, rawOp.entity, rawOp.entityId) : null, reason: problem });
   }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(reservation)) return null;
-    if (await isApplied(env, op.opId)) {
-      const row = await readRow(env, op.entity, op.entityId);
-      if (op.entity === 'client' && op.kind === 'delete' && row?.deleted_at && row.last_op_id === op.opId) {
-        await recordClientErasure(env, op, row.deleted_at, true);
-      }
-      const record = row ? toRemote(row) : null;
-      const relatedRecords: RemoteRecord[] = [];
-      const addRelated = (entry: RemoteRecord | null): void => {
-        if (!entry || relatedRecords.some((existing) => existing.entity === entry.entity && existing.id === entry.id)) return;
-        relatedRecords.push(entry);
-      };
-      if (op.reactivateRefund117) {
-        // #555: the generated reversals belong to the order operation; replay returns them without writing again.
-        const { results } = await env.DB.prepare(
-          `SELECT * FROM records
-           WHERE entity = 'payment' AND last_op_id = ? AND deleted_at IS NULL
-             AND json_extract(fields, '$.orderId') = ?
-           ORDER BY seq`,
-        ).bind(op.opId, op.entityId).all<RecordRow>();
-        for (const item of results) addRelated(toRemote(item));
-      } else if (op.initialPayment) {
-        const payment = await readRecord(env, 'payment', op.initialPayment.id);
-        if (payment?.lastOpId === op.opId) addRelated(payment);
-      }
-      const counterSale = counterSaleOf(op);
-      if (counterSale) {
-        const quote = await readRecord(env, 'quote', String(op.fields.quoteId));
-        if (quote?.lastOpId === op.opId) addRelated(quote);
-      }
-      const counterReversal = counterReversalOf(op);
-      if (counterReversal) {
-        const reversal = await readRecord(env, 'payment', counterReversal.payment.id);
-        if (reversal?.lastOpId === op.opId) addRelated(reversal);
-        const quote = await readRecord(env, 'quote', counterReversal.quote.id);
-        if (quote?.lastOpId === op.opId) addRelated(quote);
-      }
-      return { opId: op.opId, status: 'duplicate', record, ...(relatedRecords.length ? { related: relatedRecords } : {}) };
+    // #566: the idempotency receipt is answered before any group normalization, so a later alias change never
+    // rewrites the canonical ids of the first ACK. Other replays keep their previous path in `duplicateResult117`.
+    const receipt = await readAppliedOp117(env, rawOp.opId);
+    if (receipt) {
+      // The receipt belongs to one device scope. Never answer another device's opId with its records or identity.
+      if (receipt.device_id !== device.id) return { opId: rawOp.opId, status: 'invalid', record: null, reason: 'device_mismatch' };
+      return duplicateResult117(env, device, rawOp, receipt);
+    }
+    // #566 (D-063 p7): holds new Club writes without applying or ACK-ing them; the valid replay of a previous receipt
+    // was answered above and reads/pull continue untouched.
+    if (heldClubWrite117(env, rawOp)) {
+      const heldCurrent = await readRow(env, rawOp.entity, rawOp.entityId);
+      return invalid(rawOp, CLUB_REDEMPTION_HOLD_REASON, heldCurrent);
+    }
+    let op = rawOp;
+    let preloadedGroup: ClubGroup117 | undefined;
+    let preloadedSeed: string | undefined;
+    let clubSeqBefore: number | undefined;
+    if (clubOp) clubSeqBefore = await readChangeSeq117(env);
+    // #566 M1(a): a gift with its redemption may arrive from a merged-away card. Normalize the titular and both ids to
+    // the group's canonical holder before reading or validating, so the stored records always use the canonical ids.
+    if (op.entity === 'order' && op.kind === 'create' && op.redemption) {
+      const normalized = await normalizeOrderRedemptionOp(env, op);
+      op = normalized.op;
+      preloadedGroup = normalized.group;
+      preloadedSeed = normalized.seedClientId;
     }
     let current: RecordRow | null;
     if (op.initialPayment) {
@@ -483,8 +936,20 @@ async function applyOperation(
     if (isOrderExtension117(op) && !orderExtensions117Enabled(env)) {
       return withCounterRelated117(env, op, invalid(op, ORDER_EXTENSIONS_DISABLED_REASON117, current));
     }
-    // #615: an already-applied op above is still replayed as duplicate; only new writes are held before planning.
     const beforeHold = current ? parseFields(current) : null;
+    // #636: a missing profile capability pauses only new portrait/Instagram writes; ordinary client writes stay untouched.
+    if (touchesClientProfile117(op) && !clientProfileExtensions117Enabled(env)) {
+      return invalid(op, CLIENT_PROFILE_EXTENSIONS_DISABLED_REASON117, current);
+    }
+    // #635: a marked draft is inert for old clients; only an exclusive restore patch may touch it.
+    if (
+      op.entity === 'quote' && op.kind === 'update' && beforeHold && hasDiscard117(beforeHold)
+      && !isExclusiveDiscardRestore117(op)
+    ) return invalid(op, 'bad_fields:discard117:estado', current);
+    // #635: new discard/restore writes stay off unless the flag is the exact literal "true"; replays stay available.
+    if (touchesQuoteDraftDiscard117(op) && !quoteDraftDiscard117Enabled(env)) {
+      return withCounterRelated117(env, op, invalid(op, QUOTE_DRAFT_DISCARD_DISABLED_REASON117, current));
+    }
     // #622/#628: an already-applied op was answered above (idempotent replay); refuse only the new editDelivery
     // contract unless the exact release flag enables it. A simple legacy patch stays an ordinary order update,
     // and an anonymized record keeps precedence over the feature gate.
@@ -500,12 +965,35 @@ async function applyOperation(
     if (heldPapeleraWrite117(env, op, beforeHold)) return invalid(op, PAPELERA_HOLD_REASON, current);
     // #560/#628: the explicit order-extensions flag freezes new tracking writes without touching existing reads.
     if (heldTrackWrite117(env, op, beforeHold)) return invalid(op, PRESENTATIONS_HOLD_REASON, current);
-    const plan = await planOperation(env, device, op, current, nowIso, requestEpoch);
+    // #565 p7: Mi página stays off unless PAGE_EDITOR117_ENABLED is exactly `true`; queues and replays stay intact.
+    if (heldPageEditorWrite117(env, op)) {
+      return withCounterRelated117(env, op, invalid(op, PAGE_EDITOR117_DISABLED_REASON117, current));
+    }
+    const plan = await planOperation(env, device, op, current, nowIso, requestEpoch, preloadedGroup, preloadedSeed);
+    if (plan === RETRY) {
+      outcome.retries += 1;
+      continue;
+    }
+    // #566: a stable snapshot read is not used if anything changed while its dependencies were being read.
+    if (clubSeqBefore !== undefined) {
+      const clubSeqAfter = await readChangeSeq117(env);
+      if (clubSeqAfter !== clubSeqBefore) {
+        outcome.retries += 1;
+        continue;
+      }
+    }
     if (!('statements' in plan)) return withCounterRelated117(env, op, plan);
     const checksEpoch = requestEpoch !== undefined && isOrderExtension117(op);
     const guardedEpoch = plan.epochGuarded117 ? requestEpoch : undefined;
     if (guardedEpoch !== undefined) await requireEpoch117(env, guardedEpoch);
-    const epochForBatch = guardedEpoch ?? (checksEpoch ? requestEpoch : undefined) ?? (plan.deliveryEditGuard622 ? requestEpoch : undefined);
+    // #635: pin the epoch even when a direct lab push omits requestEpoch; the batch guard rechecks it atomically.
+    const discardEpoch = plan.quoteDraftDiscard117
+      ? (requestEpoch ?? (await currentEpoch(env)).epoch)
+      : undefined;
+    if (discardEpoch !== undefined) await requireEpoch117(env, discardEpoch);
+    const epochForBatch = discardEpoch ?? guardedEpoch ?? (checksEpoch ? requestEpoch : undefined)
+      ?? (plan.deliveryEditGuard622 || plan.pageVisibilityGuard117 ? requestEpoch : undefined);
+    let extraRelated: RemoteRecord[] = [];
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
       const guards: D1PreparedStatement[] = [];
@@ -547,22 +1035,29 @@ async function applyOperation(
       // keeping both guards inside the per-attempt D1 budget instead of adding another batch statement.
       if (plan.counterGuard624) {
         guards.push(counterBatchGuard624(env, plan.counterGuard624, epochForBatch));
+      } else if (plan.pageVisibilityGuard117) {
+        guards.push(counterBatchGuard624(env, plan.pageVisibilityGuard117, epochForBatch));
       } else if (epochForBatch !== undefined) {
         guards.push(epochGuard117(env, epochForBatch));
       }
       if (plan.deliveryEditGuard622) {
         guards.push(...deliveryEditGuardStatements622(env, device, plan.deliveryEditGuard622));
       }
+      if (plan.clubGuard117 && clubSeqBefore !== undefined) {
+        guards.push(clubGuardStatement117(env, device, plan.clubGuard117, clubSeqBefore));
+      }
       const returnedRecord = plan.returnedRecord === undefined ? undefined : plan.returnedRecord + guards.length;
       const returnedRecords = plan.returnedRecords?.map((index) => index + guards.length);
       const results = await env.DB.batch<RecordRow>([...guards, ...plan.statements]);
       if (returnedRecord !== undefined || returnedRecords) {
-        const indices = [...(returnedRecord !== undefined ? [returnedRecord] : []), ...(returnedRecords ?? [])];
-        const rows = indices.flatMap((index) => results[index]?.results ?? []);
+        const rows = [
+          ...(returnedRecord !== undefined ? results[returnedRecord]?.results ?? [] : []),
+          ...(returnedRecords ?? []).flatMap((index) => results[index]?.results ?? []),
+          ...((plan.relatedRows ?? []).flatMap((index) => results[index + guards.length]?.results ?? [])),
+        ];
         const row = rows.find(({ entity }) => entity === op.entity);
-        const seen = new Set<string>();
+        const seen = new Set<string>(row ? [`${row.entity}:${row.id}`] : []);
         const related = rows.filter(({ entity, id }) => {
-          if (entity === op.entity) return false;
           const key = `${entity}:${id}`;
           if (seen.has(key)) return false;
           seen.add(key);
@@ -570,12 +1065,17 @@ async function applyOperation(
         }).map(toRemote);
         return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
+      extraRelated = (plan.relatedRows ?? []).flatMap((index) => results[index + guards.length]?.results ?? []).map(toRemote);
     } catch {
       // #560/#622/#624: an epoch restoration aborts the batch; answer with fresh epoch metadata instead of retrying.
       if (epochForBatch !== undefined) await requireEpoch117(env, epochForBatch);
       // #624: a counter sale/reversal guard aborted because the session lost its right: classify before any ACK.
       if (plan.counterGuard624) {
         const refused = await counterGuardFailure624(env, op, plan.counterGuard624);
+        if (refused) return refused;
+      }
+      if (plan.pageVisibilityGuard117) {
+        const refused = await counterGuardFailure624(env, op, plan.pageVisibilityGuard117);
         if (refused) return refused;
       }
       // #622: a live delivery-edit guard aborted because the current session lost its right: answer like a fresh
@@ -601,14 +1101,53 @@ async function applyOperation(
           return invalid(op, 'forbidden', current);
         }
       }
+      // #566: the Club snapshot guard also covers the live session/account/workshop/`pedidos` right. A revoked
+      // session gets the minimal rejection (`current` stays undisclosed) and cuts the remaining push suffix;
+      // a still-active session that only lost `pedidos` keeps the ordinary `sin_permiso` rejection.
+      if (plan.clubGuard117 && budget.canSpend(1)) {
+        const state = await currentClubSessionState117(env, device, plan.clubGuard117.permission);
+        if (state === 'forbidden') {
+          return { result: invalid(op, 'forbidden', null), stop: true };
+        }
+        if (state === 'sin_permiso') return invalid(op, 'sin_permiso', current);
+      }
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
       continue;
     }
     if (op.entity === 'client' && op.kind === 'delete') await recordClientErasure(env, op, nowIso);
-    return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId) };
+    return { opId: op.opId, status: 'applied', record: await readRecord(env, op.entity, op.entityId), ...(extraRelated.length && { related: extraRelated }) };
   }
   throw new HttpError('server_error', { message: 'No se pudo aplicar la operación por contención.' });
+}
+
+async function normalizeOrderRedemptionOp(
+  env: Env,
+  op: Operation,
+): Promise<{ op: Operation; group?: ClubGroup117; seedClientId?: string }> {
+  const redemption = op.redemption;
+  if (redemption === undefined) return { op };
+  const rawClient = String(op.fields.clientId ?? redemption.fields.clientId ?? '');
+  if (!rawClient) return { op };
+  const group = await readClubGroup(env.DB, rawClient);
+  const incoming = { id: redemption.id, ...redemption.fields } as unknown as ClubRedemption;
+  const normalized = normalizeRedemption117({ group, redemption: incoming });
+  if (!normalized.ok) return { op, group, seedClientId: rawClient };
+  const canonical = normalized.redemption;
+  const giftId = op.entityId === incoming.giftOrderId ? canonical.giftOrderId : op.entityId;
+  const fields = { ...op.fields };
+  if (typeof fields.clientId === 'string' && group.clientIds.includes(fields.clientId)) fields.clientId = canonical.clientId;
+  const redemptionFields = { ...redemption.fields, clientId: canonical.clientId, giftOrderId: canonical.giftOrderId };
+  return {
+    op: {
+      ...op,
+      entityId: giftId,
+      fields,
+      redemption: { ...redemption, id: canonical.id, fields: redemptionFields },
+    },
+    group,
+    seedClientId: rawClient,
+  };
 }
 
 async function planOperation(
@@ -618,7 +1157,9 @@ async function planOperation(
   current: RecordRow | null,
   nowIso: string,
   requestEpoch?: string,
-): Promise<Plan | OpResult> {
+  preloadedGroup?: ClubGroup117,
+  preloadedSeed?: string,
+): Promise<Plan | OpResult | typeof RETRY> {
   const applied = env.DB.prepare('INSERT INTO applied_ops (op_id, device_id, entity, entity_id, applied_at) VALUES (?, ?, ?, ?, ?)').bind(
     op.opId,
     device.id,
@@ -656,7 +1197,9 @@ async function planOperation(
 
   switch (op.kind) {
     case 'create': {
-      if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      if (current && (!op.redemption || current.deleted_at)) {
+        return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
+      }
       // #628: creating platform orders stays disabled for a previous reader unless the deployment enables it.
       if (op.entity === 'order' && op.fields.origin === PLATFORM_ORIGIN_117 && !orderExtensions117Enabled(env)) {
         return invalid(op, 'origin_not_enabled', null);
@@ -680,12 +1223,16 @@ async function planOperation(
           return invalid(op, 'forbidden', null);
         }
       }
+      // #635: a marked draft is only created by discarding an existing own paired draft, never already marked.
+      if (op.entity === 'quote' && Object.hasOwn(op.fields, DISCARD_117_FIELD)) {
+        return invalid(op, 'bad_fields:discard117:estado', null);
+      }
       // #560: el alta de un pedido descarta la metadata implícita de seguimiento antes de validar; decide el Worker.
       const recordFields = op.entity === 'order' ? { ...op.fields } : op.fields;
       if (op.entity === 'order') delete recordFields.track117;
       const createProblem = validateRecord(op.entity, recordFields, { create: true }) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
-      if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
+      if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
       }
       if (op.entity === 'quote') {
@@ -707,14 +1254,31 @@ async function planOperation(
         const clientProblem = await deletedClientProblem(env, op.fields.clientId);
         if (clientProblem) return invalid(op, clientProblem, null);
       }
+      if (op.entity === 'redemption') {
+        // A redemption is stored only with its gift order, in the `create` of that order (M1). Alone it would spend
+        // stamps with no gift, so it runs the same check and is always refused: a wrong id or holder with
+        // `bad_fields:id:titular`, a card already redeemed with `id_in_use` and the stored record, and a right one
+        // with `bad_gift`, because its gift order is missing.
+        const today = localDate(new Date(nowIso));
+        const check = checkRedemptionCreate({
+          group: await readClubGroup(env.DB, String(op.fields.clientId ?? '')),
+          redemption: { id: op.entityId, ...op.fields } as unknown as ClubRedemption,
+          gift: null, by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar: giftCalendar117({}, today),
+          cutoff: clubHistoricalCutoff117(env),
+        });
+        const existing = !check.ok && check.existing ? await readRow(env, 'redemption', check.existing.id) : null;
+        return invalid(op, check.ok ? 'bad_gift' : check.reason, existing);
+      }
       if (op.entity === 'order' && op.fields.paymentChecks117 != null) {
         const checks = readPaymentChecks117(op.fields.paymentChecks117);
         if (!checks || Object.keys(checks).length > 0) return invalid(op, 'bad_fields:paymentChecks117:pago', null);
       }
       if (op.entity !== 'order') {
+        const clientProfileGuard = touchesClientProfile117(op) ? await liveEntityGuard117(env, device, permissionFor('client')) : undefined;
         return {
           statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)],
           ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
+          ...(clientProfileGuard ? { counterGuard624: clientProfileGuard, epochGuarded117: true } : {}),
         };
       }
       const order = await prepareOrder(env, device, op, nowIso, log, requestEpoch);
@@ -723,12 +1287,89 @@ async function planOperation(
       const counterSignature = order.counterSale ? await counterGuard624(env, device) : undefined;
       // #560: en el alta no hay elección por pedido. Se descarta la metadata de seguimiento que envíe el
       // teléfono (aunque venga de un ajuste local viejo) y solo decide el ajuste canónico de D1.
-      let trackingPermission555: PapeleraPermission555 | null = null;
-      let trackingSettingGuard: D1PreparedStatement | null = null;
-      let epochGuarded117 = false;
       delete order.fields.track117;
       delete order.fields.trackCode117;
       delete order.fields.trackSince117;
+      // #566 × #560: el pedido regalo del canje del Club no toma el seguimiento automático del alta; conserva su lote probado.
+      if (op.redemption) {
+        const r = op.redemption;
+        const clientId = String(op.fields.clientId ?? '');
+        const seedClientId = preloadedSeed ?? clientId;
+        const group = preloadedGroup ?? await readClubGroup(env.DB, clientId);
+        const { today, calendar } = await readGiftCalendar(env.DB, Date.parse(nowIso));
+        const incoming = { id: r.id, ...r.fields } as unknown as ClubRedemption;
+        const check = checkRedemptionCreate({
+          group, redemption: incoming, gift: { id: op.entityId, ...order.fields } as unknown as GiftOrder117,
+          by: device.uid, today, now: nowIso, window: CLUB_FLORECE_WINDOW, calendar,
+          cutoff: clubHistoricalCutoff117(env),
+          ...(r.baseRevision === undefined ? {} : { baseRevision: r.baseRevision }),
+        });
+        if (!check.ok) {
+          // The stored redemption, and its gift when it is another order, go back with any refusal: the phone adopts
+          // them or puts its own copy back instead of keeping a redemption the server never stored (m9).
+          const stored = await readRecord(env, 'redemption', check.existing?.id ?? r.id);
+          const storedGift = check.existing && check.existing.giftOrderId !== op.entityId
+            ? await readRecord(env, 'order', check.existing.giftOrderId)
+            : null;
+          const related = [stored, storedGift].filter((record): record is RemoteRecord => record !== null);
+          const reason = check.reason === 'bad_pickup_date' ? `bad_pickup_date:${check.pickup}` : check.reason;
+          return { ...invalid(op, reason, current), ...(related.length && { related }) };
+        }
+        if (current) return invalid(op, 'id_in_use', current);
+        const existingRed = await readRow(env, 'redemption', r.id);
+        // A row with this id outside the group (another group's holder, or a record that does not read) would make the
+        // INSERT fail on its primary key and every retry end in server_error: it is refused as a wrong id (M1).
+        if (check.kind === 'crear' && existingRed) return { ...invalid(op, 'bad_fields:id:titular', current), related: [toRemote(existingRed)] };
+        const existingRedFields = check.kind === 'rehacer' && existingRed ? parseFields(existingRed) : null;
+        const fullFields: Fields = existingRedFields
+          ? {
+              ...existingRedFields,
+              ...r.fields,
+              ...(existingRedFields.createdBy === undefined ? {} : { createdBy: existingRedFields.createdBy }),
+              ...(existingRedFields.createdAt === undefined ? {} : { createdAt: existingRedFields.createdAt }),
+            }
+          : { ...r.fields, ...(r.fields.createdBy === undefined ? { createdBy: device.uid } : {}), ...(r.fields.createdAt === undefined ? { createdAt: nowIso } : {}) };
+        // The author is checked when the redemption is created. A redo keeps the first author and, like any update, is
+        // written by whoever has «pedidos»; `redeemedBy` already names who redid it (M2).
+        if (check.kind === 'crear' && fullFields.createdBy !== device.uid) return invalid(op, 'bad_fields:createdBy:autor', current);
+        const recordProblem = validateRecord('redemption', fullFields);
+        if (recordProblem) return invalid(op, recordProblem, current);
+        const redemptionFields = JSON.stringify(fullFields);
+        // The redemption row comes back in `related`, so the phone keeps its new revision: an undo right after a redo
+        // sends the revision the server has (m8).
+        const redemptionWrite: D1PreparedStatement[] = check.kind === 'rehacer'
+          ? [
+              env.DB.prepare(
+                `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+                 WHERE entity = 'redemption' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+              ).bind(
+                redemptionFields,
+                receivedInstants('redemption', existingRedFields, fullFields, existingRed?.received ?? null, nowIso, existingRed?.received_fallback ?? null, existingRed?.last_write ?? null),
+                op.opId, device.code, r.id, r.baseRevision ?? -1,
+              ),
+              guard(),
+            ]
+          : [
+              env.DB.prepare(
+                `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+                 VALUES ('redemption', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?) RETURNING *`,
+              ).bind(r.id, op.opId, device.code, redemptionFields, receivedInstants('redemption', null, fullFields, null, nowIso)),
+            ];
+        const statements = [applied, log('redemption', r.id, check.kind === 'crear' ? 'create' : 'update'), ...redemptionWrite, log('order', op.entityId, 'create')];
+        const returnedRecord = statements.length;
+        statements.push(insertRecord(order.fields), ...order.extra);
+        const clubGuard117 = await captureClubGuard117(env, {
+          seedClientId,
+          group,
+          setting: true,
+          rows: [{ entity: 'order', id: op.entityId }, { entity: 'redemption', id: r.id }],
+        });
+        if (clubGuard117 === RETRY) return RETRY;
+        return { statements, returnedRecord, relatedRows: [2], clubGuard117, epochGuarded117: true };
+      }
+      let trackingPermission555: PapeleraPermission555 | null = null;
+      let trackingSettingGuard: D1PreparedStatement | null = null;
+      let epochGuarded117 = false;
       if (orderExtensions117Enabled(env)) {
         // #560/#628: con la bandera explícita, el alta toma el ajuste canónico de D1 y su guard de carrera.
         const canonical = await canonicalTrackNew117(env);
@@ -760,6 +1401,11 @@ async function planOperation(
       }
       if (op.initialPayment) {
         const payment = op.initialPayment;
+        // #635: a counter sale only confirms order/payment when this batch's quote update won. A lost update leaves
+        // the CASE NULL and aborts the batch; Apartar keeps the un-incremented revision in this same check.
+        const quoteCheckoutGuard = order.quoteCheckoutMarker === undefined
+          ? ''
+          : ` AND last_op_id = ?2 AND json_extract(fields, '$.counterSale117') = ?10`;
         // One log statement and one record statement keep checkout within the same budget as conversion alone.
         const checkoutLog = env.DB.prepare(
           `INSERT INTO change_log (entity, entity_id, kind, actor, at)
@@ -769,13 +1415,14 @@ async function planOperation(
           `WITH marker(seq) AS MATERIALIZED (SELECT last_insert_rowid())
            INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
            SELECT 'order', ?1, 1, ?2, ?3, seq - 1, seq - 1, NULL,
-             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END, ?9
+             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL${quoteCheckoutGuard}) THEN ?6 END, ?9
            FROM marker
            UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8, NULL FROM marker
            RETURNING *`,
         ).bind(
           op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields),
           receivedInstants('order', null, order.fields, null, nowIso),
+          ...(order.quoteCheckoutMarker === undefined ? [] : [order.quoteCheckoutMarker]),
         );
         const prefix = [applied, ...order.quoteWrites, checkoutLog];
         const checkoutIndex = prefix.length;
@@ -817,6 +1464,40 @@ async function planOperation(
     case 'update': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
+      const discardRequest = op.entity === 'quote' ? quoteDraftDiscardRequest117(op) : null;
+      if (discardRequest && 'error' in discardRequest) return invalid(op, discardRequest.error, current);
+      const discardIntent = discardRequest && !('error' in discardRequest) ? discardRequest : null;
+      const discardRequested = discardIntent !== null;
+      let discardFields117: Fields | null = null;
+      if (discardIntent !== null) {
+        // #635: exact revision and no predecessor; only an own current paired draft can be marked or restored.
+        if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
+        if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
+        const beforeDraft = parseFields(current);
+        const workshop = env.isolatedWorkshop?.id;
+        if (typeof workshop !== 'string') return invalid(op, 'bad_fields:draft117:datos', current);
+        const owner = { workshop, proposal: op.entityId, session: 'server', actor: device.uid };
+        const linkedOrder = await env.DB.prepare('SELECT 1 AS ok FROM order_quote WHERE quote_id = ?').bind(op.entityId).first();
+        if (linkedOrder) return invalid(op, 'bad_fields:discard117:estado', current);
+        if (discardIntent.action === 'discard') {
+          if (readOwnCurrentPairedDraft117(beforeDraft, owner) === null) return invalid(op, 'bad_fields:discard117:estado', current);
+          const marked = markDiscardDraft117(beforeDraft, owner, {
+            discardId: discardIntent.marker.discardId,
+            discardedAt: discardIntent.marker.discardedAt,
+          });
+          if (marked === null) return invalid(op, 'bad_fields:discard117:estado', current);
+          discardFields117 = marked;
+        } else {
+          const marker = readDiscard117(beforeDraft);
+          if (!marker) return invalid(op, 'bad_fields:discard117:estado', current);
+          if (marker.discardId !== discardIntent.discardId) {
+            return invalid(op, 'bad_fields:discard117:discardId', current);
+          }
+          const stripped = withdrawDiscard117(beforeDraft, owner);
+          if (stripped === null) return invalid(op, 'bad_fields:discard117:estado', current);
+          discardFields117 = stripped;
+        }
+      }
       const pricing = changesPricing(op.entity, op.fields);
       const deliveryEdit = op.entity === 'order' && isDeliveryEditFields117(op.fields);
       const counterReversalFlow = counterReversalOf(op) !== undefined;
@@ -826,9 +1507,10 @@ async function planOperation(
         if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
       }
       let before = parseFields(current);
+      const clientProfile = touchesClientProfile117(op);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
-      if (pricing && (![PROTOCOL_VERSION, 5, 4, 3].includes(op.protocolVersion) || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
+      if (pricing && (![PROTOCOL_VERSION, 6, 5, 4, 3].includes(op.protocolVersion) || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
         return invalid(op, 'bad_fields:factors:par', current);
       }
       // Shifts, zones and dates without delivery (P-11, #95) follow the same path as prices: a stale write is a conflict,
@@ -857,13 +1539,20 @@ async function planOperation(
         && typeof before.binBatch117 === 'string' && before.binBatch117.length > 0
       ) return invalid(op, 'forbidden', current);
       const binRevision = bin && (!binPair557 || op.baseRevision != null);
+      const page = changesPage117(op.entity, op.fields);
+      const pageVisibility = op.entity === 'model' && op.pageVisibility117 !== undefined;
       const presentations = op.entity === 'material' && writesPresentationList(op.fields, before);
-      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || trackNew || binRevision || presentations) {
-        if ((pricing || delivery || shelf || checks || dates || trackNew || binRevision || refundAtomic || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+      if (isProtected(op.entity) || pricing || delivery || shelf || checks || dates || trackNew || binRevision || page || pageVisibility || presentations) {
+        if ((pricing || delivery || shelf || checks || dates || trackNew || binRevision || refundAtomic || page || pageVisibility || presentations) && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
           return invalid(op, 'missing_revision', current);
         }
         // «Editar entrega» is one exact write from the revision the form opened; never chain it.
         if (deliveryEdit) {
+          if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
+          if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
+        }
+        // #565 p7: the first-visibility companion names the exact model revision it read; never chain.
+        if (pageVisibility) {
           if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) return invalid(op, 'missing_revision', current);
           if (current.revision !== op.baseRevision || op.prevOpId != null) return conflict(op, current, 'stale_revision');
         }
@@ -886,7 +1575,17 @@ async function planOperation(
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
       // The retention cleared it: no device may write a personal datum back (D-019, #97).
       if (before.anonymizedAt && writesPersonalField(op.entity, op.fields)) return invalid(op, 'anonymized', current);
-      const merged = { ...before, ...op.fields };
+      // #636: an explicit portrait or Instagram write lands only on the exact revision the device read, never chained.
+      if (clientProfile) {
+        if (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0) {
+          return invalid(op, 'missing_revision', current);
+        }
+        if (current.revision !== op.baseRevision || op.prevOpId != null) {
+          return conflict(op, current, 'stale_revision');
+        }
+      }
+      let merged = { ...before, ...op.fields };
+      if (discardFields117 !== null) merged = discardFields117;
       if (Object.hasOwn(op.fields, 'imageKeys') && !Object.hasOwn(op.fields, 'imageNotes')) {
         preserveImageNotes(before, merged);
       }
@@ -905,6 +1604,100 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      // Mi página (#565): una foto de referencia de una cotización o un pedido nunca se publica.
+      if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {
+        const pageKeys = settingPageImageKeys117(readSettingPage117(merged.page117), readPagePosts117(merged.pagePosts117));
+        if ((await referencePhotoKeys(env, pageKeys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+      }
+      let pageVisibilityPlan: { settingRow: RecordRow; mergedSetting: Fields; beforeSetting: Fields } | null = null;
+      if (op.entity === 'model' && op.pageVisibility117) {
+        const companion = op.pageVisibility117;
+        const settingRow = await readRow(env, 'setting', companion.settingId);
+        if (!settingRow || settingRow.deleted_at || settingRow.revision !== companion.settingBaseRevision) {
+          return conflict(op, current, 'stale_revision');
+        }
+        const beforeSetting = parseFields(settingRow);
+        const mergedSetting = { ...beforeSetting, ...companion.fields };
+        const settingProblem = validateRecord('setting', mergedSetting)
+          ?? newImpossibleInstant('setting', beforeSetting, companion.fields);
+        if (settingProblem) return invalid(op, settingProblem, current);
+        const beforeSettingPage = readSettingPage117(beforeSetting.page117);
+        const afterSettingPage = readSettingPage117(mergedSetting.page117);
+        if (beforeSettingPage.published?.bouquets === true) {
+          return invalid(op, 'page_visibility_already_published', current);
+        }
+        if (afterSettingPage.published?.bouquets !== true) {
+          return invalid(op, 'bad_fields:page117:publicado', current);
+        }
+        const effectiveOtherPublished = (fields: Fields) => {
+          const page = readSettingPage117(fields.page117);
+          // p5 legacy fallback: an absent mark is effective through the saved lists, not automatically false.
+          const savedPosts = typeof fields.pagePosts117 === 'string' && checkPagePosts117(fields.pagePosts117) === null;
+          return {
+            reviews: page.published?.reviews ?? Object.hasOwn(page, 'reviews'),
+            blog: page.published?.blog ?? savedPosts,
+            redes: page.published?.redes ?? savedPosts,
+          };
+        };
+        const comparableSettingPage = (fields: Fields) => {
+          const page = readSettingPage117(fields.page117);
+          return JSON.stringify({
+            prices: page.prices,
+            ...(page.priceDecision === undefined ? {} : { priceDecision: page.priceDecision }),
+            ...(page.featuredModelId === undefined ? {} : { featuredModelId: page.featuredModelId }),
+            ...(page.nosotras === undefined ? {} : {
+              nosotras: Object.fromEntries(Object.entries(page.nosotras).sort(([a], [b]) => a.localeCompare(b))),
+            }),
+            ...(page.reviews === undefined ? {} : { reviews: page.reviews }),
+            // Only bouquets changes: other groups keep their durable mark or their effective p5 legacy reading.
+            published: effectiveOtherPublished(fields),
+          });
+        };
+        if (comparableSettingPage(beforeSetting) !== comparableSettingPage(mergedSetting)) {
+          return invalid(op, 'bad_fields:page117:publicado', current);
+        }
+        const afterModelPage = readModelPage117(merged.page117) ?? { visible: false };
+        if (afterModelPage.draft === true) return invalid(op, 'bad_fields:page117:borrador', current);
+        if (afterModelPage.visible !== companion.visible) return invalid(op, 'bad_fields:page117:visible', current);
+        const pageKeys = settingPageImageKeys117(afterSettingPage, readPagePosts117(mergedSetting.pagePosts117));
+        const keys = typeof merged.photoKey === 'string' ? [...new Set([...pageKeys, merged.photoKey])] : pageKeys;
+        if ((await referencePhotoKeys(env, keys)).size > 0) return invalid(op, 'bad_fields:page117:referencia', current);
+        pageVisibilityPlan = { settingRow, mergedSetting, beforeSetting };
+      } else if (op.entity === 'model' && op.fields.page117 !== undefined) {
+        const beforeModelPage = readModelPage117(before.page117) ?? { visible: false };
+        const afterModelPage = readModelPage117(merged.page117) ?? { visible: false };
+        if (afterModelPage.draft === true && afterModelPage.visible !== false) {
+          return invalid(op, 'bad_fields:page117:borrador', current);
+        }
+        const visibilityChanged = afterModelPage.visible !== beforeModelPage.visible;
+        const beforeDecision = modelPageDecidesVisibility117(before.page117);
+        const afterDecision = modelPageDecidesVisibility117(merged.page117);
+        if (visibilityChanged || beforeDecision !== afterDecision) {
+          const settingRow = await readRow(env, 'setting', SETTING_ID);
+          const marker = settingRow && !settingRow.deleted_at
+            ? readSettingPage117(parseFields(settingRow).page117).published?.bouquets
+            : undefined;
+          if (visibilityChanged && marker !== true) {
+            return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
+          }
+          // Without an existing durable decision, an ordinary patch never fabricates or promotes legacy authority
+          // (creating a non-draft page or removing `draft` from one). Legacy rows without the field keep it.
+          if (!visibilityChanged && marker === undefined && beforeDecision !== afterDecision) {
+            return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
+          }
+        }
+      } else if (op.entity === 'setting' && op.fields.page117 !== undefined) {
+        const beforeSettingPage = readSettingPage117(before.page117);
+        const afterSettingPage = readSettingPage117(merged.page117);
+        // An ordinary setting write never makes bouquets authoritative (false/absent -> true) nor erases durable
+        // authority (true -> false/absent), even together with prices, posts or reviews; only the typed companion
+        // may make bouquets authoritative. Writes that keep that authority state equal stay valid.
+        const beforeAuthoritative = beforeSettingPage.published?.bouquets === true;
+        const afterAuthoritative = afterSettingPage.published?.bouquets === true;
+        if (beforeAuthoritative !== afterAuthoritative) {
+          return invalid(op, PAGE_VISIBILITY_COMPANION_REQUIRED117, current);
+        }
+      }
       if (checks) {
         const checksProblem = await paymentChecksProblem(env, op.entityId, before.paymentChecks117, merged.paymentChecks117, device.uid, Date.parse(nowIso));
         if (checksProblem) return invalid(op, checksProblem, current);
@@ -927,7 +1720,7 @@ async function planOperation(
       if (op.entity === 'quote') {
         const beforeDraft117 = before.draft117;
         const mergedDraft117 = merged.draft117;
-        if (beforeDraft117 != null || mergedDraft117 != null) {
+        if (!discardRequested && (beforeDraft117 != null || mergedDraft117 != null)) {
           const workshop = env.isolatedWorkshop?.id;
           if (
             typeof workshop !== 'string'
@@ -1040,8 +1833,14 @@ async function planOperation(
           ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
       }
+      let giftUndo: GiftUndo | null = null;
+      let clubGuard117: ClubGuard117 | null = null;
       let deliverySettingRow: RecordRow | null = null;
       if (op.entity === 'order') {
+        if (before.gift === true && before.state !== 'cancelado' && merged.state === 'cancelado') {
+          const historical = await historicalGiftRedemption(env, op.entityId);
+          if (historical) return invalid(op, 'regalo_historico', current);
+        }
         // «Editar entrega» reads the rule source once and carries its exact precondition into the D1 batch (#622).
         if (deliveryEdit) deliverySettingRow = await readRow(env, 'setting', SETTING_ID);
         const problem = await validateOrderChange(
@@ -1049,6 +1848,15 @@ async function planOperation(
           deliveryEdit, deliverySettingRow, refundAtomic, counterReversalOf(op) !== undefined,
         );
         if (problem) return invalid(op, problem, current);
+        if (before.state !== 'cancelado' && merged.state === 'cancelado') {
+          const outcome = await giftRedemptionUndo(env, device, op.entityId, before, current.revision, op.opId, nowIso, log, guard);
+          if (outcome && 'reason' in outcome) return invalid(op, outcome.reason, current);
+          if (outcome) {
+            if (outcome.clubGuard117 === RETRY) return RETRY;
+            clubGuard117 = outcome.clubGuard117;
+            giftUndo = outcome.undo;
+          }
+        }
         // #560: encender genera el código en esta misma escritura; la foto no puede ser de referencia.
         if (orderExtensions117Enabled(env)) {
           const track = await prepareTrackWrite(env.DB, { before, patch: op.fields, rights: device, now: nowIso });
@@ -1082,6 +1890,83 @@ async function planOperation(
         conditions.push(epochInvalid);
         platformReactivationGuard = [platformAbortGuard117(env, conditions)];
         platformReactivationGuard117 = { epochInvalid };
+      }
+      // #566: a gift cancellation with no active redemption decision still carries the live auth/epoch/row guard.
+      if (
+        clubGuard117 === null && op.entity === 'order' && op.kind === 'update'
+        && redemptionOfGift(op.entityId) !== null
+        && before.state !== 'cancelado' && merged.state === 'cancelado'
+      ) {
+        const guard = await captureClubGuard117(env, {
+          rows: [
+            { entity: 'order', id: op.entityId },
+            { entity: 'redemption', id: redemptionOfGift(op.entityId)! },
+          ],
+        });
+        if (guard === RETRY) return RETRY;
+        clubGuard117 = guard;
+      }
+      if (op.entity === 'redemption' && op.kind === 'update') {
+        const clientId = typeof merged.clientId === 'string' ? merged.clientId : String(before.clientId ?? '');
+        const group = await readClubGroup(env.DB, clientId);
+        const giftRow = op.giftCancel ? await readRow(env, 'order', op.giftCancel.orderId) : null;
+        const liveGift = giftRow && !giftRow.deleted_at ? giftRow : null;
+        const check = checkRedemptionUndo({
+          group, redemption: { id: op.entityId, ...merged } as unknown as ClubRedemption, baseRevision: op.baseRevision!,
+          gift: liveGift ? { id: liveGift.id, state: String(JSON.parse(liveGift.fields).state), revision: liveGift.revision } : null,
+          cancel: op.giftCancel ? { orderId: op.giftCancel.orderId, state: String(op.giftCancel.fields.state), baseRevision: op.giftCancel.baseRevision } : null,
+        });
+        if (!check.ok) return invalid(op, check.reason === 'conflicto' ? 'conflict' : check.reason, current);
+        const undoStatements: D1PreparedStatement[] = [
+          applied,
+          env.DB.prepare(
+            `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?
+             WHERE entity = 'redemption' AND id = ? AND revision = ? AND deleted_at IS NULL`,
+          ).bind(
+            JSON.stringify(merged),
+            receivedInstants('redemption', before, merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+            op.opId, device.code, op.entityId, op.baseRevision,
+          ),
+          guard(),
+          log('redemption', op.entityId, 'update'),
+          touchSeq('redemption', op.entityId),
+        ];
+        const relatedRows: number[] = [];
+        if (check.cancelGiftOrderId !== null) {
+          if (!liveGift || !op.giftCancel) return invalid(op, 'bad_gift', current);
+          const giftBefore = parseFields(liveGift);
+          const giftMerged = { ...giftBefore, ...op.giftCancel.fields };
+          const immutableGift = changedImmutableField('order', giftBefore, op.giftCancel.fields);
+          if (immutableGift) return invalid(op, `immutable_field:${immutableGift}`, current);
+          const giftProblem = validateRecord('order', giftMerged)
+            ?? newImpossibleInstant('order', giftBefore, op.giftCancel.fields)
+            ?? await validateOrderChange(env, liveGift.id, giftBefore, giftMerged, device.uid, Date.parse(nowIso), device.role, false);
+          if (giftProblem) return invalid(op, giftProblem, current);
+          // The cancelled gift comes back in `related`, so the phone holds the server's copy and revision (m8).
+          undoStatements.push(log('order', liveGift.id, 'update'));
+          relatedRows.push(undoStatements.length);
+          undoStatements.push(
+            env.DB.prepare(
+              `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+               WHERE entity = 'order' AND id = ? AND revision = ? AND deleted_at IS NULL AND json_extract(fields, '$.state') <> 'entregado' RETURNING *`,
+            ).bind(
+              JSON.stringify(giftMerged),
+              receivedInstants('order', giftBefore, giftMerged, liveGift.received, nowIso, liveGift.received_fallback ?? null, liveGift.last_write ?? null),
+              op.opId, device.code, liveGift.id, op.giftCancel.baseRevision,
+            ),
+            guard(),
+          );
+        }
+        const clubGuard117 = await captureClubGuard117(env, {
+          seedClientId: clientId,
+          group,
+          rows: [
+            { entity: 'redemption', id: op.entityId },
+            ...(op.giftCancel ? [{ entity: 'order' as EntityName, id: op.giftCancel.orderId }] : []),
+          ],
+        });
+        if (clubGuard117 === RETRY) return RETRY;
+        return { statements: undoStatements, relatedRows, clubGuard117, epochGuarded117: true };
       }
       const trackPermission117 = trackingPermission117(op);
       const permission555 = papeleraPermission555(op, before, merged, current, device, Date.parse(nowIso), presentationBinChanged) ?? trackPermission117;
@@ -1211,10 +2096,45 @@ async function planOperation(
         const annotation = crypto.randomUUID().replaceAll('-', '');
         return pendingImageStatements(env, removed.map((key) => `${key}.${annotation}`));
       })();
+      if (pageVisibilityPlan) {
+        // #565 p7: one D1 batch writes the model and the setting/global marker, each with its exact CAS.
+        const { settingRow, mergedSetting, beforeSetting } = pageVisibilityPlan;
+        const pageGuard = await liveEntityGuard117(env, device, permissionFor('setting'));
+        const modelUpdate = env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+           WHERE entity = 'model' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+        ).bind(
+          JSON.stringify(merged),
+          receivedInstants('model', before, merged, current.received, nowIso, current.received_fallback ?? null, current.last_write ?? null),
+          op.opId, device.code, op.entityId, current.revision,
+        );
+        const settingUpdate = env.DB.prepare(
+          `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+           WHERE entity = 'setting' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+        ).bind(
+          JSON.stringify(mergedSetting),
+          receivedInstants('setting', beforeSetting, mergedSetting, settingRow.received, nowIso, settingRow.received_fallback ?? null, settingRow.last_write ?? null),
+          op.opId, device.code, settingRow.id, settingRow.revision,
+        );
+        const statements: D1PreparedStatement[] = [
+          applied,
+          log('model', op.entityId, 'update'),
+          modelUpdate,
+          guard(),
+          log('setting', settingRow.id, 'update'),
+          settingUpdate,
+          guard(),
+        ];
+        return {
+          statements,
+          returnedRecords: [2, 5],
+          pageVisibilityGuard117: pageGuard,
+        };
+      }
       const updateOrder = env.DB.prepare(
         `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?${refundPlan ? ', seq = last_insert_rowid()' : ''}
          WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL
-           ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && before.sent117 != null ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
+           ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}AND ${op.entity === 'quote' && merged.draft117 != null && typeof newQuoteClient === 'string' ? CLIENT_ACTIVE_117 : CLIENT_NOT_DELETED}${op.entity === 'quote' && (before.sent117 != null || discardRequested) ? ' AND NOT EXISTS (SELECT 1 FROM order_quote WHERE quote_id = records.id)' : ''}${restoreKey ? ` AND NOT ${activeSameValue555(restoreKey.field)} AND (SELECT COALESCE(MAX(seq), 0) FROM records WHERE entity = ?) = ?` : ''}`,
       ).bind(
         JSON.stringify(merged),
         // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
@@ -1285,18 +2205,37 @@ async function planOperation(
            ORDER BY CASE entity WHEN 'order' THEN 0 ELSE 1 END, seq`,
         ).bind(op.entityId, op.opId, op.entityId));
       }
+      // #566: cancelling a gift order undoes its redemption in the same batch; its RETURNING row goes back in `related`.
+      const relatedRows: number[] = [];
+      if (giftUndo) {
+        relatedRows.push(statements.length + giftUndo.returning);
+        statements.push(...giftUndo.statements);
+      }
       return {
         statements,
         ...(deliveryEdit ? { deliveryEditGuard622: deliveryEditGuard622(deliverySettingRow) } : {}),
         ...(permissionGuard555 && { permissionGuard555 }),
         ...(platformReactivationGuard117 && { platformGuard117: platformReactivationGuard117 }),
         ...(returnedRecord !== undefined && { returnedRecord }),
+        ...(relatedRows.length > 0 && { relatedRows }),
+        ...(clubGuard117 && { clubGuard117, epochGuarded117: true }),
         ...(orderExtensions117Enabled(env) && trackPermission117 !== null && { epochGuarded117: true }),
+        ...(clientProfile ? {
+          counterGuard624: await liveEntityGuard117(env, device, permissionFor('client')),
+          epochGuarded117: true,
+        } : {}),
+        ...(discardRequested && {
+          quoteDraftDiscard117: true,
+          counterGuard624: await quoteDraftDiscardGuard117(env, device),
+        }),
       };
     }
 
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
+      if (op.entity === 'quote' && Object.hasOwn(op.fields, DISCARD_117_FIELD)) {
+        return invalid(op, 'bad_fields:discard117:estado', current);
+      }
       if (op.entity === 'quote' && parseFields(current).draft117 != null) {
         return invalid(op, 'bad_fields:draft117:datos', current);
       }
@@ -1306,6 +2245,28 @@ async function planOperation(
       // administrativa y la retención interna.
       if (isBinEntity117(op.entity) && isBinned555(parseFields(current)) && (op.entity !== 'client' || device.role !== 'admin')) {
         return invalid(op, 'en_papelera', current);
+      }
+      const giftOutcome = op.entity === 'order'
+        ? await giftRedemptionUndo(env, device, op.entityId, parseFields(current), current.revision, op.opId, nowIso, log, guard)
+        : null;
+      if (giftOutcome && 'reason' in giftOutcome) return invalid(op, giftOutcome.reason, current);
+      let giftUndo: GiftUndo | null = null;
+      let clubGuard117: ClubGuard117 | null = null;
+      if (giftOutcome) {
+        if (giftOutcome.clubGuard117 === RETRY) return RETRY;
+        clubGuard117 = giftOutcome.clubGuard117;
+        giftUndo = giftOutcome.undo;
+      }
+      // #566: deleting a Club gift (even a delivered one with no undo) still carries the live auth/epoch/row guard.
+      if (clubGuard117 === null && op.entity === 'order' && redemptionOfGift(op.entityId) !== null) {
+        const guard = await captureClubGuard117(env, {
+          rows: [
+            { entity: 'order', id: op.entityId },
+            { entity: 'redemption', id: redemptionOfGift(op.entityId)! },
+          ],
+        });
+        if (guard === RETRY) return RETRY;
+        clubGuard117 = guard;
       }
       const clientDelete = op.entity === 'client';
       if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
@@ -1323,7 +2284,9 @@ async function planOperation(
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
       ];
-      return { statements };
+      const clubFields = clubGuard117 ? { clubGuard117, epochGuarded117: true as const } : {};
+      if (!giftUndo) return { statements, ...clubFields };
+      return { statements: [...statements, ...giftUndo.statements], relatedRows: [statements.length + giftUndo.returning], ...clubFields };
     }
 
     case 'append': {
@@ -1418,6 +2381,86 @@ async function planOperation(
   }
 }
 
+type GiftUndo = { statements: D1PreparedStatement[]; returning: number };
+type GiftUndoOutcome117 = { undo: GiftUndo | null; clubGuard117: ClubGuard117 | typeof RETRY };
+
+/**
+ * #566 M4: Pedidos cancels or deletes a gift order of the Club. Its active redemption is undone in the same write, so
+ * the stamps come back and the phone, which already reads a cancelled gift as an undone redemption, agrees with the
+ * server; a new redemption of that card is then a redo, never `id_in_use`. The undo follows the rules of «Deshacer
+ * canje»: a later active card refuses it (`no_es_la_ultima`), and a revision that changed is a conflict. A delivered
+ * gift keeps its redemption: deleting it never gives the stamps back. Returns the statements to append (the log, the
+ * conditional UPDATE whose RETURNING row goes back in `related`, its guard), the snapshot guard for the group
+ * decision (also when a later card keeps the redemption), the reason to refuse, or null when the order is not the
+ * gift of an active redemption.
+ */
+async function historicalGiftRedemption(env: Env, orderId: string): Promise<boolean> {
+  const id = redemptionOfGift(orderId);
+  if (id === null) return false;
+  const row = await readRow(env, 'redemption', id);
+  if (!row || row.deleted_at) return false;
+  return parseFields(row).historical === true;
+}
+
+async function giftRedemptionUndo(
+  env: Env,
+  device: DeviceContext,
+  orderId: string,
+  gift: Fields,
+  giftRevision: number,
+  opId: string,
+  nowIso: string,
+  log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
+  guard: () => D1PreparedStatement,
+): Promise<GiftUndoOutcome117 | { reason: string } | null> {
+  const id = redemptionOfGift(orderId);
+  const state = String(gift.state ?? '');
+  if (id === null || gift.gift !== true) return null;
+  const row = await readRow(env, 'redemption', id);
+  if (row && !row.deleted_at && parseFields(row).historical === true) return { reason: 'regalo_historico' };
+  if (state === 'entregado' || state === 'cancelado') return null;
+  if (!row || row.deleted_at) return null;
+  const before = parseFields(row);
+  if (before.giftOrderId !== orderId || before.undoneAt != null) return null;
+  const merged: Fields = { ...before, undoneAt: nowIso };
+  const seedClientId = String(before.clientId ?? '');
+  const group = await readClubGroup(env.DB, seedClientId);
+  const check = checkRedemptionUndo({
+    group,
+    redemption: { id, ...merged } as unknown as ClubRedemption,
+    baseRevision: row.revision,
+    gift: { id: orderId, state, revision: giftRevision },
+    cancel: { orderId, state: 'cancelado', baseRevision: giftRevision },
+  });
+  const captureGuard = () => captureClubGuard117(env, {
+    seedClientId,
+    group,
+    rows: [{ entity: 'order', id: orderId }, { entity: 'redemption', id }],
+  });
+  if (!check.ok) {
+    // m-a: cancelling the gift of an earlier card while a later one is active keeps the redemption and the newer card;
+    // the gift is cancelled like a delivered one, without undoing stamps. The app says the redemption is kept.
+    if (check.reason === 'no_es_la_ultima') return { undo: null, clubGuard117: await captureGuard() };
+    return { reason: check.reason === 'conflicto' ? 'conflict' : check.reason };
+  }
+  const undo: GiftUndo = {
+    statements: [
+      log('redemption', id, 'update'),
+      env.DB.prepare(
+        `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+         WHERE entity = 'redemption' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+      ).bind(
+        JSON.stringify(merged),
+        receivedInstants('redemption', before, merged, row.received, nowIso, row.received_fallback ?? null, row.last_write ?? null),
+        opId, device.code, id, row.revision,
+      ),
+      guard(),
+    ],
+    returning: 1,
+  };
+  return { undo, clubGuard117: await captureGuard() };
+}
+
 type PresentationEntry117 = Record<string, unknown>;
 
 function hasPresentationBinField117(entry: unknown): boolean {
@@ -1507,6 +2550,58 @@ async function currentSessionInvalid622Now(env: Env, device: DeviceContext, perm
   return Boolean(row?.invalid);
 }
 
+type ClubSessionState117 = 'ok' | 'sin_permiso' | 'forbidden';
+
+/**
+ * #566: one query that separates a revoked/inactive session (minimal forbidden rejection) from a still-active
+ * collaborator who only lost the Club permission (`sin_permiso`). Mirrors `papeleraPermissionInvalid555`.
+ */
+function clubSessionStateQuery117(
+  env: Env,
+  device: DeviceContext,
+  permission: string | null,
+): { sql: string; params: unknown[] } {
+  const params: unknown[] = [device.id, device.uid];
+  const workshop = env.isolatedWorkshop?.id;
+  const workshopClause = typeof workshop === 'string'
+    ? ` OR NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)`
+    : '';
+  if (typeof workshop === 'string') params.push(workshop);
+  const permissionClause = permission === null
+    ? '1'
+    : `EXISTS (
+        SELECT 1 FROM session s, json_each(CASE WHEN json_valid(s.permissions) THEN s.permissions ELSE '[]' END)
+        WHERE value = ?
+      )`;
+  if (permission !== null) params.push(permission);
+  const sql = `WITH session AS (
+      SELECT a.role AS role, a.permissions AS permissions
+      FROM devices d
+      JOIN accounts a ON a.uid = d.uid
+      JOIN allowlist l ON l.uid = d.uid
+      WHERE d.id = ? AND d.uid = ? AND d.revoked_at IS NULL
+        AND a.status = 'activa' AND a.removed_at IS NULL
+        AND a.role IN ('admin', 'colaboradora')
+    )
+    SELECT CASE
+      WHEN NOT EXISTS (SELECT 1 FROM session)${workshopClause} THEN 'forbidden'
+      WHEN EXISTS (SELECT 1 FROM session WHERE role = 'admin') THEN 'ok'
+      WHEN ${permissionClause} THEN 'ok'
+      ELSE 'sin_permiso'
+    END AS state`;
+  return { sql, params };
+}
+
+async function currentClubSessionState117(
+  env: Env,
+  device: DeviceContext,
+  permission: string | null,
+): Promise<ClubSessionState117> {
+  const query = clubSessionStateQuery117(env, device, permission);
+  const row = await env.DB.prepare(query.sql).bind(...query.params).first<{ state: string }>();
+  return row?.state === 'forbidden' ? 'forbidden' : row?.state === 'sin_permiso' ? 'sin_permiso' : 'ok';
+}
+
 /** Exact rule-source precondition: same present row (revision, deletion and fields) or still absent. */
 function deliverySettingChanged622(setting: DeliveryEditSettingSnapshot622): { sql: string; params: unknown[] } {
   if (!setting.present) {
@@ -1574,6 +2669,8 @@ type PreparedOrder = {
   quoteRevision: number;
   /** #624: counter sale writes the paired draft in the same batch and returns it with the order/payment. */
   counterSale?: boolean;
+  /** #635: exact sale marker checkout must find on the quote this batch updated. */
+  quoteCheckoutMarker?: string;
   dependency?: { entity: EntityName; id: string; revision?: number };
   /** Statements that must run before inserting the order, such as the atomic platform reference guard. */
   beforeInsert?: D1PreparedStatement[];
@@ -1594,6 +2691,49 @@ async function prepareOrder(
   const counterSale = counterSaleOf(op);
   const counterFlow = counterSale !== undefined;
   if (origin === PLATFORM_ORIGIN_117) return preparePlatformOrder117(env, device, op, nowIso, requestEpoch);
+  if (op.redemption) {
+    if (op.fields.quoteId !== undefined && op.fields.quoteId !== null) return invalid(op, 'bad_gift', null);
+    if (op.fields.gift !== true) return invalid(op, 'bad_gift', null);
+    // A delivered gift is only the one of a historical redemption. Whether that redemption really is the legacy upload
+    // (made before the cutoff, inside the club dates, not after the server's clock, delivered when redeemed) is decided
+    // by `checkRedemptionCreate` before anything is written, after `id_in_use`, so the op is refused with
+    // `historico_invalido` and this order never stored (re-revisión v3).
+    const historical = op.redemption?.fields.historical === true;
+    const allowedStates = historical ? ['entregado'] : ['pendiente_anticipo', 'confirmado'];
+    if (!allowedStates.includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
+      return invalid(op, 'bad_state_transition', null);
+    }
+    const now = Date.parse(nowIso);
+    const problem = auditDateProblem(op.fields, now, 'createdAt') ?? orderAuditProblem({}, op.fields, device.uid, now);
+    if (problem) return invalid(op, problem, null);
+    if (op.initialPayment || op.fields.booking117 != null) return invalid(op, 'bad_gift', null);
+    const { imageNotes: _imageNotes, ...orderFields } = op.fields;
+    const n = typeof requested === 'string' ? folioNumber(requested) : null;
+    if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || !requested.startsWith(`${device.code}-`)) {
+      return invalid(op, 'bad_folio', null);
+    }
+    const { results: takenRows } = await env.DB.prepare("SELECT folio FROM folios WHERE folio = ?1 OR folio LIKE ?1 || '-_'")
+      .bind(requested)
+      .all<{ folio: string }>();
+    const taken = new Set(takenRows.map((row) => row.folio));
+    let folio = requested;
+    let review = false;
+    if (taken.has(requested)) {
+      review = true;
+      const suffix = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find((candidate) => !taken.has(`${requested}-${candidate}`));
+      if (!suffix) return invalid(op, 'folio_exhausted', null);
+      folio = `${requested}-${suffix}`;
+    }
+    return {
+      fields: { ...orderFields, folio, folioReview: review },
+      quoteRevision: 0,
+      quoteWrites: [],
+      extra: [
+        env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
+        env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
+      ],
+    };
+  }
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
   if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
     return invalid(op, 'bad_state_transition', null);
@@ -1611,6 +2751,8 @@ async function prepareOrder(
   }
   const quote = await readRow(env, 'quote', quoteId);
   const before = quote && !quote.deleted_at ? parseFields(quote) : null;
+  // #635: a marked draft is inert for Apartar or Mostrador; no order or payment may originate from it.
+  if (hasDiscard117(before)) return invalid(op, 'bad_fields:discard117:estado', null);
   if (op.fields.booking117 != null && (before == null || quote?.deleted_at)) {
     return invalid(op, 'bad_fields:booking117:datos', null);
   }
@@ -1855,7 +2997,7 @@ async function prepareOrder(
     fields: finalOrderFields,
     quoteRevision,
     quoteWrites,
-    ...(counterFlow ? { counterSale: true } : {}),
+    ...(counterFlow ? { counterSale: true, quoteCheckoutMarker: String(accepted.counterSale117) } : {}),
     extra: [
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
@@ -1949,12 +3091,12 @@ function platformAbortGuard117(env: Env, conditions: readonly SqlCondition117[])
     .bind(...conditions.flatMap(({ params }) => params));
 }
 
-/** SQL boolean that is true when the current device/account/workshop no longer authorizes the create. */
+/** SQL boolean that is true when the current device/account/workshop no longer authorizes the write of that entity. */
 function platformPermissionInvalid117(
   device: DeviceContext,
   expectedWorkshop: string | null,
+  permission: string | null = permissionFor('order'),
 ): SqlCondition117 {
-  const permission = permissionFor('order');
   const params: unknown[] = [device.id, device.uid];
   let permissionClause = '';
   if (permission !== null) {
@@ -2000,7 +3142,7 @@ function platformEpochInvalid117(expectedEpoch: string | null): SqlCondition117 
  * #624: reuse the #94 live session/account/workshop/order-permission condition for counter sale and reversal,
  * plus a revoked-session condition so a failed batch answers device_revoked or sin_permiso before any ACK.
  */
-async function counterGuard624(env: Env, device: DeviceContext): Promise<CounterGuard624> {
+async function liveEntityGuard117(env: Env, device: DeviceContext, permission: string | null): Promise<CounterGuard624> {
   const isolated = env.isolatedWorkshop?.id;
   let expectedWorkshop: string | null;
   if (isolated !== undefined) {
@@ -2012,7 +3154,7 @@ async function counterGuard624(env: Env, device: DeviceContext): Promise<Counter
   }
   const invalid: SqlCondition117 = isolated !== undefined && typeof isolated !== 'string'
     ? { sql: '1', params: [] }
-    : platformPermissionInvalid117(device, expectedWorkshop);
+    : platformPermissionInvalid117(device, expectedWorkshop, permission);
   return {
     invalid,
     revoked: {
@@ -2025,6 +3167,10 @@ async function counterGuard624(env: Env, device: DeviceContext): Promise<Counter
   };
 }
 
+async function counterGuard624(env: Env, device: DeviceContext): Promise<CounterGuard624> {
+  return liveEntityGuard117(env, device, permissionFor('order'));
+}
+
 /** One batch statement guards both the request epoch and the live #624 authorization. */
 function counterBatchGuard624(
   env: Env,
@@ -2035,6 +3181,50 @@ function counterBatchGuard624(
     ...(epoch !== undefined ? [platformEpochInvalid117(epoch)] : []),
     guard.invalid,
   ]);
+}
+
+/**
+ * #635: live authorization for discard/restore, reusing the existing permission condition. It checks device/account/
+ * allowlist/role/workshop (quote permission is open to every active collaborator) and keeps revoked separate so a
+ * revoked refusal never returns the current record or leaks the suffix.
+ */
+async function quoteDraftDiscardGuard117(env: Env, device: DeviceContext): Promise<CounterGuard624> {
+  const session = papeleraPermissionInvalid555({ ...env, isolatedWorkshop: undefined }, device, {
+    allowOwnUndo: false,
+    permission: permissionFor('quote'),
+    allowCollaborator: true,
+  });
+  const conditions: SqlCondition117[] = [session];
+  const isolated = env.isolatedWorkshop;
+  if (isolated !== undefined) {
+    if (typeof isolated.id !== 'string') {
+      conditions.push({ sql: '1', params: [] });
+    } else {
+      // An isolated deployment always requires its expected workshop row, even if it vanished temporarily.
+      conditions.push({
+        sql: "NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)",
+        params: [isolated.id],
+      });
+    }
+  } else {
+    const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'workshop_id'").first<{ value: string }>();
+    if (row) {
+      conditions.push({
+        sql: "NOT EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id' AND value = ?)",
+        params: [row.value],
+      });
+    } else {
+      conditions.push({ sql: "EXISTS (SELECT 1 FROM meta WHERE key = 'workshop_id')", params: [] });
+    }
+  }
+  const sql = conditions.map(({ sql: condition }) => `(${condition})`).join(' OR ');
+  return {
+    invalid: { sql, params: conditions.flatMap(({ params }) => params) },
+    revoked: {
+      sql: `NOT EXISTS (SELECT 1 FROM devices d WHERE d.id = ? AND d.uid = ? AND d.revoked_at IS NULL)`,
+      params: [device.id, device.uid],
+    },
+  };
 }
 
 async function counterGuardFailure624(
@@ -2216,9 +3406,15 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const allowedOperationKeys = new Set([
     'opId', 'deviceId', 'entity', 'entityId', 'kind', 'fields', 'baseRevision', 'prevOpId',
-    'counterQuote', 'counterSale117', 'counterReversal117', 'initialPayment', 'reactivateRefund117', 'protocolVersion',
+    'counterQuote', 'counterSale117', 'counterReversal117', 'discardId', 'initialPayment', 'redemption', 'giftCancel',
+    'reactivateRefund117', 'pageVisibility117', 'protocolVersion',
   ]);
   if (Object.keys(op).some((key) => !allowedOperationKeys.has(key))) return 'bad_conversion';
+  if (op.discardId !== undefined) {
+    if (op.entity !== 'quote' || op.kind !== 'update' || typeof op.discardId !== 'string' || !ID_PATTERN.test(op.discardId)) {
+      return 'bad_conversion';
+    }
+  }
   const problem = validatePatch(op.fields, op.entity);
   if (problem) return problem;
   if (op.counterQuote !== undefined) {
@@ -2260,12 +3456,60 @@ function validate(op: Operation, device: DeviceContext): string | null {
     if (quoteFields) return quoteFields;
   }
   if (op.counterSale117 !== undefined && op.counterReversal117 !== undefined) return 'bad_conversion';
+  const pageVisibilityProblem = validatePageVisibility117(op);
+  if (pageVisibilityProblem) return pageVisibilityProblem;
+  if (op.redemption !== undefined) {
+    const r = op.redemption;
+    if (op.entity !== 'order' || op.kind !== 'create' || !r || !ID_PATTERN.test(r.id)) return 'bad_redemption';
+    if (r.kind !== 'create' && r.kind !== 'update') return 'bad_redemption';
+    if (r.kind === 'update' && typeof r.baseRevision !== 'number') return 'missing_revision';
+    const problem = validatePatch(r.fields, 'redemption');
+    if (problem) return problem;
+  }
+  if (op.giftCancel !== undefined) {
+    const c = op.giftCancel;
+    if (op.entity !== 'redemption' || op.kind !== 'update' || !c || !ID_PATTERN.test(c.orderId) || !Number.isSafeInteger(c.baseRevision)) return 'bad_gift';
+  }
   if (op.reactivateRefund117 !== undefined) {
     const refundProblem = validateReactivateRefund117(op, device);
     if (refundProblem) return refundProblem;
   }
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
-  if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number'
+    && !touchesQuoteDraftDiscard117(op)) return 'missing_revision';
+  return null;
+}
+
+/** #565 p7: strict shape of the typed first-visibility companion attached to a model update. */
+function validatePageVisibility117(op: Operation): string | null {
+  const raw = op.pageVisibility117;
+  if (raw === undefined) return null;
+  if (op.entity !== 'model' || op.kind !== 'update') return 'bad_page_visibility117';
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'bad_page_visibility117';
+  const allowed = new Set([
+    'settingId', 'settingBaseRevision', 'visible', 'fields', 'previousModelFields', 'previousSettingFields',
+  ]);
+  if (Object.keys(raw).some((key) => !allowed.has(key))) return 'bad_page_visibility117';
+  if (raw.settingId !== SETTING_ID) return 'bad_fields:pageVisibility117:setting';
+  if (!Number.isSafeInteger(raw.settingBaseRevision) || raw.settingBaseRevision < 0) {
+    return 'bad_fields:pageVisibility117:revision';
+  }
+  if (typeof raw.visible !== 'boolean') return 'bad_fields:pageVisibility117:visible';
+  if (!raw.fields || typeof raw.fields !== 'object' || Array.isArray(raw.fields)) {
+    return 'bad_fields:pageVisibility117:fields';
+  }
+  const keys = Object.keys(raw.fields);
+  if (keys.length !== 1 || keys[0] !== 'page117' || typeof raw.fields.page117 !== 'string') {
+    return 'bad_fields:pageVisibility117:page117';
+  }
+  const fieldsProblem = validatePatch(raw.fields, 'setting');
+  if (fieldsProblem) return fieldsProblem;
+  for (const snapshot of [raw.previousModelFields, raw.previousSettingFields]) {
+    if (snapshot === undefined) continue;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+      return 'bad_fields:pageVisibility117:previous';
+    }
+  }
   return null;
 }
 
@@ -2311,7 +3555,11 @@ function validatePatch(fields: Fields, entity: EntityName): string | null {
   for (const [key, value] of entries) {
     if (key.length > 64) return 'bad_fields';
     if (typeof value === 'string' && value.length > JSON_FIELD_MAX_BYTES) {
-      return (entity === 'quote' || entity === 'order') && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+      // #636: the 12 KiB portrait data URL slightly exceeds the generic field cap; the dictionary parser validates it.
+      const portrait117 = entity === 'client' && key === 'portrait117' && value.length <= RECORD_MAX_BYTES;
+      if (!portrait117) {
+        return (entity === 'quote' || entity === 'order') && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+      }
     }
     if (typeof value === 'number' && !Number.isFinite(value)) return 'bad_fields';
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) return 'bad_fields';
@@ -2794,6 +4042,14 @@ async function validateOrderChange(
   if (before.state === 'cancelado' && after.state !== 'cancelado' && readCounterReversalMarker117(before) !== null) {
     return 'bad_state_transition';
   }
+  // #566: a Club gift is only ever created with its redemption. Once cancelled (from Pedidos, with or without a
+  // later card active) it is never reactivated from the generic Papelera menu; a new redeem creates a new attempt id.
+  // Ordinary cancelled orders keep their reactivation path untouched.
+  if (before.state === 'cancelado' && after.state !== 'cancelado' && (before.gift === true || redemptionOfGift(id) !== null)) {
+    return 'bad_state_transition';
+  }
+  const giftStateProblem = clubGiftStateProblem117(id, before, after);
+  if (giftStateProblem) return giftStateProblem;
   if (atomicRefund) {
     // Only a cancelled order whose cancellation refunded the money, coming back to «Falta anticipo».
     if (before.state !== 'cancelado' || before.cancelOutcome !== 'reembolso') return 'bad_state_transition';
@@ -2807,6 +4063,11 @@ async function validateOrderChange(
   }
   const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
   if (changed) return `immutable_field:${changed}`;
+  // m-b: a Club gift is picked up at the shop for $0. Its pickup date can move, but not its modality or shipping.
+  if (before.gift === true) {
+    if (after.modality !== 'recoleccion') return 'immutable_field:modality';
+    if (after.shippingCents !== 0) return 'immutable_field:shippingCents';
+  }
   if ((before.booking117 ?? null) !== (after.booking117 ?? null) && !deliveryEdit) return 'immutable_field:booking117';
   if (deliveryEdit) {
     const settingRow = deliverySettingRow;
@@ -3015,10 +4276,6 @@ function quoteInstant(value: Fields[string] | undefined): Date | null {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19) ? date : null;
 }
 
-async function isApplied(env: Env, opId: string): Promise<boolean> {
-  return (await env.DB.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(opId).first()) !== null;
-}
-
 async function readRow(env: Env, entity: EntityName, id: string): Promise<RecordRow | null> {
   return env.DB.prepare(
     `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received,
@@ -3182,7 +4439,8 @@ function toRemote(row: RecordRow): RemoteRecord {
  * payment so it can restore the sold marker/restored draft without losing what the florist captured.
  */
 async function withCounterRelated117(env: Env, op: Operation, result: OpResult): Promise<OpResult> {
-  if ((!op.counterSale117 && !op.counterReversal117) || result.status === 'applied' || result.status === 'duplicate') return result;
+  if ((!op.counterSale117 && !op.counterReversal117 && !op.pageVisibility117)
+    || result.status === 'applied' || result.status === 'duplicate') return result;
   const related = [...(result.related ?? [])];
   const seen = new Set(related.map((record) => `${record.entity}:${record.id}`));
   const add = async (entity: EntityName, id: unknown) => {
@@ -3201,6 +4459,9 @@ async function withCounterRelated117(env: Env, op: Operation, result: OpResult):
   if (op.counterReversal117) {
     await add('quote', op.counterReversal117.quote?.id);
     await add('payment', op.counterReversal117.payment?.id);
+  }
+  if (op.pageVisibility117) {
+    await add('setting', op.pageVisibility117.settingId);
   }
   return related.length > 0 ? { ...result, related } : result;
 }

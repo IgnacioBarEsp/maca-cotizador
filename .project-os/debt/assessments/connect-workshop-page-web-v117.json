@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "Se conserva la lectura de registros legados y la autoridad exige decisión explícita en el editor. El contrato genérico de alta de ramos conserva compatibilidad y la app no envía esos metadatos desde el catálogo normal.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "connect-workshop-page-web-v117",
+  "schemaVersion": 1
+}

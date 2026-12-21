@@ -23,6 +23,11 @@ export class HttpTransport implements Transport, ImageTransport {
     return this.call(`/api/v1/pull?${query}`, { method: 'GET' });
   }
 
+  /** #566 M1(b): the group of merged client cards for one client id. */
+  clubClientIds(clientId: string): Promise<TransportResponse<{ clientIds: string[] }>> {
+    return this.call(`/api/v1/club/group?${new URLSearchParams({ clientId })}`, { method: 'GET' });
+  }
+
   /** Uploads one photo: 'ok' stored, 'retry' offline or server failure, 'limited' the server asks to wait, 'rejected' refused. */
   async putImage(key: string, type: string, bytes: Uint8Array): Promise<'ok' | 'retry' | 'rejected' | 'limited'> {
     const credential = this.credential();

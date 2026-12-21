@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "El repositorio y el respaldo conservan los campos personales en sus rutas autorizadas. Edge y WebKit comprobaron retirada, recuperación y foco. El iPhone físico queda diferido por decisión de Ignacio.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "connect-client-portrait-contact-v117",
+  "schemaVersion": 1
+}

@@ -57,11 +57,11 @@ describe('hoja del Club Florece', () => {
     }
   });
 
-  it('8 de 8: one redeem action and the notice', () => {
+  it('8 de 8: one redeem action and no «solo en este teléfono» notice', () => {
     const html = draw(orders(8));
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain('Canjear d&#x27;tallito sorpresa');
-    expect(html).toContain('El canje se guarda solo en este teléfono');
+    expect(html).not.toContain('El canje se guarda solo en este teléfono');
   });
 
   it('after the redemption: «Deshacer» named for its card, without a help line', () => {
@@ -69,7 +69,7 @@ describe('hoja del Club Florece', () => {
     const html = draw(orders(8), { stored });
     expect(html).toContain('Tarjeta 1 canjeada');
     expect(html).toContain('aria-label="Deshacer canje de la tarjeta 1"');
-    expect(html).toContain('El canje se guarda solo en este teléfono');
+    expect(html).not.toContain('El canje se guarda solo en este teléfono');
     expect(html).not.toMatch(/solo deshace|sincroniz/);
   });
 });

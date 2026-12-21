@@ -62,6 +62,8 @@ export interface ClubRedemption {
   /** `giftOrderIdFor(id, attempt)`. */
   giftOrderId: string;
   undoneAt: string | null;
+  /** #566 M2: a redemption uploaded from the old phone meta; its gift was already delivered in hand. */
+  historical?: boolean;
 }
 
 export type FlowerVerdict =
@@ -332,6 +334,8 @@ export function planUndoRedemption(input: {
   const current = kept.find((redemption) => redemption.id === input.id);
   if (!current) return { ok: false, reason: 'no_existe' };
   if (current.undoneAt !== null) return { ok: false, reason: 'ya_deshecha' };
+  // #566 M2: a legacy redemption was already delivered in hand; it is never undone.
+  if (current.historical === true) return { ok: false, reason: 'regalo_entregado' };
   const latest = kept.filter((redemption) => redemption.undoneAt === null).at(-1);
   if (latest?.id !== input.id) return { ok: false, reason: 'no_es_la_ultima' };
   if (input.giftState === null) return { ok: false, reason: 'regalo_desconocido' };

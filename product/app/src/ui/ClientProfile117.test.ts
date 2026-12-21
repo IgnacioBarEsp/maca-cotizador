@@ -1,0 +1,246 @@
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClientInput117, ClientsProps117, PortraitUndo117 } from '../quote/clientTypes117';
+import type { ClientRecord } from '../quote/repository';
+import { allByTag, allButtons, byTestId, byText, click, propsOf, settle, webScreen } from '../test/webDom';
+import { ClientProfile117 } from './ClientProfile117.web';
+
+const contact = vi.hoisted(() => ({ openClientContact: vi.fn() }));
+vi.mock('../platform/clientContact', () => ({ openClientContact: contact.openClientContact }));
+
+const screen = webScreen();
+
+type ExtraRecord = ClientRecord & { portrait117?: string | null; instagramHandle117?: string | null };
+
+function client(overrides: Partial<ExtraRecord> = {}): ClientRecord {
+  return {
+    id: 'c1',
+    name: 'Clienta Ficticia',
+    phone: '+525550000142',
+    channel: 'whatsapp',
+    notes: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save']; focusHeading?: boolean; onHeadingFocused?: () => void } = {}) {
+  const props: ClientsProps117 = {
+    people: {
+      clients: [current],
+      orders: [],
+      quotes: [],
+      models: [],
+      current: () => true,
+      paired: async () => [],
+      save: extra.save ?? (vi.fn() as unknown as ClientsProps117['people']['save']),
+    },
+    cancel() {},
+  };
+  await screen.mount(() => createElement(ClientProfile117, {
+    client: current, props, back() {}, edit() {},
+    ...(extra.photoUndo ? { photoUndo: extra.photoUndo } : {}),
+    ...(extra.onPhotoUndone ? { onPhotoUndone: extra.onPhotoUndone } : {}),
+    ...(extra.focusHeading ? { focusHeading: true } : {}),
+    ...(extra.onHeadingFocused ? { onHeadingFocused: extra.onHeadingFocused } : {}),
+  }));
+  await settle();
+}
+
+const jpeg = (bytes = 120): string => `data:image/jpeg;base64,${'A'.repeat(Math.ceil(bytes / 3) * 4)}`;
+const imgSrc = (root: ReturnType<typeof byTestId>): string | null => {
+  const img = root?.querySelector('img') as { getAttribute?: (name: string) => string | null; src?: string } | null | undefined;
+  return img?.getAttribute?.('src') ?? img?.src ?? null;
+};
+
+async function openContact(): Promise<ReturnType<typeof byTestId>> {
+  const trigger = byTestId(screen.container, 'client-contact');
+  if (!trigger) throw new Error('No está «Contactar».');
+  await click(trigger);
+  return trigger;
+}
+
+const dialog = () => allByTag(screen.container, 'dialog')[0]!;
+const action = (label: string) => byText(screen.container, label, 'button')!;
+
+describe('ClientProfile117 · Contactar', () => {
+  beforeEach(() => {
+    contact.openClientContact.mockReset();
+    contact.openClientContact.mockResolvedValue(undefined);
+  });
+
+  it('conserva clases, etiquetas y orden; sin dato apaga los canales e Instagram queda inactivo', async () => {
+    await show(client({ phone: null }));
+    const trigger = await openContact();
+    const buttons = allButtons(dialog());
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['WhatsApp', 'Instagram', 'Llamada', 'Cerrar']);
+    expect(buttons.map((button) => propsOf(button)?.className)).toEqual(['btn light', 'btn light', 'btn light', 'btn light']);
+    for (const label of ['WhatsApp', 'Instagram', 'Llamada']) expect(propsOf(action(label))?.disabled, label).toBe(true);
+    await click(action('WhatsApp'));
+    await click(action('Llamada'));
+    expect(contact.openClientContact).not.toHaveBeenCalled();
+    expect(screen.container.textContent).not.toMatch(/Prueba de contacto|Simulación|simulada/);
+    await click(action('Cerrar'));
+    expect(dialog().open).toBe(false);
+    expect(screen.document.activeElement).toBe(trigger);
+  });
+
+  it('llama con el teléfono canónico y no abre WhatsApp si el canal no está declarado', async () => {
+    await show(client({ phone: '55 0000 0142', channel: 'telefono' }));
+    const trigger = await openContact();
+    expect(propsOf(action('Llamada'))?.disabled).toBe(false);
+    expect(propsOf(action('WhatsApp'))?.disabled).toBe(true);
+    expect(propsOf(action('Instagram'))?.disabled).toBe(true);
+    await click(action('WhatsApp'));
+    expect(contact.openClientContact).not.toHaveBeenCalled();
+    await click(action('Llamada'));
+    await settle();
+    expect(contact.openClientContact).toHaveBeenCalledTimes(1);
+    expect(contact.openClientContact).toHaveBeenCalledWith('call', '+525500000142');
+    expect(dialog().open).toBe(false);
+    expect(screen.document.activeElement).toBe(trigger);
+  });
+
+  it('WhatsApp solo abre con canal declarado; un rechazo del doble cierra y devuelve el foco a Contactar', async () => {
+    let reject: (reason?: unknown) => void = () => undefined;
+    contact.openClientContact.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    await show(client({ channel: 'whatsapp' }));
+    const trigger = await openContact();
+    expect(propsOf(action('WhatsApp'))?.disabled).toBe(false);
+    expect(propsOf(action('Llamada'))?.disabled).toBe(false);
+    expect(propsOf(action('Instagram'))?.disabled).toBe(true);
+    await click(action('WhatsApp'));
+    expect(contact.openClientContact).toHaveBeenCalledTimes(1);
+    expect(contact.openClientContact).toHaveBeenCalledWith('write', '+525550000142');
+    expect(dialog().open).toBe(false);
+    screen.document.activeElement = null;
+    reject(new Error('sin app'));
+    await settle();
+    expect(screen.document.activeElement).toBe(trigger);
+  });
+
+  it('un teléfono E.164 incompleto no abre ningún enlace', async () => {
+    await show(client({ phone: '+5255000001', channel: 'whatsapp' }));
+    const trigger = await openContact();
+    expect(propsOf(action('WhatsApp'))?.disabled).toBe(true);
+    expect(propsOf(action('Llamada'))?.disabled).toBe(true);
+    await click(action('WhatsApp'));
+    await click(action('Llamada'));
+    expect(contact.openClientContact).not.toHaveBeenCalled();
+    await click(action('Cerrar'));
+    expect(screen.document.activeElement).toBe(trigger);
+  });
+});
+
+describe('ClientProfile117 · P-131 retrato e Instagram', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+  beforeEach(() => {
+    contact.openClientContact.mockReset();
+    contact.openClientContact.mockResolvedValue(undefined);
+  });
+
+  it('con el indicador literal true muestra la foto y abre Instagram confirmado solo al elegir la acción', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    const avatar = jpeg();
+    const handle = 'clienta.ficticia';
+    await show(client({ channel: 'instagram', portrait117: avatar, instagramHandle117: handle }));
+    expect(imgSrc(byTestId(screen.container, 'client-portrait'))).toBe(avatar);
+    const trigger = await openContact();
+    expect(contact.openClientContact).not.toHaveBeenCalled();
+    expect(propsOf(action('Instagram'))?.disabled).toBe(false);
+    await click(action('Instagram'));
+    await settle();
+    expect(contact.openClientContact).toHaveBeenCalledTimes(1);
+    expect(contact.openClientContact).toHaveBeenCalledWith('instagram', handle);
+    expect(dialog().open).toBe(false);
+    expect(screen.document.activeElement).toBe(trigger);
+  });
+
+  it('con el indicador apagado oculta el retrato y deja Instagram inactivo aunque haya handle', async () => {
+    await show(client({ channel: 'instagram', portrait117: jpeg(), instagramHandle117: 'clienta.ficticia' }));
+    expect(byTestId(screen.container, 'client-portrait')).toBeNull();
+    const trigger = await openContact();
+    expect(propsOf(action('Instagram'))?.disabled).toBe(true);
+    await click(action('Instagram'));
+    expect(contact.openClientContact).not.toHaveBeenCalled();
+    await click(action('Cerrar'));
+    expect(screen.document.activeElement).toBe(trigger);
+  });
+
+  it('un handle no canónico no genera enlace de Instagram', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    await show(client({ channel: 'instagram', instagramHandle117: 'no vale!!' }));
+    await openContact();
+    expect(propsOf(action('Instagram'))?.disabled).toBe(true);
+    await click(action('Instagram'));
+    expect(contact.openClientContact).not.toHaveBeenCalled();
+  });
+
+  it('la retirada guardada enfoca Deshacer y vuelve con la revisión posterior', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    const avatar = jpeg();
+    const base: ClientInput117 = {
+      name: 'Clienta Ficticia', phone: '+525550000142', channel: 'instagram', notes: '',
+      portrait117: null, instagramHandle117: 'clienta.ficticia',
+    };
+    const save = vi.fn().mockResolvedValue({ status: 'saved', id: 'c1' });
+    const onPhotoUndone = vi.fn();
+    await show(client({ channel: 'instagram', portrait117: null, instagramHandle117: 'clienta.ficticia' }), {
+      photoUndo: { photo: avatar, base }, onPhotoUndone, save: save as unknown as ClientsProps117['people']['save'],
+    });
+    const undo = byTestId(screen.container, 'client-photo-undo');
+    expect(undo).not.toBeNull();
+    expect(byTestId(screen.container, 'client-photo-undo-notice')?.textContent).toContain('Foto retirada.');
+    expect(screen.document.activeElement).toBe(undo);
+    await click(undo!);
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith('c1', { ...base, portrait117: avatar }, base);
+    expect(onPhotoUndone).toHaveBeenCalledTimes(1);
+    const restored = byTestId(screen.container, 'client-photo-restored');
+    expect(restored?.textContent).toBe('Foto recuperada.');
+    expect(propsOf(restored!)?.tabIndex).toBe(-1);
+    expect(screen.document.activeElement).toBe(restored);
+  });
+
+  it('tras guardar enfoca el encabezado de la ficha una vez y respeta el foco prioritario de Deshacer', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    const onHeadingFocused = vi.fn();
+    await show(client(), { focusHeading: true, onHeadingFocused });
+    const heading = byText(screen.container, 'Clienta Ficticia', 'h1');
+    expect(heading).not.toBeNull();
+    expect(propsOf(heading!)?.tabIndex).toBe(-1);
+    expect(screen.document.activeElement).toBe(heading);
+    expect(onHeadingFocused).toHaveBeenCalledTimes(1);
+
+    const avatar = jpeg();
+    const base: ClientInput117 = {
+      name: 'Clienta Ficticia', phone: '+525550000142', channel: 'whatsapp', notes: '',
+      portrait117: null, instagramHandle117: null,
+    };
+    await show(client({ portrait117: null }), { focusHeading: true, photoUndo: { photo: avatar, base } });
+    expect(screen.document.activeElement).toBe(byTestId(screen.container, 'client-photo-undo'));
+  });
+
+  it('si la retirada chocó con otro teléfono no pisa el cambio remoto', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    const avatar = jpeg();
+    const base: ClientInput117 = {
+      name: 'Clienta Ficticia', phone: '+525550000142', channel: 'whatsapp', notes: '',
+      portrait117: null, instagramHandle117: null,
+    };
+    const save = vi.fn().mockResolvedValue({ status: 'conflict', field: 'portrait117', client: client() });
+    const onPhotoUndone = vi.fn();
+    await show(client({ portrait117: null }), {
+      photoUndo: { photo: avatar, base }, onPhotoUndone, save: save as unknown as ClientsProps117['people']['save'],
+    });
+    await click(byTestId(screen.container, 'client-photo-undo')!);
+    await settle();
+    expect(onPhotoUndone).toHaveBeenCalledTimes(1);
+    expect(byTestId(screen.container, 'client-photo-restored')).toBeNull();
+    const error = byTestId(screen.container, 'client-photo-undo-error');
+    expect(error?.textContent).toContain('cambió');
+    expect(propsOf(error!)?.tabIndex).toBe(-1);
+    expect(screen.document.activeElement).toBe(error);
+  });
+});

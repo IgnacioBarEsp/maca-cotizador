@@ -41,6 +41,17 @@ describe('diccionario de datos (D-044)', () => {
     expect(validateRecord('material', material({ seedDigest: 'a'.repeat(64) }))).toBeNull();
   });
 
+  it('acepta page117 y pagePosts117 válidos y rechaza los inválidos (#565)', () => {
+    const setting = { ...SEED_SETTINGS, page117: JSON.stringify({ prices: 'off' }), pagePosts117: '[]' };
+    expect(validateRecord('setting', setting)).toBeNull();
+    expect(validateRecord('setting', { ...setting, page117: JSON.stringify({ prices: 'on' }) })).toBe('bad_fields:page117:precios');
+    expect(validateRecord('setting', { ...setting, pagePosts117: JSON.stringify([{ id: 'r1', kind: 'red', title: 't', date: '2026-12-18', url: 'https://otro.example/x', visible: true }]) }))
+      .toBe('bad_fields:pagePosts117:enlace');
+    const validModel = model({ page117: JSON.stringify({ visible: true, glb: 'assets/3d-web-v2/ramo.glb' }) });
+    expect(validateRecord('model', validModel)).toBeNull();
+    expect(validateRecord('model', { ...validModel, page117: JSON.stringify({ visible: true, glb: 'otra/ruta.glb' }) })).toBe('bad_fields:page117:glb');
+  });
+
   it('acepta registros válidos y los ajustes sembrados', () => {
     expect(validateRecord('material', material())).toBeNull();
     expect(validateRecord('material', material({ synonyms: JSON.stringify(['roja']), seasonPriceCents: 30000, notes: 'nota', photoKey: '0123456789abcdef0123456789abcdef' }))).toBeNull();
@@ -241,6 +252,25 @@ describe('diccionario de datos (D-044)', () => {
     expect(kindAllowed('setting', 'create')).toBe(false);
     expect(kindAllowed('material', 'delete')).toBe(true);
     expect(kindAllowed('model', 'append')).toBe(false);
+  });
+
+  it('valida la entidad redemption y su kind create/update (#566)', () => {
+    const redemption = (patch: Fields = {}): Fields => ({
+      ...author,
+      clientId: 'cliente-ficticia',
+      cardNumber: 1,
+      attempt: 1,
+      giftOrderId: 'cf-cliente-ficticia-1-r1',
+      redeemedAt: '2026-12-14T18:00:00Z',
+      redeemedBy: 'uid-ficticio',
+      undoneAt: null,
+      ...patch,
+    });
+    expect(validateRecord('redemption', redemption())).toBeNull();
+    expect(validateRecord('redemption', redemption({ attempt: 0 }))).toBe('bad_fields:attempt:entero');
+    expect(kindAllowed('redemption', 'create')).toBe(true);
+    expect(kindAllowed('redemption', 'update')).toBe(true);
+    expect(kindAllowed('redemption', 'delete')).toBe(false);
   });
 });
 

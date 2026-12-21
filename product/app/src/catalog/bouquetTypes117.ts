@@ -24,6 +24,7 @@ export type BouquetsProps117 = {
   pending: () => void;
   stock: () => void;
   initialId?: string;
+  pageEdit?: (id: string) => void;
 };
 
 export type SaveBouquetProps117 = {

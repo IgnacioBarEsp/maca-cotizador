@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**621 de 1226 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (19 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**658 de 1280 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (20 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -155,7 +155,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [isolated-universal-sync-spike](../../openspec/specs/isolated-universal-sync-spike/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | The Expo spike remains isolated and fictional | The proof of concept starts | sin cobertura |
 | Local mutations are durable before synchronization | A recipe is created while offline | sin cobertura |
 | Local mutations are durable before synchronization | Pull cannot be completed | sin cobertura |
@@ -169,7 +169,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [landing-loading-states](../../openspec/specs/landing-loading-states/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Publicaciones con esqueleto mientras Meta responde | Meta tarda unos segundos | sin cobertura |
 | Publicaciones con esqueleto mientras Meta responde | Meta falla o no responde | Edge `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “Primero la silueta y, pasado el plazo,” |
 | Publicaciones con esqueleto mientras Meta responde | Una sola salida por tarjeta | Manual `docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md` “una sola salida por tarjeta fuera del espacio de la vista previa” |
@@ -182,7 +182,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [landing-public-discovery](../../openspec/specs/landing-public-discovery/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Vista previa legible al compartir | Compartir el enlace en un chat | sin cobertura |
 | Vista previa legible al compartir | Paquete sin la imagen | sin cobertura |
 | Página no encontrada en cualquier ruta | Ruta anidada inexistente | Edge `docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md` “320, 360, 768 y 1280 px, Día y Atardecer, texto normal y al 200 %, cinco vistas y la 404 anidada” |
@@ -196,7 +196,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [landing-sound-cues](../../openspec/specs/landing-sound-cues/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Alternancia de sonidos del taller | Aperturas de ramo y reseña | sin cobertura |
 | Alternancia de sonidos del taller | Cortina y firma | sin cobertura |
 | Señales propias de Cómo pedir | Recorrido | sin cobertura |
@@ -264,7 +264,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [maca-process-reconciliation](../../openspec/specs/maca-process-reconciliation/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Sanitised evidence of the observed MACA process | A reviewer audits the evidence for private data | sin cobertura |
 | Sanitised evidence of the observed MACA process | A finding cannot be explained without a private value | sin cobertura |
 | Sanitised evidence of the observed MACA process | Private sources contradict each other | sin cobertura |
@@ -286,7 +286,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [physical-universal-platform-validation](../../openspec/specs/physical-universal-platform-validation/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Execution is traceable by physical surface | Native Android execution is recorded | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Expo Go Android &#124; Samsung Galaxy S21; Android 15” |
 | Execution is traceable by physical surface | Native iPhone execution is recorded | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Expo Go iPhone &#124; iPhone 16 Pro; iOS 26.6.1” |
 | Execution is traceable by physical surface | Mobile browser execution is recorded | Manual `docs/residencia/evidence/E-006-physical-expo-platform-validation.md` “Safari iPhone &#124; iPhone 16 Pro; iOS 26.6.1” |
@@ -298,7 +298,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [product-acceptance-criteria](../../openspec/specs/product-acceptance-criteria/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Measurable acceptance criteria per module | A user story without a criterion | sin cobertura |
 | Product changes prove their criteria | A criterion that depends on a device | sin cobertura |
 | Product changes prove their criteria | Validation cases that use private material | sin cobertura |
@@ -306,7 +306,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [product-catalog](../../openspec/specs/product-catalog/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Catalog of materials, add-ons and models | Searching a material by a synonym | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-01: busca por nombre o sinónimo sin distinguir mayúsculas ni acentos” |
 | Catalog of materials, add-ons and models | A repeated name | Vitest `product/shared/test/catalog.test.ts` “CA-CAT-01: advierte un nombre repetido entre los activos, sin contar el mismo registro” |
 | Exact unit prices and recipe costs | Units and fractions of a package | sin cobertura |
@@ -382,16 +382,12 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Select a bouquet size by flower in v1.17 | Filter and choose | Manual `docs/residencia/evidence/E-474-flor-tamano.md` “La búsqueda se combina con la flor y la tarjeta abre el primer tamaño coincidente aunque otro cueste menos.” |
 | Select a bouquet size by flower in v1.17 | Project a size into a quote | Manual `docs/residencia/evidence/E-474-flor-tamano.md` “La receta propia de cada tamaño conserva insumos, notas, color y presentación sin duplicar el multiplicador.” |
 | Select a bouquet size by flower in v1.17 | Review unavailable materials | Manual `docs/residencia/evidence/E-474-flor-tamano.md` “Al faltar un insumo se retira el importe de todo el ramo y al corregirlo se recupera el precio.” |
-
 | Unidad de la presentación y decoración del insumo | Usar una presentación con unidad específica | Vitest `product/shared/test/quote.test.ts` “usa la unidad propia de la presentación en ramo y cotización; base y presentación antigua heredan la del material (#607)” |
 | Unidad de la presentación y decoración del insumo | Leer una receta y una ficha anteriores | Vitest `product/shared/test/quote.test.ts` “usa la unidad propia de la presentación en ramo y cotización; base y presentación antigua heredan la del material (#607)”<br>Vitest `product/app/src/catalog/repository.test.ts` “lee icon y color como null por ausencia y conserva decoración, presentaciones y unidad al editar (#607)” |
 | Unidad de la presentación y decoración del insumo | Conservar decoración al editar otro campo | Vitest `product/app/src/catalog/repository.test.ts` “lee icon y color como null por ausencia y conserva decoración, presentaciones y unidad al editar (#607)” |
 | Unidad de la presentación y decoración del insumo | Rechazar una unidad inválida | Vitest `product/shared/test/dictionary.test.ts` “acepta unidad propia válida en presentaciones y rechaza una fuera del catálogo (#607)” |
-
-
 | Gestionar presentaciones en ficha web y Excel | Revisar una ficha con varias presentaciones | Vitest `product/app/src/catalog/materialForm117.test.ts` “deja pendiente la presentación base sin temporada y bloquea su selección”<br>Vitest `product/app/src/catalog/sheet117.test.ts` “aplica una edición por insumo, conserva IDs, datos decorativos y otras presentaciones” |
 | Gestionar presentaciones en ficha web y Excel | Pegar varias filas para el mismo insumo | Manual `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “Excel conserva la compra Actual” |
-
 | Planificar una unión de insumos sin mutar el catálogo | Unir compras de dos fichas con identificadores repetidos | Vitest `product/shared/test/merge-presentations117.test.ts` “resuelve colisiones de IDs con destino inequívoco y mapeo por material, presentación y color” |
 | Planificar una unión de insumos sin mutar el catálogo | Detectar una referencia que no puede preservarse | Vitest `product/shared/test/merge-presentations117.test.ts` “diagnostica temporada base:true fuera de entero seguro sin lanzar ni devolver plan” |
 | Igualdad de identidades entre las vistas de catálogo | Elegir presentación o tamaño | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Desde Más se elige Por separado, se recarga, se selecciona la misma presentación desde la receta y se abre el tamaño Grande real desde Inicio.” |
@@ -402,7 +398,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Versioned product data dictionary | A product change needs a field that is not in the dictionary | sin cobertura |
 | Versioned product data dictionary | An operation carries a field outside the dictionary | sin cobertura |
 | Declared deltas over the spike protocol | A platform order without a quote | sin cobertura |
@@ -463,11 +459,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Protect the private v1.17 options on one quote record | Check the draft envelope | Manual `docs/residencia/evidence/E-498-borrador-protegido.md` “Taller, autor o propuesta incorrectos, una proyección alterada, un adjunto, la opción inactiva dañada y el exceso de tamaño fueron rechazados.” |
 | Protect the private v1.17 options on one quote record | Preserve protected edits | Manual `docs/residencia/evidence/E-498-borrador-protegido.md` “Repetir la operación no duplicó la cotización y la versión atrasada de otro dispositivo no sustituyó las dos opciones actualizadas.” |
 | Protect the private v1.17 options on one quote record | Respect retention and recovery | Manual `docs/residencia/evidence/E-498-borrador-protegido.md` “La restauración privada recuperó las dos opciones, la mensual excluyó el contenido privado y el servidor rechazó reintroducirlo tras la anonimización.” |
-
 | Revisar actualizaciones de presentaciones de un insumo existente | Dos dispositivos editan la misma lista | Vitest `product/server/test/sync.test.ts` “rechaza el segundo cambio con la misma base sin borrar la lista anterior” |
 | Revisar actualizaciones de presentaciones de un insumo existente | Dos operaciones encadenadas desde el mismo dispositivo | Manual `docs/residencia/evidence/E-611-revision-presentaciones.md` “39 pruebas correctas” |
 | Revisar actualizaciones de presentaciones de un insumo existente | Rechazar una actualización sin revisión | Vitest `product/server/test/sync.test.ts` “rechaza una actualización de presentaciones sin revisión base, incluso null” |
-
 | Identidad de existencia por presentación | Leer un saldo guardado con formato anterior | Vitest `product/app/src/order/shelfStore117.test.ts` “lee y codifica saldos separados por presentación sin mover el saldo legado” |
 | Conciliar existencias por identidad de presentación | Compra legada comprobable | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “migra una clave legada null a la presentación actual y conserva modes, bought, cantidad e instante” |
 | Conciliar existencias por identidad de presentación | Cambio simultáneo o interrupción | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “undo exacto, idempotente tras restaurar completo y diagnostica cambios posteriores o estados parciales” |
@@ -477,7 +471,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Visual ground truth | A change adds a screen | sin cobertura |
 | Visual ground truth | A variant is chosen by delegation | sin cobertura |
 | Florist language | A screen uses a system word | sin cobertura |
@@ -845,16 +839,12 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Manage workshop people on the web | Another device decided first | Vitest `product/app/src/order/people117.test.ts` “reconoce cuando otra sesión ya decidió la cuenta para cerrar el detalle y recargar” |
 | Manage workshop people on the web | A collaborator calls the operations | Vitest `product/server/test/accounts.test.ts` “una colaboradora recibe 403 en listar y en aprobar, rechazar, cambiar, quitar y devolver” |
 | Manage workshop people on the web | Hold account removal while preparing a compatible rollback | Vitest `product/server/test/accounts.test.ts` “quitar una cuenta con HOLD_ACCOUNT_REMOVAL117 rechaza y conserva allowlist” |
-
 | Existencias y faltantes desde Ajustes web v1.17 | Consultar existencias desde Ajustes | Edge `docs/residencia/evidence/E-603-ajustes-abre-compras.md` “Edge de PC y WebKit móvil pasan ruta, regreso con Enter y foco en el botón de Ajustes.” |
 | Existencias y faltantes desde Ajustes web v1.17 | Volver a Más al entrar por el menú | Vitest `product/app/src/shell/connectedQuote117.test.ts` “#603: el foco de regreso a Ajustes solo se arma al abrir Compras desde su botón” |
-
-
 | Seleccionar presentaciones debajo del insumo en v1.17 | Añadir la única presentación válida | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “Añade Cinta directamente a la receta.” |
 | Seleccionar presentaciones debajo del insumo en v1.17 | Elegir entre varias presentaciones | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “Debajo de Rosa aparecen Grande y Chica, con unidad y costo.” |
 | Seleccionar presentaciones debajo del insumo en v1.17 | Presentación sin costo | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “La presentación pendiente se anuncia y no se puede añadir.” |
 | Seleccionar presentaciones debajo del insumo en v1.17 | Cerrar la selección | Edge `docs/residencia/evidence/E-608-selector-presentaciones-web.md` “El cierre conserva el control de regreso y la receta.” |
-
 | Faltantes, apartados y existencias por presentación | Dos presentaciones con la misma unidad en pedidos | Vitest `product/app/src/order/purchases117.test.ts` “separates two presentations of the same material and unit, keeping legacy balance on its own key”<br>Edge `docs/residencia/evidence/E-612-existencias-presentaciones.md` “Cambiar el saldo de uno conservó el otro y ajustó solo su faltante.” |
 | Faltantes, apartados y existencias por presentación | Extras y compra anterior | Vitest `product/app/src/order/purchases117.test.ts` “keeps an old order line in legacy and preserves presentation ID and label in extras” |
 | Preferencia local de vista de insumos y ramos | Cambiar y recargar | Edge `docs/residencia/evidence/E-614-vista-presentaciones.md` “Volver a Agrupadas comprueba la reversión.” |
@@ -928,17 +918,63 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Expire public tracking | Turned off | Vitest `product/server/test/tracking.test.ts` “answers the same 404 to everything that does not open” |
 | Edit delivery in the v1.17 order detail | Reopen an unfinished edit | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “El borrador permanece al volver.” |
 | Edit delivery in the v1.17 order detail | Explain a delivery rule override | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “La excepción de anticipación anuncia la regla y pide motivo antes de guardar.” |
-
 | Platform order flow in web v1.17 | Complete the platform capture | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “el acuse inicial y el reintento devolvieron el foco visible al resumen del pedido” |
 | Platform order flow in web v1.17 | Focus a missing required field | Manual `docs/residencia/evidence/E-094-plataforma-web.md` “El motivo de excepción recibió el foco cuando faltaba.” |
 | Avisos del taller web | Resumen y destinos reales | Manual `docs/residencia/evidence/E-096-avisos-web-v117.md` “«Hoy» abre el resumen del pedido y lo enfoca.” |
 | Avisos del taller web | Cambio de permiso o sesión | Vitest `product/app/src/order/notices117.test.ts` “la lista vacía no inventa avisos y una sesión inactiva no publica los del alcance anterior” |
 | Avisos del taller web | Descartar y volver a mostrar | Manual `docs/residencia/evidence/E-096-avisos-web-v117.md` “El descarte actualiza el contador y se conserva tras recargar.” |
+| Show the Club Florece progress in the web client profile | A garden in progress | Vitest `product/app/src/club/club117.test.ts` “3 of 8: progress” |
+| Show the Club Florece progress in the web client profile | A full garden | Vitest `product/app/src/club/club117.test.ts` “8 of 8 on a Thursday” |
+| Redeem a full garden for a surprise arrangement on the web | Confirm the redemption | Vitest `product/server/test/club-sync.test.ts` “applies the redemption and the $0 gift order in one transaction” |
+| Redeem a full garden for a surprise arrangement on the web | The write fails | Vitest `product/server/test/club-sync.test.ts` “a refused redemption leaves no redemption and no gift on the phone” |
+| Choose an allowed pickup day | The first available day | Vitest `product/app/src/club/club117.test.ts` “the first day to pick up is Saturday” |
+| Choose an allowed pickup day | High-demand days | Vitest `product/app/src/club/club117.test.ts` “the high seasons of #547” |
+| Choose an allowed pickup day | A no-delivery day | Vitest `product/app/src/club/club117.test.ts` “and the no-delivery days move the first day” |
+| Choose an allowed pickup day | A stale phone sends a forbidden day | Vitest `product/server/test/club-sync.test.ts` “a calendar setting changed after planning aborts the stale pickup-day check” |
+| Redeem each card once across phones | Two phones redeem the same card | Vitest `product/server/test/club-sync.test.ts` “two offline sessions redeem the same card” |
+| Redeem each card once across phones | A redemption without its gift | Vitest `product/server/test/club-sync.test.ts` “never stores a redemption without its gift order” |
+| Redeem each card once across phones | A phone with an old count redeems | Vitest `product/server/test/club-sync.test.ts` “a payment deleted after planning aborts the stale garden recount” |
+| Undo the redemption before the gift is delivered | Undo in time | Vitest `product/server/test/club-sync.test.ts` “marks the redemption undone and cancels the gift in one write” |
+| Undo the redemption before the gift is delivered | Deliver and undo at once | Vitest `product/server/test/club-sync.test.ts` “deliver and undo at once from two clients” |
+| Undo the redemption before the gift is delivered | The gift is cancelled in Pedidos | Vitest `product/server/test/club-sync.test.ts` “cancelling the gift gives the stamps back in the same write” |
+| Undo the redemption before the gift is delivered | Undo with unsent writes | sin cobertura |
+| Show the state without a full garden | Another phone redeemed first | Vitest `product/server/test/club-sync.test.ts` “a phone that lost the race holds the stored redemption and gifts at once” |
+| Keep the redemptions saved on a phone | A phone with earlier redemptions | sin cobertura |
+| Open Mi página on the web | Open the start screen | Vitest `product/app/src/ui/MyPage117.test.ts` “abre el inicio con «Vista previa», precios, las cinco filas” |
+| Open Mi página on the web | Open from a bouquet | sin cobertura |
+| Open Mi página on the web | Demo actions are absent | sin cobertura |
+| Open Mi página on the web | Florist without permission | sin cobertura |
+| Choose visible bouquets and authorize prices | Hide a bouquet | Vitest `product/app/src/ui/MyPage117.test.ts` “oculta y vuelve a mostrar un ramo desde su fila” |
+| Choose visible bouquets and authorize prices | Binned or inactive bouquet | Vitest `product/app/src/page/pageStore117.test.ts` “lee ramos activos fuera de la Papelera” |
+| Choose visible bouquets and authorize prices | Prices start off | Vitest `product/app/src/page/pageStore117.test.ts` “precios de hoy y estado inicial apagado” |
+| Choose visible bouquets and authorize prices | No visible bouquet | sin cobertura |
+| Choose visible bouquets and authorize prices | Hide prices keeps the selection | Vitest `product/app/src/page/pageStore117.test.ts` “autoriza precios juntos, oculta conservando la copia” |
+| Choose visible bouquets and authorize prices | Show prices together | Vitest `product/shared/test/page-prices117.test.ts` “juntos: todos o ninguno” |
+| Choose visible bouquets and authorize prices | Unreviewed cost pauses all prices | Vitest `product/app/src/ui/MyPage117.test.ts` “deja todos los precios en pausa cuando un ramo visible tiene un costo sin revisar” |
+| Choose visible bouquets and authorize prices | Some bouquets still unauthorized | sin cobertura |
+| Choose visible bouquets and authorize prices | Cost changes after authorization | sin cobertura |
+| Choose the 3D showcase bouquet | Featured bouquet is hidden | sin cobertura |
+| Choose the 3D showcase bouquet | Link a prepared model | sin cobertura |
+| Choose the 3D showcase bouquet | No visible bouquet with a model | sin cobertura |
+| Publish photos, reviews and posts safely | Renew a Nosotras photo in place | sin cobertura |
+| Publish photos, reviews and posts safely | Add a review | sin cobertura |
+| Publish photos, reviews and posts safely | Reject a reference photo | sin cobertura |
+| Publish photos, reviews and posts safely | Add a social post | sin cobertura |
+| Publish photos, reviews and posts safely | Empty filter | sin cobertura |
+| Serve the public page data read-only | Read the public page | Vitest `product/server/test/public-page.test.ts` “contrato: sin dispositivo, caché pública de 5 minutos y lista blanca” |
+| Serve the public page data read-only | No private data | Vitest `product/server/test/public-page.test.ts` “no sale ningún dato privado ni foto de referencia” |
+| Serve the public page data read-only | Unpublished image key | sin cobertura |
+| Serve the public page data read-only | Route not configured | Vitest `product/server/test/public-page.test.ts` “ambas rutas responden 404” |
+| Serve the public page data read-only | Too many requests | Vitest `product/server/test/public-page.test.ts` “peticiones por minuto y responde 429” |
+| Serve the public page data read-only | Landing fallback | Vitest `product/server/test/public-page.test.ts` “sin nada guardado responde vacío y la landing conserva su paquete” |
+| Keep client portraits private and contact channels explicit | Edit and recover a private portrait | Edge `docs/residencia/evidence/E-636-retrato-contacto-v117.md` “Deshacer, la confirmación del servidor y el JPEG exacto tras recargar” |
+| Keep client portraits private and contact channels explicit | Keep portraits private through storage and restore | Manual `docs/residencia/evidence/E-636-retrato-contacto-v117.md` “El respaldo diario recupera el retrato. El mensual omite los campos personales” |
+| Keep client portraits private and contact channels explicit | Contact the client through a valid channel | Manual `docs/residencia/evidence/E-636-retrato-contacto-v117.md` “El destino de Instagram se comprobó interceptando la apertura” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Shared dictionary validation | An immutable field changes | sin cobertura |
 | Shared dictionary validation | A device tries to delete the settings | sin cobertura |
 | Seeded settings | A fresh database | sin cobertura |
@@ -993,7 +1029,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [product-maintenance](../../openspec/specs/product-maintenance/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Avisos de mantenimiento | Cambian las referencias | sin cobertura |
 | Avisos de mantenimiento | Se reemplaza el contenido de un aviso | sin cobertura |
 | Avisos de mantenimiento | Se quita un aviso durante la entrada | sin cobertura |
@@ -1002,7 +1038,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [product-orders](../../openspec/specs/product-orders/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Convert accepted quote to order and counter sale | Converting an accepted quote | sin cobertura |
 | Convert accepted quote to order and counter sale | Counter sale in one action | sin cobertura |
 | Convert accepted quote to order and counter sale | The account does not take an offline order | sin cobertura |
@@ -1092,20 +1128,19 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Saved order delivery changes | Save a new delivery date | Manual `docs/residencia/evidence/E-622-editar-entrega-web.md` “el reintento guarda 17:50” |
 | Saved order delivery changes | Conflict or missing permission | Vitest `product/server/test/delivery-edit117.test.ts` “#622: si retiran el permiso de la sesión entre la lectura y el lote, rechaza sin escribir el pedido” |
 | Saved order delivery changes | Pickup replacing an active trip | Vitest `product/server/test/delivery-edit117.test.ts` “aplica una corrección En ruta → Recoge con revisión exacta, trazas y sin tocar importes, receta ni pagos” |
-
 | Venta en mostrador desde cotización web v1.17 | Cobra y entrega en mostrador | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La entrega inmediata quedó Entregada.” |
 | Venta en mostrador desde cotización web v1.17 | Cobra y prepara para recoger | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “La otra quedó Lista y Pagada en Agenda.” |
 | Venta en mostrador desde cotización web v1.17 | Repite una confirmación interrumpida | Vitest `product/app/src/order/counterQuote117.test.ts` “resumes an interrupted sale with deterministic attempt/scope and keeps one payment” |
 | Venta en mostrador desde cotización web v1.17 | Deshace una venta recién registrada | Manual `docs/residencia/evidence/E-624-venta-mostrador-v117.md` “compensó $260, dejó el pedido cancelado y devolvió el foco a «Venta en mostrador».” |
-| Keep queued workshop orders across the compatible reader change | An older device reaches the new reader | Vitest `product/server/test/order-contract628.test.ts` “rechaza push y pull p5 con 426 y minProtocolVersion 6 antes de escribir o transferir” |
-| Keep queued workshop orders across the compatible reader change | The updated device resumes its existing queue | Vitest `product/server/test/order-contract628.test.ts` “transmite en sobre p6 una cola p5 de precio y legado sin alterarla, la aplica una vez y la reconoce en replay” |
+| Keep queued workshop orders across the compatible reader change | An older device reaches the new reader | Vitest `product/server/test/order-contract628.test.ts` “rechaza push y pull p5 con 426 y minProtocolVersion 7 antes de escribir o transferir” |
+| Keep queued workshop orders across the compatible reader change | The updated device resumes its existing queue | Vitest `product/server/test/order-contract628.test.ts` “transmite en sobre p7 una cola p5 de precio y legado sin alterarla, la aplica una vez y la reconoce en replay” |
 | Keep queued workshop orders across the compatible reader change | New writes are paused | Vitest `product/server/test/order-contract628.test.ts` “con pedidos pausados en p6 mantiene Presentaciones activa”<br>Vitest `product/server/test/platform-order117.test.ts` “mantiene el alta desactivada sin ORDER_EXTENSIONS117_ENABLED === true y permite leer filas antiguas” |
 | Keep queued workshop orders across the compatible reader change | The workshop restores during an order write | Vitest `product/server/test/delivery-edit117.test.ts` “#622 epoch: si la época cambia entre la validación del push HTTP y el lote, responde epoch_changed sin filas ni recibos” |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Quote from a catalog bouquet | Price in two taps | sin cobertura |
 | Quote from a catalog bouquet | Adjusting the quote keeps the bouquet | sin cobertura |
 | Quote from a catalog bouquet | Saving the adjustment as a new bouquet | sin cobertura |
@@ -1298,11 +1333,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Retain private v1.17 reference photos by stable option identity | Reject an inconsistent index | Manual `docs/residencia/evidence/E-518-fotos-por-opcion.md` “Una clave inválida o un índice incoherente se rechazan sin cambiar el registro.” |
 | Retain private v1.17 reference photos by stable option identity | Remove a reference | Manual `docs/residencia/evidence/E-518-fotos-por-opcion.md` “La última retirada deja el índice vacío y conserva las referencias compartidas.” |
 | Retain private v1.17 reference photos by stable option identity | Recover without disclosure | Manual `docs/residencia/evidence/E-518-fotos-por-opcion.md` “La restauración diaria recupera la referencia de su opción y el mensual excluye las claves privadas.” |
+| Discard and restore a paired quote draft in place | Discard a current paired draft | Vitest `product/server/test/paired-quote117.test.ts` “discards and restores the exact paired draft with repeat-safe writes” |
+| Discard and restore a paired quote draft in place | Undo the paired draft discard | Vitest `product/server/test/paired-quote117.test.ts` “discards and restores the exact paired draft with repeat-safe writes” |
+| Discard and restore a paired quote draft in place | Refuse a stale or converted draft | Vitest `product/server/test/paired-quote117.test.ts` “guards discard permission, author and exact revision against concurrent changes” |
 
 ### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Owner-approved versioned architecture decision | The owner approves the ADR | sin cobertura |
 | Owner-approved versioned architecture decision | Product work is proposed before approval | sin cobertura |
 | Owner-approved versioned architecture decision | The owner does not approve | sin cobertura |
@@ -1335,10 +1373,25 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Real-data gate by data type | Personal data before the retention confirmation | sin cobertura |
 | Real-data gate by data type | Business data before the restore rehearsal | sin cobertura |
 
+### [public-florist-showcase](../../openspec/specs/public-florist-showcase/spec.md)
+
+| Requisito | Escenario | Evidencia |
+| --- | --- | --- |
+| Navegación y medios del escaparate | Abrir Berenice desde móvil | Edge `docs/residencia/evidence/E-086-landing-l06.md` “El modal abre la foto y el GLB de Berenice en móvil” |
+| Navegación y medios del escaparate | Recorrer Nosotras en móvil | Edge `docs/residencia/evidence/E-086-landing-l06.md` “un gesto rápido recorre un capítulo de Nosotras” |
+| Guía y actividad de la tienda | Abrir Cómo pedir desde el inicio | Edge `docs/residencia/evidence/E-086-landing-l06.md` “Cómo pedir abre centrado antes de desplazar en escritorio y móvil” |
+| Guía y actividad de la tienda | Consultar métodos de pago | Edge `docs/residencia/evidence/E-086-landing-l06.md` “En escritorio los métodos se ven uno por vez” |
+| Guía y actividad de la tienda | Abrir el estado de un pedido | Edge `docs/residencia/evidence/E-086-landing-l06.md` “abren la página temporal de seguimiento” |
+| Guía y actividad de la tienda | Ver publicaciones anteriores | Edge `docs/residencia/evidence/E-086-landing-l06.md` “Redes amplía de seis a nueve publicaciones” |
+| Ajustes independientes de audio y luz | Sostener la luna | Edge `docs/residencia/evidence/E-086-landing-l06.md` “el salto y la señal táctil empiezan juntos” |
+| Public catalog preview contract example | Restrict the catalog to public content | Vitest `product/shared/test/public-catalog-preview.test.ts` “proyecta en orden solo campos públicos” |
+| Public catalog preview contract example | Verify current price and media authorization | Vitest `product/shared/test/public-catalog-preview.test.ts` “valida precio y medios con permisos vigentes” |
+| Public catalog preview contract example | Confirm and roll back against the live revision | Vitest `product/shared/test/public-catalog-preview.test.ts` “confirma la revisión exacta y revierte sin recuperar medios retirados” |
+
 ### [release-pipeline](../../openspec/specs/release-pipeline/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Current repository README | A developer opens the repository | sin cobertura |
 | Continuous delivery to QA | The published Worker or page fails its probe | sin cobertura |
 | Continuous delivery to QA | QA secrets are missing | sin cobertura |
@@ -1367,11 +1420,15 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Export the authorized welcome art for the workshop | The two authorized pieces are available | Manual `docs/residencia/evidence/E-569-bienvenida-produccion-v117.md` “Se verificaron las huellas exactas de la foto y del adorno antes de escribirlos.” |
 | Export the authorized welcome art for the workshop | The dedicated namespace is not configured | Manual `docs/residencia/evidence/E-569-bienvenida-produccion-v117.md` “Si la referencia no existe, el paso anota la omisión y exporta la Bienvenida con su marca.” |
 | Export the authorized welcome art for the workshop | Welcome art fails validation | Manual `docs/residencia/evidence/E-569-bienvenida-produccion-v117.md` “Incluye ruta configurada, secreto ausente, descarga fallida, base64 inválido, archivo de tamaño o huella incorrectos, taller no coincidente y retiro de credenciales antes de Expo.” |
+| Prepare and activate the compatible workshop p7 reader | Upgrade a valid p6 queue | Vitest `product/server/test/order-contract628.test.ts` “transmite en sobre p7 una cola p6 de cotización sin alterar su identidad, época y revisión, y la reconoce en replay” |
+| Prepare and activate the compatible workshop p7 reader | Pause new workshop writers | Vitest `product/server/test/isolated.test.ts` “sin variables p7 en env publica un único estado pausa consistente” |
+| Prepare and activate the compatible workshop p7 reader | Activate only the exact compatible reader | Manual `docs/residencia/evidence/E-640-activacion-taller-p7-v117.md` “La activación exige el lector p7 previo exacto en pausa, revisión 7, UUID y el mismo SHA.” |
+| Prepare and activate the compatible workshop p7 reader | Recover after the first new records | Manual `docs/residencia/evidence/E-640-activacion-taller-p7-v117.md` “La primera preparación vuelve al p6 verificado, la primera activación al p7 en pausa y una actualización al p7 activo verificado.” |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Versioned residency guides | Owner needs the current project direction | sin cobertura |
 | Versioned residency guides | A historical guide contradicts current scope | sin cobertura |
 | Per-change document review artifact | A guide changed because of the implementation | sin cobertura |
@@ -1392,7 +1449,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [residency-source-of-truth](../../openspec/specs/residency-source-of-truth/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Findable sanitised residence context | A contributor needs to understand the current scope | sin cobertura |
 | Findable sanitised residence context | A historical statement conflicts with a current decision | sin cobertura |
 | Findable sanitised residence context | A contributor needs the user perspective | sin cobertura |
@@ -1414,7 +1471,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 ### [residency-thesis](../../openspec/specs/residency-thesis/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Thesis structure follows the official final report format | A reviewer checks rubric coverage | sin cobertura |
 | Thesis structure follows the official final report format | Chapter I is checked against its rubric items | sin cobertura |
 | Chapters advance one approved SDD cycle at a time | A chapter is ready to archive | sin cobertura |
@@ -1471,25 +1528,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | The thesis keeps apart the sources of the quoting delay | A reader looks for the effect of the system on the burden of quoting | sin cobertura |
 | The acknowledgements thank the florists and the internal advisor | The thesis is exported without the private cover | sin cobertura |
 
-### [public-florist-showcase](../../openspec/specs/public-florist-showcase/spec.md)
-
-| Requisito | Escenario | Evidencia |
-|---|---|---|
-| Navegación y medios del escaparate | Abrir Berenice desde móvil | Edge `docs/residencia/evidence/E-086-landing-l06.md` “El modal abre la foto y el GLB de Berenice en móvil” |
-| Navegación y medios del escaparate | Recorrer Nosotras en móvil | Edge `docs/residencia/evidence/E-086-landing-l06.md` “un gesto rápido recorre un capítulo de Nosotras” |
-| Guía y actividad de la tienda | Abrir Cómo pedir desde el inicio | Edge `docs/residencia/evidence/E-086-landing-l06.md` “Cómo pedir abre centrado antes de desplazar en escritorio y móvil” |
-| Guía y actividad de la tienda | Consultar métodos de pago | Edge `docs/residencia/evidence/E-086-landing-l06.md` “En escritorio los métodos se ven uno por vez” |
-| Guía y actividad de la tienda | Abrir el estado de un pedido | Edge `docs/residencia/evidence/E-086-landing-l06.md` “abren la página temporal de seguimiento” |
-| Guía y actividad de la tienda | Ver publicaciones anteriores | Edge `docs/residencia/evidence/E-086-landing-l06.md` “Redes amplía de seis a nueve publicaciones” |
-| Ajustes independientes de audio y luz | Sostener la luna | Edge `docs/residencia/evidence/E-086-landing-l06.md` “el salto y la señal táctil empiezan juntos” |
-| Public catalog preview contract example | Restrict the catalog to public content | Vitest `product/shared/test/public-catalog-preview.test.ts` “proyecta en orden solo campos públicos” |
-| Public catalog preview contract example | Verify current price and media authorization | Vitest `product/shared/test/public-catalog-preview.test.ts` “valida precio y medios con permisos vigentes” |
-| Public catalog preview contract example | Confirm and roll back against the live revision | Vitest `product/shared/test/public-catalog-preview.test.ts` “confirma la revisión exacta y revierte sin recuperar medios retirados” |
-
 ### [technical-discovery-architecture](../../openspec/specs/technical-discovery-architecture/spec.md)
 
 | Requisito | Escenario | Evidencia |
-|---|---|---|
+| --- | --- | --- |
 | Technical selection remains evidence-gated | A preferred framework is discussed | sin cobertura |
 | Technical selection remains evidence-gated | The owner approves a technical direction | sin cobertura |
 | Offline universality is tested, not assumed | A local storage library appears to support multiple platforms | sin cobertura |

@@ -8,12 +8,18 @@ import { answerFields117, confirmFields117, undoFields117 } from '../../shared/s
 import type { Confirmation117 } from '../../shared/src/domain/confirmation117';
 import { agreedOrder117 } from '../../shared/src/domain/booking117';
 import { encodeBooking117 } from '../../shared/src/domain/booking-fields117';
+import {
+  counterSaleOrderFields117,
+  counterSalePaymentFields117,
+  counterSaleQuoteAfter117,
+  readCounterSaleMarker117,
+} from '../../shared/src/domain/counter-quote117';
 import { QueryBudget } from '../src/db-budget';
 import { FUTURE_DATE_MARGIN_MS, push } from '../src/sync';
 import { retentionPage,retentionCutoffs } from '../src/retention';
 import { clientFields, deviceOf, newClient, serverRecord } from './helpers';
 
-type Device = ReturnType<typeof deviceOf>;
+type Device = Parameters<typeof push>[1];
 type Header = Parameters<typeof pairedFields117>[2];
 type Scope = Parameters<typeof pairedFields117>[1];
 type Origin = Parameters<typeof readPaired117>[1];
@@ -146,8 +152,38 @@ const operation = (
   protocolVersion: PROTOCOL_VERSION,
 });
 
+const sendResult = async (database: Database, device: Device, op: Operation, now?: number) =>
+  (await push(database, device, [op], new QueryBudget(), now)).results[0];
+
 const send = async (database: Database, device: Device, op: Operation, now?: number) =>
-  (await push(database, device, [op], new QueryBudget(), now)).results[0]?.status;
+  (await sendResult(database, device, op, now))?.status;
+
+const initializeWorkshopMeta117 = async (id = 'w'): Promise<void> => {
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO meta (key, value) VALUES ('workshop_id', ?)",
+  ).bind(id).run();
+};
+
+/** Runs a committed concurrent write once, right before the batch of the operation under test. */
+function withConcurrentWrite(base: Database, concurrent: () => Promise<unknown>): Database {
+  let fired = false;
+  const DB = new Proxy(base.DB, {
+    get(target, property) {
+      if (property === 'batch') {
+        return async (statements: D1PreparedStatement[]) => {
+          if (!fired) {
+            fired = true;
+            await concurrent();
+          }
+          return target.batch(statements);
+        };
+      }
+      const value = Reflect.get(target, property, target) as unknown;
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+  return { ...base, DB } as Database;
+}
 
 const readStored = async (proposal: string) => {
   const record = await serverRecord('quote', proposal);
@@ -1305,5 +1341,331 @@ describe('paired quote 117', () => {
     const retained = await readStored(proposal);
     expect(retained.fields).toEqual(JSON.parse(JSON.stringify(anon)));
     expect(retained.fields).not.toHaveProperty('draft117');
+  });
+
+  it('discards and restores the exact paired draft with repeat-safe writes', async () => {
+    await initializeWorkshopMeta117();
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const enabled = { ...scoped, QUOTE_DRAFT_DISCARD117_ENABLED: 'true' };
+    const proposal = crypto.randomUUID();
+    const discardAt = new Date().toISOString();
+    const header = makeHeader(device.uid, discardAt);
+    const details = {
+      job: 'Synthetic',
+      channel: 'Instagram',
+      names: [{ option: 'a', name: 'A' }, { option: 'b', name: 'B' }],
+    } as const;
+    const pair = makePair(proposal);
+    const keys = pair.parts.map((_, index) => (index + 1).toString(16).padStart(32, '0'));
+    const attached: Pair117 = {
+      ...pair,
+      parts: pair.parts.map((part, index) => ({ ...part, photoKey: keys[index]! })),
+    };
+    const fields = pairedFields117(attached, attached.scope, header, details)!;
+    expect(await send(enabled, device, operation(device, proposal, 'create', fields, 0))).toBe('applied');
+
+    const marker = JSON.stringify({ version: 1, discardId: 'descarte-1', discardedAt: discardAt });
+    const discardOp = {
+      ...operation(device, proposal, 'update', { discard117: marker }, 1),
+      discardId: 'descarte-1',
+    };
+    expect(await sendResult(enabled, device, discardOp)).toMatchObject({ status: 'applied' });
+    expect(await send(enabled, device, discardOp)).toBe('duplicate');
+    const marked = await readStored(proposal);
+    expect(marked.revision).toBe(2);
+    expect(marked.fields).toEqual({ ...fields, discard117: marker });
+    expect(readPaired117(marked.fields, origin(proposal))).toBeNull();
+
+    const wrongRevision = await push(
+      enabled,
+      device,
+      [{ ...operation(device, proposal, 'update', { discard117: null }, 1), discardId: 'descarte-1' }],
+      new QueryBudget(),
+    );
+    expect(wrongRevision.results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    const wrongId = await push(
+      enabled,
+      device,
+      [{ ...operation(device, proposal, 'update', { discard117: null }, 2), discardId: 'descarte-otro' }],
+      new QueryBudget(),
+    );
+    expect(wrongId.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:discard117:discardId' });
+    expect(await readStored(proposal)).toEqual(marked);
+
+    const restoreOp = {
+      ...operation(device, proposal, 'update', { discard117: null }, 2),
+      discardId: 'descarte-1',
+    };
+    expect(await send(enabled, device, restoreOp)).toBe('applied');
+    expect(await send(enabled, device, restoreOp)).toBe('duplicate');
+    const restored = await readStored(proposal);
+    expect(restored.revision).toBe(3);
+    expect(restored.fields).toEqual(fields);
+    const pairAfter = readPaired117(restored.fields, origin(proposal));
+    expect(pairAfter).toEqual({ ...attached, details });
+    expect(pairAfter?.scope.proposal).toBe(proposal);
+    expect(pairAfter?.parts.map((part) => part.id)).toEqual(['a', 'b']);
+    expect(pairAfter?.parts.map((part) => part.recipe)).toEqual(pair.parts.map((part) => part.recipe));
+    expect(pairAfter?.parts.map((part) => part.photoKey)).toEqual(keys);
+    expect(restored.fields.imageKeys).toBe(JSON.stringify(keys));
+    expect(restored.fields.imageNotes).toBe('{}');
+  });
+
+  it('guards discard permission, author and exact revision against concurrent changes', async () => {
+    await initializeWorkshopMeta117();
+    const a = await newClient();
+    const b = await newClient();
+    const c = await newClient();
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const enabled = { ...scoped, QUOTE_DRAFT_DISCARD117_ENABLED: 'true' };
+    const at = new Date().toISOString();
+    const marker = (id: string) => JSON.stringify({ version: 1, discardId: id, discardedAt: at });
+
+    const ownProposal = crypto.randomUUID();
+    const ownPair = makePair(ownProposal);
+    const ownFields = mustFields(ownPair, ownPair.scope, makeHeader(a.link.uid, at));
+    expect(await send(enabled, deviceOf(a), operation(deviceOf(a), ownProposal, 'create', ownFields, 0))).toBe('applied');
+
+    const otherOp = {
+      ...operation(deviceOf(b), ownProposal, 'update', { discard117: marker('ajeno') }, 1),
+      discardId: 'ajeno',
+    };
+    const other = await push(enabled, deviceOf(b), [otherOp], new QueryBudget());
+    expect(other.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:discard117:estado' });
+    expect(await readStored(ownProposal)).toEqual({ revision: 1, fields: ownFields });
+
+    const pendingProposal = crypto.randomUUID();
+    const pendingPair = makePair(pendingProposal);
+    const pendingFields = mustFields(pendingPair, pendingPair.scope, makeHeader(c.link.uid, at));
+    expect(await send(enabled, deviceOf(c), operation(deviceOf(c), pendingProposal, 'create', pendingFields, 0))).toBe('applied');
+    await env.DB.prepare("UPDATE accounts SET status = 'pendiente' WHERE uid = ?").bind(c.link.uid).run();
+    const pendingOp = {
+      ...operation(deviceOf(c), pendingProposal, 'update', { discard117: marker('pendiente') }, 1),
+      discardId: 'pendiente',
+    };
+    const pending = await push(enabled, deviceOf(c), [pendingOp], new QueryBudget());
+    expect(pending.results[0]).toMatchObject({ status: 'invalid', reason: 'sin_permiso', record: null });
+    expect(await readStored(pendingProposal)).toEqual({ revision: 1, fields: pendingFields });
+    await env.DB.prepare("UPDATE accounts SET status = 'activa', role = 'colaboradora', permissions = '[]' WHERE uid = ?")
+      .bind(c.link.uid).run();
+    const collaborator = { ...deviceOf(c), role: 'colaboradora' as const };
+    expect(await sendResult(enabled, collaborator, pendingOp)).toMatchObject({ status: 'applied' });
+
+    const nextPair = makePair(ownProposal, 1500, 1700, 1);
+    const nextFields = mustFields(nextPair, nextPair.scope, makeHeader(a.link.uid, at));
+    expect(await send(enabled, deviceOf(a), operation(deviceOf(a), ownProposal, 'update', nextFields, 1))).toBe('applied');
+    const staleOp = {
+      ...operation(deviceOf(a), ownProposal, 'update', { discard117: marker('tarde') }, 1),
+      discardId: 'tarde',
+    };
+    const stale = await push(enabled, deviceOf(a), [staleOp], new QueryBudget());
+    expect(stale.results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
+    expect(await readStored(ownProposal)).toEqual({ revision: 2, fields: nextFields });
+  });
+
+  it('keeps the draft intact while the discard flag is paused and replays applied writes', async () => {
+    await initializeWorkshopMeta117();
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const enabled = { ...scoped, QUOTE_DRAFT_DISCARD117_ENABLED: 'true' };
+    const proposal = crypto.randomUUID();
+    const at = new Date().toISOString();
+    const header = makeHeader(device.uid, at);
+    const pair = makePair(proposal);
+    const fields = mustFields(pair, pair.scope, header);
+    expect(await send(enabled, device, operation(device, proposal, 'create', fields, 0))).toBe('applied');
+    const marker = JSON.stringify({ version: 1, discardId: 'descarte-pausa', discardedAt: at });
+    const discardOp = {
+      ...operation(device, proposal, 'update', { discard117: marker }, 1),
+      discardId: 'descarte-pausa',
+    };
+    for (const flag of [undefined, 'false', 'TRUE'] as const) {
+      const held = flag === undefined ? scoped : { ...scoped, QUOTE_DRAFT_DISCARD117_ENABLED: flag };
+      const paused = await push(held, device, [discardOp], new QueryBudget());
+      expect(paused.results[0]).toMatchObject({ status: 'invalid', reason: 'quote_draft_discard_disabled' });
+      expect(await readStored(proposal)).toMatchObject({ revision: 1, fields });
+    }
+    expect(await sendResult(enabled, device, discardOp)).toMatchObject({ status: 'applied' });
+    expect(await send(scoped, device, discardOp)).toBe('duplicate');
+    const marked = await readStored(proposal);
+    expect(marked).toEqual({ revision: 2, fields: { ...fields, discard117: marker } });
+    const restoreOp = {
+      ...operation(device, proposal, 'update', { discard117: null }, 2),
+      discardId: 'descarte-pausa',
+    };
+    const pausedRestore = await push(scoped, device, [restoreOp], new QueryBudget());
+    expect(pausedRestore.results[0]).toMatchObject({ status: 'invalid', reason: 'quote_draft_discard_disabled' });
+    expect(await readStored(proposal)).toEqual(marked);
+    expect(await send(enabled, device, restoreOp)).toBe('applied');
+    expect(await send(scoped, device, restoreOp)).toBe('duplicate');
+    expect(await readStored(proposal)).toEqual({ revision: 3, fields });
+  });
+
+  it('never discards a draft reserved by an order or a sent quote with reserved folio', async () => {
+    await initializeWorkshopMeta117();
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const enabled = { ...scoped, QUOTE_DRAFT_DISCARD117_ENABLED: 'true' };
+    const at = new Date().toISOString();
+    const header = makeHeader(device.uid, at);
+
+    const reservedProposal = crypto.randomUUID();
+    const reservedPair = makePair(reservedProposal);
+    const reservedFields = mustFields(reservedPair, reservedPair.scope, header);
+    expect(await send(enabled, device, operation(device, reservedProposal, 'create', reservedFields, 0))).toBe('applied');
+    const orderId = crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(reservedProposal, orderId).run();
+    const reservedDiscard = {
+      ...operation(device, reservedProposal, 'update', {
+        discard117: JSON.stringify({ version: 1, discardId: 'reservado', discardedAt: at }),
+      }, 1),
+      discardId: 'reservado',
+    };
+    const reserved = await push(enabled, device, [reservedDiscard], new QueryBudget());
+    expect(reserved.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:discard117:estado' });
+    expect(await readStored(reservedProposal)).toMatchObject({ revision: 1, fields: reservedFields });
+    expect(await env.DB.prepare('SELECT order_id FROM order_quote WHERE quote_id = ?').bind(reservedProposal).first())
+      .toEqual({ order_id: orderId });
+
+    const sentProposal = crypto.randomUUID();
+    const sentPair = makePair(sentProposal);
+    const sentKeys = sentPair.parts.map((_, index) => (index + 1).toString(16).padStart(32, '0'));
+    const sentAttached: Pair117 = {
+      ...sentPair,
+      parts: sentPair.parts.map((part, index) => ({ ...part, photoKey: sentKeys[index]! })),
+    };
+    const sentDraft = pairedFields117(sentAttached, sentAttached.scope, header, {
+      job: 'Synthetic',
+      channel: 'Instagram',
+      names: [{ option: 'a', name: 'A' }, { option: 'b', name: 'B' }],
+    })!;
+    expect(await send(enabled, device, operation(device, sentProposal, 'create', sentDraft, 0))).toBe('applied');
+    const now = Date.now();
+    const sentAt = new Date(now).toISOString();
+    const validUntil = new Date(now + 7 * 86_400_000).toISOString().slice(0, 10);
+    const folio = `${device.code}-0017`;
+    const confirmation: Confirmation117 = {
+      version: 'v1',
+      percent: 50,
+      terms: 'Synthetic terms',
+      how: 'En el mensaje',
+      folio,
+      options: [
+        { option: 'a', size: '', source: 'chosen', key: 'c'.repeat(32) },
+        { option: 'b', size: '', source: 'chosen', key: 'd'.repeat(32) },
+      ],
+    };
+    const confirmed = confirmFields117(sentDraft, origin(sentProposal), confirmation, sentAt, validUntil);
+    if (confirmed === null) throw new Error('expected confirmed fields');
+    expect(await send(enabled, device, operation(device, sentProposal, 'update', confirmed, 1))).toBe('applied');
+    const reservationId = 'quote117:' + JSON.stringify([sentProposal, confirmation.version]);
+    const folioRow = () => env.DB.prepare('SELECT order_id FROM folios WHERE folio = ?').bind(folio).first<{ order_id: string }>();
+    expect((await folioRow())?.order_id).toBe(reservationId);
+    const sentDiscard = {
+      ...operation(device, sentProposal, 'update', {
+        discard117: JSON.stringify({ version: 1, discardId: 'enviado', discardedAt: at }),
+      }, 2),
+      discardId: 'enviado',
+    };
+    const sent = await push(enabled, device, [sentDiscard], new QueryBudget());
+    expect(sent.results[0]).toMatchObject({ status: 'invalid', reason: 'bad_fields:discard117:estado' });
+    expect(await readStored(sentProposal)).toMatchObject({ revision: 2, fields: confirmed });
+    expect((await folioRow())?.order_id).toBe(reservationId);
+  });
+
+  it('#635: a counter sale checkout does not confirm when its quote update loses to a concurrent discard', async () => {
+    await initializeWorkshopMeta117();
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const enabled = {
+      ...scoped,
+      QUOTE_DRAFT_DISCARD117_ENABLED: 'true',
+      ORDER_EXTENSIONS117_ENABLED: 'true',
+    };
+    const proposal = crypto.randomUUID();
+    const now = Date.now();
+    const at = new Date(now).toISOString();
+    const header = makeHeader(device.uid, at);
+    const pair = makePair(proposal);
+    const fields = mustFields(pair, pair.scope, header);
+    expect(await send(enabled, device, operation(device, proposal, 'create', fields, 0))).toBe('applied');
+
+    const orderId = crypto.randomUUID();
+    const paymentId = crypto.randomUUID();
+    const folio = `${device.code}-0001`;
+    const amountCents = Number(fields.finalPriceCents);
+    const quoteAfter = counterSaleQuoteAfter117(fields, {
+      version: 1,
+      orderId,
+      paymentId,
+      folio,
+      deliverNow: true,
+      method: 'efectivo',
+      amountCents,
+      createdAt: at,
+    });
+    const saleOp: Operation = {
+      opId: crypto.randomUUID(),
+      deviceId: device.id,
+      entity: 'order',
+      entityId: orderId,
+      kind: 'create',
+      fields: {
+        ...counterSaleOrderFields117(proposal, fields, {
+          orderId,
+          actor: device.uid,
+          at,
+          deliverNow: true,
+          name: 'Lía ficticia',
+        }),
+        folio,
+      },
+      baseRevision: 0,
+      prevOpId: null,
+      protocolVersion: PROTOCOL_VERSION,
+      counterSale117: { fields: quoteAfter, baseRevision: 1, prevOpId: null, deliverNow: true },
+      initialPayment: {
+        id: paymentId,
+        fields: counterSalePaymentFields117({
+          orderId,
+          actor: device.uid,
+          at,
+          amountCents,
+          method: 'efectivo',
+          note: 'Pago ficticio',
+        }),
+      },
+    };
+    const marker = JSON.stringify({ version: 1, discardId: 'descarte-carrera', discardedAt: at });
+    const discardOp: Operation = {
+      ...operation(device, proposal, 'update', { discard117: marker }, 1),
+      discardId: 'descarte-carrera',
+    };
+
+    const racing = withConcurrentWrite(enabled, async () => {
+      expect(await send(enabled, device, discardOp)).toBe('applied');
+    });
+    const outcome = await push(racing, device, [saleOp], new QueryBudget(1000), now);
+
+    expect(outcome).toMatchObject({ retries: 1 });
+    expect(outcome.results[0]).toMatchObject({
+      status: 'invalid',
+      reason: 'bad_fields:discard117:estado',
+      record: null,
+    });
+    expect(await serverRecord('order', orderId)).toBeNull();
+    expect(await serverRecord('payment', paymentId)).toBeNull();
+    expect(await env.DB.prepare('SELECT order_id FROM order_quote WHERE quote_id = ?').bind(proposal).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT folio FROM folios WHERE folio = ?').bind(folio).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?')
+      .bind(saleOp.opId).first<{ n: number }>()).toEqual({ n: 0 });
+    const stored = await readStored(proposal);
+    expect(stored).toEqual({ revision: 2, fields: { ...fields, discard117: marker } });
+    expect(readCounterSaleMarker117(stored.fields)).toBeNull();
   });
 });

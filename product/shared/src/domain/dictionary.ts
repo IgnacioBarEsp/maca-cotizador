@@ -15,8 +15,10 @@ import { isValidPresentationBin } from './presentation-bin117';
 export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
+import { checkModelPage117, checkPagePosts117, checkSettingPage117 } from './page117';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
 import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
+import { instagramHandle117, parseClientPortrait117 } from './client-portrait117';
 import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 
 export { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
@@ -28,7 +30,7 @@ export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adiciona
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
+export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
 
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
@@ -52,11 +54,12 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
 /**
  * Personal fields that the retention clears (10-data-model §6, D-019, D-029). A required one stops being required once
  * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them, and the free text of
- * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields).
+ * reasons in `stateHistory` and `ruleOverrides` becomes a fixed indicator (anonymizeFields). A quote clears its draft
+ * together with its `discard117` mark so the anonymous record stays valid and cannot be listed or restored.
  */
 export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
-  client: ['name', 'phone', 'notes'],
-  quote: ['imageKeys', 'imageNotes', 'draft117', 'sent117', 'answer117', 'counterSale117'],
+  client: ['name', 'phone', 'notes', 'portrait117', 'instagramHandle117'],
+  quote: ['imageKeys', 'imageNotes', 'draft117', 'discard117', 'sent117', 'answer117', 'counterSale117'],
   order: [
     'address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation',
     'imageKeys', 'imageNotes', 'deliveryJob117', 'deliveryDriver117', 'deliveryReason117', 'booking117', 'buyer',
@@ -298,6 +301,98 @@ const sent117Check: Check = (value) => {
   return null;
 };
 
+export const DISCARD_117_FIELD = 'discard117';
+export const DISCARD_117_VERSION = 1;
+export const DISCARD_117_MAX_BYTES = 16 * 1024;
+
+export type Discard117 = Readonly<{
+  version: 1;
+  discardId: string;
+  discardedAt: string;
+}>;
+
+export type Discard117Input = Readonly<{
+  discardId: string;
+  discardedAt: string;
+}>;
+
+export type DiscardDraftMarker117 = Discard117;
+
+/** Why a raw `discard117` field value is not a valid marker, or null when it is. */
+export function discard117Problem(value: unknown): string | null {
+  if (typeof value !== 'string') return 'json';
+  if (new TextEncoder().encode(value).length > DISCARD_117_MAX_BYTES) return 'tamaño';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'json';
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return 'objeto';
+  const entry = parsed as Record<string, unknown>;
+  const keys = Object.keys(entry);
+  if (keys.some((key) => key !== 'version' && key !== 'discardId' && key !== 'discardedAt')) return 'campos';
+  if (entry.version !== DISCARD_117_VERSION) return 'version';
+  if (typeof entry.discardId !== 'string' || !ID.test(entry.discardId)) return 'discardId';
+  if (typeof entry.discardedAt !== 'string' || auditInstant(entry.discardedAt, {}) !== null) return 'discardedAt';
+  return null;
+}
+
+/** Reads the serialized mark without consulting the paired draft or any other quote field. */
+export function parseDiscard117(raw: unknown): Discard117 | null {
+  if (discard117Problem(raw) !== null) return null;
+  const parsed = JSON.parse(raw as string) as Discard117Input;
+  return Object.freeze({
+    version: DISCARD_117_VERSION,
+    discardId: parsed.discardId,
+    discardedAt: parsed.discardedAt,
+  });
+}
+
+/** Reads the mark from quote fields, from a raw serialized marker, or returns null when absent/invalid. */
+export function readDiscard117(value: Fields | string | null | undefined): Discard117 | null {
+  if (typeof value === 'string') return parseDiscard117(value);
+  if (!value) return null;
+  return parseDiscard117(value[DISCARD_117_FIELD]);
+}
+
+export const readDiscardMarker117 = readDiscard117;
+
+/** Whether the field is present with a non-null value (valid or not). */
+export function hasDiscard117(fields: Fields | null | undefined): boolean {
+  if (!fields) return false;
+  const value = fields[DISCARD_117_FIELD];
+  return value !== undefined && value !== null;
+}
+
+/** Canonical serialized marker for the quote field, or null when its identity or instant is invalid. */
+export function encodeDiscard117(input: Discard117Input): string | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const candidate: Discard117 = {
+    version: DISCARD_117_VERSION,
+    discardId: input.discardId,
+    discardedAt: input.discardedAt,
+  };
+  const text = JSON.stringify(candidate);
+  return discard117Problem(text) === null ? text : null;
+}
+
+/** Patch fields with a validated mark, matching the marker helpers used by other v1.17 fields. */
+export function discardMarkerFields117(input: Discard117Input): Fields {
+  const encoded = encodeDiscard117(input);
+  if (encoded === null) throw new Error('No se pudo preparar la marca de descarte.');
+  return { [DISCARD_117_FIELD]: encoded };
+}
+
+/** The quote fields without the discard mark, preserving every other field exactly. */
+export function withoutDiscard117(fields: Fields): Fields {
+  const out: Fields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (key !== DISCARD_117_FIELD) out[key] = value;
+  }
+  return out;
+}
+
 /** A JSON list stored as text, at most 16 KB and LIST_MAX_ITEMS items, whose items pass `item`. */
 const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LIST_MAX_ITEMS, whole?: (items: unknown[]) => boolean): Check =>
   (value) => {
@@ -520,6 +615,9 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     retentionRecipientDays: req(integer(1, 3650)),
     retentionOpenQuoteDays: req(integer(1, 3650)),
     quoteValidDays: opt(integer(1, 60)),
+    // Mi página (#565): opcionales; ausentes significan «como hoy» y precios apagados.
+    page117: opt(checkSettingPage117),
+    pagePosts117: opt(checkPagePosts117),
     // Seguimiento (#560): «Activar en pedidos nuevos»; ausente es apagado.
     trackNew117: opt(bool),
   },
@@ -565,6 +663,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     sizeName: opt(text(SHORT_TEXT_MAX)),
     active: req(bool),
     favorite117: opt(bool),
+    page117: opt(checkModelPage117),
     binnedAt117: opt(instant),
     binBatch117: opt(id),
   },
@@ -574,6 +673,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     phone: opt(phone),
     channel: req(oneOf(CLIENT_CHANNELS)),
     notes: opt(text(NOTE_MAX)),
+    portrait117: opt((value) => (parseClientPortrait117(value) !== null ? null : 'retrato')),
+    instagramHandle117: opt((value) => (instagramHandle117(value) ? null : 'instagram')),
     mergedInto: opt(id),
     anonymizedAt: opt(instant),
     binnedAt117: opt(instant),
@@ -589,6 +690,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
     useSeasonPrices: req(bool),
     draft117: opt(draft117Check),
+    discard117: opt((value) => discard117Problem(value)),
     counterSale117: opt(counterSale117Check),
     sent117: opt(sent117Check),
     answer117: opt((value, fields) => {
@@ -624,6 +726,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     ...common,
     createdAt: req(auditInstant),
     quoteId: opt(id),
+    /** #566: the $0 gift order of a redemption travels without a quote. */
+    gift: opt(bool),
     folio: req((value) => typeof value === 'string' && /^(?:L0-\d{4,9}|D\d{1,9}-\d{4,9}(?:-[B-Z])?)$/.test(value) ? null : 'folio'),
     folioReview: opt(bool),
     origin: req(oneOf(ORDER_ORIGINS)),
@@ -694,6 +798,19 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     reviewIssue117: opt(oneOf(PAYMENT_ISSUES)),
     reviewResult117: opt(oneOf(PAYMENT_CLOSE_RESULTS)),
   },
+  redemption: {
+    ...common,
+    createdAt: req(auditInstant),
+    clientId: req(id),
+    cardNumber: req(integer(1)),
+    attempt: req(integer(1)),
+    giftOrderId: req(text(64)),
+    redeemedAt: req(auditInstant),
+    redeemedBy: req(text(SHORT_TEXT_MAX)),
+    undoneAt: opt(auditInstant),
+    // #566 M2: a redemption from the old phone meta, uploaded once with its already delivered $0 gift.
+    historical: opt(bool),
+  },
 };
 
 /** Creation context: some fields new records require do not invalidate older rows that are read or edited. */
@@ -753,6 +870,9 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecord
     if (fields.counterSale117 != null && (!paired117 || status !== 'borrador' || fields.sent117 != null)) {
       return 'bad_fields:counterSale117:estado';
     }
+    if (fields.discard117 != null && (!paired117 || status !== 'borrador' || fields.counterSale117 != null)) {
+      return 'bad_fields:discard117:estado';
+    }
     if (pairedSent117) {
       if (status !== 'enviada') return 'bad_fields:sent117:estado';
       if (!fields.sentAt || !fields.validUntil) return 'bad_fields:sent117:obligatorio';
@@ -765,7 +885,11 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecord
   },
   order: (fields, options) => {
     const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
-    if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    if (fields.origin === 'plataforma') {
+      if (fields.quoteId != null) return 'bad_fields:quoteId:origen';
+    } else if (!fields.quoteId && fields.gift !== true) {
+      return 'bad_fields:quoteId:origen';
+    }
     // #94: external folio and buyer are required to create a platform order. Older platform rows may lack
     // them and stay readable and editable, so the obligation only applies when creating.
     if (fields.origin === 'plataforma' && options.create && !fields.anonymizedAt) {
@@ -850,6 +974,7 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   quote: ['create', 'update', 'delete'],
   order: ['create', 'update', 'delete'],
   payment: ['append'],
+  redemption: ['create', 'update'],
 };
 
 export function isDictionaryEntity(entity: EntityName): boolean {

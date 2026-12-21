@@ -53,7 +53,9 @@ export const FLOWS: FlowRegistry = {
     Account117: { file: 'src/ui/Account117.web.tsx', name: 'Mi cuenta' },
     Help117: { file: 'src/ui/Help117.web.tsx', name: 'Ayuda y recorrido' },
     PinLock117: { file: 'src/ui/PinLock117.web.tsx', name: 'Bloqueo con PIN' },
+    Reward117: { file: 'src/ui/Reward117.web.tsx', name: 'Arreglo sorpresa' },
     Rules117: { file: 'src/ui/Rules117.web.tsx', name: 'Reglas y precios' },
+    MyPage117: { file: 'src/ui/MyPage117.web.tsx', name: 'Mi página' },
     WorkshopSettings117: { file: 'src/ui/WorkshopSettings117.web.tsx', name: 'Ajustes del taller' },
     People117: { file: 'src/ui/People117.web.tsx', name: 'Personas del taller' },
     SinAcceso117: { file: 'src/ui/SinAcceso117.web.tsx', name: 'Sin acceso' },
@@ -89,7 +91,10 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'DraftEditor', action: 'Laboratorio P-94: abrir «Añadir flores e insumos» en el editor, buscar por nombre en el modal y elegir una fila', result: 'La opción activa suma +1 y el modal se cierra; cerrar sin elegir conserva la receta', place: 'hoja' },
         { screen: 'DraftEditor', action: 'P-123 · Abrir «Añadir flores e insumos», buscar un insumo y tocar su fila: con una sola presentación activa con costo se añade directo y con varias se abren debajo de la fila por nombre y costo; las de costo pendiente se ven y no se eligen', result: 'La receta guarda el ID de la presentación elegida y muestra su etiqueta junto al costo por unidad; desplegar conserva la búsqueda, cerrar conserva la receta y devuelve el foco al disparador', place: 'hoja' },
         { screen: 'DraftEditor', action: 'Laboratorio P-95, abrir «Añadir segunda opción» y elegir un modelo u «Otra desde cero» en la ventana', result: 'Se activa la segunda opción. Quitar y deshacer recupera ambas y la selección. Dos toques para elegir y dos para retirar y deshacer.', place: 'hoja' },
-        { screen: 'DraftEditor', action: 'Laboratorio P-96 en Cotizar, desde catálogo, presupuesto o cero, cambiar la receta y comparar', result: 'La comparación conserva el precio y la sesión', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-97, «Guardar y salir» y retomar en Mis cotizaciones', result: 'Un toque para guardar y otro para retomar; uno más si hay filtro', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-98 HTML v1.17, «Ajustes y descuentos», importe y motivo o promoción', result: 'Tres toques y dos campos para descontar; dos toques para promoción. Cerrar conserva el precio.', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web F-02 P-99, Inicio Cotizar, ajustar, guardar, reiniciar y retomar en iPhone y PC', result: 'El flujo se conserva en taller web en iPhone y PC', place: 'dato' }, { screen: 'DraftEditor', action: 'F-02 P-100, Foto del ramo, adjuntar, cambiar, quitar y deshacer', result: 'Foto del ramo, adjuntar, cambiar, quitar y deshacer', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web P-122 (#597), «Volver» o una pestaña de la barra con el borrador abierto', result: 'Guarda como «Guardar y salir» y va a donde se tocó con «Borrador guardado en Mis cotizaciones»; «Volver» regresa a donde se abrió el borrador (Mis cotizaciones, Clientes o Cotizar). Si no se pudo guardar lo escrito, la ventana «No se pudo guardar» ofrece «Seguir editando» o «Salir sin guardar»', place: 'dato' }
+        { screen: 'DraftEditor', action: 'Laboratorio P-96 en Cotizar, desde catálogo, presupuesto o cero, cambiar la receta y comparar', result: 'La comparación conserva el precio y la sesión', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-97, «Guardar y salir» y retomar en Mis cotizaciones', result: 'Un toque para guardar y otro para retomar; uno más si hay filtro', place: 'dato' }, { screen: 'DraftEditor', action: 'Laboratorio P-98 HTML v1.17, «Ajustes y descuentos», importe y motivo o promoción', result: 'Tres toques y dos campos para descontar; dos toques para promoción. Cerrar conserva el precio.', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web F-02 P-99, Inicio Cotizar, ajustar, guardar, reiniciar y retomar en iPhone y PC', result: 'El flujo se conserva en taller web en iPhone y PC', place: 'dato' }, { screen: 'DraftEditor', action: 'F-02 P-100, Foto del ramo, adjuntar, cambiar, quitar y deshacer', result: 'Foto del ramo, adjuntar, cambiar, quitar y deshacer', place: 'dato' }, { screen: 'DraftEditor', action: 'Taller web P-122 (#597), «Volver» o una pestaña de la barra con el borrador abierto', result: 'Guarda como «Guardar y salir» y va a donde se tocó con «Borrador guardado en Mis cotizaciones»; «Volver» regresa a donde se abrió el borrador (Mis cotizaciones, Clientes o Cotizar). Si no se pudo guardar lo escrito, la ventana «No se pudo guardar» ofrece «Seguir editando» o «Salir sin guardar»', place: 'dato' },
+        // P-132 · F-02 · F-05 · HTML v1.17 (#635)
+        { screen: 'DraftEditor', action: 'P-132 · En el borrador, ⋮ › «Opciones de cotización»: «Venta en mostrador» y «Descartar borrador» comparten jerarquía › confirmación en hoja «¿Descartar el borrador?» con «Se quitará de Mis cotizaciones.»', result: '«Volver» retorna al ⋮; «Descartar» confirma el descarte y, tras el acuse de la misma cotización, vuelve a Mis cotizaciones con aviso «Deshacer» enfocado y persistente mientras accesible; tres toques desde el borrador', place: 'hoja' },
+        { screen: 'DraftEditor', action: 'P-132 · En Mis cotizaciones, tras confirmar «Descartar borrador», «Deshacer» en el aviso', result: 'El borrador marcado no aparece en la lista; «Deshacer» lo recupera con el mismo folio, receta y fotos, devuelve el foco a la ficha y muestra «Cambio deshecho»; una escritura pendiente no cuenta como éxito hasta el acuse válido de la misma cotización', place: 'dato' }
       ],
       taps: { usual: 8, long: 16, source: 'recorrido' },
       remember: 'Las cantidades, el precio elegido y el motivo',
@@ -145,6 +150,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         // P-101 · F-05 · HTML v1.17
         { screen: 'QuoteCard', action: 'P-101 · Revisar mensaje → Compartir cotización → Ya la envié', result: '«Por responder» + «Deshacer»', place: 'dato' },
         { screen: 'QuoteCard', action: 'P-102 · Ya aceptó o No le interesó', result: 'Falta apartar o No le interesó · Corregir respuesta', place: 'dato' },
+        { screen: 'OrdersScreen', action: 'P-132 (#635) · Mis cotizaciones tras la confirmación de «Descartar borrador» en Opciones de cotización: revisar el acuse y usar «Deshacer»', result: 'El borrador marcado no aparece en la lista; «Deshacer» conserva folio, receta y fotos, recupera la ficha y devuelve el foco a ella; el aviso va al foco, permanece mientras accesible y «Cambio deshecho» confirma la restitución; una escritura pendiente no cuenta como éxito hasta el acuse válido de la misma cotización; cuatro toques desde Mis cotizaciones y uno para recuperar', place: 'dato' },
         { screen: 'TodayScreen', action: '«Ver todas» en Cotizaciones', result: 'Pedidos, en la pestaña «Cotizaciones»', place: 'pantalla' },
         { screen: 'OrdersScreen', action: 'Tocar una cotización de «Sin respuesta» o buscarla', result: 'La tarjeta por responder', place: 'pantalla' },
         { screen: 'QuoteCard', action: '«Ya aceptó» en el pie; «No le interesó», «Cancelar cotización» o «Hacer otra versión» en «⋮» (P-51)', result: 'El estado de la cotización cambia; la respuesta ofrece «Deshacer» y cancelar pide confirmar', place: 'hoja' },
@@ -250,12 +256,14 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     },
     {
       id: 'F-10', name: 'Clientas', tab: 'clientas',
-      trigger: 'La pestaña Clientas',
+      trigger: 'La pestaña Clientas; en la ficha web v1.17, «Contactar» (P-131, #636)',
       steps: [
         { screen: 'ClientsScreen', action: 'Buscar por nombre o teléfono y abrir a quien ya está; si no está, «Crear «nombre»» o «Agregar clienta»', result: 'La ficha, o sus datos con lo buscado ya escrito', place: 'pantalla' },
         { screen: 'ClientaFormScreen', action: 'Nombre, teléfono y «Guardar»; si el teléfono ya tiene ficha, «Usar la ficha de …»', result: 'La ficha nueva o la que ya existía', place: 'pantalla' },
         { screen: 'ClientaScreen', action: '«Llamar», «Escribir», abrir un pedido, «Editar» o «Nueva cotización»', result: 'La llamada, el mensaje, el pedido, sus datos o una cotización nueva', place: 'dato' },
         { screen: 'ClientaScreen', action: "Tocar «Club Florece · 3 de 8»: por qué cada pedido suma o no; con 8 de 8, «Canjear d'tallito sorpresa»", result: 'La tarjeta siguiente en 0 de 8, con «Deshacer» mientras el regalo no se entregue', place: 'hoja' },
+        { screen: 'ClientaScreen', action: 'P-131 · En la ficha web v1.17, «Contactar» abre la hoja de canales: «Llamada» con el teléfono canónico y «WhatsApp» solo si el canal está declarado; «Instagram» queda inactivo sin handle confirmado y «Cerrar» o un rechazo devuelven el foco a «Contactar»', result: 'La llamada o WhatsApp reales se abren con el dato confirmado; sin dato válido no se crea enlace ni se simula un envío', place: 'hoja' },
+        { screen: 'Reward117', action: 'Ficha web v1.17 › «Club Florece» con 8 de 8 › «Canjear arreglo sorpresa»; elegir el día, la hora y la tarjeta en «Elige la entrega» y «Confirmar canje»', result: 'La ficha con el jardín nuevo en 0 de 8 y «Regalo · tarjeta N» con «Deshacer canje», que pide confirmar, mientras el regalo no se entregue; sin jardín completo, «Ya no hay un jardín completo disponible.» y «Abrir la ficha»', place: 'pantalla' },
       ],
       taps: { usual: 4, long: 13, source: 'recorrido' },
       remember: 'La búsqueda',
@@ -501,6 +509,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'Quien tiene el enlace y el folio ve cómo va su ramo sin preguntar por mensaje, hasta que se apaga o vence el plazo de Reglas y precios',
     },
     {
+      id: 'F-26', name: 'Mi página del taller', tab: 'ajustes',
+      trigger: 'Más › «Mi página»; también «Ver en Mi página» en la ficha del ramo',
+      steps: [
+        { screen: 'MyPage117', action: '«Vista previa» en Mi página', result: 'La página pública en otra pestaña; controles de «Precios «Desde»» y las cinco filas con su miniatura', place: 'pantalla' },
+        { screen: 'MyPage117', action: '«Ocultar ramo» o «Mostrar ramo» y editar «Nombre público», «Descripción pública» o el campo de una sección con «Guardar cambios»', result: 'Lo oculto se conserva y los campos se guardan; el precio muestra su estado de page-prices117', place: 'dato' },
+        { screen: 'MyPage117', action: '«Elegir protagonista», «Subir modelo 3D», «Elegir imagen», «Agregar reseña», «Escribir en el blog» o «Agregar de redes»', result: 'La vitrina, las fotos, las reseñas y las publicaciones guardadas en Mi página', place: 'dato' },
+        { screen: 'MyPage117', action: 'Ver la vista previa local en el iframe sandbox mientras se edita', result: 'Los cambios en la vista previa local antes de guardar', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 7, source: 'codigo' },
+      remember: 'Lo guardado en Mi página y la revisión leída; las listas se reaplican sobre la revisión que ganó',
+      exit: '«Volver» regresa del editor a la sección y de la sección al inicio; ante un choque del mismo dato se muestran ambos y se elige «Conservar la otra» o «Usar la mía»',
+      endState: 'Ramos, vitrina, fotos de Nosotras, reseñas y publicaciones guardados para la página pública',
+    },
+    {
       id: 'F-31', name: 'Avisos del taller', tab: 'pedidos',
       trigger: 'Campana de la cabecera; «Avisos» en Más. Fechas y recordatorios y solicitudes solo para administración',
       steps: [
@@ -547,6 +569,8 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Salir sin guardar', file: 'src/ui/LeaveSheet117.tsx', kind: 'borra', guard: 'confirmar', issue: 597, how: 'Solo aparece cuando el borrador no se pudo guardar al salir; «Seguir editando» es la acción principal y conserva todo lo escrito' },
     { label: 'Mover a la papelera', file: 'src/ui/MoveToBin555.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'La hoja abre con el foco en «Conservar …»; mover no borra y el aviso «En Más → Papelera.» ofrece «Deshacer»' },
     { label: 'Mover a la papelera', file: 'src/ui/ClientProfile117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Quitar foto', file: 'src/ui/ClientForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 636, how: 'Quita la foto del borrador con «Deshacer» y foco en él; al guardar la retirada, la ficha enfoca «Deshacer» con la revisión posterior para devolverla sin pisar un cambio remoto' },
+    { label: 'Descartar', file: 'src/ui/ClientForm117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 636, how: 'Es la respuesta de la hoja «¿Guardar los cambios?» de F-10, junto a «Guardar» y «Seguir editando»; descarta lo editado sin guardarlo' },
     { label: 'Mover a la papelera', file: 'src/ui/Bouquets117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
     { label: 'Mover a la papelera', file: 'src/ui/MaterialForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que nombra los ramos que quedan por revisar; después el aviso ofrece «Deshacer»' },
     { label: 'Reactivar', file: 'src/ui/Bin555.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 555, how: 'Abre la confirmación que dice a qué estado vuelve y nombra el reembolso o crédito; «Conservar cancelado» no escribe' },
@@ -610,6 +634,9 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Anular pago', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación con motivo obligatorio, «Confirmar anulación» y «Volver»; después, «Deshacer» durante 8 s la cancela antes de encolarla', issue: 550 },
     { label: 'Anular ahora', file: 'src/ui/PendingPayment117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el reintento explícito de una anulación que no alcanzó a guardarse; abre la confirmación con el motivo ya elegido y el saldo resultante («Confirmar anulación»), y al confirmar ofrece «Deshacer» durante 8 s antes de encolarla', issue: 550 },
     { label: 'Descartar', file: 'src/ui/PendingPayment117.web.tsx', kind: 'borra', guard: 'confirmar', how: 'Borra solo la intención guardada de una anulación o corrección que no se alcanzó a guardar; no toca el pedido y se descarta al pulsar «Descartar» en el aviso', issue: 550 },
+    { label: 'Quitar foto', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita la foto del borrador de Mi página; no se guarda hasta «Guardar cambios»' },
+    { label: 'Quitar reseña', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la reseña quitada en Mi página' },
+    { label: 'Quitar publicación', file: 'src/ui/MyPage117.web.tsx', kind: 'borra', guard: 'deshacer', how: 'El aviso ofrece «Deshacer» y vuelve a agregar la publicación quitada en Mi página' },
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
     { label: 'Anular pago', file: 'src/ui/PaymentIssue117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre «¿Anular pago?» con el saldo resultante, «Confirmar anulación» y «Volver»; «Deshacer» durante 8 s cancela la reversa antes de encolarla y el original se conserva', issue: 550 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },
@@ -631,6 +658,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar la opción …', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita una alternativa de la línea; nada se guarda hasta «Guardar»' },
     { label: 'Quitar tamaño', file: 'src/ui/RamoScreen.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Quita un tamaño de la ficha abierta; nada se guarda hasta «Guardar»' },
     { label: "Canjear d'tallito sorpresa", file: 'src/ui/ClubFloreceCard.tsx', kind: 'dinero', guard: 'deshacer', how: '«Deshacer» junto a «Tarjeta N canjeada» en la hoja del Club, solo en la última tarjeta y mientras el regalo no se entregue ni sea desconocido (#199, P-28)' },
+    { label: 'Canjear arreglo sorpresa', file: 'src/ui/ClubPanel117.web.tsx', kind: 'dinero', guard: 'deshacer', issue: 566, how: 'Abre «Arreglo sorpresa», que guarda el canje solo con «Confirmar canje»; en la ficha, «Deshacer canje» junto a «Regalo · tarjeta N» pide confirmar y devuelve los 8 sellos, solo en la última tarjeta y mientras el regalo no se entregue ni haya cambios por enviar (P-118)' },
     { label: 'Borrar búsqueda', file: 'src/ui/system/SearchField.tsx', kind: 'borra', guard: 'sin-guardar', how: 'La × del buscador del sistema base solo vacía el texto escrito; nada se guarda (lote 2, P-45)' },
     { label: 'Borrar Ramo Luna', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina, solo en desarrollo y QA: no borra nada; es el botón terracota de ConfirmSheet' },
     { label: 'Borrar…', file: 'src/ui/system/Vitrina.tsx', kind: 'borra', guard: 'confirmar', how: 'Muestra de la vitrina del destructivo en menú; en una pantalla abre ConfirmSheet' },
@@ -656,5 +684,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Desactivar seguimiento', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'En el pedido, apagar «Activar para este pedido» abre la misma pregunta; «Cancelar» lo deja encendido' },
     { label: 'Desactivar seguimiento de este pedido', file: 'src/ui/TrackOrder117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 560, how: 'Es el nombre accesible de la confirmación del pedido' },
     { label: 'Descartar …', file: 'src/ui/Notices117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 96, how: 'Solo descarta el aviso de la bandeja personal en este navegador por cuenta y taller; «Deshacer» recibe el foco de inmediato y recupera el último aviso descartado. Si no se pudo guardar, el aviso se conserva' },
+    { label: 'Descartar borrador', file: 'src/ui/QuoteDesk117.tsx', kind: 'borra', guard: 'deshacer', issue: 635, how: 'P-132: en Opciones de cotización abre la hoja «¿Descartar el borrador?», que dice «Se quitará de Mis cotizaciones.» y «Volver» regresa al menú; «Descartar» confirma y, tras el acuse de la misma cotización, vuelve a Mis cotizaciones con el aviso «Deshacer» enfocado y persistente que recupera el borrador con su folio, receta y fotos' },
+    { label: 'Descartar', file: 'src/ui/QuoteDesk117.tsx', kind: 'borra', guard: 'deshacer', issue: 635, how: 'P-132: confirma el descarte en la hoja «¿Descartar el borrador?»; tras el acuse válido de la misma cotización vuelve a Mis cotizaciones y el aviso ofrece «Deshacer» enfocado mientras accesible, que recupera el borrador con su mismo folio, receta y fotos y devuelve el foco a la ficha; una escritura pendiente no cuenta como éxito' },
   ],
 };

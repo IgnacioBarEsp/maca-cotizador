@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "El canje, Deshacer y la repetición conservan sus recibos exactos y la fecha de corte fijada por el despliegue. La proyección local de un canje pendiente lleva su aviso y no registra regalos confirmados.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "connect-workshop-club-web-v117",
+  "schemaVersion": 1
+}

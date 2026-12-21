@@ -69,6 +69,100 @@
     }
   };
 
+  // Mi página (#565, tarea 3.2): respuesta pública de /datos/pagina.json. Si no llega o falla, todo queda como hoy.
+  let paginaPublicada = null;
+
+  function apiPaginaDatos() {
+    return typeof window !== "undefined" ? window.MacaPaginaDatos : null;
+  }
+
+  function textoPagina(elemento, valor) {
+    const api = apiPaginaDatos();
+    if (api && typeof api.ponerTexto === "function") return api.ponerTexto(elemento, valor);
+    elemento.textContent = valor === undefined || valor === null ? "" : String(valor);
+    return elemento;
+  }
+
+  function rutaImagenPagina(llave) {
+    const api = apiPaginaDatos();
+    if (api && typeof api.rutaImagen === "function") return api.rutaImagen(llave);
+    return "/datos/img/" + llave;
+  }
+
+  // Un grupo guardado en Mi página es autoritativo aunque hoy esté vacío (su último visible se ocultó). Sin señal,
+  // como en una respuesta antigua o una caída, se conserva el paquete.
+  function grupoPublicadoPagina(grupo) {
+    const api = apiPaginaDatos();
+    if (api && typeof api.grupoPublicado === "function") return api.grupoPublicado(paginaPublicada, grupo);
+    if (!paginaPublicada) return false;
+    const nombre = grupo === "bouquets" ? "ramos" : grupo === "reviews" ? "resenas" : grupo;
+    if (paginaPublicada.publicado && typeof paginaPublicada.publicado === "object") {
+      return paginaPublicada.publicado[nombre] === true;
+    }
+    if (!paginaPublicada.published || typeof paginaPublicada.published !== "object") return false;
+    const claves = { ramos: "bouquets", resenas: "reviews", blog: "blog", redes: "redes" };
+    return paginaPublicada.published[claves[nombre] || nombre] === true;
+  }
+
+  function ranuraPublicada(slot) {
+    return paginaPublicada && paginaPublicada.nosotras ? paginaPublicada.nosotras[slot] : "";
+  }
+
+  function ranuraSrc(slot, fallback) {
+    const key = ranuraPublicada(slot);
+    return key ? rutaImagenPagina(key) : fallback;
+  }
+
+  function ranuraSrcsetAttr(slot, fallback) {
+    return ranuraPublicada(slot) ? "" : ` data-founder-srcset="${fallback}"`;
+  }
+
+  // Si la foto publicada de una ranura no carga, vuelve a la del paquete (pagina-datos.js, respaldoDeImagen). La ruta
+  // es fija del paquete, nunca un dato de la respuesta.
+  function ranuraRespaldoAttr(slot, fallback) {
+    return ranuraPublicada(slot) ? ` data-respaldo117="${fallback}"` : "";
+  }
+
+  // Entradas publicadas por tipo (M3 de #565): las de redes sustituyen a publicaciones.json y las del blog a blog.json,
+  // cada una solo si hay al menos una de su tipo; una nunca vacía ni duplica la otra sección.
+  function entradasPorTipo() {
+    const entradas = paginaPublicada && Array.isArray(paginaPublicada.entradas) ? paginaPublicada.entradas : [];
+    const api = apiPaginaDatos();
+    if (api && typeof api.dividirEntradas === "function") return api.dividirEntradas(entradas);
+    return {
+      redes: entradas.filter((entrada) => entrada && entrada.tipo === "red"),
+      blogs: entradas.filter((entrada) => entrada && entrada.tipo === "blog")
+    };
+  }
+
+  // Feed de Redes y blog aparte (v1.17, #565): pagina-datos.js, feedDeRedes.
+  function feedDeRedesPagina() {
+    const entradas = paginaPublicada && Array.isArray(paginaPublicada.entradas) ? paginaPublicada.entradas : [];
+    const api = apiPaginaDatos();
+    if (api && typeof api.feedDeRedes === "function") return api.feedDeRedes(entradas);
+    const { redes, blogs } = entradasPorTipo();
+    return redes.length > 0 ? { feed: [...redes, ...blogs], blogAparte: [] } : { feed: [], blogAparte: blogs };
+  }
+
+  // El blog del paquete (blog.json) se conserva mientras no haya entradas del blog publicadas ni un blog guardado
+  // (aunque esté vacío). Con solo entradas de redes, Mi página no vuelve autoritativo el blog ni lo oculta.
+  function blogEstaticoBloqueado() {
+    return entradasPorTipo().blogs.length > 0 || grupoPublicadoPagina("blog");
+  }
+
+  // Enlace de una entrada de redes: https y solo los hosts permitidos (pagina-datos.js); otro, ninguno.
+  function enlaceSeguroPagina(url) {
+    const api = apiPaginaDatos();
+    return api && typeof api.enlaceSeguro === "function" ? api.enlaceSeguro(url) || "" : "";
+  }
+
+  const paginaLista = (() => {
+    const api = apiPaginaDatos();
+    return api && typeof api.cargarPagina === "function"
+      ? api.cargarPagina().catch(() => null)
+      : Promise.resolve(null);
+  })();
+
   const FEED_FALLBACK = [
     {
       id: "ig-dia-hombre",
@@ -1377,7 +1471,82 @@
     `).join("");
   }
 
+  // Navegación del apartado: la misma con las capturas del paquete y con las reseñas publicadas (m5 de #565).
+  function resenasNavHtml() {
+    return `
+      <section class="chapter-next" aria-label="Siguiente apartado">
+        <div class="container chapter-next-grid">
+          <button type="button" class="chapter-next-link" data-switch-view="redes">
+            <span>
+              <span class="chapter-next-kicker is-handle">@maca_dtallitos</span>
+              <span class="chapter-next-title">Ver día a día en Redes</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
+          </button>
+          <button type="button" class="chapter-next-link" data-switch-view="home">
+            <span>
+              <span class="chapter-next-kicker">${totalRamosHtml()} diseños</span>
+              <span class="chapter-next-title">Volver a los ramos</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  function tarjetaResenaPublicada(api, resena) {
+    if (api && typeof api.crearResena === "function") return api.crearResena(document, resena);
+    const figura = document.createElement("figure");
+    figura.className = "pagina-resena";
+    const img = document.createElement("img");
+    img.setAttribute("src", rutaImagenPagina(resena.foto));
+    img.setAttribute("alt", resena.alt || "");
+    img.setAttribute("loading", "lazy");
+    figura.appendChild(img);
+    return figura;
+  }
+
+  // Reseñas publicadas (m5 de #565): cambia solo las tarjetas. Las capturas del paquete ([data-resenas-paquete]) ceden
+  // su lugar a la cuadrícula publicada una sola vez; la navegación del apartado (.chapter-next) nunca se borra.
+  function renderResenasPublicadas(container, resenas) {
+    let grid = container.querySelector(".pagina-resenas-grid");
+    if (!grid) {
+      for (const paquete of container.querySelectorAll("[data-resenas-paquete]")) paquete.remove();
+      const section = document.createElement("section");
+      section.className = "reviews-masthead";
+      section.setAttribute("aria-labelledby", "res-titulo");
+      const wrap = document.createElement("div");
+      wrap.className = "container";
+      const kicker = document.createElement("span");
+      kicker.className = "chroma-kicker";
+      textoPagina(kicker, "Clientes reales · Zamora y Jacona");
+      const title = document.createElement("h1");
+      title.id = "res-titulo";
+      title.className = "monograph-title chroma-display";
+      textoPagina(title, "Clientes felices");
+      const lead = document.createElement("p");
+      lead.className = "monograph-lead";
+      textoPagina(lead, "Mensajes auténticos de quienes ya enviaron un d'tallito.");
+      grid = document.createElement("div");
+      grid.className = "pagina-resenas-grid";
+      wrap.append(kicker, title, lead, grid);
+      section.appendChild(wrap);
+      const nav = container.querySelector(".chapter-next");
+      if (nav) container.insertBefore(section, nav);
+      else container.appendChild(section);
+    }
+    const api = apiPaginaDatos();
+    grid.replaceChildren(...resenas.map((resena) => tarjetaResenaPublicada(api, resena)));
+  }
+
   function renderResenasView(container) {
+    if (paginaPublicada && Array.isArray(paginaPublicada.resenas)
+      && (paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"))) {
+      container.innerHTML = resenasNavHtml();
+      renderResenasPublicadas(container, paginaPublicada.resenas);
+      return;
+    }
     const line1 = [
       "«No cualquiera atiende como ustedes»",
       "«Después de una semana siguen hermosas»",
@@ -1426,7 +1595,7 @@
     `).join("");
 
     container.innerHTML = `
-      <section class="reviews-masthead" aria-labelledby="res-titulo">
+      <section class="reviews-masthead" aria-labelledby="res-titulo" data-resenas-paquete>
         <div class="container">
           <span class="chroma-kicker">Clientes reales · Zamora y Jacona</span>
           <h1 id="res-titulo" class="monograph-title chroma-display">
@@ -1465,7 +1634,7 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="resenas-mazo-titulo">
+      <section class="section" aria-labelledby="resenas-mazo-titulo" data-resenas-paquete>
         <div class="container">
           <div class="deck-header">
             <div>
@@ -1492,25 +1661,7 @@
           <div id="reviews-all-gallery" class="reviews-all-gallery" hidden></div>
         </div>
       </section>
-
-      <section class="chapter-next" aria-label="Siguiente apartado">
-        <div class="container chapter-next-grid">
-          <button type="button" class="chapter-next-link" data-switch-view="redes">
-            <span>
-              <span class="chapter-next-kicker is-handle">@maca_dtallitos</span>
-              <span class="chapter-next-title">Ver día a día en Redes</span>
-            </span>
-            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
-          </button>
-          <button type="button" class="chapter-next-link" data-switch-view="home">
-            <span>
-              <span class="chapter-next-kicker">${totalRamosHtml()} diseños</span>
-              <span class="chapter-next-title">Volver a los ramos</span>
-            </span>
-            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
-          </button>
-        </div>
-      </section>
+      ${resenasNavHtml()}
     `;
   }
 
@@ -1623,6 +1774,9 @@
 
   function buildFounderProfile({ id, name, native, oneX, crop, alt, quote, notes }) {
     const photo = `assets/fotos/maca-ig/web/${id}-retrato`;
+    const retratoSlot = id === "daniela" ? "retrato-1" : "retrato-2";
+    const retratoSrc = ranuraSrc(retratoSlot, `${photo}-1x.webp`);
+    const retratoSrcset = ranuraSrcsetAttr(retratoSlot, `${photo}-1x.webp 1x, ${photo}-2x.webp 2x`);
     // L-04 (13 dic): la nota 3 lleva la flecha larga (escritorio), la corta (640–679 px) y, aparte, la de lado del
     // teléfono, que antes se encogía a 19 px dentro del cuadro de 94 de alto.
     const noteHtml = notes.map(([label, copy], idx) => `
@@ -1650,7 +1804,7 @@
         </svg>
         <figure class="founder-portrait">
           <div class="founder-photo-crop" style="--portrait-ratio:${native[0]} / ${native[1]}">
-            <img data-founder-src="${photo}-1x.webp" data-founder-srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
+            <img data-ranura117="${retratoSlot}" data-founder-src="${retratoSrc}"${retratoSrcset}${ranuraRespaldoAttr(retratoSlot, `${photo}-1x.webp`)} width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
           </div>
           ${quote ? `<figcaption class="founder-portrait-quote">«${quote}»</figcaption>` : ""}
         </figure>
@@ -1735,16 +1889,16 @@
                 </header>
                 <div class="workshop-photos">
                   <figure class="workshop-photo workshop-photo-maker" data-drift="-16">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-a-1.webp" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-1" data-founder-src="${ranuraSrc("taller-1", "assets/fotos/maca-ig/web/taller-a-1.webp")}"${ranuraRespaldoAttr("taller-1", "assets/fotos/maca-ig/web/taller-a-1.webp")} alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-orders" data-drift="19">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-2.webp" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-2" data-founder-src="${ranuraSrc("taller-2", "assets/fotos/maca-ig/web/taller-b-2.webp")}"${ranuraRespaldoAttr("taller-2", "assets/fotos/maca-ig/web/taller-b-2.webp")} alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-bouquet" data-drift="-11">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-3.webp" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-3" data-founder-src="${ranuraSrc("taller-3", "assets/fotos/maca-ig/web/taller-b-3.webp")}"${ranuraRespaldoAttr("taller-3", "assets/fotos/maca-ig/web/taller-b-3.webp")} alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
                   </figure>
                   <figure class="workshop-photo workshop-photo-counter" data-drift="12">
-                    <img data-founder-src="assets/fotos/maca-ig/web/taller-b-5.webp" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
+                    <img data-ranura117="taller-4" data-founder-src="${ranuraSrc("taller-4", "assets/fotos/maca-ig/web/taller-b-5.webp")}"${ranuraRespaldoAttr("taller-4", "assets/fotos/maca-ig/web/taller-b-5.webp")} alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
                   </figure>
                 </div>
               </section>
@@ -1759,7 +1913,7 @@
                   </blockquote>
                 </div>
                 <figure class="founder-finale-photo">
-                  <img class="maca-team-photo" data-founder-src="assets/fotos/maca-ig/web/taller-b-1-680.webp" data-founder-srcset="assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w" sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
+                  <img class="maca-team-photo" data-ranura117="las-dos" data-founder-src="${ranuraSrc("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp")}"${ranuraRespaldoAttr("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp")}${ranuraSrcsetAttr("las-dos", "assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w")} sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
                 </figure>
               </section>
             </div>
@@ -2091,6 +2245,8 @@
 
   function postsForFilter(posts, filter) {
     if (filter === "todas") return posts;
+    if (filter === "blog") return posts.filter(post => post.red === "blog");
+    if (filter === "redes") return posts.filter(post => post.red !== "blog");
     return posts.filter(post => {
       const isVideo = post.categoria ? post.categoria === "reels" : String(post.tipo).toLowerCase() === "reel";
       return filter === "videos" ? isVideo : !isVideo;
@@ -2104,6 +2260,28 @@
     const matching = postsForFilter(state.posts, state.filter);
     const visible = matching.slice(0, state.limit);
     const from = append ? grid.children.length : 0;
+    if (state.publicadas) {
+      const nodos = visible.slice(from).map((post, idx) => crearTarjetaPublicada(document, post, from + idx));
+      if (!append && nodos.length === 0) {
+        // Filtro sin entradas: el mismo texto de v1.17.
+        const vacio = document.createElement("p");
+        vacio.className = "redes-sigue";
+        textoPagina(vacio, "Pronto compartiremos más del taller.");
+        nodos.push(vacio);
+      }
+      if (append) {
+        for (const nodo of nodos) grid.appendChild(nodo);
+      } else {
+        releaseFeedStages(grid);
+        grid.replaceChildren(...nodos);
+      }
+      grid.setAttribute("aria-busy", "false");
+      button.hidden = visible.length === matching.length;
+      refreshFeedCardCache(container);
+      requestScrubTick();
+      if (announce) textoPagina(container.querySelector("#feed-status"), `Mostrando ${visible.length} de ${matching.length} publicaciones.`);
+      return grid.children[from];
+    }
     if (append) {
       grid.insertAdjacentHTML("beforeend", buildInstagramEmbedCardsHtml(visible.slice(from), from));
     } else {
@@ -2119,6 +2297,80 @@
       container.querySelector("#feed-status").textContent = `Mostrando ${visible.length} de ${matching.length} publicaciones.`;
     }
     return grid.children[from];
+  }
+
+  function entradaAPostPublicada(entrada) {
+    const esRed = entrada.tipo === "red";
+    let red = "blog";
+    let categoria = "fotos";
+    let url = entrada.enlace || "";
+    if (esRed) {
+      try {
+        const host = new URL(url).hostname;
+        red = host === "www.facebook.com" ? "facebook" : "instagram";
+      } catch (_err) {
+        red = "instagram";
+      }
+      categoria = /\/reel\//.test(url) ? "reels" : "fotos";
+    }
+    return {
+      id: entrada.id,
+      tipo: esRed ? (red === "facebook" ? "Publicación" : (categoria === "reels" ? "Reel" : "Publicación")) : "Blog",
+      red,
+      categoria,
+      fecha: entrada.fecha,
+      titulo: entrada.titulo,
+      texto: entrada.texto || "",
+      foto: entrada.foto || "",
+      enlace: url,
+      publicado: true
+    };
+  }
+
+  // Tarjeta de una entrada publicada: todo el texto de la respuesta entra con textContent, nunca como HTML.
+  function crearTarjetaPublicada(doc, post, indice) {
+    const article = doc.createElement("article");
+    article.className = "ig-embed-card";
+    article.dataset.scrub = "feed-card";
+    article.dataset.scrubCol = String(indice % 3);
+    article.dataset.feedNetwork = post.red;
+    const summary = doc.createElement("div");
+    summary.className = "ig-card-summary";
+    if (post.foto) {
+      const img = doc.createElement("img");
+      img.className = "pagina-entrada-foto";
+      img.setAttribute("src", rutaImagenPagina(post.foto));
+      img.setAttribute("data-respaldo117", "");
+      img.setAttribute("alt", "");
+      img.setAttribute("loading", "lazy");
+      img.setAttribute("decoding", "async");
+      summary.appendChild(img);
+    }
+    const kicker = doc.createElement("span");
+    kicker.className = "ig-fallback-kicker";
+    const redLabel = post.red === "facebook" ? "Facebook" : post.red === "instagram" ? "Instagram" : "Blog del taller";
+    // Como v1.17 y las tarjetas del paquete: «Instagram · 10 dic 2026».
+    textoPagina(kicker, `${redLabel} · ${formatPostDate(post.fecha)}`);
+    const titulo = doc.createElement("h3");
+    textoPagina(titulo, post.titulo);
+    summary.append(kicker, titulo);
+    if (post.texto) {
+      const texto = doc.createElement("p");
+      textoPagina(texto, post.texto);
+      summary.appendChild(texto);
+    }
+    const enlaceSeguro = post.enlace ? enlaceSeguroPagina(post.enlace) : "";
+    if (enlaceSeguro) {
+      const enlace = doc.createElement("a");
+      enlace.className = "btn-secondary ig-fallback-cta";
+      enlace.setAttribute("href", enlaceSeguro);
+      enlace.setAttribute("target", "_blank");
+      enlace.setAttribute("rel", "noopener noreferrer");
+      textoPagina(enlace, `Ver en ${redLabel}`);
+      summary.appendChild(enlace);
+    }
+    article.appendChild(summary);
+    return article;
   }
 
   // L-03 B: el esqueleto copia la forma de una publicación (encabezado, foto 4:5 y dos renglones) para que nada
@@ -2203,10 +2455,30 @@
     }).join("");
   }
 
-  function renderRedesView(container, initialPosts = FEED_FALLBACK) {
-    const state = {posts: sortRedesPosts(initialPosts), filter: "todas", limit: REDES_PAGE_SIZE};
+  // Filtros de Redes: con Mi página, Todo, Blog del taller y Redes como v1.17, siempre los tres; sin ella, los del paquete
+  // (K-12 B). Los botones se reetiquetan en su lugar para conservar sus oyentes y la lente de luz-interacciones.js.
+  const FILTROS_PAQUETE = [["todas", "Todo"], ["fotos", "Fotos"], ["videos", "Videos"]];
+  const FILTROS_PAGINA = [["todas", "Todo"], ["blog", "Blog del taller"], ["redes", "Redes"]];
+  function ajustarFiltrosRedes(container) {
+    const state = feedBrowsers.get(container);
+    const botones = [...container.querySelectorAll("[data-feed-filter]")];
+    if (!state || botones.length !== FILTROS_PAGINA.length) return;
+    const filtros = state.publicadas ? FILTROS_PAGINA : FILTROS_PAQUETE;
+    state.filter = "todas";
+    botones.forEach((boton, indice) => {
+      const [clave, etiqueta] = filtros[indice];
+      boton.dataset.feedFilter = clave;
+      textoPagina(boton, etiqueta);
+      boton.classList.toggle("is-active", indice === 0);
+      boton.setAttribute("aria-pressed", String(indice === 0));
+    });
+  }
+
+  function renderRedesView(container, initialPosts = FEED_FALLBACK, publicadas = false) {
+    const state = {posts: sortRedesPosts(initialPosts), filter: "todas", limit: REDES_PAGE_SIZE, publicadas};
     feedBrowsers.set(container, state);
     const posts = state.posts.slice(0, state.limit);
+    const gridInicial = publicadas ? "" : buildInstagramEmbedCardsHtml(posts);
 
     container.innerHTML = `
       <section class="midnight-hero" aria-labelledby="redes-titulo">
@@ -2265,7 +2537,7 @@
           </div>
           <p id="feed-status" class="sr-only" aria-live="polite">Cargando publicaciones…</p>
 
-          <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${buildInstagramEmbedCardsHtml(posts)}</div>
+          <div id="feed-grid" class="ig-embeds-grid" aria-busy="true">${gridInicial}</div>
 
           <div class="redes-feed-more">
             <button class="btn-secondary" type="button" id="feed-more" aria-controls="feed-grid" hidden>Ver más publicaciones</button>
@@ -2273,7 +2545,8 @@
 
           <div class="redes-more-bar">
             <p class="redes-sigue">Para ver más publicaciones, encuéntranos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
-            <p class="redes-sigue redes-privacidad">Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
+            <!-- Con Mi página las tarjetas no cargan nada de Meta: la nota de cookies no aplica (#565). -->
+            <p class="redes-sigue redes-privacidad"${publicadas ? " hidden" : ""}>Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
           </div>
         </div>
       </section>
@@ -2301,11 +2574,16 @@
         </div>
       </section>
     `;
+    if (publicadas) {
+      ajustarFiltrosRedes(container);
+      paintRedesPosts(container, { announce: false });
+    }
   }
 
   const FEED_LIST_TIMEOUT_MS = 8000;
 
   async function hydrateFeedFromJson(container) {
+    if (entradasPorTipo().redes.length > 0 || grupoPublicadoPagina("redes")) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), FEED_LIST_TIMEOUT_MS);
     try {
@@ -2315,6 +2593,7 @@
       if (!Array.isArray(data?.publicaciones) || data.publicaciones.length === 0) return;
 
       const state = feedBrowsers.get(container);
+      if (!state || state.publicadas || entradasPorTipo().redes.length > 0 || grupoPublicadoPagina("redes")) return;
       const posts = sortRedesPosts(data.publicaciones);
       if (JSON.stringify(posts) !== JSON.stringify(state.posts)) {
         state.posts = posts;
@@ -3077,21 +3356,109 @@
     if (event.persisted) finishCurtainImmediately();
   });
 
+  // Solo con al menos una entrada del blog; sin ellas el blog de blog.json se queda (M3 de #565).
+  function aplicarBlogPublicado(container, blogs) {
+    const blog = container.querySelector("#blog-integrado");
+    if (!blog || !Array.isArray(blogs) || blogs.length === 0) return false;
+    blog.hidden = false;
+    blog.replaceChildren();
+    const section = document.createElement("div");
+    section.className = "blog-seccion";
+    const wrap = document.createElement("div");
+    wrap.className = "container";
+    const header = document.createElement("header");
+    header.className = "container r3-blog-cabecera";
+    const h2 = document.createElement("h2");
+    h2.id = "blog-titulo";
+    textoPagina(h2, "Blog de MACA");
+    const sub = document.createElement("p");
+    textoPagina(sub, "Publicaciones del taller.");
+    header.append(h2, sub);
+    wrap.appendChild(header);
+    const cuerpo = document.createElement("div");
+    cuerpo.className = "container";
+    const api = apiPaginaDatos();
+    for (const entrada of blogs) {
+      let nodo;
+      if (api && typeof api.crearEntrada === "function") {
+        nodo = api.crearEntrada(document, entrada);
+      } else {
+        nodo = document.createElement("article");
+        nodo.className = "pagina-entrada";
+        const titulo = document.createElement("h3");
+        textoPagina(titulo, entrada.titulo);
+        nodo.appendChild(titulo);
+        if (entrada.texto) {
+          const texto = document.createElement("p");
+          textoPagina(texto, entrada.texto);
+          nodo.appendChild(texto);
+        }
+      }
+      cuerpo.appendChild(nodo);
+    }
+    section.append(header, cuerpo);
+    blog.appendChild(section);
+    return true;
+  }
+
   let redesBlogUI;
+  // Con el blog dentro del feed, la dirección #blog elige el filtro «Blog del taller» (#565).
+  function mostrarBlogEnFeed(container) {
+    const boton = container.querySelector('[data-feed-filter="blog"]');
+    if (!boton) return;
+    if (boton.getAttribute("aria-pressed") !== "true") boton.click();
+    boton.closest(".underline-tabs")?.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  }
+  function blogEnFeedUI(container) {
+    redesBlogUI = { mostrar: section => { if (section === "blog") mostrarBlogEnFeed(container); } };
+    // En la primera carga los oyentes de los filtros se enlazan después (bindSubViewInteractions).
+    if (location.hash === "#blog") requestAnimationFrame(() => mostrarBlogEnFeed(container));
+  }
+
   function conectarBlogEnRedes(container) {
     const blog = container.querySelector("#blog-integrado");
     let mounted = false;
-    blog.hidden = false;
     container.dataset.redesModo = "debajo";
-
+    // Con entradas de redes en Mi página el blog va dentro del feed (v1.17): esta sección no sale. Si el blog no
+    // está guardado y no hay entradas del blog, el blog.json del paquete se conserva.
+    if (feedDeRedesPagina().feed.length > 0 && blogEstaticoBloqueado()) {
+      blog.hidden = true;
+      blogEnFeedUI(container);
+      return;
+    }
+    if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) {
+      blog.hidden = false;
+      redesBlogUI = { mostrar: () => {} };
+      return;
+    }
+    // Blog guardado sin visibles: no reaparece blog.json ni se monta el blog del paquete.
+    if (grupoPublicadoPagina("blog")) {
+      blog.hidden = true;
+      redesBlogUI = { mostrar: () => {} };
+      return;
+    }
+    blog.hidden = false;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) mount();
     }, {rootMargin: "420px"});
 
-    function mount() {
-      if (mounted || !window.MacaBlog) return;
+    async function mount() {
+      if (mounted) return;
       mounted = true;
       observer.disconnect();
+      if (!paginaPublicada) await paginaLista;
+      if (feedDeRedesPagina().feed.length > 0 && blogEstaticoBloqueado()) {
+        blog.hidden = true;
+        blogEnFeedUI(container);
+        return;
+      }
+      if (aplicarBlogPublicado(container, feedDeRedesPagina().blogAparte)) return;
+      if (grupoPublicadoPagina("blog")) {
+        blog.hidden = true;
+        return;
+      }
+      blog.hidden = false;
+      if (!window.MacaBlog) return;
       MacaBlog.montar(blog, {
         integrado: true, redes: REDES_MACA, flecha, waUrl,
         sonido: nombre => appApi().playSound(nombre)
@@ -3112,17 +3479,92 @@
     if (viewId === "resenas") renderResenasView(container);
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
-      renderRedesView(container, FEED_FALLBACK);
+      const { feed } = feedDeRedesPagina();
+      const publicadas = feed.length > 0 || grupoPublicadoPagina("redes");
+      if (publicadas) renderRedesView(container, feed.map(entradaAPostPublicada), true);
+      else renderRedesView(container, FEED_FALLBACK);
       conectarBlogEnRedes(container);
       initFeedLoading(container);
       refreshFeedCardCache(container);
       // embed.js se pide ya, sin esperar publicaciones.json: el plazo de cada tarjeta no corre en vacío (#269).
-      ensureInstagramEmbeds();
-      hydrateFeedFromJson(container);
+      if (!publicadas) {
+        ensureInstagramEmbeds();
+        hydrateFeedFromJson(container);
+      }
     }
 
     builtViews.add(viewId);
     bindSubViewInteractions(container);
+  }
+
+  function aplicarNosotrasEnInicio() {
+    const key = ranuraPublicada("las-dos");
+    if (!key) return;
+    const img = document.querySelector("#home-nosotras img.maca-team-photo");
+    if (!img || img.dataset.ranuraAplicada117 === "1") return;
+    const local = img.getAttribute("data-src") || img.getAttribute("src") || "";
+    for (const attr of ["data-src", "data-srcset", "data-sizes"]) img.removeAttribute(attr);
+    if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
+    img.src = rutaImagenPagina(key);
+    img.dataset.ranuraAplicada117 = "1";
+  }
+
+  function aplicarNosotrasPublicadas() {
+    if (!paginaPublicada) return;
+    aplicarNosotrasEnInicio();
+    for (const img of document.querySelectorAll("img[data-ranura117]")) {
+      const slot = img.getAttribute("data-ranura117");
+      const key = ranuraPublicada(slot);
+      if (!key) continue;
+      const url = rutaImagenPagina(key);
+      const local = img.dataset.founderSrc || img.getAttribute("src") || "";
+      if (local && !local.startsWith("data:") && !local.includes("/datos/img/")) img.dataset.respaldo117 = local;
+      img.removeAttribute("data-founder-srcset");
+      img.dataset.founderSrc = url;
+      img.src = url;
+    }
+  }
+
+  function aplicarPaginaPublicada() {
+    if (!paginaPublicada) return;
+    aplicarNosotrasPublicadas();
+    if (builtViews.has("resenas") && Array.isArray(paginaPublicada.resenas)
+      && (paginaPublicada.resenas.length > 0 || grupoPublicadoPagina("resenas"))) {
+      const resenas = document.getElementById("view-resenas");
+      if (resenas) renderResenasPublicadas(resenas, paginaPublicada.resenas);
+    }
+    const { feed, blogAparte } = feedDeRedesPagina();
+    const redes = builtViews.has("redes") ? document.getElementById("view-redes") : null;
+    const hayRedesPublicadas = feed.length > 0 || grupoPublicadoPagina("redes");
+    if (redes && hayRedesPublicadas) {
+      const actual = feedBrowsers.get(redes);
+      const posts = sortRedesPosts(feed.map(entradaAPostPublicada));
+      if (actual) {
+        actual.posts = posts;
+        actual.publicadas = true;
+        actual.limit = REDES_PAGE_SIZE;
+      } else {
+        feedBrowsers.set(redes, { posts, filter: "todas", limit: REDES_PAGE_SIZE, publicadas: true });
+      }
+      ajustarFiltrosRedes(redes);
+      paintRedesPosts(redes, { announce: false });
+      const blogSeccion = redes.querySelector("#blog-integrado");
+      if (blogSeccion && (feed.length > 0
+        ? blogEstaticoBloqueado()
+        : entradasPorTipo().blogs.length === 0 && grupoPublicadoPagina("blog"))) blogSeccion.hidden = true;
+      // La nota de cookies sigue solo si el paquete ya pidió embed.js antes de que llegara Mi página.
+      const nota = redes.querySelector(".redes-privacidad");
+      if (nota) nota.hidden = !igEmbedScriptPromise && !document.querySelector('script[data-maca-ig-embed="1"]');
+      if (feed.length > 0 && blogEstaticoBloqueado()) blogEnFeedUI(redes);
+    }
+    if (redes) {
+      if (aplicarBlogPublicado(redes, blogAparte)) {
+        // El blog publicado reemplaza al del paquete y vuelve a mostrarse si estaba oculto.
+      } else if (feed.length === 0 && grupoPublicadoPagina("blog")) {
+        const blogSeccion = redes.querySelector("#blog-integrado");
+        if (blogSeccion) blogSeccion.hidden = true;
+      }
+    }
   }
 
   function makeCurtainSvg(vb, w, h, cls, innerHtml) {
@@ -5275,6 +5717,12 @@
     isTransitioning = false;
     const route = resolveInitialRoute();
     activateViewDOM(route.view, route.focus, { animateEntry: false });
+  });
+
+  paginaLista.then((pagina) => {
+    if (!pagina) return;
+    paginaPublicada = pagina;
+    aplicarPaginaPublicada();
   });
 
   const initialRoute = resolveInitialRoute();

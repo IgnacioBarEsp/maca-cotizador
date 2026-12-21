@@ -4,12 +4,12 @@ import type { Fields } from '../src/protocol/types';
 import type { Scope117 } from '../src/domain/recipe-edit117';
 import { reviewPair117 } from '../src/domain/quote-options117';
 import type { Pair117, Part117 } from '../src/domain/quote-options117';
-import { pairedFields117, readPaired117 } from '../src/domain/paired-quote117';
+import { pairedFields117, readPaired117, withdrawDiscard117 } from '../src/domain/paired-quote117';
 import { confirmFields117, matchesDraft117, readSentFields117, undoFields117 } from '../src/domain/sent-fields117';
 import type { Confirmation117 } from '../src/domain/confirmation117';
 import { transition117 } from '../src/domain/quote-details117';
 import type { Header117, Origin117 } from '../src/domain/paired-quote117';
-import { anonymizeFields, validateRecord, writesPersonalField } from '../src/domain/dictionary';
+import { anonymizeFields, encodeDiscard117, hasDiscard117, readDiscard117, validateRecord, writesPersonalField } from '../src/domain/dictionary';
 import { referenceImages } from '../src/protocol/retention';
 
 const ISO = '2026-12-01T10:00:00.000Z';
@@ -483,5 +483,32 @@ describe('paired-quote117', () => {
 
     const reinserted: Fields = { ...anon, draft117: draft };
     expect(writesPersonalField('quote', reinserted)).toBe(true);
+  });
+
+  it('anonymizes a discarded draft without leaving the discard marker and keeps the tombstone valid', () => {
+    const fields = makeFields();
+    const marker = encodeDiscard117({ discardId: 'descarte-117', discardedAt: ISO });
+    expect(marker).not.toBeNull();
+    if (marker === null) return;
+    const discarded: Fields = { ...fields, discard117: marker };
+    expect(validateRecord('quote', discarded)).toBeNull();
+    expect(hasDiscard117(discarded)).toBe(true);
+    expect(withdrawDiscard117(discarded, OWNER)).not.toBeNull();
+
+    const anon = anonymizeFields('quote', discarded, ISO);
+    expect(anon).not.toHaveProperty('draft117');
+    expect(anon).not.toHaveProperty('discard117');
+    expect(hasDiscard117(anon)).toBe(false);
+    expect(readDiscard117(anon)).toBeNull();
+    expect(readPaired117(anon, OWNER)).toBeNull();
+    expect(withdrawDiscard117(anon, OWNER)).toBeNull();
+    expect(validateRecord('quote', anon)).toBeNull();
+    expect(anon.anonymizedAt).toBe(ISO);
+    expect(JSON.stringify(anon)).not.toContain('descarte-117');
+    expect(JSON.stringify(anon)).not.toContain('draft117');
+    expect(JSON.stringify(anon)).not.toContain('discard117');
+    expect(writesPersonalField('quote', anon)).toBe(false);
+    expect(writesPersonalField('quote', { ...anon, discard117: marker })).toBe(true);
+    expect(anonymizeFields('quote', anon, '2027-02-01T09:00:00.000Z')).toEqual(anon);
   });
 });
