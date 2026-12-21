@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "registrar-canon-taller-v118",
+  "date": "2026-12-21",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Fase documental. Sin deuda nueva tras las correcciones de precedencia, selección y estado, composición y recuperación. Tres enlaces históricos de la galería ya precedían al cambio. La implementación web se sigue en la secuencia del #596."
+}

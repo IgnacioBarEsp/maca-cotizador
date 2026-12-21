@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 596,
+  "change": "registrar-canon-taller-v118",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate --all --strict --no-interactive: 45 passed, 0 failed (incluye change/registrar-canon-taller-v118).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Verificado con archivos presentes: docs/residencia/README.md, 03-decisions.md, descartadas.md, ux/08-protocolo-de-diseno.md, ux/11-galeria.md y artefactos del change (TLDR, brownfield-baseline, proposal, design, spec delta, tasks, readiness y residency-state-review).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobación local de los enlaces relativos añadidos o modificados en README, 03-decisions, descartadas, 08, 11 y artefactos del change: todos resuelven; el ancla #experiencia-de-maca-14-a-26-de-noviembre-de-2026 existe en 03-decisions.md. Quedan 3 enlaces históricos preexistentes a changes ya archivados en filas antiguas de 11-galeria (P-50 a P-52), fuera de este change.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza docs/residencia/README.md; éste enlaza ux/08-protocolo-de-diseno.md y ux/11-galeria.md (D-064 y P-134) dentro de dos saltos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión local: se distingue v1.18 canon, v1.17 línea base e historia; no se adjuntan entregables privados ni enlaces o rutas privadas; no se inventa política de producto.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Issue abierto, metadatos válidos y pertenencia al Project verificada por DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-21-registrar-canon-taller-v118/readiness.json",
+      "justification": "node ./.project-constructor/openspec.mjs validate --all --strict --no-interactive pasó 45/45.",
+      "profileCondition": null
+    },
+    {
+      "id": "docs-scripts",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change registrar-canon-taller-v118: PASS residency-state-review y PASS private-sources. npm run acceptance:map:check: PASS 665 de 1287 escenarios con cobertura. git diff --check: PASS sin salida.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-21-registrar-canon-taller-v118/proposal.md",
+      "justification": "Solo documentation: no toca producto, código, configuración, datos, red, GitHub, otras ramas ni roster.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596#issuecomment-7929586430",
+      "justification": "Codex revisó el diff sobre 4c8b214d. Cuatro Major corregidos, sin Blocker ni Major abierto.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-21-registrar-canon-taller-v118/brownfield-baseline.md",
+      "justification": "Registra la línea base main 4c8b214d y el estado anterior (08 como fuente de proceso, citas concretas de v1.17 como verdad visual anterior y README/descartadas como única referencia) resuelto en este change.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596#issuecomment-7929586430",
+      "justification": "Codex revisó el diff sobre 4c8b214d. Cuatro Major corregidos, sin Blocker ni Major abierto.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR de documentación y sincronización de spec, sin migraciones.",
+    "status": "verified",
+    "evidence": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596#issuecomment-7929586430",
+    "justification": "git apply --reverse --check en candidato y git apply --check en base limpia confirmaron reversibilidad de la documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596#issuecomment-7929586430",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
