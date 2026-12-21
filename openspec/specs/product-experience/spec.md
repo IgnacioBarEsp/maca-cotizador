@@ -2689,3 +2689,290 @@ La web SHALL mostrar avisos derivados de la sesión autorizada del taller en el 
 
 - **WHEN** la florista descarta un aviso, recarga el mismo navegador y elige «Recuperar avisos descartados»
 - **THEN** la lista restaura los avisos vigentes. Un cambio relevante del aviso permite que aparezca de nuevo.
+
+### Requirement: Show the Club Florece progress in the web client profile
+
+The web client profile SHALL show the row «Club Florece» with how many stamps of 8 the client's garden has, counted with the existing Club domain, and SHALL open the screen «Arreglo sorpresa» from that row when the garden is full.
+
+#### Scenario: A garden in progress
+
+- **WHEN** a florist opens the web profile of a client with three counting orders
+- **THEN** the row «Club Florece» shows 3 of 8 and does not open the redemption screen
+
+#### Scenario: A full garden
+
+- **WHEN** the client's card in hand has 8 of 8 inside the Club dates
+- **THEN** the row opens «Arreglo sorpresa» with the label «Canje · 8 sellos»
+
+### Requirement: Redeem a full garden for a surprise arrangement on the web
+
+The screen «Arreglo sorpresa» SHALL show the client's garden of 8 stamps, the text «Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.», the section «Elige la entrega» and a confirmation that writes the redemption and its gift order in one write.
+
+#### Scenario: Confirm the redemption
+
+- **WHEN** the florist chooses an available pickup day and confirms
+- **THEN** one redemption and one gift order at $0 to pick up on that day are saved together, and the client's next card starts at 0 of 8
+
+#### Scenario: The write fails
+
+- **WHEN** the server rejects the write or the session is revoked
+- **THEN** neither the redemption nor the gift order is saved and the garden stays full
+
+### Requirement: Choose an allowed pickup day
+
+«Elige la entrega» SHALL say «De lunes a sábado, con dos días de anticipación. Primer día disponible para recoger, <fecha>.» and SHALL offer only days at least two calendar days after today in the workshop's time, from Monday to Saturday, outside the workshop's rest days and no-delivery days and outside the high-demand days of the strong dates; blocked days SHALL NOT be selectable and the high-demand notices SHALL only explain why.
+
+#### Scenario: The first available day
+
+- **WHEN** today is a Thursday with no rest day or strong date near
+- **THEN** the first available day to pick up is the following Saturday
+
+#### Scenario: High-demand days
+
+- **WHEN** the next days are high-demand days of a strong date
+- **THEN** those days cannot be chosen, the notice names the strong date and the first available day is the next allowed one
+
+#### Scenario: A no-delivery day
+
+- **WHEN** the workshop marked a day as a no-delivery day
+- **THEN** that day cannot be chosen to pick up the gift
+
+#### Scenario: A stale phone sends a forbidden day
+
+- **WHEN** a phone sends a pickup day that is too soon, a Sunday, a rest day, a no-delivery day or a high-demand day
+- **THEN** the server rejects the write with `bad_pickup_date` and nothing is saved
+
+### Requirement: Redeem each card once across phones
+
+The server SHALL keep at most one active redemption and one gift order per card of a group of merged clients, recount the garden from its own records before accepting a redemption, store a redemption only with its gift order in the same write and answer a second redemption of the same card with `id_in_use` and the stored record.
+
+#### Scenario: Two phones redeem the same card
+
+- **WHEN** two phones offline redeem the same full card and then sync
+- **THEN** the server keeps the first redemption and its gift, the second phone adopts it, and the workshop has one gift
+
+#### Scenario: A redemption without its gift
+
+- **WHEN** a phone sends a redemption record without its gift order
+- **THEN** the server rejects it with `bad_gift`, stores nothing and the 8 stamps stay available
+
+#### Scenario: A phone with an old count redeems
+
+- **WHEN** a phone redeems a card that the server counts as not full, because an order was cancelled or another card was already redeemed
+- **THEN** the server rejects it with `jardin_incompleto` or `tarjeta_equivocada` and nothing is saved
+
+### Requirement: Undo the redemption before the gift is delivered
+
+Undoing SHALL apply only to the latest active card of the group, cancel its gift order and return the 8 stamps in one write, and the server SHALL reject it when the gift was delivered or any revision changed. Cancelling or deleting a gift order that was not delivered SHALL undo its redemption in the same write, with the same rules.
+
+#### Scenario: Undo in time
+
+- **WHEN** the florist undoes the latest redemption whose gift was not delivered
+- **THEN** the redemption is marked undone, its gift order is cancelled and the garden shows 8 of 8 again
+
+#### Scenario: Deliver and undo at once
+
+- **WHEN** one phone delivers the gift while another undoes the redemption
+- **THEN** the server accepts only the write that arrives first, and the other phone sees the gift delivered or the redemption undone
+
+#### Scenario: The gift is cancelled in Pedidos
+
+- **WHEN** a florist cancels the gift order of the latest card from Pedidos
+- **THEN** its redemption is undone in the same write, the garden shows 8 of 8 again and the card can be redeemed again without `id_in_use`
+
+#### Scenario: Undo with unsent writes
+
+- **WHEN** the phone has writes waiting to be sent
+- **THEN** the screen does not offer to undo until they are sent
+
+### Requirement: Show the state without a full garden
+
+When the screen opens or returns without a full garden available, it SHALL show «Ya no hay un jardín completo disponible.» with «Abrir la ficha».
+
+#### Scenario: Another phone redeemed first
+
+- **WHEN** the server answers `id_in_use` because another phone redeemed the card
+- **THEN** the screen shows «Ya no hay un jardín completo disponible.» and «Abrir la ficha» returns to the client's profile
+
+### Requirement: Keep the redemptions saved on a phone
+
+The app SHALL upload once each active redemption kept in the phone's meta with its $0 gift order in the same write, adopt any that the server already has and clear the meta only after the server confirmed all of them.
+
+#### Scenario: A phone with earlier redemptions
+
+- **WHEN** a phone that redeemed cards before the entity existed starts with the entity
+- **THEN** each of its redemptions is on the server once, and the notice «El canje se guarda solo en este teléfono» no longer shows
+
+### Requirement: Open Mi página on the web
+
+The workshop SHALL let a florist with catalog, price and rule permission open Mi página from Más and from a bouquet record, showing in the order of v1.17 the preview action, the price controls, the five section rows with their counts and the «¿Qué puedo cambiar?» details.
+
+#### Scenario: Open the start screen
+
+- **WHEN** a florist chooses Mi página in Más
+- **THEN** the screen shows «Vista previa», the price controls, «Ramos y precios», «Reseñas» and «Blog y redes» with «N de M visibles», «Vitrina 3D» with its opening bouquet, «Fotos de Nosotras» with «Retratos y taller · N de 7 visibles», the note «Los cambios se ven en tu página en unos minutos.» and «¿Qué puedo cambiar?»
+
+#### Scenario: Open from a bouquet
+
+- **WHEN** a florist chooses Mi página in a bouquet record
+- **THEN** Ramos y precios opens on that bouquet
+
+#### Scenario: Demo actions are absent
+
+- **WHEN** the start screen or a section is shown
+- **THEN** it offers no «Probar publicación», «Restablecer página» or «Restablecer apartado» action
+
+#### Scenario: Florist without permission
+
+- **WHEN** a session without catalog, price and rule permission or a revoked session tries to save Mi página
+- **THEN** the server rejects the write and the screen keeps what was typed
+
+### Requirement: Choose visible bouquets and authorize prices
+
+Ramos y precios SHALL let the florist show or hide each active bouquet and publish only authorized prices, SHALL start with prices off, SHALL show one v1.17 status message for the price state, and SHALL authorize no price while a visible bouquet has an unreviewed cost.
+
+#### Scenario: Hide a bouquet
+
+- **WHEN** the florist hides a bouquet and saves
+- **THEN** the bouquet keeps its content and the public response no longer lists it
+
+#### Scenario: Binned or inactive bouquet
+
+- **WHEN** a bouquet is inactive or in the Papelera
+- **THEN** the public response does not list it even if it was marked visible
+
+#### Scenario: Prices start off
+
+- **WHEN** a workshop with visible bouquets has never shown prices
+- **THEN** prices are off, the public response carries no price and the status says «Precios ocultos. Conservamos tu selección por ramo.»
+
+#### Scenario: No visible bouquet
+
+- **WHEN** no bouquet is visible
+- **THEN** the status says «Primero elige qué ramos mostrar.»
+
+#### Scenario: Hide prices keeps the selection
+
+- **WHEN** the florist chooses Ocultar precios
+- **THEN** the public response carries no price and the per-bouquet selection is kept for the next time prices are shown
+
+#### Scenario: Show prices together
+
+- **WHEN** the florist chooses Mostrar precios and every material of every visible bouquet has a reviewed cost
+- **THEN** each visible bouquet stores a copy of its current price per size in cents, without its cost, the public response carries those prices and the status says «Los N ramos visibles muestran su precio.» or, with one, «El ramo visible muestra su precio.»
+
+#### Scenario: Unreviewed cost pauses all prices
+
+- **WHEN** the florist chooses Mostrar precios and one visible bouquet uses a material without a reviewed cost or changed after its review
+- **THEN** no bouquet is authorized, the button reads «Revisar autorización» and the status says «Todos los precios están en pausa. Revisa los costos de» followed by those bouquets
+
+#### Scenario: Some bouquets still unauthorized
+
+- **WHEN** prices are chosen by bouquet and a visible bouquet has no authorized price
+- **THEN** the status says «Precios en pausa. Falta autorizar» followed by those bouquets and the other button reads «Mostrar todos»
+
+#### Scenario: Cost changes after authorization
+
+- **WHEN** a cost or a pricing factor changes after a price was authorized
+- **THEN** the public response keeps the authorized price, the row shows «Revisar precio» until the florist authorizes again and the status adds « K por revisar.» to «N de M con precio.»
+
+### Requirement: Choose the 3D showcase bouquet
+
+Vitrina 3D SHALL open with the chosen featured bouquet or, when it is hidden, binned or has no model, with the first visible bouquet that has a model, and SHALL only link prepared models from the v2 folder of the landing.
+
+#### Scenario: Featured bouquet is hidden
+
+- **WHEN** the featured bouquet is hidden
+- **THEN** the public response names the first visible bouquet with a model as the showcase and the row says «Abre con» that bouquet
+
+#### Scenario: Link a prepared model
+
+- **WHEN** the florist links a model with Subir modelo 3D
+- **THEN** only a path matching `assets/3d-web-v2/<slug>.glb` is saved and no file is uploaded or generated
+
+#### Scenario: No visible bouquet with a model
+
+- **WHEN** no visible bouquet has a model
+- **THEN** the row says «Elige un ramo visible» and the landing keeps its packaged showcase
+
+### Requirement: Publish photos, reviews and posts safely
+
+Fotos de Nosotras, Reseñas and Blog y redes SHALL store images through the existing photo pipeline, SHALL keep hidden items without publishing them, and SHALL never publish a reference photo of a quote or an order.
+
+#### Scenario: Renew a Nosotras photo in place
+
+- **WHEN** the florist replaces the photo of one of the seven slots
+- **THEN** the public response carries the new key for that slot and the other slots keep the packaged photos
+
+#### Scenario: Add a review
+
+- **WHEN** the florist adds a review capture with its description
+- **THEN** the screen shows «Elige capturas con permiso y sin nombres, teléfonos ni fotos de perfil.» and the review is published only after saving
+
+#### Scenario: Reject a reference photo
+
+- **WHEN** a key listed in the image keys of a quote or an order is used for Mi página
+- **THEN** the server rejects the write
+
+#### Scenario: Add a social post
+
+- **WHEN** the florist adds a post from social networks with a link outside instagram.com or facebook.com over https
+- **THEN** the field names the problem and nothing is saved
+
+#### Scenario: Empty filter
+
+- **WHEN** the chosen filter has no visible posts
+- **THEN** the list shows «Aún no hay publicaciones aquí.»
+
+### Requirement: Serve the public page data read-only
+
+The server SHALL expose the published workshop page as a read-only public response built field by field, with images only for keys in that response, a short cache and a per-address limit, and the landing SHALL fall back to its packaged data when the response fails.
+
+#### Scenario: Read the public page
+
+- **WHEN** anyone requests the public page data
+- **THEN** the response lists visible bouquets with name, description, technique, photo key, model path and authorized prices, the showcase, the Nosotras keys, visible reviews and visible posts, with `Cache-Control: public, max-age=300`
+
+#### Scenario: No private data
+
+- **WHEN** the public response is built
+- **THEN** it contains no cost, recipe, material, pricing factor, client, order, quote, account, personal field or reference photo key
+
+#### Scenario: Unpublished image key
+
+- **WHEN** someone requests an image whose key is not in the current public response
+- **THEN** the server answers 404 without saying whether the key exists
+
+#### Scenario: Route not configured
+
+- **WHEN** the published workshop variable is not set
+- **THEN** both public routes answer 404 and the landing shows its packaged data
+
+#### Scenario: Too many requests
+
+- **WHEN** one address passes 60 requests in a minute
+- **THEN** the server answers 429
+
+#### Scenario: Landing fallback
+
+- **WHEN** the landing cannot read the public page data within 3 seconds or receives an error
+- **THEN** it renders its packaged bouquets, showcase, photos, reviews and posts without a visible error
+
+### Requirement: Keep client portraits private and contact channels explicit
+
+La ficha SHALL permitir gestionar y recuperar un retrato privado. Contactar SHALL abrir solo un destino específico autorizado por la acción de la florista y los datos confirmados en la ficha.
+
+#### Scenario: Edit and recover a private portrait
+
+- **WHEN** la florista añade, reemplaza o retira un retrato en Editar ficha
+- **THEN** la edición conserva las iniciales o foto, permite Deshacer y guarda el resultado bajo la misma clienta
+
+#### Scenario: Keep portraits private through storage and restore
+
+- **WHEN** se publica la vitrina, se abre Seguimiento o se exporta la copia mensual
+- **THEN** esas superficies omiten la identidad y el archivo de retrato. La restauración diaria autorizada conserva ambos durante la ventana de retención
+
+#### Scenario: Contact the client through a valid channel
+
+- **WHEN** la florista elige un destino con datos confirmados en la hoja
+- **THEN** se abre ese destino y al volver el foco regresa a Contactar. Un dato ausente no genera enlace

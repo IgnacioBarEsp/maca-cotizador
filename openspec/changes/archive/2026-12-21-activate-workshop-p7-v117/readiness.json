@@ -13,191 +13,191 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "opsx-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "secret-scan",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "authorization-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "session-negative-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "dependency-signal-review",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "contract-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "error-path-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "migration-forward-test",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "data-integrity-test",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "constructor-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "sync-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "capability-matrix-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "doctor-json-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "second-run-idempotence",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "profileCondition": "infra-deploy",
       "id": "configuration-validation",
-      "evidence": null,
-      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
+      "status": "passed",
       "justification": null
     },
     {
       "profileCondition": "infra-deploy",
       "id": "deployment-dry-run-or-preview",
-      "evidence": null,
-      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
+      "status": "passed",
       "justification": null
     },
     {
       "profileCondition": "infra-deploy",
       "id": "health-check",
-      "evidence": null,
-      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
+      "status": "passed",
       "justification": null
     },
     {
       "profileCondition": "infra-deploy",
       "id": "rollback-command-check",
-      "evidence": null,
-      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
+      "status": "passed",
       "justification": null
     }
   ],
@@ -213,157 +213,157 @@
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/descartadas.md",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "review-of-declared-degradations",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "recovery-rehearsal-for-one-transaction",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "harness-tooling"
     },
     {
       "id": "threat-model",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "privilege-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "recovery-path-verification",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "auth-security"
     },
     {
       "id": "contract-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "operational-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-decision",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
-      "ref": null,
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
       "id": "adversarial-review",
       "profileCondition": null,
-      "status": "pending",
+      "status": "verified",
       "kind": "manual",
       "justification": null
     },
     {
-      "status": "pending",
+      "status": "verified",
       "kind": "manual",
       "profileCondition": "infra-deploy",
       "id": "budget-and-license-approval",
       "justification": null,
-      "ref": null
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md"
     },
     {
-      "status": "pending",
+      "status": "verified",
       "kind": "manual",
       "profileCondition": "infra-deploy",
       "id": "environment-smoke",
       "justification": null,
-      "ref": null
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md"
     },
     {
-      "status": "pending",
+      "status": "verified",
       "kind": "manual",
       "profileCondition": "infra-deploy",
       "id": "rollback-or-failover-rehearsal",
       "justification": null,
-      "ref": null
+      "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md"
     }
   ],
   "rollback": {
     "strategy": "Conservar lector que entiende todas las escrituras ya publicadas. Pausar los nuevos escritores antes de pasar al corte.",
-    "status": "pending",
-    "evidence": null,
-    "justification": null
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
+    "justification": "Ensayo del lector previo en pausa o activo, con los registros y la cola conservados."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-640-activacion-taller-p7-v117.md",
     "blockers": 0,
     "majors": 0
   },

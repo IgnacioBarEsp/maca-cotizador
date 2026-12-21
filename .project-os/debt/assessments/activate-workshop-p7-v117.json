@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "La preparación, la activación y la reversión conservan Pedidos, Presentaciones y la cola anterior. La configuración de Pages es aditiva. Los avisos del doctor pertenecen a la rama de integración y a su modo de solo lectura.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "activate-workshop-p7-v117",
+  "schemaVersion": 1
+}
