@@ -1,0 +1,177 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 643,
+  "change": "preparar-base-web-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 45 passed, 0 failed (incluye change/preparar-base-web-taller-v118).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Documentos críticos presentes: docs/residencia/README.md, docs/residencia/03-decisions.md, docs/residencia/ux/08-protocolo-de-diseno.md, docs/residencia/ux/11-galeria.md y artefactos del change (proposal, specs, design, tasks, TLDR, brownfield-baseline, readiness y residency-state-review).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Revisión local de enlaces relativos en 08 y artefactos del change: sin enlaces rotos; el issue se enlaza con URL pública exacta en proposal.md.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza docs/residencia/README.md; 08 y 11 quedan dentro de dos saltos sin cambiar la cadena de entrada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Sin rutas ni enlaces privados versionados ni entregables adjuntos; se distingue canon v1.18, corrección fase 0 y legado v1.17.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "Vitest dirigido: 6 archivos, 47 pruebas passed (kitWeb con tokens, interruptores, reducido, anti duplicación, tope del lápiz, ausencia/rechazo y suites legacy de sonidos, hápticos, preferencias, prefs117 y tema).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge: árbol accesible y ocho focos por teclado idénticos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge: casos de 360, 390 y 1280 px de día y noche. Seis capturas sintéticas idénticas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge: casos de 360, 390 y 1280 px de día y noche. Seis capturas sintéticas idénticas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643",
+      "justification": "DoR #643 PASS 13/13 y proposal.md enlaza la URL exacta del issue.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Cero Blocker y Major abiertos tras corregir contrato, duración máxima y radios del canon.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Tema y señales Web. Rutas vigentes conservadas. Sin cambio de producto nativo, servidor ni datos.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Coherencia comprobada entre P-134, D-064, protocolo 08, especificación y trabajo #643.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Línea base v1.17 sin cambio visual. Se documentan radios del kit y rejilla como propiedades distintas.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Seis capturas sintéticas contra la línea base v1.17 idénticas en Edge a 360, 390 y 1280 px de día y noche. Fase de base sin cambios visibles.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Workspace en Edge, ocho focos por teclado y árbol de accesibilidad idénticos a la línea base.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+      "justification": "Test de mesa de cotizaciones en Edge. Carga lenta, lista vacía, escritura y lectura fallidas, offline y conservación del editor.",
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-21-preparar-base-web-taller-v118/readiness.json",
+      "justification": "npm run openspec:validate: 45 passed, 0 failed.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "product/app/src/platform/kitWeb.test.ts",
+      "justification": "npm --prefix product/app run typecheck PASS; Vitest dirigido 6 archivos/47 pruebas PASS; git diff --check PASS sin salida.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change preparar-base-web-taller-v118: PASS residency-state-review y PASS private-sources.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y repetir pruebas de tema, preferencias y exportación. Sin migraciones.",
+    "status": "verified",
+    "evidence": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+    "justification": "Comprobación git apply --reverse --check en candidato y --check en base limpia."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/643#issuecomment-7930192690",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

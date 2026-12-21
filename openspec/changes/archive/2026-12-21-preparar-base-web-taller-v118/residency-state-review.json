@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "preparar-base-web-taller-v118",
+  "issue": 643,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/archive/2026-12-21-preparar-base-web-taller-v118/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no cambia: esta fase solo prepara tokens y servicio web sin activar superficie visible nueva.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El change no reasigna horas ni cambia el plan oficial; la base web v1.18 queda acotada a fase 1 técnica.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: el canon v1.18 y el alcance #643 ya están decididos.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/00-context-and-sources.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden de acción no cambia; preparar la base web sin píxel visible es una tarea técnica de #643.",
+      "canonicalSources": [
+        "docs/residencia/ux/08-protocolo-de-diseno.md",
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del canon ya quedó en D-064, P-134 y el README; esta fase no publica actualización nueva.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance oficial y la titulación no cambian; la base web v1.18 se mantiene dentro del canon WEB existente.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

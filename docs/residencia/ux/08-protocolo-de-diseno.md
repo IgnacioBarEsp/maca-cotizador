@@ -91,8 +91,8 @@ La escala es de partida: un papel nuevo se propone igual que un rol de color.
 **Mínimos** (se miden en cada variante, antes de elegir):
 - **Margen:** 20 en el contenido.
 - **Objetivo táctil:** 48.
-- **Radios:** hoja 24, tarjeta 16, control 4 (botón, campo, opción y buscador). El radio de control de 4 px es una propiedad distinta de la rejilla y la tipografía.
-- **Espaciado y tipografía:** rejilla de espaciado en múltiplos de 4 px y escala tipográfica de 9 pasos. La cápsula queda solo en la pestaña elegida de la barra; **sin píldoras en la web del taller**, con excepción explícita para la consulta pública temática de la landing.
+- **Radios:** en el kit v1.18 los radios efectivos son control 10, botón 14, tarjeta/superficie 18 y hoja 24 (solo esquinas de arriba). El espaciado usa la rejilla de 4 px y el radio de control de 4 px pertenece al legado v1.17, no al kit v1.18.
+- **Espaciado y tipografía:** rejilla de espaciado en 8 pasos de 4, 8, 12, 16, 20, 24, 32 y 40 px y escala tipográfica de 9 pasos de 32, 28, 22, 20, 17, 16, 15, 13 y 12 px. La cápsula queda solo en la pestaña elegida de la barra; **sin píldoras en la web del taller**, con excepción explícita para la consulta pública temática de la landing.
 - **Selección (v1.18):** trazo dorado en lo elegido; en listas, el círculo pasa a estrella solo al elegir, como señal de selección independiente del indicador visual de estado. El dorado refuerza y nunca sustituye el texto, la leyenda ni el contraste.
 - **Contraste por par.** Cada par de primer plano y fondo se valida sobre su fondo real (superficie, papel, selección,
   foto) en cada tema implementado (hoy, Día): texto ≥4.5:1; indicador, borde de control o ícono que lleva un estado ≥3:1. Medidos en Día:

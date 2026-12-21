@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**665 de 1305 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**674 de 1318 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -993,6 +993,19 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Movimiento y salvaguardas v1.18 | Una acción mueve dinero o borra | sin cobertura |
 | Movimiento y salvaguardas v1.18 | Una acción es irreversible | sin cobertura |
 | Movimiento y salvaguardas v1.18 | Se usa un tiempo de movimiento | sin cobertura |
+| Tokens exactos del kit v1.18 en capa lista | Se revisan los tokens nuevos | sin cobertura |
+| Tokens exactos del kit v1.18 en capa lista | Se abre una ruta actual | sin cobertura |
+| Sonido y vibración web independientes con preferencias guardadas | No hay preferencias guardadas | Vitest `product/app/src/platform/kitWeb.test.ts` “mantiene ambos interruptores apagados por defecto, independientes y con alias guardados” |
+| Sonido y vibración web independientes con preferencias guardadas | Solo se enciende uno de los interruptores | Vitest `product/app/src/platform/kitWeb.test.ts` “mantiene ambos interruptores apagados por defecto, independientes y con alias guardados” |
+| Sonido y vibración web independientes con preferencias guardadas | Se usan los callers existentes | sin cobertura |
+| Movimiento reducido según sistema y almacén actual | El sistema pide movimiento reducido | Vitest `product/app/src/platform/kitWeb.test.ts` “respeta movimiento reducido del sistema o guardado y solo la muestra explícita fuerza el sonido” |
+| Movimiento reducido según sistema y almacén actual | La preferencia guardada pide movimiento reducido | Vitest `product/app/src/platform/kitWeb.test.ts` “respeta movimiento reducido del sistema o guardado y solo la muestra explícita fuerza el sonido” |
+| Movimiento reducido según sistema y almacén actual | No hay movimiento reducido | Vitest `product/app/src/platform/kitWeb.test.ts` “respeta movimiento reducido del sistema o guardado y solo la muestra explícita fuerza el sonido” |
+| Fanfarria del kit y hápticos por evento sin duplicados | Se dispara la victoria | Vitest `product/app/src/platform/kitWeb.test.ts` “no solapa fanfarrias repetidas, desconecta nodos finitos y se recupera de ausencia, rechazo, cierre o falla” |
+| Fanfarria del kit y hápticos por evento sin duplicados | Se dispara un evento háptico | Vitest `product/app/src/platform/kitWeb.test.ts` “mantiene ambos interruptores apagados por defecto, independientes y con alias guardados” |
+| Fanfarria del kit y hápticos por evento sin duplicados | Falta la API o hay rechazo | Vitest `product/app/src/platform/kitWeb.test.ts` “no solapa fanfarrias repetidas, desconecta nodos finitos y se recupera de ausencia, rechazo, cierre o falla” |
+| Fanfarria del kit y hápticos por evento sin duplicados | Se repite un disparo dentro de la ventana del toque | Vitest `product/app/src/platform/kitWeb.test.ts` “no pierde el primer lápiz por reloj bajo, rechaza duraciones inválidas y no consume debounce si no inicia” |
+| Alcance acotado de la fase 1 | Se revisa el diff de la fase | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
