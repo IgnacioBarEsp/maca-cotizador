@@ -54,8 +54,8 @@
 
 Código de Club `4be88414`. Exportación aislada de taller ficticio `index-274a536f2bbd784b7d3bd0ad0d963fe0.js`. Worker 76/76. App de Club y shell 71/71. Revisión visual independiente en Edge de escritorio y WebKit a 360 × 800 con texto al 200 %.
 
-- Confirmación retenida: una sola operación, cero registros confirmados, aviso pendiente visible y enfocado y «Deshacer» deshabilitado. La ficha muestra la proyección local mientras el aviso dice que el canje sigue pendiente.
-- Tras el acuse: un canje y un regalo confirmados, aviso visible y enfocado y «Deshacer» disponible.
-- Rechazo en WebKit: aviso visible y enfocado, ocho sellos, cero regalos y Canjear disponible.
+- Con la confirmación retenida se envió una operación. El aviso pendiente recibió el foco y «Deshacer» siguió deshabilitado. No había registros confirmados. La ficha muestra la proyección local mientras el aviso dice que el canje sigue pendiente.
+- Tras el acuse quedaron un canje y un regalo confirmados. El aviso recibió el foco y «Deshacer» quedó disponible.
+- Al rechazar en WebKit, el aviso recibió el foco. La ficha volvió a ocho sellos, sin regalo y con Canjear disponible.
 
 La prueba usa datos ficticios y no sustituye las sondas del candidato p7 en producción.

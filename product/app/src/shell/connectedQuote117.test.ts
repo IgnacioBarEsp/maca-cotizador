@@ -470,6 +470,7 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
   });
 
   it('Mi página recibe su conflicto, la revisión obsoleta y la validación con su tipo, no «No autorizado» (M4 de #565)', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
     const world = await makeWorld(['catalogo']);
     let failure: unknown = null;
     (world.api as unknown as { change: unknown }).change = async () => { throw failure; };
@@ -496,6 +497,21 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     failure = new PageConflictError117(question);
     await world.setPermissions(['pedidos']);
     await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toThrow('No autorizado');
+  });
+
+  it('Mi página con P7 en pausa se lee pero guardar queda bloqueado sin ejecutar el callback del repositorio', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'false');
+    const world = await makeWorld(['catalogo']);
+    const before = world.changes();
+    await openMore();
+    await frameOpen('more');
+    await act(async () => { ui.more!.onOpen('manage'); });
+    await redraw();
+    const page = ui.myPage!;
+    expect(page.canEdit).toBe(false);
+    await expect(page.load()).resolves.not.toBeNull();
+    await expect(page.save({}, { kind: 'prices', mode: 'off' })).rejects.toThrow('No autorizado');
+    expect(world.changes()).toBe(before);
   });
 
   it('la vista previa de Mi página abre la landing pública, no la app (M5 de #565)', async () => {
