@@ -1,0 +1,11 @@
+{
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-20",
+  "notes": "La unión conserva los registros comerciales originales y emplea los recibos del taller. Los ensayos verificaron la concurrencia del grafo, el reintento tras recargar y la reversión al lector compatible.",
+  "candidates": [],
+  "resolves": [],
+  "exceptions": [],
+  "flow": "connect-workshop-client-profiles-v117",
+  "schemaVersion": 1
+}

@@ -71,6 +71,11 @@ export interface Env {
    * "true" enables them; absent, false or aliases keep them paused.
    */
   CLIENT_PROFILE_EXTENSIONS117_ENABLED?: string;
+  /**
+   * #629: only the exact literal "true" enables the authenticated join/keep-separate/split/undo writes.
+   * Absent, false or aliases keep the HTTP writers paused while the authorized projection stays live.
+   */
+  CLIENT_PROFILES_WRITES117?: string;
   /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
   PAGE_EDITOR117_ENABLED?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
@@ -229,6 +234,13 @@ export function clientProfileExtensions117Enabled(env: Pick<Env, 'CLIENT_PROFILE
 }
 
 export const clientProfileExtensionsEnabled117 = clientProfileExtensions117Enabled;
+
+/** #629: only the exact literal "true" enables client-profile reunion HTTP writes; default is paused. */
+export function clientProfilesWrites117Enabled(env: Pick<Env, 'CLIENT_PROFILES_WRITES117'>): boolean {
+  return env.CLIENT_PROFILES_WRITES117 === 'true';
+}
+
+export const clientProfilesWritesEnabled117 = clientProfilesWrites117Enabled;
 
 /**
  * #566 (D-063 p7): only the exact literal "true" enables Club writes. When the flag is absent, DIAGNOSTICS=1 fixtures

@@ -4,7 +4,7 @@ import { orderLabel } from '../../../shared/src/domain/order';
 import { openClientContact } from '../platform/clientContact';
 import { completePhone } from '../quote/phone';
 import { channels117, clientInstagram117, clientPortrait117, type ClientsProps117, type PortraitUndo117 } from '../quote/clientTypes117';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mxn117 } from './budgetPanel117';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
@@ -19,7 +19,7 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode }) {
   const writers = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -78,8 +78,14 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const initials = current.name.trim().split(/\s+/).map((part) => part[0] ?? '').filter(Boolean);
   const initialsText = `${initials[0] ?? ''}${initials.length > 1 ? initials[initials.length - 1] : ''}`.toUpperCase();
 
-  const orders = newest(props.people.orders.filter((order) => order.clientId === current.id && !order.practice));
-  const quotes = newest(props.people.quotes.filter((quote) => quote.clientId === current.id));
+  const aggregateIds = aggregateClientIds && aggregateClientIds.length > 0
+    ? new Set([current.id, ...aggregateClientIds])
+    : null;
+  const belongsToProfile = (clientId: string | null): boolean => (
+    aggregateIds === null ? clientId === current.id : clientId !== null && aggregateIds.has(clientId)
+  );
+  const orders = newest(props.people.orders.filter((order) => belongsToProfile(order.clientId) && !order.practice));
+  const quotes = newest(props.people.quotes.filter((quote) => belongsToProfile(quote.clientId)));
   const start = props.start;
   const openOrder = props.order;
   const portrait = writers ? clientPortrait117(current) : null;
@@ -213,6 +219,8 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
           }}
         />
       )}
+
+      {reunification ?? null}
 
       <section className="panel stack">
         <h2>Pedidos · {orders.length}</h2>

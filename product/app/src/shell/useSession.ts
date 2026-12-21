@@ -32,11 +32,25 @@ import { FIRST_TIP_META, WELCOME_META, welcomeFromMeta, welcomeIsOpen, type Welc
 import {
   AccountClient, changePassword, deleteFirebaseAccount, deleteServerAccount, DeviceRevokedError, linkDevice, MaterialMergeError, REQUEST_SENT, REQUEST_WAITS, requestAccess, RESET_SENT, sendPasswordReset as sendResetLink, signInWithPassword, SignUpError, SinAccesoError, signUpWithPassword,
 } from '../sync/identity';
-import type { AccountAction, AccountEntry, AccountProfileInput, MyAccount } from '../../../shared/src/domain/accounts';
+import { can, permissionFor, type AccountAction, type AccountEntry, type AccountProfileInput, type MyAccount } from '../../../shared/src/domain/accounts';
 import type {
   MaterialMergeConfirmRequest117, MaterialMergeListResponse117, MaterialMergePreviewRequest117,
   MaterialMergePreviewResponse117, MaterialMergeResultResponse117, MaterialMergeUndoRequest117,
 } from '../../../shared/src/domain/material-merge-api117';
+import type {
+  ClientProfileJoinRequest117,
+  ClientProfileKeepSeparateRequest117,
+  ClientProfileProjectionResponse117,
+  ClientProfileResultResponse117,
+  ClientProfileSplitRequest117,
+  ClientProfileUndoRequest117,
+} from '../../../shared/src/domain/client-profiles-api117';
+import {
+  CLIENT_PROFILES_JOURNAL_KEY117,
+  type ClientProfilesJournal117,
+  type ClientProfilesPort117,
+  type ClientProfilesScope117,
+} from '../quote/clientTypes117';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
@@ -231,6 +245,247 @@ export interface MaterialMergeSessionGuards {
   isCurrent(current: Session): boolean;
   isAdmin(current: Session): boolean;
   afterCommit(current: Session): void;
+}
+
+/** #629: guards of the linked-session client-profile port; every await re-checks session, account, workshop and epoch. */
+export interface ClientProfilesSessionGuards117 {
+  isCurrent(current: Session): boolean;
+  canWriteClients(current: Session): boolean;
+  workshop(): string | null;
+  uid?(current: Session): string | null;
+  afterCommit(current: Session): void;
+}
+
+function staleClientProfiles117(): Error {
+  return new LocalWriteScopeError();
+}
+
+/**
+ * #629: binds AccountClient's additive client-profile methods to one linked session. Never lets a late response
+ * from another account, data scope, workshop or epoch be published, and only allows calls with actual Clientes
+ * rights (an active account of this session; clients need no extra permission beyond that).
+ */
+export function createClientProfilesSession117(
+  accounts: AccountClient,
+  session: Session,
+  guards: ClientProfilesSessionGuards117,
+): ClientProfilesPort117 {
+  let scoped: ClientProfilesScope117 | null = null;
+  const boundDataScope = session.dataScope;
+  const live = (): void => {
+    if (session.dataScope !== boundDataScope || !guards.isCurrent(session) || !guards.canWriteClients(session)) {
+      throw staleClientProfiles117();
+    }
+  };
+  const currentEpoch = async (): Promise<string | null> => {
+    try {
+      return await session.store.getMeta(META.epoch);
+    } catch {
+      return null;
+    }
+  };
+  const expectedWorkshop = (): string | null => {
+    const workshop = guards.workshop();
+    return typeof workshop === 'string' && workshop !== '' ? workshop : null;
+  };
+  const liveUid = (): string | null => {
+    const guarded = guards.uid?.(session);
+    if (typeof guarded === 'string' && guarded !== '') return guarded;
+    return session.author !== LOCAL_AUTHOR ? session.author : null;
+  };
+  const journalContext = async (requireWrite: boolean): Promise<{ uid: string; dataScope: string; workshop: string; epoch: string }> => {
+    if (requireWrite) live();
+    else if (session.dataScope !== boundDataScope || !guards.isCurrent(session) || session.linkedCode === null) throw staleClientProfiles117();
+    const uid = liveUid();
+    const workshop = expectedWorkshop();
+    const epoch = await currentEpoch();
+    if (session.dataScope !== boundDataScope || !guards.isCurrent(session) || session.linkedCode === null) throw staleClientProfiles117();
+    if (requireWrite) live();
+    if (!uid || !workshop || !epoch) throw staleClientProfiles117();
+    if (guards.uid?.(session) !== undefined && guards.uid(session) !== null && guards.uid(session) !== uid) throw staleClientProfiles117();
+    return { uid, dataScope: session.dataScope, workshop, epoch };
+  };
+  const cleanJournal = (raw: unknown, context: { workshop: string; epoch: string }): ClientProfilesJournal117 | null => {
+    if (raw === null || typeof raw !== 'object') return null;
+    const record = raw as { pending?: unknown; undo?: unknown };
+    const pending = Array.isArray(record.pending)
+      ? record.pending.filter((entry): entry is ClientProfilesJournal117['pending'][number] => {
+          if (!entry || typeof entry !== 'object') return false;
+          const item = entry as { key?: unknown; kind?: unknown; opId?: unknown; scope?: unknown };
+          const scope = item.scope as { workshop?: unknown; epoch?: unknown } | null | undefined;
+          return typeof item.key === 'string' && typeof item.opId === 'string'
+            && (item.kind === 'join' || item.kind === 'keep_separate' || item.kind === 'split' || item.kind === 'undo')
+            && scope?.workshop === context.workshop && scope?.epoch === context.epoch;
+        }).map((entry) => ({ ...entry, scope: { workshop: entry.scope.workshop, epoch: entry.scope.epoch } }))
+      : [];
+    let undo: ClientProfilesJournal117['undo'] = null;
+    if (record.undo && typeof record.undo === 'object') {
+      const item = record.undo as NonNullable<ClientProfilesJournal117['undo']>;
+      const scope = item.scope;
+      if (typeof item.key === 'string' && typeof item.receipt?.opId === 'string'
+        && (item.action === 'join' || item.action === 'keep_separate' || item.action === 'split')
+        && scope?.workshop === context.workshop && scope?.epoch === context.epoch) {
+        undo = { key: item.key, action: item.action, receipt: item.receipt, scope: { workshop: scope.workshop, epoch: scope.epoch }, message: item.message };
+      }
+    }
+    return { pending, undo };
+  };
+  const checkResponseScope = (
+    workshop: string,
+    epoch: string,
+    beforeEpoch: string | null,
+    afterEpoch: string | null,
+    expectedBefore: string | null,
+    expectedAfter: string | null,
+  ): void => {
+    live();
+    if (beforeEpoch !== afterEpoch) throw staleClientProfiles117();
+    if (expectedBefore !== expectedAfter) throw staleClientProfiles117();
+    if (expectedBefore !== null && workshop !== expectedBefore) throw staleClientProfiles117();
+    if (beforeEpoch !== null && epoch !== beforeEpoch) throw staleClientProfiles117();
+    if (typeof workshop !== 'string' || workshop === '' || typeof epoch !== 'string' || epoch === '') {
+      throw staleClientProfiles117();
+    }
+  };
+  const project = async (
+    requestedEpoch: string | null,
+    workshop: string,
+    epoch: string,
+    beforeEpoch: string | null,
+    beforeWorkshop: string | null,
+  ): Promise<ClientProfilesScope117> => {
+    const afterEpoch = await currentEpoch();
+    checkResponseScope(workshop, epoch, beforeEpoch, afterEpoch, beforeWorkshop, expectedWorkshop());
+    if (requestedEpoch !== null && requestedEpoch !== epoch) throw staleClientProfiles117();
+    scoped = { workshop, epoch };
+    return scoped;
+  };
+  const mutate = async <T extends ClientProfileResultResponse117>(
+    requestedEpoch: string,
+    work: () => Promise<T>,
+    matches: (receipt: ClientProfileResultResponse117['receipt']) => boolean,
+  ): Promise<T> => {
+    live();
+    const beforeEpoch = await currentEpoch();
+    const beforeWorkshop = expectedWorkshop();
+    live();
+    if (beforeEpoch !== null && beforeEpoch !== requestedEpoch) throw staleClientProfiles117();
+    if (scoped !== null && (scoped.epoch !== requestedEpoch || (beforeWorkshop !== null && scoped.workshop !== beforeWorkshop))) {
+      throw staleClientProfiles117();
+    }
+    let result: T;
+    try {
+      result = await work();
+    } catch (error) {
+      if (session.dataScope !== boundDataScope || !guards.isCurrent(session) || !guards.canWriteClients(session)) {
+        throw staleClientProfiles117();
+      }
+      throw error;
+    }
+    live();
+    const afterEpoch = await currentEpoch();
+    live();
+    const receipt = result?.receipt;
+    if (receipt === null || typeof receipt !== 'object' || typeof receipt.workshop !== 'string' || typeof receipt.epoch !== 'string') {
+      throw staleClientProfiles117();
+    }
+    if (receipt.epoch !== requestedEpoch) throw staleClientProfiles117();
+    if (expectedWorkshop() !== beforeWorkshop) throw staleClientProfiles117();
+    if (beforeWorkshop !== null && receipt.workshop !== beforeWorkshop) throw staleClientProfiles117();
+    if (beforeEpoch !== afterEpoch) throw staleClientProfiles117();
+    if (!matches(receipt)) throw new Error('La respuesta no coincide con la operación.');
+    scoped = { workshop: receipt.workshop, epoch: receipt.epoch };
+    guards.afterCommit(session);
+    return result;
+  };
+  return {
+    scope: () => {
+      if (scoped === null) return null;
+      try {
+        live();
+      } catch {
+        return null;
+      }
+      const workshop = expectedWorkshop();
+      if (workshop !== null && scoped.workshop !== workshop) return null;
+      return { workshop: scoped.workshop, epoch: scoped.epoch };
+    },
+    clientProfileProjection: async () => {
+      live();
+      const beforeEpoch = await currentEpoch();
+      const beforeWorkshop = expectedWorkshop();
+      live();
+      let result: ClientProfileProjectionResponse117;
+      try {
+        result = await accounts.clientProfileProjection();
+      } catch (error) {
+        if (!guards.isCurrent(session) || !guards.canWriteClients(session) || session.dataScope !== boundDataScope) {
+          throw staleClientProfiles117();
+        }
+        throw error;
+      }
+      live();
+      await project(null, result.workshop, result.epoch, beforeEpoch, beforeWorkshop);
+      return result;
+    },
+    readClientProfilesJournal: async () => {
+      try {
+        const context = await journalContext(false);
+        const raw = await session.store.getMeta(CLIENT_PROFILES_JOURNAL_KEY117);
+        if (typeof raw !== 'string' || raw === '') return null;
+        const afterEpoch = await currentEpoch();
+        if (afterEpoch !== context.epoch || expectedWorkshop() !== context.workshop
+          || session.dataScope !== boundDataScope || !guards.isCurrent(session) || liveUid() !== context.uid) return null;
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+        const envelope = parsed as { v?: unknown; uid?: unknown; dataScope?: unknown; workshop?: unknown; epoch?: unknown };
+        if (envelope.v !== 1 || envelope.uid !== context.uid
+          || envelope.workshop !== context.workshop || envelope.epoch !== context.epoch) return null;
+        return cleanJournal(parsed, context);
+      } catch {
+        return null;
+      }
+    },
+    writeClientProfilesJournal: async (journal: ClientProfilesJournal117 | null) => {
+      const context = await journalContext(true);
+      const cleaned = journal ? cleanJournal(journal, context) : null;
+      const stable = async (): Promise<void> => {
+        const afterEpoch = await currentEpoch();
+        if (afterEpoch !== context.epoch || expectedWorkshop() !== context.workshop
+          || session.dataScope !== boundDataScope || !guards.isCurrent(session) || liveUid() !== context.uid) {
+          throw staleClientProfiles117();
+        }
+      };
+      await stable();
+      if (!cleaned || (cleaned.pending.length === 0 && cleaned.undo === null)) {
+        await session.store.setMeta({ [CLIENT_PROFILES_JOURNAL_KEY117]: null });
+        return;
+      }
+      await session.store.setMeta({
+        [CLIENT_PROFILES_JOURNAL_KEY117]: JSON.stringify({ v: 1, ...context, pending: cleaned.pending, undo: cleaned.undo }),
+      });
+    },
+    join: (request: ClientProfileJoinRequest117) => mutate(
+      request.epoch,
+      () => accounts.join(request),
+      (receipt) => receipt.reversal === null && receipt.action === 'join' && receipt.opId === request.opId,
+    ),
+    keepSeparate: (request: ClientProfileKeepSeparateRequest117) => mutate(
+      request.epoch,
+      () => accounts.keepSeparate(request),
+      (receipt) => receipt.reversal === null && receipt.action === 'keep_separate' && receipt.opId === request.opId,
+    ),
+    split: (request: ClientProfileSplitRequest117) => mutate(
+      request.epoch,
+      () => accounts.split(request),
+      (receipt) => receipt.reversal === null && receipt.action === 'split' && receipt.opId === request.opId,
+    ),
+    undo: (request: ClientProfileUndoRequest117) => mutate(
+      request.epoch,
+      () => accounts.undo(request),
+      (receipt) => receipt.opId === request.opId && receipt.reversal?.opId === request.undoOpId,
+    ),
+  };
 }
 
 export interface Session {
@@ -472,6 +727,29 @@ export function useSession() {
   }
   const materialMerges = useMemo(
     () => session?.accounts ? createMaterialMergesSession(session.accounts, session, mergeGuards.current!) : null,
+    [session],
+  );
+  const clientProfiles = useMemo(
+    () => session?.accounts && session.linkedCode !== null
+      ? createClientProfilesSession117(session.accounts, session, {
+          isCurrent: (current) => sessionRef.current === current,
+          canWriteClients: (current) => {
+            const me = accountRef.current;
+            return current.linkedCode !== null && current.accounts !== null &&
+              accountOwnerRef.current === current && me !== null && me.uid === current.author &&
+              can(me, permissionFor('client'));
+          },
+          workshop: () => linkedWorkshop117(),
+          uid: (current) => {
+            const me = accountRef.current;
+            return current.linkedCode !== null && current.accounts !== null &&
+              accountOwnerRef.current === current && me !== null && me.uid === current.author ? me.uid : null;
+          },
+          afterCommit: (current) => {
+            if (sessionRef.current === current) void syncRef.current?.();
+          },
+        })
+      : null,
     [session],
   );
   const reminderVersion = useRef(0);
@@ -1751,6 +2029,8 @@ export function useSession() {
     session,
     /** #609: guarded material-merge calls for the current linked account; null in local/guest mode. */
     materialMerges,
+    /** #629: guarded client-profile calls for the current linked account; null in local/guest mode. */
+    clientProfiles,
     catalog: snapshot?.catalog ?? null,
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,

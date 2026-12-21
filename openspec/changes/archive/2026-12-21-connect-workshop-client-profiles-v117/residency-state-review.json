@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "connect-workshop-client-profiles-v117",
+  "issue": 629,
+  "reviewedOn": "2026-12-20",
+  "evidenceRef": "docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "F-10 conserva la entrada canónica a la residencia y añade el recorrido de fichas v1.17.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "P-133 entrega la comparación y reunificación reversibles previstas en el taller.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Ignacio aprobó el HTML v1.17 y delegó las decisiones de conexión y publicación.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La gestión técnica queda en #629 y la secuencia P-133 en el registro de flujos.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "La comprobación pública de la activación queda asentada en #629.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Se conserva la historia de cotizaciones, pedidos y pagos dentro del alcance de la residencia.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

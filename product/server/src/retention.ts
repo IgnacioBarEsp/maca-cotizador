@@ -271,12 +271,21 @@ async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): 
  */
 function clientGroupsSql(cutParam: number): string {
   return `WITH RECURSIVE
-       hop(start, node, depth) AS (
-         SELECT alias_id, target_id, 1 FROM client_alias
-         UNION ALL
-         SELECT hop.start, link.target_id, hop.depth + 1 FROM hop JOIN client_alias AS link ON link.alias_id = hop.node WHERE hop.depth < 32
+       all_edges(source, target) AS (
+         SELECT alias_id, target_id FROM client_alias
+         UNION
+         SELECT member.value, json_extract(r.fields, '$.primaryId')
+         FROM records AS r, json_each(json_extract(r.fields, '$.memberIds')) AS member
+         WHERE r.entity = 'reserved' AND r.deleted_at IS NULL
+           AND json_extract(r.fields, '$.kind') = 'client-profile-group'
+           AND json_extract(r.fields, '$.active') = 1
        ),
-       group_root(member, root) AS (SELECT start, node FROM hop WHERE node NOT IN (SELECT alias_id FROM client_alias)),
+       hop(start, node, depth) AS (
+         SELECT source, target, 1 FROM all_edges
+         UNION
+         SELECT hop.start, edge.target, hop.depth + 1 FROM hop JOIN all_edges AS edge ON edge.source = hop.node WHERE hop.depth < 32
+       ),
+       group_root(member, root) AS (SELECT start, node FROM hop WHERE node NOT IN (SELECT source FROM all_edges)),
        busy(root) AS (
          SELECT COALESCE(group_root.root, json_extract(work.fields, '$.clientId')) FROM records AS work
          LEFT JOIN group_root ON group_root.member = json_extract(work.fields, '$.clientId')

@@ -1,5 +1,20 @@
 import type { AccountAction, AccountEntry, AccountProfileInput, MyAccount } from '../../../shared/src/domain/accounts';
 import {
+  CLIENT_PROFILES_JOIN_PATH117,
+  CLIENT_PROFILES_KEEP_SEPARATE_PATH117,
+  CLIENT_PROFILES_PATH117,
+  CLIENT_PROFILES_SPLIT_PATH117,
+  CLIENT_PROFILES_UNDO_PATH117,
+  type ClientProfileErrorReason117,
+  type ClientProfileErrorResponse117,
+  type ClientProfileJoinRequest117,
+  type ClientProfileKeepSeparateRequest117,
+  type ClientProfileProjectionResponse117,
+  type ClientProfileResultResponse117,
+  type ClientProfileSplitRequest117,
+  type ClientProfileUndoRequest117,
+} from '../../../shared/src/domain/client-profiles-api117';
+import {
   MATERIAL_MERGE_PATH117,
   MATERIAL_MERGE_PREVIEW_PATH117,
   type MaterialMergeConfirmRequest117,
@@ -183,6 +198,63 @@ export class MaterialMergeError extends Error {
 
 export { MaterialMergeError as MaterialMergeApiError, MaterialMergeError as MaterialMergeRequestError };
 
+/** #629: a failed client-profile request keeps the server's typed code and reason. */
+export type ClientProfilesFailureBody = Omit<ClientProfileErrorResponse117, 'reason'> &
+  Omit<ErrorBody, 'reason'> & {
+    reason?: ClientProfileErrorReason117 | ErrorBody['reason'];
+  };
+
+export class ClientProfilesError extends Error {
+  readonly error: ErrorCode;
+  readonly code: ErrorCode;
+  readonly reason?: ClientProfileErrorReason117 | ErrorBody['reason'];
+  readonly status: number;
+  readonly body: ClientProfilesFailureBody;
+  readonly revoked?: ErrorBody['revoked'];
+  readonly account?: ErrorBody['account'];
+  readonly epoch?: string;
+  readonly restoredAtSeq?: number;
+  readonly minProtocolVersion?: number;
+
+  constructor(body: ClientProfilesFailureBody, status: number) {
+    super(body.message ?? 'No pude completar la operación de fichas. Revisa tu internet y vuelve a intentar.');
+    this.name = 'ClientProfilesError';
+    this.body = body;
+    this.status = status;
+    this.error = body.error;
+    this.code = body.error;
+    this.reason = body.reason;
+    this.revoked = body.revoked;
+    this.account = body.account;
+    this.epoch = body.epoch;
+    this.restoredAtSeq = body.restoredAtSeq;
+    this.minProtocolVersion = body.minProtocolVersion;
+  }
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isClientProfileProjection117(value: unknown): value is ClientProfileProjectionResponse117 {
+  return isObjectRecord(value)
+    && typeof value.workshop === 'string'
+    && typeof value.epoch === 'string'
+    && typeof value.baseSeq === 'number'
+    && Array.isArray(value.profiles)
+    && Array.isArray(value.groups)
+    && Array.isArray(value.suggestions)
+    && Array.isArray(value.separations)
+    && Array.isArray(value.receipts);
+}
+
+function isClientProfileResult117(value: unknown): value is ClientProfileResultResponse117 {
+  return isObjectRecord(value)
+    && (value.status === 'applied' || value.status === 'duplicate')
+    && isObjectRecord(value.receipt)
+    && typeof value.receipt.opId === 'string';
+}
+
 /** Account calls of a linked device: who it is, and for an administrator the people of the shop (P-21). */
 export class AccountClient {
   constructor(
@@ -233,6 +305,37 @@ export class AccountClient {
     });
   }
 
+  /** #629: reads the client-profile projection without changing data. */
+  clientProfileProjection(): Promise<ClientProfileProjectionResponse117> {
+    return this.callClientProfiles<ClientProfileProjectionResponse117>(
+      CLIENT_PROFILES_PATH117, { method: 'GET' }, isClientProfileProjection117,
+    );
+  }
+
+  join(request: ClientProfileJoinRequest117): Promise<ClientProfileResultResponse117> {
+    return this.callClientProfiles<ClientProfileResultResponse117>(
+      CLIENT_PROFILES_JOIN_PATH117, { method: 'POST', body: JSON.stringify(request) }, isClientProfileResult117,
+    );
+  }
+
+  keepSeparate(request: ClientProfileKeepSeparateRequest117): Promise<ClientProfileResultResponse117> {
+    return this.callClientProfiles<ClientProfileResultResponse117>(
+      CLIENT_PROFILES_KEEP_SEPARATE_PATH117, { method: 'POST', body: JSON.stringify(request) }, isClientProfileResult117,
+    );
+  }
+
+  split(request: ClientProfileSplitRequest117): Promise<ClientProfileResultResponse117> {
+    return this.callClientProfiles<ClientProfileResultResponse117>(
+      CLIENT_PROFILES_SPLIT_PATH117, { method: 'POST', body: JSON.stringify(request) }, isClientProfileResult117,
+    );
+  }
+
+  undo(request: ClientProfileUndoRequest117): Promise<ClientProfileResultResponse117> {
+    return this.callClientProfiles<ClientProfileResultResponse117>(
+      CLIENT_PROFILES_UNDO_PATH117, { method: 'POST', body: JSON.stringify(request) }, isClientProfileResult117,
+    );
+  }
+
   private async request(path: string, init: RequestInit, protocol: boolean): Promise<{ response: Response; body: unknown }> {
     const credential = this.credential();
     if (!credential) throw new Error('Entra con tu cuenta primero.');
@@ -277,6 +380,30 @@ export class AccountClient {
       throw new MaterialMergeError(failure, response.status);
     }
     return body as T;
+  }
+
+  private async callClientProfiles<T>(
+    path: string,
+    init: RequestInit,
+    valid: (body: unknown) => body is T,
+  ): Promise<T> {
+    const { response, body: raw } = await this.request(path, init, true);
+    const body = (isObjectRecord(raw) ? raw : {}) as Partial<ClientProfilesFailureBody> & Record<string, unknown>;
+    if (!response.ok) {
+      const failure: ClientProfilesFailureBody = {
+        ...body,
+        error: typeof body.error === 'string' ? body.error as ErrorCode : 'server_error',
+      };
+      throw new ClientProfilesError(failure, response.status);
+    }
+    if (!valid(raw)) {
+      throw new ClientProfilesError({
+        error: 'server_error',
+        reason: 'server_error',
+        message: 'La respuesta de fichas no es válida. Vuelve a intentar.',
+      }, response.status);
+    }
+    return raw;
   }
 }
 

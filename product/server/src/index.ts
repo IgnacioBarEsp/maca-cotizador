@@ -4,8 +4,23 @@ import { changeAccount, deleteOwnAccount, listAccounts, myAccount, requestAccess
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
 import { readClientGroup } from './club';
+import {
+  keepClientProfilesSeparateRoute117,
+  joinClientProfilesRoute117,
+  readClientProfiles117,
+  splitClientProfilesRoute117,
+  undoClientProfileOperationRoute117,
+} from './client-profile-routes117';
+import {
+  CLIENT_PROFILES_JOIN_PATH117,
+  CLIENT_PROFILES_KEEP_SEPARATE_PATH117,
+  CLIENT_PROFILES_PATH117,
+  CLIENT_PROFILES_SPLIT_PATH117,
+  CLIENT_PROFILES_UNDO_PATH117,
+  CLIENT_PROFILES_WRITES_PAUSED_REASON117,
+} from '../../shared/src/domain/client-profiles-api117';
 import { QueryBudget, countingDb } from './db-budget';
-import type { Env } from './env';
+import { clientProfilesWrites117Enabled, type Env } from './env';
 import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
 import { getImage, putImage } from './images';
 import { answerPublicPage, clientAddress, openPublicPage } from './public-page';
@@ -120,8 +135,34 @@ export default {
       const device = await authenticate(env, request);
       await limit(rawEnv, `uid:${device.uid}`);
 
-      if (request.method === 'POST' && url.pathname === MATERIAL_MERGE_PREVIEW_PATH117) {
-        const body = await readJson<Record<string, unknown>>(request);
+      if (request.method === 'GET' && url.pathname === CLIENT_PROFILES_PATH117) {
+        const projection = await readClientProfiles117(env);
+        return json({ ...projection, writable: clientProfilesWrites117Enabled(env) }, 200, diagnostics());
+      }
+      if (
+        request.method === 'POST'
+        && (url.pathname === CLIENT_PROFILES_JOIN_PATH117
+          || url.pathname === CLIENT_PROFILES_KEEP_SEPARATE_PATH117
+          || url.pathname === CLIENT_PROFILES_SPLIT_PATH117
+          || url.pathname === CLIENT_PROFILES_UNDO_PATH117)
+        && !clientProfilesWrites117Enabled(env)
+      ) {
+        throw new HttpError('not_allowed', { reason: CLIENT_PROFILES_WRITES_PAUSED_REASON117 } as never);
+      }
+      if (request.method === 'POST' && url.pathname === CLIENT_PROFILES_JOIN_PATH117) {
+        return json(await joinClientProfilesRoute117(env, device, await readJson<unknown>(request)), 200, diagnostics());
+      }
+      if (request.method === 'POST' && url.pathname === CLIENT_PROFILES_KEEP_SEPARATE_PATH117) {
+        return json(await keepClientProfilesSeparateRoute117(env, device, await readJson<unknown>(request)), 200, diagnostics());
+      }
+      if (request.method === 'POST' && url.pathname === CLIENT_PROFILES_SPLIT_PATH117) {
+        return json(await splitClientProfilesRoute117(env, device, await readJson<unknown>(request)), 200, diagnostics());
+      }
+      if (request.method === 'POST' && url.pathname === CLIENT_PROFILES_UNDO_PATH117) {
+        return json(await undoClientProfileOperationRoute117(env, device, await readJson<unknown>(request)), 200, diagnostics());
+      }
+
+      if (request.method === 'POST' && url.pathname === MATERIAL_MERGE_PREVIEW_PATH117) {        const body = await readJson<Record<string, unknown>>(request);
         return json(await previewMaterialMerge117(env, device, body, budget), 200, diagnostics());
       }
       if (request.method === 'POST' && url.pathname === MATERIAL_MERGE_PATH117) {

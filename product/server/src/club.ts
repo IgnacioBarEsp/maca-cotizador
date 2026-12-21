@@ -33,23 +33,83 @@ function parse(fields: string): Record<string, unknown> | null {
 const isInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value);
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
+export const CLIENT_GROUP_CTE117 = `WITH RECURSIVE
+       groups(id, primary_id, members) AS (
+         SELECT r.id, json_extract(r.fields, '$.primaryId'), json_extract(r.fields, '$.memberIds')
+         FROM records AS r
+         WHERE r.entity = 'reserved' AND r.deleted_at IS NULL
+           AND json_extract(r.fields, '$.kind') = 'client-profile-group'
+           AND json_extract(r.fields, '$.active') = 1
+           AND json_type(r.fields, '$.memberIds') = 'array'
+           AND json_array_length(r.fields, '$.memberIds') BETWEEN 1 AND 64
+           AND json_type(r.fields, '$.primaryId') = 'text'
+           AND length(json_extract(r.fields, '$.primaryId')) BETWEEN 1 AND 64
+           AND json_extract(r.fields, '$.primaryId') NOT GLOB '*[^A-Za-z0-9_-]*'
+           AND json_extract(r.fields, '$.primaryId') <> r.id
+       ),
+       parts(id, primary_id, value, type) AS (
+         SELECT g.id, g.primary_id, m.value, m.type
+         FROM groups AS g CROSS JOIN json_each(g.members) AS m
+       ),
+       valid_groups(id, primary_id) AS (
+         SELECT id, primary_id FROM parts
+         GROUP BY id, primary_id
+         HAVING COUNT(*) BETWEEN 1 AND 64
+           AND COUNT(*) = COUNT(DISTINCT value)
+           AND MAX(CASE WHEN type = 'text' AND value = primary_id THEN 1 ELSE 0 END) = 1
+           AND MIN(CASE WHEN type = 'text' AND length(value) BETWEEN 1 AND 64
+                        AND value NOT GLOB '*[^A-Za-z0-9_-]*' AND value <> id THEN 1 ELSE 0 END) = 1
+       ),
+       edges(a, b) AS (
+         SELECT alias_id, target_id FROM client_alias
+         UNION
+         SELECT p.primary_id, p.value FROM parts AS p JOIN valid_groups AS g ON g.id = p.id
+       ),
+       grp(id) AS (
+         SELECT ?
+         UNION
+         SELECT CASE WHEN link.a = grp.id THEN link.b ELSE link.a END
+         FROM edges AS link JOIN grp ON link.a = grp.id OR link.b = grp.id
+       )`;
+
 /**
- * Every client card of the group that `clientId` belongs to: `accept_merge` stores each merge as a `client_alias` row
- * (the absorbed card → the kept one) and empties the absorbed card, so the group follows those rows both ways until
- * nothing new appears. An absorbed card still names the group, so its orders still count. One recursive query; UNION
- * stops on a cycle.
+ * Every client card of the group that `clientId` belongs to: `client_alias` (the legacy #91 merges) plus the
+ * additive/reversible v1.17 membership groups kept as reserved `client-profile-group` records. One recursive query;
+ * UNION stops on a cycle. Reserved records are never sent by pull, so older readers keep reading p7 unchanged.
  */
 export async function readClientGroup(db: D1Database, clientId: string): Promise<string[]> {
   const { results } = await db.prepare(
-    `WITH RECURSIVE grp(id) AS (
-       SELECT ?
-       UNION
-       SELECT CASE WHEN link.alias_id = grp.id THEN link.target_id ELSE link.alias_id END
-       FROM client_alias AS link JOIN grp ON link.alias_id = grp.id OR link.target_id = grp.id
-     )
+    `${CLIENT_GROUP_CTE117}
      SELECT id FROM grp`,
   ).bind(clientId).all<{ id: string }>();
   return [...new Set([clientId, ...results.map((row) => row.id)])].sort();
+}
+
+/** SQL reusable: true when any active reversible membership group contains one of the ids bound by the caller. */
+export function activeClientProfileGroupSql117(idExpression: string): string {
+  return `EXISTS (
+    SELECT 1 FROM records AS r
+    WHERE r.entity = 'reserved' AND r.deleted_at IS NULL
+      AND json_extract(r.fields, '$.kind') = 'client-profile-group'
+      AND json_extract(r.fields, '$.active') = 1
+      AND EXISTS (
+        SELECT 1 FROM json_each(json_extract(r.fields, '$.memberIds')) AS member
+        WHERE member.value IN (${idExpression})
+      )
+  )`;
+}
+
+/** SQL reusable: true when any reversible history (active or split) names one of the ids. */
+export function clientProfileGroupHistorySql117(idExpression: string): string {
+  return `EXISTS (
+    SELECT 1 FROM records AS r
+    WHERE r.entity = 'reserved' AND r.deleted_at IS NULL
+      AND json_extract(r.fields, '$.kind') = 'client-profile-group'
+      AND EXISTS (
+        SELECT 1 FROM json_each(json_extract(r.fields, '$.memberIds')) AS member
+        WHERE member.value IN (${idExpression})
+      )
+  )`;
 }
 
 function toOrder(row: Row): ClubOrder | null {

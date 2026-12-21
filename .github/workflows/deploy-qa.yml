@@ -122,6 +122,9 @@ jobs:
       # Auditoría de publicación (m2): dirección https del aviso de privacidad aprobado (gate approved-privacy-notice).
       # Es una variable (no secreto) del entorno «qa» o del repositorio. Vacía, la web no dibuja la fila del aviso.
       EXPO_PUBLIC_PRIVACY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_URL }}
+      # #629 D-063: variable protegida del entorno «qa» (no secreta). Ausente o false publica el lector de fichas
+      # en pausa; solo el literal exacto true enciende las escrituras nuevas de reunir y separar.
+      QA_CLIENT_PROFILES_WRITES117: ${{ vars.QA_CLIENT_PROFILES_WRITES117 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -297,6 +300,8 @@ jobs:
           previous_es_lector_p7=false
           previous_es_lector_p7_pausa=false
           previous_es_lector_p7_activo=false
+          previous_es_lector_fichas=false
+          previous_fichas_estado=legado
           club_corte_previo=""
           club_corte_desde_metadata=false
           umask 077
@@ -316,6 +321,8 @@ jobs:
           }
           const prepararTallerP7 = env.PREPARAR_TALLER_P7 === 'true';
           const activarTallerP7 = env.ACTIVAR_TALLER_P7 === 'true';
+          // #629: ausente/false deja en pausa solo las escrituras nuevas de fichas; true exacto las enciende.
+          const clientProfilesWrites = env.QA_CLIENT_PROFILES_WRITES117 === 'true';
           if (prepararTallerP7 && activarTallerP7) {
             console.error('No se pueden preparar y activar el taller p7 en el mismo despacho.');
             process.exit(1);
@@ -361,6 +368,9 @@ jobs:
           delete config.vars.HOLD_MATERIAL_PRESENTATIONS117;
           delete config.vars.CLUB_HISTORICAL_CUTOFF117;
           config.vars.ORDER_EXTENSIONS117_ENABLED = 'true';
+          // #629: el lector en pausa actualiza lo ya reunido y usa los mismos callbacks; los flags p7
+          // de abajo permanecen idénticos. La variable sobrescribe cualquier valor heredado.
+          config.vars.CLIENT_PROFILES_WRITES117 = clientProfilesWrites ? 'true' : 'false';
           const p7WriterFlags = [
             'QUOTE_DRAFT_DISCARD117_ENABLED',
             'CLIENT_PROFILE_EXTENSIONS117_ENABLED',
@@ -546,6 +556,7 @@ jobs:
             fi
             pedidos_headers="$temporary/pedidos-compat-headers"
             club_corte_file="${temporary//\\//}/club-corte-previo"
+            fichas_previas_file="${temporary//\\//}/fichas-previas"
             pedidos_status=$(curl -sS --max-time 10 -D "$pedidos_headers" -o /dev/null --write-out '%{http_code}' "$api_origin/api/v1/health?cb=$GITHUB_RUN_ID-pedidos") || {
               echo "::error::No se pudo comprobar la compatibilidad del lector de pedidos. No se aplicaron migraciones."
               exit 1
@@ -560,7 +571,7 @@ jobs:
               taller_modo=normal
               taller_estado_esperado=activo
             fi
-            if [[ "$pedidos_status" != "401" ]] || ! tr -d '\r' < "$pedidos_headers" | awk -v expected="$previous" -v mode="$taller_modo" -v expected_state="$taller_estado_esperado" -v expected_sha="${GITHUB_SHA:-}" -v cutoff_file="$club_corte_file" '
+            if [[ "$pedidos_status" != "401" ]] || ! tr -d '\r' < "$pedidos_headers" | awk -v expected="$previous" -v mode="$taller_modo" -v expected_state="$taller_estado_esperado" -v expected_sha="${GITHUB_SHA:-}" -v cutoff_file="$club_corte_file" -v fichas_writes="${QA_CLIENT_PROFILES_WRITES117:-false}" -v fichas_file="$fichas_previas_file" '
               function canonical_iso_utc(v,    len, y, m, d, h, mi, s, days) {
                 len = length(v)
                 if (len != 20 && len != 24) return 0
@@ -583,6 +594,9 @@ jobs:
                 state_headers = 0; state_ok = 0; sha_headers = 0; sha_value = "";
                 taller_rev_headers = 0; taller_rev_ok = 0;
                 taller_state_headers = 0; taller_state_ok = 0;
+                fichas_rev_headers = 0; fichas_rev_ok = 0;
+                fichas_state_headers = 0; fichas_state_ok = 0; fichas_state = "";
+                fichas_ok = 0;
                 club_headers = 0; club_value = ""; club_ok = 0;
               }
               {
@@ -610,6 +624,13 @@ jobs:
                 } else if (name == "x-maca-taller-estado") {
                   taller_state_headers++
                   taller_state_ok = (value == expected_state)
+                } else if (name == "x-maca-fichas-revision") {
+                  fichas_rev_headers++
+                  fichas_rev_ok = (value == "1")
+                } else if (name == "x-maca-fichas-estado") {
+                  fichas_state_headers++
+                  fichas_state = value
+                  fichas_state_ok = (value == "pausa" || value == "activo")
                 } else if (name == "x-maca-club-corte") {
                   club_headers++
                   club_value = value
@@ -619,8 +640,18 @@ jobs:
               END {
                 if (!(revision_headers == 1 && revision_ok && version_headers == 1 && version_value == expected && state_headers == 1 && state_ok)) exit 1
                 if (sha_headers > 1) exit 1
+                fichas_ok = (fichas_rev_headers == 1 && fichas_rev_ok && fichas_state_headers == 1 && fichas_state_ok)
+                if (!fichas_ok && !(fichas_rev_headers == 0 && fichas_state_headers == 0)) exit 1
+                if (fichas_writes == "true") {
+                  if (!fichas_ok) exit 1
+                  if (fichas_state == "pausa") {
+                    if (!(length(expected_sha) == 40 && expected_sha ~ /^[0-9a-f]+$/ && sha_headers == 1 && sha_value == expected_sha)) exit 1
+                  } else if (fichas_state != "activo") exit 1
+                }
                 if (mode == "preparacion" && taller_rev_headers == 0 && taller_state_headers == 0) {
                   if (club_headers != 0) exit 1
+                  if (fichas_ok) print fichas_state > fichas_file; else print "legado" > fichas_file
+                  close(fichas_file)
                   exit 0
                 }
                 if (!(taller_rev_headers == 1 && taller_rev_ok && taller_state_headers == 1 && taller_state_ok)) exit 1
@@ -628,10 +659,14 @@ jobs:
                 if (!(club_headers == 1 && club_ok)) exit 1
                 print club_value > cutoff_file
                 close(cutoff_file)
+                if (fichas_ok) print fichas_state > fichas_file; else print "legado" > fichas_file
+                close(fichas_file)
                 exit 0
               }
             '; then
-              if [[ "$taller_modo" == "preparacion" ]]; then
+              if [[ "${QA_CLIENT_PROFILES_WRITES117:-false}" == "true" ]]; then
+                echo "::error::No se puede habilitar QA_CLIENT_PROFILES_WRITES117: la versión previa debe ser un lector de fichas #629 compatible con x-maca-fichas-revision: 1 y x-maca-fichas-estado: pausa|activo únicos sobre el lector p7 permitido; si el lector previo está en pausa exige x-maca-release-sha único igual al GITHUB_SHA de este despacho (${GITHUB_SHA:-}), y si está activo permite una publicación normal posterior ya verificada. No se aplicaron migraciones."
+              elif [[ "$taller_modo" == "preparacion" ]]; then
                 echo "::error::La versión previa de la API no es la base p6 activa verificada ni el lector p7 en pausa con x-maca-club-corte único canónico (x-maca-pedidos-revision: 1, x-maca-pedidos-version: $previous, x-maca-pedidos-estado: activo, x-maca-taller-revision: 7, x-maca-taller-estado: pausa). No se aplicaron migraciones."
               elif [[ "$taller_modo" == "activacion" ]]; then
                 echo "::error::La versión previa de la API no es el lector p7 en pausa del mismo GITHUB_SHA con x-maca-club-corte único canónico (x-maca-pedidos-version: $previous, x-maca-taller-revision: 7, x-maca-taller-estado: pausa, x-maca-release-sha: ${GITHUB_SHA:-}). Publica primero con preparar_taller_p7=true desde este mismo commit. No se aplicaron migraciones."
@@ -641,6 +676,18 @@ jobs:
               exit 1
             fi
             previous_es_lector_pedidos=true
+            previous_fichas_estado=legado
+            if [[ -s "$fichas_previas_file" ]]; then
+              previous_fichas_estado=$(tr -d '\r\n' < "$fichas_previas_file")
+            fi
+            case "$previous_fichas_estado" in
+              pausa|activo) previous_es_lector_fichas=true ;;
+              legado) previous_es_lector_fichas=false ;;
+              *)
+                echo "::error::No se pudo determinar el estado previo de fichas #629. No se aplicaron migraciones."
+                exit 1
+                ;;
+            esac
             if [[ "$taller_modo" == "preparacion" ]]; then
               if tr -d '\r' < "$pedidos_headers" | grep -qi '^x-maca-taller-revision:[[:space:]]*7[[:space:]]*$'; then
                 previous_es_taller_p7=pausa
@@ -761,6 +808,7 @@ jobs:
             tr -d '\r' < "$headers" | awk -v expected_version="$version" -v expected_sha="${GITHUB_SHA:-}" \
               -v expected_pedidos="$pedidos_estado_esperado" -v expected_presentaciones="$presentaciones_estado_esperado" \
               -v expected_taller="$taller_p7_estado_esperado" -v expected_club_corte="$expected_club" \
+              -v expected_fichas="$fichas_estado_esperado" \
               -v club_desde_metadata="$club_desde_metadata" '
               function canonical_iso_utc(v,    len, y, m, d, h, mi, s, days) {
                 len = length(v)
@@ -790,6 +838,8 @@ jobs:
                 pedidos_state_headers = 0; pedidos_state_ok = 0;
                 taller_rev_headers = 0; taller_rev_ok = 0;
                 taller_state_headers = 0; taller_state_ok = 0;
+                fichas_rev_headers = 0; fichas_rev_ok = 0;
+                fichas_state_headers = 0; fichas_state_ok = 0;
                 release_sha_headers = 0; release_sha_ok = 0;
                 club_headers = 0; club_value = ""; club_ok = 0;
               }
@@ -830,6 +880,12 @@ jobs:
                 } else if (name == "x-maca-taller-estado") {
                   taller_state_headers++
                   taller_state_ok = (value == expected_taller)
+                } else if (name == "x-maca-fichas-revision") {
+                  fichas_rev_headers++
+                  fichas_rev_ok = (value == "1")
+                } else if (name == "x-maca-fichas-estado") {
+                  fichas_state_headers++
+                  fichas_state_ok = (value == expected_fichas)
                 } else if (name == "x-maca-release-sha") {
                   release_sha_headers++
                   release_sha_ok = (value == expected_sha)
@@ -852,6 +908,8 @@ jobs:
                   pedidos_state_headers == 1 && pedidos_state_ok &&
                   taller_rev_headers == 1 && taller_rev_ok &&
                   taller_state_headers == 1 && taller_state_ok &&
+                  fichas_rev_headers == 1 && fichas_rev_ok &&
+                  fichas_state_headers == 1 && fichas_state_ok &&
                   release_sha_headers == 1 && release_sha_ok &&
                   club_headers == 1 && club_ok &&
                   ((expected_club_corte != "" && club_value == expected_club_corte) ||
@@ -874,6 +932,13 @@ jobs:
             taller_p7_estado_esperado=pausa
           else
             taller_p7_estado_esperado=activo
+          fi
+          # #629: la variable protegida (no secreta) solo enciende con el literal exacto true; ausente o false
+          # publica el lector de fichas en pausa. Es independiente de las fases p7.
+          if [[ "${QA_CLIENT_PROFILES_WRITES117:-false}" == "true" ]]; then
+            fichas_estado_esperado=activo
+          else
+            fichas_estado_esperado=pausa
           fi
           # UUID del despliegue nuevo exacto: una sola versión activa al 100 %, distinta de la anterior.
           new_worker_version() {
@@ -977,6 +1042,32 @@ jobs:
               echo "FAIL QA. Rollback bloqueado: la publicación normal p7 solo puede volver al taller p7 activo verificado." >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
+          fi
+          # #629: recuperación segura de fichas. La primera activación (true con lector previo en pausa) solo puede
+          # volver al lector de fichas compatible previo en pausa ya verificado; la actualización activa ordinaria
+          # (true con lector previo activo) conserva el activo compatible; el lector en pausa puede volver a un
+          # lector de fichas compatible (pausa o activo) y solo admite el legado ausente en la publicación inicial false.
+          fichas_prev_pausa=false
+          fichas_prev_activo=false
+          fichas_prev_legado=false
+          if [[ "${previous_es_lector_fichas:-false}" == "true" ]]; then
+            case "${previous_fichas_estado:-}" in
+              pausa) fichas_prev_pausa=true ;;
+              activo) fichas_prev_activo=true ;;
+            esac
+          elif [[ "${previous_es_lector_fichas:-false}" == "false" && "${previous_fichas_estado:-legado}" == "legado" ]]; then
+            fichas_prev_legado=true
+          fi
+          if [[ "${QA_CLIENT_PROFILES_WRITES117:-false}" == "true" ]]; then
+            if [[ "$fichas_prev_pausa" != "true" && "$fichas_prev_activo" != "true" ]]; then
+              echo "::error::Rollback bloqueado: la versión anterior no quedó verificada como lector de fichas #629 compatible."
+              echo "FAIL QA. Rollback bloqueado: #629 solo puede volver a su lector de fichas compatible verificado (primera activación al previo en pausa exacto; actualización habitual al activo previo)." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          elif [[ "$fichas_prev_pausa" != "true" && "$fichas_prev_activo" != "true" && "$fichas_prev_legado" != "true" ]]; then
+            echo "::error::Rollback bloqueado: el estado previo de fichas #629 no quedó verificado."
+            echo "FAIL QA. Rollback bloqueado: #629 no puede volver a un lector de fichas no verificado." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           if wrangler rollback "$previous" --yes --message "Restauración automática de QA" >"$temporary/rollback" 2>&1; then
             echo "FAIL QA. Wrangler restauró la versión anterior. Las migraciones D1 no se revierten." >> "$GITHUB_STEP_SUMMARY"
