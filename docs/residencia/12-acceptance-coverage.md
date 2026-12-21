@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**665 de 1287 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (20 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**665 de 1305 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -975,6 +975,24 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Compare and reunite customer profiles without rewriting their business history | Separate profiles after new work on the primary profile | Vitest `product/server/test/client-profiles117.test.ts` “sugiere sólo por teléfono normalizado, conserva filas y documentos, y proyecta/deshace con recibos mínimos” |
 | Compare and reunite customer profiles without rewriting their business history | Refuse stale, cross-workshop, or unsafe changes | Vitest `product/server/test/client-profiles117.test.ts` “aborta con club_changed si un alias #91 entra entre la lectura del grafo y la instantánea del Club” |
 | Compare and reunite customer profiles without rewriting their business history | Recover memberships and older profiles | Manual `docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md` “El respaldo diario recuperó la membresía y el recibo con sus identificadores intactos.” |
+| Canon web v1.18 y alcance del protocolo | Un cambio visible posterior a la elección de v1.18 | sin cobertura |
+| Canon web v1.18 y alcance del protocolo | Se consulta la fuente privada | sin cobertura |
+| Canon web v1.18 y alcance del protocolo | Una pieza queda en tránsito | sin cobertura |
+| Canon web v1.18 y alcance del protocolo | Se consulta el canon de folio | sin cobertura |
+| Selección, estados y piezas del taller v1.18 | Se elige una fila o un control | sin cobertura |
+| Selección, estados y piezas del taller v1.18 | Se muestra un estado del pedido v1.18 | sin cobertura |
+| Selección, estados y piezas del taller v1.18 | Se muestra el estado legado P-53 | sin cobertura |
+| Selección, estados y piezas del taller v1.18 | Se abre y se cierra una hoja | sin cobertura |
+| Selección, estados y piezas del taller v1.18 | Un vacío o un detalle iconográfico | sin cobertura |
+| Escritorio, medidas y temas v1.18 | Se abre la web en escritorio | sin cobertura |
+| Escritorio, medidas y temas v1.18 | Se abre Clientes desde 1100 px | sin cobertura |
+| Escritorio, medidas y temas v1.18 | Clientes se compone a 1024 px | sin cobertura |
+| Escritorio, medidas y temas v1.18 | Se cambia de tema | sin cobertura |
+| Escritorio, medidas y temas v1.18 | Se revisan medidas y tipografía | sin cobertura |
+| Movimiento y salvaguardas v1.18 | Se activa movimiento reducido | sin cobertura |
+| Movimiento y salvaguardas v1.18 | Una acción mueve dinero o borra | sin cobertura |
+| Movimiento y salvaguardas v1.18 | Una acción es irreversible | sin cobertura |
+| Movimiento y salvaguardas v1.18 | Se usa un tiempo de movimiento | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

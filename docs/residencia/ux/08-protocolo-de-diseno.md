@@ -9,6 +9,14 @@ Es la única fuente para diseñar o cambiar algo visible de la app. El contrato 
 los aprendizajes de #121 ([09](09-aprendizajes-121.md)) y las reglas de calibración R1 a R28 son historia: explican
 cómo se llegó aquí y no se leen para diseñar. La landing está cerrada (#195) y sus notas viven en `landing/README.md`.
 
+**Alcance v1.18 (21 diciembre de 2026).** El HTML final v1.18, elegido por Ignacio el 21 de diciembre de 2026, es la
+referencia visual y de comportamiento de la **Web** y manda sobre lo desplegado, v1.17, las guías y las alternativas
+en alcance WEB (D-064). D-046 queda sustituida para WEB, no es una mera precisión. El HTML v1.17 es la línea base de
+lo ya construido; las piezas en tránsito entre ambos no son canon nuevo. El diseño vencedor es el HTML final: no se
+abren variantes para revisar el canon ahora; cada cambio visible posterior conserva su revisión de diseño de 08. Este
+documento registra los recados de producto resumidos en #596 sin duplicar el canon completo ni adjuntar entregables
+privados. El canon de folio de la landing rige la consulta pública, no el talón ni el folio interno.
+
 **Gana la mejor variante, no la más obediente (#227).** Estas reglas son el punto de partida, no un techo. Se elige la
 variante que mejor resuelve la tarea según:
 - las cuatro preguntas;
@@ -83,7 +91,9 @@ La escala es de partida: un papel nuevo se propone igual que un rol de color.
 **Mínimos** (se miden en cada variante, antes de elegir):
 - **Margen:** 20 en el contenido.
 - **Objetivo táctil:** 48.
-- **Radios:** hoja 24, tarjeta 16, control 4 (botón, campo, opción y buscador). La cápsula queda solo en la pestaña elegida de la barra.
+- **Radios:** hoja 24, tarjeta 16, control 4 (botón, campo, opción y buscador). El radio de control de 4 px es una propiedad distinta de la rejilla y la tipografía.
+- **Espaciado y tipografía:** rejilla de espaciado en múltiplos de 4 px y escala tipográfica de 9 pasos. La cápsula queda solo en la pestaña elegida de la barra; **sin píldoras en la web del taller**, con excepción explícita para la consulta pública temática de la landing.
+- **Selección (v1.18):** trazo dorado en lo elegido; en listas, el círculo pasa a estrella solo al elegir, como señal de selección independiente del indicador visual de estado. El dorado refuerza y nunca sustituye el texto, la leyenda ni el contraste.
 - **Contraste por par.** Cada par de primer plano y fondo se valida sobre su fondo real (superficie, papel, selección,
   foto) en cada tema implementado (hoy, Día): texto ≥4.5:1; indicador, borde de control o ícono que lleva un estado ≥3:1. Medidos en Día:
   `gold` sobre crema 2.15:1, nunca solo; `fieldLine` sobre crema 3.14:1; sobre `priceSelected`, `ink` 7.35:1, `muted`
@@ -92,10 +102,7 @@ La escala es de partida: un papel nuevo se propone igual que un rol de color.
   prueban así: se permite reflujo, más altura o una navegación adaptada, siempre con los rótulos completos, el foco
   visible y objetivos de 48. **Incumplimiento conocido:** la barra y el riel limitan hoy sus rótulos a 1.2×
   (`ONE_LINE_MAX_SCALE` en `kit.tsx`); seguimiento en #392 y en la fila P-42 de la galería.
-- **Anchos (P-42).** Bajo 1024 px, columna a lo ancho con margen 20 y barra inferior. Desde 1024 px las pestañas pasan a
-  un riel a la izquierda, con margen exterior 16. El contenido es una columna de 720 px, el ancho de lectura por
-  defecto (no un mínimo: una pantalla de utilidad puede ser más estrecha, como los 460 de P-32): entre 1024
-  y 1159 px el riel la desplaza a la derecha, y desde 1160 px se centra en la vista.
+- **Anchos (P-42; v1.18).** En la Web v1.18, desde 851 px hay barra superior única de escritorio. Clientes se muestra con lista y ficha lado a lado desde 1100 px; a 1024 px se compone dentro del ancho, sin constituir un nuevo breakpoint de navegación. El efecto visual es el mismo en escritorio. Mientras un change no aplique v1.18, la base P-42 conserva su medida (barra inferior bajo 1024 px; desde 1024 px, riel a la izquierda con margen exterior 16, columna de 720 px y centrada desde 1160 px) y los mínimos de esta sección.
 
 Detalles de la casa (`product-experience`): fecha «8 de diciembre», con el año solo si no es el actual; hora «11:17 p. m.»;
 comillas «»; singular con 1; ninguna cifra sola en su línea.
@@ -144,6 +151,11 @@ fila de la galería dice alcance, motivo y evidencia. Parecerse a otra pantalla 
 | Menú ⋮ arriba a la derecha (P-33) | Las acciones raras de toda una ficha, como dejar de ofrecer o borrar un ramo; cada una abre la ventana de la casa nacida del ⋮ | La acción principal o frecuente, guardar, la acción de una sola fila, listas y pantallas de utilidad |
 | Moño | Bajo el título de Ajustes, Ayuda, Preferencias y Reglas; al cerrar la cinta de un pedido convertido; junto a «Clienta de casa» | Divisor o adorno en pantallas de trabajo |
 
+**Piezas v1.18.** En la web del taller no se usan píldoras; la excepción explícita es la consulta pública temática de
+la landing. La selección se marca con trazo dorado y, en listas, con el círculo que pasa a estrella solo al elegir,
+independiente del indicador visual de estado. Toda hoja nace del control que la abre y, al cerrarse, devuelve el foco
+a ese control.
+
 ## 4. Cómo se diseña
 
 **Proceso proporcional.** Un **ajuste** cambia un valor, un texto o una alineación, sin tocar flujo, alcance ni riesgo:
@@ -190,12 +202,13 @@ Todo lo que carga, se vacía o falla se diseña con su pantalla, no después.
 
 - **Vacío, en tres casos distintos.** Vacío inicial: qué va aquí y cómo empezar, con la acción junto. Sin resultados: qué
   se buscó y cómo quitar el filtro. Sin cuenta: qué vive en la cuenta, con «Entrar» y la forma de seguir aquí (P-31).
+  En v1.18 los vacíos se dibujan además de explicar qué va y cómo empezar.
 - **Carga.** Reserva el espacio final: nada salta cuando llega. Skeleton solo si anticipa la forma del contenido (P-14:
   marco quieto primero, pulso solo en esperas largas); si no, una línea de estado. Sin spinners repetidos.
 - **Error.** Dice qué pasó y qué hacer, junto a lo que falló, y conserva lo escrito.
 - **Avisos breves.** Un aviso que pide actuar va junto al dato que lo provoca. Los demás son de baja prioridad: no tapan la acción, no llevan lo único que importa y el lector de pantalla los anuncia.
-- **Deshacer.** Junto al dato, de preferencia, o en un snackbar con tiempo suficiente y alcanzable con teclado.
-- **Estado del pedido.** Glifo más palabra, sin caja: un círculo de 16 que se llena por cuartos y la palabra en tinta (P-53). «Cancelado» lleva el trazo punteado. La palabra lleva el significado; el glifo es decorativo para el lector de pantalla.
+- **Deshacer y confirmación.** Deshacer se ofrece para borrados y acciones que mueven dinero, junto al dato, de preferencia, o en un snackbar con tiempo suficiente y alcanzable con teclado; lo irreversible pide confirmación antes de ejecutarse. Deshacer y confirmación no son sustitutos intercambiables.
+- **Estado del pedido.** En el legado P-53 es glifo más palabra, sin caja: un círculo de 16 que se llena por cuartos y la palabra en tinta; «Cancelado» lleva el trazo punteado. En v1.18 los estados se leen con texto o leyenda: amarillo apartado, azul armando, verde listo, lila en camino y crema entregado; el color nunca es la única señal. La palabra lleva el significado; el glifo es decorativo para el lector de pantalla. El círculo→estrella de las listas es selección al elegir, no el indicador visual de estado.
 - **Guardado y dinero.** El indicador usa una lista cerrada de textos, cada uno con su glifo y sin fondo: neutro si no hay nada pendiente, ocre si algo espera y `danger` si pide resolver. «Sin anticipo» es texto en ocre. Ningún glifo del indicador es un círculo.
 
 ## 6. Acceso
@@ -208,23 +221,25 @@ aunque la regla 8 pida pocas palabras.
 ## 7. Íconos, fotos e ilustraciones
 
 - **Íconos.** Con rótulo visible, salvo el ⋮ (P-33), que lleva nombre accesible, y los decorativos, que se ocultan
-  al lector de pantalla. Relleno o contorno solo si aclara la selección (relleno = elegido) o el avance de un pedido (el círculo de estado, P-53), no como adorno.
+  al lector de pantalla. Relleno o contorno solo si aclara la selección (relleno = elegido) o el avance de un pedido (el círculo de estado, P-53 legado), no como adorno. En v1.18 todo detalle iconográfico que comunica algo lleva nombre accesible; los decorativos se ocultan al lector de pantalla.
 - **Fotos e ilustraciones.** Cada una tiene un propósito, un texto alternativo (o se marca decorativa), un respaldo si no
   carga y cuidado de privacidad: sin datos de clientas ni caras sin permiso. En zonas de trabajo, fotos reales del
   taller antes que imágenes generadas por IA.
 
 ## 8. Movimiento
 
-El movimiento responde a un toque o explica un cambio de lugar; nunca adorna. Usa los tiempos y curvas de `motion` en
-`theme.ts` y respeta el movimiento reducido (Animaciones Reducidas). La háptica es opcional y siempre va con una señal
-visible.
+El movimiento responde a un toque o explica un cambio de lugar; nunca adorna. En la Web v1.18 usa los tiempos de
+120, 180, 220, 260, 400 y 800 ms y las curvas de `motion` en `theme.ts` cuando existan. Con movimiento reducido se
+mantienen señales estáticas y se limitan los efectos; nunca se quitan las salvaguardas de la regla 9: Deshacer para
+borrados y acciones que mueven dinero, y confirmación antes de lo irreversible. Los mínimos accesibles de §1 se
+preservan también con movimiento reducido. La háptica es opcional y siempre va con una señal visible.
 
 ## 9. Temas
 
-Se declaran dos temas: **Día** (los valores de §1) y **Oscuro**. Cada rol tiene un valor semántico por tema, y cada par
-se verifica sobre los fondos reales de ese tema. Oscuro aún no tiene valores en `theme.ts`: el change que lo programe
-define cada rol y adjunta la medición de sus pares (pregunta abierta de la auditoría v2). Solo
-se miden los temas implementados: un cambio en Día no obliga a definir Oscuro.
+Se declaran dos temas: **Día** (los valores de §1) y **Noche** (el «Oscuro» de documentos anteriores). Cada rol tiene
+un valor semántico por tema, y cada par se verifica sobre los fondos reales de ese tema; los mínimos de contraste de §1
+se cumplen en ambos. El change que programe un tema define cada rol en `theme.ts` y adjunta la medición de sus pares.
+Solo se miden los temas implementados: un cambio en Día no obliga a inventar valores de Noche.
 
 ## Pantallas de referencia
 

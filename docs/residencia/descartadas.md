@@ -1,6 +1,6 @@
 # Descartadas de v1.17 · para revisar después del prototipo
 
-Ignacio eligió el HTML v1.17 como única referencia visual el 17 de diciembre de 2026. Esta lista guarda ideas y diferencias para decidir después. Nada de aquí queda aprobado para entrega a MACA. Se conservan los datos y el historial de decisiones.
+Ignacio eligió el HTML final v1.18 como referencia visual y de comportamiento de la Web el 21 de diciembre de 2026 (D-064); manda sobre lo desplegado, v1.17, las guías y las alternativas en alcance WEB. El HTML v1.17 queda como línea base y las piezas en tránsito no son canon. Esta lista guarda ideas y diferencias de v1.17 para decidir después. Nada de aquí queda aprobado para entrega a MACA. Se conservan los datos y el historial de decisiones.
 
 ## Ideas aplazadas de [#176](https://github.com/IgnacioBarEsp/maca-cotizador/issues/176)
 
