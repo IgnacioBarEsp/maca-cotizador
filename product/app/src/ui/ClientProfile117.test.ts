@@ -24,7 +24,7 @@ function client(overrides: Partial<ExtraRecord> = {}): ClientRecord {
   };
 }
 
-async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save'] } = {}) {
+async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save']; focusHeading?: boolean; onHeadingFocused?: () => void } = {}) {
   const props: ClientsProps117 = {
     people: {
       clients: [current],
@@ -41,6 +41,8 @@ async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117;
     client: current, props, back() {}, edit() {},
     ...(extra.photoUndo ? { photoUndo: extra.photoUndo } : {}),
     ...(extra.onPhotoUndone ? { onPhotoUndone: extra.onPhotoUndone } : {}),
+    ...(extra.focusHeading ? { focusHeading: true } : {}),
+    ...(extra.onHeadingFocused ? { onHeadingFocused: extra.onHeadingFocused } : {}),
   }));
   await settle();
 }
@@ -196,6 +198,25 @@ describe('ClientProfile117 · P-131 retrato e Instagram', () => {
     expect(save).toHaveBeenCalledWith('c1', { ...base, portrait117: avatar }, base);
     expect(onPhotoUndone).toHaveBeenCalledTimes(1);
     expect(byTestId(screen.container, 'client-photo-restored')?.textContent).toBe('Foto recuperada.');
+  });
+
+  it('tras guardar enfoca el encabezado de la ficha una vez y respeta el foco prioritario de Deshacer', async () => {
+    vi.stubEnv('EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED', 'true');
+    const onHeadingFocused = vi.fn();
+    await show(client(), { focusHeading: true, onHeadingFocused });
+    const heading = byText(screen.container, 'Clienta Ficticia', 'h1');
+    expect(heading).not.toBeNull();
+    expect(propsOf(heading!)?.tabIndex).toBe(-1);
+    expect(screen.document.activeElement).toBe(heading);
+    expect(onHeadingFocused).toHaveBeenCalledTimes(1);
+
+    const avatar = jpeg();
+    const base: ClientInput117 = {
+      name: 'Clienta Ficticia', phone: '+525550000142', channel: 'whatsapp', notes: '',
+      portrait117: null, instagramHandle117: null,
+    };
+    await show(client({ portrait117: null }), { focusHeading: true, photoUndo: { photo: avatar, base } });
+    expect(screen.document.activeElement).toBe(byTestId(screen.container, 'client-photo-undo'));
   });
 
   it('si la retirada chocó con otro teléfono no pisa el cambio remoto', async () => {

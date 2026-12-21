@@ -19,7 +19,7 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void }) {
   const writers = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -31,9 +31,18 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const startDialogRef = useRef<HTMLDialogElement>(null);
   const contactRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { if (photoUndo) { setUndoResolved(false); undoRef.current?.focus?.(); } }, [photoUndo]);
+  useEffect(() => {
+    if (!focusHeading) return;
+    if (photoUndo || club?.status || club?.club?.notice) { onHeadingFocused?.(); return; }
+    const heading = headingRef.current;
+    if (!heading) return;
+    try { heading.focus({ preventScroll: true }); } catch { heading.focus?.(); }
+    onHeadingFocused?.();
+  }, [focusHeading]);
   useEffect(() => {
     let live = true;
     setPaired(null);
@@ -135,7 +144,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     <div className="stack" data-testid="client-profile">
       <div className="head">
         <button type="button" className="btn light" data-testid="client-back" onClick={back}>Volver</button>
-        <h1>{current.name}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>{current.name}</h1>
         <button type="button" className="btn light" data-testid="client-edit" onClick={edit}>Editar ficha</button>
       </div>
 

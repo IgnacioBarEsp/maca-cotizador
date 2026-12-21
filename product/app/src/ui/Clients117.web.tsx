@@ -58,6 +58,7 @@ export function Clients117(props: ClientsProps117) {
   const [live, setLive] = useState(false);
   const [err, setErr] = useState('');
   const [photoUndo, setPhotoUndo] = useState<{ id: string; undo: PortraitUndo117 } | null>(null);
+  const [headingFocusId, setHeadingFocusId] = useState<string | null>(null);
   const dlg = useRef<HTMLDialogElement | null>(null);
   const formCloseRef = useRef<(() => void) | null>(null);
   // Club Florece (#566): the garden of the open profile, reloaded when the orders or this browser's redemptions change.
@@ -260,18 +261,20 @@ export function Clients117(props: ClientsProps117) {
     if (el?.open) el.close();
     props.cancel();
   };
-  const choose = (id: string) => { if (props.pick) { props.pick(id); return; } setPhotoUndo(null); setSel(id); setMode('profile'); };
-  const toList = () => { setEd(null); setPhotoUndo(null); setSel(null); setClubStatus(null); setMode('list'); };
-  const newClient = () => { setEd(null); setPhotoUndo(null); setSeed(q); setMode('form'); };
+  const choose = (id: string) => { if (props.pick) { props.pick(id); return; } setHeadingFocusId(null); setPhotoUndo(null); setSel(id); setMode('profile'); };
+  const toList = () => { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setClubStatus(null); setMode('list'); };
+  const newClient = () => { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSeed(q); setMode('form'); };
   const saved = (id: string, channel?: ClientRecord['channel'], undo?: PortraitUndo117) => {
     setEd(null);
     if (props.pick) { props.pick(id, channel); return; }
     setPhotoUndo(undo ? { id, undo } : null);
     setSel(id);
     setMode('profile');
+    setHeadingFocusId(id);
   };
 
   const closeForm = () => {
+    setHeadingFocusId(null);
     if (history) { props.cancel(); return; }
     if (picker) { toList(); return; }
     if (ed) { setEd(null); setMode('profile'); return; }
@@ -284,7 +287,7 @@ export function Clients117(props: ClientsProps117) {
   };
 
   useEffect(() => {
-    if (bin.moved && sel === bin.moved.id) { setEd(null); setPhotoUndo(null); setSel(null); setMode('list'); }
+    if (bin.moved && sel === bin.moved.id) { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setMode('list'); }
   }, [bin.moved, sel]);
 
   const rows = live ? searchClients([...props.people.clients], q) : [];
@@ -292,13 +295,14 @@ export function Clients117(props: ClientsProps117) {
   const toBin = !picker && !history && bin.available && selected
     ? () => { bin.open('client', selected.id, selected.name); }
     : undefined;
-  const startEdit = () => { if (!selected) { toList(); return; } setPhotoUndo(null); setEd(selected); setSeed(selected.name); setMode('form'); };
+  const startEdit = () => { setHeadingFocusId(null); if (!selected) { toList(); return; } setPhotoUndo(null); setEd(selected); setSeed(selected.name); setMode('form'); };
   const openReward = () => {
     if (clubHeldRef.current || actionBusyRef.current) return;
+    setHeadingFocusId(null);
     setClubStatus(null);
     setMode('reward');
   };
-  const toProfile = () => { setMode('profile'); };
+  const toProfile = () => { setHeadingFocusId(null); setMode('profile'); };
   const statusFor = (scope: string, clientId: string, text: string, tone: 'info' | 'error', opId?: string): void => {
     setClubStatus({ scope, clientId, ...(opId !== undefined ? { opId } : {}), text, tone });
   };
@@ -328,6 +332,7 @@ export function Clients117(props: ClientsProps117) {
       });
       statusFor(scope, clientId, clubPendingNotice117('redeem', onlineRef.current), 'info', result.opId);
       setClubTick((tick) => tick + 1);
+      setHeadingFocusId(null);
       setMode('profile');
     } finally {
       actionBusyRef.current = false;
@@ -412,7 +417,7 @@ export function Clients117(props: ClientsProps117) {
   const body = mode === 'form'
     ? <ClientForm117 people={props.people} original={ed} seed={seed} close={closeForm} saved={saved} requestCloseRef={formCloseRef} />
     : mode === 'profile' && selected
-      ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} club={clubProps} {...(toBin ? { toBin } : {})} {...(photoUndo?.id === selected.id ? { photoUndo: photoUndo.undo, onPhotoUndone: () => setPhotoUndo(null) } : {})} />
+      ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} club={clubProps} {...(toBin ? { toBin } : {})} {...(photoUndo?.id === selected.id ? { photoUndo: photoUndo.undo, onPhotoUndone: () => setPhotoUndo(null) } : {})} focusHeading={headingFocusId === selected.id} onHeadingFocused={() => setHeadingFocusId((current) => (current === selected.id ? null : current))} />
       : mode === 'reward' && selected && hasClub
         ? (clubState === 'loading' && club === null
           ? <p role="status">Cargando el jardín…</p>
