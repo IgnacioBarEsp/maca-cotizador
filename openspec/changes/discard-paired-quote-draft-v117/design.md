@@ -4,7 +4,7 @@ Desde el borrador, ⋮ abre Opciones de cotización. Descartar borrador abre la 
 
 | Revisión visual | Elección |
 |---|---|
-| Elegido por Ignacio | P-130, HTML v1.17 exacto. |
+| Elegido por Ignacio | P-132, HTML v1.17 exacto. |
 | Huecos y ubicación | Las acciones viven cerca del dato. Los recorridos se verificaron con datos ficticios. |
 | Alcance | F-02 · F-05. El acuse confirma el estado persistente. |
 | Símbolo | La acción mantiene su rótulo v1.17 y recupera el foco en el control asociado. |

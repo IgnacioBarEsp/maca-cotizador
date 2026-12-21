@@ -2,6 +2,7 @@ import type { Port117 } from './saveEditor117';
 import type { Catalog117 } from './openEditor117';
 import { mxn117 } from '../ui/budgetPanel117';
 import { readPaired117 } from '../../../shared/src/domain/paired-quote117';
+import { parseDiscard117 } from '../../../shared/src/domain/dictionary';
 import { reviewPair117 } from '../../../shared/src/domain/quote-options117';
 import { readSentFields117 } from '../../../shared/src/domain/sent-fields117';
 import { readQuotes } from './repository';
@@ -367,6 +368,7 @@ export async function listDrafts117(
       const fields = record.fields;
       if (!isRecord117(fields)) continue;
       if (typeof field117(fields, 'draft117') !== 'string') continue;
+      if (parseDiscard117(field117(fields, 'discard117')) !== null) continue;
 
   const basePrice = field117(fields, 'finalPriceCents');
   const clientIdValue = field117(fields, 'clientId');

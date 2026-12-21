@@ -10,6 +10,7 @@ import type { CatalogDeps } from '../catalog/repository';
 import type { SessionApi } from './useSession';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { OrdersProps117 } from '../order/orderTypes117';
+import type { QuoteDeskDiscard117Port, QuoteDeskDiscard117Runner } from '../ui/QuoteDesk117';
 import { readAgenda117 } from '../order/agenda117';
 import { loadCatalog, type MaterialInput, type ModelInput } from '../catalog/repository';
 import { saveMaterial117 } from '../catalog/materials117';
@@ -129,7 +130,27 @@ vi.mock('./useCatalog117', () => ({ useCatalog117: () => ui.ctx }));
 vi.mock('./useBouquetPhotos117', () => ({ useBouquetPhotos117: () => new Map() }));
 vi.mock('../quote/privatePhotos117', () => ({ privatePhotos117: () => photos }));
 vi.mock('../ui/kit', () => ({ Loading: () => null }));
-vi.mock('../ui/QuoteDesk117', () => ({ QuoteDesk117: (props: Props) => { ui.quoteDesk = props; return null; } }));
+vi.mock('../ui/QuoteDesk117', () => ({
+  QuoteDesk117: (props: Props) => { ui.quoteDesk = props; return null; },
+  createQuoteDeskDiscard117Port: (_options: {
+    deps: () => CatalogDeps;
+    live: () => boolean;
+    run: QuoteDeskDiscard117Runner;
+  }): QuoteDeskDiscard117Port => ({
+    read: async (_ctx, quoteId) => ({
+      quoteId, revision: 0, eligible: false, eligibleDiscard: false, eligibleRestore: false,
+      reason: null, marker: null, pending: null,
+    }),
+    discard: async (_ctx, input) => ({
+      status: 'rejected', action: 'discard', quoteId: input.quoteId, discardId: input.discardId ?? null,
+      opId: null, marker: null, revision: null, fields: null, message: 'stub', reason: 'stub',
+    }),
+    restore: async (_ctx, input) => ({
+      status: 'rejected', action: 'restore', quoteId: input.quoteId, discardId: input.discardId ?? null,
+      opId: null, marker: null, revision: null, fields: null, message: 'stub', reason: 'stub',
+    }),
+  }),
+}));
 vi.mock('../ui/WorkshopFrame117', () => ({ WorkshopFrame117: (props: Props) => { ui.frame = props; return props.children ?? null; } }));
 vi.mock('../ui/Orders117', async () => {
   const React = await import('react');

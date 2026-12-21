@@ -61,6 +61,11 @@ export interface Operation {
   counterSale117?: CounterSale117Operation;
   /** #624: atomic compensatory reversal (order cancelled, payment reversed, draft/folio restored). */
   counterReversal117?: CounterReversal117Operation;
+  /**
+   * #635: key of the discard mark being restored. The exclusive update patch carries only `discard117: null`;
+   * discard uses the marker's own id and, when repeated here, must match it.
+   */
+  discardId?: string;
   /** Optional payment captured together with the sale confirmation. */
   initialPayment?: { id: string; fields: Fields };
   /**

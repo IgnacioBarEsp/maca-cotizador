@@ -28,6 +28,11 @@ export interface Env {
    * false or aliases keep them blocked.
    */
   ORDER_EXTENSIONS117_ENABLED?: string;
+  /**
+   * "true" enables #635 reversible discard/restore of an own paired v1.17 quote draft in the Worker. Only the exact
+   * literal "true" enables these writes; absent, false or aliases keep them blocked while replays stay idempotent.
+   */
+  QUOTE_DRAFT_DISCARD117_ENABLED?: string;
   /** "1" monta el seguimiento público (#560); cualquier otro valor responde 404 (reversión). */
   PUBLIC_TRACK?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
@@ -59,3 +64,11 @@ export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_EN
 
 /** #624 alias kept for callers of the branch name. */
 export const orderExtensionsEnabled117 = orderExtensions117Enabled;
+
+/** #635: only the exact literal "true" enables new paired draft discard/restore writes; aliases keep them blocked. */
+export function quoteDraftDiscard117Enabled(env: Pick<Env, 'QUOTE_DRAFT_DISCARD117_ENABLED'>): boolean {
+  return env.QUOTE_DRAFT_DISCARD117_ENABLED === 'true';
+}
+
+/** #635 alias in the same order as the existing order-extensions helpers. */
+export const quoteDraftDiscardEnabled117 = quoteDraftDiscard117Enabled;

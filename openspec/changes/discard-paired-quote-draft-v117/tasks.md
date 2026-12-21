@@ -1,7 +1,7 @@
 ## 1. Contrato
 
 - [ ] 1.1 Registrar el flujo en el código y validar la lectura de los datos actuales.
-- [ ] 1.2 Conectar escritura, rechazo y recuperación con el diseño P-130.
+- [ ] 1.2 Conectar escritura, rechazo y recuperación con el diseño P-132.
 
 ## 2. Evidencia
 
