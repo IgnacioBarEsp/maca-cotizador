@@ -102,7 +102,7 @@ import {
 } from './env';
 import { HttpError } from './http';
 import { lastWrite, lastWriteAfterTracking, pendingImageStatements, receivedInstants } from './retention';
-import { readClubGroup, readGiftCalendar } from './club';
+import { activeClientProfileGroupSql117, CLIENT_GROUP_CTE117, clientProfileGroupHistorySql117, readClubGroup, readGiftCalendar } from './club';
 import { CLUB_FLORECE_WINDOW, checkRedemptionCreate, checkRedemptionUndo, clubGiftStateProblem117, normalizeRedemption117, redemptionOfGift, type ClubGroup117, type GiftOrder117 } from '../../shared/src/domain/club-redemption117';
 import { giftCalendar117 } from '../../shared/src/domain/club-gift-day117';
 import type { ClubRedemption } from '../../shared/src/domain/club-florece';
@@ -242,6 +242,8 @@ interface Plan {
   pageVisibilityGuard117?: CounterGuard624;
   /** #635: discard/restore batches always pin and recheck the request epoch and live quote authorization. */
   quoteDraftDiscard117?: boolean;
+  /** #629: unión reversible de fichas; el lote revalida que siga vigente o ausente antes de escribir. */
+  clientProfileGuard117?: D1PreparedStatement;
 }
 
 interface SqlCondition117 {
@@ -386,23 +388,18 @@ async function captureClubGuard117(env: Env, draft: ClubGuardDraft117): Promise<
     const orderIds = JSON.stringify(draft.group.orders.map((order) => order.id));
     checks.push(
       {
-        sql: `WITH RECURSIVE grp(id) AS (
-            SELECT ?
-            UNION
-            SELECT CASE WHEN link.alias_id = grp.id THEN link.target_id ELSE link.alias_id END
-            FROM client_alias AS link JOIN grp ON link.alias_id = grp.id OR link.target_id = grp.id
-          ),
-          current_group(id) AS (SELECT DISTINCT id FROM grp)
-          SELECT CASE WHEN
-            NOT EXISTS (
-              SELECT 1 FROM current_group g
-              WHERE g.id NOT IN (SELECT value FROM json_each(?))
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM json_each(?) e
-              WHERE NOT EXISTS (SELECT 1 FROM current_group g WHERE g.id = e.value)
-            )
-          THEN 'ok' ELSE 'changed' END`,
+        sql: `${CLIENT_GROUP_CTE117},
+            current_group(id) AS (SELECT DISTINCT id FROM grp)
+            SELECT CASE WHEN
+              NOT EXISTS (
+                SELECT 1 FROM current_group g
+                WHERE g.id NOT IN (SELECT value FROM json_each(?))
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM json_each(?) e
+                WHERE NOT EXISTS (SELECT 1 FROM current_group g WHERE g.id = e.value)
+              )
+            THEN 'ok' ELSE 'changed' END`,
         params: [draft.seedClientId ?? '', clients, clients],
       },
       {
@@ -431,6 +428,23 @@ async function captureClubGuard117(env: Env, draft: ClubGuardDraft117): Promise<
           WHERE entity = 'redemption' AND deleted_at IS NULL
             AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?))
           ORDER BY id
+        ) AS s`,
+        params: [clients],
+      },
+      {
+        sql: `SELECT COALESCE(json_group_array(snap), '[]') FROM (
+          SELECT json_array(r.id, r.revision, r.deleted_at, r.fields) AS snap
+          FROM records AS r
+          WHERE r.entity = 'reserved' AND r.deleted_at IS NULL
+            AND json_extract(r.fields, '$.kind') = 'client-profile-group'
+            AND (
+              json_extract(r.fields, '$.active') = 1
+              OR EXISTS (
+                SELECT 1 FROM json_each(json_extract(r.fields, '$.memberIds')) AS member
+                WHERE member.value IN (SELECT value FROM json_each(?))
+              )
+            )
+          ORDER BY r.id
         ) AS s`,
         params: [clients],
       },
@@ -1046,6 +1060,7 @@ async function applyOperation(
       if (plan.clubGuard117 && clubSeqBefore !== undefined) {
         guards.push(clubGuardStatement117(env, device, plan.clubGuard117, clubSeqBefore));
       }
+      if (plan.clientProfileGuard117) guards.push(plan.clientProfileGuard117);
       const returnedRecord = plan.returnedRecord === undefined ? undefined : plan.returnedRecord + guards.length;
       const returnedRecords = plan.returnedRecords?.map((index) => index + guards.length);
       const results = await env.DB.batch<RecordRow>([...guards, ...plan.statements]);
@@ -1704,6 +1719,15 @@ async function planOperation(
       }
       const binProblem = binChangeProblem555(op, before, current, device, Date.parse(nowIso));
       if (binProblem) return invalid(op, binProblem, current);
+      let clientProfileGuard117: D1PreparedStatement | null = null;
+      if (op.entity === 'client' && !isBinned555(before) && isBinned555(merged)) {
+        const activeSql = activeClientProfileGroupSql117('SELECT value FROM json_each(json_array(?))');
+        const grouped = await env.DB.prepare(`SELECT 1 WHERE ${activeSql}`).bind(op.entityId).first();
+        if (grouped) return invalid(op, 'client_profile_grouped', current);
+        clientProfileGuard117 = env.DB.prepare(
+          `INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE ${activeSql}`,
+        ).bind(op.entityId);
+      }
       // #555 singular: recovering never leaves two active records with the same key, also when two phones recover
       // copies at once. The #557 batch pair keeps its own administrative recovery path.
       let restoreKey: RestoreKey555 | null = null;
@@ -2212,7 +2236,7 @@ async function planOperation(
         statements.push(...giftUndo.statements);
       }
       return {
-        statements,
+        statements: clientProfileGuard117 ? [clientProfileGuard117, ...statements] : statements,
         ...(deliveryEdit ? { deliveryEditGuard622: deliveryEditGuard622(deliverySettingRow) } : {}),
         ...(permissionGuard555 && { permissionGuard555 }),
         ...(platformReactivationGuard117 && { platformGuard117: platformReactivationGuard117 }),
@@ -2269,17 +2293,28 @@ async function planOperation(
         clubGuard117 = guard;
       }
       const clientDelete = op.entity === 'client';
-      if (clientDelete && await env.DB.prepare(`SELECT 1 WHERE ${LIVE_CLIENT_LINK}`).bind(op.entityId).first()) {
-        return invalid(op, 'bad_fields:clientId:en_uso', current);
+      if (clientDelete) {
+        const activeSql = activeClientProfileGroupSql117('SELECT value FROM json_each(json_array(?))');
+        const checked = await env.DB.prepare(
+          `SELECT CASE
+             WHEN EXISTS (SELECT 1 WHERE ${LIVE_CLIENT_LINK}) THEN 'link'
+             WHEN EXISTS (SELECT 1 WHERE ${activeSql}) THEN 'group'
+             ELSE 'ok' END AS problem`,
+        ).bind(op.entityId, op.entityId).first<{ problem: string }>();
+        if (checked?.problem === 'link') return invalid(op, 'bad_fields:clientId:en_uso', current);
+        if (checked?.problem === 'group') return invalid(op, 'client_profile_grouped', current);
       }
-      // Recheck within the write batch in case another device created a link after the read.
+      // Recheck within the write batch in case another device created a link or a profile group after the read.
       const statements = [
         applied,
         env.DB.prepare(
           `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
            WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL
-             ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}${clientDelete ? `AND NOT ${LIVE_CLIENT_LINK}` : ''}`,
-        ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision, ...(clientDelete ? [op.entityId] : [])),
+             ${op.entity === 'material' ? `AND json_extract(fields, '$.mergedInto117') IS NULL ` : ''}${clientDelete ? `AND NOT ${LIVE_CLIENT_LINK} AND NOT (${activeClientProfileGroupSql117('SELECT value FROM json_each(json_array(?))')})` : ''}`,
+        ).bind(
+          nowIso, op.opId, device.code, op.entity, op.entityId, current.revision,
+          ...(clientDelete ? [op.entityId, op.entityId] : []),
+        ),
         guard(),
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
@@ -2353,13 +2388,18 @@ async function planOperation(
       if (typeof otherId !== 'string' || otherId === op.entityId) return invalid(op, 'bad_merge', current ? current : null);
       const other = await readRow(env, 'client', otherId);
       if (!current || !other) return invalid(op, 'unknown_client', current);
-      const linked = await env.DB.prepare(
-        'SELECT alias_id FROM client_alias WHERE (alias_id = ? AND target_id = ?) OR (alias_id = ? AND target_id = ?)',
+      const profileHistorySql = clientProfileGroupHistorySql117('SELECT value FROM json_each(json_array(?, ?))');
+      const profileAndLink = await env.DB.prepare(
+        `SELECT (${profileHistorySql}) AS profile_grouped,
+                (SELECT alias_id FROM client_alias
+                 WHERE (alias_id = ? AND target_id = ?) OR (alias_id = ? AND target_id = ?)
+                 LIMIT 1) AS alias_id`,
       )
-        .bind(current.id, other.id, other.id, current.id)
-        .first();
+        .bind(current.id, other.id, current.id, other.id, other.id, current.id)
+        .first<{ profile_grouped: number; alias_id: string | null }>();
+      if (profileAndLink?.profile_grouped) return invalid(op, 'client_profile_grouped', current);
       // Merges are idempotent in both directions: the older record is always the one kept.
-      if (linked) return { opId: op.opId, status: 'applied', record: toRemote(current) };
+      if (profileAndLink?.alias_id) return { opId: op.opId, status: 'applied', record: toRemote(current) };
       if (current.deleted_at) return gone(op, current);
       if (other.deleted_at) return gone(op, other);
       const phone = normalizePhone(String(parseFields(current).phone ?? ''));
@@ -2370,8 +2410,10 @@ async function planOperation(
           applied,
           env.DB.prepare('INSERT INTO client_alias (alias_id, target_id) VALUES (?, ?)').bind(drop.id, keep.id),
           env.DB.prepare(
-            "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
-          ).bind(nowIso, op.opId, device.code, drop.id, drop.revision),
+            `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
+             WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL
+               AND NOT (${profileHistorySql})`,
+          ).bind(nowIso, op.opId, device.code, drop.id, drop.revision, current.id, other.id),
           guard(),
           log('client', drop.id, 'merge'),
           touchSeq('client', drop.id),

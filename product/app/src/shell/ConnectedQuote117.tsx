@@ -27,10 +27,12 @@ import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sy
 import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
 import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
-import type { ClientPort117 } from '../quote/clientTypes117';
+import type { ClientPort117, ClientProfilesPort117 } from '../quote/clientTypes117';
+import { CLUB_META, CLUB_WINDOW, combineRedemptions, readClubRedemptions, readEntityRedemptions } from '../../../shared/src/domain/club-florece-card';
+import { clubCard } from '../../../shared/src/domain/club-florece';
 import { saveClient } from '../quote/repository';
 import { listDrafts117 } from '../quote/listDrafts117';
-import { can, type AccountRights, type Permission } from '../../../shared/src/domain/accounts';
+import { can, permissionFor, type AccountRights, type Permission } from '../../../shared/src/domain/accounts';
 import { localDate } from '../../../shared/src/domain/quote';
 import { changePresentationBin117, saveMaterial117 } from '../catalog/materials117';
 import { Purchases117 } from '../ui/Purchases117';
@@ -1508,6 +1510,106 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     () => (mergePort && mergeScope ? { can: true, scope: mergeScope, port: mergePort } : null),
     [mergePort, mergeScope],
   );
+  const clientProfilesBase = session !== null && session.linkedCode !== null
+    ? api.clientProfiles ?? null
+    : null;
+  const clientProfilesAccountKey = account === null
+    ? null
+    : `${account.uid}|${account.role}|${(account.permissions ?? []).join(',')}`;
+  const clientProfiles = useMemo<ClientProfilesPort117 | null>(() => {
+    const base = clientProfilesBase;
+    if (!base || !session || session.linkedCode === null || account === null || !can(account, permissionFor('client'))) {
+      return null;
+    }
+    const boundSession = session;
+    const boundDataScope = session.dataScope;
+    const boundWorkshop = workshop;
+    const boundAccountRights = account;
+    const boundAccountKey = `${account.role}|${(account.permissions ?? []).join(',')}`;
+    const live = (): void => {
+      if (sessionNowRef.current !== boundSession || boundSession.dataScope !== boundDataScope
+        || workshopNowRef.current !== boundWorkshop) {
+        throw new Error('La sesión cambió.');
+      }
+      const me = accountRef.current;
+      if (!me || me !== boundAccountRights
+        || `${me.role}|${(me.permissions ?? []).join(',')}` !== boundAccountKey
+        || !can(me, permissionFor('client'))) {
+        throw new Error('La cuenta cambió.');
+      }
+    };
+    const checkWorkshop = (value: unknown): void => {
+      if (value !== boundWorkshop) throw new Error('El taller cambió.');
+    };
+    const readJournal = base.readClientProfilesJournal;
+    const writeJournal = base.writeClientProfilesJournal;
+    return {
+      scope: () => {
+        try {
+          if (sessionNowRef.current !== boundSession || boundSession.dataScope !== boundDataScope
+            || workshopNowRef.current !== boundWorkshop) return null;
+          const current = base.scope();
+          return current !== null && current.workshop === boundWorkshop ? current : null;
+        } catch {
+          return null;
+        }
+      },
+      clientProfileProjection: async () => {
+        live();
+        const result = await base.clientProfileProjection();
+        live();
+        checkWorkshop(result.workshop);
+        return result;
+      },
+      join: async (request) => {
+        live();
+        const result = await base.join(request);
+        live();
+        checkWorkshop(result.receipt.workshop);
+        return result;
+      },
+      keepSeparate: async (request) => {
+        live();
+        const result = await base.keepSeparate(request);
+        live();
+        checkWorkshop(result.receipt.workshop);
+        return result;
+      },
+      split: async (request) => {
+        live();
+        const result = await base.split(request);
+        live();
+        checkWorkshop(result.receipt.workshop);
+        return result;
+      },
+      undo: async (request) => {
+        live();
+        const result = await base.undo(request);
+        live();
+        checkWorkshop(result.receipt.workshop);
+        return result;
+      },
+      ...(readJournal
+        ? {
+          readClientProfilesJournal: async () => {
+            live();
+            const result = await readJournal();
+            live();
+            return result;
+          },
+        }
+        : {}),
+      ...(writeJournal
+        ? {
+          writeClientProfilesJournal: async (journal) => {
+            live();
+            await writeJournal(journal);
+            live();
+          },
+        }
+        : {}),
+    };
+  }, [api.session, clientProfilesAccountKey, clientProfilesBase, session, workshop]);
 
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
@@ -2463,7 +2565,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     local: clubLocal,
     state: clubState,
   } : undefined;
-  const people: ClientPort117 | null = session ? {
+  const people: (ClientPort117 & { clubSeals?: (clientIds: readonly string[]) => Promise<number> }) | null = session ? {
     clients: directoryClients,
     bin: binPort(null),
     models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
@@ -2483,6 +2585,41 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       return result;
     },
     ...(club !== undefined ? { club } : {}),
+    ...(clientProfiles !== null ? { clientProfiles } : {}),
+    // #629: comparison and split confirmation read available stamps from local records and redemptions.
+    clubSeals: async (clientIds: readonly string[]) => {
+      const guard = writeGuard();
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      const [records, raw] = await Promise.all([
+        session.store.listRecords(),
+        session.store.getMeta(CLUB_META),
+      ]);
+      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+      const data = clubData();
+      const entity = readEntityRedemptions(records);
+      const known = new Set(entity.map((redemption) => redemption.id));
+      const stored = [
+        ...entity,
+        ...readClubRedemptions(raw).filter((redemption) => redemption.undoneAt === null && !known.has(redemption.id)),
+      ];
+      const orders = data.orders.map((order) => ({
+        id: order.id,
+        clientId: order.clientId,
+        state: order.state,
+        itemsCents: order.itemsCents,
+        totalCents: order.totalCents,
+        createdAt: order.createdAt,
+      }));
+      const card = clubCard({
+        clientIds,
+        orders,
+        payments: data.payments,
+        redemptions: combineRedemptions(stored, orders),
+        window: CLUB_WINDOW,
+        today: data.today,
+      });
+      return card.flowersOnCard;
+    },
   } : null;
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';

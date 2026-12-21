@@ -1,6 +1,6 @@
 ## Contexto
 
-Reutilizar F-10 y los controles v1.17 verificados en [P-133](../../../docs/residencia/ux/11-galeria.md). Hidratación y acuses pertenecen al taller y a la sesión vigentes. El producto debe seguir interpretando fichas emitidas por p7 y sus alias legados.
+Reutilizar F-10 y los controles v1.17 verificados en [P-133](../../../../docs/residencia/ux/11-galeria.md). Hidratación y acuses pertenecen al taller y a la sesión vigentes. El producto debe seguir interpretando fichas emitidas por p7 y sus alias legados.
 
 ## Decisiones
 

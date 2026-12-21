@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**658 de 1280 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (20 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**665 de 1287 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (20 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -970,6 +970,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Keep client portraits private and contact channels explicit | Edit and recover a private portrait | Edge `docs/residencia/evidence/E-636-retrato-contacto-v117.md` “Deshacer, la confirmación del servidor y el JPEG exacto tras recargar” |
 | Keep client portraits private and contact channels explicit | Keep portraits private through storage and restore | Manual `docs/residencia/evidence/E-636-retrato-contacto-v117.md` “El respaldo diario recupera el retrato. El mensual omite los campos personales” |
 | Keep client portraits private and contact channels explicit | Contact the client through a valid channel | Manual `docs/residencia/evidence/E-636-retrato-contacto-v117.md` “El destino de Instagram se comprobó interceptando la apertura” |
+| Compare and reunite customer profiles without rewriting their business history | Keep duplicate profiles separate | Vitest `product/server/test/client-profiles117.test.ts` “mantener separadas descarta y Deshacer restaura la sugerencia con recibos idempotentes” |
+| Compare and reunite customer profiles without rewriting their business history | Confirm and acknowledge one reversible reunification | Vitest `product/server/test/client-profiles117.test.ts` “sugiere sólo por teléfono normalizado, conserva filas y documentos, y proyecta/deshace con recibos mínimos” |
+| Compare and reunite customer profiles without rewriting their business history | Separate profiles after new work on the primary profile | Vitest `product/server/test/client-profiles117.test.ts` “sugiere sólo por teléfono normalizado, conserva filas y documentos, y proyecta/deshace con recibos mínimos” |
+| Compare and reunite customer profiles without rewriting their business history | Refuse stale, cross-workshop, or unsafe changes | Vitest `product/server/test/client-profiles117.test.ts` “aborta con club_changed si un alias #91 entra entre la lectura del grafo y la instantánea del Club” |
+| Compare and reunite customer profiles without rewriting their business history | Recover memberships and older profiles | Manual `docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md` “El respaldo diario recuperó la membresía y el recibo con sus identificadores intactos.” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1424,6 +1429,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Prepare and activate the compatible workshop p7 reader | Pause new workshop writers | Vitest `product/server/test/isolated.test.ts` “sin variables p7 en env publica un único estado pausa consistente” |
 | Prepare and activate the compatible workshop p7 reader | Activate only the exact compatible reader | Manual `docs/residencia/evidence/E-640-activacion-taller-p7-v117.md` “La activación exige el lector p7 previo exacto en pausa, revisión 7, UUID y el mismo SHA.” |
 | Prepare and activate the compatible workshop p7 reader | Recover after the first new records | Manual `docs/residencia/evidence/E-640-activacion-taller-p7-v117.md` “La primera preparación vuelve al p6 verificado, la primera activación al p7 en pausa y una actualización al p7 activo verificado.” |
+| Stage the client profile membership writer independently | Prepare and activate the exact client profile reader | Manual `docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md` “El ensayo de publicación aceptó la primera activación solo después del lector compatible en pausa del mismo SHA.” |
+| Stage the client profile membership writer independently | Recover or update after client links exist | Manual `docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md` “El ensayo de rollback conservó un lector compatible después de la activación.” |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 

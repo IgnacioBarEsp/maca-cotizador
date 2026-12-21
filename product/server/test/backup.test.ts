@@ -574,6 +574,58 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     )).results[0]?.status).toBe('applied');
     const storedFields = JSON.parse((await serverRecord('client', clientId))!.fields) as Record<string, unknown>;
 
+    const memberId = `cli-${crypto.randomUUID()}`;
+    const groupId = `grp-${crypto.randomUUID()}`;
+    const groupRevision = 4;
+    const opId = `op-${crypto.randomUUID()}`;
+    const opRevision = 2;
+    const groupRowId = `cp117:group:${groupId}`;
+    const opRowId = `cp117:op:${opId}`;
+    const reservedGroup = {
+      kind: 'client-profile-group' as const,
+      groupId,
+      workshop: 'taller-respaldo-629',
+      primaryId: clientId,
+      memberIds: [clientId, memberId],
+      active: true,
+      separationReason: null,
+      createdAt: '2027-04-18T08:00:00.000Z',
+      createdBy: user.link.uid,
+      updatedAt: '2027-04-18T08:00:00.000Z',
+      updatedBy: user.link.uid,
+    };
+    const reservedOp = {
+      kind: 'client-profile-op' as const,
+      opId,
+      workshop: 'taller-respaldo-629',
+      epoch: 'f'.repeat(32),
+      action: 'join' as const,
+      identity: 'a'.repeat(64),
+      deviceId: user.link.deviceId,
+      actor: String(user.link.deviceCode),
+      at: '2027-04-18T08:00:00.000Z',
+      summary: {
+        groupId,
+        groupRevision,
+        primaryId: clientId,
+        memberIds: [clientId, memberId],
+        pair: null,
+        separationReason: null,
+      },
+      after: [{ id: groupRowId, revision: groupRevision, fields: reservedGroup }],
+      beforeCount: 1,
+      reversal: null,
+    };
+    const putReserved = async (id: string, revision: number, fields: Record<string, unknown>) => {
+      await env.DB.prepare(
+        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
+         VALUES ('reserved', ?, ?, ?, 'fixture', (SELECT COALESCE(MAX(seq), 0) + 1 FROM records),
+                 (SELECT COALESCE(MAX(seq), 0) + 1 FROM records), NULL, ?)`,
+      ).bind(id, revision, opId, JSON.stringify(fields)).run();
+    };
+    await putReserved(groupRowId, groupRevision, reservedGroup);
+    await putReserved(opRowId, opRevision, reservedOp);
+
     expect(await runBackup(env, step, '2027-04-18')).toBe('ok');
     const daily = await readBackup('2027-04-18');
     const monthly = await readBackup('mensual-2027-04');
@@ -585,6 +637,14 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     expect(JSON.stringify(daily.payloads)).toContain(handle);
     expect(JSON.parse(String(rowsOf(daily.payloads, 'records').find((row) => row.entity === 'client' && row.id === clientId)?.fields)))
       .toEqual(storedFields);
+    const dailyReserved = rowsOf(daily.payloads, 'records').filter((row) => row.entity === 'reserved' && (row.id === groupRowId || row.id === opRowId));
+    expect(dailyReserved).toHaveLength(2);
+    const dailyGroup = dailyReserved.find((row) => row.id === groupRowId)!;
+    const dailyOp = dailyReserved.find((row) => row.id === opRowId)!;
+    expect(dailyGroup.revision).toBe(groupRevision);
+    expect(JSON.parse(String(dailyGroup.fields))).toEqual(reservedGroup);
+    expect(dailyOp.revision).toBe(opRevision);
+    expect(JSON.parse(String(dailyOp.fields))).toEqual(reservedOp);
 
     const monthlyText = JSON.stringify(monthly.payloads);
     expect(monthlyText).not.toContain(portrait);
@@ -601,6 +661,19 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     expect(monthlyFields).not.toHaveProperty('phone');
     expect(monthlyFields).not.toHaveProperty('notes');
     expect(typeof monthlyFields.anonymizedAt).toBe('string');
+    const monthlyReserved = rowsOf(monthly.payloads, 'records').filter((row) => row.entity === 'reserved' && (row.id === groupRowId || row.id === opRowId));
+    expect(monthlyReserved).toHaveLength(2);
+    expect(monthlyText).not.toContain('+525550000636');
+    for (const secret of [
+      'Clienta Retrato Respaldo Ficticia',
+      '+525550000636',
+      'Nota privada ficticia',
+      portrait,
+      portrait.slice('data:image/jpeg;base64,'.length),
+      handle,
+    ]) {
+      expect(JSON.stringify([reservedGroup, reservedOp, monthlyReserved])).not.toContain(secret);
+    }
 
     const statements = restoreStatements(
       daily.manifest,
@@ -609,8 +682,17 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
       'e'.repeat(32),
       '2027-04-19T09:00:00.000Z',
     );
+    const sqlOf = (id: string) => statements.find((sql) => sql.startsWith('INSERT INTO records ') && sql.includes(`'${id}'`));
+    expect(sqlOf(groupRowId)).toContain(JSON.stringify(reservedGroup));
+    expect(sqlOf(opRowId)).toContain(JSON.stringify(reservedOp));
     for (const table of BACKUP_TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
     await runSql(statements);
     expect(JSON.parse((await serverRecord('client', clientId))!.fields)).toEqual(storedFields);
+    const restoredGroup = await serverRecord('reserved', groupRowId);
+    const restoredOp = await serverRecord('reserved', opRowId);
+    expect(restoredGroup?.revision).toBe(groupRevision);
+    expect(JSON.parse(restoredGroup!.fields)).toEqual(reservedGroup);
+    expect(restoredOp?.revision).toBe(opRevision);
+    expect(JSON.parse(restoredOp!.fields)).toEqual(reservedOp);
   });
 });

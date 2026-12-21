@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CLIENT_PROFILES_JOIN_PATH117,
+  CLIENT_PROFILES_KEEP_SEPARATE_PATH117,
+  CLIENT_PROFILES_PATH117,
+  CLIENT_PROFILES_SPLIT_PATH117,
+  CLIENT_PROFILES_UNDO_PATH117,
+} from '../../../shared/src/domain/client-profiles-api117';
+import {
   MATERIAL_MERGE_PATH117,
   MATERIAL_MERGE_PREVIEW_PATH117,
 } from '../../../shared/src/domain/material-merge-api117';
 import { PROTOCOL_VERSION } from '../../../shared/src/protocol/types';
-import { AccountClient, MaterialMergeError } from './identity';
+import { AccountClient, ClientProfilesError, MaterialMergeError } from './identity';
 
 const BASE = 'https://maca.test';
 
@@ -166,6 +173,170 @@ describe('AccountClient material merges (#609)', () => {
     const { fetchMock, client } = mockedClient(null);
 
     await expect(client.previewMaterialMerge({ sourceId: 'a', targetId: 'b' })).rejects.toThrow('Entra con tu cuenta primero.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+const PROFILE_HEADERS = MERGE_HEADERS;
+const PROFILE_PRIMARY = { id: 'client-1', revision: 3, groupId: null, groupRevision: 0 };
+const PROFILE_MEMBER = { id: 'client-2', revision: 4, groupId: null, groupRevision: 0 };
+const PROFILE_RESULT = { status: 'applied', receipt: { opId: 'profile-op-1' } };
+
+describe('AccountClient client profiles (#629)', () => {
+  it('reads the projection with GET, the shared route, Device session and protocol header', async () => {
+    const projection = {
+      workshop: 'taller-1',
+      epoch: 'epoch-1',
+      baseSeq: 12,
+      profiles: [],
+      groups: [],
+      suggestions: [],
+      separations: [],
+      receipts: [],
+    };
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(projection));
+
+    await expect(client.clientProfileProjection()).resolves.toEqual(projection);
+
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`${BASE}${CLIENT_PROFILES_PATH117}`);
+    expect(init.method).toBe('GET');
+    expect(init.body).toBeUndefined();
+    expect(init.headers).toEqual(PROFILE_HEADERS);
+  });
+
+  it('joins with the shared route and keeps opId, epoch and peers exact', async () => {
+    const request = {
+      opId: 'join-op-1',
+      epoch: 'epoch-1',
+      primary: PROFILE_PRIMARY,
+      member: PROFILE_MEMBER,
+    };
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(PROFILE_RESULT));
+
+    await expect(client.join(request)).resolves.toEqual(PROFILE_RESULT);
+
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`${BASE}${CLIENT_PROFILES_JOIN_PATH117}`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(JSON.stringify(request));
+    expect(init.headers).toEqual(PROFILE_HEADERS);
+  });
+
+  it('keeps separate with the shared route and exact request body', async () => {
+    const request = {
+      opId: 'keep-op-1',
+      epoch: 'epoch-1',
+      primary: PROFILE_PRIMARY,
+      member: PROFILE_MEMBER,
+    };
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(PROFILE_RESULT));
+
+    await expect(client.keepSeparate(request)).resolves.toEqual(PROFILE_RESULT);
+
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`${BASE}${CLIENT_PROFILES_KEEP_SEPARATE_PATH117}`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(JSON.stringify(request));
+    expect(init.headers).toEqual(PROFILE_HEADERS);
+  });
+
+  it('splits with the shared route and exact member revisions', async () => {
+    const request = {
+      opId: 'split-op-1',
+      epoch: 'epoch-1',
+      groupId: 'group-1',
+      groupRevision: 5,
+      members: [
+        { id: 'client-1', revision: 3 },
+        { id: 'client-2', revision: 4 },
+      ],
+    };
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(PROFILE_RESULT));
+
+    await expect(client.split(request)).resolves.toEqual(PROFILE_RESULT);
+
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`${BASE}${CLIENT_PROFILES_SPLIT_PATH117}`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(JSON.stringify(request));
+    expect(init.headers).toEqual(PROFILE_HEADERS);
+  });
+
+  it('undoes with the shared route and keeps opId, undoOpId and epoch exact', async () => {
+    const request = { opId: 'join-op-1', undoOpId: 'undo-op-1', epoch: 'epoch-1' };
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(PROFILE_RESULT));
+
+    await expect(client.undo(request)).resolves.toEqual(PROFILE_RESULT);
+
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toBe(`${BASE}${CLIENT_PROFILES_UNDO_PATH117}`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(JSON.stringify(request));
+    expect(init.headers).toEqual(PROFILE_HEADERS);
+  });
+
+  it('preserves a typed refusal with its structured reason, epoch and restored sequence', async () => {
+    const payload = {
+      error: 'bad_request',
+      reason: 'epoch_changed',
+      message: 'La época cambió.',
+      epoch: 'epoch-2',
+      restoredAtSeq: 42,
+    };
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(payload, 409));
+
+    const error = await client.join({
+      opId: 'join-op-1',
+      epoch: 'epoch-1',
+      primary: PROFILE_PRIMARY,
+      member: PROFILE_MEMBER,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ClientProfilesError);
+    expect(error).toMatchObject({
+      name: 'ClientProfilesError',
+      status: 409,
+      error: 'bad_request',
+      code: 'bad_request',
+      reason: 'epoch_changed',
+      message: payload.message,
+      epoch: payload.epoch,
+      restoredAtSeq: 42,
+      body: payload,
+    });
+  });
+
+  it('does not silently succeed on an invalid success body', async () => {
+    const { fetchMock, client } = mockedClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'applied' }));
+
+    const error = await client.split({
+      opId: 'split-op-1',
+      epoch: 'epoch-1',
+      groupId: 'group-1',
+      groupRevision: 5,
+      members: [{ id: 'client-1', revision: 3 }],
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ClientProfilesError);
+    expect(error).toMatchObject({
+      status: 200,
+      error: 'server_error',
+      reason: 'server_error',
+    });
+  });
+
+  it('does not call the server without the linked device credential for profiles', async () => {
+    const { fetchMock, client } = mockedClient(null);
+
+    await expect(client.clientProfileProjection()).rejects.toThrow('Entra con tu cuenta primero.');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,15 @@
 import type { ClientInput, ClientRecord, QuoteRecord, saveClient } from "../quote/repository";
 import type { OrderRecord } from "../order/repository";
 import type { ClubPort117 } from "../club/club117";
+import type {
+  ClientProfileJoinRequest117,
+  ClientProfileKeepSeparateRequest117,
+  ClientProfileProjectionResponse117,
+  ClientProfileReceiptSummary117,
+  ClientProfileResultResponse117,
+  ClientProfileSplitRequest117,
+  ClientProfileUndoRequest117,
+} from '../../../shared/src/domain/client-profiles-api117';
 import { AVATAR_ACCEPT, AVATAR_ERRORS, isJpegAvatar } from "../order/accountProfile117";
 import { visibleText } from "./phone";
 
@@ -116,6 +125,54 @@ export const channels117: Record<ClientInput["channel"], string> = {
   telefono: "Teléfono",
 };
 
+export type ClientProfilesScope117 = {
+  workshop: string;
+  epoch: string;
+};
+
+/** #629: journal of exact IDs/revisions only (no names, phones or images). */
+export const CLIENT_PROFILES_JOURNAL_KEY117 = 'clientProfiles117Journal';
+
+export type ClientProfilesJournalPending117 = {
+  key: string;
+  kind: 'join' | 'keep_separate' | 'split' | 'undo';
+  opId: string;
+  scope: ClientProfilesScope117;
+  join?: ClientProfileJoinRequest117;
+  keep?: ClientProfileKeepSeparateRequest117;
+  split?: ClientProfileSplitRequest117;
+  undo?: ClientProfileUndoRequest117;
+  targetReceipt?: ClientProfileReceiptSummary117;
+  expectedPrimaryId?: string;
+  expectedJoinMemberIds?: string[];
+  ackReceipt?: ClientProfileReceiptSummary117;
+};
+
+export type ClientProfilesJournalUndo117 = {
+  key: string;
+  action: 'join' | 'keep_separate' | 'split';
+  receipt: ClientProfileReceiptSummary117;
+  scope: ClientProfilesScope117;
+  message: string;
+};
+
+export type ClientProfilesJournal117 = {
+  pending: ClientProfilesJournalPending117[];
+  undo: ClientProfilesJournalUndo117 | null;
+};
+
+export type ClientProfilesPort117 = {
+  scope: () => ClientProfilesScope117 | null;
+  clientProfileProjection: () => Promise<ClientProfileProjectionResponse117>;
+  join: (request: ClientProfileJoinRequest117) => Promise<ClientProfileResultResponse117>;
+  keepSeparate: (request: ClientProfileKeepSeparateRequest117) => Promise<ClientProfileResultResponse117>;
+  split: (request: ClientProfileSplitRequest117) => Promise<ClientProfileResultResponse117>;
+  undo: (request: ClientProfileUndoRequest117) => Promise<ClientProfileResultResponse117>;
+  /** Paired local store: scoped to live uid + dataScope + workshop + epoch. */
+  readClientProfilesJournal?: () => Promise<ClientProfilesJournal117 | null>;
+  writeClientProfilesJournal?: (journal: ClientProfilesJournal117 | null) => Promise<void>;
+};
+
 export type ClientPort117 = {
   clients: readonly ClientRecord[];
   orders: readonly OrderRecord[];
@@ -131,6 +188,8 @@ export type ClientPort117 = {
     base?: ClientInput
   ) => ReturnType<typeof saveClient>;
   club?: ClubPort117;
+  clubSeals?: (clientIds: readonly string[]) => Promise<number>;
+  clientProfiles?: ClientProfilesPort117;
 };
 
 export type ClientsProps117 = {

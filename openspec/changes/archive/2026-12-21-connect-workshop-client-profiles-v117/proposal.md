@@ -19,3 +19,5 @@ La auditoría de producción v1.17 encontró el directorio conectado y la reuni�
 ## Impact
 
 Web móvil y escritorio, directorio, selector de cliente, Club, API autenticada, sincronización, retención y respaldo. [#636](https://github.com/IgnacioBarEsp/maca-cotizador/issues/636) entregó retrato y contacto. Las fichas legadas ya vaciadas por #91 mantienen su alias histórico. Fuera de alcance rediseño, edición de importes y reconstrucción de datos que #91 ya eliminó.
+
+Encargo [#629](https://github.com/IgnacioBarEsp/maca-cotizador/issues/629).

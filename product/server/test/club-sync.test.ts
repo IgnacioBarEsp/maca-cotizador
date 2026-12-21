@@ -41,7 +41,7 @@ afterEach(async () => {
   ]);
 });
 
-async function put(entity: string, id: string, fields: Fields): Promise<void> {
+async function put(entity: string, id: string, fields: Record<string, unknown>): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, 'create', 'prueba', ?)").bind(entity, id, NOW_ISO),
     env.DB.prepare(
@@ -236,6 +236,23 @@ describe('redeem with its gift order in one write', () => {
     expect(giftRow!.revision).toBe(1);
     const applied = await env.DB.prepare('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?').bind(op.opId).first<{ n: number }>();
     expect(applied?.n).toBe(1);
+  });
+
+  it('a reversible group of two real cards with 4 stamps each allows one canje and its one gift', async () => {
+    const client = await newClient();
+    const a = `${prefix}-a`;
+    const b = `${prefix}-b`;
+    await seedGroup(a, 4);
+    await seedGroup(b, 4);
+    await put('reserved', `${prefix}-group`, { kind: 'client-profile-group', active: 1, primaryId: a, memberIds: [a, b] });
+    const data = redemption(client, a);
+    const applied = await send(client, createRedeemOp(client, a, data));
+    expect(applied.results[0]).toMatchObject({ status: 'applied', record: { entity: 'order', id: data.giftId } });
+    const second = redemption(client, a, 2);
+    const extra = await send(client, createRedeemOp(client, a, second, {}, `${client.link.deviceCode}-0002`));
+    expect(extra.results[0]).toMatchObject({ status: 'invalid', reason: 'jardin_incompleto' });
+    const gifts = await env.DB.prepare("SELECT id FROM records WHERE entity = 'order' AND json_extract(fields, '$.clientId') = ? AND json_extract(fields, '$.gift') = 1").bind(a).all<{ id: string }>();
+    expect(gifts.results.map((row) => row.id)).toEqual([data.giftId]);
   });
 
   it('rejects a gift order without a quote when no redemption travels with it', async () => {

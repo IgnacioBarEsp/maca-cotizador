@@ -4,6 +4,7 @@
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 import { BackupWorkflow as HistoricBackupWorkflow, startDailyBackup, type BackupParams } from './backup';
 import {
+  clientProfilesWrites117Enabled,
   isCanonicalIsoUtc,
   normalizeIsoUtc,
   orderExtensions117Enabled,
@@ -64,6 +65,8 @@ export default {
       headers.set('X-Maca-Taller-Revision', '7');
       const p7State = workshopP7State(env);
       headers.set('X-Maca-Taller-Estado', p7State);
+      headers.set('X-Maca-Fichas-Revision', '1');
+      headers.set('X-Maca-Fichas-Estado', clientProfilesWrites117Enabled(env) ? 'activo' : 'pausa');
       const configuredCutoff = env.CLUB_HISTORICAL_CUTOFF117;
       const clubCutoff = isCanonicalIsoUtc(configuredCutoff)
         ? configuredCutoff
