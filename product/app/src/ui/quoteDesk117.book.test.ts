@@ -2,7 +2,7 @@
 // sin el aviso falso «Esta función aún no está disponible.». Datos ficticios; los componentes de pantalla son dobles.
 // #635 · P-132: también se prueba el descarte reversible desde Opciones de cotización.
 import { createRequire } from 'node:module';
-import { act, createElement } from 'react';
+import { act, createElement, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeScreen } from './mountedDom';
 import type { Fields, Operation, RemoteRecord } from '../../../shared/src/protocol/types';
@@ -123,6 +123,7 @@ type World = {
   canBook117?: boolean;
   initialList?: boolean;
   presetClient?: string;
+  port?: unknown;
   discardPort?: unknown;
   nextId?: () => string;
   locked?: boolean;
@@ -145,6 +146,7 @@ function world(patch: World = {}) {
     ...(patch.canBook117 !== undefined ? { canBook117: patch.canBook117 } : {}),
     ...(patch.initialList ? { initialList: true } : {}),
     ...(patch.presetClient !== undefined ? { presetClient: patch.presetClient } : {}),
+    ...(patch.port !== undefined ? { port: patch.port } : {}),
     ...(patch.discardPort !== undefined ? { discardPort: patch.discardPort } : {}),
     ...(patch.nextId !== undefined ? { nextId: patch.nextId } : {}),
   };
@@ -864,6 +866,227 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
         if (previousQuery === undefined) delete (globalThis.document as unknown as { querySelector?: unknown }).querySelector;
         else (globalThis.document as unknown as { querySelector?: unknown }).querySelector = previousQuery;
       }
+    });
+  });
+
+  it('conserva confirmación, aviso y foco si la misma sesión se refresca durante el ACK de descarte', async () => {
+    await withWritersGate('true', async () => {
+      let release: (value: unknown) => void = () => {};
+      const ack = new Promise((resolve) => { release = resolve; });
+      const discardPort = {
+        read: vi.fn(async () => ({
+          quoteId: DISCARD_QUOTE, revision: 5, eligible: true, eligibleDiscard: true, eligibleRestore: false,
+          reason: null, marker: null, pending: null,
+        })),
+        discard: vi.fn()
+          .mockResolvedValueOnce({
+            status: 'pending', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-refresh',
+            opId: 'op-refresh', marker: null, revision: 5, fields: null,
+            message: 'Pendiente de confirmar en tu cuenta.', reason: 'pendiente',
+          })
+          .mockImplementationOnce(() => ack),
+        restore: vi.fn(),
+      };
+      const made = world({ discardPort, nextId: () => 'descarte-refresh' });
+      let rerender: (next: Props) => void = () => {};
+      function Host() {
+        const [current, setCurrent] = useState<Props>(made.props);
+        rerender = setCurrent;
+        return createElement(QuoteDesk117, current as never);
+      }
+      await screen.mount(() => createElement(Host));
+      await settle();
+      await send(editor('menu'));
+      await act(async () => { ui.buttons['discard-draft-117-menu-entry']!.onPress(); });
+      await settle();
+      await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+      await settle();
+      await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+      expect(discardPort.discard).toHaveBeenCalledTimes(2);
+
+      const nextCtx = { ...ctx, key: 'ctx-refresh', data: { ...ctx.data } };
+      const nextPort = { ...port, deps: { ...port.deps } };
+      await act(async () => { rerender({ ...made.props, ctx: nextCtx, port: nextPort }); });
+      await settle();
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(true);
+      expect(discardPort.discard).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        release({
+          status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-refresh',
+          opId: 'op-refresh', marker: { version: 1, discardId: 'descarte-refresh', discardedAt: DISCARD_NOW },
+          revision: 6, fields: null, message: '', reason: null,
+        });
+      });
+      await settle();
+      expect(ui.seen.has('discard-draft-117-sheet')).toBe(false);
+      expect(ui.seen.has('discard-draft-117-notice')).toBe(true);
+      expect(ui.texts).toContain('Borrador descartado');
+      expect(ui.texts).toContain('Deshacer');
+    });
+  });
+
+  it('al remontar recupera en lectura el opId exacto de un pendiente guardado con opId nulo', async () => {
+    await withWritersGate('true', async () => {
+      const engineWorld = await discardWorld();
+      engineWorld.account.failNext(true);
+      const prior = await discardQuoteDeskDraft117(engineWorld.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-remontado',
+      });
+      expect(prior.status).toBe('pending');
+      expect(prior.opId).not.toBeNull();
+
+      let releaseFirst: (value: unknown) => void = () => {};
+      const first = new Promise((resolve) => { releaseFirst = resolve; });
+      const discardPort = {
+        read: vi.fn(async () => ({
+          quoteId: DISCARD_QUOTE, revision: 1, eligible: true, eligibleDiscard: true, eligibleRestore: false,
+          reason: null, marker: null, pending: null,
+        })),
+        discard: vi.fn()
+          .mockImplementationOnce(() => first)
+          .mockResolvedValueOnce({
+            status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-remontado',
+            opId: prior.opId, marker: { version: 1, discardId: 'descarte-remontado', discardedAt: DISCARD_NOW },
+            revision: 2, fields: null, message: '', reason: null,
+          }),
+        restore: vi.fn(),
+      };
+      const made = world({
+        port: { ...port, deps: engineWorld.deps },
+        discardPort,
+        nextId: () => 'descarte-remontado',
+      });
+      let setVisible: (value: boolean) => void = () => {};
+      function Host() {
+        const [visible, setVisibleState] = useState(true);
+        setVisible = setVisibleState;
+        return visible ? createElement(QuoteDesk117, made.props as never) : null;
+      }
+      await screen.mount(() => createElement(Host));
+      await settle();
+      await send(editor('menu'));
+      await act(async () => { ui.buttons['discard-draft-117-menu-entry']!.onPress(); });
+      await settle();
+      await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+      await settle();
+      expect(discardPort.discard).toHaveBeenCalledTimes(1);
+      expect(discardPort.discard.mock.calls[0]![1]).toEqual({
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-remontado',
+      });
+
+      await act(async () => { setVisible(false); });
+      await settle();
+      await act(async () => { setVisible(true); });
+      await settle();
+      expect(discardPort.discard).toHaveBeenCalledTimes(2);
+      expect(discardPort.discard.mock.calls[1]![1]).toEqual({
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-remontado', opId: prior.opId,
+      });
+
+      await act(async () => {
+        releaseFirst({
+          status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-remontado',
+          opId: prior.opId, marker: { version: 1, discardId: 'descarte-remontado', discardedAt: DISCARD_NOW },
+          revision: 2, fields: null, message: '', reason: null,
+        });
+      });
+      await settle();
+    });
+  });
+
+  it('sólo lee al desmontar durante la resolución y no encola si aún no hay recibo ni pendiente exacto', async () => {
+    await withWritersGate('true', async () => {
+      const engineWorld = await discardWorld();
+      engineWorld.account.failNext(true);
+      const prior = await discardQuoteDeskDraft117(engineWorld.deps, DISCARD_CTX, {
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-solo-lectura',
+      });
+      expect(prior.status).toBe('pending');
+      expect(prior.opId).not.toBeNull();
+      const priorEntries = await engineWorld.store.listPending();
+      expect(priorEntries).toHaveLength(1);
+
+      let releaseFirst: (value: unknown) => void = () => {};
+      const first = new Promise((resolve) => { releaseFirst = resolve; });
+      const firstPort = {
+        read: vi.fn(async () => ({
+          quoteId: DISCARD_QUOTE, revision: 1, eligible: true, eligibleDiscard: true, eligibleRestore: false,
+          reason: null, marker: null, pending: null,
+        })),
+        discard: vi.fn(() => first),
+        restore: vi.fn(),
+      };
+      const made = world({ discardPort: firstPort, nextId: () => 'descarte-solo-lectura' });
+
+      let releasePrior: (value: unknown) => void = () => {};
+      const priorGate = new Promise((resolve) => { releasePrior = resolve; });
+      const readOnlyStore: typeof engineWorld.store = Object.assign(
+        Object.create(Object.getPrototypeOf(engineWorld.store)) as typeof engineWorld.store,
+        engineWorld.store,
+        {
+          listPending: () => priorGate,
+          listFailed: async () => [],
+          listConflicts: async () => [],
+          getMeta: async () => null,
+        },
+      );
+      const readOnlyPort = {
+        read: vi.fn(),
+        discard: vi.fn(async (_ctx: unknown, _input: unknown) => ({
+          status: 'acknowledged', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-solo-lectura',
+          opId: prior.opId, marker: { version: 1, discardId: 'descarte-solo-lectura', discardedAt: DISCARD_NOW },
+          revision: 2, fields: null, message: '', reason: null,
+        })),
+        restore: vi.fn(),
+      };
+      const readOnlyProps = {
+        ...made.props,
+        port: { ...port, deps: { ...engineWorld.deps, store: readOnlyStore } },
+        discardPort: readOnlyPort,
+      };
+      let rerender: (next: Props | null) => void = () => {};
+      function Host() {
+        const [current, setCurrent] = useState<Props | null>(made.props);
+        rerender = setCurrent;
+        return current === null ? null : createElement(QuoteDesk117, current as never);
+      }
+      await screen.mount(() => createElement(Host));
+      await settle();
+      await send(editor('menu'));
+      await act(async () => { ui.buttons['discard-draft-117-menu-entry']!.onPress(); });
+      await settle();
+      await act(async () => { ui.buttons['discard-draft-117-confirm']!.onPress(); });
+      await settle();
+      expect(firstPort.discard).toHaveBeenCalledTimes(1);
+
+      await act(async () => { rerender(null); });
+      await settle();
+      await act(async () => { rerender(readOnlyProps); });
+      await settle();
+      expect(readOnlyPort.discard).not.toHaveBeenCalled();
+
+      await act(async () => { rerender(null); });
+      await settle();
+      await act(async () => { releasePrior(priorEntries); });
+      await settle();
+      expect(readOnlyPort.discard).not.toHaveBeenCalled();
+
+      await act(async () => { rerender(readOnlyProps); });
+      await settle();
+      expect(readOnlyPort.discard).toHaveBeenCalledTimes(1);
+      expect(readOnlyPort.discard.mock.calls[0]![1]).toEqual({
+        quoteId: DISCARD_QUOTE, expectedRevision: 1, discardId: 'descarte-solo-lectura', opId: prior.opId,
+      });
+
+      await act(async () => {
+        releaseFirst({
+          status: 'pending', action: 'discard', quoteId: DISCARD_QUOTE, discardId: 'descarte-solo-lectura',
+          opId: prior.opId, marker: null, revision: 1, fields: null,
+          message: 'Pendiente de confirmar en tu cuenta.', reason: 'pendiente',
+        });
+      });
+      await settle();
     });
   });
 
