@@ -14,6 +14,7 @@ La auditoría de producción v1.17 encontró el directorio conectado y la reuni�
 ### Modified Capabilities
 
 - `product-experience`: comparación, resultado, historial y separación en F-10.
+- `release-pipeline`: lector de fichas previo a activar y recuperación con las membresías intactas.
 
 ## Impact
 

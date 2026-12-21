@@ -8,7 +8,8 @@
     "data-migration-sync",
     "auth-security",
     "documentation",
-    "harness-tooling"
+    "harness-tooling",
+    "infra-deploy"
   ],
   "validations": [
     {
@@ -199,6 +200,34 @@
       "evidence": null,
       "justification": null,
       "profileCondition": "ui"
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "configuration-validation",
+      "evidence": null,
+      "status": "pending",
+      "justification": null
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "deployment-dry-run-or-preview",
+      "evidence": null,
+      "status": "pending",
+      "justification": null
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "health-check",
+      "evidence": null,
+      "status": "pending",
+      "justification": null
+    },
+    {
+      "profileCondition": "infra-deploy",
+      "id": "rollback-command-check",
+      "evidence": null,
+      "status": "pending",
+      "justification": null
     }
   ],
   "evidence": [
@@ -353,6 +382,30 @@
       "status": "pending",
       "kind": "manual",
       "justification": null
+    },
+    {
+      "status": "pending",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "budget-and-license-approval",
+      "justification": null,
+      "ref": null
+    },
+    {
+      "status": "pending",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "environment-smoke",
+      "justification": null,
+      "ref": null
+    },
+    {
+      "status": "pending",
+      "kind": "manual",
+      "profileCondition": "infra-deploy",
+      "id": "rollback-or-failover-rehearsal",
+      "justification": null,
+      "ref": null
     }
   ],
   "rollback": {
