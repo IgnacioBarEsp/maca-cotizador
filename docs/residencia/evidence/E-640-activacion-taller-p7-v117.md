@@ -19,3 +19,5 @@ Quedan pendientes los recorridos del candidato combinado y las sondas de prepara
 El paquete previo mantuvo 22 ramos, los 17 textos sin JavaScript y la política de contenido sin nuevos orígenes. Verificadas portada, JSON de ruta, un modelo 3D móvil y una foto adaptable. El audio de escritorio y el móvil devolvieron HTTP 206 con `Range`. En Pages quedaron preparadas la dirección del Worker y la credencial compartida, registradas solo por nombre. La página de producción conservó su despliegue anterior. El JSON conectado queda por validar al activar p7.
 
 [Vista previa verificada en Pages](https://837ffaa7.maca-floreria.pages.dev/)
+
+La revisión del despliegue incluyó los límites separados para JSON y fotos y la credencial de Pages. La suite de configuración, fases y reversión pasó 135/135 con Wrangler fijado por el repositorio. El archivo privado del despliegue conserva las otras credenciales del Worker. [Comandos de Wrangler](https://developers.cloudflare.com/workers/wrangler/commands/workers/)

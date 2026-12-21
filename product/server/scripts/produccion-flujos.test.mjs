@@ -19,6 +19,12 @@ const job = (text, name) => {
   const next = rest.search(/^ {2}[\w-]+:\s*$/m);
   return next < 0 ? text.slice(start) : text.slice(start, start + 1 + next);
 };
+/** Posición del deploy real, con o sin --secrets-file, sin aceptar dry-run. */
+const deployAt = (text) => {
+  const match = /if wrangler deploy(?: "\$\{deploy_args\[@\]\}")? >/.exec(text);
+  assert.ok(match, 'falta el deploy real');
+  return match.index;
+};
 
 describe('APK de producción', () => {
   const text = flow('apk-produccion.yml');
@@ -202,7 +208,7 @@ describe('Siembra de las marcas E-443 en el despliegue (#552)', () => {
       const at = deploy.indexOf(`if ! ${call}; then`);
       assert.ok(at > 0, 'falta la siembra con su comprobación');
       assert.ok(deploy.indexOf('migrations apply DB --remote') < at, 'después de migrar');
-      assert.ok(at < deploy.indexOf('if wrangler deploy >'), 'antes de publicar');
+      assert.ok(at < deployAt(deploy), 'antes de publicar');
       assert.match(deploy.slice(at, at + 400), /El Worker no se publicó\."\n\s+exit 1/);
     });
   }
@@ -390,9 +396,10 @@ describe('Llave pública del respaldo al publicar el taller (D-063)', () => {
     const at = deploy.indexOf(call);
     assert.ok(at > 0, 'falta llave-taller con su comprobación');
     assert.ok(deploy.indexOf("writeFileSync('wrangler.deploy.jsonc'") < at, 'después de armar la copia');
-    for (const later of ['wrangler deploy --dry-run', 'd1 migrations list DB --remote', 'd1 migrations apply DB --remote', 'sembrar-marcas', 'if wrangler deploy >']) {
+    for (const later of ['wrangler deploy --dry-run', 'd1 migrations list DB --remote', 'd1 migrations apply DB --remote', 'sembrar-marcas']) {
       assert.ok(at < deploy.indexOf(later), `antes de ${later}`);
     }
+    assert.ok(at < deployAt(deploy), 'antes de if wrangler deploy >');
     assert.match(deploy.slice(at, at + 400), /No se migró nada\."\n\s+exit 1/);
   });
 

@@ -3,9 +3,9 @@
 // privacidad en el export (m2). Datos ficticios; nada toca Cloudflare.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, describe, it } from 'node:test';
 import { exportBundle, main, sourceMapLeaks, timeTravelBookmark } from './produccion.mjs';
@@ -200,7 +200,7 @@ describe('«Publicar taller (producción)»: respaldo antes de migrar (M1)', () 
     const deployGuard = deployStep.indexOf('if [[ "${HOLD_MATERIAL_PRESENTATIONS117:-false}" == "true" || "${ACTIVAR_PRESENTACIONES:-false}" == "true" || "${PREPARAR_PEDIDOS:-false}" == "true" || "${ACTIVAR_PEDIDOS:-false}" == "true" ]]; then');
     assert.ok(deployGuard > 0, 'falta el rechazo histórico en configuración y migración');
     assert.match(deployStep.slice(deployGuard, deployGuard + 500), /entradas históricas preparar_pedidos, activar_pedidos, preparar_reversion_presentaciones y activar_presentaciones están deshabilitadas en el flujo que exporta p7/);
-    for (const later of ["node --input-type=module <<'NODE'", 'wrangler d1 migrations apply DB --remote', 'wrangler deploy >']) {
+    for (const later of ["node --input-type=module <<'NODE'", 'wrangler d1 migrations apply DB --remote', 'wrangler deploy "${deploy_args[@]}" >']) {
       assert.ok(deployGuard < deployStep.indexOf(later), `el rechazo va antes de ${later}`);
     }
   });
@@ -1209,13 +1209,27 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     kv_namespaces: [{ id: 'anterior' }],
     ratelimits,
   });
+  const earlyProxySecretGuard = () => {
+    const start = text.indexOf('          # #565: el secreto del proxy de la página pública es opcional.');
+    const end = text.indexOf('          previous_es_lector_pedidos=false', start);
+    assert.ok(start > 0 && end > start, 'falta la validación temprana del secreto del proxy');
+    return text.slice(start, end).replace(/^ {10}/gm, '');
+  };
   const runConfig = (env, base = baseConfig()) => {
     const dir = mkdtempSync(join(work, 'config-'));
     writeFileSync(join(dir, 'wrangler.app.jsonc'), JSON.stringify(base));
-    const result = spawnSync(process.execPath, ['--input-type=module'], {
+    const scriptFile = join(dir, 'run-config.sh');
+    const node = JSON.stringify(process.execPath.replaceAll('\\', '/'));
+    writeFileSync(scriptFile, [
+      'set -eo pipefail',
+      earlyProxySecretGuard(),
+      `${node} --input-type=module <<'NODE'`,
+      configScript(),
+      'NODE',
+    ].join('\n'));
+    const result = spawnSync('bash', [scriptFile.replaceAll('\\', '/')], {
       cwd: dir,
       encoding: 'utf8',
-      input: configScript(),
       env: {
         ...process.env,
         EXPO_PUBLIC_API_URL: 'https://api.example.test',
@@ -1293,7 +1307,11 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
       }
       assert.equal(result.output.vars.PUBLIC_PAGE_WORKSHOP, 'taller-ficticio');
       assert.equal(result.output.vars.PUBLIC_TRACK, '1');
-      assert.deepEqual(result.output.ratelimits, baseConfig().ratelimits);
+      assert.deepEqual(result.output.ratelimits, [
+        ...baseConfig().ratelimits,
+        { name: 'PUBLIC_RATE_LIMITER', namespace_id: '2471', simple: { limit: 60, period: 60 } },
+        { name: 'PUBLIC_IMAGE_RATE_LIMITER', namespace_id: '2472', simple: { limit: 240, period: 60 } },
+      ]);
     }
   });
 
@@ -1313,7 +1331,7 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     assert.ok(writeAt > 0, 'falta escribir CLUB_HISTORICAL_CUTOFF117');
     assert.ok(deployStep.indexOf('if [[ -n "${club_corte_previo:-}" ]]; then') < writeAt);
     assert.ok(writeAt < deployStep.indexOf('wrangler d1 migrations apply DB --remote'), 'se escribe antes de migrar');
-    assert.ok(writeAt < deployStep.indexOf('if wrangler deploy >'), 'se escribe antes de deploy');
+    assert.ok(writeAt < deployStep.indexOf('if wrangler deploy "${deploy_args[@]}" >'), 'se escribe antes de deploy');
     assert.ok(!/echo[^\n]*(?:CLUB_HISTORICAL_CUTOFF117|club_corte_previo)/.test(deployStep), 'no imprime el corte');
     const writer = (() => {
       const marker = 'CLUB_HISTORICAL_CUTOFF117="$club_corte_previo" node --input-type=module <<\'NODE\'\n';
@@ -1387,6 +1405,162 @@ describe('#628 configuración de pedidos p6, flags y seguimiento público', () =
     const script = exportStep.slice(exportStep.indexOf('run: |'));
     assert.match(script, /export EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED=false/);
     assert.match(script, /export EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED=true/);
+  });
+
+  it('#565 normal y activación añaden los límites públicos sin duplicar ni tocar TRACK u otros', () => {
+    const track = { name: 'TRACK_RATE_LIMITER', namespace_id: '1001', simple: { limit: 10, period: 60 } };
+    const otro = { name: 'OTRO_RATE_LIMITER', namespace_id: '1002', simple: { limit: 5, period: 60 } };
+    const publicViejo = { name: 'PUBLIC_RATE_LIMITER', namespace_id: 'antiguo', simple: { limit: 1, period: 1 } };
+    const imageViejo = { name: 'PUBLIC_IMAGE_RATE_LIMITER', namespace_id: 'antiguo-imagen', simple: { limit: 1, period: 1 } };
+    const esperados = [
+      { name: 'PUBLIC_RATE_LIMITER', namespace_id: '2471', simple: { limit: 60, period: 60 } },
+      { name: 'PUBLIC_IMAGE_RATE_LIMITER', namespace_id: '2472', simple: { limit: 240, period: 60 } },
+    ];
+    for (const env of [{}, { ACTIVAR_TALLER_P7: 'true' }]) {
+      const result = runConfig(
+        env,
+        baseConfig([publicViejo, track, otro, imageViejo, publicViejo]),
+      );
+      assert.equal(result.status, 0, `${JSON.stringify(env)}: ${result.stderr}`);
+      const limits = result.output.ratelimits;
+      assert.equal(limits.filter((binding) => binding.name === 'PUBLIC_RATE_LIMITER').length, 1, JSON.stringify(env));
+      assert.equal(limits.filter((binding) => binding.name === 'PUBLIC_IMAGE_RATE_LIMITER').length, 1, JSON.stringify(env));
+      assert.deepEqual(limits.filter((binding) => binding.name.startsWith('PUBLIC_')), esperados, JSON.stringify(env));
+      assert.deepEqual(limits.filter((binding) => binding.name === 'TRACK_RATE_LIMITER'), [track], JSON.stringify(env));
+      assert.deepEqual(limits.filter((binding) => binding.name === 'OTRO_RATE_LIMITER'), [otro], JSON.stringify(env));
+    }
+  });
+
+  it('#565 preparación no añade ni abre los límites públicos y conserva TRACK y los demás', () => {
+    const track = { name: 'TRACK_RATE_LIMITER', namespace_id: '1001', simple: { limit: 10, period: 60 } };
+    const otro = { name: 'OTRO_RATE_LIMITER', namespace_id: '1002', simple: { limit: 5, period: 60 } };
+    const result = runConfig({ PREPARAR_TALLER_P7: 'true' }, baseConfig([track, otro]));
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.output.vars.PUBLIC_PAGE_WORKSHOP, undefined);
+    assert.deepEqual(result.output.ratelimits, [track, otro]);
+  });
+
+  it('#565 configuración rechaza un secreto no vacío de longitud inválida sin escribir la copia y lo ignora en preparación', () => {
+    const secret = 'corto';
+    const rejected = runConfig({ QA_PUBLIC_PAGE_PROXY_SECRET: secret });
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stdout + rejected.stderr, /QA_PUBLIC_PAGE_PROXY_SECRET no tiene una longitud válida/);
+    assert.equal(rejected.output, null);
+    assert.ok(!(rejected.stdout + rejected.stderr).includes(secret));
+    const prep = runConfig({ PREPARAR_TALLER_P7: 'true', QA_PUBLIC_PAGE_PROXY_SECRET: secret });
+    assert.equal(prep.status, 0, prep.stderr);
+    assert.ok(prep.output);
+  });
+});
+
+// #565: secreto opcional del proxy de la página pública: solo viaja al deploy real de activación o publicación
+// normal p7, en un JSON privado dentro de temporary, y nunca al dry-run ni al rollback.
+describe('#565 secreto del proxy de la página pública', () => {
+  const text = flow('deploy-qa.yml');
+  const deployStep = () => {
+    const start = text.indexOf('- name: Configurar, migrar y publicar');
+    assert.notEqual(start, -1, 'falta el paso de configuración, migración y publicación');
+    return text.slice(start);
+  };
+  const validationBlock = () => {
+    const start = text.indexOf('          # #565: el secreto del proxy de la página pública es opcional.');
+    const end = text.indexOf('          previous_es_lector_pedidos=false', start);
+    assert.ok(start > 0 && end > start, 'falta la validación del secreto del proxy');
+    return text.slice(start, end).replace(/^ {10}/gm, '');
+  };
+  const setupBlock = () => {
+    const start = text.indexOf('          deploy_args=()');
+    const end = text.indexOf('          if wrangler deploy "${deploy_args[@]}"', start);
+    assert.ok(start > 0 && end > start, 'falta la preparación del archivo de secretos');
+    return text.slice(start, end).replace(/^ {10}/gm, '');
+  };
+  const runDeploy = ({ env = {}, secret } = {}) => {
+    const dir = mkdtempSync(join(work, 'proxy-secret-'));
+    const argsFile = join(dir, 'args');
+    const scriptFile = join(dir, 'run.sh');
+    writeFileSync(scriptFile, [
+      'set -eo pipefail',
+      `temporary=${JSON.stringify(dir)}`,
+      'wrangler() { printf "%s\\n" "$@" > "$FAKE_ARGS"; }',
+      validationBlock(),
+      setupBlock(),
+      'wrangler deploy "${deploy_args[@]}"',
+    ].join('\n'));
+    const childEnv = { ...process.env, FAKE_ARGS: argsFile, PREPARAR_TALLER_P7: 'false', ...env };
+    if (secret === undefined) delete childEnv.QA_PUBLIC_PAGE_PROXY_SECRET;
+    else childEnv.QA_PUBLIC_PAGE_PROXY_SECRET = secret;
+    const result = spawnSync('bash', [scriptFile.replaceAll('\\', '/')], { encoding: 'utf8', env: childEnv });
+    return {
+      ...result,
+      secretFile: join(dir, 'public-page-proxy-secret.json'),
+      args: existsSync(argsFile) ? readFileSync(argsFile, 'utf8').trim().split('\n').filter(Boolean) : [],
+    };
+  };
+
+  it('#565 el secreto llega solo por env del paso de despliegue desde GitHub secrets y nunca al dry-run ni al rollback', () => {
+    const step = deployStep();
+    assert.match(step, /^ {10}QA_PUBLIC_PAGE_PROXY_SECRET: \$\{\{ secrets\.QA_PUBLIC_PAGE_PROXY_SECRET \}\}$/m);
+    assert.equal((text.match(/secrets\.QA_PUBLIC_PAGE_PROXY_SECRET/g) ?? []).length, 1);
+    assert.equal((step.match(/--secrets-file/g) ?? []).length, 1);
+    assert.match(step, /if wrangler deploy "\$\{deploy_args\[@\]\}" >"\$temporary\/deploy" 2>&1; then/);
+    const dryRun = step.split('\n').find((line) => line.includes('wrangler deploy --dry-run'));
+    assert.ok(dryRun && !dryRun.includes('deploy_args') && !dryRun.includes('secrets'));
+    const rollback = step.split('\n').find((line) => line.includes('wrangler rollback'));
+    assert.ok(rollback && !rollback.includes('deploy_args') && !rollback.includes('secrets'));
+  });
+
+  it('#565 sin valor el despliegue conserva los argumentos y no crea el archivo privado', () => {
+    for (const secret of [undefined, '']) {
+      const r = runDeploy({ secret });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(r.args, ['deploy']);
+      assert.ok(!existsSync(r.secretFile));
+      assert.match(r.stdout + r.stderr, /^$/);
+    }
+  });
+
+  it('#565 normal y activación escriben un JSON 0600 en temporary y pasan --secrets-file solo al deploy', () => {
+    for (const env of [{}, { ACTIVAR_TALLER_P7: 'true' }]) {
+      const secret = 's'.repeat(32);
+      const r = runDeploy({ env, secret });
+      assert.equal(r.status, 0, `${JSON.stringify(env)}: ${r.stderr}`);
+      assert.equal(r.args.length, 3, JSON.stringify(env));
+      assert.deepEqual(
+        r.args.map((arg, index) => (index === 2 ? normalize(arg) : arg)),
+        ['deploy', '--secrets-file', normalize(r.secretFile)],
+        JSON.stringify(env),
+      );
+      assert.ok(existsSync(r.secretFile), JSON.stringify(env));
+      if (process.platform === 'win32') {
+        assert.ok(text.includes('chmod 600 "$public_proxy_secret_file"'), JSON.stringify(env));
+        assert.ok(
+          text.includes("writeFileSync(process.argv[1], JSON.stringify({ PUBLIC_PAGE_PROXY_SECRET: secret }), { mode: 0o600 });"),
+          JSON.stringify(env),
+        );
+      } else {
+        assert.equal(statSync(r.secretFile).mode & 0o777, 0o600, JSON.stringify(env));
+      }
+      assert.deepEqual(JSON.parse(readFileSync(r.secretFile, 'utf8')), { PUBLIC_PAGE_PROXY_SECRET: secret });
+      for (const output of [r.stdout, r.stderr]) assert.ok(!output.includes(secret), JSON.stringify(env));
+    }
+  });
+
+  it('#565 rechaza un secreto no vacío con longitud inválida sin crear archivo ni imprimir su valor', () => {
+    const secret = 'demasiado-corto';
+    const r = runDeploy({ secret });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /QA_PUBLIC_PAGE_PROXY_SECRET no tiene una longitud válida/);
+    assert.ok(!existsSync(r.secretFile));
+    for (const output of [r.stdout, r.stderr]) assert.ok(!output.includes(secret));
+  });
+
+  it('#565 preparación no usa el secreto ni crea el archivo privado', () => {
+    const secret = 'p'.repeat(40);
+    const r = runDeploy({ env: { PREPARAR_TALLER_P7: 'true' }, secret });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(r.args, ['deploy']);
+    assert.ok(!existsSync(r.secretFile));
+    for (const output of [r.stdout, r.stderr]) assert.ok(!output.includes(secret));
   });
 });
 

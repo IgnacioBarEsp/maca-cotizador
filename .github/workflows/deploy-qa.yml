@@ -263,6 +263,7 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           QA_WORKSHOP_ID: ${{ secrets.QA_WORKSHOP_ID }}
           QA_BACKUP_PUBLIC_JWK: ${{ secrets.QA_BACKUP_PUBLIC_JWK }}
+          QA_PUBLIC_PAGE_PROXY_SECRET: ${{ secrets.QA_PUBLIC_PAGE_PROXY_SECRET }}
           MIGRAR_SIN_RESPALDO_CIFRADO: ${{ inputs.migrar_sin_respaldo_cifrado }}
           HOLD_ACCOUNT_REMOVAL117: ${{ inputs.preparar_reversion_personas }}
           HOLD_MATERIAL_PRESENTATIONS117: ${{ inputs.preparar_reversion_presentaciones }}
@@ -282,6 +283,14 @@ jobs:
           if [[ "${PREPARAR_TALLER_P7:-false}" == "true" && "${ACTIVAR_TALLER_P7:-false}" == "true" ]]; then
             echo "::error::No se pueden preparar y activar el taller p7 en el mismo despacho. No se aplicaron migraciones."
             exit 1
+          fi
+          # #565: el secreto del proxy de la página pública es opcional. Solo se admite en activación o
+          # publicación normal p7 (preparación no abre la página pública); sin valor, el despliegue no cambia.
+          if [[ "${PREPARAR_TALLER_P7:-false}" != "true" && -n "${QA_PUBLIC_PAGE_PROXY_SECRET:-}" ]]; then
+            if (( ${#QA_PUBLIC_PAGE_PROXY_SECRET} < 32 )); then
+              echo "::error::QA_PUBLIC_PAGE_PROXY_SECRET no tiene una longitud válida. No se configuró, migró ni publicó nada."
+              exit 1
+            fi
           fi
           previous_es_lector_pedidos=false
           previous_es_taller_p7=ausente
@@ -382,6 +391,29 @@ jobs:
             config.vars.PUBLIC_TRACK = '1';
           } else {
             delete config.vars.PUBLIC_TRACK;
+          }
+          // #565: página pública abierta (activación o publicación normal): límites explícitos para que
+          // limitPublic no falle cerrado. Se reemplazan solo esos dos nombres y se conservan TRACK y los demás.
+          if (!prepararTallerP7) {
+            const publicRateLimits = new Map([
+              ['PUBLIC_RATE_LIMITER', { name: 'PUBLIC_RATE_LIMITER', namespace_id: '2471', simple: { limit: 60, period: 60 } }],
+              ['PUBLIC_IMAGE_RATE_LIMITER', { name: 'PUBLIC_IMAGE_RATE_LIMITER', namespace_id: '2472', simple: { limit: 240, period: 60 } }],
+            ]);
+            const seenPublic = new Set();
+            const consolidated = [];
+            for (const binding of Array.isArray(config.ratelimits) ? config.ratelimits : []) {
+              const canonical = publicRateLimits.get(binding?.name);
+              if (!canonical) {
+                consolidated.push(binding);
+              } else if (!seenPublic.has(binding.name)) {
+                consolidated.push(canonical);
+                seenPublic.add(binding.name);
+              }
+            }
+            for (const [name, canonical] of publicRateLimits) {
+              if (!seenPublic.has(name)) consolidated.push(canonical);
+            }
+            config.ratelimits = consolidated;
           }
           writeFileSync('wrangler.deploy.jsonc', JSON.stringify(config), { mode: 0o600 });
           NODE
@@ -856,7 +888,29 @@ jobs:
           process.stdout.write(active[0].version_id);
           NODE
           }
-          if wrangler deploy >"$temporary/deploy" 2>&1; then
+          # #565: el archivo JSON privado (0600) con PUBLIC_PAGE_PROXY_SECRET solo se crea en el despliegue real
+          # de activación o publicación normal p7. Wrangler lo añade de forma aditiva y nunca se pasa al dry-run
+          # ni al rollback.
+          deploy_args=()
+          if [[ "${PREPARAR_TALLER_P7:-false}" != "true" && -n "${QA_PUBLIC_PAGE_PROXY_SECRET:-}" ]]; then
+            if (( ${#QA_PUBLIC_PAGE_PROXY_SECRET} < 32 )); then
+              echo "::error::QA_PUBLIC_PAGE_PROXY_SECRET no tiene una longitud válida. El Worker no se publicó."
+              exit 1
+            fi
+            public_proxy_secret_file="$temporary/public-page-proxy-secret.json"
+            if ! node --input-type=module -e '
+              import { writeFileSync } from "node:fs";
+              const secret = process.env.QA_PUBLIC_PAGE_PROXY_SECRET ?? "";
+              if (secret.length < 32) process.exit(1);
+              writeFileSync(process.argv[1], JSON.stringify({ PUBLIC_PAGE_PROXY_SECRET: secret }), { mode: 0o600 });
+            ' "$public_proxy_secret_file"; then
+              echo "::error::No se pudo preparar el archivo privado del secreto del proxy. El Worker no se publicó."
+              exit 1
+            fi
+            chmod 600 "$public_proxy_secret_file"
+            deploy_args=(--secrets-file "$public_proxy_secret_file")
+          fi
+          if wrangler deploy "${deploy_args[@]}" >"$temporary/deploy" 2>&1; then
             post_deploy_version=""
             if wrangler deployments list --json >"$temporary/versions-after" 2>"$temporary/list-after-errors"; then
               post_deploy_version=$(new_worker_version "$temporary/versions-after") || post_deploy_version=""
