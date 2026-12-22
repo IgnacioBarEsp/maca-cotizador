@@ -165,3 +165,13 @@ remoto, despliegue, datos reales ni toques al worktree de #653.
   sus botones y menús visibles; revertir la corrección principal y el cierre CI restaura el estado previo sin tocar
   datos, y revertir el merge `c93393e4` restaura `8d8f9404` sin #651/#655/#656. Capturas, rutas privadas y fuentes de
   P-134 no se versionan.
+
+## Verificación integrada f4f99897
+
+- J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos. J1 15 713 ms, J2 12 645 ms y J3 21 972 ms.
+- App 3698/3698, shared 1102/1102, Workerd dirigido 91/91, Edge 31/31 y Agenda de hoy 10/10. Typecheck, lint y export web completos. La exportación generó el service worker y pasó el control del paquete.
+- 46 capturas ficticias privadas de Día/Noche, 360/390/1280 y 200 %. Roles, nombres, foco, teclado, movimiento reducido y bloqueo PIN examinados. El lector físico queda fuera de la matriz ejecutada. Quote Home y Quote Desk previos siguen pasando en Edge.
+- El recibo verifica opId y la continuidad de la revisión, el historial y el pago. Se rechazan otras sesiones, estados y pagos. 46 pruebas app de red, sesión y recibo más 91 Worker.
+- App 0e1debfc y Workers 0e1debfc y c8eb86f9 volvieron a leer el historial, pago y saldo del mismo pedido sintético sin exponer la nota interna.
+- Las acciones quedan junto a su fila. La bandeja izquierda muestra opciones y el avance a la derecha corresponde a Agenda. Los símbolos y el menú mantienen la familia visual de Clientes e Insumos.
+- [Revisión independiente](https://github.com/IgnacioBarEsp/maca-cotizador/issues/657#issuecomment-7942545358). [Vista previa de Pages con 22 ramos, Folio y audio Range](https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940779503).
