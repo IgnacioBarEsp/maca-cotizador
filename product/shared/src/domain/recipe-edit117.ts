@@ -10,7 +10,7 @@ export interface Recipe117 {
   rows: readonly Row117[];
   readonly [UNDO117]?: Undo117;
 }
-export type Change117 = { kind: 'set'; id: string; qty: string } | { kind: 'step'; id: string; by: 1 | -1 } | { kind: 'add'; row: Row117 } | { kind: 'undo' };
+export type Change117 = { kind: 'set'; id: string; qty: string } | { kind: 'step'; id: string; by: 1 | -1 } | { kind: 'add'; row: Row117; qty?: string } | { kind: 'undo' };
 
 const ZERO = Rational.fromDecimal('0'), ONE = Rational.fromDecimal('1'), HALF = Rational.fromDecimal('0.5'), MAX_QTY = Rational.fromDecimal('9999');
 const LEGACY_QTY = /^\d{1,9}(?:\.\d{1,7})?$/, SET_QTY = /^\d{1,9}(?:[.,]\d{1,7})?$/;
@@ -113,19 +113,21 @@ export function editRecipe117(state: Recipe117, expected: Scope117, action: Chan
       const incoming = raw.row;
       if (!isRow(incoming) || state.rows.some((row) => row.id === incoming.id)) return null;
       if (Rational.fromDecimal(incoming.line.qty).compare(MAX_QTY) > 0) return null;
+      const added = raw.qty === undefined ? ONE : parseSetQty(raw.qty);
+      if (!added || added.compare(ZERO) <= 0) return null;
       const matches = state.rows.filter((row) => sameMaterial(row, incoming));
       if (matches.length > 1) return null;
       if (matches.length === 1) {
         const existing = matches[0];
         if (!existing) return null;
         if (existing.line.packagePriceCents !== incoming.line.packagePriceCents || existing.line.unitsPerPackage !== incoming.line.unitsPerPackage || existing.line.seasonApplied !== incoming.line.seasonApplied || existing.line.applyFactor !== incoming.line.applyFactor || existing.line.recipeUnit !== incoming.line.recipeUnit || (existing.line.otherPriceCents ?? null) !== (incoming.line.otherPriceCents ?? null)) return null;
-        const total = Rational.fromDecimal(existing.line.qty).add(ONE);
+        const total = Rational.fromDecimal(existing.line.qty).add(added);
         if (total.compare(MAX_QTY) > 0) return null;
         const qty = normalizeFixed(total.toFixed(7));
         if (isZeroOrLess(qty)) return null;
         return replaceQty(state, existing.id, qty, scope);
       }
-      return { scope, rows: [...state.rows, { id: incoming.id, line: { ...incoming.line, qty: '1' } }] };
+      return { scope, rows: [...state.rows, withQty(incoming, normalizeFixed(added.toFixed(7)))] };
     }
     return null;
   } catch {

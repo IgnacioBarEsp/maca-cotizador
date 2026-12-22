@@ -27,6 +27,7 @@ export type DraftRow117 = {
   archived?: boolean;
   binned?: boolean;
   discarded?: boolean;
+  reviewPrice?: true;
   sortDay?: string;
   createdAt?: string;
 };
@@ -426,7 +427,9 @@ export async function listDrafts117(
           : undefined;
         const price = chosen ? selectedPrice : basePrice;
         if (chosen && typeof selectedPrice !== 'number') continue;
-        if (typeof price !== 'number' || !Number.isFinite(price)) continue;
+        const reviewPrice = status === 'borrador' && price === null;
+        const priceText = typeof price === 'number' && Number.isFinite(price) ? mxn117(price) : null;
+        if (priceText === null && !reviewPrice) continue;
         const names = pair.details?.names ?? [];
         const job = pair.details?.job ?? '';
         const channel = pair.details?.channel ?? '';
@@ -439,8 +442,7 @@ export async function listDrafts117(
           const optionName = optionName117(part.id, part.model, names, ctx.data.bouquets) ?? FALLBACK_NAME_117;
           optionNames.push(optionName);
         }
-        const priceText = mxn117(price);
-        const title = `${job || name} · ${priceText}`;
+        const title = priceText === null ? (job || name) : `${job || name} · ${priceText}`;
         const detail = job ? `${clientLabel} · ${name}` : clientLabel;
         const search = `${buildSearch117(name, clientId && clientNames.has(clientId) ? [...optionNames, clientLabel] : optionNames, job, channel, date, today)} ${id} ${status}`;
         const expired = status === 'enviada' && typeof validUntil === 'string' && validUntil < today;
@@ -458,6 +460,7 @@ export async function listDrafts117(
             createdAt: created.toISOString(),
             status,
             ...(sent ? { sent: true as const } : {}),
+            ...(reviewPrice ? { reviewPrice: true as const } : {}),
             ...(sentData?.answer ? { answer: sentData.answer.kind } : {}),
             ...(linkedQuoteIds.has(id) ? { booked: true as const } : {}),
             ...(linkedOrderId !== undefined ? { orderId: linkedOrderId } : {}),

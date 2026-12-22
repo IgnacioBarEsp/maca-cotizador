@@ -6,7 +6,85 @@ import { validUntilFor } from '../../../shared/src/domain/quote';
 
 const chosenKeys = (r: Review117): string[] => { const k: string[] = []; for (const p of r.parts) if (p.chosen !== null) k.push(p.chosen); return k; };
 
-export function useReview117(props: ReviewProps117) {
+type UseReviewProps117 = ReviewProps117 & { modelNames118?: boolean };
+
+type NamesMeta118 = {
+  models: Map<string, string | null>;
+  saved: Map<string, string>;
+};
+
+/*
+ * Opt-in de presentación web (W3): el DTO guarda details.names[] vacío cuando la opción
+ * viene de un modelo. Solo para mostrar/exportar, resolvemos nombre guardado -> modelo
+ * real del catálogo -> fallback, sin tocar persistencia, reglas ni bookFromEditor.
+ */
+function namesMeta118(base: ReviewProps117['base'], partsLength: number): NamesMeta118 {
+  const models = new Map<string, string | null>();
+  const saved = new Map<string, string>();
+  try {
+    const rawBase = base as unknown as { draft117?: unknown; modelId?: unknown };
+    const draft = rawBase.draft117;
+    if (typeof draft === 'string' && draft.length > 0) {
+      const parsed = JSON.parse(draft) as { parts?: unknown; details?: unknown };
+      if (parsed !== null && typeof parsed === 'object') {
+        if (Array.isArray(parsed.parts)) {
+          for (const raw of parsed.parts) {
+            if (raw === null || typeof raw !== 'object') continue;
+            const item = raw as { id?: unknown; model?: unknown };
+            if (typeof item.id !== 'string' || item.id.length === 0) continue;
+            models.set(item.id, typeof item.model === 'string' && item.model.length > 0 ? item.model : null);
+          }
+        }
+        const details = parsed.details;
+        if (details !== null && typeof details === 'object') {
+          const names = (details as { names?: unknown }).names;
+          if (Array.isArray(names)) {
+            for (const raw of names) {
+              if (raw === null || typeof raw !== 'object') continue;
+              const item = raw as { option?: unknown; name?: unknown };
+              if (typeof item.option !== 'string' || typeof item.name !== 'string' || item.name.length === 0) continue;
+              saved.set(item.option, item.name);
+            }
+          }
+        }
+      }
+    }
+    const modelId = rawBase.modelId;
+    if (models.size === 0 && partsLength === 1 && typeof modelId === 'string' && modelId.length > 0) {
+      models.set('', modelId);
+    }
+  } catch {
+    /* DTO no legible: conservar los nombres que ya leyó readReview117. */
+  }
+  return { models, saved };
+}
+
+function resolveModelNames118(data: Review117, props: UseReviewProps117): Review117 {
+  if (props.modelNames118 !== true) return data;
+  const meta = namesMeta118(props.base, data.parts.length);
+  let changed = false;
+  const parts = data.parts.map((part) => {
+    const saved = meta.saved.get(part.option);
+    if (saved !== undefined) {
+      if (saved === part.name) return part;
+      changed = true;
+      return { ...part, name: saved };
+    }
+    const model = meta.models.get(part.option) ?? (data.parts.length === 1 ? meta.models.get('') : undefined);
+    if (typeof model === 'string' && model.length > 0) {
+      const bouquet = props.ctx.data.bouquets.find((candidate) => candidate.id === model);
+      const name = bouquet !== undefined && typeof bouquet.name === 'string' && bouquet.name.trim().length > 0 ? bouquet.name : null;
+      if (name !== null && name !== part.name) {
+        changed = true;
+        return { ...part, name };
+      }
+    }
+    return part;
+  });
+  return changed ? { ...data, parts } : data;
+}
+
+export function useReview117(props: UseReviewProps117) {
   const [data, setData] = useState<Review117 | null>(null);
   const [proof, setProof] = useState<Presentation117 | null>(null);
   const [notice, setNotice] = useState('');
@@ -43,10 +121,11 @@ export function useReview117(props: ReviewProps117) {
       if (!propsRef.current.current()) { setPreparing(false); return; }
       dataRef.current = null; setData(null); clearProof(); setFailed(true); setNotice('No se pudo leer la revisión.'); setPreparing(false);
     };
-    void readReview117(propsRef.current).then((d) => {
+    void readReview117(propsRef.current).then((raw) => {
       if (!mountedRef.current || token !== readToken.current) return;
       if (!propsRef.current.current()) { setPreparing(false); return; }
-      if (!d) { fail(); return; }
+      if (!raw) { fail(); return; }
+      const d = resolveModelNames118(raw, propsRef.current);
       dataRef.current = d; setData(d); proofToken.current++; clearProof(); setFailed(false); setNotice(''); propsRef.current.photos.retain(chosenKeys(d));
     }).catch(fail);
   };

@@ -40,6 +40,7 @@ const ENTITY_PERMISSION: Record<EntityName, Permission | null> = {
   client: null,
   quote: null,
   quoteMarks118: null,
+  quoteDiscount118: null,
   orderMarks118: 'pedidos',
   retentionPolicy118: null,
   retentionAction118: null,

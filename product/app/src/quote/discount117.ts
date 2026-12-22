@@ -5,6 +5,7 @@ import type {Scope117} from '../../../shared/src/domain/recipe-edit117';
 import {editorPrice117} from '../../../shared/src/domain/editor-price117';
 import {parseMoney} from '../../../shared/src/domain/money';
 import {Rational} from '../../../shared/src/domain/rational';
+import {activeReviewPrice117} from './discountV2_117';
 
 export type Promo117={id:string;name:string;from:string;to:string;pct:string};
 export type Discount117={kind:'discount';amount:string;reason:string}|{kind:'promo';id:string;day:string;promos:readonly Promo117[]};
@@ -110,17 +111,26 @@ export function applyDiscount117(state:Binding117,ctx:Catalog117,expected:Scope1
  if(!pair)return null;
  const typed=new Map(state.typed);
  typed.delete(expected.option);
- const next:Binding117={...state,pair,typed};
+ let next:Binding117={...state,pair,typed};
+ const book=state.discountV2;
+ if(book){
+  const v2={...book.v2}; delete v2[expected.option];
+  const legacy={...book.legacy}; delete legacy[expected.option];
+  if(Object.keys(v2).length===0&&Object.keys(legacy).length===0){const {discountV2:_gone,...rest}=next;next=rest;}
+  else next={...next,discountV2:{...(Object.keys(v2).length>0?{v2}:{}),...(Object.keys(legacy).length>0?{legacy}:{})}};
+ }
  if(!readyAdjustment117(next,ctx,pair.scope))return null;
  return next;
 }
 
 export function prepareCustomer117(state:Binding117,ctx:Catalog117,expected:Scope117,versionId:string):ReturnType<typeof prepare117>{
+ if(activeReviewPrice117(state,ctx,expected))return null;
  const prepared=prepare117(state,ctx,expected,versionId);
  if(prepared===null)return null;
+ const meta=(state as Binding117 & {discountV2?:{v2?:Record<string,{reason?:unknown}>}}).discountV2?.v2;
  for(const part of state.pair.parts){
   const intent=part.intent;
-  if(intent.kind==='fixed'&&(intent.source==='discount'||intent.source==='promo')&&!intent.reason?.trim())return null;
+  if(intent.kind==='fixed'&&(intent.source==='discount'||intent.source==='promo')&&!intent.reason?.trim()&&meta?.[part.id]===undefined)return null;
  }
  return prepared;
 }

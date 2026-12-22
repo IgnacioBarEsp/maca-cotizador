@@ -109,9 +109,23 @@ async function waitSynced(page) {
 }
 
 async function clickTestId(page, testId, timeout = 20000) {
-  const locator = page.getByTestId(testId).first();
-  await locator.waitFor({ state: 'visible', timeout });
-  await locator.click();
+  const locator = page.getByTestId(testId);
+  const deadline = Date.now() + timeout;
+  let target = null;
+  while (Date.now() < deadline) {
+    const count = await locator.count();
+    for (let index = 0; index < count; index += 1) {
+      const candidate = locator.nth(index);
+      if (await candidate.isVisible().catch(() => false)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (target !== null) break;
+    await page.waitForTimeout(50);
+  }
+  assert.ok(target, `No se encontró visible el control ${testId}.`);
+  await target.click();
 }
 
 function centsFromMoney(text) {
@@ -451,6 +465,9 @@ export async function runJourney2({ page, context, lab, origin }) {
   assert.ok(editorTotal && editorTotal > 0, 'La cotización J2 debe tener precio final.');
 
   // Referencia ficticia privada por la vía real del editor (mismo manejo de archivo/expectación que J1).
+  await clickTestId(page, 'editor-menu');
+  await clickTestId(page, 'quote-menu-details-117');
+  await page.getByTestId('editor-details-sheet').waitFor({ state: 'visible', timeout: 15000 });
   const chooserPromise = page.waitForEvent('filechooser', { timeout: 15000 });
   await clickTestId(page, 'editor-photo');
   const chooser = await chooserPromise;
@@ -460,6 +477,8 @@ export async function runJourney2({ page, context, lab, origin }) {
     buffer: TINY_PNG,
   });
   await page.getByTestId('editor-photo-preview').waitFor({ state: 'visible', timeout: 15000 });
+  await clickTestId(page, 'editor-details-close');
+  await page.getByTestId('editor-details-sheet').waitFor({ state: 'detached', timeout: 15000 });
 
   await clickTestId(page, 'editor-preview');
   const reviewDialog = page.getByTestId('review-dialog');
@@ -512,8 +531,15 @@ export async function runJourney2({ page, context, lab, origin }) {
   const sentRow = page.getByTestId(`draft-row-${quote.id}`);
   await sentRow.waitFor({ state: 'visible', timeout: 20000 });
   await sentRow.click();
-  await page.getByTestId('answer-page').waitFor({ state: 'visible', timeout: 20000 });
-  assert.ok((await page.getByTestId('answer-page').innerText()).includes('Por responder'), 'La respuesta debe iniciar en Por responder.');
+  const answerPage = page.getByTestId('answer-page');
+  if (!(await answerPage.isVisible().catch(() => false))) {
+    await page.getByTestId('sent-scene-118').waitFor({ state: 'visible', timeout: 20000 });
+    await clickTestId(page, 'editor-menu');
+    await page.getByTestId('sent-scene-menu').waitFor({ state: 'visible', timeout: 15000 });
+    await clickTestId(page, 'sent-scene-answer');
+  }
+  await answerPage.waitFor({ state: 'visible', timeout: 20000 });
+  assert.ok((await answerPage.innerText()).includes('Por responder'), 'La respuesta debe iniciar en Por responder.');
   await clickTestId(page, 'answer-accept');
   await page.getByTestId('book-page').waitFor({ state: 'visible', timeout: 25000 });
   await page.getByTestId('book-confirm').waitFor({ state: 'visible', timeout: 20000 });

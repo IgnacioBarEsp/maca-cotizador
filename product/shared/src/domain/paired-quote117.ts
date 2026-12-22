@@ -184,6 +184,7 @@ function projectAll(
   draft: string,
   expected: Scope117 | null,
   owner: Origin117 | null,
+  pendingReview = false,
 ): Fields | null {
   const h = readHeader(header);
   if (h === null || typeof draft !== 'string' || draft.length === 0) {
@@ -273,7 +274,15 @@ function projectAll(
       return null;
     }
 
-    const numbersRaw: unknown = storedNumbers(lines, factors, priceCents);
+    const activePart = recipeScope.option === scope.option;
+    const pendingHere = pendingReview && activePart;
+    if (pendingHere) {
+      // Rama estricta de pendiente R1: solo la proyección v2 de revisión (fijo typed base).
+      // Nunca se guarda 0; el importe real queda null hasta corregir o quitar.
+      const intentRaw: unknown = partRaw.intent;
+      if (!isRec(intentRaw) || intentRaw['kind'] !== 'fixed' || intentRaw['source'] !== 'typed') return null;
+    }
+    const numbersRaw: unknown = storedNumbers(lines, factors, pendingHere ? null : priceCents);
     if (!isRec(numbersRaw)) return null;
     const costCents = numbersRaw.costCents;
     const references = numbersRaw.references;
@@ -302,7 +311,7 @@ function projectAll(
       lines: linesText,
       references: referencesText,
       costCents,
-      finalPriceCents: priceCents,
+      finalPriceCents: pendingHere ? null : priceCents,
       effectiveFactor,
     };
 
@@ -330,6 +339,7 @@ export function pairedFields117(
   expected: Scope117,
   header: Header117,
   details?: Details117,
+  options?: { pending?: boolean },
 ): Fields | null {
   try {
   const exp = readScope(expected);
@@ -360,7 +370,7 @@ export function pairedFields117(
   const canonical = encodeDetailed117(restored, rScope, restored.details);
   if (typeof canonical !== 'string' || canonical.length === 0) return null;
 
-  return projectAll(restored, h, canonical, rScope, null);
+  return projectAll(restored, h, canonical, rScope, null, options?.pending === true);
   } catch {
     return null;
   }
@@ -418,7 +428,8 @@ export function readPaired117(
   const costCents = f.costCents;
   if (!cents(costCents)) return null;
   const finalPriceCents = f.finalPriceCents;
-  if (!cents(finalPriceCents)) return null;
+  const pendingReview = finalPriceCents === null;
+  if (!pendingReview && !cents(finalPriceCents)) return null;
 
   const effectiveFactor = f.effectiveFactor;
   if (effectiveFactor !== null && typeof effectiveFactor !== 'string') return null;
@@ -434,7 +445,7 @@ export function readPaired117(
   const canonical = encodeDetailed117(restored, rScope, restored.details);
   if (typeof canonical !== 'string' || canonical.length === 0) return null;
 
-  const rebuilt = projectAll(restored, header, canonical, null, org);
+  const rebuilt = projectAll(restored, header, canonical, null, org, pendingReview);
   if (rebuilt === null) return null;
 
   for (const key of FIELD_KEYS) {

@@ -101,6 +101,14 @@ import {
   isQuoteBinned118,
   quoteMarksPatchProblem118,
 } from '../../shared/src/domain/quote-marks118';
+import {
+  QUOTE_DISCOUNT_ENTITY118,
+  quoteDiscountPartFingerprint118,
+  readQuoteDiscount118,
+  type QuoteDiscountBase118,
+} from '../../shared/src/domain/discount-sidecar118';
+import { editorPrice117 } from '../../shared/src/domain/editor-price117';
+import type { Pair117, Part117 } from '../../shared/src/domain/quote-options117';
 import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../../shared/src/domain/tracking117';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isRetentionEntity118, retentionTombstoneSummary118 } from '../../shared/src/domain/retention118';
@@ -147,6 +155,7 @@ const ENTITIES: readonly EntityName[] = [
   'client',
   'quote',
   'quoteMarks118',
+  QUOTE_DISCOUNT_ENTITY118,
   'orderMarks118',
   'order',
   'payment',
@@ -580,6 +589,7 @@ async function duplicateResult117(
       if (counterSale) addRelated(await readRecord(env, 'quote', String(op.fields.quoteId)));
       if (op.bookingClient117) addRelated(await readRecord(env, 'quote', String(op.fields.quoteId)));
       if (op.orderCancel118) addRelated(await readRecord(env, ORDER_MARKS_ENTITY118, op.entityId));
+      if (quoteDiscountCompanion118(op)) addRelated(await readRecord(env, QUOTE_DISCOUNT_ENTITY118, op.entityId));
       const counterReversal = counterReversalOf(op);
       if (counterReversal) {
         addRelated(await readRecord(env, 'payment', counterReversal.payment.id));
@@ -1312,6 +1322,9 @@ async function planOperation(
       }
       if (op.entity === 'quote') {
         if (op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
+        if (op.fields.finalPriceCents === null && !quoteDiscountCompanion118(op)) {
+          return invalid(op, 'bad_fields:quoteDiscount118:estado', null);
+        }
         const snapshotProblem = quoteShareSnapshot(op.fields);
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
         if (op.fields.draft117 != null) {
@@ -1328,6 +1341,14 @@ async function planOperation(
         if (dateProblem) return invalid(op, dateProblem, null);
         const clientProblem = await deletedClientProblem(env, op.fields.clientId);
         if (clientProblem) return invalid(op, clientProblem, null);
+      }
+      let createdQuoteDiscountPlan118: QuoteDiscountPlan118 | null = null;
+      if (op.entity === 'quote' && quoteDiscountCompanion118(op)) {
+        const planned = await planQuoteDiscount118(env, device, op, null, op.fields, nowIso, log);
+        if (planned && 'problem' in planned) {
+          return planned.conflict ? conflict(op, null, 'stale_revision') : invalid(op, planned.problem, null);
+        }
+        createdQuoteDiscountPlan118 = planned;
       }
       if (op.entity === 'redemption') {
         // A redemption is stored only with its gift order, in the `create` of that order (M1). Alone it would spend
@@ -1360,8 +1381,16 @@ async function planOperation(
           : op.entity === QUOTE_MARKS_ENTITY118
             ? { entity: 'quote' as const, id: op.entityId }
             : undefined;
+        const createStatements = [applied, ...markGuard, log(op.entity, op.entityId, 'create'), insertRecord(op.fields, markDependency)];
+        const createRelatedRows: number[] = [];
+        if (createdQuoteDiscountPlan118) {
+          createStatements.push(createdQuoteDiscountPlan118.log);
+          createRelatedRows.push(createStatements.length);
+          createStatements.push(createdQuoteDiscountPlan118.record);
+        }
         return {
-          statements: [applied, ...markGuard, log(op.entity, op.entityId, 'create'), insertRecord(op.fields, markDependency)],
+          statements: createStatements,
+          ...(createRelatedRows.length > 0 && { relatedRows: createRelatedRows }),
           ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
           ...(clientProfileGuard ? { counterGuard624: clientProfileGuard, epochGuarded117: true } : {}),
         };
@@ -1884,10 +1913,37 @@ async function planOperation(
         const mergedDraft117 = merged.draft117;
         if (!discardRequested && (beforeDraft117 != null || mergedDraft117 != null)) {
           const workshop = env.isolatedWorkshop?.id;
+          const seasonChanged = merged.useSeasonPrices !== before.useSeasonPrices;
+          if (seasonChanged) {
+            // Web opt-in: only a draft paired -> draft paired edit may flip the season mode.
+            // Sent versions, linked orders, discard, owner/entry changes and non-paired rows stay frozen.
+            const seasonValid = typeof workshop === 'string'
+              && beforeDraft117 != null
+              && mergedDraft117 != null
+              && before.status === 'borrador'
+              && merged.status === 'borrador'
+              && before.sent117 == null
+              && merged.sent117 == null
+              && before.sentAt == null
+              && merged.sentAt == null
+              && before.validUntil == null
+              && merged.validUntil == null
+              && before.answer117 == null
+              && merged.answer117 == null
+              && before.discard117 == null
+              && merged.discard117 == null
+              && typeof before.useSeasonPrices === 'boolean'
+              && typeof merged.useSeasonPrices === 'boolean'
+              && before.entry === merged.entry
+              && before.createdBy === merged.createdBy
+              && before.createdAt === merged.createdAt;
+            if (!seasonValid) return invalid(op, 'bad_fields:draft117:datos', current);
+            const linkedOrder = await env.DB.prepare('SELECT 1 AS ok FROM order_quote WHERE quote_id = ?').bind(op.entityId).first();
+            if (linkedOrder) return invalid(op, 'bad_fields:draft117:datos', current);
+          }
           if (
             typeof workshop !== 'string'
             || merged.entry !== before.entry
-            || merged.useSeasonPrices !== before.useSeasonPrices
           ) {
             return invalid(op, 'bad_fields:draft117:datos', current);
           }
@@ -1991,9 +2047,20 @@ async function planOperation(
           }
           }
         }
+        if (merged.finalPriceCents === null && !quoteDiscountCompanion118(op)) {
+          return invalid(op, 'bad_fields:quoteDiscount118:estado', current);
+        }
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso))
           ?? await deletedClientProblem(env, newQuoteClient);
         if (problem) return invalid(op, problem, current);
+      }
+      let updatedQuoteDiscountPlan118: QuoteDiscountPlan118 | null = null;
+      if (op.entity === 'quote' && quoteDiscountCompanion118(op)) {
+        const planned = await planQuoteDiscount118(env, device, op, before, merged, nowIso, log);
+        if (planned && 'problem' in planned) {
+          return planned.conflict ? conflict(op, current, 'stale_revision') : invalid(op, planned.problem, current);
+        }
+        updatedQuoteDiscountPlan118 = planned;
       }
       let giftUndo: GiftUndo | null = null;
       let clubGuard117: ClubGuard117 | null = null;
@@ -2407,6 +2474,11 @@ async function planOperation(
       }
       // #566: cancelling a gift order undoes its redemption in the same batch; its RETURNING row goes back in `related`.
       const relatedRows: number[] = [];
+      if (updatedQuoteDiscountPlan118) {
+        statements.push(updatedQuoteDiscountPlan118.log);
+        relatedRows.push(statements.length);
+        statements.push(updatedQuoteDiscountPlan118.record, guard());
+      }
       if (cancelMarkPlan118 && !('problem' in cancelMarkPlan118)) {
         statements.push(cancelMarkPlan118.log);
         relatedRows.push(statements.length);
@@ -2981,6 +3053,10 @@ async function prepareOrder(
   }
   const { quote, marks: quoteMarks } = await readQuoteAndMarks118(env, quoteId);
   const before = quote && !quote.deleted_at ? parseFields(quote) : null;
+  // R1: a paired draft in "Revisar precio" (base <= descuento, finalPriceCents:null) never books, sells or charges.
+  if (before?.draft117 != null && before.finalPriceCents === null) {
+    return invalid(op, 'bad_fields:quoteDiscount118:estado', null);
+  }
   // #647: a quote in Papelera is inert for Apartar, Mostrador or any conversion. The combined read keeps the D1
   // budget unchanged and the batch guard repeats the check atomically if the sidecar lands while planning.
   if (quoteMarks !== null && !quoteMarks.deleted_at && isQuoteBinned118(parseFields(quoteMarks))) {
@@ -3678,13 +3754,15 @@ function validate(op: Operation, device: DeviceContext): string | null {
   // Reserved server-only entities (retention ledger/policy/actions, profile groups) can never be pushed by a device.
   if ((op.entity as string) === 'reserved' || isRetentionEntity118(op.entity)) return 'reserved_entity';
   if (!ENTITIES.includes(op.entity)) return 'bad_entity';
+  // P-134: the v2 discount sidecar is written only as a companion of its quote op, never by its own operation.
+  if (op.entity === QUOTE_DISCOUNT_ENTITY118) return 'kind_not_allowed';
   // P-21: a collaborator writes only what an administrator allowed her. The record stays as the server has it.
   if (!can(device, permissionFor(op.entity))) return 'sin_permiso';
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
   const allowedOperationKeys = new Set([
     'opId', 'deviceId', 'entity', 'entityId', 'kind', 'fields', 'baseRevision', 'prevOpId',
     'counterQuote', 'counterSale117', 'counterReversal117', 'bookingClient117', 'orderCancel118', 'discardId', 'initialPayment', 'redemption', 'giftCancel',
-    'reactivateRefund117', 'pageVisibility117', 'protocolVersion',
+    'reactivateRefund117', 'pageVisibility117', 'quoteDiscount118', 'protocolVersion',
   ]);
   if (Object.keys(op).some((key) => !allowedOperationKeys.has(key))) return 'bad_conversion';
   if (op.discardId !== undefined) {
@@ -3747,6 +3825,8 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (orderCancelProblem) return orderCancelProblem;
   const pageVisibilityProblem = validatePageVisibility117(op);
   if (pageVisibilityProblem) return pageVisibilityProblem;
+  const quoteDiscountProblem = validateQuoteDiscountCompanion118(op, device);
+  if (quoteDiscountProblem) return quoteDiscountProblem;
   if (op.redemption !== undefined) {
     const r = op.redemption;
     if (op.entity !== 'order' || op.kind !== 'create' || !r || !ID_PATTERN.test(r.id)) return 'bad_redemption';
@@ -3859,6 +3939,62 @@ function validatePageVisibility117(op: Operation): string | null {
       return 'bad_fields:pageVisibility117:previous';
     }
   }
+  return null;
+}
+
+type QuoteDiscountCompanion118 = {
+  kind: 'create' | 'update';
+  baseRevision: number;
+  prevOpId?: string | null;
+  fields: Fields;
+  previousFields?: Fields | null;
+};
+
+function quoteDiscountCompanion118(op: Operation): QuoteDiscountCompanion118 | undefined {
+  return (op as Operation & { quoteDiscount118?: QuoteDiscountCompanion118 }).quoteDiscount118;
+}
+
+/** Whether fields are an editable paired draft that may carry v2 discount metadata. */
+function quoteDiscountEditableDraft118(fields: Fields | null | undefined): fields is Fields {
+  return fields != null
+    && fields.draft117 != null
+    && fields.status === 'borrador'
+    && fields.sent117 == null
+    && fields.sentAt == null
+    && fields.validUntil == null
+    && fields.answer117 == null
+    && fields.discard117 == null
+    && fields.counterSale117 == null
+    && fields.anonymizedAt == null;
+}
+
+/** Strict shape of the atomic `quoteDiscount118` companion attached to a quote create/update. */
+function validateQuoteDiscountCompanion118(op: Operation, device: DeviceContext): string | null {
+  const raw = quoteDiscountCompanion118(op);
+  if (raw === undefined) return null;
+  if (op.entity !== 'quote' || (op.kind !== 'create' && op.kind !== 'update')) return 'bad_conversion';
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'bad_conversion';
+  const allowed = new Set(['kind', 'baseRevision', 'prevOpId', 'fields', 'previousFields']);
+  if (Object.keys(raw).some((key) => !allowed.has(key))) return 'bad_conversion';
+  if (raw.kind !== 'create' && raw.kind !== 'update') return 'bad_fields:quoteDiscount118:kind';
+  if (!Number.isSafeInteger(raw.baseRevision) || raw.baseRevision < 0) return 'bad_fields:quoteDiscount118:revision';
+  if (raw.kind === 'create' && raw.baseRevision !== 0) return 'bad_fields:quoteDiscount118:revision';
+  if (raw.kind === 'update' && raw.baseRevision < 1) return 'bad_fields:quoteDiscount118:revision';
+  if (raw.prevOpId !== undefined && raw.prevOpId !== null && typeof raw.prevOpId !== 'string') return 'bad_conversion';
+  if (raw.kind === 'create' && raw.prevOpId != null) return 'bad_fields:quoteDiscount118:revision';
+  if (!raw.fields || typeof raw.fields !== 'object' || Array.isArray(raw.fields)) return 'bad_fields:quoteDiscount118:fields';
+  if (raw.previousFields !== undefined && raw.previousFields !== null
+    && (typeof raw.previousFields !== 'object' || Array.isArray(raw.previousFields))) {
+    return 'bad_fields:quoteDiscount118:previous';
+  }
+  if (new TextEncoder().encode(JSON.stringify(raw)).length > 8 * 1024) return 'bad_fields:quoteDiscount118:tamano';
+  const fields = raw.fields as Fields;
+  const recordProblem = validateRecord(QUOTE_DISCOUNT_ENTITY118, fields);
+  if (recordProblem) return recordProblem;
+  if (fields.quoteId !== op.entityId) return 'bad_fields:quoteDiscount118:quoteId';
+  if (readQuoteDiscount118(fields, op.entityId) === null) return 'bad_fields:quoteDiscount118:datos';
+  if (op.kind === 'create' && raw.kind !== 'create') return 'bad_fields:quoteDiscount118:kind';
+  if (raw.kind === 'create' && fields.createdBy !== device.uid) return 'bad_fields:createdBy:autor';
   return null;
 }
 
@@ -3999,6 +4135,142 @@ async function quoteMarksWriteProblem118(
 }
 
 /** #648: prepara la escritura de la marca lateral de cancelación en el mismo lote que el pedido. */
+type QuoteDiscountPlan118 =
+  | { problem: string; conflict?: boolean }
+  | { log: D1PreparedStatement; record: D1PreparedStatement };
+
+/**
+ * P-134: one atomic plan for the v2 discount sidecar attached to a quote create/update. The sidecar row is never
+ * writable by its own op; it is inserted/updated in the same D1 batch as the quote projection it fingerprints.
+ */
+function quoteDiscountBaseCents118(pair: Pair117, part: Part117, base: QuoteDiscountBase118): number | null {
+  if (base.kind === 'manual') {
+    return Number.isSafeInteger(base.cents) && base.cents > 0 ? base.cents : null;
+  }
+  if (base.kind === 'rule' && !pair.factors.some((factor) => factor.id === base.id && factor.isPromo !== true)) return null;
+  const intent = base.kind === 'auto'
+    ? { kind: 'auto' as const }
+    : { kind: 'rule' as const, id: base.id };
+  const priced = editorPrice117(
+    part.recipe.rows.map((row) => row.line),
+    pair.factors,
+    pair.budget,
+    intent,
+    part.status,
+  );
+  return priced !== null && Number.isSafeInteger(priced.priceCents) && priced.priceCents > 0
+    ? priced.priceCents
+    : null;
+}
+
+async function planQuoteDiscount118(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  before: Fields | null,
+  merged: Fields,
+  nowIso: string,
+  log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
+): Promise<QuoteDiscountPlan118 | null> {
+  const companion = quoteDiscountCompanion118(op);
+  if (!companion) return null;
+  if (op.entity !== 'quote' || (op.kind !== 'create' && op.kind !== 'update')) return { problem: 'bad_conversion' };
+  const fields = companion.fields;
+  if (fields.quoteId !== op.entityId) return { problem: 'bad_fields:quoteDiscount118:quoteId' };
+  if (!quoteDiscountEditableDraft118(merged)) return { problem: 'bad_fields:quoteDiscount118:estado' };
+  if (op.kind === 'update' && !quoteDiscountEditableDraft118(before)) return { problem: 'bad_fields:quoteDiscount118:estado' };
+  if (await quoteBinned118(env, op.entityId)) return { problem: 'en_papelera' };
+  const linked = await env.DB.prepare('SELECT 1 AS ok FROM order_quote WHERE quote_id = ?').bind(op.entityId).first();
+  if (linked) return { problem: 'bad_fields:quoteDiscount118:estado' };
+  const workshop = env.isolatedWorkshop?.id;
+  if (typeof workshop !== 'string') return { problem: 'bad_fields:quoteDiscount118:estado' };
+  const pair = readPaired117(merged, { workshop, proposal: op.entityId, session: 'server' });
+  if (pair === null) return { problem: 'bad_fields:quoteDiscount118:estado' };
+  const book = readQuoteDiscount118(fields, op.entityId);
+  if (book === null) return { problem: 'bad_fields:quoteDiscount118:datos' };
+  const parts = new Map(pair.parts.map((part) => [part.id, part] as const));
+  const activeId = pair.scope.option;
+  const pendingReview = merged.finalPriceCents === null;
+  if (pendingReview) {
+    const activeEntry = book.entries.find((entry) => entry.option === activeId);
+    if (activeEntry === undefined || activeEntry.mode !== 'v2') return { problem: 'bad_fields:quoteDiscount118:datos' };
+  }
+  for (const entry of book.entries) {
+    const part = parts.get(entry.option);
+    if (part === undefined) return { problem: 'bad_fields:quoteDiscount118:datos' };
+    if (entry.mode === 'legacy') {
+      if (!(part.intent.kind === 'fixed' && (part.intent.source === 'discount' || part.intent.source === 'promo'))) {
+        return { problem: 'bad_fields:quoteDiscount118:datos' };
+      }
+    } else {
+      const baseCents = quoteDiscountBaseCents118(pair, part, entry.base);
+      if (baseCents === null) return { problem: 'bad_fields:quoteDiscount118:datos' };
+      const reviewPrice = baseCents <= entry.amountCents;
+      if (reviewPrice) {
+        if (!(part.intent.kind === 'fixed' && part.intent.source === 'typed' && part.intent.cents === baseCents)) {
+          return { problem: 'bad_fields:quoteDiscount118:datos' };
+        }
+        if (entry.option === activeId && merged.finalPriceCents !== null) {
+          return { problem: 'bad_fields:quoteDiscount118:datos' };
+        }
+      } else {
+        if (!(part.intent.kind === 'fixed' && part.intent.source === 'discount'
+          && part.intent.cents === baseCents - entry.amountCents)) {
+          return { problem: 'bad_fields:quoteDiscount118:datos' };
+        }
+        if (entry.option === activeId && merged.finalPriceCents === null) {
+          return { problem: 'bad_fields:quoteDiscount118:datos' };
+        }
+      }
+    }
+    if (entry.fingerprint !== quoteDiscountPartFingerprint118(pair, part)) {
+      return { problem: 'bad_fields:quoteDiscount118:datos' };
+    }
+  }
+  const row = await readRow(env, QUOTE_DISCOUNT_ENTITY118, op.entityId);
+  const live = row !== null && row.deleted_at === null ? row : null;
+  if (companion.kind === 'create') {
+    if (row !== null) return { problem: 'stale_revision', conflict: true };
+    if (companion.baseRevision !== 0) return { problem: 'bad_fields:quoteDiscount118:revision' };
+    if (fields.createdBy !== device.uid) return { problem: 'bad_fields:createdBy:autor' };
+    const createdMs = typeof fields.createdAt === 'string' ? Date.parse(fields.createdAt) : Number.NaN;
+    if (!Number.isFinite(createdMs) || createdMs > Date.parse(nowIso) + FUTURE_DATE_MARGIN_MS) {
+      return { problem: 'bad_fields:createdAt:futuro' };
+    }
+    return {
+      log: log(QUOTE_DISCOUNT_ENTITY118, op.entityId, 'create'),
+      record: env.DB.prepare(
+        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
+         VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?, ?) RETURNING *`,
+      ).bind(
+        QUOTE_DISCOUNT_ENTITY118, op.entityId, op.opId, device.code,
+        JSON.stringify(fields), receivedInstants(QUOTE_DISCOUNT_ENTITY118, null, fields, null, nowIso),
+      ),
+    };
+  }
+  if (live === null) return { problem: 'stale_revision', conflict: true };
+  const liveFields = parseFields(live);
+  if (fields.createdBy !== liveFields.createdBy
+    || fields.createdAt !== liveFields.createdAt
+    || fields.quoteId !== liveFields.quoteId) {
+    return { problem: 'bad_fields:quoteDiscount118:datos' };
+  }
+  const chained = companion.prevOpId != null && live.last_op_id === companion.prevOpId && live.updated_by === device.code;
+  if (companion.baseRevision !== live.revision && !chained) return { problem: 'stale_revision', conflict: true };
+  return {
+    log: log(QUOTE_DISCOUNT_ENTITY118, op.entityId, 'update'),
+    record: env.DB.prepare(
+      `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
+       WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+    ).bind(
+      JSON.stringify(fields),
+      receivedInstants(QUOTE_DISCOUNT_ENTITY118, liveFields, fields, live.received, nowIso, live.received_fallback ?? null, live.last_write ?? null),
+      op.opId, device.code, QUOTE_DISCOUNT_ENTITY118, op.entityId, live.revision,
+    ),
+  };
+}
+
+/** #648: prepara la escritura de la marca lateral de cancelaciA3n en el mismo lote que el pedido. */
 type OrderCancelPlan118 =
   | { problem: string; conflict?: boolean }
   | { log: D1PreparedStatement; record: D1PreparedStatement };

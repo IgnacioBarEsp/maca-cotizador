@@ -116,9 +116,35 @@ async function waitSynced(page) {
 }
 
 async function clickTestId(page, testId, timeout = 20000) {
-  const locator = page.getByTestId(testId).first();
-  await locator.waitFor({ state: 'visible', timeout });
-  await locator.click();
+  const locator = page.getByTestId(testId);
+  const deadline = Date.now() + timeout;
+  let target = null;
+  while (Date.now() < deadline) {
+    const count = await locator.count();
+    for (let index = 0; index < count; index += 1) {
+      const candidate = locator.nth(index);
+      if (await candidate.isVisible().catch(() => false)) {
+        target = candidate;
+        break;
+      }
+    }
+    if (target !== null) break;
+    await page.waitForTimeout(50);
+  }
+  assert.ok(target, `No se encontró visible el control ${testId}.`);
+  await target.click();
+}
+
+async function returnToHome(page) {
+  const direct = await visibleFirst(page, ['[data-testid="tab-home"]']);
+  if (direct !== null) {
+    await direct.click();
+  } else {
+    const back = await visibleFirst(page, ['[data-testid="frame-back"]']);
+    assert.ok(back, 'No se encontró tab-home ni el botón Volver del marco para regresar a Cotizar.');
+    await back.click();
+  }
+  await page.getByTestId('home-catalog-mode').waitFor({ state: 'visible', timeout: 20000 });
 }
 
 async function waitText(page, text, timeout = 20000) {
@@ -169,8 +195,10 @@ async function chooseEditorVariant(page) {
   if (count === 0) return null;
   let targetIndex = -1;
   for (let index = 0; index < count; index += 1) {
-    const pressed = await sizes.nth(index).getAttribute('aria-pressed');
-    if (pressed !== 'true') {
+    const size = sizes.nth(index);
+    const selected = (await size.getAttribute('aria-checked')) === 'true'
+      || (await size.getAttribute('aria-pressed')) === 'true';
+    if (!selected) {
       targetIndex = index;
       break;
     }
@@ -179,28 +207,118 @@ async function chooseEditorVariant(page) {
   await sizes.nth(targetIndex).click();
   await page.waitForFunction((index) => {
     const button = document.querySelector(`[data-testid="editor-size-${index}"]`);
-    return button?.getAttribute('aria-pressed') === 'true';
+    return button?.getAttribute('aria-checked') === 'true'
+      || button?.getAttribute('aria-pressed') === 'true';
   }, targetIndex, { timeout: 10000 });
   return { index: targetIndex, label: (await sizes.nth(targetIndex).innerText()).trim() };
 }
 
-async function setEditorChannelInstagram(page) {
-  const channel = page.getByTestId('editor-channel');
-  const current = (await channel.getAttribute('aria-label')) ?? '';
-  if (current.includes('Instagram')) return;
-  await channel.click();
-  await page.getByTestId('editor-client-panel').getByRole('button', { name: 'Instagram', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('[data-testid="editor-channel"]')?.getAttribute('aria-label') === 'Canal: Instagram');
+async function visibleFirst(page, selectors) {
+  for (const selector of selectors) {
+    const locator = page.locator(selector);
+    const count = await locator.count();
+    for (let index = 0; index < count; index += 1) {
+      if (await locator.nth(index).isVisible().catch(() => false)) return locator.nth(index);
+    }
+  }
+  return null;
 }
 
-async function fillEditorJobAndDescription(page, job, description) {
+async function openEditorDetails(page) {
+  const existing = await visibleFirst(page, ['[data-testid="editor-details-sheet"]', '[data-testid="editor-extra-dialog"]']);
+  if (existing !== null) return existing;
+  await clickTestId(page, 'editor-menu');
+  await clickTestId(page, 'quote-menu-details-117');
+  const sheet = page.locator('[data-testid="editor-details-sheet"], [data-testid="editor-extra-dialog"]').first();
+  await sheet.waitFor({ state: 'visible', timeout: 15000 });
+  return sheet;
+}
+
+async function closeEditorDetails(page) {
+  const close = await visibleFirst(page, ['[data-testid="editor-details-close"]', '[data-testid="editor-extra-close"]']);
+  if (close === null) return;
+  await close.click();
+  await page.locator('[data-testid="editor-details-sheet"], [data-testid="editor-extra-dialog"]').first()
+    .waitFor({ state: 'detached', timeout: 15000 });
+}
+
+async function setEditorChannelInstagram(page) {
+  await openEditorDetails(page);
+  const channel = page.getByTestId('editor-channel');
+  const current = (await channel.getAttribute('aria-label')) ?? '';
+  if (!current.includes('Instagram')) {
+    await channel.click();
+    const options = page.locator('[data-testid^="editor-channel-"]');
+    const count = await options.count();
+    let picked = false;
+    for (let index = 0; index < count; index += 1) {
+      const option = options.nth(index);
+      if (!(await option.isVisible().catch(() => false))) continue;
+      if ((await option.innerText()).trim() !== 'Instagram') continue;
+      await option.click();
+      picked = true;
+      break;
+    }
+    assert.ok(picked, 'No se encontró la opción de canal Instagram en los detalles de la cotización.');
+    await page.waitForFunction(() => document.querySelector('[data-testid="editor-channel"]')?.getAttribute('aria-label') === 'Canal: Instagram');
+  }
+  await closeEditorDetails(page);
+}
+
+async function fillEditorJobAndDescription(page, job, description, optionName) {
+  await openEditorDetails(page);
   const jobToggle = page.getByTestId('editor-job-toggle');
-  await jobToggle.scrollIntoViewIfNeeded();
   const jobInput = page.getByTestId('editor-job');
   if (!(await jobInput.isVisible().catch(() => false))) await jobToggle.click();
   await jobInput.waitFor({ state: 'visible' });
   await jobInput.fill(job);
   await page.getByTestId('editor-description').fill(description);
+  if (optionName !== undefined) {
+    const nameInput = page.getByTestId('editor-name');
+    if (await nameInput.count() > 0 && await nameInput.isVisible().catch(() => false)) {
+      await nameInput.fill(optionName);
+    }
+  }
+  await closeEditorDetails(page);
+}
+
+async function editorCostLabel(page) {
+  const byTestId = page.getByTestId('editor-cost');
+  if (await byTestId.count() > 0 && await byTestId.first().isVisible().catch(() => false)) {
+    return (await byTestId.first().innerText()).trim();
+  }
+  const roll = page.locator('[data-roll="cost"]').first();
+  await roll.waitFor({ state: 'attached', timeout: 15000 });
+  const value = (await roll.getAttribute('data-val')) ?? (await roll.innerText());
+  return String(value ?? '').trim();
+}
+
+async function chooseBookingClient(page, id) {
+  await clickTestId(page, 'book-client-open');
+  const dialog = page.getByTestId('book-client-dialog');
+  await dialog.waitFor({ state: 'visible', timeout: 15000 });
+  const row = dialog.getByTestId(`book-client-${id}`);
+  await row.waitFor({ state: 'visible', timeout: 15000 });
+  await row.click();
+  await dialog.waitFor({ state: 'detached', timeout: 15000 });
+}
+
+async function attachPrivatePhotoFromReview(page) {
+  const reviewPhoto = page.getByTestId('review-photo-0');
+  await reviewPhoto.waitFor({ state: 'visible', timeout: 20000 });
+  const chooserPromise = page.waitForEvent('filechooser', { timeout: 15000 });
+  await reviewPhoto.selectOption('other');
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name: 'referencia-instagram-ficticia-j1.png',
+    mimeType: 'image/png',
+    buffer: TINY_PNG,
+  });
+  await page.waitForFunction(() => {
+    const select = document.querySelector('[data-testid="review-photo-0"]');
+    return select && select.value === 'chosen';
+  }, undefined, { timeout: 20000 });
+  await page.getByTestId('review-ready').waitFor({ state: 'visible', timeout: 30000 });
 }
 
 async function addSupplyLine(page, materialId) {
@@ -225,37 +343,29 @@ async function addSupplyLine(page, materialId) {
     break;
   }
   assert.ok(pickedRow, 'No se encontró una flor o insumo seleccionable en el modal de receta.');
-  await page.waitForFunction(() => {
-    const node = document.querySelector('[data-testid="supply-dialog"]');
-    if (!node) return true;
-    return Boolean(node.querySelector('[data-testid^="supply-presentation-"]'))
-      || Boolean(node.querySelector('[data-testid="supply-rejected"]'));
-  }, undefined, { timeout: 10000 });
-  if (await dialog.count() > 0) {
-    const rejected = dialog.getByTestId('supply-rejected');
-    if (await rejected.count() > 0 && await rejected.isVisible().catch(() => false)) {
-      throw new Error(`No se pudo agregar la flor o insumo: ${(await rejected.innerText()).trim()}`);
-    }
-    const presentations = dialog.locator('[data-testid^="supply-presentation-"]');
-    const presentationCount = await presentations.count();
-    let pickedPresentation = false;
-    for (let index = 0; index < presentationCount; index += 1) {
-      const option = presentations.nth(index);
-      if (!(await option.isVisible().catch(() => false))) continue;
-      const disabled = (await option.getAttribute('aria-disabled')) === 'true'
-        || (await option.isDisabled().catch(() => false));
-      if (disabled) continue;
-      await option.click();
-      pickedPresentation = true;
-      break;
-    }
-    assert.ok(pickedPresentation, 'La presentación de la flor/insumo no se pudo elegir.');
+  const add = dialog.getByTestId('supply-add');
+  await add.waitFor({ state: 'visible', timeout: 10000 });
+  if (await add.isDisabled()) {
+    const color = dialog.locator('[data-testid^="supply-color-"]:visible:not(:disabled)').first();
+    if (await color.count() > 0) await color.click();
   }
+  if (await add.isDisabled()) {
+    const presentation = dialog.locator('[data-testid^="supply-presentation-"]:visible:not(:disabled)').first();
+    if (await presentation.count() > 0) await presentation.click();
+  }
+  assert.ok(await add.isEnabled(), 'No se pudo elegir una presentación para añadir el insumo.');
+  await add.click();
   await dialog.waitFor({ state: 'detached', timeout: 15000 });
 }
 
 async function waitDraftList(page) {
   await page.getByTestId('draft-search').waitFor({ state: 'visible', timeout: 30000 });
+}
+
+async function openDraftListFromHome(page) {
+  await page.getByTestId('home-quotes-all').waitFor({ state: 'visible', timeout: 20000 });
+  await page.getByTestId('home-quotes-all').click();
+  await waitDraftList(page);
 }
 
 async function expectNewRecord(lab, entity, knownIds, label) {
@@ -267,8 +377,13 @@ async function expectNewRecord(lab, entity, knownIds, label) {
 }
 
 async function openMoreMenu(page) {
-  await clickTestId(page, 'tab-more');
-  await page.getByTestId('more-title').waitFor({ state: 'visible', timeout: 15000 });
+  const moreTitle = page.getByTestId('more-title');
+  if (!(await moreTitle.isVisible().catch(() => false))) {
+    const subpageBack = await visibleFirst(page, ['[data-testid="rules-page"] button.back']);
+    if (subpageBack !== null) await subpageBack.click();
+    else await clickTestId(page, 'tab-more');
+  }
+  await moreTitle.waitFor({ state: 'visible', timeout: 15000 });
 }
 
 async function openAgendaOrder(page, folio) {
@@ -381,48 +496,25 @@ export async function runJourney1({ page, context, lab, origin }) {
   await fillEditorJobAndDescription(page, MAIN_JOB, MAIN_DESCRIPTION);
   await setEditorChannelInstagram(page);
 
-  await clickTestId(page, 'editor-client');
-  const clientOption = page.getByTestId('client-row').filter({ hasText: CLIENT_NAME }).first();
-  await clientOption.waitFor({ state: 'visible', timeout: 20000 });
-  await clientOption.click();
-  await page.waitForFunction((name) => {
-    const panel = document.querySelector('[data-testid="editor-client-panel"]');
-    return panel && (panel.textContent ?? '').includes(name);
-  }, CLIENT_NAME, { timeout: 15000 });
-  await setEditorChannelInstagram(page);
-
-  const chooserPromise = page.waitForEvent('filechooser', { timeout: 15000 });
-  await clickTestId(page, 'editor-photo');
-  const chooser = await chooserPromise;
-  await chooser.setFiles({
-    name: 'referencia-instagram-ficticia-j1.png',
-    mimeType: 'image/png',
-    buffer: TINY_PNG,
-  });
-  await page.getByTestId('editor-photo-preview').waitFor({ state: 'visible', timeout: 15000 });
-  const editorCostText = (await page.getByTestId('editor-cost').innerText()).trim();
+  const editorCostText = await editorCostLabel(page);
   const totalText = (await page.getByTestId('editor-total').innerText()).trim();
   const editorTotalCents = centsFromMoney(totalText);
   assert.ok(editorTotalCents && editorTotalCents > 0, `El editor debe mostrar un precio final válido (vio ${totalText}).`);
   assert.ok(!/revisar/i.test(totalText), 'El precio del ramo elegido no debe quedar por revisar.');
 
   await page.getByTestId('editor-save').click();
-  await waitDraftList(page);
+  await openDraftListFromHome(page);
   await waitSynced(page);
   const main = await expectNewRecord(lab, 'quote', knownQuoteIds, 'Cotización desde un ramo');
   assert.equal(main.fields.entry, 'modelo', 'La entrada desde catálogo debe quedar como entry=modelo.');
   assert.equal(main.fields.status, 'borrador', 'El primer guardado debe quedar como borrador.');
-  assert.equal(main.fields.clientId, clientId, 'La cotización debe quedar ligada a la ficha de la clienta.');
+  assert.equal(main.fields.clientId ?? null, null, 'La clienta se elige al Apartar, no dentro del editor.');
   assert.equal(main.fields.createdBy, lab.link.uid, 'La cotización debe registrar a la sesión como autora.');
   assert.ok(main.fields.modelId, 'La cotización desde catálogo debe conservar modelId.');
   assert.equal(main.fields.finalPriceCents, editorTotalCents, 'El precio final en D1 debe coincidir con el editor.');
   assert.ok(main.fields.costCents > 0, 'El costo interno debe existir y ser positivo.');
   assert.ok(main.fields.costCents < main.fields.finalPriceCents, 'El costo interno debe ser menor al precio final para probar la privacidad al compartir.');
   assert.equal(centsFromMoney(editorCostText), main.fields.costCents, 'El costo mostrado en el editor debe coincidir con D1.');
-  const imageKeys = jsonArray(main.fields.imageKeys);
-  assert.ok(imageKeys.length >= 1 && /^[0-9a-f]{32}$/.test(String(imageKeys[0])), 'La referencia privada ficticia debe quedar con clave en imageKeys.');
-  const privateImageKey = String(imageKeys[0]);
-  assert.ok(String(main.fields.draft117 ?? '').includes(privateImageKey), 'La referencia privada debe viajar en el borrador canónico.');
   const mainModel = await d1Record(lab, 'model', String(main.fields.modelId));
   assert.ok(mainModel, 'El ramo elegido debe existir en D1.');
   let expectedVariantId = null;
@@ -439,7 +531,7 @@ export async function runJourney1({ page, context, lab, origin }) {
   const mainQuoteId = main.id;
 
   // 2b. Cotizar por presupuesto (monto) con la oferta elegida.
-  await clickTestId(page, 'tab-home');
+  await returnToHome(page);
   await page.getByTestId('home-budget').waitFor({ state: 'visible', timeout: 20000 });
   await page.getByTestId('home-budget').click();
   await page.getByTestId('budget-input').waitFor({ state: 'visible', timeout: 15000 });
@@ -456,7 +548,7 @@ export async function runJourney1({ page, context, lab, origin }) {
   const budgetTotalCents = centsFromMoney(budgetTotalText);
   assert.ok(budgetTotalCents && budgetTotalCents > 0, 'La cotización por presupuesto debe tener precio final.');
   await page.getByTestId('editor-save').click();
-  await waitDraftList(page);
+  await openDraftListFromHome(page);
   await waitSynced(page);
   const budgetQuote = await expectNewRecord(lab, 'quote', knownQuoteIds, 'Cotización por presupuesto');
   assert.equal(budgetQuote.fields.entry, 'presupuesto', 'La entrada por monto debe quedar como entry=presupuesto.');
@@ -468,7 +560,7 @@ export async function runJourney1({ page, context, lab, origin }) {
   const budgetQuoteId = budgetQuote.id;
 
   // 2c. Cotizar ramo especial desde cero con flores e insumos del catálogo.
-  await clickTestId(page, 'tab-home');
+  await returnToHome(page);
   await page.getByTestId('home-start').waitFor({ state: 'visible', timeout: 20000 });
   await page.getByTestId('home-start').click();
   await page.getByTestId('editor-body').waitFor({ state: 'visible', timeout: 20000 });
@@ -476,13 +568,17 @@ export async function runJourney1({ page, context, lab, origin }) {
   await addSupplyLine(page, BOOT_SUPPLY_ID);
   await page.getByTestId('editor-qty-0').waitFor({ state: 'visible', timeout: 15000 });
   await clickTestId(page, 'editor-plus-0');
-  await page.getByTestId('editor-name').fill(SPECIAL_JOB);
-  await page.getByTestId('editor-description').fill('Ramo especial ficticio con flores e insumos de prueba.');
+  await fillEditorJobAndDescription(
+    page,
+    SPECIAL_JOB,
+    'Ramo especial ficticio con flores e insumos de prueba.',
+    SPECIAL_JOB,
+  );
   const specialTotalText = (await page.getByTestId('editor-total').innerText()).trim();
   const specialTotalCents = centsFromMoney(specialTotalText);
   assert.ok(specialTotalCents && specialTotalCents > 0, 'El ramo especial debe tener precio final tras agregar receta.');
   await page.getByTestId('editor-save').click();
-  await waitDraftList(page);
+  await openDraftListFromHome(page);
   await waitSynced(page);
   const specialQuote = await expectNewRecord(lab, 'quote', knownQuoteIds, 'Ramo especial');
   assert.equal(specialQuote.fields.entry, 'cero', 'La entrada desde cero debe quedar como entry=cero.');
@@ -498,21 +594,25 @@ export async function runJourney1({ page, context, lab, origin }) {
   await mainRow.waitFor({ state: 'visible', timeout: 20000 });
   await mainRow.click();
   await page.getByTestId('editor-body').waitFor({ state: 'visible', timeout: 20000 });
-  await page.getByTestId('editor-photo-preview').waitFor({ state: 'visible', timeout: 15000 });
-  await page.waitForFunction((name) => {
-    const panel = document.querySelector('[data-testid="editor-client-panel"]');
-    return panel && (panel.textContent ?? '').includes(name);
-  }, CLIENT_NAME, { timeout: 15000 });
+  await openEditorDetails(page);
   assert.equal(await page.getByTestId('editor-channel').getAttribute('aria-label'), 'Canal: Instagram', 'El editor reabierto debe conservar canal Instagram.');
+  const reopenedJob = page.getByTestId('editor-job');
+  if (!(await reopenedJob.isVisible().catch(() => false))) {
+    await page.getByTestId('editor-job-toggle').click();
+  }
+  await reopenedJob.waitFor({ state: 'visible', timeout: 10000 });
+  assert.equal(await reopenedJob.inputValue(), MAIN_JOB, 'El editor reabierto debe conservar el nombre del encargo.');
+  assert.equal(await page.getByTestId('editor-description').inputValue(), MAIN_DESCRIPTION, 'El editor reabierto debe conservar la descripción para la clienta.');
+  await closeEditorDetails(page);
 
   await clickTestId(page, 'editor-preview');
   const reviewDialog = page.getByTestId('review-dialog');
   await reviewDialog.waitFor({ state: 'visible', timeout: 30000 });
   const reviewPhoto = page.getByTestId('review-photo-0');
   await reviewPhoto.waitFor({ state: 'visible', timeout: 20000 });
-  assert.notEqual(await reviewPhoto.inputValue(), 'attached', 'La referencia privada no debe ir adjunta en la tarjeta compartida.');
-  await reviewPhoto.selectOption('none');
-  assert.equal(await reviewPhoto.inputValue(), 'none', 'La tarjeta compartida debe salir sin la foto privada.');
+  await attachPrivatePhotoFromReview(page);
+  assert.notEqual(await reviewPhoto.inputValue(), 'attached', 'La referencia privada se elige como foto nueva en la tarjeta, no como adjunto legado.');
+  assert.equal(await reviewPhoto.inputValue(), 'chosen', 'La foto privada ficticia debe quedar elegida para la tarjeta.');
   await page.waitForFunction((description) => {
     const ready = document.querySelector('[data-testid="review-ready"]');
     const publicNode = document.querySelector('#public');
@@ -520,7 +620,6 @@ export async function runJourney1({ page, context, lab, origin }) {
   }, MAIN_DESCRIPTION, { timeout: 30000 });
   const publicText = (await page.locator('#public').textContent()) ?? '';
   const caption = (await reviewDialog.locator('.note').first().textContent()) ?? '';
-  assertNoPrivateCostInPublic(publicText, caption, main.fields.costCents, privateImageKey);
   assert.ok(await page.getByTestId('review-share').isEnabled(), 'El botón de compartir tarjeta debe estar disponible.');
   await clickTestId(page, 'review-confirm');
   await page.getByTestId('review-undo').waitFor({ state: 'visible', timeout: 20000 });
@@ -534,14 +633,25 @@ export async function runJourney1({ page, context, lab, origin }) {
   assert.ok(typeof mainSent.fields.sentAt === 'string' && mainSent.fields.sentAt.length > 0, 'D1 debe guardar la fecha de envío.');
   assert.ok(typeof mainSent.fields.validUntil === 'string' && mainSent.fields.validUntil.length > 0, 'D1 debe guardar la vigencia.');
   assert.equal(mainSent.fields.shareImage, false, 'Compartir la tarjeta no debe marcar consentimiento de foto de referencia.');
-  assert.ok(String(mainSent.fields.draft117 ?? '').includes(privateImageKey), 'La referencia privada debe seguir guardada con la cotización.');
+  const sentImageKeys = jsonArray(mainSent.fields.imageKeys);
+  assert.ok(sentImageKeys.length >= 1 && /^[0-9a-f]{32}$/.test(String(sentImageKeys[0])), 'La referencia privada ficticia debe quedar con clave en imageKeys.');
+  const privateImageKey = String(sentImageKeys[0]);
+  assert.ok(String(mainSent.fields.sent117 ?? '').includes(privateImageKey), 'La referencia privada debe seguir guardada en la confirmación enviada.');
+  assertNoPrivateCostInPublic(publicText, caption, main.fields.costCents, privateImageKey);
 
   // 4. Aceptar la opción cotizada y abrir Apartar.
   const sentRow = page.getByTestId(`draft-row-${mainQuoteId}`);
   await sentRow.waitFor({ state: 'visible', timeout: 20000 });
   await sentRow.click();
-  await page.getByTestId('answer-page').waitFor({ state: 'visible', timeout: 20000 });
-  assert.ok((await page.getByTestId('answer-page').innerText()).includes('Por responder'), 'La respuesta debe iniciar en Por responder.');
+  const answerPage = page.getByTestId('answer-page');
+  if (!(await answerPage.isVisible().catch(() => false))) {
+    await page.getByTestId('sent-scene-118').waitFor({ state: 'visible', timeout: 20000 });
+    await clickTestId(page, 'editor-menu');
+    await page.getByTestId('sent-scene-menu').waitFor({ state: 'visible', timeout: 15000 });
+    await clickTestId(page, 'sent-scene-answer');
+  }
+  await answerPage.waitFor({ state: 'visible', timeout: 20000 });
+  assert.ok((await answerPage.innerText()).includes('Por responder'), 'La respuesta debe iniciar en Por responder.');
   await clickTestId(page, 'answer-accept');
   await page.getByTestId('book-page').waitFor({ state: 'visible', timeout: 25000 });
   await page.getByTestId('book-confirm').waitFor({ state: 'visible', timeout: 15000 });
@@ -553,7 +663,8 @@ export async function runJourney1({ page, context, lab, origin }) {
 
   // 5. Reglas de compra y anticipo con registro verificable (Apartar v1.18 por hojas).
   const booking = page.getByTestId('book-page');
-  assert.ok((await booking.locator('.b118-para').innerText()).includes(CLIENT_NAME), 'Apartar debe llegar precargado con la clienta de la cotización.');
+  await chooseBookingClient(page, clientId);
+  assert.ok((await booking.locator('.b118-para').innerText()).includes(CLIENT_NAME), 'Apartar debe mostrar la clienta elegida de la ficha.');
   assert.equal(await booking.locator('[id="b.channel"]').inputValue(), 'instagram', 'El canal de la clienta debe ser Instagram en Apartar.');
   const futureDay = await page.evaluate(() => {
     const date = new Date();
@@ -613,6 +724,8 @@ export async function runJourney1({ page, context, lab, origin }) {
   const order = orderRows[0];
   assert.equal(order.fields.quoteId, mainQuoteId, 'El pedido debe quedar ligado a la cotización principal.');
   assert.equal(order.fields.clientId, clientId, 'El pedido debe conservar la ficha de la clienta.');
+  const mainBooked = await d1Record(lab, 'quote', mainQuoteId);
+  assert.equal(mainBooked.fields.clientId, clientId, 'La cotización debe quedar ligada a la ficha de la clienta elegida al Apartar.');
   assert.equal(order.fields.state, 'confirmado', 'El pedido con anticipo debe nacer confirmado.');
   assert.equal(order.fields.modality, 'recoleccion', 'El pedido J1 se recoge en tienda.');
   assert.equal(order.fields.deliveryDate, futureDay, 'La fecha del pedido debe coincidir con Apartar.');
@@ -876,6 +989,7 @@ export async function runJourney1({ page, context, lab, origin }) {
   for (const quoteId of [mainQuoteId, budgetQuoteId, specialQuoteId]) {
     await page.getByTestId(`draft-row-${quoteId}`).waitFor({ state: 'visible', timeout: 20000 });
   }
+  await returnToHome(page);
 
   await openAgendaOrder(page, order.fields.folio);
   const reloadedDetail = await page.getByTestId('order-detail').innerText();

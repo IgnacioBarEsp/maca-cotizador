@@ -12,6 +12,25 @@ import { insertSupply117 } from './pickSupply117';
 import { addSecond117 } from './secondBouquet117';
 import { changePair117 } from '../../../shared/src/domain/quote-options117';
 import {applyDiscount117, prepareCustomer117, type Promo117} from './discount117';
+import {
+  activeReviewPrice117,
+  applyDiscountV2_117,
+  clearDiscountV2_117,
+  reconcileDiscountV2_117,
+} from './discountV2_117';
+import {
+  carryDraftEdit117,
+  draftEditNotice117,
+  rememberDiscountApplication117,
+  rememberSupplyAddition117,
+  undoDraftEdit117,
+} from './draftEditUndo117';
+import {
+  resolveSeasonToday117,
+  seasonCatalog117,
+  toggleSeasonPrices117,
+  type StepOptions117,
+} from './season117';
 export type Offers117={workshop:string;sessionKey:string;catalogKey:string;items:readonly Promo117[];today:()=>string};
 
 const previousSize117 = new WeakMap<Binding117, Binding117['pair']['parts'][number]>();
@@ -19,6 +38,7 @@ const removedOption117 = new WeakMap<Binding117, string>();
 const previousWithdrawn117 = new WeakMap<Binding117, string | null | undefined>();
 const switchedFrom117 = new WeakMap<Binding117, Binding117>();
 const previousPhoto117 = new WeakMap<Binding117, string>();
+const discountUndo117 = new WeakMap<Binding117, Binding117>();
 
 function isSizeKind117(kind: string): boolean {
   return kind === 'size';
@@ -37,12 +57,14 @@ export type Workspace117 = {
   binding: Binding117 | null;
   entry: 'cero' | 'modelo' | 'presupuesto' | null;
   dialog: 'supply' | 'second' | 'discount' | 'missing' | null;
-  undo: 'line' | 'option' | 'size' | 'photo' | null;
+  undo: 'line' | 'option' | 'size' | 'photo' | 'discount' | 'discountApplied' | 'supplyAdded' | null;
   job?: string;
   channel?: string;
   names?: ReadonlyMap<string, string>;
   withdrawn?: string | null;
   clientId?: string | null;
+  /** Explicit web opt-in; Android/legacy never sets it. */
+  seasonOptIn117?: true;
 };
 
 export type Input117 =
@@ -51,7 +73,9 @@ export type Input117 =
   | { kind: 'editor'; event: Event117 }
   | { kind: 'setPhoto'; key: string | null; option: string; revision: number }
   | { kind: 'applyDiscount'; amount: string; reason: string }
-  | { kind: 'pick'; choice: Choice117 }
+  | { kind: 'clearDiscount' }
+  | { kind: 'season'; on: boolean }
+  | { kind: 'pick'; choice: Choice117; qty?: string }
   | { kind: 'second'; choice: BouquetChoice117 }
   | { kind: 'close' | 'create' | 'undo' | 'expire' }
   | { kind: 'navigation'; target: WorkshopTarget117 };
@@ -104,7 +128,7 @@ function send117(input: Input117, s: Workspace117): Result117 | null {
   const state: Workspace117 = { ...s };
   if (s.names === undefined) return { state, handoff: { input, state } };
   const ids = new Set((s.binding?.pair.parts ?? []).map((part) => part.id));
-  const save117 = s.undo === null && (
+  const save117 = (s.undo === null || s.undo === 'discountApplied' || s.undo === 'supplyAdded') && (
     (input.kind === 'editor' && (input.event.kind === 'save' || input.event.kind === 'preview' || input.event.kind === 'book' || input.event.kind === 'back'))
     || (input.kind === 'navigation' && s.page === 'editor')
   );
@@ -170,8 +194,11 @@ function homeOk117(a: HomeAction117): boolean {
   }
 }
 
-export function begin117(ctx: Catalog117): Workspace117 {
-  return { ctx, page: 'home', binding: null, entry: null, dialog: null, undo: null };
+export function begin117(ctx: Catalog117, options?: StepOptions117): Workspace117 {
+  return {
+    ctx, page: 'home', binding: null, entry: null, dialog: null, undo: null,
+    ...(options?.seasonOptIn117 === true ? { seasonOptIn117: true as const } : {}),
+  };
 }
 
 export function step117(
@@ -181,6 +208,7 @@ export function step117(
   input: Input117,
   nextId: () => string,
   offers?: Offers117,
+  options?: StepOptions117,
 ): Result117 | null {
   try {
     if (!current || !shown || !ctx || current !== shown || ctx !== current.ctx) return null;
@@ -190,6 +218,11 @@ export function step117(
       if (!current.binding || !live117(current.binding, ctx)) return null;
     } else if (current.binding !== null) return null;
     if (current.dialog !== null && current.page !== 'editor') return null;
+    const optIn = options?.seasonOptIn117 === true || current.seasonOptIn117 === true
+      || typeof current.binding?.useSeasonPrices === 'boolean';
+    const today = resolveSeasonToday117(options);
+    const optInFlag = optIn ? { seasonOptIn117: true as const } : {};
+    const hasDraftEditUndo = current.undo === 'discountApplied' || current.undo === 'supplyAdded';
 
     switch (input.kind) {
       case 'home': {
@@ -211,13 +244,14 @@ export function step117(
           case 'start':
           case 'bouquet': {
             if (a.kind === 'bouquet' && !(nonEmpty(a.id) && (a.sizeId === null || nonEmpty(a.sizeId)))) return null;
+            const pricingCtx = optIn ? seasonCatalog117(ctx, false, today) : ctx;
             if (
                 a.kind === 'bouquet' &&
                 catalog117(
-                    ctx.data.bouquets,
-                    ctx.data.supplies,
-                    ctx.data.factors,
-                    ctx.data.season,
+                    pricingCtx.data.bouquets,
+                    pricingCtx.data.supplies,
+                    pricingCtx.data.factors,
+                    pricingCtx.data.season,
                     { kind: 'all' },
                     ''
                 ).cards.some(
@@ -234,10 +268,11 @@ export function step117(
             }
             const scope = newScope117(ctx, nextId);
             if (!scope) return null;
-            const b = chooseHome117(ctx, shown.ctx, scope, a);
+            const b = chooseHome117(ctx, shown.ctx, scope, a, optIn ? { on: false, today } : undefined);
             if (!b || !owned117(b, ctx, scope.proposal, scope.option, scope.revision)) return null;
             return pass117(current, {
               page: 'editor', binding: b, entry: a.kind === 'start' ? 'cero' : 'modelo', dialog: null, undo: null,
+              ...optInFlag,
             });
           }
           default:
@@ -263,10 +298,11 @@ export function step117(
             }
             const scope = newScope117(ctx, nextId);
             if (!scope) return null;
-            const b = chooseBudget117(ctx, shown.ctx, scope, a);
+            const b = chooseBudget117(ctx, shown.ctx, scope, a, optIn ? { on: false, today } : undefined);
             if (!b || !owned117(b, ctx, scope.proposal, scope.option, scope.revision)) return null;
             return pass117(current, {
               page: 'editor', binding: b, entry: 'presupuesto', dialog: null, undo: null,
+              ...optInFlag,
             });
           }
           default:
@@ -318,6 +354,9 @@ export function step117(
           else names.set(scope.option, ev.value);
           return pass117(current, { names });
         }
+        if (kind === 'preview' || kind === 'book') {
+          if (activeReviewPrice117(b, ctx, scope)) return pass117(current, { dialog: 'discount' });
+        }
         if (kind === 'preview' && prepareCustomer117(b, ctx, scope, 'check') === null) {
           const target = b.pair.parts.find((part) => {
             const intent = part.intent;
@@ -351,16 +390,43 @@ export function step117(
           removedOption117.set(nb, scope.option);
           previousWithdrawn117.set(nb, current.withdrawn);
         }
+        if (undo === null && hasDraftEditUndo) {
+          undo = carryDraftEdit117(b, nb);
+        }
         return pass117(current, { binding: nb, dialog: null, undo, withdrawn: kind === 'removeOpt' ? (current.withdrawn ?? scope.option) : current.withdrawn });
+      }
+      case 'season': {
+        if (current.page !== 'editor' || current.dialog !== null || !current.binding) return null;
+        if (!optIn || typeof input.on !== 'boolean') return null;
+        const b = current.binding;
+        const nb = toggleSeasonPrices117(b, ctx, b.pair.scope, input.on, { today });
+        if (!nb) return null;
+        const undo = hasDraftEditUndo ? carryDraftEdit117(b, nb) : null;
+        return pass117(current, { binding: nb, dialog: null, undo, ...optInFlag });
       }
       case 'applyDiscount': {
         if (current.page !== 'editor' || current.dialog !== 'discount' || !current.binding) return null;
         if (typeof input.amount !== 'string' || typeof input.reason !== 'string') return null;
-        const nb = applyDiscount117(current.binding, ctx, current.binding.pair.scope, {
-          kind: 'discount', amount: input.amount, reason: input.reason,
-        });
+        const nb = optIn
+          ? applyDiscountV2_117(current.binding, ctx, current.binding.pair.scope, {
+              amount: input.amount, reason: input.reason,
+            })
+          : applyDiscount117(current.binding, ctx, current.binding.pair.scope, {
+              kind: 'discount', amount: input.amount, reason: input.reason,
+            });
         if (nb === null) return null;
-        return pass117(current, { binding: nb, dialog: null, undo: null });
+        if (optIn) rememberDiscountApplication117(current.binding, nb, ctx);
+        return pass117(current, { binding: nb, dialog: null, undo: draftEditNotice117(nb)?.kind ?? null });
+      }
+      case 'clearDiscount': {
+        if (!optIn) return null;
+        if (current.page !== 'editor' || !current.binding) return null;
+        if (current.dialog !== null && current.dialog !== 'discount') return null;
+        const b = current.binding;
+        const nb = clearDiscountV2_117(b, ctx, b.pair.scope);
+        if (nb === null) return null;
+        discountUndo117.set(nb, b);
+        return pass117(current, { binding: nb, dialog: null, undo: 'discount' });
       }
       case 'close':
         if (current.dialog === null) return null;
@@ -375,9 +441,11 @@ export function step117(
         if (!owned117(b, ctx, scope.proposal)) return null;
         const id = nextId();
         if (!nonEmpty(id)) return null;
-        const nb = insertSupply117(b, ctx, input.choice, id);
+        const inserted = insertSupply117(b, ctx, input.choice, id, optIn ? input.qty : undefined);
+        const nb = inserted && optIn ? reconcileDiscountV2_117(inserted, ctx) : inserted;
         if (!nb || !owned117(nb, ctx, scope.proposal)) return null;
-        return pass117(current, { binding: nb, dialog: null, undo: null });
+        const undo = optIn && rememberSupplyAddition117(b, nb) ? 'supplyAdded' : null;
+        return pass117(current, { binding: nb, dialog: null, undo });
       }
       case 'second': {
         if (current.dialog !== 'second' || current.page !== 'editor' || !current.binding) return null;
@@ -391,7 +459,7 @@ export function step117(
         return pass117(current, { binding: nb, dialog: null, undo: null });
       }
       case 'setPhoto': {
-        if (current.page !== 'editor' || current.dialog !== null || current.undo !== null || !current.binding) return null;
+        if (current.page !== 'editor' || current.dialog !== null || (current.undo !== null && !hasDraftEditUndo) || !current.binding) return null;
         const b = current.binding;
         const scope = b.pair.scope;
         if (input.option !== scope.option || input.revision !== scope.revision) return null;
@@ -409,11 +477,35 @@ export function step117(
           previousPhoto117.set(nb, previous);
           changed = true;
         }
-        return pass117(current, { binding: nb, dialog: null, undo: changed ? 'photo' : null });
+        const draftUndo = hasDraftEditUndo && !changed ? carryDraftEdit117(b, nb) : null;
+        return pass117(current, { binding: nb, dialog: null, undo: changed ? 'photo' : draftUndo });
       }
       case 'undo': {
         if (current.page !== 'editor' || current.dialog !== null || !current.binding || current.undo === null) return null;
+        if (hasDraftEditUndo) {
+          const nb = undoDraftEdit117(current.binding, ctx);
+          if (!nb || !owned117(nb, ctx, current.binding.pair.scope.proposal)) return null;
+          return pass117(current, { binding: nb, dialog: null, undo: null });
+        }
         const b = switchedFrom117.get(current.binding) ?? current.binding;
+        if (current.undo === 'discount') {
+          const prev = discountUndo117.get(current.binding);
+          if (!prev) return null;
+          const prevActive = activePart117(prev.pair);
+          const curActive = activePart117(b.pair);
+          if (!prevActive || !curActive || prevActive.id !== curActive.id) return null;
+          const restoredPair = changePair117(b.pair, b.pair.scope, { kind: 'intent', intent: prevActive.intent });
+          if (!restoredPair) return null;
+          let nb: Binding117 = { ...b, pair: restoredPair, typed: prev.typed };
+          if (prev.discountV2 === undefined) {
+            const { discountV2: _discount, ...rest } = nb;
+            nb = rest;
+          } else {
+            nb = { ...nb, discountV2: prev.discountV2 };
+          }
+          if (!owned117(nb, ctx, b.pair.scope.proposal)) return null;
+          return pass117(current, { binding: nb, dialog: null, undo: null });
+        }
         if (current.undo === 'size') {
           const prev = previousSize117.get(b);
           if (!prev) return null;

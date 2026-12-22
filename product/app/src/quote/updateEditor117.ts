@@ -1,4 +1,4 @@
-import { parseMoney } from '../../../shared/src/domain/money';
+﻿import { parseMoney } from '../../../shared/src/domain/money';
 import type { Intent117 } from '../../../shared/src/domain/editor-price117';
 import {
   changePair117,
@@ -14,6 +14,14 @@ import {
   type Catalog117,
   type Pick117,
 } from './openEditor117';
+import { resolveSeasonToday117, seasonCatalog117 } from './season117';
+import {
+  reconcileDiscountV2_117,
+  selectLegacyMargin117,
+  setDiscountBaseV2_117,
+  setDiscountManualBaseV2_117,
+  setDiscountReasonV2_117,
+} from './discountV2_117';
 
 function sameScope117(a: Scope117, b: Scope117): boolean {
   return (
@@ -87,7 +95,18 @@ function apply117(
 ): Binding117 | null {
   const pair = changePair117(state.pair, expected, action);
   if (!pair) return null;
-  return { pair, catalogKey: ctx.key, typed };
+  const next: Binding117 = { ...state, pair, catalogKey: ctx.key, typed };
+  if (state.discountV2 === undefined) return next;
+  return reconcileDiscountV2_117(next, ctx, pair.scope);
+}
+
+function v2Meta117(state: Binding117, option: string) {
+  return state.discountV2?.v2?.[option] ?? null;
+}
+
+function pricingCtx117(state: Binding117, ctx: Catalog117): Catalog117 {
+  if (typeof state.useSeasonPrices !== 'boolean') return ctx;
+  return seasonCatalog117(ctx, state.useSeasonPrices, resolveSeasonToday117());
 }
 
 function isRegularRule117(ctx: Catalog117, id: string): boolean {
@@ -138,9 +157,15 @@ export function update117(
   try {
     if (!base117(state, ctx, expected)) return null;
     if (!eventMatches117(event, expected)) return null;
+    const v2OptIn = state.discountV2 !== undefined
+      || Object.prototype.hasOwnProperty.call(state, 'useSeasonPrices');
 
     const clean = prune117(state.typed, state.pair.parts);
     const current = active117(state.pair, expected.option);
+    const pricingCtx = pricingCtx117(state, ctx);
+    const v2 = v2Meta117(state, expected.option);
+    const legacy = current !== null && current.intent.kind === 'fixed'
+      && (current.intent.source === 'discount' || current.intent.source === 'promo') && v2 === null;
 
     switch (event.kind) {
       case 'qty': {
@@ -221,6 +246,10 @@ export function update117(
       case 'reason': {
         if (!current) return null;
         if (typeof event.value !== 'string') return null;
+        if (v2OptIn && v2 !== null) {
+          const next = setDiscountReasonV2_117(state, ctx, expected, event.value);
+          return next === null ? null : { ...next, typed: clean };
+        }
         const reason = event.value.length === 0 ? null : event.value;
         return apply117(
           state,
@@ -234,6 +263,16 @@ export function update117(
       case 'price': {
         if (!current) return null;
         if (typeof event.value !== 'string') return null;
+        if (v2OptIn && v2 !== null) {
+          const cents = parseMoney(event.value);
+          if (cents === null || !Number.isFinite(cents) || cents <= 0) return null;
+          const next = setDiscountManualBaseV2_117(state, ctx, expected, cents);
+          if (next === null) return null;
+          const typed = new Map(clean);
+          typed.delete(expected.option);
+          return { ...next, typed };
+        }
+        if (v2OptIn && legacy) return null;
 
         const cents = parseMoney(event.value);
         let intent: Intent117;
@@ -263,6 +302,14 @@ export function update117(
         if (!current) return null;
         const typed = new Map<string, string>(clean);
         typed.delete(expected.option);
+        if (v2OptIn && v2 !== null) {
+          const next = setDiscountBaseV2_117(state, ctx, expected, { kind: 'auto' });
+          return next === null ? null : { ...next, typed };
+        }
+        if (v2OptIn && legacy) {
+          const next = selectLegacyMargin117(state, ctx, expected, { kind: 'auto' });
+          return next === null ? null : { ...next, typed };
+        }
         return apply117(
           state,
           ctx,
@@ -279,6 +326,14 @@ export function update117(
 
         const typed = new Map<string, string>(clean);
         typed.delete(expected.option);
+        if (v2OptIn && v2 !== null) {
+          const next = setDiscountBaseV2_117(state, ctx, expected, { kind: 'rule', id: event.id });
+          return next === null ? null : { ...next, typed };
+        }
+        if (v2OptIn && legacy) {
+          const next = selectLegacyMargin117(state, ctx, expected, { kind: 'rule', id: event.id });
+          return next === null ? null : { ...next, typed };
+        }
         return apply117(
           state,
           ctx,
@@ -302,7 +357,7 @@ export function update117(
           id: current.model,
           sizeId,
         };
-        const resized = part117(ctx, expected, pick);
+        const resized = part117(pricingCtx, expected, pick);
         if (!resized) return null;
 
         return apply117(
@@ -340,7 +395,7 @@ export function compare117(
     if (!pickOk117(pick)) return null;
     if (state.pair.parts.some((part) => part.id === id)) return null;
 
-    const built = part117(ctx, { ...expected, option: id }, pick);
+    const built = part117(pricingCtx117(state, ctx), { ...expected, option: id }, pick);
     if (!built) return null;
 
     const part: Part117 = built.id === id ? built : { ...built, id };
@@ -368,11 +423,13 @@ export function undo117(
 
     const pairUndo = changePair117(state.pair, expected, { kind: 'undo' });
     if (pairUndo) {
-      return {
+      const next: Binding117 = {
+        ...state,
         pair: pairUndo,
         catalogKey: ctx.key,
         typed: prune117(state.typed, pairUndo.parts),
       };
+      return reconcileDiscountV2_117(next, ctx, pairUndo.scope);
     }
 
     const recipeUndo = changePair117(state.pair, expected, {
@@ -380,11 +437,13 @@ export function undo117(
       change: { kind: 'undo' },
     });
     if (recipeUndo) {
-      return {
+      const next: Binding117 = {
+        ...state,
         pair: recipeUndo,
         catalogKey: ctx.key,
         typed: prune117(state.typed, recipeUndo.parts),
       };
+      return reconcileDiscountV2_117(next, ctx, recipeUndo.scope);
     }
 
     return null;

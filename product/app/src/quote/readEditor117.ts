@@ -9,6 +9,7 @@ import { checkFinalPrice, lineCost, totals } from '../../../shared/src/domain/pr
 import { parseMoney } from '../../../shared/src/domain/money';
 import { mxn117 } from '../ui/budgetPanel117';
 import type { Sent } from '../../../shared/src/domain/sent-quote';
+import { discountBaseForEditor117, discountReviewPrice117 } from './discountV2_117';
 
 export type Head117 = {
   job: string;
@@ -337,6 +338,11 @@ function build117(state: Binding117, ctx: Catalog117, expected: Scope117): Built
 
     let price = '';
 
+    // Descuento v2 en «Revisar precio»: la metadata conserva monto/motivo y la UI muestra
+    // final null; nunca se presenta ni emite un cobro negativo/cero. La proyección legacy
+    // sigue siendo un fijo positivo válido para Android.
+    if (discountReviewPrice117(state, ctx, part.id)) final = null;
+
     if (!empty || hasTyped) {
       if (hasTyped) {
         price = typedRaw;
@@ -347,13 +353,18 @@ function build117(state: Binding117, ctx: Catalog117, expected: Scope117): Built
       }
     }
 
-    const manual = part.intent.kind === 'fixed' || hasTyped;
+    const discountedBase = discountBaseForEditor117(state, part.id);
+    const pricing = discountedBase ?? part.intent;
+    const manual = discountedBase !== null ? discountedBase.kind === 'manual' : part.intent.kind === 'fixed' || hasTyped;
     let selected: string | null = null;
 
-    if (!hasTyped && part.intent.kind === 'rule') {
-      selected = part.intent.id;
-    } else if (!hasTyped && part.intent.kind === 'auto' && final !== null) {
-      const match = refs.find((reference) => reference.cents === final);
+    if (!manual && pricing.kind === 'rule') {
+      selected = pricing.id;
+    } else if (!manual && pricing.kind === 'auto') {
+      const base = discountedBase
+        ? editorPrice117(lines, factors, state.pair.budget, { kind: 'auto' }, part.status)?.priceCents
+        : final;
+      const match = refs.find((reference) => reference.cents === base);
       if (match) selected = match.id;
     }
 
