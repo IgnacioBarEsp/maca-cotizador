@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "portar-personas-cuenta-entrada-taller-v118",
+  "issue": 654,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/archive/2026-12-22-portar-personas-cuenta-entrada-taller-v118/design.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "El punto de entrada no cambia; este change solo porta superficies web F22–F24.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian; sin costo ni licencia nuevo.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No abre preguntas nuevas para MACA; se conservan permisos y políticas existentes.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan no cambia; el port ya está previsto en #596 y #654.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito se registra al fusionar el PR; esta propuesta no publica nada.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis y el título no cambian.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

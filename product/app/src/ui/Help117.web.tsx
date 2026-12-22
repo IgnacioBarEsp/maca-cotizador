@@ -6,6 +6,8 @@ import appConfig from '../../app.json';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import { openScratchStore, storageLine } from '../platform/store';
 import { helpStyle117 } from './helpStyle117';
+import { helpV118Style } from './helpV118Style';
+import { useKit118Surface } from './kit118Surface';
 import { purchaseStyle117 } from './purchaseStyle117';
 
 export type Help117Settings = {
@@ -468,17 +470,20 @@ export function helpAssumptions117(
   return paragraphs;
 }
 
-type HelpTopic = {
+export type HelpTopic = {
   id: string;
   title: string;
+  short: string;
   paragraphs: readonly string[];
 };
 
-function helpTopics(props: Help117Props): HelpTopic[] {
+/** Diez temas P-134: respuesta breve de hasta 40 palabras y texto completo v1.17. */
+export function helpTopics(props: Help117Props): HelpTopic[] {
   return [
     {
       id: 'ramo-entrega',
       title: 'Del ramo a la entrega',
+      short: 'Elige un ramo, comparte la cotización desde Revisar mensaje y, tras «Ya la envié», elige la opción aceptada y aparta con el anticipo sugerido. En Agenda anotas el saldo y quién lo recibió.',
       paragraphs: [
         'Elige un ramo, ajusta una cantidad y añade otra opción.',
         'En Revisar mensaje, elige la foto y dónde incluir «Cómo comprar». Toca Compartir y elige WhatsApp.',
@@ -490,22 +495,27 @@ function helpTopics(props: Help117Props): HelpTopic[] {
     {
       id: 'mi-pagina',
       title: 'Mi página',
+      short: 'Mi página reúne tus ramos, fotos, reseñas y publicaciones. Se edita desde Más; la vista previa es local y no publica nada.',
       paragraphs: [
-        'Mi página todavía no está disponible en esta versión: su recorrido y publicación esperan a #565. Cuando esté lista, aquí se explicará cómo mostrar tus ramos y revisar la vista previa.',
+        'Mi página reúne los ramos visibles, la vitrina, las fotos, las reseñas y las publicaciones del taller.',
+        'Se edita desde Más, en «Mi página». La vista previa es local, muestra el borrador dentro de Mi página y no publica cambios.',
+        'Los cambios de una sección se guardan con su botón y se conservan al volver.',
       ],
     },
     {
       id: 'donde-esta-cada-cosa',
       title: 'Dónde está cada cosa',
+      short: 'Cotizar: fotos, presupuesto y receta. Agenda: entregas, pagos, comprobantes y compras. Clientes: historial y notas. En Más: Compras, Flores e insumos, Administrar ramos (recetas), Mi página, Reglas y precios, Avisos, Ajustes y Ayuda.',
       paragraphs: [
         'Cotizar abre las fotos, el presupuesto y la receta en blanco. Mis cotizaciones conserva versiones enviadas y borradores. Agenda reúne entregas, pagos, comprobantes y compras.',
         'Busca por folio, nombre del encargo, ramo, cliente, teléfono o fecha (día/mes/año). En Todos puedes filtrar por cobrar, entregados y atrasados.',
-        'En Ajustes encontrarás Compras y las recetas. En Compras puedes marcar insumos y abrir el desglose. Clientes guarda historial y notas. Ajustes agrupa avisos, Reglas y precios. Volver conserva la búsqueda.',
+        'En Más, el grupo «El taller» reúne Compras, Flores e insumos y Administrar ramos (recetas y tamaños). En Compras puedes marcar insumos y abrir el desglose. Clientes guarda historial y notas. En Tu tienda y tus ventas están Mi página, Fechas y promociones, Ventas por temporada y Reglas y precios; Avisos está en Pedidos y cotizaciones. En Ajustes están la apariencia, la Agenda, el sonido, el PIN y el modo de descontar flores e insumos. Volver conserva la búsqueda.',
       ],
     },
     {
       id: 'por-que-cambia-la-pantalla',
       title: 'Por qué cambia la pantalla',
+      short: 'Cada vista se ordena para su tarea: fotos en cuadrícula para reconocer el diseño, la agenda por turno, la receta con cantidades y precios alineados. La vista del cliente omite costos y notas internas.',
       paragraphs: [
         'Las fotos en cuadrícula ayudan a reconocer el diseño. La agenda usa filas ordenadas por turno para comparar domicilios y saldos. La receta alinea cantidades y precios.',
         'En teléfono, la acción principal queda abajo y a la derecha. La vista del cliente omite costos y notas internas.',
@@ -514,6 +524,7 @@ function helpTopics(props: Help117Props): HelpTopic[] {
     {
       id: 'precios-de-referencia',
       title: 'Precios de referencia',
+      short: 'Los precios de referencia se cambian en Reglas y precios. Al ajustar la receta, el precio sugerido se actualiza y puedes volver a la sugerencia.',
       paragraphs: [
         'Revisa los precios de referencia y sus nombres en Reglas y precios. Cuando cambias la receta se actualiza el precio sugerido. Si eliges otro importe puedes volver a usar la sugerencia.',
       ],
@@ -521,24 +532,46 @@ function helpTopics(props: Help117Props): HelpTopic[] {
     {
       id: 'lectura-y-controles',
       title: 'Lectura y controles',
+      short: 'La serifa y el azul son de MACA; el dorado acompaña avisos y opciones. Las etiquetas dicen qué cambió aun sin color. Tab avanza, Enter o espacio activan y Escape cierra. El texto grande está en Ajustes.',
       paragraphs: [
         'Los encabezados con serifa y el azul identifican MACA. El dorado acompaña avisos y opciones de presupuesto. Las etiquetas dicen qué cambió incluso sin color.',
         'Los controles principales miden al menos 56 px de alto y los secundarios, 48 px.',
-        'Se usa Tab para avanzar, Enter o espacio para activar botones y Escape para cerrar o volver. Prueba el texto grande desde Preferencias.',
+        'Se usa Tab para avanzar, Enter o espacio para activar botones y Escape para cerrar o volver. Prueba el texto grande desde Ajustes, en «Cómo se ve».',
       ],
     },
     {
       id: 'supuestos-de-operacion',
       title: 'Supuestos de operación',
+      short: 'El taller empieza con 50 % de anticipo, un día de anticipación y 30 días para retirar datos de entrega; puedes editar esas reglas. Ventas por temporada usa la fecha de entrega y abre con los últimos 30 días.',
       paragraphs: helpAssumptions117(props),
     },
     {
       id: 'primera-visita-regreso',
       title: 'Primera visita y regreso',
+      short: 'Toca una foto para crear un borrador. En Mis cotizaciones retomas un presupuesto, aunque el apartado quedara a medias. Para cambiar el precio de una opción ya enviada, haz una copia. «Simular envío» ensaya sin salir.',
       paragraphs: [
         'En tu primera visita, la bienvenida presenta MACA. Puedes iniciar sesión, crear una cuenta o seguir sin cuenta si el taller lo permite. Sin cuenta, lo que hagas se queda en este navegador.',
         'Cuando vuelvas, entra con tu cuenta para recuperar lo tuyo o sigue sin cuenta en este teléfono. Si ya había trabajo sin cuenta y entras con una cuenta, MACA pregunta antes de llevarlo, dejarlo pendiente o borrarlo: nada se borra sin tu elección.',
         'Desde Volver a ver puedes recorrer el taller, ver otra vez la bienvenida o repasar cómo sale el precio. Cada recorrido tiene su Volver y no cambia los datos del taller.',
+      ],
+    },
+    {
+      id: 'alcance-de-la-demo',
+      title: 'Alcance de la demo',
+      short: 'La app no contacta al banco, la plataforma, Instagram ni WhatsApp. Mi página es una vista previa local y el historial vive en este navegador. Puedes reiniciar los datos en Pruebas sin cuenta, al entrar sin cuenta.',
+      paragraphs: [
+        'La app no contacta al banco, la plataforma, Instagram ni WhatsApp. Mi página es una vista previa local y el historial vive en este navegador.',
+        'Puedes reiniciar los datos en Pruebas sin cuenta, al entrar sin cuenta.',
+      ],
+    },
+    {
+      id: 'trabajar-sin-internet',
+      title: 'Trabajar sin internet',
+      short: 'Lo que guardas se queda en este teléfono y se envía a tu cuenta cuando vuelve internet. En Ajustes ves cuántos cambios faltan por enviar.',
+      paragraphs: [
+        'Lo que guardas se queda en este teléfono y se envía a tu cuenta cuando vuelve internet.',
+        'En Ajustes ves cuántos cambios faltan por enviar y puedes tocar «Guardar todo ahora» cuando haya conexión.',
+        'El diagnóstico de esta pantalla revisa que todo guarde bien y solo muestra el detalle técnico si algo falla.',
       ],
     },
   ];
@@ -548,10 +581,10 @@ type HelpReplayStep117 = { title: string; body: string };
 
 const HELP_REPLAY_STEPS117: Readonly<Record<'tour' | 'price', readonly HelpReplayStep117[]>> = {
   tour: [
-    { title: 'Cotizar', body: 'Cotizar abre las fotos, el presupuesto y la receta en blanco.' },
-    { title: 'Agenda', body: 'Agenda reúne entregas, pagos, comprobantes y compras.' },
-    { title: 'Clientas', body: 'Clientes guarda historial y notas.' },
-    { title: 'Ajustes', body: 'Ajustes agrupa avisos, Reglas y precios.' },
+    { title: 'Cotizar', body: 'Aquí empiezas: elige un ramo de tu catálogo, uno desde cero o por monto. Tus cotizaciones quedan abajo, en Mis cotizaciones.' },
+    { title: 'Agenda', body: 'Cada pedido apartado, en su día y del color de su estado. Desliza un pedido para avanzarlo; tócalo para cobrar o entregar.' },
+    { title: 'Clientes', body: 'Busca por nombre o teléfono. En su ficha ves lo que tiene en curso, su Club Florece y cómo contactarla.' },
+    { title: 'Más', body: 'Todo lo del taller: Mis cotizaciones, Avisos, Compras, Flores e insumos, Administrar ramos, Mi página, Reglas y precios, Ajustes y esta Ayuda.' },
   ],
   price: [
     { title: 'La receta', body: 'Elige un ramo, ajusta una cantidad y añade otra opción. Cada flor e insumo suma su costo.' },
@@ -634,8 +667,10 @@ export function HelpReplay117({ kind, step, onStep, onBack }: HelpReplay117Props
 }
 
 export function Help117(props: Help117Props) {
+  useKit118Surface();
   const topics = helpTopics(props);
-  const [openTopics, setOpenTopics] = useState<boolean[]>(() => topics.map((_, index) => index === 0));
+  const [topicIndex, setTopicIndex] = useState<number | null>(null);
+  const [topicFull, setTopicFull] = useState(false);
   const [confirmErase, setConfirmErase] = useState(false);
   const [erasing, setErasing] = useState(false);
   const [eraseError, setEraseError] = useState('');
@@ -653,6 +688,9 @@ export function Help117(props: Help117Props) {
   const eraseGuestRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const topicDialogRef = useRef<HTMLDialogElement>(null);
+  const topicOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const topicAnswerRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
   const erasingRef = useRef(false);
   const reviewing = useRef(false);
@@ -741,7 +779,33 @@ export function Help117(props: Help117Props) {
   }, [confirmErase]);
 
   useEffect(() => {
-    if (confirmErase) return;
+    if (topicIndex === null) return;
+    const dialog = topicDialogRef.current;
+    const opener = topicOpenerRef.current;
+    if (dialog && !dialog.open) {
+      try {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+      } catch {
+        dialog.setAttribute('open', '');
+      }
+    }
+    dialog?.querySelector<HTMLButtonElement>('[data-testid="help-topic-close"]')?.focus({ preventScroll: true });
+    return () => {
+      if (dialog?.open) {
+        try {
+          if (typeof dialog.close === 'function') dialog.close();
+          else dialog.removeAttribute('open');
+        } catch {
+          dialog.removeAttribute('open');
+        }
+      }
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [topicIndex]);
+
+  useEffect(() => {
+    if (confirmErase || topicIndex !== null) return;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       event.preventDefault();
@@ -749,10 +813,17 @@ export function Help117(props: Help117Props) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmErase, props.onBack]);
+  }, [confirmErase, topicIndex, props.onBack]);
 
-  function toggleTopic(index: number, open: boolean) {
-    setOpenTopics((previous) => previous[index] === open ? previous : previous.map((value, at) => at === index ? open : value));
+  function openTopic(index: number, opener: HTMLButtonElement) {
+    topicOpenerRef.current = opener;
+    setTopicFull(false);
+    setTopicIndex(index);
+  }
+
+  function closeTopic() {
+    setTopicIndex(null);
+    setTopicFull(false);
   }
 
   function askErase() {
@@ -798,13 +869,13 @@ export function Help117(props: Help117Props) {
 
   return (
     <div
-      className="buy117 help562"
+      className="buy117 help562 k118"
       data-workshop-screen="Help117"
       data-testid="help-page"
       data-large={large ? 'true' : 'false'}
       onKeyDown={handleKeyDown}
     >
-      <style>{`${purchaseStyle117}\n${helpStyle117}`}</style>
+      <style>{`${purchaseStyle117}\n${helpStyle117}\n${helpV118Style}`}</style>
       <main className="wrap">
         <header className="head">
           <button ref={backRef} type="button" className="link back" data-testid="help-back" onClick={props.onBack}>
@@ -828,6 +899,7 @@ export function Help117(props: Help117Props) {
               disabled={!props.onReplayTour}
               onClick={() => props.onReplayTour?.()}
             >
+              <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 13l11-4 14 4 11-4v27l-11 4-14-4-11 4z" fill="#f6ecd2" /><path d="M17 9v27M31 13v27" /><path d="M10 30c4-1 5-7 10-6s6 6 11 3 5-8 8-9" stroke="#b3412e" strokeDasharray="2.5 3" /><path d="M36 16l4 4M40 16l-4 4" stroke="#b3412e" /></svg>
               <span>Recorrer el taller</span>
               <small>Las cuatro pestañas, paso a paso</small>
             </button>
@@ -840,6 +912,7 @@ export function Help117(props: Help117Props) {
               disabled={!props.onReplayWelcome}
               onClick={() => props.onReplayWelcome?.()}
             >
+              <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="10" y="6" width="27" height="36" rx="3" fill="#d2a86a" /><path d="M14 6v36" strokeDasharray="2 2.5" /><rect x="17" y="13" width="15" height="8" rx="1.5" fill="#fffdf7" /><path d="M20 17h9" /><rect x="33" y="5" width="4" height="38" rx="1" fill="#2f4766" stroke="#2f4766" /></svg>
               <span>Bienvenida</span>
               <small>Cómo entrar y recuperar lo tuyo</small>
             </button>
@@ -852,6 +925,7 @@ export function Help117(props: Help117Props) {
               disabled={!onReplayPrice}
               onClick={() => onReplayPrice?.()}
             >
+              <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M14 6c3 6-1 9 2 12" stroke="#a88458" /><path d="M9 18l9-6h20v28H18l-9-6z" fill="#f3dfbf" /><circle cx="15" cy="24" r="2" /><path d="M29 21.5c-1.5-1.5-6-1.5-6 1.5s6 1.5 6 4.5-4.5 3-6 1.5M26 19v14" /></svg>
               <span data-testid="help-replay-quote">Cómo sale el precio</span>
               <small>Recetas, referencias y precio final</small>
             </button>
@@ -859,22 +933,28 @@ export function Help117(props: Help117Props) {
         </section>
 
         <div className="panel stack helpMain" data-testid="help-main">
-          <div className="stack helpTopics" data-testid="help-topics">
-            {topics.map((topic, index) => (
-              <details
-                key={topic.id}
-                className="helpTopic"
-                data-testid={`help-topic-${topic.id}`}
-                open={openTopics[index]}
-                onToggle={(event) => toggleTopic(index, event.currentTarget.open)}
-              >
-                <summary><span>{topic.title}</span></summary>
-                {topic.paragraphs.map((paragraph, paragraphIndex) => (
-                  <p key={paragraphIndex}>{paragraph}</p>
-                ))}
-              </details>
-            ))}
-          </div>
+          <section className="stack" aria-labelledby="help-questions-title">
+            <h2 id="help-questions-title" className="k-helpHeading">Preguntas</h2>
+            <p className="k-helpSub">Toca una hojita para leer su respuesta.</p>
+            <div className="stack helpTopics" data-testid="help-topics">
+              {topics.map((topic, index) => (
+                <button
+                  key={topic.id}
+                  type="button"
+                  className="k-helpTopic"
+                  data-testid={`help-topic-${topic.id}`}
+                  aria-label={`${topic.title}. Leer la respuesta`}
+                  onClick={(event) => openTopic(index, event.currentTarget)}
+                >
+                  <span className="k-helpCirc" aria-hidden="true">
+                    <svg viewBox="0 0 56 50"><path d="M40 6C27 1 8 6 6 22s14 25 29 22 17-15 13-26C45 9 36 5 26 7" /></svg>
+                    <b>?</b>
+                  </span>
+                  <span className="k-helpQ">{topic.title}</span>
+                </button>
+              ))}
+            </div>
+          </section>
           <section className="stack helpStorage" data-testid="help-storage" aria-labelledby="help-storage-title">
             <h2 id="help-storage-title">Lo que guardas</h2>
             <p>{storageLine}</p>
@@ -1006,6 +1086,62 @@ export function Help117(props: Help117Props) {
 
         <footer className="helpVersion" data-testid="help-version">Versión {APP_VERSION} · Web</footer>
       </main>
+      {topicIndex !== null && topics[topicIndex] ? (
+        <dialog
+          ref={topicDialogRef}
+          className="k-helpTopicDialog"
+          aria-labelledby="help-topic-dialog-title"
+          onCancel={(event) => { event.preventDefault(); closeTopic(); }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeTopic();
+          }}
+        >
+          <div className="k-helpTopicBody">
+            <h2 id="help-topic-dialog-title">
+              <span className="k-helpCirc" aria-hidden="true">
+                <svg viewBox="0 0 56 50"><path d="M40 6C27 1 8 6 6 22s14 25 29 22 17-15 13-26C45 9 36 5 26 7" /></svg>
+                <b>?</b>
+              </span>
+              <span>{topics[topicIndex]!.title}</span>
+            </h2>
+            <div ref={topicAnswerRef} className="k-helpAnswer" tabIndex={-1} aria-live="polite" data-testid="help-topic-answer">
+              {topicFull ? (
+                topics[topicIndex]!.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
+              ) : (
+                <p>{topics[topicIndex]!.short}</p>
+              )}
+            </div>
+            <div className="k-helpMore">
+              {!topicFull && topics[topicIndex]!.paragraphs.join(' ') !== topics[topicIndex]!.short ? (
+                <button
+                  type="button"
+                  className="link"
+                  data-testid="help-topic-full"
+                  onClick={() => {
+                    setTopicFull(true);
+                    if (typeof requestAnimationFrame === 'function') {
+                      requestAnimationFrame(() => topicAnswerRef.current?.focus({ preventScroll: true }));
+                    }
+                  }}
+                >
+                  Leer la respuesta completa
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn light"
+                data-testid="help-topic-close"
+                onClick={closeTopic}
+              >
+                Volver a Ayuda
+              </button>
+            </div>
+          </div>
+        </dialog>
+      ) : null}
     </div>
   );
 }
