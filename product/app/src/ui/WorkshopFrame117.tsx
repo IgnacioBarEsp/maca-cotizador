@@ -23,6 +23,7 @@ export function WorkshopFrame117({
   alerts,
   late,
   children,
+  variant118 = false,
 }: {
   current: WorkshopTab117;
   onOpen: (target: WorkshopTarget117) => void;
@@ -34,6 +35,7 @@ export function WorkshopFrame117({
   alerts: number;
   late: number;
   children: React.ReactNode;
+  variant118?: boolean;
 }): React.ReactElement {
   const { width, fontScale } = useWindowDimensions();
   const scale = clampScale(Platform.OS === 'web' ? (textScale ?? 1) : fontScale);
@@ -70,27 +72,43 @@ export function WorkshopFrame117({
       ref={frameRef}
     >
       <WelcomeBackground117 night={night} />
-      <WorkshopHeader117
-        width={width}
-        scale={scale}
-        night={night}
-        accountName={accountName}
-        avatar={avatar}
-        alerts={alerts}
-        late={late}
-        onOpen={onOpen}
-      >
-        {desktop ? (
-          <WorkshopDock117 key={`${width}:${scale}`}
-            current={current}
-            onOpen={onOpen}
-            night={night}
-            reducedMotion={reducedMotion}
-            scale={scale}
+      {variant118 && !desktop ? (
+        <View testID="workshop-mobile-corner-host" style={styles.mobileCornerHost118}>
+          <WorkshopHeader117
             width={width}
+            scale={scale}
+            night={night}
+            accountName={accountName}
+            avatar={avatar}
+            alerts={alerts}
+            late={late}
+            onOpen={onOpen}
+            cornerOnly118
           />
-        ) : undefined}
-      </WorkshopHeader117>
+        </View>
+      ) : (
+        <WorkshopHeader117
+          width={width}
+          scale={scale}
+          night={night}
+          accountName={accountName}
+          avatar={avatar}
+          alerts={alerts}
+          late={late}
+          onOpen={onOpen}
+        >
+          {desktop ? (
+            <WorkshopDock117 key={`${width}:${scale}`}
+              current={current}
+              onOpen={onOpen}
+              night={night}
+              reducedMotion={reducedMotion}
+              scale={scale}
+              width={width}
+            />
+          ) : undefined}
+        </WorkshopHeader117>
+      )}
       <View
         testID="workshop-content"
         {...(Platform.OS === 'web' ? { dataSet: { workshopScreen: 'Workshop' } } : {})}
@@ -115,4 +133,8 @@ export function WorkshopFrame117({
 const styles = StyleSheet.create({
   frame: { flex: 1, position: 'relative' },
   content: { flex: 1, minHeight: 0 },
+  mobileCornerHost118: {
+    position: 'absolute', top: 8, right: 14, zIndex: 5,
+    ...(Platform.OS === 'web' ? ({ pointerEvents: 'box-none' } as object) : {}),
+  },
 });

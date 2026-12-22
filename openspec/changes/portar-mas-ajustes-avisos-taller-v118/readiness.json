@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 651,
+  "change": "portar-mas-ajustes-avisos-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node node_modules/@fission-ai/openspec/bin/openspec.js --version: 1.6.0; validate portar-mas-ajustes-avisos-taller-v118 --strict --no-interactive: Change 'portar-mas-ajustes-avisos-taller-v118' is valid (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Propuesta, diseño, tareas, deltas, TLDR, línea base, readiness y residencia creados; verificación de archivo pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica en apply/CI sobre documentos y artefactos del change.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "P-134 ya enlaza el canon; los enlaces de flujos y evidencia se actualizan en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin rutas privadas versionadas; evidencia sintética local y fuentes privadas solo en lectura.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pruebas dirigidas de app/shared/server y recorridos Web con datos ficticios en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Teclado, foco, lector, 200 %, movimiento reducido, objetivos de 48 y contraste en ambos temas en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Capturas sintéticas 360/390/1280 en Día y Noche y 200 % contra P-134 en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Reflujo sin desborde ni cortes a 360/390/1280 y 200 %, con teclado abierto y pie/dock en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Contratos de política lateral, marcas #647/#648, permisos, revisión y tombstones en shared/Worker en apply.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Rechazos por permiso, taller ajeno, revisión obsoleta, política inválida, sin confirmación, offline y fallo de corrida en apply.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Lector/escritor v1.17 congelado con entidad lateral tolerada y tombstones estándar en apply.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Humo local/QA del ledger de auditoría y última corrida por taller, sin despliegue en apply.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin DDL destructivo ni reescritura; se prueba política lateral nueva y registros previos en apply.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin migración destructiva; ensayo de rollback desactivando limpieza/UI y conservando política y marcas inertes en apply.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pureza de política, elegibilidad, no retroactividad, restauración, archivo reversible y retención de privacidad intacta en apply.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Idempotencia de corridas/bajas, revisión protegida, fallos y reintentos con datos ficticios en apply.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651",
+      "justification": "Issue #651 abierto, DoR 13/13 aprobado y proposal.md enlaza la URL exacta del issue.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/proposal.md",
+      "justification": "Superficies documentadas; revisión de implementación ui, backend-api y data-migration-sync pendiente en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/tasks.md",
+      "justification": "Revisión editorial y de propiedad vigente por otro asiento pendiente antes de archivar.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/brownfield-baseline.md",
+      "justification": "Deriva registrada: P-134/D-064 mandan en Web sobre v1.17; una fuente por dominio; #647 dueño de quoteMarks118; #648 dueño de la vista de Papelera y contrato de pedidos; #651 aporta al mismo contrato de limpieza las acciones manuales Vaciar/Borrar definitivo que #648 excluye, con deshacer real antes del tombstone y separadas de la purga opt-in de 30 días; retención de privacidad separada de limpieza. Revisión de alcance P-134/#596 registrada en SDD antes de implementar.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/design.md",
+      "justification": "Borrador local de #648 revisado (`order-marks118.ts`: `effectiveDeliveryKey118`, `orderAutoArchiveExcluded118`, escritura atómica `archivedAt118: null` + `autoArchiveExcludedFor118`); pendiente contrato congelado/integrado y prueba con lector/escritor v1.17 congelado. No se copia ni se inventa un segundo almacén.",
+      "profileCondition": null
+    },
+    {
+      "id": "retention-safety-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/specs/product-data-model/spec.md",
+      "justification": "Guardas de este tramo en PASS (`retention118Guards.test.ts`, `Settings118.test.ts`): Limpieza en lectura sin controles de purga/Vaciar/Borrar definitivo, sin copiar el contrato de #648 ni código destructivo local; specs exigen instante de recibo/cambio del servidor, no ISO de cliente. Pendiente de evidencia ficticia futura de purga opt-in, acciones manuales diferidas con deshacer real, no retroactividad, autorización, idempotencia, dependencias y auditoría cuando #648 esté congelado; nunca contra datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/tasks.md",
+      "justification": "Pendiente revisión adversarial independiente de código y diseño (cuatro preguntas y mínimos de 08) en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente comparación local ficticia contra P-134 a 360, 390 y 1280 px en Día y Noche y al 200 %.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente revisión de teclado, foco/retorno, lector, movimiento reducido y estados en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente probar carga, vacío, error, sin red, sin permiso y sesión/taller cambiados con datos ficticios en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/tasks.md",
+      "justification": "OpenSpec local exacto 1.6.0: Change 'portar-mas-ajustes-avisos-taller-v118' is valid (21 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change portar-mas-ajustes-avisos-taller-v118: PASS residency-state-review y PASS private-sources (21 dic 2026); git diff --check sin salida.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "pending",
+      "ref": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/tasks.md",
+      "justification": "Parcial: app Web PASS en `npx vitest run` (260 archivos, 3407 pruebas), `test-dock-118.mjs` PASS (360/390/1024/1280 al 200 %, dos modos de zoom, foco, iconos, safe-area) y `test-pages-118.mjs` PASS (Ajustes/Reglas/Avisos 360/390/1280 Día/Noche 100/200 % + interacciones + lectura). Shared/Worker, PIN dedicado, contraste, estados y limpieza real siguen pendientes.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Desactivar primero la purga y el archivo automático, revertir UI/política/ejecución y conservar preferencias compatibles, reglas, avisos, marcas de #647/#648, recibos y registros; verificar lectura v1.17 y repetir pruebas de convivencia.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Sin migración destructiva ni purga retroactiva; una purga ya ejecutada no revive con rollback, por lo que el ensayo con datos ficticios y la confirmación quedan pendientes en apply."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

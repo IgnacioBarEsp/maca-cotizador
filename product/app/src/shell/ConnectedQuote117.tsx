@@ -73,6 +73,7 @@ import { AppLock } from '../ui/sheet';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { loadPrefs117, savePrefs117 } from '../ui/prefs117';
+import { saveWorkshopStyle118 } from '../ui/workshopStyle118';
 import { offerDates547 } from './offerDates117';
 import { WorkshopSettings117, type CopiaLista117, type ResultadoLote117 } from '../ui/WorkshopSettings117';
 import { People117 } from '../ui/People117';
@@ -895,6 +896,7 @@ function Rules117Page({ api, port, canEdit, writeGuard, onBack, priceGuide, back
       readOnlyReason={readOnlyReason}
       preguntas={preguntas}
       onAnswer={handleAnswer}
+      variant118={Platform.OS === 'web'}
     />
   );
 }
@@ -2787,7 +2789,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     <View style={{ flex: 1 }}>
       <ShellSurface inert={pinLocked}>
       {toolsOn && tools !== null ? (
-        <WorkshopFrame117
+        <WorkshopFrame117 variant118
           current="more"
           accountName={session.linkedCode ? account?.name ?? null : null}
           alerts={noticesCount}
@@ -2820,6 +2822,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           ) : toolsPage === 'more' ? (
             <View testID="more-host" style={{ flex: 1 }}>
             <More117
+              variant118
               night={night}
               textScale={textScale}
               installed={(require('../../app.json') as { expo: { version: string } }).expo.version}
@@ -2868,9 +2871,16 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               onBack={closeNotices}
               focusNoticeId={noticesFocus.id}
               focusToken={noticesFocus.token}
+              variant118
             />
           ) : toolsPage === 'workshopSettings' ? (
             <WorkshopSettings117
+              variant118
+              onLockNow={lockNow}
+              prefs118={applied.prefs}
+              onPrefs118={patch => savePrefs117({ ...loadPrefs117(), ...patch })}
+              stylePrefs118={applied.style}
+              onStylePrefs118={patch => { saveWorkshopStyle118(patch); }}
               admin={account?.role === 'admin'}
               canCatalog={canEdit}
               back={() => openTools('more')}
@@ -3218,7 +3228,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           backLabel="Volver a Ayuda"
         />
       ) : clientsOn && clients !== null && people !== null ? (
-        <WorkshopFrame117
+        <WorkshopFrame117 variant118
           current="clients"
           onOpen={target => {
             if (target === 'home') home();
@@ -3258,7 +3268,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           />
         </WorkshopFrame117>
       ) : ordersProps !== null && agenda !== null ? (
-        <WorkshopFrame117
+        <WorkshopFrame117 variant118
           current="agenda"
           onOpen={target => {
             if (target === 'home') home();
@@ -3384,7 +3394,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             backgroundColor: night ? '#101C2C' : '#FFF9EF',
           }}
         >
-          <WorkshopFrame117
+          <WorkshopFrame117 variant118
             current="agenda"
             onOpen={target => {
               setCounterSaleDetail(null);

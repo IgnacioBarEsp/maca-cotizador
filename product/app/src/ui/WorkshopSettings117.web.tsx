@@ -31,6 +31,9 @@ import {
 } from '../order/settings117';
 import { settingsStyle117 } from './settingsStyle117';
 import { TrackSettings117, type TrackSettingsSection117Props } from './TrackSettings117.web';
+import { Settings118 } from './Settings118.web';
+import type { Prefs117 } from './prefs117';
+import type { WorkshopStylePrefs118 } from './workshopStyle118';
 
 /** La sección de borrado en lote de «Datos del taller» espera a la Papelera de #555: se enciende en #555. */
 export const BATCH_BIN_ENABLED117 = false; // se enciende en #555
@@ -67,6 +70,13 @@ export type WorkshopSettings117Props = {
   onPreferences: () => void;
   onAccount?: () => void;
   onHelp?: () => void;
+  /** Ajustes único v1.18 (#651): misma API y props, presentación nueva en Web. */
+  variant118?: boolean;
+  onLockNow?: () => void;
+  prefs118?: Prefs117;
+  onPrefs118?: (patch: Partial<Prefs117>) => void;
+  stylePrefs118?: WorkshopStylePrefs118;
+  onStylePrefs118?: (patch: Partial<WorkshopStylePrefs118>) => void;
 };
 
 type Sheet117 = { list: ListaTaller117; mode: ModoLista117 | null };
@@ -102,6 +112,11 @@ function useDialog117(open: boolean) {
 }
 
 export function WorkshopSettings117(props: WorkshopSettings117Props) {
+  if (props.variant118) return <Settings118 {...props} />;
+  return <WorkshopSettingsLegacy117 {...props} />;
+}
+
+function WorkshopSettingsLegacy117(props: WorkshopSettings117Props) {
   const hold555 = process.env.EXPO_PUBLIC_HOLD_MATERIAL_PRESENTATIONS117 === 'true';
   const [telefono, setTelefono] = useState<boolean>(
     () => typeof window !== 'undefined' && esTelefono117(window.innerWidth),

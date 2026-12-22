@@ -88,6 +88,53 @@ export function dockHit117(rects: readonly DockRect117[], x: number, y: number):
   return best;
 }
 
+export type DockLayout118 = {
+  columns: 4 | 2;
+  twoRows: boolean;
+  fontSize: number;
+  iconAbove: boolean;
+  labelsNowrap: true;
+};
+
+/**
+ * Reflujo v1.18 del dock (#651): conserva siempre los cuatro destinos, icono, foco y rótulo completo.
+ * Con zoom 200 % o ancho insuficiente pasa a 2×2 con el icono arriba y el texto sin partir por letra;
+ * nunca oculta destinos ni corta palabras. `scale` es la escala efectiva de texto del shell.
+ */
+export function dockLayout118(
+  width: number,
+  scale: number,
+  longestLabelLength: number,
+  platformWeb = true,
+): DockLayout118 {
+  const safeScale = Number.isFinite(scale) ? Math.min(2.8, Math.max(1, scale)) : 1;
+  const safeWidth = Number.isFinite(width) && width > 0 ? width : 360;
+  const mobile = safeWidth < 851;
+  const charWidth = platformWeb ? 0.52 : 0.62;
+  const mobileBase = safeWidth <= 345 ? 12 : 12.64;
+  const desktopBase = safeWidth <= 1050 ? 14.24 : 15.04;
+  const base = mobile ? mobileBase : desktopBase;
+  const fontSize = base * safeScale;
+  const estimatedLabel = Math.max(1, longestLabelLength) * fontSize * charWidth;
+  const icon = 25;
+  const gap = safeScale >= 1.5 ? 4 : 6;
+  const horizontalPad = mobile ? 4 : 14;
+  // En teléfono el icono va encima del rótulo también en una fila; solo el texto compite por el ancho.
+  // En escritorio la fila de cuatro lleva icono y rótulo lado a lado; si no cabe, pasa a 2×2 con icono arriba.
+  const neededPerTab = mobile
+    ? estimatedLabel + horizontalPad
+    : estimatedLabel + icon + gap + horizontalPad;
+  const perTab = safeWidth / 4;
+  const twoRows = estimatedLabel > 0 && perTab < neededPerTab;
+  return {
+    columns: twoRows ? 2 : 4,
+    twoRows,
+    fontSize,
+    iconAbove: twoRows,
+    labelsNowrap: true,
+  };
+}
+
 export function dragIntent117(dx: number, dy: number): 'wait' | 'cancel' | 'drag' {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 'cancel';
   const absDx = Math.abs(dx);

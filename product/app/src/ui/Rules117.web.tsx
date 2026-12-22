@@ -41,6 +41,7 @@ import {
   type Rules117ZoneRow,
 } from '../order/rules117';
 import { rulesStyle117 } from './rulesStyle117';
+import { rulesStyle118 } from './rulesStyle118';
 
 export interface Rules117Ramo {
   name?: string | null;
@@ -83,6 +84,8 @@ export interface Rules117Props {
   /** Preguntas de entrega pendientes por el mismo turno o zona cambiados en otro teléfono. */
   preguntas?: Rules117Question117[];
   onAnswer?: (id: number, answer: 'theirs' | 'mine') => void | Promise<void>;
+  /** Presentación v1.18 en libreta (#651, P-134); la API, validaciones y guardas son las mismas. */
+  variant118?: boolean;
 }
 
 function ramoCost(ramo: Rules117Ramo | null): number | null {
@@ -1164,9 +1167,35 @@ export function Rules117(props: Rules117Props) {
     );
   }
 
+  const variant118 = props.variant118 === true;
+
+  function stepNumberField(field: 'advance' | 'days' | 'cut' | 'retain', delta: number, min: number, max: number, step: number): void {
+    if (locked) return;
+    const current = Number(form[field]);
+    const dec = String(step).includes('.') ? String(step).split('.')[1]!.length : 0;
+    const base = Number.isFinite(current) ? current : min;
+    const next = Math.min(max, Math.max(min, Math.round((base + step * delta) * 10 ** dec) / 10 ** dec));
+    if (String(next) !== form[field]) updateForm({ [field]: String(next) });
+  }
+
+  function stepButton118(field: 'advance' | 'days' | 'cut' | 'retain', delta: -1 | 1, label: string, min: number, max: number, step: number) {
+    return (
+      <button
+        type="button"
+        className="rules-step118"
+        data-testid={`rules-${field}-${delta < 0 ? 'minus' : 'plus'}`}
+        aria-label={`${delta < 0 ? 'Menos' : 'Más'} ${label}`}
+        disabled={locked}
+        onClick={() => stepNumberField(field, delta, min, max, step)}
+      >
+        {delta < 0 ? '−' : '+'}
+      </button>
+    );
+  }
+
   return (
-    <div className="buy117 rules549" data-testid="rules-page" data-workshop-screen="Rules117">
-      <style>{rulesStyle117}</style>
+    <div className={`buy117 rules549${variant118 ? ' rules118' : ''}`} data-testid="rules-page" data-workshop-screen="Rules117">
+      <style>{rulesStyle117 + (variant118 ? rulesStyle118 : '')}</style>
       <div className="wrap">
         <header className="rulesHead">
           <button
@@ -1179,6 +1208,7 @@ export function Rules117(props: Rules117Props) {
             <span>{props.backLabel ?? 'Volver a Más'}</span>
           </button>
           <h1 tabIndex={-1} ref={pageHeadingRef} data-testid="rules-title">Reglas y precios</h1>
+          {variant118 ? <p className="rules-sub118">La libreta de tu taller: lo que pides para apartar, cuándo entregas y cómo sale el precio.</p> : null}
         </header>
 
         {readOnly ? (
@@ -1228,42 +1258,77 @@ export function Rules117(props: Rules117Props) {
         </div>
 
         <section className="panel stack" aria-labelledby="rulesBuyTitle">
-          <h2 id="rulesBuyTitle" tabIndex={-1} ref={buyHeadingRef}>Cómo comprar</h2>
+          <h2 id="rulesBuyTitle" tabIndex={-1} ref={buyHeadingRef}>{variant118 ? 'Para apartar' : 'Cómo comprar'}</h2>
           <label className="field">
-            <span>Anticipo mínimo (%)</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              data-testid="rules-advance"
-              ref={registerField('advance')}
-              value={form.advance}
-              disabled={readOnly}
-              aria-invalid={errors.advance ? true : undefined}
-              aria-describedby={errors.advance ? 'rules-advance-error' : undefined}
-              onChange={(event) => updateForm({ advance: event.target.value })}
-            />
+            <span>{variant118 ? 'Anticipo para apartar (%)' : 'Anticipo mínimo (%)'}</span>
+            <span className="rules-stepper118">
+              {variant118 ? stepButton118('advance', -1, 'anticipo', 0, 100, 5) : null}
+              <input
+                type="number"
+                inputMode="numeric"
+                data-testid="rules-advance"
+                ref={registerField('advance')}
+                value={form.advance}
+                disabled={readOnly}
+                aria-invalid={errors.advance ? true : undefined}
+                aria-describedby={errors.advance ? 'rules-advance-error' : undefined}
+                onChange={(event) => updateForm({ advance: event.target.value })}
+              />
+              {variant118 ? stepButton118('advance', 1, 'anticipo', 0, 100, 5) : null}
+            </span>
+            {variant118 ? <small>{`De un ramo de $1,000 te dejan $${Math.round(1000 * (Number(form.advance) || 0) / 100)} al apartar.`}</small> : null}
             {errors.advance ? <span className="fieldError" id="rules-advance-error">{errors.advance}</span> : null}
           </label>
           {fieldConflict('advance')}
           <label className="field">
             <span>Días de anticipación</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              data-testid="rules-days"
-              ref={registerField('days')}
-              value={form.days}
-              disabled={readOnly}
-              aria-invalid={errors.days ? true : undefined}
-              aria-describedby={errors.days ? 'rules-days-error' : undefined}
-              onChange={(event) => updateForm({ days: event.target.value })}
-            />
+            <span className="rules-stepper118">
+              {variant118 ? stepButton118('days', -1, 'días de anticipación', 0, 60, 1) : null}
+              <input
+                type="number"
+                inputMode="numeric"
+                data-testid="rules-days"
+                ref={registerField('days')}
+                value={form.days}
+                disabled={readOnly}
+                aria-invalid={errors.days ? true : undefined}
+                aria-describedby={errors.days ? 'rules-days-error' : undefined}
+                onChange={(event) => updateForm({ days: event.target.value })}
+              />
+              {variant118 ? stepButton118('days', 1, 'días de anticipación', 0, 60, 1) : null}
+            </span>
+            {variant118 ? <small>{Number(form.days) === 0 ? 'Se puede pedir para el mismo día.' : `Se pide con ${Number(form.days) === 1 ? '1 día' : `${Number(form.days)} días`} de anticipación.`}</small> : null}
             {errors.days ? <span className="fieldError" id="rules-days-error">{errors.days}</span> : null}
           </label>
           {fieldConflict('days')}
 
+          {variant118 ? (
+            <div className="rules-choice118" role="group" aria-label="¿Cuándo liquidan?">
+              <h3>¿Cuándo liquidan?</h3>
+              <div className="rules-choice-row118">
+                <button type="button" data-testid="rules-settle-before" aria-pressed={form.settle} className="rules-choice118-btn" disabled={readOnly} onClick={() => updateForm({ settle: true })}>Antes de entregar</button>
+                <button type="button" data-testid="rules-settle-after" aria-pressed={!form.settle} className="rules-choice118-btn" disabled={readOnly} onClick={() => updateForm({ settle: false })}>Al entregar</button>
+              </div>
+            </div>
+          ) : (
+            <label className="check">
+              <input
+                type="checkbox"
+                data-testid="rules-settle"
+                checked={form.settle}
+                disabled={readOnly}
+                onChange={(event) => updateForm({ settle: event.target.checked })}
+              />
+              <span>Liquidar antes de entregar</span>
+            </label>
+          )}
+          {fieldConflict('settle')}
+        </section>
+
+        <section className={variant118 ? 'rulesSection stack' : 'stack'} aria-labelledby={variant118 ? 'rulesEntregasTitle' : undefined}>
+          {variant118 ? <h2 id="rulesEntregasTitle">Entregas</h2> : null}
           <div className="stack" role="group" aria-labelledby="rules-turns-title" aria-describedby={turnsListError ? 'rules-turns-error' : undefined} data-testid="rules-turns">
-            <h3 id="rules-turns-title" tabIndex={-1} ref={turnsHeadingRef}>Turnos</h3>
+            <h3 id="rules-turns-title" tabIndex={-1} ref={turnsHeadingRef}>{variant118 ? 'Turnos de entrega' : 'Turnos'}</h3>
             <small>Si un turno tiene pedidos, al quitarlo se apaga y conserva sus horas y sus días para esos pedidos.</small>
             {form.turns.length === 0 ? <small>Todavía no hay turnos. Agrega al menos uno.</small> : null}
             {form.turns.map((row, index) => {
@@ -1323,7 +1388,7 @@ export function Rules117(props: Rules117Props) {
           </div>
 
           <div className="stack" role="group" aria-labelledby="rules-zones-title" aria-describedby={zonesListError ? 'rules-zones-error' : undefined} data-testid="rules-zones">
-            <h3 id="rules-zones-title" tabIndex={-1} ref={zonesHeadingRef}>Zonas</h3>
+            <h3 id="rules-zones-title" tabIndex={-1} ref={zonesHeadingRef}>{variant118 ? 'Zonas de envío' : 'Zonas'}</h3>
             <small>Una zona quitada no cambia el costo ni la dirección de los pedidos que ya la usan.</small>
             {form.zones.length === 0 ? <small>Sin zonas todavía.</small> : null}
             {form.zones.map((row, index) => {
@@ -1383,48 +1448,52 @@ export function Rules117(props: Rules117Props) {
           </div>
 
           <label className="field">
-            <span>Hora límite para cambiar turno la víspera (0 a 23)</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              data-testid="rules-cut"
-              ref={registerField('cut')}
-              value={form.cut}
-              disabled={readOnly}
-              aria-invalid={errors.cut ? true : undefined}
-              aria-describedby={errors.cut ? 'rules-cut-error' : undefined}
-              onChange={(event) => updateForm({ cut: event.target.value })}
-            />
+            <span>{variant118 ? 'Hora límite para cambiar de turno' : 'Hora límite para cambiar turno la víspera (0 a 23)'}</span>
+            <span className="rules-stepper118">
+              {variant118 ? stepButton118('cut', -1, 'hora límite', 0, 23, 1) : null}
+              <input
+                type="number"
+                inputMode="numeric"
+                data-testid="rules-cut"
+                ref={registerField('cut')}
+                value={form.cut}
+                disabled={readOnly}
+                aria-invalid={errors.cut ? true : undefined}
+                aria-describedby={errors.cut ? 'rules-cut-error' : undefined}
+                onChange={(event) => updateForm({ cut: event.target.value })}
+              />
+              {variant118 ? stepButton118('cut', 1, 'hora límite', 0, 23, 1) : null}
+            </span>
+            {variant118 ? <small>{`Cambiar el turno se puede hasta las ${String(Number(form.cut) || 0).padStart(2, '0')}:00 del día anterior.`}</small> : null}
             {errors.cut ? <span className="fieldError" id="rules-cut-error">{errors.cut}</span> : null}
           </label>
           {fieldConflict('cut')}
-          <label className="check">
-            <input
-              type="checkbox"
-              data-testid="rules-settle"
-              checked={form.settle}
-              disabled={readOnly}
-              onChange={(event) => updateForm({ settle: event.target.checked })}
-            />
-            <span>Liquidar antes de entregar</span>
-          </label>
-          {fieldConflict('settle')}
         </section>
 
         <section className="rulesSection stack" aria-labelledby="priceRefs">
           <h2 id="priceRefs" tabIndex={-1} ref={factorsHeadingRef}>Precios de referencia</h2>
-          <label className="switchRow">
-            <span>Nombres automáticos</span>
-            <input
-              type="checkbox"
-              role="switch"
-              data-testid="rules-auto-names"
-              checked={form.autoNames}
-              disabled={readOnly}
-              aria-checked={form.autoNames}
-              onChange={(event) => updateForm({ autoNames: event.target.checked })}
-            />
-          </label>
+          {variant118 ? (
+            <div className="rules-choice118" role="group" aria-label="Cómo se llaman">
+              <h3>Cómo se llaman</h3>
+              <div className="rules-choice-row118">
+                <button type="button" data-testid="rules-names-percent" aria-pressed={form.autoNames} className="rules-choice118-btn" disabled={readOnly} onClick={() => updateForm({ autoNames: true })}>Con su porcentaje</button>
+                <button type="button" data-testid="rules-names-mine" aria-pressed={!form.autoNames} className="rules-choice118-btn" disabled={readOnly} onClick={() => updateForm({ autoNames: false })}>Con mis nombres</button>
+              </div>
+            </div>
+          ) : (
+            <label className="switchRow">
+              <span>Nombres automáticos</span>
+              <input
+                type="checkbox"
+                role="switch"
+                data-testid="rules-auto-names"
+                checked={form.autoNames}
+                disabled={readOnly}
+                aria-checked={form.autoNames}
+                onChange={(event) => updateForm({ autoNames: event.target.checked })}
+              />
+            </label>
+          )}
           <small>El porcentaje indica el cambio sobre el costo. Los extras se suman después.</small>
 
           <div>
@@ -1480,26 +1549,31 @@ export function Rules117(props: Rules117Props) {
 
           <div>
             <button type="button" className="btn tint" data-testid="rules-try" disabled={locked} onClick={trySample}>
-              Probar con 2.6, 1.8 y 1.75
+              {variant118 ? 'Probar con…' : 'Probar con 2.6, 1.8 y 1.75'}
             </button>
           </div>
         </section>
 
         <section className="rulesSection stack" aria-labelledby="rulesDeliveryTitle">
-          <h2 id="rulesDeliveryTitle" className="srOnly" tabIndex={-1} ref={deliveryHeadingRef}>Datos de entrega</h2>
+          <h2 id="rulesDeliveryTitle" className={variant118 ? '' : 'srOnly'} tabIndex={-1} ref={deliveryHeadingRef}>Datos de entrega</h2>
           <label className="field">
-            <span>Días antes de borrar los datos de entrega</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              data-testid="rules-retain"
-              ref={registerField('retain')}
-              value={form.retain}
-              disabled={readOnly}
-              aria-invalid={errors.retain ? true : undefined}
-              aria-describedby={errors.retain ? 'rules-retain-error' : undefined}
-              onChange={(event) => updateForm({ retain: event.target.value })}
-            />
+            <span>{variant118 ? 'Borrar domicilios (días)' : 'Días antes de borrar los datos de entrega'}</span>
+            <span className="rules-stepper118">
+              {variant118 ? stepButton118('retain', -1, 'días para borrar domicilios', 1, 365, 5) : null}
+              <input
+                type="number"
+                inputMode="numeric"
+                data-testid="rules-retain"
+                ref={registerField('retain')}
+                value={form.retain}
+                disabled={readOnly}
+                aria-invalid={errors.retain ? true : undefined}
+                aria-describedby={errors.retain ? 'rules-retain-error' : undefined}
+                onChange={(event) => updateForm({ retain: event.target.value })}
+              />
+              {variant118 ? stepButton118('retain', 1, 'días para borrar domicilios', 1, 365, 5) : null}
+            </span>
+            {variant118 ? <small>{`Los domicilios se borran ${Number(form.retain) === 1 ? '1 día' : `${Number(form.retain) || 0} días`} después de entregar. No se recuperan.`}</small> : null}
             {errors.retain ? <span className="fieldError" id="rules-retain-error">{errors.retain}</span> : null}
           </label>
           {fieldConflict('retain')}

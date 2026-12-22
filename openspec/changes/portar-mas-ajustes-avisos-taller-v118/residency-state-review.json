@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "portar-mas-ajustes-avisos-taller-v118",
+  "issue": 651,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/portar-mas-ajustes-avisos-taller-v118/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no cambia: P-134 y el canon v1.18 ya están registrados y esta fase solo propone F15–F18 y el marco móvil, sin publicar.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan y las horas no cambian; la fase 5 del port v1.18 queda acotada al issue #651 y a su coordinación con #647/#648.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: el canon v1.18, el alcance de F15–F18, la política de limpieza opt-in sin retroactividad y las acciones manuales reversibles de Vaciar/Borrar definitivo de P-134/#596 ya están decididos y registrados en SDD sin ejecución sobre datos reales.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/00-context-and-sources.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden de acción se mantiene; esta propuesta solo prepara la fase 5 del port v1.18 con retención coordinada y sin tocar producción ni otros frentes.",
+      "canonicalSources": [
+        "docs/residencia/ux/08-protocolo-de-diseno.md",
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del canon ya vive en D-064, P-134 y README; esta propuesta no publica una actualización y se revisará al abrir el PR en apply.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance oficial y la titulación no cambian; F15–F18 y la limpieza del taller permanecen dentro del port Web v1.18 y de la fase 5.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

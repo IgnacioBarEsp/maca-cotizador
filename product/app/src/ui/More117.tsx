@@ -5,6 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import { AndroidDownload } from './AndroidDownload';
 import { MoreGlyph117 } from './MoreGlyph117';
 import { moreRows117, type MoreAccess117, type MoreTarget117 } from './moreMenu117';
+import { moreGroups118 } from './workshopMore118';
 import { WelcomeBackground117 } from './WelcomeBackground117';
 
 const SVG_DATA_PREFIX = 'data:image/svg+xml;charset=utf-8,';
@@ -21,9 +22,10 @@ const webDropShadow =
   Platform.OS === 'web' ? ({ filter: 'drop-shadow(1px 3px 2px #5b472323)' } as unknown as ViewStyle) : null;
 const clampTextScale = (value: number): number => Math.min(2, Math.max(1, value));
 
-export function More117({ access, night, installed, textScale, flower, transparentHost = false, onOpen }: {
+export function More117({ access, night, installed, textScale, flower, transparentHost = false, onOpen, variant118 = false }: {
   access: MoreAccess117; night: boolean; installed: string;
   textScale?: number; flower?: ImageSourcePropType; transparentHost?: boolean; onOpen: (target: MoreTarget117) => void;
+  variant118?: boolean;
 }) {
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = React.useState<number | null>(null);
@@ -36,6 +38,7 @@ export function More117({ access, night, installed, textScale, flower, transpare
   const caslon = fontsOk ? 'Caslon400' : undefined;
   const jakarta = fontsOk ? 'Jakarta400' : undefined;
   const rows = React.useMemo(() => moreRows117(access), [access]);
+  const groups118 = React.useMemo(() => (variant118 ? moreGroups118(access) : []), [access, variant118]);
   const [failedUri, setFailedUri] = React.useState<string | null>(null);
 
   const compact = windowWidth < 851;
@@ -86,6 +89,51 @@ export function More117({ access, night, installed, textScale, flower, transpare
             </View>
           ) : null}
         </View>
+        {variant118 ? (
+          <View testID="more-groups118" style={[styles.groups118, twoColumns ? styles.groupsGrid118 : null]}>
+            {groups118.map((group) => (
+              <View
+                key={group.id}
+                testID={`more-group-${group.id}`}
+                style={[
+                  styles.groupCard118,
+                  { width: twoColumns ? columnWidth : '100%', backgroundColor: night ? '#20323f' : '#fffdf8', borderColor: hairline },
+                  !twoColumns ? styles.groupCardMobile118 : null,
+                ]}
+              >
+                <View style={styles.groupHead118}>
+                  <View style={styles.groupIcon118}><MoreGlyph117 icon={group.icon} color={night ? '#efc17b' : '#895d22'} size={22} /></View>
+                  <Text accessibilityRole="header" style={[{ color: mainColor, fontFamily: caslon ? 'Caslon400' : undefined }, styles.groupTitle118]}>{group.title}</Text>
+                </View>
+                {group.rows.map((row, index) => (
+                  <Pressable
+                    key={row.id}
+                    testID={'more-' + row.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={row.target === 'catalogPermission' ? `${row.title}, ${row.subtitle}, Requiere permiso para editar catálogo, precios y reglas` : `${row.title}, ${row.subtitle}`}
+                    onPress={() => onOpen(row.target)}
+                    style={({ hovered, focused }: { pressed: boolean; hovered?: boolean; focused?: boolean }) => [
+                      styles.row,
+                      styles.groupRow118,
+                      { borderTopWidth: index === 0 ? 0 : 1, borderTopColor: night ? '#3b4f5c' : '#e3e2dc' },
+                      hovered ? styles.hover : null,
+                      Platform.OS === 'web' && focused ? focusStyle : null,
+                    ]}
+                  >
+                    <View style={[styles.rowInner, { gap: rowGap }]}>
+                      <MoreGlyph117 icon={row.icon} color={leftIconColor} size={22} />
+                      <View style={styles.copy}>
+                        <Text style={[{ color: mainColor, fontFamily: caslon ? 'Caslon400' : undefined }, styles.groupRowTitle118]}>{row.title}</Text>
+                        <Text style={[{ color: subColor, fontFamily: jakarta ? 'Jakarta400' : undefined }, styles.groupRowSub118]}>{row.subtitle}</Text>
+                      </View>
+                      <MoreGlyph117 icon="next" color={rightIconColor} size={18} />
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            ))}
+          </View>
+        ) : (
         <View style={[twoColumns ? styles.rowsGrid : styles.rowsColumn, twoColumns ? { columnGap: 48, alignItems: 'stretch' } : null]}>
           {rows.map((row, index) => {
             const borderTopWidth = compact && index === 0 ? 0 : 1;
@@ -115,6 +163,7 @@ export function More117({ access, night, installed, textScale, flower, transpare
             );
           })}
         </View>
+        )}
         <View style={{ width: twoColumns ? columnWidth : ('100%' as const) }}>
           <AndroidDownload placement="more" night={night} installed={installed} textScale={textScale} />
         </View>
@@ -135,4 +184,14 @@ const styles = StyleSheet.create({
   rowInner: { flexDirection: 'row', alignItems: 'center' },
   copy: { flex: 1, minWidth: 0 },
   hover: { backgroundColor: '#314e6909' },
+  groups118: { flexDirection: 'column', gap: 18, width: '100%' },
+  groupsGrid118: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', columnGap: 32, rowGap: 20 },
+  groupCard118: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  groupCardMobile118: { borderRadius: 14 },
+  groupHead118: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingBottom: 6 },
+  groupIcon118: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  groupTitle118: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
+  groupRow118: { minHeight: 56, paddingVertical: 8 },
+  groupRowTitle118: { fontSize: 16, lineHeight: 21 },
+  groupRowSub118: { fontSize: 13, lineHeight: 18, marginTop: 2 },
 });
