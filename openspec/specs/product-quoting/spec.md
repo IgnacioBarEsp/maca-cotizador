@@ -1,7 +1,7 @@
 # product-quoting Specification
 
 ## Purpose
-Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos toques, receta ajustable sin cambiar el ramo, precio final editable, cliente obligatorio para enviar, tarjeta y texto para el cliente sin costos ni referencias, estados con su vigencia congelados al enviar, historial con filtros y sincronización entre las dos cuentas.
+Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos toques, receta ajustable sin cambiar el ramo, precio final editable, cliente obligatorio para enviar, tarjeta y texto para el cliente sin costos ni referencias, estados con su vigencia congelados al enviar, historial con filtros y sincronización entre las dos cuentas. Los requisitos que nombran el taller web, v1.17 o v1.18 rigen la web publicada; los demás de pantalla describen la app sin las banderas del taller web, que es la que lleva el APK de Android. Donde los dos hablan de lo mismo, en la web manda el del taller.
 ## Requirements
 ### Requirement: Quote from a catalog bouquet
 

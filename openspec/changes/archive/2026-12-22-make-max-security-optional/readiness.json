@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 336,
+  "change": "make-max-security-optional",
+  "surfaces": [
+    "ui",
+    "auth-security",
+    "documentation"
+  ],
+  "validations": [
+    { "id": "openspec-strict", "status": "pending", "evidence": null, "justification": "Se corre con el OpenSpec local fijado.", "profileCondition": null },
+    { "id": "component-or-interaction-tests", "status": "passed", "evidence": "product/app/src/ui/settingsBack.test.ts, src/flows (flowContract) y scripts/test-max-security.mjs en Edge: 4 de 4.", "justification": null, "profileCondition": "ui" },
+    { "id": "accessibility-check", "status": "pending", "evidence": null, "justification": "El interruptor usa Toggle (role switch, aria-checked) y la hoja usa Modal y SheetField de la casa; falta la revisión con lector de pantalla y texto al 200 %.", "profileCondition": "ui" },
+    { "id": "visual-check-when-configured", "status": "passed", "evidence": "docs/residencia/ux/propuestas/maxima-seguridad-real-1-abre-directo.png a -6-quitar-clave.png, 360 × 800, datos ficticios.", "justification": null, "profileCondition": "ui" },
+    { "id": "responsive-check-when-configured", "status": "pending", "evidence": null, "justification": "Sin captura a 320 px ni al 200 % todavía.", "profileCondition": "ui" },
+    { "id": "authorization-tests", "status": "passed", "evidence": "product/app/src/storage/web-crypto.test.ts (máxima seguridad: 4 casos) y src/platform/store.test.ts (P-30): la clave equivocada no abre ni quita la opción.", "justification": null, "profileCondition": "auth-security" },
+    { "id": "session-negative-tests", "status": "passed", "evidence": "scripts/test-max-security.mjs: apagada no bloquea a los 6 min; encendida bloquea a los 5 min 30 s y pide la clave al recargar; clave equivocada rechazada. useSession.test.ts: un teléfono existente arranca con la opción encendida.", "justification": null, "profileCondition": "auth-security" },
+    { "id": "secret-scan", "status": "passed", "evidence": "Las claves de las pruebas son ficticias y no hay variables de entorno nuevas.", "justification": null, "profileCondition": "auth-security" },
+    { "id": "dependency-signal-review", "status": "passed", "evidence": "Sin dependencias nuevas: expo-secure-store ya estaba en product/app/package.json.", "justification": null, "profileCondition": "auth-security" },
+    { "id": "critical-document-presence", "status": "passed", "evidence": "openspec/changes/archive/2026-12-22-make-max-security-optional/proposal.md · TLDR, línea base, diseño, tareas, delta y readiness.", "justification": null, "profileCondition": null },
+    { "id": "relative-link-check", "status": "pending", "evidence": null, "justification": "Pendiente con el chequeo del repo en CI.", "profileCondition": null },
+    { "id": "findability-two-hop-check", "status": "pending", "evidence": null, "justification": "Pendiente con el chequeo del repo en CI.", "profileCondition": null },
+    { "id": "neutrality-check", "status": "pending", "evidence": null, "justification": "Pendiente con el chequeo del repo en CI.", "profileCondition": null }
+  ],
+  "manualEvidence": [
+    { "id": "threat-model", "kind": "manual", "status": "verified", "ref": "openspec/changes/archive/2026-12-22-make-max-security-optional/design.md", "justification": "Riesgos de la opción apagada: navegador compartido, teléfono sin bloqueo, copia del perfil.", "profileCondition": "auth-security" },
+    { "id": "recovery-path-verification", "kind": "manual", "status": "verified", "ref": "scripts/test-device-retention.mjs", "justification": "«Olvidé mi clave» sigue borrando y ahora ofrece «Entrar sin clave».", "profileCondition": "auth-security" },
+    { "id": "ground-truth-comparison", "kind": "manual", "status": "pending", "ref": "docs/residencia/ux/11-galeria.md", "justification": "Prueba en el S21 pendiente.", "profileCondition": "ui" }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR después de enviar lo pendiente; ver design.md.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-22-make-max-security-optional/design.md",
+    "justification": "Sin esquema de servidor; solo el llavero local."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/archive/2026-12-22-make-max-security-optional/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

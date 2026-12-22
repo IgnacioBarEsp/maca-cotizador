@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**732 de 1507 escenarios con cobertura** y 72 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**732 de 1587 escenarios con cobertura** y 72 con cobertura parcial en las 23 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -310,6 +310,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Measurable acceptance criteria per module | A user story without a criterion | sin cobertura |
 | Product changes prove their criteria | A criterion that depends on a device | sin cobertura |
 | Product changes prove their criteria | Validation cases that use private material | sin cobertura |
+| Acceptance scenarios have traceable coverage | An active scenario has linked evidence | sin cobertura |
+| Acceptance scenarios have traceable coverage | An active scenario lacks linked evidence | sin cobertura |
+| Acceptance scenarios have traceable coverage | Scenarios or citations drift | sin cobertura |
 
 ### [product-catalog](../../openspec/specs/product-catalog/spec.md)
 
@@ -427,6 +430,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Foto del ramo con la forma final compartida y carga privada reutilizada | La foto del ramo usa la forma compartida | sin cobertura |
 | Foto del ramo con la forma final compartida y carga privada reutilizada | Error al preparar o subir la foto | sin cobertura |
 | Foto del ramo con la forma final compartida y carga privada reutilizada | La foto guardada sigue privada | sin cobertura |
+| Name the recipe's own size | Naming the recipe's size | sin cobertura |
+| Name the recipe's own size | An older bouquet without a name | sin cobertura |
+| Name the recipe's own size | An invalid name from a device | sin cobertura |
 
 ### [product-data-model](../../openspec/specs/product-data-model/spec.md)
 
@@ -1160,6 +1166,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Ayuda ofrece diez temas, recorridos y diagnóstico | Diagnóstico correcto o con fallo | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “permite repetir el diagnóstico de guardado si falla” |
 | Ayuda ofrece diez temas, recorridos y diagnóstico | Pruebas sin cuenta en cuenta vinculada | sin cobertura |
 | Ayuda ofrece diez temas, recorridos y diagnóstico | Volver a ver un recorrido | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “conserva el foco al volver” |
+| First-run welcome | First opening without an account | sin cobertura |
+| First-run welcome | Forgotten password | sin cobertura |
+| First-run welcome | The welcome only once | sin cobertura |
+| A reading width on wide screens | A computer at 1280 × 800 | sin cobertura |
+| A reading width on wide screens | A phone and a tablet keep the bar | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1170,6 +1181,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Seeded settings | A fresh database | sin cobertura |
 | Bounded pull pages | Large records | sin cobertura |
 | Encrypted, locked and linked app | A non-allowlisted account | Vitest `product/server/test/link.test.ts` “rechaza una cuenta autorregistrada que no está en el allowlist, sin crear dispositivo” |
+| Encrypted, locked and linked app | A new browser opens straight away | sin cobertura |
+| Encrypted, locked and linked app | Turning «Máxima seguridad» on | sin cobertura |
+| Encrypted, locked and linked app | Turning «Máxima seguridad» off | sin cobertura |
+| Encrypted, locked and linked app | A device that already had a passphrase | sin cobertura |
 | Product CI | A failing test | sin cobertura |
 | Local writes respect the session data scope | Revocation while a local write is queued | sin cobertura |
 | Local writes respect the session data scope | The editor remains in its data scope | sin cobertura |
@@ -1231,6 +1246,24 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | La sesión y el trabajo guardado conservan sus fronteras | Restauración y recarga | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Los 37 pasos de cambio de cuenta en Edge verificaron trabajo pendiente y restitución” |
 | La sesión y el trabajo guardado conservan sus fronteras | Revocación de dispositivo o cuenta | sin cobertura |
 | La sesión y el trabajo guardado conservan sus fronteras | Cierre de sesión con trabajo pendiente | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “muestra trabajo pendiente antes de cerrar sesión” |
+| Work done without an account can go to the account | She takes her work to her account | sin cobertura |
+| Work done without an account can go to the account | Prices stay out | sin cobertura |
+| Work done without an account can go to the account | The network is cut in the middle | sin cobertura |
+| Work done without an account can go to the account | She tries again | sin cobertura |
+| Signing in never erases work done without an account unasked | She signs in with work done without an account | sin cobertura |
+| Signing in never erases work done without an account unasked | She keeps working without an account | sin cobertura |
+| Signing in never erases work done without an account unasked | She confirms the erase | sin cobertura |
+| Signing in never erases work done without an account unasked | Nothing waits on the phone | sin cobertura |
+| The workshop production publishes only on demand | Merge to main | sin cobertura |
+| The workshop production publishes only on demand | Manual publish | sin cobertura |
+| The workshop production publishes only on demand | Backup watcher | sin cobertura |
+| Changing the password from «Cuenta» | Wrong current password | sin cobertura |
+| Changing the password from «Cuenta» | The saved e-mail opens another account | sin cobertura |
+| Changing the password from «Cuenta» | Password changed | sin cobertura |
+| The privacy notice is reachable from «Cuenta» | Build without an approved address | sin cobertura |
+| Deployed workers use the isolated workshop entry | Requests carry the workshop marker | sin cobertura |
+| Deployed workers use the isolated workshop entry | Backup runs through the isolated entry | sin cobertura |
+| Deployed workers use the isolated workshop entry | Missing workshop identifier | sin cobertura |
 
 ### [product-maintenance](../../openspec/specs/product-maintenance/spec.md)
 
@@ -1342,6 +1375,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Keep queued workshop orders across the compatible reader change | The updated device resumes its existing queue | Vitest `product/server/test/order-contract628.test.ts` “transmite en sobre p7 una cola p5 de precio y legado sin alterarla, la aplica una vez y la reconoce en replay” |
 | Keep queued workshop orders across the compatible reader change | New writes are paused | Vitest `product/server/test/order-contract628.test.ts` “con pedidos pausados en p6 mantiene Presentaciones activa”<br>Vitest `product/server/test/platform-order117.test.ts` “mantiene el alta desactivada sin ORDER_EXTENSIONS117_ENABLED === true y permite leer filas antiguas” |
 | Keep queued workshop orders across the compatible reader change | The workshop restores during an order write | Vitest `product/server/test/delivery-edit117.test.ts` “#622 epoch: si la época cambia entre la validación del push HTTP y el lote, responde epoch_changed sin filas ni recibos” |
+| A full Club Florece card is redeemed only once | Two taps on the same full card | sin cobertura |
+| A full Club Florece card is redeemed only once | Two phones redeem offline | sin cobertura |
+| A full Club Florece card is redeemed only once | One person with two merged client cards | sin cobertura |
+| A full Club Florece card is redeemed only once | Two records of one card meet after a gift was delivered | sin cobertura |
+| A full Club Florece card is redeemed only once | One phone undoes card 1 while another redeems card 2 offline | sin cobertura |
+| A full Club Florece card is redeemed only once | An order that already counted is cancelled | sin cobertura |
+| A full Club Florece card is redeemed only once | The redemption is undone | sin cobertura |
+| A full Club Florece card is redeemed only once | Undo with an unknown gift state | sin cobertura |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
@@ -1620,8 +1661,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Current repository README | A developer opens the repository | sin cobertura |
 | Continuous delivery to QA | The published Worker or page fails its probe | sin cobertura |
 | Continuous delivery to QA | QA secrets are missing | sin cobertura |
+| Continuous delivery to QA | The workshop ID or the backup key is missing | sin cobertura |
 | Signed private Android releases | A matching tag builds successfully | sin cobertura |
+| Signed private Android releases | The repository is public | sin cobertura |
 | Signed private Android releases | Signing settings are missing | sin cobertura |
+| Signed private Android releases | Someone downloads the intermediate artifact | sin cobertura |
 | Resolve a published production Android download | Compare versions across pages | Vitest `product/app/src/platform/productionApk.test.ts` “fetches pages sequentially, uses numeric page numbers, and compares versions numerically” |
 | Resolve a published production Android download | Block incomplete publication | Vitest `product/app/src/platform/productionApk.test.ts` “errors without fallback when newest has %s” |
 | Resolve a published production Android download | Avoid downgrades | Vitest `product/app/src/platform/productionApk.test.ts` “returns none when eligible releases are older than installed” |
@@ -1651,6 +1695,24 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Prepare and activate the compatible workshop p7 reader | Recover after the first new records | Manual `docs/residencia/evidence/E-640-activacion-taller-p7-v117.md` “La primera preparación vuelve al p6 verificado, la primera activación al p7 en pausa y una actualización al p7 activo verificado.” |
 | Stage the client profile membership writer independently | Prepare and activate the exact client profile reader | Manual `docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md` “El ensayo de publicación aceptó la primera activación solo después del lector compatible en pausa del mismo SHA.” |
 | Stage the client profile membership writer independently | Recover or update after client links exist | Manual `docs/residencia/evidence/E-629-reunir-separar-fichas-v117.md` “El ensayo de rollback conservó un lector compatible después de la activación.” |
+| Manual production deployment | The web export is incomplete | sin cobertura |
+| Manual production deployment | The account has no workers.dev subdomain | sin cobertura |
+| Manual production deployment | Migrations are pending and the last good backup is old | sin cobertura |
+| Manual production deployment | A first deployment finds applied migrations | sin cobertura |
+| Manual production deployment | A first deployment finds tables without a migration record | sin cobertura |
+| Manual production deployment | The daily backup runs while the deployment migrates | sin cobertura |
+| Manual production deployment | A migration changes existing rows | sin cobertura |
+| Required QA separation | A QA reference is missing | sin cobertura |
+| Required QA separation | The Firebase web key belongs to another project | sin cobertura |
+| Required QA separation | Production signs with the QA certificate | sin cobertura |
+| Production APK release | The production tag already exists elsewhere | sin cobertura |
+| Production APK release | The repository is public | sin cobertura |
+| Backup watcher | The stored state carries free text | sin cobertura |
+| Backup watcher | Someone renames the alert issue | sin cobertura |
+| Allowlist removal and addition | The first administrator already requested access | sin cobertura |
+| Allowlist removal and addition | The operator tries to remove the last administrator | sin cobertura |
+| Allowlist removal and addition | An account already lost access | sin cobertura |
+| Separate test app package | The first QA build after the change | sin cobertura |
 
 ### [residency-document-maintenance](../../openspec/specs/residency-document-maintenance/spec.md)
 
@@ -1763,3 +1825,31 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Technical selection remains evidence-gated | The owner approves a technical direction | sin cobertura |
 | Offline universality is tested, not assumed | A local storage library appears to support multiple platforms | sin cobertura |
 | Offline universality is tested, not assumed | Two accounts change the same record while disconnected | sin cobertura |
+
+### [reference-photos](../../openspec/specs/reference-photos/spec.md)
+
+| Requisito | Escenario | Evidencia |
+| --- | --- | --- |
+| Reference photo limit and note | Fourth photo | sin cobertura |
+| Reference photo limit and note | Note too long | sin cobertura |
+| Reference photo limit and note | Photo without note | sin cobertura |
+| Synchronization of reference photo notes | Older device changes the attachment list | sin cobertura |
+| Synchronization of reference photo notes | Note for a different photo | sin cobertura |
+| Synchronization of reference photo notes | Notes on conversion | sin cobertura |
+| Reference photo retention | Delivered order | sin cobertura |
+| Reference photo retention | Rejected quote or cancelled order | sin cobertura |
+| Reference photo retention | Photo moved to the order | sin cobertura |
+| Reference photo retention | Photo still in use | sin cobertura |
+| Photos excluded from shared data | Sharing a quote or order | sin cobertura |
+
+### [season-results](../../openspec/specs/season-results/spec.md)
+
+| Requisito | Escenario | Evidencia |
+| --- | --- | --- |
+| Season report from orders and quotes | Grouping states and separating sold from to-reserve | sin cobertura |
+| Season report from orders and quotes | Acceptance percentage with few quotes | sin cobertura |
+| Season report from orders and quotes | Empty season | sin cobertura |
+| Season results screen | Opening the results from Ajustes | sin cobertura |
+| Season results screen | Choosing a custom range | sin cobertura |
+| Season results screen | Drilling into a state row | sin cobertura |
+| Season results screen | A season without orders | sin cobertura |

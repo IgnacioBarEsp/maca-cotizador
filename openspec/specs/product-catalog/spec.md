@@ -1,7 +1,7 @@
 # product-catalog Specification
 
 ## Purpose
-Gobernar el catálogo del producto: materiales, adicionales y modelos con búsqueda sin acentos y aviso de nombres repetidos, precio unitario y costo de recetas con aritmética exacta, variantes y alternativas, adicionales sumados a su precio, materiales en uso que solo se desactivan e importación de la lista de insumos sin perder filas.
+Gobernar el catálogo del producto: materiales, adicionales y modelos con búsqueda sin acentos y aviso de nombres repetidos, precio unitario y costo de recetas con aritmética exacta, variantes y alternativas, adicionales sumados a su precio, materiales en uso que solo se desactivan e importación de la lista de insumos sin perder filas. Los requisitos que nombran el taller web, v1.17 o v1.18 rigen la web publicada; los demás de pantalla describen la app sin las banderas del taller web, que es la que lleva el APK de Android. Donde los dos hablan de lo mismo, en la web manda el del taller.
 ## Requirements
 ### Requirement: Catalog of materials, add-ons and models
 
@@ -621,3 +621,20 @@ La Web del taller SHALL mostrar la foto del ramo en Administrar ramos con la for
 #### Scenario: La foto guardada sigue privada
 - **WHEN** una florista guarda un ramo con foto y otra persona sin sesión del taller intenta obtenerla
 - **THEN** solo el taller vinculado puede leerla mediante el contrato existente de imágenes privadas y el registro conserva únicamente `photoKey`
+
+### Requirement: Name the recipe's own size
+
+A bouquet SHALL keep an optional name for the size of its own recipe, one of «Chico», «Mediano» or «Grande», stored as the model field `sizeName`. The bouquet sheet SHALL offer «Normal» and these three words under «Tamaño de la receta», SHALL mark the chosen one, and SHALL clear the name when «Normal» is chosen. A word already used by another size of the same bouquet SHALL be disabled. When the recipe has lines, its row under «Tamaños» SHALL show its name, or «Normal» without one. A bouquet without `sizeName` SHALL keep working unchanged, and an edit of another field SHALL NOT write `sizeName`. The device and the Worker SHALL reject an empty or over-long `sizeName`.
+
+#### Scenario: Naming the recipe's size
+- **WHEN** the florist taps «Mediano» under «Tamaño de la receta» and saves the bouquet
+- **THEN** reopening the bouquet shows «Mediano» chosen and the recipe's row says «Mediano» instead of «Normal».
+
+#### Scenario: An older bouquet without a name
+- **WHEN** the florist edits the recipe of a bouquet saved before this change
+- **THEN** the saved change carries only the recipe, and the recipe's row still says «Normal».
+
+#### Scenario: An invalid name from a device
+- **WHEN** a device sends a bouquet whose `sizeName` is blank
+- **THEN** the Worker rejects it with `bad_fields:sizeName`.
+
