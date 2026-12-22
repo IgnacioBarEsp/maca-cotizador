@@ -1659,9 +1659,11 @@
       });
       el.querySelectorAll(".motivo-egg-kicker > span, .motivo-egg-line").forEach(recorrer);
     };
-    const showMotivoEgg = () => {
+    const showMotivoEgg = async () => {
       // Una vez en cada carga de la página (Ignacio, 10 dic: «que se active cada vez que reinicies la página»).
       if (motivoEggVisto) return;
+      // Sus estilos llegan con la hoja completa (#663); la página en reposo no los trae.
+      if (!await window.MacaCarga.completos() || motivoEggVisto || document.documentElement.dataset.fase !== "madrugada") return;
       macaRuntime.loadMadrugadaFont();
       window.clearTimeout(motivoEggHideTimer);
       window.clearTimeout(motivoEggRemoveTimer);
@@ -2244,7 +2246,7 @@
       }
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    window.MacaListo.then(() => {
       const root = document.documentElement;
       if (!root.hasAttribute("data-intro")) {
         offerMusicAfterIntro();
@@ -2256,7 +2258,7 @@
         offerMusicAfterIntro();
       });
       observer.observe(root, { attributeFilter: ["data-intro"] });
-    }, { once: true });
+    });
     settings.setAttribute("aria-description", "Al abrir por primera vez empieza la música.");
     settings.addEventListener("click", (event) => {
       if (event.isTrusted && !hasOpenedSettingsThisVisit) {

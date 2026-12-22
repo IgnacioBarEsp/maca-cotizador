@@ -955,3 +955,47 @@ html:root:root body[data-atmosphere="noche"] #vitrina-3d .vitrina-sello { color:
 @media (forced-colors: active) {
   html:root:root body #vitrina-3d .vitrina-sello { border-color: CanvasText; background: Canvas; color: CanvasText; }
 }
+
+/* ===== L-13 · 3D amplio en el ramo abierto (#663, 21 dic) =====
+   Ignacio: «que en móvil sea lo suficientemente grande como para que puedas pinchar, hacer para los lados». Al entrar al 3D
+   la tarjeta deja 8 px por lado en el celular y todo es escenario; quedan el nombre, «Ver foto», «Pedir» y la X. En
+   escritorio crece la columna del ramo y el texto conserva la suya. La clase la pone app.js (entrarAmplio). */
+html:root:root body #ramo-dialog.is-3d-amplio { width: calc(100% - 16px); max-width: none; height: calc(100dvh - 16px); max-height: none; overflow: hidden; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-shell { height: 100%; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-media { position: absolute; inset: 0; height: auto; min-height: 0; padding: 0; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-media-stage { position: absolute; inset: 0; width: auto; height: auto; max-width: none; min-height: 0; aspect-ratio: auto; align-items: center; container-type: size; }
+/* La sombra del piso va con la foto cuadrada; en el escenario alto la pone el modelo. */
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-media-stage::before { opacity: 0; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-media-stage::after { height: 100%; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-photo-wrap { align-items: center; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-photo-wrap img { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-3d-slot { border-radius: 0; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-3d-slot model-viewer { cursor: grab; }
+html:root:root body #ramo-dialog.is-3d-amplio.is-girando :is(#dialog-3d-toggle, #dialog-whatsapp, #dialog-close) { pointer-events: none; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-3d-fila { position: absolute; left: 0; right: 0; bottom: 16px; z-index: 3; margin: 0; pointer-events: none; }
+html:root:root body #ramo-dialog.is-3d-amplio .dialog-3d-fila > * { pointer-events: auto; }
+/* «Pausar» solo existe con el teclado y en 3D: junto a «Ver foto», a su ancho, y fuera del Tab mientras se ve la foto. */
+html:root:root body #ramo-dialog #dialog-3d-controls[hidden] { visibility: hidden; }
+html:root:root body #ramo-dialog.is-3d-amplio #dialog-3d-controls:has(:focus-visible) { flex: none; width: auto; }
+html:root:root body #ramo-dialog.is-3d-amplio #dialog-3d-controls .viewer-ctrl-btn { background: var(--color-paper); }
+html:root:root body #ramo-dialog.is-3d-amplio #dialog-3d-toggle { background: var(--color-paper) !important; }
+@media (max-width: 639px) {
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-body { display: contents; }
+  html:root:root body #ramo-dialog.is-3d-amplio :is(#dialog-style, #dialog-desc, #dialog-prices, #dialog-jumbo) { display: none; }
+  html:root:root body #ramo-dialog.is-3d-amplio #dialog-title { position: absolute; left: 20px; top: 20px; max-width: calc(100% - 100px); margin: 0; z-index: 3; pointer-events: none;
+    text-shadow: 0 0 3px var(--color-paper), 0 0 8px var(--color-paper), 0 0 16px var(--color-paper), 0 0 24px var(--color-paper); }
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-actions { display: contents; }
+  html:root:root body #ramo-dialog.is-3d-amplio #dialog-whatsapp { position: absolute; right: 16px; bottom: 16px; z-index: 4; width: auto; min-width: 0; min-height: 48px; height: auto; margin: 0; padding: 10px 18px 10px 14px; gap: 8px; --icono-whatsapp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.86 9.86 0 0 0 4.74 1.2h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.76 14.01c-.24.68-1.42 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.93-4.37-.14-.2-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.51-.1.2-.14.32-.29.49-.14.17-.3.38-.43.51-.14.14-.29.3-.12.59.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.28 2.3 1.42.29.14.46.12.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.38Z'/%3E%3C/svg%3E"); }
+  html:root:root body #ramo-dialog.is-3d-amplio #dialog-whatsapp::before { content: ""; flex: none; width: 22px; height: 22px; background: currentColor;
+    -webkit-mask: var(--icono-whatsapp) center / contain no-repeat; mask: var(--icono-whatsapp) center / contain no-repeat; }
+  /* El nombre completo del botón sigue para el lector de pantalla. */
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-pedir-resto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-3d-fila { justify-content: flex-start; left: 16px; right: auto; }
+}
+@media (min-width: 640px) {
+  html:root:root body #ramo-dialog.is-3d-amplio { width: min(calc(100% - 48px), 1180px); height: min(calc(100dvh - 48px), 800px); }
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-shell { grid-template-columns: minmax(0, 1fr) clamp(280px, 34%, 376px); }
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-media { position: relative; inset: auto; }
+  html:root:root body #ramo-dialog.is-3d-amplio .dialog-photo-wrap img { width: min(100cqw, max(100cqh - 160px, 70cqh)); height: min(100cqw, max(100cqh - 160px, 70cqh)); }
+  html:root:root body #ramo-dialog.is-3d-amplio #dialog-whatsapp { min-width: 0; padding-inline: 22px; }
+}

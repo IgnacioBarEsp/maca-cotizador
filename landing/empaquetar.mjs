@@ -7,8 +7,9 @@
 // 1. Minifica cada JS y cada JSON que pide la página y los guarda en e/ con su huella en el nombre. Así `_headers` los deja en
 //    caché un año y una visita que vuelve no los pide otra vez. No se juntan en un solo JS: un archivo grande bloquea más.
 // 2. Junta las hojas de estilo, en su mismo orden, en e/estilos.<huella>.css.
-// 3. Abre la página en Chrome en varios tamaños y luces, anota qué reglas usa al cargar y las escribe dentro de index.html. La
-//    página se pinta con ellas y la hoja completa llega después, antes que los scripts: ningún apartado se arma sin estilos.
+// 3. Abre la página en Chrome en varios tamaños y luces, anota qué reglas alcanzan a lo que se ve antes de tocar nada y las
+//    escribe dentro de index.html, junto con las letras (#663). La hoja completa se guarda al terminar de cargar y se aplica con
+//    el primer gesto (el cargador de index.html): ningún panel ni apartado se arma sin estilos.
 // Con --sin-mi-pagina la landing no lee Mi página (#565) y muestra los ramos, reseñas y entradas del paquete.
 // Los archivos originales se quedan en el paquete para 404.html y seguimiento.html. Los de e/ cambian de nombre con su contenido: quien
 // tenga abierta la versión anterior y pida tarde uno que ya no existe (las ramas, las letras) lo verá al recargar.
@@ -40,7 +41,7 @@ const leer = (nombre) => readFile(path.join(raiz, nombre), 'utf8');
 let original = await leer('index.html');
 if (original.includes(`"${SALIDA}/`)) { console.error('FAIL: este paquete ya pasó por empaquetar.mjs; vuelve a copiarlo.'); process.exit(1); }
 if (process.argv.includes('--sin-mi-pagina')) {
-  const lector = /[ \t]*<script src="pagina-datos\.js[^>]*><\/script>\r?\n/;
+  const lector = /[ \t]*"pagina-datos\.js[^"]*",\r?\n/;
   if (!lector.test(original)) { console.error('FAIL: no encontré el script de Mi página en index.html.'); process.exit(1); }
   original = original.replace(lector, '');
 }
@@ -81,25 +82,29 @@ const minificar = async (css) => (await transform(css, { loader: 'css', minify: 
 const hoja = async (css) => subir(await minificar(css));
 
 let pagina = original;
-const guiones = [...original.matchAll(/<script src="([\w-]+\.js)(?:\?[^"]*)?" defer><\/script>/g)];
-if (!guiones.length) throw new Error('No encontré los <script defer> de index.html.');
+const CARGA = /(<script type="application\/json" id="maca-carga">)([\s\S]*?)(<\/script>)/;
+if (!CARGA.test(original)) throw new Error('No encontré la lista de scripts (#maca-carga) de index.html.');
+const { vistas, guiones } = JSON.parse(CARGA.exec(original)[2]);
 console.log('Scripts y datos:');
-for (const [etiqueta, nombre] of guiones) pagina = pagina.replace(etiqueta, `<script src="${await preparar(nombre)}" defer></script>`);
+const listosEnOrden = [];
+for (const guion of guiones) listosEnOrden.push(await preparar(guion.split('?')[0]));
+const vistasListas = await preparar(vistas.split('?')[0]);
 
 /* ---------- 2. Una sola hoja de estilos ---------- */
 const sinNoscript = original.replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
 const hojas = [...sinNoscript.matchAll(/[ \t]*<link rel="stylesheet" href="([\w-]+\.css)(?:\?[^"]*)?"[^>]*>\r?\n?/g)];
 const partes = await Promise.all(hojas.map(([, nombre]) => leer(nombre)));
-// fuentes.css no entra en las reglas críticas: la letra llega con la hoja completa, como antes.
 const esFuente = (nombre) => nombre === 'fuentes.css';
 const fuentes = await minificar(partes.filter((_, i) => esFuente(hojas[i][1])).join('\n'));
 const reglas = await minificar(partes.filter((_, i) => !esFuente(hojas[i][1])).join('\n'));
-const completa = await guardar('estilos.css', subir(`${fuentes}\n${reglas}`));
+// Las letras viajan dentro de la página; repetirlas en la hoja las volvería a declarar.
+const completa = await guardar('estilos.css', subir(reglas));
 for (const [etiqueta] of hojas) pagina = pagina.replace(etiqueta, '');
-const cierre = pagina.indexOf(`<script src="${SALIDA}/`);
-pagina = `${pagina.slice(0, cierre)}<link rel="stylesheet" href="${completa}">\n  ${pagina.slice(cierre)}`;
+pagina = pagina.replace(CARGA, (_, abre, _lista, cierra) => `${abre}${JSON.stringify({ hoja: completa, vistas: vistasListas, guiones: listosEnOrden })}${cierra}`)
+  .replace(/<noscript><link rel="stylesheet" href="fuentes\.css">/, `<noscript><link rel="stylesheet" href="${completa}">`);
+if (!pagina.includes(`<noscript><link rel="stylesheet" href="${completa}">`)) throw new Error('No encontré el <noscript> con fuentes.css en index.html.');
 
-/* ---------- 3. Reglas críticas ---------- */
+/* ---------- 3. Reglas de la página en reposo ---------- */
 function trozos(css) {
   const lista = [];
   let inicio = 0, nivel = 0, cita = '', abre = -1;
@@ -114,31 +119,59 @@ function trozos(css) {
   }
   return lista;
 }
+const AGRUPA = /^@(media|supports|container|layer|starting-style)/;
+// Separa por comas sin romper :is(a, b) ni [x="a,b"].
+function separar(selector) {
+  const partes = ['']; let nivel = 0, cita = '';
+  for (const c of selector) {
+    if (cita) { if (c === cita) cita = ''; } else if (c === '"' || c === "'") cita = c;
+    else if ('(['.includes(c)) nivel += 1; else if (')]'.includes(c)) nivel -= 1;
+    else if (c === ',' && !nivel) { partes.push(''); continue; }
+    partes[partes.length - 1] += c;
+  }
+  return partes.map((p) => p.trim());
+}
+// Todos los selectores de la hoja, sin ::before ni ::after, para preguntarle a la página cuáles alcanzan a algo. No importa si
+// su @media se cumple: así valen en cualquier ancho, no solo en los que se miden.
+function selectores(css, base = 0, lista = []) {
+  for (const { inicio, abre, fin } of trozos(css)) {
+    const cabeza = (abre < 0 ? '' : css.slice(inicio, abre)).trim();
+    if (AGRUPA.test(cabeza)) { if (!/^@media print/.test(cabeza)) selectores(css.slice(abre + 1, fin - 1), base + abre + 1, lista); } else if (cabeza && !cabeza.startsWith('@')) separar(cabeza).forEach((s, i) => {
+      if (/::?view-transition/.test(s)) return;
+      const resto = s.replace(/::[\w-]+(\([^)]*\))?|:(before|after|first-line|first-letter)(?![\w-])/g, '');
+      lista.push([`${base + inicio}.${i}`, /(^|[>+~\s])$/.test(resto) ? `${resto}*` : resto]);
+    });
+  }
+  return lista;
+}
 function escoger(css, base, usadas) {
   let salida = '';
   for (const { inicio, abre, fin } of trozos(css)) {
     const texto = css.slice(inicio, fin), cabeza = (abre < 0 ? texto : css.slice(inicio, abre)).trim();
     if (/^@(property|layer [^{]*;|charset)/.test(cabeza)) salida += texto;
-    else if (/^@(media|supports|container|layer|starting-style)/.test(cabeza) && abre > 0) {
+    else if (AGRUPA.test(cabeza) && abre > 0) {
       const dentro = escoger(css.slice(abre + 1, fin - 1), base + abre + 1, usadas);
       if (dentro) salida += `${cabeza}{${dentro}}`;
     } else if (/^@(-webkit-)?keyframes/.test(cabeza)) salida += `\u0000${texto}\u0000`;
-    else if (!cabeza.startsWith('@') && usadas.some((u) => u[0] < base + fin && u[1] > base + inicio)) salida += texto;
+    else if (!cabeza.startsWith('@')) {
+      const quedan = separar(cabeza).filter((_, i) => usadas.has(`${base + inicio}.${i}`));
+      if (quedan.length) salida += `${quedan.join(',')}${css.slice(abre, fin)}`;
+    }
   }
   return salida;
 }
-function criticas(usadas) {
+async function enReposo(usadas) {
   const texto = escoger(reglas, 0, usadas);
   const sinCuadros = texto.replace(/\u0000[\s\S]*?\u0000/g, '');
+  const codigos = (await Promise.all(listosEnOrden.map(leer))).join('\n'); // Un script también puede nombrar una animación.
   return texto.replace(/\u0000([\s\S]*?)\u0000/g, (_, cuadros) => {
     const nombre = /keyframes\s+"?([\w-]+)/.exec(cuadros)[1];
-    return new RegExp(`[:,\\s]${nombre}(?![\\w-])`).test(sinCuadros) ? cuadros : '';
+    return new RegExp(`[:,\\s]${nombre}(?![\\w-])`).test(sinCuadros) || codigos.includes(nombre) ? cuadros : '';
   });
 }
 
-const conHoja = (estilo, extra = '') => pagina.replace('</head>', () => `${estilo}${extra}</head>`);
-let servida = conHoja(`<link rel="stylesheet" href="${SALIDA}/_medir.css">`);
-await writeFile(path.join(raiz, SALIDA, '_medir.css'), reglas.replace(/url\((["']?)assets\//g, 'url($1/assets/'));
+const conHoja = (estilo) => pagina.replace('</head>', () => `${estilo}</head>`);
+let servida = conHoja(`<style id="estilos-en-reposo"></style><link rel="stylesheet" href="${completa}">`);
 const servidor = http.createServer(async (req, res) => {
   const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   try {
@@ -178,7 +211,7 @@ const mandar = (method, params = {}, sessionId) => new Promise((ok, mal) => {
   enchufe.send(JSON.stringify({ id, method, params, sessionId }));
 });
 
-async function abrir({ ancho, alto, luz, quieta, bloquear = [] }, tarea) {
+async function abrir({ ancho, alto, luz, quieta, bloquear = [], antes = '' }, tarea) {
   const { browserContextId } = await mandar('Target.createBrowserContext');
   const { targetId } = await mandar('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await mandar('Target.attachToTarget', { targetId, flatten: true });
@@ -190,10 +223,12 @@ async function abrir({ ancho, alto, luz, quieta, bloquear = [] }, tarea) {
   await cdp('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: tactil });
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: tactil });
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: quieta ? 'reduce' : 'no-preference' }] });
-  // Sin los JS externos: la hoja completa siempre llega antes que ellos, así que lo que arman no cuenta como primera pintura.
+  // Sin el visor 3D: solo se monta al deslizar y dibujarlo aquí tarda. El azar siempre igual, para poder comparar fotos.
   await cdp('Network.enable');
-  await cdp('Network.setBlockedURLs', { urls: [`*/${SALIDA}/*.js`, ...bloquear] });
+  await cdp('Network.setBlockedURLs', { urls: ['*.glb', '*model-viewer*', ...bloquear] });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{ let n = 1; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647; }${antes}` });
   const ir = async (ms) => {
+    eventos.length = 0;
     await cdp('Page.navigate', { url: `${origen}/?${luz === 'madrugada' ? 'hora=05:00' : `ambiente=${luz}`}` });
     for (let i = 0; i < 150 && !eventos.some((e) => e.method === 'Page.loadEventFired'); i += 1) await espera(100);
     await espera(ms);
@@ -207,59 +242,115 @@ async function enTandas(casos, cuantos, tarea) {
   return salidas;
 }
 
-const TAMANOS = [[320, 568], [344, 882], [360, 780], [412, 823], [780, 360], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
+// Corren dentro de la página. Una pieza cuenta si su contenedor se dibuja y no está dentro de algo suelto e invisible (un globo o un
+// panel que espera con opacidad 0): eso no ocupa lugar y solo aparece tras un gesto.
+const crearCuenta = () => {
+  const vistos = new Map();
+  const visible = (el) => {
+    if (!el) return true;
+    if (vistos.has(el)) return vistos.get(el);
+    if (el.classList.contains('motivo-egg')) return false; // El susurro de Madrugada pide antes la hoja completa.
+    const estilo = getComputedStyle(el);
+    const suelta = /absolute|fixed/.test(estilo.position) && (estilo.opacity === '0' || estilo.visibility === 'hidden');
+    const si = estilo.display !== 'none' && !suelta && visible(el.parentElement);
+    vistos.set(el, si);
+    return si;
+  };
+  return (el) => !el.classList.contains('motivo-egg') && visible(el.parentElement);
+};
+const lista = selectores(reglas);
+const observar = (faltan, crearCuenta) => {
+  const hallados = window.__hallados = [];
+  const mirar = () => {
+    const cuenta = crearCuenta();
+    faltan = faltan.filter(([id, selector]) => {
+      try { if (![...document.querySelectorAll(selector)].some(cuenta)) return true; } catch { return false; }
+      hallados.push(id);
+      return false;
+    });
+  };
+  document.addEventListener('DOMContentLoaded', () => { mirar(); setInterval(mirar, 250); });
+};
 const LUCES = ['dia', 'atardecer', 'noche', 'madrugada'];
 let codigo = 0;
 try {
-  const casos = TAMANOS.flatMap(([ancho, alto]) => LUCES.map((luz) => ({ ancho, alto, luz })));
-  casos.push({ ancho: 360, alto: 780, luz: 'dia', quieta: true }, { ancho: 1440, alto: 900, luz: 'noche', quieta: true });
-  const usadas = (await enTandas(casos, 4, (caso) => abrir(caso, async ({ cdp, ir, eventos }) => {
-    await cdp('DOM.enable');
-    await cdp('CSS.enable');
-    await cdp('CSS.startRuleUsageTracking');
-    await ir(2600);
-    const { ruleUsage } = await cdp('CSS.stopRuleUsageTracking');
-    const hojaMedida = eventos.find((e) => e.method === 'CSS.styleSheetAdded' && e.params.header.sourceURL.endsWith('/_medir.css'))?.params.header.styleSheetId;
-    const lista = ruleUsage.filter((r) => r.used && r.styleSheetId === hojaMedida).map((r) => [r.startOffset, r.endOffset]);
-    if (lista.length < 100) throw new Error(`Solo ${lista.length} reglas usadas en ${caso.ancho} px, ${caso.luz}: la página no cargó.`);
-    return lista;
-  }))).flat();
-  const unicas = [...new Map(usadas.map((u) => [u.join('-'), u])).values()];
-  // El texto original usa /assets solo al medir; los lugares cambian, así que se corrigen contra la hoja servida.
-  const medida = reglas.replace(/url\((["']?)assets\//g, 'url($1/assets/');
-  const corridas = [...medida.matchAll(/url\((["']?)\/assets\//g)].map((m) => m.index);
-  const alOriginal = (n) => n - corridas.filter((c) => c < n).length;
-  const critica = criticas(unicas.map(([a, b]) => [alOriginal(a), alOriginal(b)]));
-  pagina = conHoja(`<style>${critica}</style>\n`);
+  const casos = [[360, 780], [768, 1024], [1440, 900]].flatMap(([ancho, alto]) => LUCES.map((luz) => ({ ancho, alto, luz })));
+  // Sin animaciones, y la página entera a la vista (así la dibuja un buscador).
+  casos.push({ ancho: 360, alto: 780, luz: 'dia', quieta: true }, { ancho: 1440, alto: 900, luz: 'noche', quieta: true },
+    { ancho: 412, alto: 9000, luz: 'dia' }, { ancho: 1440, alto: 6000, luz: 'dia' });
+  const antes = `(${observar})(${JSON.stringify(lista)}, ${crearCuenta});`;
+  const usadas = new Set((await enTandas(casos, 4, (caso) => abrir({ ...caso, antes }, async ({ cdp, ir }) => {
+    const salida = [];
+    // Dos veces: la entrada de la primera visita y la corta de quien recarga.
+    for (const ms of [6500, 3500]) {
+      await ir(ms);
+      const { result } = await cdp('Runtime.evaluate', { returnByValue: true, expression: 'window.__hallados' });
+      if (!(result.value?.length > 300)) throw new Error(`Solo ${result.value?.length} reglas en ${caso.ancho} px, ${caso.luz}: la página no cargó.`);
+      salida.push(...result.value);
+    }
+    return salida;
+  }))).flat());
+  const reposo = await enReposo(usadas);
+  pagina = conHoja(`<style>${fuentes}</style>\n<style id="estilos-en-reposo">${reposo}</style>\n`);
   // Los comentarios del código fuente no viajan; los scripts en línea no se tocan porque su huella está en _headers.
   pagina = pagina.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/).map((t, i) => (i % 2 ? t : t.replace(/[ \t]*<!--(?!\[)[\s\S]*?-->\r?\n?/g, ''))).join('');
-  console.log(`Estilos: completos ${kb(fuentes.length + reglas.length)}, críticos ${kb(critica.length)} (${unicas.length} reglas de ${casos.length} cargas).`);
+  console.log(`Estilos: completos ${kb(fuentes.length + reglas.length)}, en reposo ${kb(reposo.length)} (${usadas.size} de ${lista.length} selectores, ${casos.length} cargas).`);
 
-  /* ---------- 4. La página con solo las reglas críticas se ve igual que con todas ---------- */
-  servida = pagina.replace('</head>', () => `<style>${fuentes.replace(/url\((["']?)assets\//g, 'url($1/assets/')}</style></head>`);
-  const foto = (caso, bloquear) => abrir({ ...caso, quieta: true, bloquear }, async ({ cdp, ir }) => {
-    await cdp('Emulation.setScrollbarsHidden', { hidden: true }); // En el celular la barra se desvanece sola y cambia la foto.
-    await ir(300);
-    // Letras e imágenes listas, y dos fotos seguidas iguales: con la computadora ocupada una espera fija no alcanza.
-    await cdp('Runtime.evaluate', { awaitPromise: true, expression: `Promise.race([new Promise((ok) => setTimeout(ok, 3000)), document.fonts.ready.then(() => Promise.all([...document.images]
-      .filter((i) => { const r = i.getBoundingClientRect(); return i.currentSrc && r.height && r.top < innerHeight; }).map((i) => i.decode().catch(() => {}))))]).then(() => 1)` });
-    let data = '', previa;
-    for (let i = 0; i < 12 && (i < 2 || data !== previa); i += 1) { previa = data; await espera(250); ({ data } = await cdp('Page.captureScreenshot', { format: 'png' })); }
-    if (process.env.FOTOS) await writeFile(path.join(process.env.FOTOS, `primera-${caso.ancho}-${bloquear.length ? 'criticas' : 'completa'}.png`), data, 'base64');
-    return data;
-  });
-  const revisar = [[320, 568], [360, 780], [768, 1024], [1440, 900]].map(([ancho, alto]) => ({ ancho, alto, luz: 'dia' }));
-  // Cuenta los píxeles que cambian más de 8 de 255; por debajo es redondeo del dibujo, no una regla que falta.
-  const comparar = (a, b) => abrir({ ancho: 1024, alto: 768, luz: 'dia' }, async ({ cdp }) => {
-    const { result, exceptionDetails } = await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `Promise.all(${JSON.stringify([a, b])}.map(async (d) => {
-      const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode();
-      const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data;
-    })).then(([x, y]) => { let n = 0; for (let k = 0; k < x.length; k += 4) if (Math.max(Math.abs(x[k] - y[k]), Math.abs(x[k + 1] - y[k + 1]), Math.abs(x[k + 2] - y[k + 2])) > 8) n += 1; return x.length === y.length ? n : -1; })` });
+  /* ---------- 4. Aplicar la hoja completa no cambia nada de lo que se ve en reposo ---------- */
+  servida = pagina;
+  // En la misma página, antes y después de la hoja: los estilos calculados de cada pieza dibujada (y de su ::before y ::after), sus
+  // animaciones y las letras cargadas. Lo que ya se movía solo entre dos lecturas iguales no cuenta.
+  const revision = async (crearCuenta) => {
+    const leer = () => {
+      const hojas = new Map(), cuenta = crearCuenta();
+      for (const el of document.querySelectorAll('html, body, body *')) {
+        if (!cuenta(el)) continue;
+        for (const parte of [null, '::before', '::after']) {
+          const estilo = getComputedStyle(el, parte);
+          if (parte && estilo.content === 'none') { hojas.set(`${numero(el)}${parte}`, 'sin pieza'); continue; }
+          hojas.set(`${numero(el)}${parte || ''}`, estilo.cssText);
+        }
+      }
+      hojas.set('animaciones', document.getAnimations().map((x) => x.animationName).filter(Boolean).sort().join(', '));
+      hojas.set('letras', [...document.fonts].map((x) => `${x.family} ${x.weight} ${x.style}`).sort().join(', '));
+      return hojas;
+    };
+    const numeros = new Map(), elementos = [];
+    const numero = (el) => { if (!numeros.has(el)) { numeros.set(el, elementos.length); elementos.push(el); } return numeros.get(el); };
+    const cambios = (x, y) => [...x].flatMap(([k, v]) => {
+      const w = y.get(k) ?? '';
+      if (v === w) return [];
+      const otro = new Set(w.split('; '));
+      return v.split('; ').filter((p) => !otro.has(p)).map((p) => `${k}|${p.split(':')[0]}`).concat(w ? [] : `${k}|ya no se dibuja`);
+    });
+    const cuadro = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    // Los adornos que entran y se van solos (pétalos del arco, estrellas) terminan antes de comparar.
+    const pasajeras = () => document.getAnimations().some((x) => x.playState === 'running' && Number.isFinite(x.effect.getComputedTiming().endTime));
+    for (let i = 0; i < 24 && pasajeras(); i++) await cuadro(250);
+    const uno = leer(); await cuadro(400);
+    const dos = leer();
+    if (!await MacaCarga.completos()) return ['la hoja completa no cargó'];
+    await cuadro(400);
+    const propios = new Set(cambios(uno, dos));
+    const sigue = (c) => elementos[parseInt(c, 10)]?.isConnected !== false;
+    return cambios(dos, leer()).filter((c) => !propios.has(c) && sigue(c)).map((c) => {
+      const [k, p] = c.split('|'), el = elementos[parseInt(k, 10)];
+      return `${el ? `${el.localName}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}${k.replace(/^\d+/, '')}` : k} → ${p}`;
+    });
+  };
+  const revisar = [[320, 568, 'dia'], [360, 780, 'dia', true], [360, 780, 'noche'], [768, 1024, 'atardecer'], [1100, 760, 'madrugada'], [1440, 900, 'dia'], [360, 9000, 'dia'], [1920, 5000, 'atardecer']]
+    .map(([ancho, alto, luz, quieta]) => ({ ancho, alto, luz, quieta }));
+  const cambios = await enTandas(revisar, 3, (caso) => abrir(caso, async ({ cdp, ir }) => {
+    await ir(4500); // La entrada y el aro que invita a Ajustes ya terminaron.
+    const { result, exceptionDetails } = await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(${revision})(${crearCuenta})` });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
+  }));
+  cambios.forEach((lista, i) => {
+    const { ancho, alto, luz, quieta } = revisar[i];
+    if (lista.length) codigo = 1;
+    console.log(`${lista.length ? 'FAIL' : 'PASS'}: ${ancho} × ${alto} px, ${luz}${quieta ? ', sin movimiento' : ''}: ${lista.length} estilos cambian al llegar la hoja completa.${lista.slice(0, 12).map((x) => `\n    ${x}`).join('')}`);
   });
-  const cambios = await enTandas(revisar, 3, async (caso) => comparar(await foto(caso, []), await foto(caso, ['*/estilos.*.css'])));
-  cambios.forEach((n, i) => { if (n) codigo = 1; console.log(`${n ? 'FAIL' : 'PASS'}: primera pintura a ${revisar[i].ancho} px con las reglas críticas y con la hoja completa, ${n} píxeles distintos.`); });
   if (codigo) console.error('No se escribió index.html: el paquete sigue sin empaquetar.');
   else await writeFile(path.join(raiz, 'index.html'), pagina);
   if (!codigo) console.log(`index.html ${kb(original.length)} → ${kb(pagina.length)}, ${listos.size + 1} archivos en ${SALIDA}/.`);
@@ -268,7 +359,6 @@ try {
   enchufe.close();
   proceso.kill();
   servidor.close();
-  await rm(path.join(raiz, SALIDA, '_medir.css'), { force: true });
   await espera(500);
   await rm(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {});
 }

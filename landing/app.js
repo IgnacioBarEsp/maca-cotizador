@@ -1354,8 +1354,8 @@
   function bouquetSrcset(fotoUrl) {
     const small = bouquetThumbUrl(fotoUrl);
     if (!small || small === fotoUrl) return "";
-    const medium = small.replace("/360/", "/600/");
-    return `${small} 360w, ${medium} 600w, ${fotoUrl} 720w`;
+    const ancho = (px) => `${small.replace("/360/", `/${px}/`)} ${px}w`;
+    return `${ancho(240)}, ${ancho(360)}, ${ancho(600)}, ${fotoUrl} 720w`;
   }
 
   function hydrateCardImage(img) {
@@ -1400,7 +1400,7 @@
     });
     marcarRespaldo117(img, ramo);
     const srcset = bouquetSrcset(ramo.foto);
-    const sizes = "(max-width: 640px) 46vw, 280px";
+    const sizes = "(max-width: 640px) 46vw, (max-width: 959px) calc(33.3vw - 54px), 232px";
     const eager = index < 2 && document.body.dataset.activeView === "home";
     if (eager || !("IntersectionObserver" in window)) {
       if (srcset) {
@@ -1729,6 +1729,37 @@
     return { ...origin, radius: Math.max(UNIFORM_POSE.radius, radiusAtViewerFov), fovDeg: UNIFORM_POSE.fovDeg };
   }
 
+  /* ---------------- 3D amplio (#663, galería L-13) ----------------
+     Al entrar al 3D el ramo abierto le deja toda la tarjeta en el celular y la columna grande en escritorio. Un dedo gira
+     en los dos sentidos, dos dedos acercan y doble toque acerca o regresa al frente. El visor ya no es cuadrado:
+     model-viewer abre el campo de visión para que el ramo quepa a lo ancho, y estas cuentas lo compensan. */
+  const LIMITES_VISOR = { min: "auto 5deg 1.4m", max: "auto 175deg 4.2m" };
+  const mediaTan = (grados) => Math.tan((grados * Math.PI) / 360);
+  const gradosDe = (tangente) => (Math.atan(tangente) * 360) / Math.PI;
+
+  // `origen` calca la foto para el barrido; `frente` es la vista de reposo. Se corrigen con el visor ya cargado, porque
+  // solo entonces se sabe cuánto abrió el campo (`factor`).
+  function encuadrarAmplio(viewer, origen, frente, controller) {
+    const ancho = viewer.clientWidth;
+    const alto = viewer.clientHeight;
+    const factor = Math.max(1, mediaTan(viewer.getFieldOfView()) / mediaTan(controller.campoAplicado()));
+    const foto = dialogImg.clientWidth || Math.min(ancho, alto);
+    const vertical = alto > ancho;
+    // En reposo el ramo llena el ancho del celular sin cortarse en ninguna vuelta (medido con los 22 modelos: hasta 98 %);
+    // en escritorio deja libre el renglón de «Ver foto».
+    const reposo = vertical
+      ? ancho * Math.min(1.2, Math.max(1.02, (0.9 * alto) / (factor * ancho)))
+      : Math.min(ancho, Math.max(alto - 160, alto * 0.7)) * 1.12;
+    const subir = vertical ? 6 : 28;
+    const metrosPorPx = (2 * frente.radius * mediaTan(UNIFORM_POSE.fovDeg)) / reposo;
+    Object.assign(origen, { fovDeg: gradosDe((mediaTan(origen.fovDeg) * alto) / (foto * factor)) });
+    Object.assign(frente, {
+      fovDeg: gradosDe((mediaTan(UNIFORM_POSE.fovDeg) * alto) / (reposo * factor)),
+      target: [frente.target[0], frente.target[1] - subir * metrosPorPx, frente.target[2]]
+    });
+    controller.usarAmplio(factor);
+  }
+
   function createConfiguredModelViewer(ramo, pose, scanning) {
     const viewer = document.createElement("model-viewer");
     viewer.setAttribute("src", ramo.modelo3d);
@@ -1771,6 +1802,11 @@
     let destroyed = false;
     let dragSamples = [];
     let lastMoveTs = 0;
+    let factorCampo = 1; // cuánto abre model-viewer el campo cuando el visor es más alto que ancho
+    let campoPedido = frontPose.fovDeg;
+    let limites = LIMITES_VISOR;
+    const dedos = new Set();
+    let huboPinza = false;
 
     function wrapAngleDelta(d) {
       return ((((d + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -1854,6 +1890,7 @@
     }
 
     function applyPose(pose) {
+      campoPedido = pose.fovDeg;
       viewer.cameraTarget = `${pose.target[0].toFixed(4)}m ${pose.target[1].toFixed(4)}m ${pose.target[2].toFixed(4)}m`;
       viewer.fieldOfView = `${pose.fovDeg.toFixed(3)}deg`;
       viewer.cameraOrbit = `${pose.thetaDeg.toFixed(3)}deg ${pose.phiDeg.toFixed(3)}deg ${pose.radius.toFixed(4)}m`;
@@ -1864,7 +1901,8 @@
 
     function tightenUserBounds() {
       viewer.setAttribute("min-field-of-view", "20deg");
-      viewer.setAttribute("max-camera-orbit", "auto 175deg 4.2m");
+      viewer.setAttribute("min-camera-orbit", limites.min);
+      viewer.setAttribute("max-camera-orbit", limites.max);
       viewer.setAttribute("shadow-intensity", sombraVisor()); // Sombras de Noche (9 dic), al terminar la entrada
     }
 
@@ -1925,8 +1963,9 @@
       if (hasMomentum) {
         let omegaTheta = releaseVel.omegaTheta;
         let omegaPhi = releaseVel.omegaPhi;
-        const minPhi = (Math.min(52, frontPose.phiDeg) * Math.PI) / 180;
-        const maxPhi = (Math.max(96, frontPose.phiDeg) * Math.PI) / 180;
+        // Incluye el ángulo en que se soltó: si no, el ramo visto desde arriba brincaba de golpe a 52° (#663).
+        const minPhi = Math.min((Math.min(52, frontPose.phiDeg) * Math.PI) / 180, phiRad);
+        const maxPhi = Math.max((Math.max(96, frontPose.phiDeg) * Math.PI) / 180, phiRad);
         viewer.__macaLastRelease = {
           omegaTheta,
           omegaPhi,
@@ -2070,7 +2109,7 @@
         thetaDeg: orbit ? (orbit.theta * 180) / Math.PI : UNIFORM_POSE.thetaDeg,
         phiDeg: orbit ? (orbit.phi * 180) / Math.PI : UNIFORM_POSE.phiDeg,
         radius: orbit ? orbit.radius : UNIFORM_POSE.radius,
-        fovDeg: fovDeg || UNIFORM_POSE.fovDeg,
+        fovDeg: fovDeg ? gradosDe(mediaTan(fovDeg) / factorCampo) : UNIFORM_POSE.fovDeg,
         target: target ? [target.x, target.y, target.z] : [...UNIFORM_POSE.target]
       };
     }
@@ -2084,6 +2123,11 @@
     }
 
     function onInteractStart(event) {
+      if (event && event.pointerId !== undefined) {
+        if (!dedos.size) huboPinza = false;
+        dedos.add(event.pointerId);
+        if (dedos.size > 1) huboPinza = true;
+      }
       isDragging = true;
       dragSamples = [];
       lastMoveTs = 0;
@@ -2127,10 +2171,15 @@
       }
     }
 
-    function onInteractEnd() {
+    function onInteractEnd(event) {
+      if (event && event.pointerId !== undefined) dedos.delete(event.pointerId);
+      else dedos.clear();
+      // Con un dedo todavía sobre el ramo el gesto sigue; si no, girar solo pelearía con él.
+      if (dedos.size || (event && event.touches && event.touches.length)) return;
       detachDragWindowListeners();
       if (!isDragging || destroyed) return;
-      const releaseVel = computeReleaseVelocity();
+      // Al soltar una pinza no hay impulso: los dos dedos alternados parecían un tirón y el ramo salía disparado.
+      const releaseVel = huboPinza ? { omegaTheta: 0, omegaPhi: 0 } : computeReleaseVelocity();
       isDragging = false;
       dragSamples = [];
       lastMoveTs = 0;
@@ -2154,7 +2203,42 @@
       }, 420);
     }
 
+    // Doble toque o doble clic en el 3D amplio: acerca al doble y, si ya estaba cerca, regresa al frente.
+    function onDobleToque() {
+      if (destroyed || limites === LIMITES_VISOR) return;
+      const ahora = readCurrentPose();
+      const visible = (p) => p.radius * mediaTan(p.fovDeg);
+      const giro = (wrapAngleDelta(((frontPose.thetaDeg - ahora.thetaDeg) * Math.PI) / 180) * 180) / Math.PI;
+      const destino = visible(ahora) < visible(frontPose) * 0.85
+        ? { ...frontPose, thetaDeg: ahora.thetaDeg + giro }
+        : { ...ahora, target: [...frontPose.target], fovDeg: frontPose.fovDeg, radius: Math.max(1.45, frontPose.radius / 1.8) };
+      animatePoseTransition(ahora, destino, 420, {
+        tightenOnComplete: true,
+        onComplete: () => startRotationRamp(destino)
+      });
+    }
+
     const { signal } = lifecycleAC;
+    // Con el dedo, el visor se queda los toques y el navegador no manda dblclick: se cuentan dos toques cortos y cercanos.
+    let bajada = null;
+    let toquePrevio = null;
+    let dobleTactil = 0;
+    viewer.addEventListener("pointerdown", (event) => {
+      bajada = event.pointerType === "touch" && event.isPrimary && dedos.size <= 1 ? event : null;
+    }, { passive: true, signal });
+    window.addEventListener("pointerup", (event) => {
+      const inicio = bajada;
+      bajada = null;
+      if (!inicio || inicio.pointerId !== event.pointerId || huboPinza) return;
+      const cerca = (otro, radio) => Math.hypot(event.clientX - otro.clientX, event.clientY - otro.clientY) < radio;
+      if (event.timeStamp - inicio.timeStamp > 250 || !cerca(inicio, 10)) { toquePrevio = null; return; }
+      if (toquePrevio && event.timeStamp - toquePrevio.timeStamp < 350 && cerca(toquePrevio, 40)) {
+        toquePrevio = null;
+        dobleTactil = event.timeStamp;
+        window.requestAnimationFrame(onDobleToque); // después de que el arrastre dé por soltado el dedo
+      } else toquePrevio = event;
+    }, { passive: true, signal });
+    viewer.addEventListener("dblclick", (event) => { if (event.timeStamp - dobleTactil > 600) onDobleToque(); }, { signal });
     viewer.addEventListener("pointerdown", onInteractStart, { passive: true, signal });
     viewer.addEventListener("touchstart", onInteractStart, { passive: true, signal });
     viewer.addEventListener("keydown", onWheelOrKey, { signal });
@@ -2163,6 +2247,14 @@
 
     return {
       applyPose,
+      campoAplicado: () => campoPedido,
+      usarAmplio(factor) {
+        factorCampo = factor;
+        // Ni por debajo del papel ni más lejos que la vista de reposo.
+        limites = { min: "auto 15deg 1.4m", max: `auto 100deg ${(frontPose.radius * 1.08).toFixed(2)}m` };
+        viewer.setAttribute("max-field-of-view", `${(frontPose.fovDeg * 1.06).toFixed(2)}deg`);
+        viewer.setAttribute("orbit-sensitivity", "1.2"); // de lado a lado del celular, poco más de media vuelta
+      },
       frontPose,
       tightenUserBounds,
       transitionToFrontPose(fromPose, onComplete) {
@@ -2544,6 +2636,13 @@
   function updateShowcaseMeta(ramo, announce = false) {
     activeShowcaseId = ramo.id;
     marcarRespaldo117(showcaseImg, ramo);
+    const srcset = bouquetSrcset(ramo.foto);
+    if (srcset) {
+      showcaseImg.sizes = "(max-width: 440px) calc(100vw - 81px), 360px";
+      showcaseImg.srcset = srcset;
+    } else {
+      showcaseImg.removeAttribute("srcset");
+    }
     showcaseImg.src = ramo.foto;
     showcaseImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
     ponerTextoPagina117(showcaseStyle, ramo.estiloLabel);
@@ -2939,6 +3038,97 @@
     dialog3dToggle.textContent = "Ver en 3D";
   }
 
+  /* La tarjeta se abre desde su lugar hasta el tamaño amplio y la foto crece con ella; al salir, al revés. Primero se va el
+     texto (120 ms), como al cerrar el ramo. Solo se animan recorte y transform; el acomodo cambia una vez. */
+  const AMPLIO = "is-3d-amplio";
+  const AMPLIO_CURVA = "cubic-bezier(0.22, 1, 0.36, 1)";
+  let amplioAnims = [];
+  const dialogTextos = () => (dialogEl.classList.contains(AMPLIO)
+    ? [dialogTitle, dialogWhatsapp, dialog3dToggle.parentElement] : [dialogEl.querySelector(".dialog-body")]);
+  function animarAmplio(el, cuadros, opciones) {
+    const anim = el.animate(cuadros, { easing: AMPLIO_CURVA, ...opciones });
+    amplioAnims.push(anim);
+    return anim.finished.catch(() => {});
+  }
+  function soltarAmplio() {
+    amplioAnims.forEach((anim) => anim.cancel());
+    amplioAnims = [];
+  }
+  function quitarAmplio() {
+    soltarAmplio();
+    dialogEl.classList.remove(AMPLIO);
+  }
+  const medirAmplio = () => ({ tarjeta: dialogEl.getBoundingClientRect(), foto: dialogImg.getBoundingClientRect() });
+  // Recorte de `caja` (la tarjeta tal como está) para que se vea solo `parte`.
+  const recorte = (caja, parte) => `inset(${[parte.top - caja.top, caja.right - parte.right, caja.bottom - parte.bottom, parte.left - caja.left]
+    .map((lado) => `${lado.toFixed(1)}px`).join(" ")} round 28px)`;
+  const mover = (desde, hasta) => `translate(${(hasta.left + hasta.width / 2 - desde.left - desde.width / 2).toFixed(1)}px, ${(hasta.top + hasta.height / 2 - desde.top - desde.height / 2).toFixed(1)}px) scale(${(hasta.width / desde.width).toFixed(4)})`;
+  const animaAmplio = () => !prefersReducedMotion() && typeof dialogEl.animate === "function";
+
+  async function entrarAmplio(vigente) {
+    if (dialogEl.classList.contains(AMPLIO)) return;
+    soltarAmplio();
+    dialogEl.scrollTop = 0;
+    if (!animaAmplio()) {
+      dialogEl.classList.add(AMPLIO);
+      return;
+    }
+    await Promise.all(dialogTextos().map((el) => animarAmplio(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" })));
+    if (!vigente()) { soltarAmplio(); return; }
+    const antes = medirAmplio();
+    soltarAmplio();
+    dialogEl.classList.add(AMPLIO);
+    const ahora = medirAmplio();
+    dialogTextos().forEach((el) => animarAmplio(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 200, fill: "backwards" }));
+    animarAmplio(dialogEl, [{ clipPath: recorte(ahora.tarjeta, antes.tarjeta) }, { clipPath: "inset(-60px -60px -60px -60px round 28px)" }], { duration: 420 });
+    await animarAmplio(dialogImg, [{ transform: mover(ahora.foto, antes.foto) }, { transform: "none" }], { duration: 420 });
+  }
+
+  async function salirAmplio() {
+    if (!dialogEl.classList.contains(AMPLIO)) return;
+    soltarAmplio();
+    if (!animaAmplio()) {
+      quitarAmplio();
+      return;
+    }
+    const antes = medirAmplio();
+    dialogEl.classList.remove(AMPLIO);
+    const despues = medirAmplio();
+    dialogEl.classList.add(AMPLIO);
+    const seq = dialogLoadSeq;
+    dialogTextos().forEach((el) => animarAmplio(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" }));
+    animarAmplio(dialogEl, [{ clipPath: recorte(antes.tarjeta, antes.tarjeta) }, { clipPath: recorte(antes.tarjeta, despues.tarjeta) }], { duration: 340, fill: "forwards" });
+    await animarAmplio(dialogImg, [{ transform: "none" }, { transform: mover(antes.foto, despues.foto) }], { duration: 340, fill: "forwards" });
+    if (seq !== dialogLoadSeq || ramoCerrando) return;
+    quitarAmplio();
+    dialogTextos().forEach((el) => animarAmplio(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 }));
+  }
+
+  // Al voltear el celular o cambiar el ancho de la ventana, el ramo se vuelve a encuadrar (ya sin barrido).
+  let amplioAncho = innerWidth;
+  let amplioTimer = 0;
+  window.addEventListener("resize", () => {
+    if (Math.abs(innerWidth - amplioAncho) < 60) return; // la barra del navegador solo cambia el alto
+    amplioAncho = innerWidth;
+    window.clearTimeout(amplioTimer);
+    amplioTimer = window.setTimeout(() => {
+      if (dialogEl.open && !ramoCerrando && dialogController && !dialogScanCancel && dialogEl.classList.contains(AMPLIO)) showDialog3DView(currentRamo);
+    }, 250);
+  }, { passive: true });
+
+  // Mientras un dedo gira el ramo, los botones no reciben toques; vuelven 300 ms después de soltarlo.
+  let giroTimer = 0;
+  dialog3dSlot.addEventListener("pointerdown", () => {
+    window.clearTimeout(giroTimer);
+    dialogEl.classList.add("is-girando");
+    const soltar = () => {
+      window.clearTimeout(giroTimer);
+      giroTimer = window.setTimeout(() => dialogEl.classList.remove("is-girando"), 300);
+    };
+    window.addEventListener("pointerup", soltar, { once: true, passive: true });
+    window.addEventListener("pointercancel", soltar, { once: true, passive: true });
+  }, { passive: true });
+
   async function showDialog3DView(ramo) {
     if (!ramo || !ramo.modelo3d) return;
 
@@ -2969,10 +3159,9 @@
     dialog3dSlot.replaceChildren();
 
     try {
-      await loadModelViewerScript();
-      if (seq !== dialogLoadSeq || !dialogEl.open || !currentRamo || currentRamo.id !== ramo.id || dialog3dWrap.hidden) {
-        return;
-      }
+      const vigente = () => seq === dialogLoadSeq && dialogEl.open && Boolean(currentRamo) && currentRamo.id === ramo.id && !dialog3dWrap.hidden;
+      await Promise.all([loadModelViewerScript(), entrarAmplio(vigente)]);
+      if (!vigente()) return;
 
       const shouldScan = !scannedRamoIds.has(ramo.id) && Boolean(ramo.encuadre) && !prefersReducedMotion();
       const originPose = parseEncuadre(ramo.encuadre);
@@ -2984,16 +3173,20 @@
         () => dialogEl.open && !dialog3dWrap.hidden && !document.hidden,
         frontPose
       );
+      viewer.setAttribute("touch-action", "none");
       dialogController = controller;
       attachFirstDragListener(viewer);
 
       viewer.addEventListener("load", async () => {
         if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
-        if (shouldScan) {
-          controller.applyPose(originPose);
-        }
+        controller.applyPose(shouldScan ? originPose : frontPose);
         await doubleRaf();
         if (seq !== dialogLoadSeq || !dialogEl.open || dialog3dWrap.hidden) return;
+        encuadrarAmplio(viewer, originPose, frontPose, controller);
+        if (!shouldScan) {
+          controller.tightenUserBounds();
+          controller.applyPose(frontPose);
+        }
 
         dialog3dStatus.hidden = true;
         dialog3dStatus.textContent = "";
@@ -3064,6 +3257,7 @@
     // No button sound: the scan sweep plays its own sound when the bouquet is scanned for the first time.
     if (is3DActive) {
       resetDialog3DView();
+      salirAmplio();
     } else {
       showDialog3DView(currentRamo);
     }
@@ -3118,6 +3312,7 @@
   function populateDialog(ramo) {
     currentRamo = ramo;
     resetDialog3DView();
+    quitarAmplio();
     marcarRespaldo117(dialogImg, ramo);
     dialogImg.src = ramo.foto;
     dialogImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
@@ -3141,7 +3336,7 @@
     document.body.setAttribute("data-mood", ramo.mood);
   }
 
-  function openRamoDetail(ramo, triggerEl) {
+  function openRamoDetail(ramo, triggerEl, { en3D = false } = {}) {
     lastTriggerEl = triggerEl || document.activeElement;
     prefetchRamoModel(ramo);
     prefetchCatalogNeighbor(ramo.id);
@@ -3176,8 +3371,24 @@
       document.body.classList.add("is-dialog-open");
       triggerDialogPetals(ramo.mood);
       if (dialogCloseBtn) dialogCloseBtn.focus({ preventScroll: true });
+      if (en3D) showDialog3DView(ramo);
     }
   }
+
+  // Un toque en el ramo de la vitrina lo abre en el 3D amplio (#663); arrastrarlo lo sigue girando ahí mismo.
+  showcaseModelSlot.tabIndex = -1; // a donde regresa el foco al cerrar
+  let vitrinaToque = null;
+  showcaseModelSlot.addEventListener("pointerdown", (event) => {
+    vitrinaToque = vitrinaToque && !event.isPrimary ? null : { x: event.clientX, y: event.clientY, t: event.timeStamp };
+  }, { passive: true });
+  showcaseModelSlot.addEventListener("click", (event) => {
+    const toque = vitrinaToque;
+    vitrinaToque = null;
+    const ramo = catalogById.get(activeShowcaseId);
+    if (!toque || !ramo || !ramo.modelo3d || showcaseScanCancel) return;
+    if (event.timeStamp - toque.t > 350 || Math.hypot(event.clientX - toque.x, event.clientY - toque.y) > 8) return;
+    openRamoDetail(ramo, showcaseModelSlot, { en3D: true });
+  });
 
   function restoreShowcaseAfterDialog() {
     if (document.body.getAttribute("data-active-view") !== "home") return;
@@ -3203,6 +3414,7 @@
   // K-22 B (tanda 2): cerrar con peso. La tarjeta y el texto se van primero (120 ms, bajan 8 px); luego la foto vuela
   // a su lugar (320 ms) y se asienta 14 px, como los ramos del inicio (settleCenter). El dock vuelve con la foto.
   const RAMO_SALIDA = [".dialog-body", "#dialog-close", "#dialog-3d-controls", "#dialog-3d-toggle", "#dialog-3d-caption", "#dialog-drag-hint", ".dialog-spotlight"];
+  const RAMO_SALIDA_AMPLIO = ["#dialog-title", "#dialog-whatsapp"]; // en el 3D amplio .dialog-body no tiene caja propia
   let ramoCerrando = false;
 
   function closeRamoDetail() {
@@ -3226,7 +3438,7 @@
       // Errores de la tanda 2 (8 dic): con el texto se van también el fondo de la tarjeta, su sombra y el velo; solo
       // queda la foto para volar (styles.css, .is-saliendo).
       dialogEl.classList.add("is-saliendo");
-      const salida = RAMO_SALIDA
+      const salida = (dialogEl.classList.contains(AMPLIO) ? [...RAMO_SALIDA.slice(1), ".dialog-body", ...RAMO_SALIDA_AMPLIO] : RAMO_SALIDA)
         .map((sel) => dialogEl.querySelector(sel))
         .filter((el) => el && !el.hidden && el.getClientRects().length && typeof el.animate === "function")
         .map((el) => el.animate(
@@ -3241,6 +3453,7 @@
           dialogImg.style.viewTransitionName = "";
           dialogEl.close();
           dialogEl.classList.remove("is-saliendo");
+          quitarAmplio();
           document.body.classList.remove("is-dialog-open");
           currentRamo = null;
           document.body.setAttribute("data-mood", "");
@@ -3265,6 +3478,7 @@
     } else {
       document.body.classList.remove("is-dialog-open");
       dialogEl.close();
+      quitarAmplio();
       currentRamo = null;
       document.body.setAttribute("data-mood", "");
       restoreShowcaseAfterDialog();
@@ -3280,6 +3494,13 @@
   });
   dialogEl.addEventListener("cancel", (event) => {
     event.preventDefault();
+    // «Atrás» del celular y Escape salen primero del 3D amplio a la foto; otro más cierra el ramo.
+    if (dialogEl.classList.contains(AMPLIO) && !ramoCerrando) {
+      resetDialog3DView();
+      salirAmplio();
+      dialog3dToggle.focus({ preventScroll: true });
+      return;
+    }
     closeRamoDetail();
   });
 

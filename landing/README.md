@@ -251,7 +251,7 @@ Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchprior
 
 ### Paquete de publicación (#230)
 
-- El héroe usa las variantes de 360, 480, 600 y 720 px según el espacio y la densidad de la pantalla. Genera las tres fotos de 480 px y las variantes de 600 px del catálogo con `python landing/3d-fuente/versiones_hero.py <carpeta-de-despliegue>` después de copiar las fotos normalizadas al paquete. La precarga de Frida usa el mismo `srcset` y `sizes` que su imagen.
+- El héroe usa las variantes de 240, 360, 480, 600 y 720 px según el espacio y la densidad de la pantalla. Genera las tres fotos de 480 px y las variantes de 600 px del catálogo con `python landing/3d-fuente/versiones_hero.py <carpeta-de-despliegue>` después de copiar las fotos normalizadas al paquete. La precarga de Frida usa el mismo `srcset` y `sizes` que su imagen.
 - Las ramas se descargan al abrir en Atardecer, al elegirlo o al cruzarlo en un cambio de luz. Al abrir en Día, Noche o Madrugada, quedan fuera de la carga inicial.
 - `fuentes.css` sirve las mismas variantes WOFF2 de Libre Caslon Text y Plus Jakarta Sans desde `assets/fuentes/tipografia-web/`, con `font-display: swap`. La portada precarga las dos variantes latinas normales que utiliza en el primer encuadre. Incluye esa carpeta completa en el paquete. [Licencia de Libre Caslon Text](assets/fuentes/tipografia-web/OFL-librecaslontext.txt) y [licencia de Plus Jakarta Sans](assets/fuentes/tipografia-web/OFL-plusjakartasans.txt).
 - El cielo inicial usa un degradado CSS con las tres paradas del espectro. El lienzo del viaje pinta por primera vez al cambiar de luz o arrastrar su control.
@@ -266,7 +266,19 @@ La landing se ve igual y trabaja menos. Las mediciones están en [E-650](../docs
 - **El visor 3D espera a que pare el scroll** (`cuandoPareElScroll` en `app.js`) y el dedo que desliza ya no descarga modelos.
 - **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.4 → 12.9 MB los 23; Lyla perdió un triángulo de 123 422): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
 - **Las rosas de `data-ramas-flor="rosa"`** llevan ahora sus dos pétalos de afuera detrás del botón; antes uno quedaba suelto debajo. No es la variante de fábrica.
-- **El paquete se prepara con [`empaquetar.mjs`](empaquetar.mjs)**, que trabaja sobre la copia y nunca sobre esta carpeta: minifica, pone la huella del contenido en el nombre (`e/app.<huella>.js`, con caché de un año), junta las hojas de estilo y escribe dentro de `index.html` las reglas que usa la primera pintura. Abre Chrome para medir esas reglas y compara la primera pintura con y sin la hoja completa; si difieren, termina con error y no escribe la página.
+- **El paquete se prepara con [`empaquetar.mjs`](empaquetar.mjs)**, que trabaja sobre la copia y nunca sobre esta carpeta: minifica, pone la huella del contenido en el nombre (`e/app.<huella>.js`, con caché de un año), junta las hojas de estilo y escribe dentro de `index.html` las reglas que la página usa en reposo. Abre Chrome para medir esas reglas y compara el estilo calculado de cada elemento visible antes y después de la hoja completa, en ocho tamaños y luces; si algo cambia, termina con error y no escribe la página.
+
+## 3D amplio y avisos de PageSpeed (21 de diciembre de 2026, #663)
+
+Mediciones y capturas descritas en [E-663](../docs/residencia/evidence/E-663-landing-3d-y-avisos.md). La variante elegida está en la [galería](../docs/residencia/ux/11-galeria.md) como L-13.
+
+- **«Ver en 3D» abre el 3D amplio** (`entrarAmplio` en `app.js`, estilos al final de `tanda-2.css`): toda la tarjeta en el celular y una columna de unos 800 px en escritorio. Un dedo gira en los dos sentidos, dos acercan, doble toque acerca o regresa. «Atrás» y Escape vuelven a la foto; la X cierra. Un toque en el ramo de la vitrina lo abre así; arrastrarlo lo sigue girando ahí.
+- **`encuadrarAmplio` compensa la forma del visor.** `model-viewer` abre el campo de visión cuando el visor es más alto que ancho; sin la cuenta, el barrido dorado no calca la foto. Si agregas un ramo, gíralo completo a 360 px: el más ancho de hoy usa 98 % del escenario.
+- **La página publicada lleva solo los estilos que pinta en reposo.** La hoja completa se pide aparte y se aplica con el primer toque, scroll, movimiento del ratón o tecla. `window.MacaCarga.completos()` la espera; úsalo antes de crear algo que aparece solo, como el «Shhh…» de Madrugada.
+- **Los apartados viven en `landings-vistas.js`** (datos y HTML de Cómo pedir, Reseñas, Redes y Nosotras). `landings.js` se queda con la navegación y lo pide después de cargar (`conVista`).
+- **`#maca-carga`**, al final de `index.html`, es la lista de scripts en su orden. Un script nuevo se agrega ahí, no como `<script src>`.
+- **Cada script en línea lleva su huella en la CSP.** Con `strict-dynamic`, un `<script>` sin huella no corre. El primero de la página define la política de Trusted Types.
+- **`assets/maca-wordmark-372.webp`** es la silueta del logotipo al tamaño en que se ve; el de 440 px queda para la página 404 y el seguimiento.
 
 ## Pendientes para publicar
 
@@ -379,7 +391,7 @@ La función responde 404 a una ruta que no es de Mi página, 405 (con `Allow: GE
 
 - **Imagen:** `python landing/3d-fuente/imagen_compartir.py <paquete>` crea `assets/compartir/maca-ramos.jpg` (1200 × 630, opaca, unos 94 kB) con el logotipo y los ramos Evy, Frida y Favorito. Lleva fotos de MACA, así que no se versiona; sin ella `qa-paquete.mjs` falla. La elegida es la C (dorado sobre tinta); agrega `A` o `B` al final del comando para otra. Como `/assets/*` se guarda un año en caché, si la imagen cambia, agrega `?v=` en `og:image`, `twitter:image` y el JSON-LD.
 - **WhatsApp y Facebook guardan la vista previa:** después de publicar, pide una lectura nueva en el [depurador de Facebook](https://developers.facebook.com/tools/debug/).
-- **Sin JavaScript:** Cómo pedir, Reseñas y Nosotras llevan en `index.html` lo esencial (zonas, horarios, pagos y preguntas). Está oculto hasta que se abre el apartado, y entonces `landings.js` lo reemplaza. Cada `[data-copia]` repite un texto de `landings.js`: si cambias uno, cambia el otro; `qa-paquete.mjs` lo comprueba, igual que los conteos de ramos.
+- **Sin JavaScript:** Cómo pedir, Reseñas y Nosotras llevan en `index.html` lo esencial (zonas, horarios, pagos y preguntas). Está oculto hasta que se abre el apartado, y entonces `landings.js` lo reemplaza. Cada `[data-copia]` repite un texto de `landings-vistas.js`: si cambias uno, cambia el otro; `qa-paquete.mjs` lo comprueba, igual que los conteos de ramos.
 - **JSON-LD:** la dirección, el código postal y las coordenadas salen de la ficha de Google Maps que enlaza el propio sitio (leída el 11 de diciembre de 2026). **El horario se omite a propósito:** el sitio dice tienda de 10:30 am a 7:00 pm y cierre en domingo; la ficha de Google dice lunes y miércoles a viernes de 10:30 am a 5:30 pm, sábado de 10:30 am a 2:00 pm, y martes y domingo cerrado. MACA debe decir cuál vale antes de agregar `openingHoursSpecification`.
 - **404:** se sirve en cualquier ruta, así que sus enlaces empiezan con `/`.
 

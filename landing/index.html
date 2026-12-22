@@ -42,6 +42,7 @@
       "addressCountry": "MX"
     },
     "geo": { "@type": "GeoCoordinates", "latitude": 19.9857721, "longitude": -102.2886731 },
+    "priceRange": "Precio según el ramo",
     "paymentAccepted": "Efectivo, transferencia, tarjeta",
     "areaServed": [
       { "@type": "City", "name": "Zamora, Michoacán" },
@@ -59,17 +60,33 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237998B5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='34' fill='%23F3D27A'%3EM%3C/text%3E%3C/svg%3E">
   <link rel="preload" as="image" imagesrcset="assets/ramos-norm/360/frida.webp 360w, assets/ramos-norm/480/frida.webp 480w, assets/ramos-norm/600/frida.webp 600w, assets/ramos-norm/frida.webp 720w" imagesizes="(min-width: 960px) 260px, (min-width: 640px) 230px, min(230px, calc((100vw - 32px) * 0.54))" fetchpriority="high">
-  <link rel="preload" as="image" href="assets/maca-wordmark-440.webp" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/maca-wordmark-372.webp" type="image/webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="assets/fuentes/tipografia-web/DdT878IGsGw1aF1JU10PUbTvNNaDMfq41-JJHRO0.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fuentes/tipografia-web/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yygg_vb.woff2" crossorigin>
   <link rel="stylesheet" href="fuentes.css" media="print" id="fuentes-diferidas">
   <noscript><link rel="stylesheet" href="fuentes.css"><style>.landing-view[hidden] { display: block !important; } .bouquet-skeleton { display: none !important; } .bouquet-grid { min-height: 0 !important; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261221rend1">
-  <link rel="stylesheet" href="landings.css?v=20261221rend1">
+  <link rel="stylesheet" href="styles.css?v=20261221avisos">
+  <link rel="stylesheet" href="landings.css?v=20261221avisos">
   <link rel="stylesheet" href="audio-controls.css?v=20261216r5m">
   <link rel="stylesheet" href="luz-de-tarde.css?v=20261221rend1">
-  <link rel="stylesheet" href="luz-cielo.css?v=20261209a">
-  <link rel="stylesheet" href="tanda-2.css?v=20261216r5n">
+  <link rel="stylesheet" href="luz-cielo.css?v=20261221avisos">
+  <link rel="stylesheet" href="tanda-2.css?v=20261221avisos">
+  <script>
+    (() => {
+      // Trusted Types (#663): todo texto que entra como HTML o como dirección de un script pasa por aquí. Se rechaza el que
+      // trae código, y los scripts solo pueden venir del sitio, del visor 3D (blob:) o de Instagram.
+      if (!window.trustedTypes) return;
+      const conCodigo = /<script|<iframe[^>]*srcdoc|\son\w+\s*=\s*["']|javascript:/i;
+      const origenes = [location.origin, "https://www.instagram.com"];
+      trustedTypes.createPolicy("default", {
+        createHTML: (html) => (conCodigo.test(html) ? null : html),
+        createScriptURL: (direccion) => {
+          const url = new URL(direccion, document.baseURI);
+          return url.protocol === "blob:" || origenes.includes(url.origin) ? direccion : null;
+        }
+      });
+    })();
+  </script>
   <script>
     (() => {
       // Fuentes sin bloquear el primer pintado: antes era onload="this.media='all'", ahora aquí para que la CSP no
@@ -225,7 +242,7 @@
     <div class="container header-inner">
       <a href="#inicio" class="brand-link" data-switch-view="home" aria-label="MACA D'tallitos florales — Ir a los ramos">
         <picture>
-          <source srcset="assets/maca-wordmark-440.webp" type="image/webp">
+          <source srcset="assets/maca-wordmark-372.webp" type="image/webp">
           <img
             class="brand-wordmark"
             src="assets/maca-wordmark.png"
@@ -355,6 +372,8 @@
         const brand = document.querySelector(".site-header .brand-link");
         if (!brand) return;
         brand.style.animation = "none";
+        // El observador avisa ya con el acomodo hecho y antes de pintar: medir aquí mismo lo forzaba (37 ms en PageSpeed).
+        const medir = new ResizeObserver(() => { medir.disconnect(); try {
         const r = brand.getBoundingClientRect();
         const isShort = mode === "short";
         const dx = isShort
@@ -370,6 +389,8 @@
         rootStyle.setProperty("--intro-logo-scale", String(scale));
         rootStyle.setProperty("--intro-logo-w", Math.max(120, Math.round(r.width)) + "px");
         brand.style.animation = "";
+        } catch (_e) {} });
+        medir.observe(brand);
       } catch (_e) {}
     })();
   </script>
@@ -401,7 +422,7 @@
               <button type="button" class="hero-cutout hero-cutout-left" data-open-ramo="evy" aria-label="Ver detalle del ramo Evy">
                 <img
                   src="assets/ramos-norm/evy.webp"
-                  srcset="assets/ramos-norm/360/evy.webp 360w, assets/ramos-norm/480/evy.webp 480w, assets/ramos-norm/600/evy.webp 600w, assets/ramos-norm/evy.webp 720w"
+                  srcset="assets/ramos-norm/240/evy.webp 240w, assets/ramos-norm/360/evy.webp 360w, assets/ramos-norm/480/evy.webp 480w, assets/ramos-norm/600/evy.webp 600w, assets/ramos-norm/evy.webp 720w"
                   sizes="(min-width: 960px) 220px, (min-width: 640px) 196px, min(196px, calc((100vw - 32px) * 0.46))"
                   alt="Ramo Evy, bouquet abierto con gerberas pomposas, lisianthus blanco, rosas y delphinium azul"
                   width="720"
@@ -428,7 +449,7 @@
               <button type="button" class="hero-cutout hero-cutout-right" data-open-ramo="scarlett" aria-label="Ver detalle del ramo Scarlett">
                 <img
                   src="assets/ramos-norm/scarlett.webp"
-                  srcset="assets/ramos-norm/360/scarlett.webp 360w, assets/ramos-norm/480/scarlett.webp 480w, assets/ramos-norm/600/scarlett.webp 600w, assets/ramos-norm/scarlett.webp 720w"
+                  srcset="assets/ramos-norm/240/scarlett.webp 240w, assets/ramos-norm/360/scarlett.webp 360w, assets/ramos-norm/480/scarlett.webp 480w, assets/ramos-norm/600/scarlett.webp 600w, assets/ramos-norm/scarlett.webp 720w"
                   sizes="(min-width: 960px) 220px, (min-width: 640px) 196px, min(196px, calc((100vw - 32px) * 0.46))"
                   alt="Ramo Scarlett, bouquet abierto con rosas rojas y gerberas naranjas"
                   width="720"
@@ -595,6 +616,7 @@
                 class="btn-primary"
                 data-whatsapp-cta
                 href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20cotizar%20un%20ramo%20con%20entrega%20en%20Zamora%20o%20Jacona"
+                aria-label="Pide tu ramo por WhatsApp con entrega en Zamora o Jacona"
                 target="_blank"
                 rel="noopener noreferrer"
               >Pide tu ramo por WhatsApp</a>
@@ -608,7 +630,7 @@
     <!-- Vista 2: Landing Cómo pedir, reservar, formas de pago, envíos y políticas -->
     <div id="view-como-pedir" class="landing-view" data-view="como-pedir" hidden>
       <!-- Lo esencial de este apartado sin JavaScript (#259): buscadores y lectores sin scripts. landings.js lo reemplaza al
-           abrirlo. Cada [data-copia] repite tal cual un texto de landings.js; qa-paquete.mjs falla si dejan de coincidir. -->
+           abrirlo. Cada [data-copia] repite tal cual un texto de landings-vistas.js; qa-paquete.mjs falla si dejan de coincidir. -->
       <section class="section">
         <div class="container">
           <h2>Cómo pedir y políticas</h2>
@@ -770,7 +792,7 @@
             href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20pedir%20un%20ramo%20de%20MACA"
             target="_blank"
             rel="noopener noreferrer"
-          >Pedir este ramo por WhatsApp</a>
+          ><span>Pedir<span class="dialog-pedir-resto"> este ramo por WhatsApp</span></span></a>
         </div>
       </div>
     </div>
@@ -817,17 +839,88 @@
     </div>
   </dialog>
 
-  <script src="vitrina-modos.js" defer></script>
-  <script src="blog.js?r3" defer></script>
-  <script src="pagina-datos.js" defer></script>
-  <script src="app.js?v=20261221rend1" defer></script>
-  <script src="landings.js?v=20261221rend1" defer></script>
-  <script src="luz-de-tarde.js?v=20261221rend1" defer></script>
-  <script src="luz-cielo.js?v=20261210l01p" defer></script>
-  <script src="luz-interacciones.js?v=20261221rend1" defer></script>
-  <script src="luz-arco.js?v=20261216r5f" defer></script>
-  <script src="ambientes-r2.js?v=20261221rend1" defer></script>
-  <script src="ajustes-landing.js?v=20261221rend1" defer></script>
-  <script src="ronda-3.js?v=20261221rend1" defer></script>
+  <!-- Qué carga la página y en qué orden. empaquetar.mjs cambia estos nombres por los de e/ y pone aquí la hoja completa. -->
+  <script type="application/json" id="maca-carga">
+  { "hoja": "", "vistas": "landings-vistas.js?v=20261221avisos", "guiones": [
+    "vitrina-modos.js",
+    "blog.js?r3",
+    "pagina-datos.js",
+    "app.js?v=20261221avisos",
+    "landings.js?v=20261221avisos",
+    "luz-de-tarde.js?v=20261221avisos",
+    "luz-cielo.js?v=20261210l01p",
+    "luz-interacciones.js?v=20261221avisos",
+    "luz-arco.js?v=20261221avisos",
+    "ambientes-r2.js?v=20261221rend1",
+    "ajustes-landing.js?v=20261221rend1",
+    "ronda-3.js?v=20261221rend1"
+  ] }
+  </script>
+  <script>
+    (() => {
+      // #663: la página publicada lleva dentro los estilos que usa en reposo. La hoja completa (paneles, apartados, el ramo
+      // abierto, lo que responde al ratón) se guarda al terminar de cargar y se aplica con el primer gesto o cambio de luz.
+      const { hoja, vistas, guiones } = JSON.parse(document.getElementById("maca-carga").textContent);
+      const gestos = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown", "scroll", "focusin", "beforeprint"];
+      // Un enlace directo a un apartado trae de una vez su contenido (landings-vistas.js) y sus estilos.
+      const apartado = location.hash.length > 1 && location.hash !== "#inicio";
+      if (apartado) guiones.splice(guiones.findIndex((src) => src.includes("landings.")), 0, vistas);
+      let puesta = !hoja, pedida = null;
+      const completos = () => pedida ||= new Promise((listo) => {
+        if (puesta) { listo(true); return; }
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = hoja;
+        link.onload = () => {
+          puesta = true;
+          gestos.forEach((tipo) => removeEventListener(tipo, completos, true));
+          removeEventListener("click", esperar, true);
+          listo(true);
+        };
+        link.onerror = () => { link.remove(); pedida = null; listo(false); };
+        // Justo después de los estilos en reposo: conserva el orden de las hojas que llegan después.
+        document.getElementById("estilos-en-reposo").after(link);
+      });
+      // Con red lenta el toque llega antes que la hoja: se guarda y se repite cuando ya hay con qué dibujar la respuesta.
+      const esperar = (evento) => {
+        const control = evento.target.closest?.("button, summary, a[href^='#'], [role='button']");
+        if (puesta || !control || !evento.isTrusted) return;
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        completos().then(() => control.click());
+      };
+      const guardar = (href, tipo) => {
+        const link = document.createElement("link");
+        link.rel = link.relList.supports("prefetch") ? "prefetch" : "preload";
+        link.as = tipo;
+        link.href = href;
+        document.head.append(link);
+      };
+      if (hoja) {
+        gestos.forEach((tipo) => addEventListener(tipo, completos, { capture: true, passive: true }));
+        addEventListener("click", esperar, true);
+        new MutationObserver((cambios) => {
+          if (cambios.some((c) => c.oldValue !== document.body.getAttribute(c.attributeName))) completos();
+        }).observe(document.body, { attributes: true, attributeOldValue: true, attributeFilter: ["data-active-view", "data-atmosphere"] });
+        let conocida = false;
+        try { conocida = localStorage.length > 0; } catch (_e) { /* sin almacenamiento */ }
+        // Quien vuelve ya tiene la hoja en caché y puede traer preferencias guardadas que cambian la página en reposo.
+        if (conocida || apartado) completos();
+        else addEventListener("load", () => (window.requestIdleCallback || setTimeout)(() => guardar(hoja, "style")), { once: true });
+      }
+      // En orden y sin detener el dibujo. MacaListo avisa cuando corrió el último, como antes DOMContentLoaded.
+      window.MacaCarga = { completos, guardar, vistas };
+      window.MacaListo = new Promise(async (listo) => {
+        if (apartado) await completos();
+        guiones.forEach((src, i) => {
+          const guion = document.createElement("script");
+          guion.src = src;
+          guion.async = false;
+          if (i === guiones.length - 1) guion.onload = guion.onerror = listo;
+          document.body.append(guion);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
