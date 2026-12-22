@@ -19,7 +19,7 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "Artefactos presentes en openspec/changes/portar-catalogo-insumos-taller-v118/: proposal, TLDR, brownfield-baseline, design, tasks, readiness, residency-state-review y 4 specs; documentos críticos existentes.",
+      "evidence": "Artefactos presentes en openspec/changes/archive/2026-12-22-portar-catalogo-insumos-taller-v118/: proposal, TLDR, brownfield-baseline, design, tasks, readiness, residency-state-review y 4 specs; documentos críticos existentes.",
       "justification": null,
       "profileCondition": null
     },
@@ -149,16 +149,16 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-catalogo-insumos-taller-v118/tasks.md",
-      "justification": "Revisión independiente pendiente (tarea 5.4).",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "justification": "Revisión independiente de las cuatro preguntas, UI y contrato, sin bloqueantes o mayores pendientes. Delta integrado 48/48 app y 14/14 Worker. Fallos legados reproducidos en la base.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-catalogo-insumos-taller-v118/brownfield-baseline.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-catalogo-insumos-taller-v118/brownfield-baseline.md",
       "justification": "Deriva de flujos v1.17 y contrato de tamaños ocultos documentada; sin D-NNN nueva.",
       "profileCondition": null
     },
@@ -189,9 +189,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-catalogo-insumos-taller-v118/tasks.md",
-      "justification": "Revisión adversarial independiente pendiente (tarea 5.4).",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "justification": "Revisión independiente de las cuatro preguntas, UI y contrato, sin bloqueantes o mayores pendientes. Delta integrado 48/48 app y 14/14 Worker. Fallos legados reproducidos en la base.",
       "profileCondition": null
     },
     {
@@ -201,6 +201,54 @@
       "ref": "scripts/check-residency-state.mjs",
       "justification": "npm run residency:state:check -- --change portar-catalogo-insumos-taller-v118: PASS residency-state-review y PASS private-sources; npm run openspec:validate: 45 passed, 0 failed; app Vitest 255 archivos/3388 pruebas PASS; Workerd 58 archivos/793 pruebas PASS; typecheck app y server PASS; QA independiente #649 y comprobación dirigida CSS/portal PASS (21 dic 2026).",
       "profileCondition": null
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "backup-or-restore-rehearsal",
+      "status": "verified",
+      "profileCondition": "data-migration-sync",
+      "justification": "Reversión real de Worker a c8eb86f9 sobre D1 persistente ficticia, enlace previo, ramo y recetas legibles y metadatos guardados."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "compatibility-decision",
+      "status": "verified",
+      "profileCondition": "backend-api",
+      "justification": "Se conserva el modelo canónico. El Writer candidato recupera los metadatos omitidos por escritor v1.17; rollback conserva el ramo y la receta."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "contract-review",
+      "status": "verified",
+      "profileCondition": "backend-api",
+      "justification": "Contrato único sizes118 con tamaños tipados estables y una talla visible; suites de coexistencia Worker 14/14."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "data-owner-approval",
+      "status": "verified",
+      "profileCondition": "data-migration-sync",
+      "justification": "Entrega y reversión autorizadas por Ignacio en #596 y D-051. No cambia el origen de datos ni se reescriben datos reales."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "operational-smoke",
+      "status": "verified",
+      "profileCondition": "backend-api",
+      "justification": "Edge vigente sobre IndexedDB, escritura y recarga de talla oculta; Worker fijado y D1 con pull autenticado para la comprobación de reversión."
+    },
+    {
+      "kind": "manual",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
+      "id": "privacy-and-retention-review",
+      "status": "verified",
+      "profileCondition": "data-migration-sync",
+      "justification": "Fotos privadas reutilizan las guardas vigentes. Pruebas y capturas ficticias, private-sources PASS. Sin migración de retención ni publicación."
     }
   ],
   "rollback": {
@@ -210,8 +258,8 @@
     "justification": null
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/portar-catalogo-insumos-taller-v118/tasks.md",
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112",
     "blockers": 0,
     "majors": 0
   },

@@ -1,0 +1,11 @@
+{
+  "flow": "portar-catalogo-insumos-taller-v118",
+  "kind": "feature",
+  "resolves": [],
+  "notes": "Sin deuda nueva del port de Catálogo. Los dos scripts de pestañas antiguas reproducen selectores obsoletos en la base 7d32b0bf. Evidencia vigente y revisión en https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7933664112.",
+  "date": "2026-12-21",
+  "candidates": [],
+  "schemaVersion": 1,
+  "exceptions": [],
+  "result": "clean"
+}
