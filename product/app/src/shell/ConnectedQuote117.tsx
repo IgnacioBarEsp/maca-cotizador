@@ -3262,6 +3262,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           canCounterSale117={canCounterSale117}
+          canSaveModel117={canWritePermission('catalogo')}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
           {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}

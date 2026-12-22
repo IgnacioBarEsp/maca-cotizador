@@ -1,5 +1,5 @@
 import {
-  byBudget117,
+  budgetOffers117,
   type Offer117,
   type Sale117,
 } from '../../../shared/src/domain/budget117';
@@ -30,6 +30,7 @@ export type BudgetView117 = {
   label: string;
   fits: Offer117[];
   closest: Offer117[];
+  over: Offer117[];
 };
 
 function nonblank117(value: unknown): value is string {
@@ -59,10 +60,10 @@ export function budgetView117(
     !nonblank117(data.workshop) ||
     !nonblank117(data.sessionKey)
   ) {
-    return { amountCents: null, label, fits: [], closest: [] };
+    return { amountCents: null, label, fits: [], closest: [], over: [] };
   }
 
-  const { fits, closest } = byBudget117(
+  const { fits, closest, over } = budgetOffers117(
     data.workshop,
     amountCents,
     data.bouquets,
@@ -72,7 +73,7 @@ export function budgetView117(
     data.sales,
   );
 
-  return { amountCents, label, fits, closest };
+  return { amountCents, label, fits, closest, over };
 }
 
 export function mxn117(cents: number): string {

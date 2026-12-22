@@ -1,0 +1,269 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 647,
+  "change": "portar-cotizar-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-cotizar-taller-v118 --strict --no-interactive: Change 'portar-cotizar-taller-v118' is valid.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Propuesta, diseño, tareas, deltas, TLDR, línea base, readiness y residencia creados; falta la verificación de archivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se ejecuta en apply/CI sobre los documentos y artefactos del change.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "P-134 ya enlaza el canon; las referencias de flujos y evidencia se verifican en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin enlaces ni rutas privadas versionadas; la evidencia usará referencias sintéticas locales y las 30 referencias ficticias de la propuesta no se versionan.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pruebas dirigidas de app/shared/server y recorridos Web con datos ficticios en apply; 118 Vitest de c8eb86f9 son sólo línea base histórica.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Teclado, foco, lector, 200 %, movimiento reducido, objetivos de 48 y alternativa accesible a archivar/mover en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Capturas sintéticas 360/390/1280 en Día y Noche y 200 % contra P-134 en apply; las 30 referencias ficticias de la propuesta son antecedente de diseño, no PASS.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Comprobación de reflujo, sin desborde y hojas a 360/390/1280 y 200 % en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/shared/test/quote-marks118.test.ts + product/server/test/quote-marks118.test.ts: 1081 shared tests y 5 Worker tests PASS con quoteMarks118 en diccionario/permisos/sync, contrato kind:quote y consumo de Size117.hidden derivado de #649 en F2/F3 (variante y base ocultos) con continuidad histórica; app budgetPanel117.test.ts cubre F3 y 3379 app tests PASS.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "Worker quote-marks118: futuro create/update, campos inválidos, stale_revision, forbidden fuera de ventana y en_papelera en quote/delete/order; app marks118.test.ts PASS.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Shared 1081 PASS, Worker quote-marks118 (v1.17 edita quote archivada conservando sidecar), prueba congelada 7d32b0bf PASS, server full 794 PASS y app full 3379 PASS; forSize117/pricedSize117 mantienen apertura de tamaños ocultos en editor histórico.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Humo del camino de sincronización existente con quoteMarks118 y convivencia de versiones en entorno local/QA; no se despliega.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Sin DDL ni reescritura: quote intacto con sidecar presente; shared/app/server pruebas de estados previos, proyección y convivencia v1.17/v1.18 PASS.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "No hay migración ni purga que revertir; se ensaya en apply el rollback de UI y de Worker conservando filas laterales inertes y registros de ambas versiones.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "product/server/test/quote-marks118.test.ts y product/app/src/quote/marks118.test.ts: quote sin cambios en archivo/Papelera/recuperación, huérfanos y anonimizados ignorados; shared/test/quote-marks118.test.ts prueba Size117.hidden sin mutar el ramo ni añadir campos persistidos; shared 1081 PASS.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "product/server/test/quote-marks118.test.ts: stale_revision, reintento idempotente duplicate y carrera sidecar/batch aborta y reintenta en_papelera; budget.test.ts PASS con lookup+guard dentro de reserva.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647",
+      "justification": "Issue #647 enriquecido, DoR 13/13 PASS y dependencia #643 cerrada; revisión SDD 7930840920 atendida en esta corrección.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/portar-cotizar-taller-v118/proposal.md",
+      "justification": "documentation y ui completos; backend-api cubre el contrato de sincronización existente para quoteMarks118 sin rutas nuevas; data-migration-sync es aditivo con entidad lateral sin reescritura, purga ni retención nueva; auth-security/infra-deploy no aplican porque no hay identidad, permiso adicional ni despliegue nuevos.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
+      "justification": "Revisión editorial y adversarial de otro asiento antes de archivar.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/portar-cotizar-taller-v118/brownfield-baseline.md",
+      "justification": "Deriva registrada: P-134/D-064 mandan en Web sobre v1.17; nomenclatura final F1 Desde cero/F2 Desde un ramo/F3 Por monto/F5 historial; #645 aislado; #648 dueño de la Papelera única de Más.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "Revisión independiente de código y diseño antes de cerrar; aún no ejecutada.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/brownfield-baseline.md",
+      "justification": "Comparación y capturas sintéticas locales contra P-134 en apply; las 30 referencias ficticias capturadas a 360/390/1280 en Día y Noche son antecedente de diseño de la propuesta, no PASS de implementación.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
+      "justification": "Teclado, foco, lector y 200 % en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "Carga, vacío, error, reintento, red limitada y conservación de borrador en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "Revisión del contrato quoteMarks118/sync, proyección compatible y coordinación de Papelera con #648; backend-api sin rutas nuevas.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
+      "justification": "Humo local/QA del camino de sync existente con quoteMarks118 y ambos clientes en apply; sin despliegue.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "Decisión de entidad lateral compatible: Worker primero con escritor apagado, pruebas de ambas versiones y rollback ejecutable; se verifica en apply.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "Sin retención ni purga nuevas; la aprobación de datos se limita a preservar cotizaciones y filas laterales reversibles sin datos personales.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "El respaldo copia la tabla records completa y debe conservar las filas quoteMarks118; se ensaya respaldo/restauración en apply.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "evidence": null,
+      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
+      "justification": "Revisión de payload público sin costos, márgenes, notas ni foto privada; quoteMarks118 sin datos personales y sin cambio de retención.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Apagar el escritor de quoteMarks118 y revertir la UI v1.18; quote no cambió y v1.17 sigue leyendo/editando. Las filas laterales quedan inertes y recuperables; el rollback de Worker las conserva en records sin migración ni purga.",
+    "status": "pending",
+    "evidence": "openspec/changes/portar-cotizar-taller-v118/design.md",
+    "justification": "Ensayar en apply con registros de ambas versiones y filas laterales."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

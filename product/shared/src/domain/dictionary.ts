@@ -30,12 +30,13 @@ export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adiciona
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
+export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'order', 'payment', 'redemption'];
 
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
+  quoteMarks118: ['quoteId'],
   order: ['quoteId', 'folio', 'origin', 'counterReversal117'],
   // #609: mergedInto117 sólo lo escribe el Worker de unión; sync normal no lo crea ni lo cambia.
   material: ['seedDigest', 'mergedInto117'],
@@ -722,6 +723,12 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     validUntil: opt(localDate),
     anonymizedAt: opt(instant),
   },
+  quoteMarks118: {
+    ...common,
+    quoteId: req(id),
+    archivedAt118: opt(instant),
+    binnedAt117: opt(instant),
+  },
   order: {
     ...common,
     createdAt: req(auditInstant),
@@ -986,6 +993,7 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   model: ['create', 'update', 'delete'],
   client: ['create', 'update', 'delete', 'accept_merge'],
   quote: ['create', 'update', 'delete'],
+  quoteMarks118: ['create', 'update'],
   order: ['create', 'update', 'delete'],
   payment: ['append'],
   redemption: ['create', 'update'],

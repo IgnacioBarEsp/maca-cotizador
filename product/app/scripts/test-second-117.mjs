@@ -124,6 +124,8 @@ test('second option picker 117',{timeout:420000},async()=>{
       },[id,v]);
       assert.equal(await readControlOn(p,id),v);
     };
+    const readPriceOn=async p=>{const l=p.getByTestId('editor-total'); await l.waitFor({state:'visible'}); return (await l.innerText()).trim();};
+    const waitPriceOn=async(p,v)=>{await p.getByTestId('editor-total').waitFor({state:'visible'}); await p.waitForFunction(v=>{const e=document.querySelector('[data-testid="editor-total"]'); if(!e)return false; const n=Number((e.textContent||'').replace(/[^0-9.]/g,'')); return Number.isFinite(n)&&Math.abs(n-Number(v))<0.005;},String(v));};
     const setDescOn=async(p,v)=>{const l=p.getByTestId('editor-description'); await l.waitFor({state:'visible'}); await l.fill(v);};
     const optionIdsOn=p=>p.evaluate(()=>[...document.querySelectorAll('[data-testid^="editor-option-"]')].map(e=>e.getAttribute('data-testid')));
     const waitSelectedOn=async(p,id)=>{
@@ -143,7 +145,7 @@ test('second option picker 117',{timeout:420000},async()=>{
       for(let i=0;i<count;i++){
         const id='editor-option-'+i;
         await selectOptionOn(p,i);
-        snap.push({tab:id,label:(await p.getByTestId(id).innerText()).trim(),desc:await readControlOn(p,'editor-description'),price:await readControlOn(p,'editor-price'),qty:await p.getByTestId('editor-qty-0').count()?await readControlOn(p,'editor-qty-0'):null});
+        snap.push({tab:id,label:(await p.getByTestId(id).innerText()).trim(),desc:await readControlOn(p,'editor-description'),price:await readPriceOn(p),qty:await p.getByTestId('editor-qty-0').count()?await readControlOn(p,'editor-qty-0'):null});
       }
       return snap;
     };
@@ -189,7 +191,7 @@ test('second option picker 117',{timeout:420000},async()=>{
     const firstDesc='Primera opción 117';
     await setDescOn(page,firstDesc);
     assert.equal(await readControlOn(page,'editor-description'),firstDesc);
-    const firstPrice=await readControlOn(page,'editor-price');
+    const firstPrice=await readPriceOn(page);
     const firstQty=await T('editor-qty-0').count()?await readControlOn(page,'editor-qty-0'):null;
     await openPickerOn(page);
     assert.deepEqual(await visibleSecondRowsOn(page),['a1','b1']);
@@ -202,12 +204,12 @@ test('second option picker 117',{timeout:420000},async()=>{
     assert.deepEqual(await optionIdsOn(page),['editor-option-0','editor-option-1']);
     assert.equal(await T('editor-compare').count(),0);
     await waitValueOn(page,'editor-qty-0','2');
-    await waitValueOn(page,'editor-price','10.4');
+    await waitPriceOn(page,'10.4');
     const secondInitialDesc=await readControlOn(page,'editor-description');
     assert.notEqual(secondInitialDesc,firstDesc,'second option description inherited first');
     await selectOptionOn(page,0);
     assert.equal(await readControlOn(page,'editor-description'),firstDesc);
-    assert.equal(await readControlOn(page,'editor-price'),firstPrice);
+    assert.equal(await readPriceOn(page),firstPrice);
     if(firstQty!==null)assert.equal(await readControlOn(page,'editor-qty-0'),firstQty);
     await selectOptionOn(page,1);
     const secondDesc='Segunda opción 117';
@@ -237,7 +239,7 @@ test('second option picker 117',{timeout:420000},async()=>{
     await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid^="editor-option-"]')].length===0);
     await T('editor-compare').waitFor({state:'visible'});
     assert.equal(await readControlOn(page,'editor-description'),secondDesc);
-    assert.equal(await readControlOn(page,'editor-price'),'10.4');
+    assert.equal(await readPriceOn(page),'$10.40');
     await page.getByText('Opción retirada',{exact:true}).first().waitFor({state:'visible'});
     await T('editor-undo').waitFor({state:'visible'});
     await waitFocusedOn(page,'editor-undo');
@@ -318,7 +320,7 @@ test('second option picker 117',{timeout:420000},async()=>{
     await page.keyboard.press('Enter');
     await dialogGoneOn(page);
     await waitSelectedOn(page,'editor-option-1');
-    await waitValueOn(page,'editor-price','9');
+    await waitPriceOn(page,'9');
 
     await go({long:1});
     await openPickerOn(page);

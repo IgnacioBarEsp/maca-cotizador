@@ -1,4 +1,4 @@
-import { pricedSize117, type Bouquet117, type Supply117 } from './bouquet-size117';
+import { pricedSize117, visibleSizes118, type Bouquet117, type Supply117 } from './bouquet-size117';
 import { totals, type Factor } from './pricing';
 import { normalFloorCents, budgetCharge, BUDGET_CLOSEST } from './budget';
 import { isMultiplier } from './workshop-pricing';
@@ -21,9 +21,6 @@ export type Offer117 = {
   shortfallCents: number;
   lastSaleCents: number | null;
 };
-
-type Result117 = { fits: Offer117[]; closest: Offer117[] };
-const empty = (): Result117 => ({ fits: [], closest: [] });
 
 function regularFactors117(factors: readonly Factor[]): Factor[] | null {
   const regular = factors.filter((factor) => !factor.isPromo);
@@ -61,18 +58,22 @@ function buildLastSaleIndex117(workshop: string, sales: readonly Sale117[]): Map
   return index;
 }
 
-export function byBudget117(workshop: string, amountCents: number, bouquets: readonly Bouquet117[], supplies: Map<string, Supply117>, factors: Factor[], season: boolean, sales: readonly Sale117[]): { fits: Offer117[]; closest: Offer117[] } {
-  if (workshop.trim().length === 0) return empty();
-  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) return empty();
+export type BudgetOffers117 = { fits: Offer117[]; closest: Offer117[]; over: Offer117[] };
+
+export function budgetOffers117(workshop: string, amountCents: number, bouquets: readonly Bouquet117[], supplies: Map<string, Supply117>, factors: Factor[], season: boolean, sales: readonly Sale117[]): BudgetOffers117 {
+  if (workshop.trim().length === 0) return { fits: [], closest: [], over: [] };
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) return { fits: [], closest: [], over: [] };
   const regular = regularFactors117(factors);
-  if (regular === null) return empty();
+  if (regular === null) return { fits: [], closest: [], over: [] };
   const offers: Offer117[] = [];
   const lastSales = buildLastSaleIndex117(workshop, sales);
   for (const bouquet of bouquets) {
     if (!bouquet.active || !Array.isArray(bouquet.sizes) || bouquet.sizes.length === 0) continue;
+    const offered = visibleSizes118(bouquet);
+    if (offered.length === 0) continue;
     const local: Offer117[] = [];
     let failed = false;
-    for (const size of bouquet.sizes) {
+    for (const size of offered) {
       if (!size) { failed = true; break; }
       try {
         const priced = pricedSize117(bouquet, size.id, supplies, regular, season);
@@ -100,7 +101,12 @@ export function byBudget117(workshop: string, amountCents: number, bouquets: rea
     if (!failed) offers.push(...local);
   }
   const fits = offers.filter((offer) => offer.minimumCents <= amountCents).sort((a, b) => b.suggestedCents - a.suggestedCents);
-  if (fits.length > 0) return { fits, closest: [] };
-  const closest = offers.sort((a, b) => a.minimumCents - b.minimumCents).slice(0, BUDGET_CLOSEST);
-  return { fits: [], closest };
+  const over = offers.filter((offer) => offer.minimumCents > amountCents).sort((a, b) => a.minimumCents - b.minimumCents);
+  const closest = fits.length > 0 ? [] : over.slice(0, BUDGET_CLOSEST);
+  return { fits, closest, over };
+}
+
+export function byBudget117(workshop: string, amountCents: number, bouquets: readonly Bouquet117[], supplies: Map<string, Supply117>, factors: Factor[], season: boolean, sales: readonly Sale117[]): { fits: Offer117[]; closest: Offer117[] } {
+  const { fits, closest } = budgetOffers117(workshop, amountCents, bouquets, supplies, factors, season, sales);
+  return { fits, closest };
 }

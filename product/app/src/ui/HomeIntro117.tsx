@@ -119,7 +119,7 @@ export function HomeIntro117({
   const isWeb = Platform.OS === 'web';
   const scaleWeb = isWeb ? scale : 1;
 
-  const titleBase = wide ? 50.4 : 35.52;
+  const titleBase = wide ? 50.4 : width <= 390 ? 29.76 : 33.28;
   const metaBase = phone ? 12.48 : tablet ? 13.28 : 15.04;
 
   const titleSize = titleBase * scaleWeb;
@@ -142,7 +142,7 @@ export function HomeIntro117({
   const marginBottom = desktop ? 28 : phone ? 12 : 18;
   const leftGap = dense ? 2.25 : 4.2;
 
-  const mobileFlowerWidth = phone ? 88 : 125;
+  const mobileFlowerWidth = phone ? 76 : 125;
   const mobileFlowerHeight = mobileFlowerWidth * FLOWER_RATIO117;
   const desktopFlowerWidth = 190;
   const desktopFlowerHeight = desktopFlowerWidth * FLOWER_RATIO117;
@@ -166,7 +166,7 @@ export function HomeIntro117({
         },
       ]}
     >
-      Cotizar
+      ¿Cómo quieres cotizar hoy?
     </Text>
   );
 

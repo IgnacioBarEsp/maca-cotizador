@@ -152,6 +152,8 @@ export function BudgetResults117({
 }: BudgetResults117Props) {
   const [focusedKey, setFocusedKey] = React.useState<string | null>(null);
   const [failedPhotoUris, setFailedPhotoUris] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [priceOrder, setPriceOrder] = React.useState(false);
+  const [overOpen, setOverOpen] = React.useState(false);
 
   const isWeb = Platform.OS === 'web';
   const phone = look.width <= 670;
@@ -269,7 +271,11 @@ export function BudgetResults117({
   }
 
   const fitsMode = view.fits.length > 0;
-  const offers: readonly Offer117[] = fitsMode ? view.fits : view.closest;
+  const baseOffers: readonly Offer117[] = fitsMode ? view.fits : view.closest;
+  const offers: readonly Offer117[] = priceOrder
+    ? [...baseOffers].sort((a, b) => a.suggestedCents - b.suggestedCents)
+    : baseOffers;
+  const overOffers: readonly Offer117[] = fitsMode ? (view.over ?? []) : [];
   const heading = fitsMode
     ? view.fits.length + ' opciones dentro de ' + mxn117(amountCents)
     : 'Las tres más cercanas';
@@ -308,6 +314,18 @@ export function BudgetResults117({
       >
         {bodyText}
       </Text>
+      <Pressable
+        testID="budget-sort"
+        accessibilityRole="button"
+        accessibilityLabel="Ordenar por precio"
+        {...(isWeb ? { 'aria-pressed': priceOrder } : { accessibilityState: { selected: priceOrder } })}
+        onPress={() => setPriceOrder((value) => !value)}
+        style={styles.supplyButton}
+      >
+        <Text allowFontScaling={allowFontScaling} style={{ color: colors.link, fontFamily: semiFont, fontSize: bodySize, lineHeight: bodyLine }}>
+          {priceOrder ? 'Ordenado por precio: menor a mayor' : 'Ordenar por precio'}
+        </Text>
+      </Pressable>
       <View style={styles.list}>
         {offers.map((offer, index) => {
           const key = JSON.stringify([offer.modelId, offer.sizeId]);
@@ -447,6 +465,38 @@ export function BudgetResults117({
           );
         })}
       </View>
+      {overOffers.length > 0 ? (
+        <View testID="budget-over">
+          <Pressable
+            testID="budget-over-toggle"
+            accessibilityRole="button"
+            accessibilityLabel="No alcanzan"
+            {...(isWeb ? { 'aria-expanded': overOpen } : { accessibilityState: { expanded: overOpen } })}
+            onPress={() => setOverOpen((value) => !value)}
+            style={styles.supplyButton}
+          >
+            <Text allowFontScaling={allowFontScaling} style={{ color: colors.ink, fontFamily: semiFont, fontSize: bodySize, lineHeight: bodyLine }}>
+              No alcanzan ({overOffers.length}) {overOpen ? '−' : '+'}
+            </Text>
+          </Pressable>
+          {overOpen ? (
+            <View style={styles.list}>
+              {overOffers.map((offer, index) => (
+                <View key={`over-${offer.modelId}-${offer.sizeId ?? 'base'}-${index}`} style={[styles.offer, { gap: phone ? 8 : 15 }, index > 0 ? { borderTopWidth: 1, borderTopColor: colors.border } : null]}>
+                  <View style={styles.offerText}>
+                    <Text allowFontScaling={allowFontScaling} style={{ color: colors.ink, fontFamily: headingFont, fontSize: titleSize, lineHeight: titleLine }}>
+                      {bouquetName117(data, offer) + ' · ' + offer.label}
+                    </Text>
+                    <Text allowFontScaling={allowFontScaling} style={{ color: colors.muted, fontFamily: bodyFont, fontSize: metaSize, lineHeight: metaLine }}>
+                      {`Faltan ${mxn117(offer.shortfallCents)}`}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

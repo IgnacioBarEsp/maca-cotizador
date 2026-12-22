@@ -107,6 +107,8 @@ const BIN555_PERMITTED_TEXTS: readonly string[] = [
   'Se conservan pedidos, pagos y cotizaciones. Puedes recuperar   en Más → Papelera.',
   'En Más → Papelera.',
 ];
+/** Canon v1.18 (P-134) approved label for the catalog filter. */
+const HOME_CATALOG117_PERMITTED_TEXTS: readonly string[] = ['Más vendidos'];
 
 function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isBin555 = file === join('src', 'ui', 'MoveToBin555.web.tsx');
@@ -132,7 +134,8 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización') &&
       !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más') &&
-      !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text))
+      !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text)) &&
+      !(file === join('src', 'ui', 'HomeCatalog117.tsx') && rule.word.source === '\\bMás\\b(?! detalles)' && HOME_CATALOG117_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
 

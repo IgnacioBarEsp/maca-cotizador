@@ -1,9 +1,9 @@
 import type { Factor } from './pricing';
 import type { Supply117, Bouquet117, Size117 } from './bouquet-size117';
-import { pricedSize117 } from './bouquet-size117';
+import { pricedSize117, visibleSizes118 } from './bouquet-size117';
 import { normalizeName } from './catalog';
 
-export type Filter117 = { kind: 'all' | 'favorites' | 'review' } | { kind: 'flower'; key: string };
+export type Filter117 = { kind: 'all' | 'favorites' | 'review' | 'best' } | { kind: 'flower'; key: string; keys?: string[] };
 export type CatalogOptions117 =
   | 'grouped'
   | 'separate'
@@ -109,8 +109,9 @@ export function catalogPerSize117(
   let hasReview = false;
 
   for (const bouquet of bouquets) {
-    if (!bouquet.active || bouquet.sizes.length === 0) continue;
-    for (const size of bouquet.sizes) {
+    const sizes = visibleSizes118(bouquet);
+    if (!bouquet.active || sizes.length === 0) continue;
+    for (const size of sizes) {
       const label = sizeLabel117(size);
       const parts: string[] = [bouquet.name, bouquet.group ?? '', label];
       const fams = new Set<string>();
@@ -151,9 +152,13 @@ export function catalogPerSize117(
 
   const sought = normalizeName(search);
   let activeFilter = filter;
+  const familyKeys = (value: Filter117): string[] =>
+    value.kind === 'flower' ? [value.key, ...(value.keys ?? []).filter((key) => key !== value.key)] : [];
+  const wantedFamilies = familyKeys(activeFilter);
   if (rows.length === 0) activeFilter = { kind: 'all' };
-  else if (activeFilter.kind === 'flower' && !families.has(activeFilter.key)) activeFilter = { kind: 'all' };
+  else if (activeFilter.kind === 'flower' && !wantedFamilies.some((key) => families.has(key))) activeFilter = { kind: 'all' };
   else if (activeFilter.kind === 'review' && !hasReview) activeFilter = { kind: 'all' };
+  const wantedActive = familyKeys(activeFilter);
 
   const cards: Card[] = [];
   for (const row of rows) {
@@ -163,7 +168,7 @@ export function catalogPerSize117(
     if (!matchesSizeSearch117(row.search, row.combinedSearch, sought)) {
       continue;
     }
-    if (activeFilter.kind === 'flower' && !row.fams.has(activeFilter.key)) continue;
+    if (activeFilter.kind === 'flower' && !wantedActive.some((key) => row.fams.has(key))) continue;
 
     cards.push({
       id: bouquet.id,
@@ -194,11 +199,12 @@ export function catalog117(
   let hasReview = false;
 
   for (const bouquet of bouquets) {
-    if (!bouquet.active || bouquet.sizes.length === 0) continue;
+    const sizes = visibleSizes118(bouquet);
+    if (!bouquet.active || sizes.length === 0) continue;
     const sizeInfos: SizeInfo[] = [];
     const bouquetFams = new Set<string>();
 
-    for (const size of bouquet.sizes) {
+    for (const size of sizes) {
       const label = sizeLabel117(size);
       const parts: string[] = [bouquet.name, bouquet.group ?? '', label];
       const fams = new Set<string>();
@@ -238,19 +244,22 @@ export function catalog117(
 
   const sought = normalizeName(search);
   let activeFilter = filter;
+  const familyKeys = (value: Filter117): string[] =>
+    value.kind === 'flower' ? [value.key, ...(value.keys ?? []).filter((key) => key !== value.key)] : [];
+  const wantedFamilies = familyKeys(activeFilter);
   if (rows.length === 0) activeFilter = { kind: 'all' };
-  else if (activeFilter.kind === 'flower' && !families.has(activeFilter.key)) activeFilter = { kind: 'all' };
+  else if (activeFilter.kind === 'flower' && !wantedFamilies.some((key) => families.has(key))) activeFilter = { kind: 'all' };
   else if (activeFilter.kind === 'review' && !hasReview) activeFilter = { kind: 'all' };
+  const wantedActive = familyKeys(activeFilter);
 
   const cards: Card[] = [];
   for (const row of rows) {
     const { bouquet } = row;
     if (activeFilter.kind === 'favorites' && bouquet.favorite !== true) continue;
 
-    const flowerKey = activeFilter.kind === 'flower' ? activeFilter.key : null;
     const eligible = row.sizes.filter(
       (info) =>
-        (flowerKey === null || info.fams.has(flowerKey)) &&
+        (wantedActive.length === 0 || wantedActive.some((key) => info.fams.has(key))) &&
         matchesSizeSearch117(info.search, info.combinedSearch, sought),
     );
     if (eligible.length === 0) continue;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { budgetChoice117, budgetView117, mxn117 } from './budgetPanel117';
 import type { BudgetData117 } from './budgetPanel117';
 import type { Offer117 } from '../../../shared/src/domain/budget117';
+import { fromModel117, type Supply117 } from '../../../shared/src/domain/bouquet-size117';
 
 const makeData = (workshop = 'taller', sessionKey = 's1'): BudgetData117 => ({
   sessionKey,
@@ -28,6 +29,28 @@ const staleOffer: Offer117 = {
 };
 
 const data = makeData();
+
+const line = { materialId: 'm', measure: 'unidad' as const, qty: '1', alternatives: [] };
+const hiddenFixture = (...hidden: (string | null)[]) => {
+  const bouquet = fromModel117({
+    id: 'b', name: 'Ramo ficticio', recipe: [line], active: true,
+    variants: [{ id: 'grande', label: 'Grande', multiplier: '1', recipe117: [{ ...line, qty: '2' }] }],
+  });
+  for (const size of bouquet.sizes) {
+    if (hidden.includes(size.id)) size.hidden = true;
+  }
+  return bouquet;
+};
+const supply: Supply117 = {
+  id: 'm', name: 'Flor ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo',
+  packagePriceCents: 100, unitsPerPackage: 1, applyFactor: true, active: true,
+};
+const budgetData = (...hidden: (string | null)[]): BudgetData117 => ({
+  ...makeData(),
+  bouquets: [hiddenFixture(...hidden)],
+  supplies: new Map([[supply.id, supply]]),
+  factors: [{ id: 'base', label: 'Base', multiplier: '2', isBase: true }],
+});
 
 describe('budgetPanel117', () => {
   it('formats whole pesos and cents exactly', () => {
@@ -59,5 +82,12 @@ describe('budgetPanel117', () => {
 
   it('rejects a stale offer missing from an empty catalogue', () => {
     expect(budgetChoice117(data, '1200', staleOffer)).toBeNull();
+  });
+
+  it('F3 omits hidden variant and base derived from #649 sizes118 without new writer flags', () => {
+    const hiddenVariant = budgetView117(budgetData('grande'), '1000');
+    expect(hiddenVariant.fits.map((offer) => [offer.sizeId, offer.normalCents])).toEqual([[null, 200]]);
+    const hiddenBase = budgetView117(budgetData(null), '1000');
+    expect(hiddenBase.fits.map((offer) => [offer.sizeId, offer.normalCents])).toEqual([['grande', 400]]);
   });
 });

@@ -1,15 +1,20 @@
 import * as React from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import type { TextStyle, ViewStyle } from 'react-native';
 import { HomeGlyph117 } from './HomeGlyph117';
-import { mxn117 } from './budgetPanel117';
-import { EButton, EDetail, EText, ui117 } from './EditorControls117';
+import { EButton, EText } from './EditorControls117';
+import { paperTone118 } from './EditorPaper118';
 import type { EditorProps117 } from './editor117';
+
+function splitDetail117(detail: string): [string, string] {
+  const cut = detail.lastIndexOf(' · ');
+  if (cut <= 0) return [detail, ''];
+  return [detail.slice(0, cut), detail.slice(cut + 3)];
+}
 
 export function EditorRecipe117(props: EditorProps117): React.ReactElement {
   const { opt, look, emit } = props;
-  const ui = ui117(look);
-  const { sz } = ui;
+  const palette = paperTone118(look, 'blanca');
   const [qtyDraft, setQtyDraft] = React.useState<{ id: string; text: string } | null>(null);
 
   const changeQty = (id: string, value: string) => {
@@ -44,35 +49,35 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
     setQtyDraft(null);
   };
 
+  const web = look.scale > 1;
+  const px = (value: number): number => (web ? value * look.scale : value);
   const tight = look.width <= 360;
-  const stackGap = sz(look.width >= 851 ? 13 : 12);
-  const lineGap = sz(12);
-
-  const titleSize = look.width >= 1060 ? 24.8 : 22.72;
-  const titleLine = look.width >= 1060 ? 30.256 : 27.7184;
-
-  const stepWidth = sz(tight ? 148 : 160);
-  const stepHeight = sz(54);
-  const buttonSize = sz(48);
-  const qtyWidth = sz(tight ? 50 : 62);
-  const qtyHeight = sz(50);
-  const rowBasis = sz(110);
-  const stepWraps = look.width - 40 < stepWidth;
+  const stepWidth = Math.max(148, px(tight ? 148 : 156));
+  const stepHeight = px(50);
+  const buttonSize = Math.max(48, px(48));
+  const qtyWidth = Math.max(48, px(tight ? 48 : 52));
+  const qtyHeight = Math.max(48, px(46));
+  const rowBasis = px(126);
+  const stepWraps = look.width / look.scale <= 340 || look.width / look.scale - 42 < 292;
 
   const rowStyle: ViewStyle = {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    minHeight: sz(54),
-    columnGap: sz(12),
-    rowGap: sz(8),
+    minHeight: px(54),
+    columnGap: px(10),
+    rowGap: px(6),
+    paddingVertical: px(7),
+    borderBottomWidth: 1,
+    borderBottomColor: palette.hairline,
   };
 
   const leftStyle: ViewStyle = {
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: rowBasis,
-    gap: sz(2),
+    gap: px(2),
+    minWidth: 0,
   };
 
   const stepStyle: ViewStyle = {
@@ -85,19 +90,17 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
     justifyContent: 'center',
     flexGrow: 0,
     flexShrink: 0,
-    borderWidth: sz(1),
-    borderColor: ui.edge,
-    borderRadius: sz(4),
-    backgroundColor: ui.paper,
-    ...(stepWraps
-      ? { rowGap: sz(4), columnGap: sz(4), paddingVertical: sz(2) }
-      : {}),
+    borderWidth: px(1),
+    borderColor: palette.hairline,
+    borderRadius: px(6),
+    backgroundColor: look.night ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.55)',
+    ...(stepWraps ? { rowGap: px(2), columnGap: px(2), paddingVertical: px(2) } : {}),
   };
 
   const stepButtonStyle: ViewStyle = {
     width: buttonSize,
     minWidth: buttonSize,
-    minHeight: sz(52),
+    minHeight: px(48),
     paddingHorizontal: 0,
     paddingVertical: 0,
     flexGrow: 0,
@@ -109,196 +112,114 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
     minHeight: qtyHeight,
     paddingHorizontal: 0,
     paddingVertical: 0,
-    color: ui.ink,
-    backgroundColor: ui.input,
-    borderRadius: sz(4),
+    color: palette.ink,
+    backgroundColor: look.night ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.65)',
+    borderRadius: px(4),
     textAlign: 'center',
     textAlignVertical: 'center',
-    fontSize: sz(16),
-    lineHeight: sz(24),
+    fontSize: px(15.36),
+    lineHeight: px(22),
     flexGrow: stepWraps ? 1 : 0,
     flexShrink: stepWraps ? 1 : 0,
   };
 
-  const inputFontFamily = ui.body;
+  const inputFontFamily = look.fonts ? 'Jakarta400' : undefined;
 
   return (
-    <View testID="editor-recipe" style={{ gap: stackGap }}>
-      <EText
-        look={look}
-        size={titleSize}
-        line={titleLine}
-        face="serif"
-        color={ui.ink}
-        title
-      >
-        ¿Qué lleva este ramo?
-      </EText>
-
-      {!opt.custom ? (
-        <EText
-          look={look}
-          size={13.68}
-          line={20.25}
-          face="body"
-          color={ui.muted}
-        >
-          Estos ajustes solo cambian tu cotización.
+    <View testID="editor-recipe" style={{ gap: px(9) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <EText look={look} size={look.width >= 1060 ? 24.8 : 22.72} line={look.width >= 1060 ? 30.26 : 27.72} face="serif" color={palette.ink} title>
+          Receta
         </EText>
-      ) : null}
+        <EText look={look} size={13.44} line={19.2} color={palette.muted}>
+          {`${opt.lines.length} flores e insumos`}
+        </EText>
+      </View>
 
       {opt.lines.length === 0 ? (
-        <EText
-          look={look}
-          size={15.36}
-          line={23.04}
-          face="body"
-          color={ui.muted}
-        >
+        <EText look={look} size={15.04} line={22} color={palette.muted}>
           Elige las flores, el papel y los detalles.
         </EText>
       ) : (
-        <View style={{ gap: lineGap }}>
+        <View>
           {opt.lines.map((line, index) => {
-            const nameText =
-              typeof line.recipeName === 'string' ? line.recipeName : line.name;
+            const nameText = typeof line.recipeName === 'string' ? line.recipeName : line.name;
             const detailText =
               typeof line.recipeDetail === 'string'
                 ? line.recipeDetail
                 : typeof line.detail === 'string'
                   ? line.detail
                   : '';
+            const [detailLine, lineAmount] = splitDetail117(detailText);
             return (
-            <View key={line.id} style={rowStyle}>
-              <View style={leftStyle}>
-                <EText
-                  look={look}
-                  size={15.36}
-                  line={23.04}
-                  face="semi"
-                  color={ui.ink}
-                >
-                  {nameText}
-                </EText>
-                {detailText.length > 0 ? (
-                  <EText
+              <View key={line.id} style={rowStyle}>
+                <View style={leftStyle}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+                    <EText look={look} size={15.36} line={22} face="semi" color={palette.ink} style={{ flexShrink: 1 }}>
+                      {nameText}
+                    </EText>
+                    {lineAmount.length > 0 ? (
+                      <EText look={look} size={14.72} line={22} face="semi" color={palette.ink} style={{ marginLeft: 'auto' }}>
+                        {lineAmount}
+                      </EText>
+                    ) : null}
+                  </View>
+                  {detailLine.length > 0 ? (
+                    <EText look={look} size={13.28} line={19} color={palette.muted}>
+                      {detailLine}
+                    </EText>
+                  ) : null}
+                </View>
+
+                <View style={stepStyle}>
+                  <EButton
                     look={look}
-                    size={13.68}
-                    line={20.25}
-                    face="body"
-                    color={ui.muted}
+                    label={`Quitar ${line.name}`}
+                    id={`editor-minus-${index}`}
+                    onPress={() => {
+                      emit('minus', line.id);
+                    }}
+                    style={stepButtonStyle}
                   >
-                    {detailText}
-                  </EText>
-                ) : null}
+                    <EText look={look} size={20} line={24} face="semi" color={palette.ink}>
+                      −
+                    </EText>
+                  </EButton>
+
+                  <TextInput
+                    testID={`editor-qty-${index}`}
+                    accessibilityLabel={`Cantidad de ${line.name}`}
+                    value={qtyDraft !== null && qtyDraft.id === line.id ? qtyDraft.text : line.qty}
+                    onChangeText={(value: string) => {
+                      changeQty(line.id, value);
+                    }}
+                    onBlur={() => {
+                      blurQty(line.id);
+                    }}
+                    keyboardType="decimal-pad"
+                    allowFontScaling={!web}
+                    style={[qtyStyle, inputFontFamily !== undefined ? { fontFamily: inputFontFamily } : null]}
+                  />
+
+                  <EButton
+                    look={look}
+                    label={`Añadir ${line.name}`}
+                    id={`editor-plus-${index}`}
+                    onPress={() => {
+                      emit('plus', line.id);
+                    }}
+                    style={stepButtonStyle}
+                  >
+                    <EText look={look} size={20} line={24} face="semi" color={palette.ink}>
+                      +
+                    </EText>
+                  </EButton>
+                </View>
               </View>
-
-              <View style={stepStyle}>
-                <EButton
-                  look={look}
-                  label={`Quitar ${line.name}`}
-                  id={`editor-minus-${index}`}
-                  onPress={() => {
-                    emit('minus', line.id);
-                  }}
-                  style={stepButtonStyle}
-                >
-                  <EText
-                    look={look}
-                    size={20}
-                    line={24}
-                    face="semi"
-                    color={ui.ink}
-                  >
-                    −
-                  </EText>
-                </EButton>
-
-                <TextInput
-                  testID={`editor-qty-${index}`}
-                  accessibilityLabel={`Cantidad de ${line.name}`}
-                  value={
-                    qtyDraft !== null && qtyDraft.id === line.id
-                      ? qtyDraft.text
-                      : line.qty
-                  }
-                  onChangeText={(value: string) => {
-                    changeQty(line.id, value);
-                  }}
-                  onBlur={() => {
-                    blurQty(line.id);
-                  }}
-                  keyboardType="decimal-pad"
-                  allowFontScaling={ui.allow}
-                  style={[
-                    qtyStyle,
-                    inputFontFamily !== undefined
-                      ? { fontFamily: inputFontFamily }
-                      : null,
-                  ]}
-                />
-
-                <EButton
-                  look={look}
-                  label={`Añadir ${line.name}`}
-                  id={`editor-plus-${index}`}
-                  onPress={() => {
-                    emit('plus', line.id);
-                  }}
-                  style={stepButtonStyle}
-                >
-                  <EText
-                    look={look}
-                    size={20}
-                    line={24}
-                    face="semi"
-                    color={ui.ink}
-                  >
-                    +
-                  </EText>
-                </EButton>
-              </View>
-            </View>
             );
           })}
         </View>
       )}
-
-      <View
-        testID="editor-total"
-        style={{
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderColor: ui.border,
-          paddingVertical: sz(10),
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          columnGap: sz(12),
-          rowGap: sz(4),
-        }}
-      >
-        <EText
-          look={look}
-          size={15.36}
-          line={23.04}
-          face="semi"
-          color={ui.ink}
-          style={{ flexShrink: 1 }}
-        >
-          Precio final
-        </EText>
-        <EText
-          look={look}
-          size={22.5}
-          line={27.45}
-          face="serif"
-          color={ui.ink}
-        >
-          {mxn117(opt.final ?? 0)}
-        </EText>
-      </View>
 
       <EButton
         look={look}
@@ -307,77 +228,14 @@ export function EditorRecipe117(props: EditorProps117): React.ReactElement {
         onPress={() => {
           emit('addLine');
         }}
-        style={{ minHeight: sz(56) }}
+        style={{ minHeight: 48, alignSelf: 'flex-start', paddingHorizontal: 4 }}
       >
-        <EText
-          look={look}
-          size={14.72}
-          line={19.13}
-          face="semi"
-          color={ui.link}
-          style={{ flexShrink: 1, textAlign: 'center' }}
-        >
-          <EText
-            look={look}
-            size={18}
-            line={19.13}
-            face="semi"
-            color={ui.link}
-          >
-            ＋
-          </EText>
-          <EText
-            look={look}
-            size={14.72}
-            line={19.13}
-            face="semi"
-            color={ui.link}
-            style={{ textDecorationLine: 'underline' }}
-          >
-            {' '}Añadir flores e insumos
-          </EText>
+        <HomeGlyph117 icon="plus" color={palette.ink} size={18} />
+        <EText look={look} size={14.72} line={19.13} face="semi" color={palette.ink} style={{ textDecorationLine: 'underline', flexShrink: 1 }}>
+          Añadir flores e insumos
         </EText>
       </EButton>
 
-      <EDetail
-        look={look}
-        label="Cómo cambiar cantidades"
-        id="editor-how"
-        initial={false}
-      >
-        <EText
-          look={look}
-          size={13.68}
-          line={20.25}
-          face="body"
-          color={ui.muted}
-        >
-          Usa − hasta llegar a cero para quitar. También puedes escribir 0.5
-          para medio paquete.
-        </EText>
-      </EDetail>
-
-      <EButton
-        look={look}
-        label="Guardar como ramo nuevo"
-        id="editor-newModel"
-        onPress={() => {
-          emit('newModel');
-        }}
-        style={{ minHeight: sz(56) }}
-      >
-         <HomeGlyph117 icon="flower" color={ui.link} size={18} />
-        <EText
-          look={look}
-          size={14.72}
-          line={19.13}
-          face="semi"
-          color={ui.link}
-          style={{ flexShrink: 1, textAlign: 'center' }}
-        >
-          Guardar como ramo nuevo
-        </EText>
-      </EButton>
     </View>
   );
 }
