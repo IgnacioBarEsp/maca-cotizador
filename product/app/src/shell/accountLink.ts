@@ -141,7 +141,7 @@ export interface UnsentSummary {
   recovered: number;
 }
 
-const CATALOG: readonly EntityName[] = ['setting', 'material', 'model'];
+const CATALOG: readonly EntityName[] = ['setting', 'material', 'model', 'calendarMeta118', 'pageMeta118'];
 
 function summarize(ops: Operation[], records: Map<string, LocalRecord>, photos: number, conflicts: Conflict[] = [], recovered = 0): UnsentSummary {
   ops = [...ops, ...conflicts.map((conflict) => conflict.op)];

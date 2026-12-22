@@ -13,7 +13,7 @@ import { loadPage117, priceRows117, savePage117 } from './pageStore117';
 import { PageConflictError117, PageStaleError117, type PageChange117, type PageSource117 } from './myPageTypes117';
 
 const NOW = '2026-12-18T22:00:00Z';
-const BEFORE = '2026-12-01T00:00:00Z';
+const BEFORE = '2026-12-17T22:00:00Z';
 const KEY_A = 'a'.repeat(32);
 
 type Raw = Record<string, unknown>;
@@ -115,7 +115,7 @@ function remoteSnapshot117(local: LocalRecord, op: Operation): RemoteRecord {
 /** Synthetic Worker answer for the single visibility companion operation through the real engine path. */
 async function ackPageVisibility117(
   store: MemoryRecordStore,
-  result: (op: Operation, current: { model: LocalRecord; setting: LocalRecord }) => OpResult,
+  result: (op: Operation, current: { model: LocalRecord; setting: LocalRecord; pageMeta: LocalRecord }) => OpResult,
 ): Promise<Operation> {
   const pending = await store.listPending();
   expect(pending).toHaveLength(1);
@@ -123,12 +123,13 @@ async function ackPageVisibility117(
   const model = await store.getRecord('model', op.entityId);
   const settingId = op.pageVisibility117?.settingId;
   const setting = settingId ? await store.getRecord('setting', settingId) : null;
-  if (!model || !setting) throw new Error('Faltan registros locales para el ACK sintético.');
+  const pageMeta = await store.getRecord('pageMeta118', 'global');
+  if (!model || !setting || !pageMeta) throw new Error('Faltan registros locales para el ACK sintético.');
   const epoch = (await store.getMeta('epoch')) ?? '';
   const engine = new SyncEngine(store, {
     push: async () => ({
       status: 200,
-      body: { epoch, results: [result(op, { model, setting })] },
+      body: { epoch, results: [result(op, { model, setting, pageMeta })] },
     }),
     pull: async () => ({
       status: 200,
@@ -183,11 +184,13 @@ const live = () => true;
 async function publicPage117(store: MemoryRecordStore) {
   const records = await store.listRecords();
   const setting = records.find((entry) => entry.entity === 'setting' && entry.id === SETTING_ID && !entry.deleted);
+  const meta = records.find((entry) => entry.entity === 'pageMeta118' && entry.id === 'global' && !entry.deleted);
   return buildPublicPage117({
     models: records.filter((entry) => entry.entity === 'model' && !entry.deleted).map((entry) => ({ id: entry.id, fields: entry.fields })),
     setting: setting?.fields ?? null,
     materials: new Map(records.filter((entry) => entry.entity === 'material' && !entry.deleted).map((entry) => [entry.id, entry.fields as unknown as CostReview117])),
     blockedKeys: new Set<string>(),
+    pageMeta: meta?.fields ?? null,
     now: NOW,
   });
 }
@@ -258,6 +261,37 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       sizes: { base: 78000 }, authorizedAt: NOW, generation: saved.page.priceDecision!.generation,
     });
     expect(priceStatus117(hidden.page.prices, priceRows117(hidden))).toBe('Precios ocultos. Conservamos tu selección por ramo.');
+  });
+
+  it('«Ya revisé los costos de hoy» escribe solo costChecked117 en el material real y conserva precio y ajuste', async () => {
+    const { deps, store } = await setup(
+      { page117: JSON.stringify({ visible: true }) },
+      { page117: JSON.stringify({ prices: 'all' }) },
+      { costChecked117: null },
+    );
+    await store.applyPullPage([
+      record('material', 'm-extra', materialFields({ name: 'Eucalipto ficticio', costChecked117: null }), 1, 10),
+    ], {});
+    const before = await loadPage117(deps, live, NOW);
+    expect(before.bouquets[0]!.costUnreviewed).toBe(true);
+    expect(before.page.prices).toBe('all');
+    const materialBefore = (await store.getRecord('material', 'm-rosa'))!;
+    const otherBefore = (await store.getRecord('material', 'm-extra'))!;
+    const settingBefore = (await store.getRecord('setting', SETTING_ID))!;
+    const saved = await savePage117(deps, live, before, { kind: 'review-costs' }, NOW);
+    expect(saved.bouquets[0]!.costUnreviewed).toBe(false);
+    const materialAfter = (await store.getRecord('material', 'm-rosa'))!;
+    expect(Object.keys(materialAfter.fields).filter((key) => materialAfter.fields[key] !== materialBefore.fields[key]))
+      .toEqual(['costChecked117']);
+    expect(materialAfter.fields.costChecked117).toBe(NOW);
+    expect(materialAfter.fields.packagePriceCents).toBe(30000);
+    expect(await store.getRecord('material', 'm-extra')).toEqual(otherBefore);
+    expect(await store.getRecord('setting', SETTING_ID)).toEqual(settingBefore);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]!.op).toMatchObject({
+      entity: 'material', entityId: 'm-rosa', kind: 'update', fields: { costChecked117: NOW },
+    });
   });
 
   it('una decisión por ramo excluye copias viejas y pregunta si otro teléfono cambió la selección', async () => {
@@ -421,12 +455,13 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(JSON.parse(String(setting?.fields.page117))).toEqual({
       prices: 'off', published: { bouquets: true },
     });
-    await ackPageVisibility117(store, (op, { model, setting: currentSetting }) => ({
+    const acked = await ackPageVisibility117(store, (op, { model, setting: currentSetting, pageMeta }) => ({
       opId: op.opId,
       status: 'applied',
       record: remoteSnapshot117(model, op),
-      related: [remoteSnapshot117(currentSetting, op)],
+      related: [remoteSnapshot117(currentSetting, op), remoteSnapshot117(pageMeta, op)],
     }));
+    expect(acked.pageVisibility117?.pageMeta).toMatchObject({ create: true, baseRevision: 0 });
     expect(await store.listPending()).toEqual([]);
     expect(await store.listFailed()).toEqual([]);
     expect(await store.listConflicts()).toEqual([]);
@@ -439,6 +474,158 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const publicPage = await publicPage117(store);
     expect(publicPage.published.bouquets).toBe(true);
     expect(publicPage.bouquets).toEqual([]);
+  });
+
+  it('un Worker anterior que rechaza pageMeta retiene la cola y el borrador sin p?rdida; el redespliegue la aplica', async () => {
+    const { deps, store } = await setup();
+    const base = await loadPage117(deps, live, NOW);
+    await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
+    const before = await store.listPending();
+    expect(before).toHaveLength(1);
+    const opId = before[0]!.op.opId;
+    await ackPageVisibility117(store, (operation, { model }) => ({
+      opId: operation.opId,
+      status: 'invalid',
+      reason: 'bad_page_visibility117',
+      record: {
+        entity: 'model', id: model.id, revision: 1, lastOpId: null, updatedBy: 'ficticio', seq: model.seq,
+        deleted: false, fields: modelFields(),
+      },
+    }));
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.listPending()).toMatchObject([{ op: { opId, pageVisibility117: { pageMeta: { create: true } } } }]);
+    const localModel = await store.getRecord('model', 'r-luna');
+    expect(readModelPage117(localModel?.fields.page117)).toEqual({ visible: true });
+    expect(JSON.parse(String((await store.getRecord('setting', SETTING_ID))?.fields.page117))).toEqual({
+      prices: 'off', published: { bouquets: true },
+    });
+    expect(await store.getRecord('pageMeta118', 'global')).toMatchObject({ deleted: false, fields: { publishedBouquets: true } });
+
+    await ackPageVisibility117(store, (operation, { model, setting, pageMeta }) => ({
+      opId: operation.opId,
+      status: 'applied',
+      record: remoteSnapshot117(model, operation),
+      related: [remoteSnapshot117(setting, operation), remoteSnapshot117(pageMeta, operation)],
+    }));
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toEqual([]);
+    const page = await publicPage117(store);
+    expect(page.published.bouquets).toBe(true);
+    expect(page.bouquets.map((entry) => entry.id)).toEqual(['r-luna']);
+  });
+
+  it('legado realista con published.bouquets=true y cero visibles cae al paquete hasta que una decisi?n v1.18 escribe el lateral', async () => {
+    const { deps, store } = await setup(
+      { page117: JSON.stringify({ visible: false }) },
+      { page117: JSON.stringify({ prices: 'off', published: { bouquets: true } }) },
+    );
+    let source = await loadPage117(deps, live, NOW);
+    expect(source.page.published).toEqual({ bouquets: true });
+    expect(source.meta?.publishedBouquets).toBeUndefined();
+    let page = await publicPage117(store);
+    expect(page.published.bouquets).toBe(false);
+    expect(page.bouquets).toEqual([]);
+    expect(page.capabilities).toContain('bouquets-explicit-v118');
+
+    // New v1.18 explicit hidden decision writes the lateral together with canonical and keeps zero authoritative.
+    source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: false } }, NOW);
+    expect(source.meta?.publishedBouquets).toBe(true);
+    expect(source.metaRevision).toBe(0);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.op.pageVisibility117?.pageMeta).toMatchObject({
+      create: true,
+      baseRevision: 0,
+      fields: { version: 1, publishedBouquets: true },
+    });
+    page = await publicPage117(store);
+    expect(page.published.bouquets).toBe(true);
+    expect(page.bouquets).toEqual([]);
+    await ackPageVisibility117(store, (op, { model, setting, pageMeta }) => ({
+      opId: op.opId,
+      status: 'applied',
+      record: remoteSnapshot117(model, op),
+      related: [remoteSnapshot117(setting, op), remoteSnapshot117(pageMeta, op)],
+    }));
+    expect((await store.getRecord('pageMeta118', 'global'))?.fields).toMatchObject({ publishedBouquets: true });
+
+    // Showing the bouquet again respects visibility and keeps the marker.
+    source = await loadPage117(deps, live, NOW);
+    source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
+    source = await savePage117(deps, live, source, { kind: 'model', id: 'r-luna', page: { visible: false } }, NOW);
+    page = await publicPage117(store);
+    expect(page.published.bouquets).toBe(true);
+    expect(page.bouquets).toEqual([]);
+  });
+
+  it('destacar, quitar destacada y actualizar metadatos conservan publishedBouquets en el lateral', async () => {
+    const { deps, store } = await setup({}, {
+      page117: JSON.stringify({
+        prices: 'off',
+        reviews: [{ id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true }],
+      }),
+    });
+    await store.applyPullPage([
+      record('pageMeta118', 'global', { version: 1, publishedBouquets: true, reviews: '[]' }, 1, 10),
+    ], {});
+    let source = await loadPage117(deps, live, NOW);
+    expect(source.meta?.publishedBouquets).toBe(true);
+    source = await savePage117(deps, live, source, { kind: 'featured', id: 'r1' }, NOW);
+    expect(await store.getRecord('pageMeta118', 'global')).toMatchObject({
+      fields: { publishedBouquets: true, featuredReviewId: 'r1' },
+    });
+    await ackPending117(store);
+    source = await loadPage117(deps, live, NOW);
+    expect(source.meta).toMatchObject({ publishedBouquets: true, featuredReviewId: 'r1' });
+    source = await savePage117(deps, live, source, { kind: 'featured', id: null }, NOW);
+    await ackPending117(store);
+    const cleared = await store.getRecord('pageMeta118', 'global');
+    expect(cleared?.fields).toMatchObject({ publishedBouquets: true, featuredReviewId: null });
+  });
+
+  it('fusiona campos de metadatos de una reseña entre teléfonos y pregunta si ambos cambian el mismo campo', async () => {
+    const { deps, store } = await setup({}, {
+      page117: JSON.stringify({
+        prices: 'off',
+        reviews: [{ id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true }],
+      }),
+    });
+    const baseMeta = {
+      version: 1, publishedBouquets: true,
+      reviews: JSON.stringify([{ id: 'r1', key: KEY_A, source: 'whatsapp', quote: 'Cita base', tag: 'Motivo base' }]),
+    };
+    await store.applyPullPage([record('pageMeta118', 'global', baseMeta, 1, 10)], {});
+    const base = await loadPage117(deps, live, NOW);
+    // Otro teléfono cambia solo la cita antes de que este guarde el cambio de red.
+    await store.applyPullPage([
+      record('pageMeta118', 'global', {
+        ...baseMeta,
+        reviews: JSON.stringify([{ id: 'r1', key: KEY_A, source: 'whatsapp', quote: 'Cita de la otra', tag: 'Motivo base' }]),
+      }, 2, 11),
+    ], {});
+    const review = { id: 'r1', key: KEY_A, alt: 'Reseña ficticia', visible: true };
+    await savePage117(deps, live, base, {
+      kind: 'review', action: 'update', review,
+      meta: { id: 'r1', key: KEY_A, source: 'instagram', quote: 'Cita base', tag: 'Motivo base' },
+    }, NOW);
+    const merged = await store.getRecord('pageMeta118', 'global');
+    expect(JSON.parse(String(merged?.fields.reviews))).toEqual([
+      { id: 'r1', key: KEY_A, source: 'instagram', quote: 'Cita de la otra', tag: 'Motivo base' },
+    ]);
+    expect(merged?.fields).toMatchObject({ publishedBouquets: true });
+    await ackPending117(store);
+
+    const current = await loadPage117(deps, live, NOW);
+    await store.applyPullPage([
+      record('pageMeta118', 'global', {
+        version: 1, publishedBouquets: true,
+        reviews: JSON.stringify([{ id: 'r1', key: KEY_A, source: 'instagram', quote: 'Cita del tercero', tag: 'Motivo base' }]),
+      }, 3, 12),
+    ], {});
+    await expect(savePage117(deps, live, current, {
+      kind: 'review', action: 'update', review,
+      meta: { id: 'r1', key: KEY_A, source: 'instagram', quote: 'Cita mía', tag: 'Motivo base' },
+    }, NOW)).rejects.toBeInstanceOf(PageConflictError117);
   });
 
   it('foto o 3D de un ramo que sigue oculto no vuelve Ramos autoritativo; solo decidir su visibilidad lo marca', async () => {
@@ -556,7 +743,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(source.bouquets[0]!.page).toEqual({
       visible: false, slug: 'legado-dos', glb: 'assets/3d-web-v2/legado-dos.glb',
     });
-    expect((await publicPage117(legacy.store)).published.bouquets).toBe(true);
+    expect((await publicPage117(legacy.store)).published.bouquets).toBe(false);
     expect(JSON.parse(String((await legacy.store.getRecord('setting', SETTING_ID))?.fields.page117))).toEqual(legacyPage);
     expect((await legacy.store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
 
@@ -597,7 +784,10 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       entityId: 'r-luna',
       pageVisibility117: { settingId: SETTING_ID, settingBaseRevision: 1, visible: true },
     });
-    expect(calls[0]?.companions).toEqual([expect.objectContaining({ entity: 'setting', id: SETTING_ID })]);
+    expect(calls[0]?.companions).toEqual([
+      expect.objectContaining({ entity: 'setting', id: SETTING_ID }),
+      expect.objectContaining({ entity: 'pageMeta118', id: 'global', fields: expect.objectContaining({ publishedBouquets: true }) }),
+    ]);
     expect(await store.listPending()).toEqual([]);
     expect(await store.listFailed()).toEqual([]);
     expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
@@ -657,9 +847,42 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const stored = await store.getRecord('model', 'r-luna');
     expect(readModelPage117(stored?.fields.page117)).toBeNull();
     expect((await store.getRecord('setting', SETTING_ID))?.fields.page117).toBeUndefined();
+    expect((await store.getRecord('pageMeta118', 'global'))?.deleted).toBe(true);
     const publicPage = await publicPage117(store);
     expect(publicPage.published.bouquets).toBe(false);
     expect(publicPage.bouquets).toEqual([]);
+  });
+
+  it('tras un fallo con tombstone local, un nuevo intento crea pageMeta118 de nuevo y publica sin perdida', async () => {
+    const { deps, store } = await setup();
+    const base = await loadPage117(deps, live, NOW);
+    await savePage117(deps, live, base, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
+    await ackPageVisibility117(store, (operation, { model }) => ({
+      opId: operation.opId,
+      status: 'applied',
+      record: remoteSnapshot117(model, operation),
+      related: [],
+    }));
+    expect((await store.getRecord('pageMeta118', 'global'))?.deleted).toBe(true);
+    expect(await store.listFailed()).toHaveLength(1);
+    expect(await store.listPending()).toEqual([]);
+
+    const retryBase = await loadPage117(deps, live, NOW);
+    expect(retryBase.bouquets[0]?.page.visible).toBe(false);
+    const retried = await savePage117(deps, live, retryBase, { kind: 'model', id: 'r-luna', page: { visible: true } }, NOW);
+    expect(retried.meta?.publishedBouquets).toBe(true);
+    const pending = await store.listPending();
+    expect(pending).toMatchObject([{ op: { pageVisibility117: { pageMeta: { create: true, baseRevision: 0 } } } }]);
+    await ackPageVisibility117(store, (operation, { model, setting, pageMeta }) => ({
+      opId: operation.opId,
+      status: 'applied',
+      record: remoteSnapshot117(model, operation),
+      related: [remoteSnapshot117(setting, operation), remoteSnapshot117(pageMeta, operation)],
+    }));
+    expect((await store.getRecord('pageMeta118', 'global'))?.deleted).toBe(false);
+    const page = await publicPage117(store);
+    expect(page.published.bouquets).toBe(true);
+    expect(page.bouquets.map((entry) => entry.id)).toEqual(['r-luna']);
   });
 
   it('conserva autoridad separada de Blog y Redes al quitar u ocultar el último de cada tipo', async () => {
@@ -739,7 +962,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       const stored = await store.getRecord('setting', SETTING_ID);
       expect(JSON.parse(String(stored?.fields.page117)).published, name).toEqual(mark);
       expect((await publicPage117(store)).published, name).toEqual({
-        bouquets: true, reviews: true, blog: true, redes: true,
+        bouquets: false, reviews: true, blog: true, redes: true,
       });
     }
   });
@@ -760,7 +983,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const stored = await store.getRecord('setting', SETTING_ID);
     expect(JSON.parse(String(stored?.fields.page117))).toEqual(legacyPage);
     expect((await publicPage117(store)).published).toEqual({
-      bouquets: true, reviews: true, blog: true, redes: true,
+      bouquets: false, reviews: true, blog: true, redes: true,
     });
     expect((await store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
   });

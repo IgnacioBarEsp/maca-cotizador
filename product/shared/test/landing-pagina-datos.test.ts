@@ -1,11 +1,16 @@
 // Respuesta 4 del orquestador (#565, tarea 3.2): la landing pone todo texto de /datos/pagina.json con textContent,
 // nunca con innerHTML. Corre landing/pagina-datos.js con un documento falso que falla si alguien escribe innerHTML.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildPublicPage117 } from '../src/domain/public-page117';
 import source from '../../../landing/pagina-datos.js?raw';
 import appSource from '../../../landing/app.js?raw';
-import landingsSource from '../../../landing/landings.js?raw';
+import marcoSource from '../../../landing/landings.js?raw';
+import vistasSource from '../../../landing/landings-vistas.js?raw';
 import indexSource from '../../../landing/index.html?raw';
 import ramosSource from '../../../landing/ramos.json?raw';
+
+// Los apartados viven en dos archivos desde #663: el marco y, al abrir el primero, su contenido.
+const landingsSource = `${marcoSource}\n${vistasSource}`;
 
 class FakeElement {
   readonly children: FakeElement[] = [];
@@ -45,7 +50,7 @@ interface Api {
     ramos: { id: string; nombre: string; slug?: string; descripcion?: string; tecnica?: string; foto?: string; glb?: string; precios?: { desde: number; tamanos: { etiqueta: string; centavos: number }[] } }[];
     vitrina: string | null;
     nosotras: Record<string, string>;
-    resenas: { foto: string; alt: string }[];
+    resenas: { foto: string; alt: string; id?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string; texto?: string; foto?: string; enlace?: string }[];
     publicado: { ramos: boolean; resenas: boolean; blog: boolean; redes: boolean };
   };
@@ -55,7 +60,7 @@ interface Api {
     ramos: { id: string; nombre: string; slug?: string }[];
     vitrina: string | null;
     nosotras: Record<string, string>;
-    resenas: { foto: string; alt: string }[];
+    resenas: { foto: string; alt: string; id?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string }[];
   }>;
   ponerTexto(el: FakeElement, valor: unknown): FakeElement;
@@ -129,7 +134,8 @@ describe('landing/pagina-datos.js', () => {
 
   it('app.js y landings.js compilan y leen /datos/pagina.json con respaldo', () => {
     expect(() => new Function(appSource)).not.toThrow();
-    expect(() => new Function(landingsSource)).not.toThrow();
+    expect(() => new Function(marcoSource)).not.toThrow();
+    expect(() => new Function(vistasSource)).not.toThrow();
     expect(appSource).toContain('cargarPagina');
     expect(landingsSource).toContain('cargarPagina');
   });
@@ -144,6 +150,40 @@ describe('landing/pagina-datos.js', () => {
     expect(page.entradas.map((e) => e.id)).toEqual(['p1', 'p2']);
     expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/p/Ficticio1/');
     expect(page.ramos[0]?.precios).toEqual({ desde: 85000, tamanos: [{ etiqueta: 'Chico', centavos: 85000 }, { etiqueta: 'Grande', centavos: 123450 }] });
+  });
+
+  it('normaliza opcionales de reseña y ordena la destacada primero sin confiar en valores inválidos', () => {
+    const api = load();
+    const page = api.normalizarPagina({
+      ...response,
+      reviews: [
+        { key: KEY('e'), alt: 'Uno', id: 'r1', source: 'whatsapp', quote: ' Cita ficticia ', tag: 'Pedido ficticio', background: '#f5e6d8' },
+        { key: KEY('f'), alt: 'Dos', id: 'r2', source: 'instagram' },
+        { key: KEY('9'), alt: 'Tres', id: 'bad id', source: 'tiktok', quote: 'x'.repeat(261), tag: 'y'.repeat(41), background: 'rojo' },
+        { key: KEY('8'), alt: 'Cuatro' },
+      ],
+      featuredReviewId: 'r2',
+    })!;
+    expect(page.resenas.map((resena) => resena.alt)).toEqual(['Dos', 'Uno', 'Tres', 'Cuatro']);
+    expect(page.resenas[0]).toEqual({ foto: KEY('f'), alt: 'Dos', id: 'r2', source: 'instagram', destacada: true });
+    expect(page.resenas[1]).toEqual({
+      foto: KEY('e'), alt: 'Uno', id: 'r1', source: 'whatsapp', quote: 'Cita ficticia', tag: 'Pedido ficticio', background: '#f5e6d8',
+    });
+    expect(page.resenas[2]).toEqual({ foto: KEY('9'), alt: 'Tres' });
+    const fig = api.crearResena(doc, page.resenas[1]);
+    expect(fig.children.map((child) => [child.tagName, child.className, child.textContent])).toEqual([
+      ['img', '', ''],
+      ['small', 'pagina-resena-red', 'WhatsApp'],
+      ['blockquote', 'pagina-resena-cita', 'Cita ficticia'],
+      ['span', 'pagina-resena-motivo', 'Pedido ficticio'],
+    ]);
+
+    const noMatch = api.normalizarPagina({
+      ...response,
+      reviews: [{ key: KEY('e'), alt: 'Uno', id: 'r1' }],
+      featuredReviewId: 'r9',
+    })!;
+    expect(noMatch.resenas).toEqual([{ foto: KEY('e'), alt: 'Uno', id: 'r1' }]);
   });
 
   it('una vitrina sin modelo publicado no se usa', () => {
@@ -258,6 +298,7 @@ describe('landing/pagina-datos.js', () => {
     const paquete = [{ id: 'frida', nombre: 'Frida', fotoNormalizada: 'assets/ramos-norm/frida.webp' }];
     const respuesta = {
       ...response,
+      capabilities: ['bouquets-explicit-v118'],
       bouquets: [],
       published: { bouquets: true, reviews: true, blog: true, redes: true },
     };
@@ -273,9 +314,61 @@ describe('landing/pagina-datos.js', () => {
     expect(api.combinarRamos(paquete, null).raw).toBe(paquete);
   });
 
+  it('respuesta pública real: un legado vacío sin señal deja el paquete nuevo; el vacío explícito v1.18 queda en cero', () => {
+    const api = load();
+    const paquete = (JSON.parse(ramosSource) as { ramos: { id: string; nombre: string }[] }).ramos;
+    expect(paquete.length).toBeGreaterThan(0);
+    const model = {
+      id: 'modelo-ficticio',
+      fields: {
+        name: 'Ramo ficticio', active: true, recipe: '[]',
+        page117: JSON.stringify({ visible: false }),
+      },
+    };
+    const legacy = buildPublicPage117({
+      models: [model],
+      setting: { page117: JSON.stringify({ prices: 'off' }) },
+      materials: new Map(),
+      blockedKeys: new Set(),
+      now: '2026-12-18T22:00:00Z',
+    });
+    expect(legacy.bouquets).toEqual([]);
+    expect(legacy.published.bouquets).toBe(false);
+    const legacyPage = api.normalizarPagina(legacy)!;
+    expect(api.grupoPublicado(legacyPage, 'ramos')).toBe(false);
+    expect(api.combinarRamos(paquete, legacyPage).raw).toBe(paquete);
+
+    const legacyMarked = buildPublicPage117({
+      models: [model],
+      setting: { page117: JSON.stringify({ prices: 'off', published: { bouquets: true } }) },
+      materials: new Map(),
+      blockedKeys: new Set(),
+      now: '2026-12-18T22:00:00Z',
+    });
+    expect(legacyMarked.published.bouquets).toBe(false);
+    const legacyMarkedPage = api.normalizarPagina(legacyMarked)!;
+    expect(api.grupoPublicado(legacyMarkedPage, 'ramos')).toBe(false);
+    expect(api.combinarRamos(paquete, legacyMarkedPage).raw).toBe(paquete);
+
+    const explicit = buildPublicPage117({
+      models: [model],
+      setting: { page117: JSON.stringify({ prices: 'off', published: { bouquets: true } }) },
+      materials: new Map(),
+      blockedKeys: new Set(),
+      pageMeta: { version: 1, reviews: '[]', publishedBouquets: true },
+      now: '2026-12-18T22:00:00Z',
+    });
+    expect(explicit.bouquets).toEqual([]);
+    expect(explicit.published.bouquets).toBe(true);
+    const explicitPage = api.normalizarPagina(explicit)!;
+    expect(api.grupoPublicado(explicitPage, 'ramos')).toBe(true);
+    expect(api.combinarRamos(paquete, explicitPage)).toEqual({ raw: [], modelosExtra: {}, vitrinaId: null });
+  });
+
   it('la señal publicada solo acepta el contrato vigente published como objeto por grupo', () => {
     const api = load();
     const published = api.normalizarPublicado({
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: true, reviews: false, blog: true, redes: false },
     });
     expect(published).toEqual({ ramos: true, resenas: false, blog: true, redes: false });
@@ -301,11 +394,14 @@ describe('landing/pagina-datos.js', () => {
     ]) {
       expect(api.normalizarPublicado(alias), JSON.stringify(alias)).toEqual(todosFalsos);
     }
-    const page = api.normalizarPagina({ version: 1, bouquets: [], published: { bouquets: true } })!;
+    const legacyEmpty = api.normalizarPagina({ version: 1, bouquets: [], published: { bouquets: true } })!;
+    expect(legacyEmpty.publicado).toEqual({ ramos: false, resenas: false, blog: false, redes: false });
+    const page = api.normalizarPagina({ version: 1, capabilities: ['bouquets-explicit-v118'], bouquets: [], published: { bouquets: true } })!;
     expect(page.publicado).toEqual({ ramos: true, resenas: false, blog: false, redes: false });
     expect('published' in page).toBe(false);
     expect(api.grupoPublicado({ publicado: { ramos: true } }, 'ramos')).toBe(true);
-    expect(api.grupoPublicado({ published: { bouquets: true } }, 'bouquets')).toBe(true);
+    expect(api.grupoPublicado({ published: { bouquets: true } }, 'bouquets')).toBe(false);
+    expect(api.grupoPublicado({ capabilities: ['bouquets-explicit-v118'], published: { bouquets: true }, bouquets: [] }, 'bouquets')).toBe(true);
     expect(api.grupoPublicado({ publicado: { ramos: true } }, 'bouquets')).toBe(true);
     expect(api.grupoPublicado({ published: { ramos: true } }, 'ramos')).toBe(false);
     expect(api.grupoPublicado({ published: true }, 'ramos')).toBe(false);
@@ -317,7 +413,7 @@ describe('landing/pagina-datos.js', () => {
     expect(landingsSource).toContain('grupoPublicadoPagina("blog")');
     expect(landingsSource).toContain('grupoPublicadoPagina("redes")');
     expect(landingsSource).toMatch(/renderRedesView\(container, feed\.map\(entradaAPostPublicada\), true\)/);
-    expect(landingsSource).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, paginaPublicada\.resenas\);/);
+    expect(landingsSource).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, base\.paginaPublicada\.resenas\);/);
     expect(landingsSource).toMatch(/if \(grupoPublicadoPagina\("blog"\)\) \{\s+blog\.hidden = true;/);
     expect(landingsSource).toContain('Pronto compartiremos más del taller.');
   });
@@ -360,7 +456,8 @@ describe('landing/pagina-datos.js', () => {
     expect(landingsSource).toContain('Pronto compartiremos más del taller.');
     // #blog elige el filtro del blog, y si Mi página llega tarde la nota solo sigue cuando ya se pidió embed.js.
     expect(landingsSource).toMatch(/if \(section === "blog"\) mostrarBlogEnFeed\(container\)/);
-    expect(landingsSource).toContain('nota.hidden = !igEmbedScriptPromise && !document.querySelector(\'script[data-maca-ig-embed="1"]\');');
+    expect(landingsSource).toContain('nota.hidden = !instagramPedido() && !document.querySelector(\'script[data-maca-ig-embed="1"]\');');
+    expect(landingsSource).toContain('instagramPedido: () => Boolean(igEmbedScriptPromise)');
   });
 
   it('una imagen de /datos/img que no carga vuelve a la foto del paquete o se oculta', () => {
@@ -589,6 +686,7 @@ describe('landing/app.js · catálogo (B1 y N1 de #565)', () => {
     // Ramos guardado y vacío: hero oculto y catálogo vacío, sin revivir el paquete.
     const vacia = api.normalizarPagina({
       version: 1,
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: true, reviews: false, blog: false, redes: false },
       bouquets: [],
     })!;
@@ -721,7 +819,7 @@ describe('landing/landings.js · reseñas publicadas (m5 de #565)', () => {
 
   it('la vista armada ya con reseñas publicadas también lleva la navegación', () => {
     const vista = landingsSource.slice(landingsSource.indexOf('function renderResenasView('), landingsSource.indexOf('const line1 = ['));
-    expect(vista).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, paginaPublicada\.resenas\);/);
+    expect(vista).toMatch(/container\.innerHTML = resenasNavHtml\(\);\s+renderResenasPublicadas\(container, base\.paginaPublicada\.resenas\);/);
     expect(fuente).not.toMatch(/container\.replaceChildren\(\)|container\.innerHTML/);
     expect(landingsSource).toMatch(/<\/section>\s+\$\{resenasNavHtml\(\)\}\s+`;\s+\}/);
     expect(landingsSource.match(/data-resenas-paquete>/g) ?? []).toHaveLength(2);

@@ -188,6 +188,117 @@ export function startSales117(today: string, days: number): string {
   return `${String(year).padStart(4, '0')}-${month}-${day}`;
 }
 
+export type SalesBucket543 = {
+  /** Start day of the bucket (`AAAA-MM-DD`, Monday for weekly buckets). */
+  key: string;
+  label: string;
+  paid: number;
+  balance: number;
+  total: number;
+  orders: number;
+};
+
+export type SalesChart543 = {
+  kind: 'day' | 'week';
+  buckets: SalesBucket543[];
+};
+
+const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] as const;
+
+function utcDate(value: string): Date | null {
+  const parsed = parseIsoDate(value);
+  if (parsed === null) return null;
+  const date = new Date(0);
+  date.setUTCFullYear(parsed.year, parsed.month - 1, parsed.day);
+  date.setUTCHours(0, 0, 0, 0);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function isoOf(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${String(y).padStart(4, '0')}-${m}-${d}`;
+}
+
+function dayDistance(from: string, to: string): number | null {
+  const a = utcDate(from);
+  const b = utcDate(to);
+  if (a === null || b === null) return null;
+  return Math.round((b.getTime() - a.getTime()) / 86400000);
+}
+
+function bucketLabel(key: string): string {
+  const parsed = parseIsoDate(key);
+  if (parsed === null) return key;
+  return `${parsed.day} ${MONTHS_SHORT[parsed.month - 1] ?? ''}`;
+}
+
+/** Orders by delivery day, or by week starting Monday when the inclusive range is longer than 10 days. */
+export function salesBuckets117(
+  rows: readonly Sale543[],
+  from: string,
+  to: string,
+): SalesChart543 | null {
+  const distance = dayDistance(from, to);
+  if (distance === null || distance < 0) return null;
+  if (!rows.every(isValidRow)) return null;
+  const kind: 'day' | 'week' = distance + 1 <= 10 ? 'day' : 'week';
+  const map = new Map<string, { paid: bigint; balance: bigint; total: bigint; orders: number }>();
+  const start = utcDate(from)!;
+  const end = utcDate(to)!;
+  const cursor = new Date(start.getTime());
+  if (kind === 'week') {
+    const weekday = (cursor.getUTCDay() + 6) % 7;
+    cursor.setUTCDate(cursor.getUTCDate() - weekday);
+  }
+  while (cursor.getTime() <= end.getTime()) {
+    map.set(isoOf(cursor), { paid: 0n, balance: 0n, total: 0n, orders: 0 });
+    cursor.setUTCDate(cursor.getUTCDate() + (kind === 'day' ? 1 : 7));
+  }
+  for (const row of rows) {
+    if (row.day < from || row.day > to) continue;
+    let key = row.day;
+    if (kind === 'week') {
+      const date = utcDate(row.day)!;
+      date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+      key = isoOf(date);
+    }
+    const bucket = map.get(key);
+    if (bucket === undefined) continue;
+    bucket.paid += BigInt(row.paid);
+    bucket.balance += BigInt(row.balance);
+    bucket.total += BigInt(row.total);
+    bucket.orders += 1;
+  }
+  const buckets: SalesBucket543[] = [];
+  for (const [key, value] of map) {
+    const paid = bigToSafeNumber(value.paid);
+    const balance = bigToSafeNumber(value.balance);
+    const total = bigToSafeNumber(value.total);
+    if (paid === null || balance === null || total === null) return null;
+    buckets.push({ key, label: bucketLabel(key), paid, balance, total, orders: value.orders });
+  }
+  return { kind, buckets };
+}
+
+type RankingRow543 = Extract<SalesView543, { kind: 'ok' }>['ranking'][number];
+
+/** Top five bouquets plus an aggregated «Otros» bucket, preserving sales117's ranking order. */
+export function salesTop117(ranking: readonly RankingRow543[]): RankingRow543[] {
+  if (ranking.length <= 5) return ranking.map((row) => ({ ...row }));
+  const top = ranking.slice(0, 5).map((row) => ({ ...row }));
+  const rest = ranking.slice(5);
+  let count = 0;
+  let total = 0;
+  for (const row of rest) {
+    count += row.count;
+    total += row.total;
+  }
+  top.push({ label: 'Otros', count, total });
+  return top;
+}
+
 export function salesRows117(
   orders: readonly OrderRecord[],
   payments: readonly Payment[],

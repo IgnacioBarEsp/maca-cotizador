@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 653,
+  "change": "portar-fechas-ventas-pagina-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-fechas-ventas-pagina-taller-v118 --strict --no-interactive: PASS tras el rebase sobre 074e3655 y actualizacion documental (E-653).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Artefactos del change presentes y actualizados: proposal, design, tasks, readiness, brownfield-baseline, spec delta, E-653 y 10-data-model 4.8 con laterales v1.18 y 72 h; runbook con F21 y pausa #651, 10-flujos con conteos de FLOWS.guarded 138 y galeria enlazada. OpenSpec estricto local PASS.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Enlaces relativos de 10-data-model.md (incluidas specs v1.18), E-653 y tasks.md comprobados con 0 destinos faltantes; OpenSpec estricto PASS (E-653).",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "10-data-model.md y E-653 son alcanzables en dos saltos desde docs/residencia/README.md y el índice de evidencia; tasks enlaza E-653 y specs. Verificado en la revisión documental del change.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Fixture Edge focalizado con datos ficticios, sin red ni datos reales; rutas privadas absolutas eliminadas de tasks/E-653/readiness dejando sólo basenames de captura fuera del repositorio; ninguna captura o recorte versionado; residency:state:check PASS sin archivos privados rastreados (E-653).",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red; post-merge main 5b089e72: app 6 archivos/77 PASS y server retention118 2 archivos/10 PASS; cierre 22 dic: 4 archivos/83 PASS (pageStore117, connectedQuote117, offerDates117, workspace117), UI 7 archivos/69 PASS y designContract 84/84 PASS con timeout 120000 (E-653); MAJORS visuales: Edge 5/5 PASS con guardas AA/reflujo, typecheck+lint PASS y Vitest Dates117/themeStyle117/kitWeb 32/32 PASS; extensión focal final: Edge 5/5 PASS con 3.1/3.3/3.4/6.4 y sondas storedDates/storedPage, defecto featured corregido en pageStore117, Vitest dirigido pageStore117/MyPage117/Dates117 3 archivos/52 PASS, typecheck+lint PASS (E-653); evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge focalizado: teclado Enter/Escape con retorno de foco, foco visible, objetivos >=48 px en controles clave, 200 % en 360/390/851/1024/1280 Día/Noche sin desborde ni palabras partidas, movimiento reducido y errores anunciados; designContract 84/84 y themeStyle117 PASS; guardas AA renderizadas >=4.5:1 en almanaque Día/Noche y Ventas Noche (periodo activo, textos kraft y fechas apiladas sin recortar año), 18 capturas privadas fuera del repositorio con revisión independiente y tres visuales cerrados (E-653).",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "18 capturas privadas ficticias fuera del repositorio (incluidas dates-390-dia-200.png y sales-390-noche-200.png) con revisión independiente: ambas corregidas legibles a 390 px y 200 %, tres visuales cerrados; sin recortes ni capturas versionadas; sin rutas privadas en la evidencia (E-653).",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge focalizado F19/F20/F21: matriz 360/390/851/1024/1280 px × Día/Noche × tres pantallas reales al 200 %, sin desborde horizontal ni palabras partidas (30 casos); tablas de Ventas abiertas a 360 px con desplazamiento interno; 22 dic: almanaque 390 al 200 % en 3 columnas sin partir ni solapar meses y Ventas Noche 390 al 200 % con fechas apiladas (358 px, tipo 32 px) y año completo (E-653).",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "Vitest shared/server post-rebase: public-page117, landing-pagina-datos, sidecars118, v117-frozen-compat, public-page Workerd/D1, page117-sync y sidecars118 PASS; post-merge 5b089e72 flowContract y retention118/retention118-sync PASS con entidades laterales y de limpieza en la union (E-653).",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "Pruebas negativas shared/server/app: bad_id, version invalida, duplicados, campos extra, tombstone stale_revision, foto de referencia, revision obsoleta, sesion revocada, retencion ante Worker anterior, tombstones118 y retention118Guards PASS (E-653).",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Fixtures v1.17 congelados por SHA-256 y blob Git (dates117/page117, identicos al Worker prod 4c8b214d); lector/escritor congelados, op v1.17 exacta, old writer, fallback landing y rollback sin snapshot PASS (E-653).",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Sonda health y API local, proyección y D1, seis suites 74/74. Aviso del arnés de respaldo reproducido en la base 208d7e15, que pasa 11/11. E-653.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Sin migracion de esquema; Workerd/D1 local post-rebase crea y lee canonicos y laterales con el Worker nuevo y el publico responde capacidad/vacio explicito; E-653.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Rollback local sintetico sin snapshot documentado: Worker v1.17 ignora laterales y el lector nuevo cae al paquete con legado; tras edicion v1.18 se exige roll-forward o Worker compatible con capacidad/sidecar F21 (design.md, runbook y E-653).",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Datos ficticios: dateStore117 24/24 (canonico y calendarMeta118 encadenados/deshechos), pageStore117 (pageMeta118, fotos/visibilidad y conflictos), salesRead117, tombstones118, retention118Guards, retention118/retention118-sync y v117-frozen-compat PASS; conserva fechas, pagina, resenas, fotos, pedidos, pagos y laterales sin reescritura destructiva (E-653).",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "CAS y conflicto entre dos telefonos en sidecars/pageStore y dateStore (huella canonica separada del lateral); fusion por campo de metadatos, retencion, tombstones y reintento tras Worker anterior PASS (E-653).",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653",
+      "justification": "Issue #653 con DoR PASS 13/13 y alcance F19–F21; proposal.md enlaza la URL exacta y el plan maestro #596.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Revisión independiente de código y diseño contra P-134, con los hallazgos corregidos y retest de Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Fechas y Ventas usan los contratos existentes. Mi página conserva los canónicos y envía solo la proyección autorizada a Pages.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Revisado el recorrido de entrada, hojas, retorno y desfase legado con los dueños actuales. El modelo de datos y el runbook enlazan las decisiones verificadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Fechas conserva el calendario canónico, costos comparten vigencia de 72 horas y la visibilidad pública distingue el legado de una decisión explícita.",
+      "profileCondition": null
+    },
+    {
+      "id": "v117-frozen-compatibility",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Fixtures congelados v1.17 (9dad1011) fijados por SHA-256 y blob Git, identicos al Worker prod 4c8b214d; suite shared y app PASS post-rebase. Prueba independiente de lector congelado citada en E-653.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "18 capturas privadas ficticias fuera del repositorio revisadas de forma independiente; fechas día y ventas noche legibles a 390 px y 200 % tras corregir los tres visuales, sin recortes privados versionados.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Edge focalizado y Vitest dirigido: teclado Enter/Escape, retorno de foco, roles/etiquetas accesibles, objetivos >=48 px, movimiento reducido y reflujo 200 %; 18 capturas privadas revisadas y AA medido (E-653). Lector de pantalla en dispositivo físico queda fuera de la matriz ejecutada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Edge con datos ficticios y pruebas de componentes: vacío de Ventas, borrador conservado al fallar, permiso revocado, enlace y error de guarda. E-653.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Los laterales se validan por versión, permiso, revisión y huérfanos. Workerd comprueba el contrato público aditivo y una operación v1.17 exacta.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Sonda local de salud, API pública, permisos y respaldo en Workerd/D1. Seis suites, 74/74.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Lector/escritor congelado v1.17 intacto y relectura con el Worker nuevo. Runbook conserva un Worker compatible con F21 después de ocultar ramos de forma explícita.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Ignacio aprobó el port, sus decisiones de integración y su publicación. Los ensayos usan datos ficticios y conservan los datos vigentes.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Respaldo cifrado local, restauración sobre D1 ficticia y prueba de ida y vuelta de los laterales sin reemplazar datos vigentes. Seis suites, 74/74.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Datos sintéticos. Reseñas ocultas, huérfanos y fotos de referencia no llegan al escaparate. Se conservan los laterales al volver al lector anterior.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "spec-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+      "justification": "Revisados requisitos y escenarios F19–F21, acceso público, compatibilidad de datos y reversión. Pruebas de contrato y OpenSpec estricto.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir sólo código: primero la Web nueva y después, si aplica, el Worker. Conservar canónicos y laterales calendarMeta118/pageMeta118 en records; no restaurar ninguna instantánea ni sobrescribir escrituras posteriores de v1.17. La web v1.17 lee/escribe JSON canónicos sin tocar laterales; al re-desplegar la versión nueva se reaplican laterales válidos por ID+versión y se ignoran/podan huérfanos. Probar con lector/escritor v1.17 congelados y datos ficticios locales.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+    "justification": "Rollback de codigo sin snapshot probado con lector/escritor v1.17 congelados, old writer, laterales intactos y redespliegue; Workerd/D1 mismo D1 con fallback legado. Limite F21: tras ocultar o decidir vacio v1.18, no hacer rollback puro a Worker v1.17 con Pages nuevo; mantener Worker compatible (roll-forward), documentado en design.md y runbook."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7940283534",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

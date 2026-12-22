@@ -47,6 +47,8 @@ const ENTITY_PERMISSION: Record<EntityName, Permission | null> = {
   order: 'pedidos',
   payment: 'pedidos',
   redemption: 'pedidos',
+  calendarMeta118: 'catalogo',
+  pageMeta118: 'catalogo',
 };
 
 /** The permission a write of this entity needs, or null when every account may write it. */

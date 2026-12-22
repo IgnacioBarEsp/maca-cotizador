@@ -5,6 +5,7 @@ import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { encodeCalendarMeta118, readCalendarMeta118 } from '../../../shared/src/domain/sidecars118';
 import { DELIVERY_OPS_META, readDeliveryQuestions, rebaseDeliveryConflicts, saveDeliveryOps } from '../../../shared/src/protocol/delivery-sync';
 import type { Transport } from '../../../shared/src/protocol/engine';
 import type { OpResult, RemoteRecord } from '../../../shared/src/protocol/types';
@@ -85,6 +86,74 @@ describe('dateStore117', () => {
     const r = await loadDates547(d, allow);
     expect(r.dates).toEqual(two.dates);
     expect(r.closed).toEqual(two.closed);
+  });
+
+  it('guarda Fechas con calendarMeta118 existente y encadena guardados sin dar la base por vieja', async () => {
+    const d = makeDeps();
+    await seed(d);
+    await d.store.applyPullPage([{
+      entity: 'calendarMeta118',
+      id: 'global',
+      revision: 1,
+      lastOpId: null,
+      updatedBy: null,
+      seq: 2,
+      deleted: false,
+      fields: encodeCalendarMeta118({ version: 1, removedAnnual: ['valentin'] }),
+    }], {});
+
+    const base = await loadDates547(d, allow);
+    expect(base.removedAnnual).toEqual(['valentin']);
+    expect(base.metaRevision).toBe(1);
+
+    const one = clone547(base);
+    one.closed = ['2026-12-24'];
+    const saved = await saveDates547(d, allow, base, one);
+    expect(saved.closed).toEqual(['2026-12-24']);
+    expect(saved.removedAnnual).toEqual(['valentin']);
+
+    const two = clone547(saved);
+    two.closed = ['2026-12-24', '2026-12-25'];
+    const again = await saveDates547(d, allow, saved, two);
+    expect(again.closed).toEqual(['2026-12-24', '2026-12-25']);
+    expect(again.removedAnnual).toEqual(['valentin']);
+  });
+
+  it('actualiza calendarMeta118 al retirar una fecha fija y conserva una base encadenable', async () => {
+    const d = makeDeps();
+    await seed(d);
+    await d.store.applyPullPage([{
+      entity: 'calendarMeta118',
+      id: 'global',
+      revision: 1,
+      lastOpId: null,
+      updatedBy: null,
+      seq: 2,
+      deleted: false,
+      fields: encodeCalendarMeta118({ version: 1, removedAnnual: ['valentin'] }),
+    }], {});
+
+    const base = await loadDates547(d, allow);
+    const retired = clone547(base);
+    retired.removedAnnual = ['valentin', 'madres'];
+    const saved = await saveDates547(d, allow, base, retired);
+    expect(saved.removedAnnual).toEqual(['valentin', 'madres']);
+    const stored = await d.store.getRecord('calendarMeta118', 'global');
+    expect(saved.metaRevision).toBe(stored?.revision);
+    expect(readCalendarMeta118(stored!.fields)?.removedAnnual).toEqual(['valentin', 'madres']);
+
+    const next = clone547(saved);
+    next.closed = ['2026-12-24'];
+    const chained = await saveDates547(d, allow, saved, next);
+    expect(chained.closed).toEqual(['2026-12-24']);
+    expect(chained.removedAnnual).toEqual(['valentin', 'madres']);
+
+    const undone = clone547(base);
+    undone.removedAnnual = ['valentin'];
+    const restored = await saveDates547(d, allow, chained, undone);
+    expect(restored.closed).toEqual([]);
+    expect(restored.removedAnnual).toEqual(['valentin']);
+    expect(readCalendarMeta118((await d.store.getRecord('calendarMeta118', 'global'))!.fields)?.removedAnnual).toEqual(['valentin']);
   });
 
   it('permite deshacer tras ACK del calendario', async () => {

@@ -15,7 +15,7 @@ import { checkModelPage117, modelPageDecidesVisibility117 } from '../src/domain/
 
 // Fictitious workshop data only.
 const now = '2026-12-18T22:00:00Z';
-const checked = '2026-12-10T12:00:00Z';
+const checked = '2026-12-17T12:00:00Z';
 const KEY = (c: string) => c.repeat(32);
 const js = (value: unknown) => JSON.stringify(value);
 
@@ -52,12 +52,13 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
   it('sin nada guardado: sin ramos, sin vitrina, sin precios', () => {
     expect(buildPublicPage117(input({ models: [model('a', undefined)] }))).toEqual({
       version: 1,
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: false, reviews: false, blog: false, redes: false },
       bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [],
     });
   });
 
-  it('borrador de medios sigue oculto sin volver autoritativo el catálogo; el legado oculto se respeta', () => {
+  it('borrador de medios sigue oculto y un legado sin ramos visibles no vacía la landing; el marcador explícito sí conserva el vacío', () => {
     expect(checkModelPage117(js({ visible: false, draft: true }))).toBeNull();
     expect(checkModelPage117(js({ visible: true, draft: true }))).toBe('borrador');
     expect(checkModelPage117(js({ visible: false, draft: 'sí' }))).toBe('borrador');
@@ -73,8 +74,31 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
       models: [model('a', { visible: false })],
       setting: setting({ prices: 'off' }),
     }));
-    expect(legacy.published.bouquets).toBe(true);
+    expect(legacy.published.bouquets).toBe(false);
     expect(legacy.bouquets).toEqual([]);
+    // Real v1.17 legacy already writes `published.bouquets=true`: without the v1.18 lateral marker it still falls back.
+    const legacyMarkedEmpty = buildPublicPage117(input({
+      models: [model('a', { visible: false })],
+      setting: setting({ prices: 'off', published: { bouquets: true } }),
+    }));
+    expect(legacyMarkedEmpty.published.bouquets).toBe(false);
+    expect(legacyMarkedEmpty.bouquets).toEqual([]);
+    expect(legacyMarkedEmpty.capabilities).toContain('bouquets-explicit-v118');
+    // Explicit v1.18 decision lives in pageMeta118 and keeps an empty group authoritative.
+    const explicitEmpty = buildPublicPage117(input({
+      models: [model('a', { visible: false })],
+      setting: setting({ prices: 'off', published: { bouquets: true } }),
+      pageMeta: { version: 1, publishedBouquets: true, reviews: '[]' },
+    }));
+    expect(explicitEmpty.published.bouquets).toBe(true);
+    expect(explicitEmpty.bouquets).toEqual([]);
+    // Un legado con algún ramo visible sigue publicando solo los visibles, sin revivir los ocultos.
+    const legacySome = buildPublicPage117(input({
+      models: [model('a', { visible: true }), model('b', { visible: false })],
+      setting: setting({ prices: 'off' }),
+    }));
+    expect(legacySome.published.bouquets).toBe(true);
+    expect(legacySome.bouquets.map((bouquet) => bouquet.id)).toEqual(['a']);
   });
 
   it('señal canónica: distingue grupos guardados y vacíos a propósito de grupos sin configurar', () => {
@@ -94,7 +118,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
     expect(hidden.bouquets).toEqual([]);
     expect(hidden.reviews).toEqual([]);
     expect(hidden.posts).toEqual([]);
-    expect(hidden.published).toEqual({ bouquets: true, reviews: true, blog: true, redes: true });
+    expect(hidden.published).toEqual({ bouquets: false, reviews: true, blog: true, redes: true });
     const text = JSON.stringify(hidden);
     expect(text).not.toContain('"a"');
     expect(text).not.toContain('r1');
@@ -123,6 +147,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
     const removed = buildPublicPage117(input({
       models: [],
       setting: setting({ prices: 'off', published: marker }),
+      pageMeta: { version: 1, publishedBouquets: true, reviews: '[]' },
     }));
     expect(removed.bouquets).toEqual([]);
     expect(removed.published).toEqual(marker);
@@ -136,6 +161,18 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
     }));
     expect(partial.published).toEqual({ bouquets: false, reviews: false, blog: true, redes: false });
     expect(partial.posts.map((post) => post.id)).toEqual(['p1']);
+    // Explicit v1.18 marker respects each visibility and the authorized price rules.
+    const explicitVisible = buildPublicPage117(input({
+      models: [
+        model('a', { visible: true, price }),
+        model('b', { visible: false, price }),
+      ],
+      setting: setting({ prices: 'all' }),
+      pageMeta: { version: 1, publishedBouquets: true, reviews: '[]' },
+    }));
+    expect(explicitVisible.published.bouquets).toBe(true);
+    expect(explicitVisible.bouquets.map((bouquet) => bouquet.id)).toEqual(['a']);
+    expect(explicitVisible.bouquets[0]?.prices?.fromCents).toBe(85000);
   });
 
   it('lista solo ramos visibles, activos y fuera de la Papelera, campo por campo', () => {
@@ -196,7 +233,7 @@ describe('respuesta pública de Mi página (#565, tarea 3.1)', () => {
   });
 
   it('un costo cambiado y revisado después de autorizar conserva el precio autorizado', () => {
-    const later = new Map<string, CostReview117>([['mat-rosa', { costChecked117: '2026-12-17T00:00:00Z' }], ['mat-alt', { costChecked117: checked }]]);
+    const later = new Map<string, CostReview117>([['mat-rosa', { costChecked117: '2026-12-18T12:00:00Z' }], ['mat-alt', { costChecked117: checked }]]);
     const page = buildPublicPage117(input({ models: [model('a', { visible: true, price })], materials: later, setting: setting({ prices: 'all' }) }));
     expect(page.bouquets[0]?.prices?.fromCents).toBe(85000);
   });

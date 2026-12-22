@@ -265,8 +265,8 @@ html[data-sky-crossing="1"] body[data-atmosphere] #wa-fab {
 /* Wordmark MACA unificado y sincronizado en las 4 luces */
 body[data-atmosphere] .brand-link picture {
   display: block !important;
-  -webkit-mask: url("assets/maca-wordmark-440.webp") center / contain no-repeat !important;
-  mask: url("assets/maca-wordmark-440.webp") center / contain no-repeat !important;
+  -webkit-mask: url("assets/maca-wordmark-372.webp") center / contain no-repeat !important;
+  mask: url("assets/maca-wordmark-372.webp") center / contain no-repeat !important;
 }
 
 html[data-sky-crossing="1"] body[data-atmosphere] .brand-link picture {

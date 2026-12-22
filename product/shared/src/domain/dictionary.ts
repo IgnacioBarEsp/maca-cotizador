@@ -17,6 +17,13 @@ export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 import { checkModelPage117, checkPagePosts117, checkSettingPage117 } from './page117';
+import {
+  checkCalendarMetaVersion118,
+  checkCalendarRemovedAnnual118,
+  checkPageMetaReviews118,
+  checkPageMetaVersion118,
+  checkPageReviewMetaId118,
+} from './sidecars118';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
 import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
 import { instagramHandle117, parseClientPortrait117 } from './client-portrait117';
@@ -31,8 +38,23 @@ export const MATERIAL_KINDS = ['flor', 'surtido', 'follaje', 'insumo', 'adiciona
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'orderMarks118', 'retentionPolicy118', 'retentionAction118', 'retentionAudit118', 'order', 'payment', 'redemption'];
-
+export const DICTIONARY_ENTITIES: readonly EntityName[] = [
+  'setting',
+  'material',
+  'model',
+  'client',
+  'quote',
+  'quoteMarks118',
+  'orderMarks118',
+  'retentionPolicy118',
+  'retentionAction118',
+  'retentionAudit118',
+  'order',
+  'payment',
+  'redemption',
+  'calendarMeta118',
+  'pageMeta118',
+];
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
@@ -890,6 +912,16 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     // #566 M2: a redemption from the old phone meta, uploaded once with its already delivered $0 gift.
     historical: opt(bool),
   },
+  calendarMeta118: {
+    version: req(checkCalendarMetaVersion118),
+    removedAnnual: req(checkCalendarRemovedAnnual118),
+  },
+  pageMeta118: {
+    version: req(checkPageMetaVersion118),
+    featuredReviewId: opt(checkPageReviewMetaId118),
+    publishedBouquets: opt(bool),
+    reviews: req(checkPageMetaReviews118),
+  },
 };
 
 /** Write context: some fields new records require do not invalidate older rows that are read or edited. */
@@ -1079,6 +1111,8 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   order: ['create', 'update', 'delete'],
   payment: ['append'],
   redemption: ['create', 'update'],
+  calendarMeta118: ['create', 'update'],
+  pageMeta118: ['create', 'update'],
 };
 
 export function isDictionaryEntity(entity: EntityName): boolean {

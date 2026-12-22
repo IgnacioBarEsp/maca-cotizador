@@ -1,0 +1,11 @@
+{
+  "result": "clean",
+  "notes": "Revisión independiente https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7939215987. Fechas y página usan laterales compatibles; tras publicar una ocultación explícita el rollback conserva el lector compatible F21. Runbook de despliegue y pruebas de D1 ficticio respaldan el comportamiento.",
+  "schemaVersion": 1,
+  "date": "2026-12-22",
+  "exceptions": [],
+  "kind": "feature",
+  "resolves": [],
+  "candidates": [],
+  "flow": "portar-fechas-ventas-pagina-taller-v118"
+}

@@ -1,6 +1,6 @@
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { OrderRecord } from '../order/repository';
 import type { useOrders117 } from './useOrders117';
@@ -91,7 +91,10 @@ function makeProps(overrides: Partial<OrdersProps117> = {}): OrdersProps117 {
   } as unknown as OrdersProps117;
 }
 
+// La agenda usa el día de hoy: sin fijarlo, los pedidos del 21 dejan de verse al día siguiente.
+afterEach(() => { vi.useRealTimers(); });
 beforeEach(() => {
+  vi.setSystemTime(now);
   mocks.reopen.mockReset();
   mocks.reopen.mockResolvedValue({ status: 'pending', opId: 'op-reopen', orderId: 'o1', returnsTo: 'confirmado' });
 });

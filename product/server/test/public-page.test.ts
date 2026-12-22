@@ -4,6 +4,11 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import type { Env } from '../src/env';
+import { SETTING_ID } from '../../shared/src/domain/seed';
+import { PROTOCOL_VERSION, type Operation } from '../../shared/src/protocol/types';
+import { QueryBudget } from '../src/db-budget';
+import { push } from '../src/sync';
+import { deviceOf, newClient, serverRecord } from './helpers';
 import {
   PROXY_CLIENT_IP_HEADER,
   PROXY_SECRET_HEADER,
@@ -49,7 +54,7 @@ const modelFields = (name: string, page: unknown, patch: Record<string, unknown>
 const settingFields = (page: unknown, posts: unknown = []) => ({
   createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z',
   factors: js([{ id: 'f1', label: 'Base', multiplier: '2.6', isBase: true }]), depositPercent: 50, leadTimeHours: 48,
-  shifts: js([{ id: 't1', label: 'Turno ficticio', from: '10:00', to: '14:00' }]), cancelWindowHours: 24,
+  shifts: js([{ id: 't1', label: 'Turno ficticio', start: '10:00', end: '14:00', weekdays: [1, 2, 3, 4, 5] }]), cancelWindowHours: 24,
   settleBeforeShipping: true, retentionClientMonths: 24, retentionRecipientDays: 90, retentionOpenQuoteDays: 30,
   page117: js(page), pagePosts117: js(posts),
 });
@@ -60,7 +65,7 @@ async function seedWorkshop(prices: 'off' | 'all' | 'some' = 'off'): Promise<voi
   await insert('material', 'mat-1', {
     createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: PRIVATE.materialName, kind: 'flor',
     recipeUnit: 'tallo', packagePriceCents: 4321, unitsPerPackage: 1, applyFactor: true, active: true,
-    costChecked117: '2026-12-10T12:00:00Z',
+    costChecked117: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
   });
   await insert('model', 'modelo-visible', modelFields('Ramo visible', { visible: true, slug: 'ramo-visible', glb: 'assets/3d-web-v2/ramo-visible.glb', price }));
   await insert('model', 'modelo-oculto', modelFields('Ramo oculto', { visible: false, price }));
@@ -134,6 +139,7 @@ describe('GET /api/v1/public/page', () => {
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(await response.json()).toEqual({
       version: 1,
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: true, reviews: true, blog: true, redes: true },
       bouquets: [{
         id: 'modelo-visible', slug: 'ramo-visible', name: 'Ramo visible', description: 'Descripción ficticia',
@@ -144,6 +150,209 @@ describe('GET /api/v1/public/page', () => {
       reviews: [{ key: KEY('b'), alt: 'Reseña ficticia visible' }],
       posts: [{ id: 'p1', kind: 'red', title: 'Publicación ficticia', date: '2026-12-17', url: 'https://www.instagram.com/p/Ficticio1/' }],
     });
+  });
+
+  it('proyecta metadatos laterales solo si la resena sigue visible y con su misma clave', async () => {
+    await seedWorkshop();
+    await insert('pageMeta118', 'global', {
+      version: 1,
+      featuredReviewId: 'r2',
+      reviews: js([
+        { id: 'r1', key: KEY('b'), source: 'whatsapp', quote: 'Cita ficticia visible', tag: 'Pedido ficticio', background: '#F5E6D8' },
+        { id: 'r2', key: KEY('c'), source: 'instagram', quote: 'Cita oculta que no sale', tag: 'Oculto' },
+        { id: 'r9', key: KEY('e'), source: 'facebook', quote: 'Reseña inexistente' },
+      ]),
+    });
+    await insert('calendarMeta118', 'global', { version: 1, removedAnnual: js(['navidad']) });
+    const response = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() });
+    const body = (await response.json()) as {
+      reviews: Record<string, unknown>[];
+      featuredReviewId?: string;
+    };
+    expect(body.reviews).toEqual([{
+      key: KEY('b'), alt: 'Reseña ficticia visible', id: 'r1', source: 'whatsapp',
+      quote: 'Cita ficticia visible', tag: 'Pedido ficticio', background: '#F5E6D8',
+    }]);
+    // La destacada oculta cae a la primera visible; la oculta y su metadata nunca salen.
+    expect(body.featuredReviewId).toBe('r1');
+    const text = JSON.stringify(body);
+    for (const secret of ['Cita oculta', 'r2', 'r9', 'navidad', 'calendarMeta118', 'pageMeta118']) {
+      expect(text, secret).not.toContain(secret);
+    }
+
+    // A malformed or future lateral is ignored as a whole, keeping the old response shape.
+    await env.DB.prepare("DELETE FROM records WHERE entity IN ('pageMeta118', 'calendarMeta118')").run();
+    await insert('pageMeta118', 'global', { version: 2, reviews: '[]' });
+    const fallback = (await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json()) as {
+      reviews: Record<string, unknown>[];
+      featuredReviewId?: string;
+    };
+    expect(fallback.reviews).toEqual([{ key: KEY('b'), alt: 'Reseña ficticia visible' }]);
+    expect(fallback.featuredReviewId).toBeUndefined();
+  });
+
+  it('la lectura de ajuste y lateral es una sola consulta y un estado intermedio no filtra el lateral', async () => {
+    await seedWorkshop();
+    await env.KV.put(`img:${KEY('b')}`, new Uint8Array([1, 2, 3]), { metadata: { type: 'image/png' } });
+    // Intermediate state: sidecar for r1 exists, while canonical still has r1 hidden and r2 visible.
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_set(fields, '$.page117', ?) WHERE entity = 'setting' AND id = 'global'",
+    ).bind(js({
+      prices: 'off',
+      reviews: [
+        { id: 'r1', key: KEY('b'), alt: 'Reseña r1 oculta', visible: false },
+        { id: 'r2', key: KEY('c'), alt: 'Reseña r2 visible', visible: true },
+      ],
+    })).run();
+    await env.DB.prepare(
+      "UPDATE records SET seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM records) WHERE entity = 'setting' AND id = 'global'",
+    ).run();
+    await insert('pageMeta118', 'global', {
+      version: 1,
+      featuredReviewId: 'r1',
+      reviews: js([
+        { id: 'r1', key: KEY('b'), source: 'whatsapp', quote: 'Cita de r1 oculta', tag: 'Motivo oculto', background: '#F5E6D8' },
+        { id: 'r2', key: KEY('b'), source: 'instagram', quote: 'Clave equivocada', tag: 'Clave equivocada' },
+      ]),
+    });
+    const queries: string[] = [];
+    const DB = new Proxy(env.DB, {
+      get(target, property) {
+        if (property === 'prepare') return (query: string) => { queries.push(query); return target.prepare(query); };
+        const value = Reflect.get(target, property, target) as unknown;
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const workshop = nextWorkshop();
+    const patch = { PUBLIC_PAGE_WORKSHOP: workshop, DB };
+    const response = await call('/api/v1/public/page', patch);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { reviews: Record<string, unknown>[]; featuredReviewId?: string };
+    expect(body.reviews).toEqual([{ key: KEY('c'), alt: 'Reseña r2 visible', id: 'r2' }]);
+    expect(body.featuredReviewId).toBe('r2');
+    const text = JSON.stringify(body);
+    for (const hidden of ['Cita de r1 oculta', 'Motivo oculto', 'Clave equivocada', '#F5E6D8']) {
+      expect(text).not.toContain(hidden);
+    }
+    // No separate pageMeta118-only read: canonical and lateral share one consistent statement.
+    expect(queries.some((query) => /FROM records WHERE entity = 'pageMeta118'/.test(query))).toBe(false);
+    expect(queries.filter((query) => query.includes("entity = 'setting'"))).toHaveLength(1);
+    const join = queries.find((query) => query.includes("entity = 'setting'"));
+    expect(join).toContain("LEFT JOIN records m");
+    expect(join).toContain("m.entity = 'pageMeta118'");
+    // Hidden photo is not served; visible photo is.
+    expect((await call(`/api/v1/public/page/img/${KEY('b')}`, patch)).status).toBe(404);
+    await env.KV.put(`img:${KEY('c')}`, new Uint8Array([4, 5, 6]), { metadata: { type: 'image/png' } });
+    expect((await call(`/api/v1/public/page/img/${KEY('c')}`, patch)).status).toBe(200);
+    await env.KV.delete(`img:${KEY('b')}`);
+    await env.KV.delete(`img:${KEY('c')}`);
+  });
+
+  it('un legado realista con published.bouquets=true y cero visibles cae al paquete; solo el lateral v1.18 conserva el vacio', async () => {
+    await seedWorkshop();
+    // v1.17 already writes published.bouquets=true; with zero visible and no lateral marker it is not an explicit v1.18 decision.
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_set(fields, '$.page117', ?), seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM records) WHERE entity = 'setting' AND id = 'global'",
+    ).bind(js({ prices: 'off', published: { bouquets: true } })).run();
+    await env.DB.prepare(
+      "UPDATE records SET fields = json_set(fields, '$.page117', ?) WHERE entity = 'model' AND id = 'modelo-visible'",
+    ).bind(js({ visible: false })).run();
+    const legacyResponse = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() });
+    const legacy = (await legacyResponse.json()) as {
+      capabilities: string[];
+      published: Record<string, boolean>;
+      bouquets: unknown[];
+    };
+    expect(legacy.capabilities).toContain('bouquets-explicit-v118');
+    expect(legacy.published.bouquets).toBe(false);
+    expect(legacy.bouquets).toEqual([]);
+
+    // Explicit v1.18 decision in the lateral sidecar keeps zero authoritative while the old fields remain for old readers.
+    await insert('pageMeta118', 'global', {
+      version: 1, reviews: '[]', publishedBouquets: true,
+    });
+    const explicitResponse = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() });
+    const explicit = (await explicitResponse.json()) as {
+      version: number;
+      capabilities: string[];
+      published: Record<string, boolean>;
+      bouquets: unknown[];
+    };
+    expect(explicit.version).toBe(1);
+    expect(explicit.capabilities).toContain('bouquets-explicit-v118');
+    expect(explicit.published.bouquets).toBe(true);
+    expect(explicit.bouquets).toEqual([]);
+  });
+
+  it('el Worker nuevo escribe pageMeta118 en D1 con el compañero v1.18 y el público distingue vacío intencional de legado v1.17', async () => {
+    await seedWorkshop();
+    const client = await newClient();
+    const model = (await serverRecord('model', 'modelo-visible'))!;
+    let setting = (await serverRecord('setting', SETTING_ID))!;
+    const settingFieldsRow = JSON.parse(setting.fields) as Record<string, unknown>;
+    const currentSettingPage = JSON.parse(String(settingFieldsRow.page117)) as Record<string, unknown>;
+    // Quita la llave de referencia privada del fixture de lectura: el Worker rechaza escrituras que la incluyan.
+    const sanitizedPage = {
+      ...currentSettingPage,
+      nosotras: { 'las-dos': KEY('a') },
+      published: { bouquets: true },
+    };
+    await env.DB.prepare("UPDATE records SET fields = ? WHERE entity = 'setting' AND id = ?")
+      .bind(js({ ...settingFieldsRow, page117: js(sanitizedPage) }), SETTING_ID).run();
+    setting = (await serverRecord('setting', SETTING_ID))!;
+    const companionPage = js(sanitizedPage);
+    const operation: Operation = {
+      opId: crypto.randomUUID(),
+      deviceId: client.link.deviceId,
+      protocolVersion: PROTOCOL_VERSION,
+      entity: 'model',
+      entityId: 'modelo-visible',
+      kind: 'update',
+      fields: { page117: js({ visible: false }) },
+      baseRevision: model.revision,
+      prevOpId: null,
+      pageVisibility117: {
+        settingId: SETTING_ID,
+        settingBaseRevision: setting.revision,
+        visible: false,
+        fields: { page117: companionPage },
+        pageMeta: {
+          create: true,
+          baseRevision: 0,
+          fields: { version: 1, reviews: '[]', publishedBouquets: true },
+        },
+      },
+    };
+    const outcome = await push(
+      { ...env, PAGE_EDITOR117_ENABLED: 'true' } as Env,
+      deviceOf(client),
+      [operation],
+      new QueryBudget(),
+    );
+    expect(outcome.results[0]?.status, JSON.stringify(outcome.results[0])).toBe('applied');
+    expect(outcome.results[0]).toMatchObject({
+      status: 'applied',
+      record: { entity: 'model', id: 'modelo-visible' },
+    });
+    expect(outcome.results[0]?.related).toHaveLength(2);
+    expect(await serverRecord('pageMeta118', 'global')).toMatchObject({ last_op_id: operation.opId });
+    // La marca canónica y el lateral v1.18 quedan en la misma transacción D1: vacío autoritativo con capacidad.
+    const explicitResponse = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() });
+    const explicit = (await explicitResponse.json()) as {
+      capabilities: string[]; published: Record<string, boolean>; bouquets: unknown[];
+    };
+    expect(explicit.capabilities).toContain('bouquets-explicit-v118');
+    expect(explicit.published.bouquets).toBe(true);
+    expect(explicit.bouquets).toEqual([]);
+    // Si sólo queda el estado legado v1.17 (sin lateral), el mismo D1 con published=true y cero visibles cae al paquete.
+    await env.DB.prepare("DELETE FROM records WHERE entity = 'pageMeta118'").run();
+    const legacyResponse = await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() });
+    const legacy = (await legacyResponse.json()) as {
+      capabilities: string[]; published: Record<string, boolean>; bouquets: unknown[];
+    };
+    expect(legacy.capabilities).toContain('bouquets-explicit-v118');
+    expect(legacy.published.bouquets).toBe(false);
+    expect(legacy.bouquets).toEqual([]);
   });
 
   it('no sale ningún dato privado ni foto de referencia', async () => {
@@ -175,7 +384,7 @@ describe('GET /api/v1/public/page', () => {
     await insert('material', 'mat-p', {
       createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: 'Flor ficticia', kind: 'flor', recipeUnit: 'tallo',
       packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, active: true,
-      costChecked117: '2026-12-10T12:00:00Z', presentations: presentations({ packagePriceCents: null }),
+      costChecked117: new Date(Date.now() - 60 * 60 * 1000).toISOString(), presentations: presentations({ packagePriceCents: null }),
     });
     await insert('model', 'modelo-pres', modelFields('Ramo con presentación', {
       visible: true, price: { ...price, generation: 'g1' },
@@ -207,7 +416,7 @@ describe('GET /api/v1/public/page', () => {
     await insert('material', 'mat-color', {
       createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: 'Flor ficticia roja', kind: 'flor', recipeUnit: 'tallo',
       packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, active: true,
-      costChecked117: '2026-12-10T12:00:00Z',
+      costChecked117: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
       colors: js([{ id: 'rojo', label: 'Rojo ficticio', hex: '#FF0000', active: true }]),
       presentations: js([{
         id: 'p-color', label: 'Caja roja ficticia', unitsPerPackage: 1, packagePriceCents: 1000, active: true, colorId: 'rojo',
@@ -237,6 +446,7 @@ describe('GET /api/v1/public/page', () => {
     const body = await (await call('/api/v1/public/page', { PUBLIC_PAGE_WORKSHOP: nextWorkshop() })).json();
     expect(body).toEqual({
       version: 1,
+      capabilities: ['bouquets-explicit-v118'],
       published: { bouquets: false, reviews: false, blog: false, redes: false },
       bouquets: [], showcase: null, nosotras: {}, reviews: [], posts: [],
     });
@@ -258,9 +468,11 @@ describe('GET /api/v1/public/page', () => {
 
   it('el último visible oculto deja el grupo guardado vacío y autoritativo, sin filtrar sus ids', async () => {
     await insert('model', 'modelo-oculto', modelFields('Ramo oculto', { visible: false }));
+    await insert('pageMeta118', 'global', { version: 1, reviews: '[]', publishedBouquets: true });
     await insert('setting', 'global', settingFields(
       {
         prices: 'off',
+        published: { bouquets: true },
         reviews: [{ id: 'r-oculta', key: KEY('c'), alt: 'Reseña oculta', visible: false }],
       },
       [

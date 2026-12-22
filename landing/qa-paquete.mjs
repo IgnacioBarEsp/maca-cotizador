@@ -43,11 +43,15 @@ const content = await readFile(html, 'utf8');
 for (const m of content.matchAll(/\b(src|srcset|imagesrcset|href)\s*=\s*["']([^"']*)["']/gi)) {
   for (const ref of m[1].toLowerCase().endsWith('srcset') ? m[2].split(',').map(x => x.trim().split(/\s+/)[0]) : [m[2]]) await check(ref, html);
 }
+// Lo que #maca-carga pide después de la primera pintura: la hoja completa, los scripts y los apartados.
+const carga = JSON.parse(content.match(/<script type="application\/json" id="maca-carga">([\s\S]*?)<\/script>/)?.[1] ?? 'null');
+if (!carga?.guiones?.length || !carga.vistas) { console.error('FAIL: index.html no trae #maca-carga con sus guiones y sus vistas.'); process.exitCode = 1; }
+for (const ref of [carga?.hoja, carga?.vistas, ...(carga?.guiones ?? [])]) if (ref) await check(ref, html);
 // Archivos de vendor/ y de e/ que los JS cargan en tiempo de ejecución (model-viewer, Draco, ramas, letras, ramos.json).
 const empaquetado = existsSync(path.join(root, 'e'));
-if (empaquetado && !content.includes('"e/estilos.')) { console.error('FAIL: hay carpeta e/ pero index.html no la usa; vuelve a correr empaquetar.mjs.'); process.exitCode = 1; }
+if (empaquetado && !carga?.hoja?.startsWith('e/estilos.')) { console.error('FAIL: hay carpeta e/ pero index.html no la usa; vuelve a correr empaquetar.mjs.'); process.exitCode = 1; }
 console.log(empaquetado ? 'PASS: paquete minificado y con huellas (empaquetar.mjs).' : 'WARN: paquete sin empaquetar.mjs; antes de publicar, córrelo.');
-if (/<script src="[^"]*pagina-datos/.test(content)) console.log('WARN: el paquete lee Mi página. Si el taller guardó Ramos sin ninguno visible, el catálogo sale vacío: revisa /datos/pagina.json en la vista previa.');
+if (carga?.guiones?.some(guion => guion.includes('pagina-datos'))) console.log('WARN: el paquete lee Mi página. Si el taller guardó Ramos sin ninguno visible, el catálogo sale vacío: revisa /datos/pagina.json en la vista previa.');
 const guiones = [...(await readdir(root)), ...(empaquetado ? (await readdir(path.join(root, 'e'))).map(name => `e/${name}`) : [])];
 for (const file of guiones.filter(name => name.endsWith('.js'))) {
   const js = path.join(root, file);
@@ -96,7 +100,7 @@ for (const page of ['index.html', '404.html']) {
   const html = await readFile(path.join(root, page), 'utf8').catch(() => '');
   for (const m of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
     const attrs = m[1] || '';
-    if (/\bsrc\s*=/i.test(attrs) || /application\/ld\+json/i.test(attrs)) continue;
+    if (/\bsrc\s*=/i.test(attrs) || /application\/(ld\+)?json/i.test(attrs)) continue;
     inline++;
     const hash = `'sha256-${createHash('sha256').update(m[2], 'utf8').digest('base64')}'`;
     if (!scriptSrc.includes(hash)) unhashed.push(`${page}: ${hash}`);
@@ -104,11 +108,12 @@ for (const page of ['index.html', '404.html']) {
   if (/\son[a-z]+\s*=\s*["']/i.test(html.replace(/<script[\s\S]*?<\/script>/gi, ''))) unhashed.push(`${page}: atributo on…= en línea (la CSP no lo permite)`);
 }
 if (!scriptSrc) { console.error('FAIL: _headers no tiene script-src.'); process.exitCode = 1; }
-else if (/'unsafe-inline'|cdn\.jsdelivr\.net/.test(scriptSrc)) { console.error("FAIL: script-src vuelve a permitir 'unsafe-inline' o jsDelivr."); process.exitCode = 1; }
+// 'unsafe-inline' solo es respaldo de navegadores sin huellas: con huellas y 'strict-dynamic' los demás lo ignoran.
+else if (!scriptSrc.includes("'strict-dynamic'") || !scriptSrc.includes("'sha256-") || /cdn\.jsdelivr\.net/.test(scriptSrc)) { console.error("FAIL: script-src perdió 'strict-dynamic' o las huellas, o vuelve a permitir jsDelivr."); process.exitCode = 1; }
 else if (unhashed.length) {
   console.error(`FAIL: scripts en línea sin su hash en script-src de _headers; añade estos y quita los viejos:\n${unhashed.join('\n')}`);
   process.exitCode = 1;
-} else console.log(`PASS: ${inline} scripts en línea con su hash en la CSP, sin 'unsafe-inline' ni jsDelivr.`);
+} else console.log(`PASS: ${inline} scripts en línea con su hash en la CSP, con 'strict-dynamic' y sin jsDelivr.`);
 
 // Archivo de verificación de Search Console: Google lo vuelve a leer, así que viaja siempre y sin cambios.
 const googleFile = 'googlef6e9a120f747c528.html';
@@ -131,14 +136,14 @@ if (medidas !== '1200x630' || `${og('image:width')}x${og('image:height')}` !== m
   process.exitCode = 1;
 } else console.log(`PASS: imagen para compartir de ${medidas}, ${(imagen.length / 1024).toFixed(0)} kB.`);
 
-// Textos que viven dos veces (#259): los conteos del HTML siguen a ramos.json y lo estático repite a landings.js.
+// Textos que viven dos veces (#259): los conteos del HTML siguen a ramos.json y lo estático repite a landings-vistas.js.
 const ramos = JSON.parse(await readFile(path.join(root, 'ramos.json'), 'utf8')).ramos.filter(r => r.habilitado !== false);
 const estilo = ramos.map(r => r.tecnica.toLowerCase()).map(t => (t.includes('bouquet') ? 'bouquet' : t.includes('redondo') ? 'redondo' : 'especial'));
 const esperado = { todos: ramos.length, redondo: estilo.filter(e => e === 'redondo').length, bouquet: estilo.filter(e => e === 'bouquet').length };
 const viejos = [...content.matchAll(/data-count="(\w+)">\((\d+)\)/g)].filter(m => Number(m[2]) !== esperado[m[1]]).map(m => `${m[1]}: dice ${m[2]} y son ${esperado[m[1]]}`);
 if (!content.includes(`Mostrando ${ramos.length} ramos.`)) viejos.push(`#catalog-status no dice ${ramos.length}`);
-const vistas = await readFile(path.join(root, 'landings.js'), 'utf8');
+const vistas = await readFile(path.join(root, 'landings-vistas.js'), 'utf8');
 const copias = [...content.matchAll(/data-copia>([^<]+)</g)].map(m => m[1]);
-viejos.push(...copias.filter(texto => !vistas.includes(texto)).map(texto => `ya no está en landings.js: «${texto.slice(0, 60)}…»`));
+viejos.push(...copias.filter(texto => !vistas.includes(texto)).map(texto => `ya no está en landings-vistas.js: «${texto.slice(0, 60)}…»`));
 if (viejos.length || !copias.length) { console.error(`FAIL: textos fijos de index.html fuera de fecha:\n${viejos.join('\n') || 'no hay ningún [data-copia]'}`); process.exitCode = 1; }
-else console.log(`PASS: conteos iguales a ramos.json (${ramos.length} ramos) y ${copias.length} textos sin JavaScript iguales a landings.js.`);
+else console.log(`PASS: conteos iguales a ramos.json (${ramos.length} ramos) y ${copias.length} textos sin JavaScript iguales a landings-vistas.js.`);

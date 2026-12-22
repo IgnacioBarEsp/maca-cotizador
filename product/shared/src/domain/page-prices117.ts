@@ -28,16 +28,27 @@ export interface CostLine117 {
   colorId?: string | null;
 }
 
+/** Review validity shared by the app and the public page: 72 hours (v1.18 canon). */
+export const COST_REVIEW_FRESH_MS_117 = 72 * 60 * 60 * 1000;
+
 /**
- * A cost is unreviewed when it has no valid review instant, the review is in the future, or the cost changed after
- * the review. The public route only knows `costChecked117`; the app may add `costChangedAt`.
+ * A cost is unreviewed when it has no valid review instant, the review is in the future, older than 72 hours, or
+ * the cost changed after the review. The public route only knows `costChecked117`; the app may add `costChangedAt`.
  */
 export function costUnreviewed117(material: CostReview117 | undefined, now: string): boolean {
   if (material === undefined) return true;
   const checked = Date.parse(material.costChecked117 ?? '');
-  if (!Number.isFinite(checked) || checked > Date.parse(now)) return true;
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(checked) || !Number.isFinite(nowMs) || checked > nowMs) return true;
+  if (nowMs - checked > COST_REVIEW_FRESH_MS_117) return true;
   const changed = Date.parse(material.costChangedAt ?? '');
   return Number.isFinite(changed) && changed > checked;
+}
+
+/** Local label instant of a cost review's 72-hour validity (shared by materials and Mi página). */
+export function costReviewExpiry117(material: Pick<CostReview117, 'costChecked117'>): number | null {
+  const checked = Date.parse(material.costChecked117 ?? '');
+  return Number.isFinite(checked) ? checked + COST_REVIEW_FRESH_MS_117 : null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

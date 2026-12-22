@@ -50,6 +50,7 @@ const NAMES: Record<EntityName, string> = {
   setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido',
   retentionPolicy118: 'Limpieza del taller', retentionAction118: 'Limpieza del taller', retentionAudit118: 'Limpieza del taller',
   payment: 'Pago', redemption: 'Canje',
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
 };
 
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -398,6 +399,7 @@ const NAMELESS: Record<EntityName, string> = {
   setting: 'este ajuste', order: 'este pedido', orderMarks118: 'estas marcas del pedido',
   retentionPolicy118: 'esta política de limpieza', retentionAction118: 'esta acción de limpieza', retentionAudit118: 'esta auditoría de limpieza',
   payment: 'este pago', redemption: 'este canje',
+  calendarMeta118: 'estas fechas', pageMeta118: 'esta página',
 };
 
 /** Where she finds the account's version of a record, to compare it (N2). */
@@ -406,6 +408,7 @@ const PLACES: Record<EntityName, string> = {
   setting: 'Precios', order: 'Pedidos', orderMarks118: 'Pedidos',
   retentionPolicy118: 'Ajustes', retentionAction118: 'Ajustes', retentionAudit118: 'Ajustes',
   payment: 'Pedidos', redemption: 'Clientes',
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
 };
 
 /**
