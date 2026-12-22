@@ -58,6 +58,17 @@ PageSpeed Insights sobre producción, 21 de diciembre, 23:53 ([informe](https://
 
 Al arrancar viajan 108 KB de estilos en vez de 121: de un panel cerrado o del ramo sin abrir solo va lo que los mantiene ocultos.
 
+## Revisión visual
+
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por Ignacio | L-14, jalar para ver en 3D: su idea, afinada por encargo suyo («prototipa mi idea y deja lo veas mejor»). |
+| Elegido por delegación | L-13, el 3D a toda la tarjeta en celular y en columna de 804 px en computadora. |
+| Huecos y distancia | El botón queda a 36 px del borde inferior y al menos 8 px de «Pedir»; el título de Nosotras, a 21 px o más de la línea. |
+| Alcance de los patrones | Solo el ramo abierto usa el gesto. Con ratón, teclado, lector o letra al 200 % es un botón normal. |
+| Símbolos | Dos flechas hacia abajo para jalar; se voltean hacia arriba para volver. |
+| Familia | El escenario usa las cuatro luces que ya tenía el 3D; tipografía, botones y anillo de foco son los de la landing. |
+
 ## Comprobaciones
 
 - `empaquetar.mjs`: 0 estilos cambian al llegar la hoja completa en 10 combinaciones de tamaño y luz, una «de regreso».
