@@ -54,7 +54,7 @@ describe('enviar un Ramo especial desde la pantalla de la tarjeta (#49)', () => 
     };
     const rose = await saveMaterial(deps, null, { ...base, name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 1000 });
     const catalog = await loadCatalog(deps.store);
-    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'whatsapp', phone: '', notes: '' });
+    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'visita', phone: '', notes: '' });
     if (client.status !== 'saved') throw new Error('sin clienta');
     const saved = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '12' }]), { clientId: client.id }));
     const written = 'Doce rosas ficticias\nCon follaje';

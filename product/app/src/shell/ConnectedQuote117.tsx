@@ -2565,7 +2565,58 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     local: clubLocal,
     state: clubState,
   } : undefined;
-  const people: (ClientPort117 & { clubSeals?: (clientIds: readonly string[]) => Promise<number> }) | null = session ? {
+  const clubSealsBatch = async (groups: readonly (readonly string[])[]): Promise<readonly number[]> => {
+    const guard = writeGuard();
+    if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+    const [records, raw] = await Promise.all([
+      session.store.listRecords(),
+      session.store.getMeta(CLUB_META),
+    ]);
+    if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+    const data = clubData();
+    const entity = readEntityRedemptions(records);
+    const known = new Set(entity.map((redemption) => redemption.id));
+    const stored = [
+      ...entity,
+      ...readClubRedemptions(raw).filter((redemption) => redemption.undoneAt === null && !known.has(redemption.id)),
+    ];
+    const orders = data.orders.map((order) => ({
+      id: order.id,
+      clientId: order.clientId,
+      state: order.state,
+      itemsCents: order.itemsCents,
+      totalCents: order.totalCents,
+      createdAt: order.createdAt,
+    }));
+    const redemptions = combineRedemptions(stored, orders);
+    const ordersByClient = new Map<string, typeof orders>();
+    for (const order of orders) {
+      if (order.clientId === null) continue;
+      const list = ordersByClient.get(order.clientId);
+      if (list) list.push(order);
+      else ordersByClient.set(order.clientId, [order]);
+    }
+    const paymentsByOrder = new Map<string, Array<(typeof data.payments)[number]>>();
+    for (const payment of data.payments) {
+      const list = paymentsByOrder.get(payment.orderId);
+      if (list) list.push(payment);
+      else paymentsByOrder.set(payment.orderId, [payment]);
+    }
+    return groups.map((clientIds) => {
+      const unique = [...new Set(clientIds)];
+      const groupOrders = unique.flatMap((id) => ordersByClient.get(id) ?? []);
+      const groupPayments = groupOrders.flatMap((order) => paymentsByOrder.get(order.id) ?? []);
+      return clubCard({
+        clientIds: unique,
+        orders: groupOrders,
+        payments: groupPayments,
+        redemptions,
+        window: CLUB_WINDOW,
+        today: data.today,
+      }).flowersOnCard;
+    });
+  };
+  const people: ClientPort117 | null = session ? {
     clients: directoryClients,
     bin: binPort(null),
     models: catalog117(ctx.data.bouquets, ctx.data.supplies, ctx.data.factors, ctx.data.season, { kind: 'all' }, '').cards.flatMap(c => {
@@ -2577,6 +2628,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     quotes: api.quoteData?.quotes ?? [],
     paired: () => listDrafts117(port, ctx),
     orders: api.orderData?.orders ?? [],
+    payments: api.orderData?.payments ?? [],
     current: () => writeLive117(writeGuard(), null),
     save: async (id, input, base) => {
       const guard = writeGuard();
@@ -2587,39 +2639,8 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     ...(club !== undefined ? { club } : {}),
     ...(clientProfiles !== null ? { clientProfiles } : {}),
     // #629: comparison and split confirmation read available stamps from local records and redemptions.
-    clubSeals: async (clientIds: readonly string[]) => {
-      const guard = writeGuard();
-      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
-      const [records, raw] = await Promise.all([
-        session.store.listRecords(),
-        session.store.getMeta(CLUB_META),
-      ]);
-      if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
-      const data = clubData();
-      const entity = readEntityRedemptions(records);
-      const known = new Set(entity.map((redemption) => redemption.id));
-      const stored = [
-        ...entity,
-        ...readClubRedemptions(raw).filter((redemption) => redemption.undoneAt === null && !known.has(redemption.id)),
-      ];
-      const orders = data.orders.map((order) => ({
-        id: order.id,
-        clientId: order.clientId,
-        state: order.state,
-        itemsCents: order.itemsCents,
-        totalCents: order.totalCents,
-        createdAt: order.createdAt,
-      }));
-      const card = clubCard({
-        clientIds,
-        orders,
-        payments: data.payments,
-        redemptions: combineRedemptions(stored, orders),
-        window: CLUB_WINDOW,
-        today: data.today,
-      });
-      return card.flowersOnCard;
-    },
+    clubSealsBatch,
+    clubSeals: async (clientIds: readonly string[]) => (await clubSealsBatch([clientIds]))[0] ?? 0,
   } : null;
 
   const recorder = account === null ? 'Tú' : (account.name ?? '').trim() || 'Tú';

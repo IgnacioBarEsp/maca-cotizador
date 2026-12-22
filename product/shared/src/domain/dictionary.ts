@@ -7,7 +7,7 @@ import {readStockAliases117} from './stock-aliases117';
 import {readDates547} from './dates117';
 import {readBooking117} from './booking-fields117';
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
-import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
+import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, clientChannelRequiresPhone, inconsistentNumbers, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE, RECIPE_UNITS } from './material-presentations';
@@ -813,13 +813,27 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
   },
 };
 
-/** Creation context: some fields new records require do not invalidate older rows that are read or edited. */
+/** Write context: some fields new records require do not invalidate older rows that are read or edited. */
 export interface ValidateRecordOptions {
   create?: boolean;
+  /** Stored fields before an update, so unchanged legacy contact pairs stay valid. */
+  before?: Fields | null;
 }
 
 /** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
 const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecordOptions) => string | null>> = {
+  client: (fields, options) => {
+    const channel = fields.channel as Parameters<typeof clientChannelRequiresPhone>[0];
+    if (!clientChannelRequiresPhone(channel)) return null;
+    const phone = fields.phone;
+    if (typeof phone === 'string' && phone.length > 0) return null;
+    // Generic validation/read has no write context: legacy rows stay readable and joinable (#629).
+    if (!options.create && options.before === undefined) return null;
+    if (options.create) return 'bad_fields:phone:obligatorio';
+    const before = options.before ?? null;
+    if (before && before.channel === channel && (before.phone ?? null) === (phone ?? null)) return null;
+    return 'bad_fields:phone:obligatorio';
+  },
   material: (fields) => {
     const colors = readJsonArray(fields.colors);
     const presentations = readJsonArray(fields.presentations);

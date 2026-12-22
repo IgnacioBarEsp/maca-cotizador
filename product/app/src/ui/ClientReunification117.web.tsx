@@ -135,7 +135,7 @@ const STYLE = `
 .maca-reunify117 .r-alert{margin:0;padding:12px;border-left:5px solid #895d22;background:#fff3d6;color:#152e52}
 .maca-reunify117 .r-compare>.r-alert{margin-bottom:14px}
 .maca-reunify117 .r-outcome>.r-alert{margin-top:0}
-.maca-reunify117 .r-notice{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:70;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;width:min(520px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 12px 10px 16px;border:1px solid #6f7f8f;border-radius:14px;background:#fbfaf6;color:#152e52;box-shadow:0 10px 30px rgba(21,46,82,.22);transform:translateX(-50%)}
+.maca-reunify117 .r-notice{position:fixed;inset-inline:0;margin-inline:auto;bottom:max(16px,env(safe-area-inset-bottom));z-index:70;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;width:min(520px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 12px 10px 16px;border:1px solid #6f7f8f;border-radius:14px;background:#fbfaf6;color:#152e52;box-shadow:0 10px 30px rgba(21,46,82,.22)}
 .maca-reunify117 .r-noticeText{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .maca-reunify117 .r-notice>.r-btn:only-child{margin-left:auto}
 .maca-reunify117.has-undo{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
@@ -406,6 +406,8 @@ export function ClientReunification117({
       return;
     }
     hadUndoRef.current = true;
+    // Wait until the button can take focus: the acknowledgement may render it while an action is still busy.
+    if (busy || undo.disabled) return;
     const key = undoKey ?? '';
     if (lastUndoKey.current === key) return;
     lastUndoKey.current = key;
@@ -418,7 +420,7 @@ export function ClientReunification117({
     } catch {
       // Focus still lands on Deshacer even when layout APIs are unavailable.
     }
-  }, [undo, undoKey]);
+  }, [undo, undoKey, busy]);
 
   const openSplitFrom = (joinId: string, opener: HTMLElement | null): void => {
     splitOpenerRef.current = opener;

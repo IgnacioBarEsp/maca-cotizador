@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   channels117,
+  clientPortrait117,
   type ClientProfilesJournal117,
   type ClientProfilesJournalPending117,
   type ClientProfilesJournalUndo117,
@@ -11,6 +12,7 @@ import {
   type PortraitUndo117,
 } from '../quote/clientTypes117';
 import { searchClients, type ClientRecord } from '../quote/repository';
+import type { OrderRecord } from '../order/repository';
 import type {
   ClientProfileJoinRequest117,
   ClientProfileProjectionResponse117,
@@ -27,8 +29,12 @@ import {
   type ReunificationSplit,
 } from './ClientReunification117.web';
 import { answerStyle117 } from './answerStyle117';
+import { formatMoney } from '../catalog/format';
 import { clientStyle117 } from './clientStyle117';
 import { clubStyle117 } from './clubStyle117';
+import { clientV118Style } from './clientV118Style';
+import { clientInitials, clientPaidCents, clientToday, deliveryShort, isLiveOrder, nextLiveOrder, orderDueCents, orderState, sortClientsByName, sortClientsByDelivery } from './clientV118';
+import { kitCue, kitHaptic } from '../platform/kitWeb';
 import { Reward117 } from './Reward117.web';
 import {
   clubPendingNotice117,
@@ -45,6 +51,54 @@ const clientPortraitStyle117 = `.answer117.people117 .clientForm label{display:f
 const clientProfilesStyle117 = `.answer117.people117 .clientSuggestion{display:flex;align-items:center;width:100%;min-height:48px;padding:8px 0 8px 14px;border:0;border-left:5px solid #895d22;background:transparent;color:#152e52;font:600 .92rem/1.3 "Jakarta600",system-ui,sans-serif;text-align:left;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}.answer117.people117 .clientRowSecondary{padding-left:26px;opacity:.86}.answer117.people117 .clientProfilesStatus{margin:0;color:#40566b;font-size:.9rem;line-height:1.4}.answer117.people117 .clientProfilesStatus:empty{display:none}`;
 
 const RETRY_ACK_MS = 500;
+
+function useWideClients(): boolean {
+  const read = (): boolean => {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (typeof window.matchMedia === 'function') return window.matchMedia('(min-width: 1100px)').matches;
+      return typeof window.innerWidth === 'number' && window.innerWidth >= 1100;
+    } catch {
+      return false;
+    }
+  };
+  const [wide, setWide] = useState(read);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let media: MediaQueryList | null = null;
+    const sync = (): void => setWide(read());
+    try {
+      if (typeof window.matchMedia === 'function') {
+        media = window.matchMedia('(min-width: 1100px)');
+        if (typeof media.addEventListener === 'function') media.addEventListener('change', sync);
+        else media.addListener?.(sync);
+      }
+      window.addEventListener('resize', sync);
+    } catch { /* Sin ventana real en pruebas. */ }
+    sync();
+    return () => {
+      try {
+        if (media) {
+          if (typeof media.removeEventListener === 'function') media.removeEventListener('change', sync);
+          else media.removeListener?.(sync);
+        }
+        window.removeEventListener('resize', sync);
+      } catch { /* Sin ventana real en pruebas. */ }
+    };
+  }, []);
+  return wide;
+}
+
+function useKit118(): void {
+  useEffect(() => {
+    try {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (!root?.classList) return;
+      root.classList.add?.('kit');
+      return () => { root.classList.remove?.('kit'); };
+    } catch { /* Sin DOM real. */ }
+  }, []);
+}
 const CLUB_ACK_STATUSES: readonly ClubAck117['status'][] = ['pending', 'acknowledged', 'reconciled', 'rejected', 'conflict', 'stale'];
 
 type ClubNotice117 = { scope: string; clientId: string; opId?: string; text: string; tone: 'info' | 'error' };
@@ -616,9 +670,17 @@ function buildReunificationHistory117(
 export function Clients117(props: ClientsProps117) {
   const picker = typeof props.pick === 'function';
   const history = !picker && props.selectedId != null;
+  const wide = useWideClients();
+  useKit118();
   const [mode, setMode] = useState<'list' | 'profile' | 'form' | 'reward' | 'compare'>(props.selectedId && !picker ? 'profile' : 'list');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(props.selectedId ?? null);
+  const [listStuck, setListStuck] = useState(false);
+  const [listClubState, setListClubState] = useState<{ key: string; counts: Record<string, number> }>({ key: '', counts: {} });
+  const listSealReqRef = useRef(0);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+  const listScrollTopRef = useRef(0);
   const [ed, setEd] = useState<ClientRecord | null>(null);
   const [seed, setSeed] = useState('');
   const [live, setLive] = useState(false);
@@ -1799,7 +1861,11 @@ export function Clients117(props: ClientsProps117) {
     if (el?.open) el.close();
     props.cancel();
   };
-  const choose = (id: string) => { if (props.pick) { props.pick(id); return; } setHeadingFocusId(null); setPhotoUndo(null); setSel(id); setMode('profile'); };
+  const choose = (id: string) => {
+    if (props.pick) { props.pick(id); return; }
+    kitHaptic('sel');
+    setHeadingFocusId(null); setPhotoUndo(null); setSel(id); setMode('profile');
+  };
   const toList = () => { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setClubStatus(null); setCompareSuggestion(null); setReunionNotice(''); setMode('list'); };
   const newClient = () => { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setCompareSuggestion(null); setReunionNotice(''); setSeed(q); setMode('form'); };
   const saved = (id: string, channel?: ClientRecord['channel'], undo?: PortraitUndo117) => {
@@ -2076,62 +2142,271 @@ export function Clients117(props: ClientsProps117) {
     </>
   );
 
+  const listIdsCache = new Map<string, readonly string[]>();
+  const listIdsFor = (c: ClientRecord): readonly string[] => {
+    let ids = listIdsCache.get(c.id);
+    if (ids === undefined) {
+      ids = aggregateIdsForClient117(projection, c.id, liveIds);
+      listIdsCache.set(c.id, ids);
+    }
+    return ids;
+  };
+  const ordersByClient = new Map<string, OrderRecord[]>();
+  for (const order of props.people.orders) {
+    if (order.practice || order.clientId === null) continue;
+    const list = ordersByClient.get(order.clientId);
+    if (list) list.push(order);
+    else ordersByClient.set(order.clientId, [order]);
+  }
+  const rowOrdersCache = new Map<string, OrderRecord[]>();
+  const clientOrdersFor = (c: ClientRecord): OrderRecord[] => {
+    let cached = rowOrdersCache.get(c.id);
+    if (cached === undefined) {
+      cached = [];
+      for (const id of new Set(listIdsFor(c))) {
+        const list = ordersByClient.get(id);
+        if (list) cached.push(...list);
+      }
+      rowOrdersCache.set(c.id, cached);
+    }
+    return cached;
+  };
+  const today = clientToday();
+  const liveNow = live && Boolean(props.people.current());
+  const listKey = rows.map((row) => `${row.id}:${listIdsFor(row).join(',')}`).join('|');
+  const listScope = `${props.people.club?.scope ?? clubScope}\u0002${liveNow ? '1' : '0'}\u0002${clubTick}\u0002${sealSnapshotVersionRef.current}\u0002${listKey}`;
+  const listClubCounts = listClubState.key === listScope ? listClubState.counts : {};
+  useEffect(() => {
+    const request = ++listSealReqRef.current;
+    if (!liveNow || !hasClub || rows.length === 0) {
+      setListClubState((previous) => (previous.key === listScope && Object.keys(previous.counts).length === 0 ? previous : { key: listScope, counts: {} }));
+      return;
+    }
+    const scope = props.people.club?.scope ?? clubScope;
+    const people = props.people;
+    const indexByGroup = new Map<string, number>();
+    const uniqueGroups: string[][] = [];
+    const rowGroupIndex: number[] = [];
+    for (const row of rows) {
+      const ids = [...new Set(listIdsFor(row))].sort();
+      const key = ids.join('\u0002');
+      let index = indexByGroup.get(key);
+      if (index === undefined) {
+        index = uniqueGroups.length;
+        indexByGroup.set(key, index);
+        uniqueGroups.push(ids);
+      }
+      rowGroupIndex.push(index);
+    }
+    let cancelled = false;
+    setListClubState({ key: listScope, counts: {} });
+    const stillValid = (): boolean => {
+      const latest = peopleRef.current;
+      return !cancelled
+        && request === listSealReqRef.current
+        && latest.current()
+        && (latest.club?.scope ?? clubScopeRef.current) === scope;
+    };
+    const run = async (): Promise<void> => {
+      let counts: readonly (number | null)[] = [];
+      if (typeof people.clubSealsBatch === 'function') {
+        counts = await people.clubSealsBatch(uniqueGroups);
+      } else if (typeof people.clubSeals === 'function') {
+        counts = await Promise.all(uniqueGroups.map((group) => people.clubSeals!(group).catch(() => null)));
+      } else if (people.club) {
+        counts = await Promise.all(uniqueGroups.map(async (group) => {
+          try { return (await people.club!.load(group[0] ?? '')).count; } catch { return null; }
+        }));
+      } else {
+        return;
+      }
+      if (!stillValid()) return;
+      const next: Record<string, number> = {};
+      rows.forEach((row, position) => {
+        const value = counts[rowGroupIndex[position] ?? -1];
+        if (typeof value === 'number' && Number.isFinite(value) && value >= 0) next[row.id] = Math.floor(value);
+      });
+      setListClubState({ key: listScope, counts: next });
+    };
+    void run().catch(() => {
+      if (stillValid()) setListClubState({ key: listScope, counts: {} });
+    });
+    return () => { cancelled = true; };
+  }, [listScope, liveNow, hasClub, props.people, props.people.club, props.people.clubSealsBatch, props.people.clubSeals, projection, rows.length, props.people.orders, props.people.payments]);
+
+  const rowFor = (c: ClientRecord) => {
+    const portrait = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true' ? clientPortrait117(c) : null;
+    const orders = clientOrdersFor(c);
+    const next = nextLiveOrder(orders, today);
+    const state = next ? orderState(next, today) : null;
+    const canShowBalance = liveNow && props.people.payments !== undefined;
+    const due = next && canShowBalance ? orderDueCents(next, props.people.payments ?? []) : 0;
+    const clubCount = listClubCounts[c.id] ?? 0;
+    const isCurrent = wide && mode === 'profile' && selected?.id === c.id;
+    const label = `${c.name}${clubCount >= 8 ? ', Regalo listo' : ''}${next ? `, entrega ${deliveryShort(next.deliveryDate, today)}${due > 0 ? `, resta ${formatMoney(due)}` : ''}` : ''}`;
+    return (
+      <Fragment key={c.id}>
+        <button
+          type="button"
+          className="k2-row clientRow"
+          data-testid="client-row"
+          aria-current={isCurrent ? 'true' : undefined}
+          aria-label={label}
+          onClick={() => choose(c.id)}
+        >
+          <span className={`k2-face${portrait ? ' has-photo' : ''}`} aria-hidden="true">
+            {portrait ? <img src={portrait} alt="" /> : <span className="k2-ini">{clientInitials(c.name)}</span>}
+            <svg className="k2-ring" viewBox="0 0 44 44" aria-hidden="true"><path d="M22.4 3.1c10.7.2 18.7 8.7 18.4 19.1-.3 10.3-8.8 18.7-19.2 18.5C11.2 40.5 3 32 3.3 21.6 3.6 11.4 12.1 2.9 22.4 3.1Z" /></svg>
+          </span>
+          <span className="k2-mid clientCopy">
+            <span className="k2-name">{c.name}{clubCount >= 8 ? <span className="k2-gift">Regalo listo</span> : null}</span>
+            <small>{c.phone ?? 'Sin teléfono'} · {channels117[c.channel] ?? c.channel}</small>
+          </span>
+          {next ? (
+            <span className="k2-end">
+              <span className={`k2-when${state?.late ? ' late' : ''}`}>{deliveryShort(next.deliveryDate, today)}</span>
+              {due > 0 ? <small className="k2-due">Resta <b>{formatMoney(due)}</b></small> : <small className={`k2-st k2-${state?.token ?? 'ap'}`}>{state?.word ?? 'Apartado'}</small>}
+            </span>
+          ) : null}
+        </button>
+        {!picker ? suggestionsFor(c.id).map((suggestion) => {
+          const other = clientsById.get(suggestion.memberId);
+          if (!other) return null;
+          return (
+            <button
+              key={suggestion.suggestionId}
+              ref={(node) => {
+                if (node) suggestionRefs.current.set(suggestion.suggestionId, node);
+                else suggestionRefs.current.delete(suggestion.suggestionId);
+              }}
+              type="button"
+              className="clientSuggestion k2-suggestion"
+              data-testid="client-profile-suggestion"
+              aria-label={`Posible duplicado con ${other.name}. Comparar fichas`}
+              onClick={() => openCompare(suggestion)}
+            >
+              <span>Posible duplicado con {other.name} · Comparar fichas</span>
+            </button>
+          );
+        }) : null}
+        {picker ? secondariesFor(c.id).map((secondary) => (
+          <button
+            key={`secondary-${secondary.id}`}
+            type="button"
+            className="clientRow clientSecondaryRow k2-row"
+            data-testid="client-secondary-row"
+            aria-label={`${secondary.name}, ficha secundaria de ${c.name}. Elegir ${c.name}`}
+            onClick={() => choose(c.id)}
+          >
+            <span className="k2-face" aria-hidden="true"><span className="k2-ini">{clientInitials(secondary.name)}</span></span>
+            <span className="k2-mid clientCopy"><span className="k2-name">{secondary.name}</span><small>{secondary.phone ?? 'Sin teléfono'} · {channels117[secondary.channel] ?? secondary.channel}</small></span>
+          </button>
+        )) : null}
+      </Fragment>
+    );
+  };
+
+  const listRows = picker || q.trim() ? sortClientsByName(rows) : rows;
+  const nextByRow = new Map<string, OrderRecord | null>();
+  for (const row of rows) nextByRow.set(row.id, nextLiveOrder(clientOrdersFor(row), today));
+  const idsForClientId = (id: string): readonly string[] => {
+    const record = clientsById.get(id);
+    return record ? listIdsFor(record) : [id];
+  };
+  const busyRows = !picker && !q.trim()
+    ? sortClientsByDelivery(rows.filter((c) => nextByRow.get(c.id) != null), props.people.orders, today, idsForClientId)
+    : [];
+  const restRows = !picker && !q.trim() ? rows.filter((c) => nextByRow.get(c.id) == null).sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }) || a.id.localeCompare(b.id)) : [];
+  const splitPane = wide && !picker && !history && (mode === 'list' || mode === 'profile');
+  const profileOpen = mode === 'profile' && selected;
+  useEffect(() => {
+    if (!splitPane) return;
+    const el = listScrollRef.current;
+    if (!el) return;
+    if (listScrollTopRef.current > 0) el.scrollTop = listScrollTopRef.current;
+  }, [splitPane]);
+  useEffect(() => {
+    if (splitPane) return;
+    const sync = (): void => {
+      try { setListStuck((typeof window !== 'undefined' ? window.scrollY : 0) > 8); } catch { /* Sin ventana real. */ }
+    };
+    sync();
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    window.addEventListener('scroll', sync, { passive: true });
+    return () => window.removeEventListener('scroll', sync);
+  }, [splitPane, mode]);
+
   const listBody = (
     <>
-      <div className="head">
-        <h2>Clientes</h2>
-        <div className="actions">
-          {picker && props.selectedId != null ? <button type="button" className="btn light" data-testid="client-clear" onClick={() => props.pick?.(null)}>Sin cliente</button> : null}
-          {picker ? <button type="button" className="btn light" data-testid="client-picker-close" aria-label="Cerrar selector de clientes" onClick={closePicker}>Cerrar</button> : null}
-          <button type="button" className="btn" data-testid="client-new" onClick={newClient}>Nuevo cliente</button>
+      <div className={`k2-top${listStuck ? ' k2-stuck' : ''}`}>
+        <div className="spread title k2-title">
+          {splitPane && profileOpen ? <h2>Clientes</h2> : <h1>Clientes</h1>}
+          <div className="actions k2-titleActions">
+            {picker && props.selectedId != null ? <button type="button" className="btn light" data-testid="client-clear" onClick={() => props.pick?.(null)}>Sin cliente</button> : null}
+            {picker ? <button type="button" className="btn light" data-testid="client-picker-close" aria-label="Cerrar selector de clientes" onClick={closePicker}>Cerrar</button> : null}
+            <button type="button" className="link k2-new" data-testid="client-new" onClick={newClient}>+ Nuevo cliente</button>
+          </div>
+        </div>
+        <div className="k2-searchWrap">
+          <svg className="k2-searchIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.4-4.4" /></svg>
+          <input
+            ref={searchRef}
+            type="search"
+            className="clientSearch k2-search"
+            data-testid="client-search"
+            aria-label="Buscar nombre o teléfono"
+            placeholder="Buscar nombre o teléfono"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
       </div>
-      <div className="panel stack">
+      <div className="k2-listPane" onScroll={(event) => setListStuck(event.currentTarget.scrollTop > 8)}>
         {bin.notice}
-        <input type="search" className="clientSearch" data-testid="client-search" aria-label="Buscar cliente" placeholder="Buscar nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />
         {projectionNotice ? <p className="clientProfilesStatus" role="status" data-testid="client-profiles-status">{projectionNotice}</p> : null}
-        <div data-testid="client-list">
-          {rows.length ? rows.map((c) => (
-            <Fragment key={c.id}>
-              <button type="button" className="clientRow" data-testid="client-row" onClick={() => choose(c.id)}>
-                <span className="initials" aria-hidden="true">{initials(c.name)}</span>
-                <span className="clientCopy"><span>{c.name}</span><span>{c.phone ?? 'Sin teléfono'} · {channels117[c.channel]}</span></span>
-              </button>
-              {!picker ? suggestionsFor(c.id).map((suggestion) => {
-                const other = clientsById.get(suggestion.memberId);
-                if (!other) return null;
-                return (
-                  <button
-                    key={suggestion.suggestionId}
-                    ref={(node) => {
-                      if (node) suggestionRefs.current.set(suggestion.suggestionId, node);
-                      else suggestionRefs.current.delete(suggestion.suggestionId);
-                    }}
-                    type="button"
-                    className="clientSuggestion"
-                    data-testid="client-profile-suggestion"
-                    aria-label={`Posible duplicado con ${other.name}. Comparar fichas`}
-                    onClick={() => openCompare(suggestion)}
-                  >
-                    <span>Posible duplicado con {other.name} · Comparar fichas</span>
-                  </button>
-                );
-              }) : null}
-              {picker ? secondariesFor(c.id).map((secondary) => (
+        {!picker && !q.trim() && suggestionsVisible.length > 0 ? (
+          <button type="button" className="k2-warn" data-testid="client-duplicate-summary" onClick={() => openCompare(suggestionsVisible[0]!)}>
+            <span>
+              <b>{suggestionsVisible.length === 1 ? '2 fichas con el mismo teléfono' : `${suggestionsVisible.length} pares de fichas con el mismo teléfono`}</b>
+              <small>Revísalas para unirlas en una.</small>
+            </span>
+          </button>
+        ) : null}
+        <div className={`k2-results${picker ? ' k2-resultsPicker' : ''}`} data-testid="client-directory">
+          <span className="k2-folderTab" aria-hidden="true">Directorio</span>
+          <div data-testid="client-list" className="k2-list">
+          {rows.length === 0 && live ? (
+            q.trim() ? (
+              <div className="k2-empty">
+                <p>Ninguna clienta con «{q.trim()}».</p>
                 <button
-                  key={`secondary-${secondary.id}`}
                   type="button"
-                  className="clientRow clientSecondaryRow"
-                  data-testid="client-secondary-row"
-                  aria-label={`${secondary.name}, ficha secundaria de ${c.name}. Elegir ${c.name}`}
-                  onClick={() => choose(c.id)}
-                >
-                  <span className="initials" aria-hidden="true">{initials(secondary.name)}</span>
-                  <span className="clientCopy"><span>{secondary.name}</span><span>{secondary.phone ?? 'Sin teléfono'} · {channels117[secondary.channel]}</span></span>
-                </button>
-              )) : null}
-            </Fragment>
-          )) : live ? <div className="msg">No hay clientes.</div> : null}
+                  className="link"
+                  data-testid="client-search-clear"
+                  onClick={() => { setQ(''); searchRef.current?.focus?.(); }}
+                >Borrar búsqueda</button>
+                <button type="button" className="link" onClick={newClient}>Nuevo cliente</button>
+              </div>
+            ) : <div className="msg">No hay clientes.</div>
+          ) : picker || q.trim() ? (
+            listRows.map(rowFor)
+          ) : (
+            <>
+              {busyRows.length ? (
+                <>
+                  <h2 className="k2-grp">Con pedido en curso <span className="k2-cnt">{busyRows.length}</span></h2>
+                  {busyRows.map(rowFor)}
+                </>
+              ) : null}
+              {restRows.length ? (
+                <>
+                  <h2 className="k2-grp">{busyRows.length ? 'Las demás' : 'Todas'} <span className="k2-cnt">{restRows.length}</span></h2>
+                  {restRows.map(rowFor)}
+                </>
+              ) : null}
+            </>
+          )}
+          </div>
         </div>
       </div>
       {listHasReunification ? embeddedReunification(null, historyRecords) : null}
@@ -2173,12 +2448,29 @@ export function Clients117(props: ClientsProps117) {
     ? embeddedReunification(selected?.id ?? null, historyRecords)
     : null;
 
-  const body = compareBody !== null
+  const profileNode = mode === 'profile' && selected ? (
+    <ClientProfile117
+      client={selected}
+      props={props}
+      back={history ? props.cancel : toList}
+      edit={startEdit}
+      club={clubProps}
+      aggregateClientIds={profileAggregateIds}
+      reunification={profileReunificationNode}
+      inSplit={splitPane}
+      {...(toBin ? { toBin } : {})}
+      {...(photoUndo?.id === selected.id ? { photoUndo: photoUndo.undo, onPhotoUndone: () => setPhotoUndo(null) } : {})}
+      focusHeading={headingFocusId === selected.id}
+      onHeadingFocused={() => setHeadingFocusId((current) => (current === selected.id ? null : current))}
+    />
+  ) : null;
+
+  const normalBody = compareBody !== null
     ? compareBody
     : mode === 'form'
       ? <ClientForm117 people={props.people} original={ed} seed={seed} close={closeForm} saved={saved} requestCloseRef={formCloseRef} />
-      : mode === 'profile' && selected
-        ? <ClientProfile117 client={selected} props={props} back={history ? props.cancel : toList} edit={startEdit} club={clubProps} aggregateClientIds={profileAggregateIds} reunification={profileReunificationNode} {...(toBin ? { toBin } : {})} {...(photoUndo?.id === selected.id ? { photoUndo: photoUndo.undo, onPhotoUndone: () => setPhotoUndo(null) } : {})} focusHeading={headingFocusId === selected.id} onHeadingFocused={() => setHeadingFocusId((current) => (current === selected.id ? null : current))} />
+      : profileNode
+        ? profileNode
       : mode === 'reward' && selected && hasClub
         ? (clubState === 'loading' && club === null
           ? <p role="status">Cargando el jardín…</p>
@@ -2192,9 +2484,32 @@ export function Clients117(props: ClientsProps117) {
         )
         : listBody;
 
+  const splitBody = (
+    <div className="k12-split">
+      <div
+        className="k12-lista"
+        ref={listScrollRef}
+        onScroll={(event) => {
+          listScrollTopRef.current = event.currentTarget.scrollTop;
+          setListStuck(event.currentTarget.scrollTop > 8);
+        }}
+      >{listBody}</div>
+      <section className={`k12-ficha${profileNode ? '' : ' k12-nada'}`} aria-label={profileNode && selected ? `Ficha de ${selected.name}` : 'Ficha'}>
+        {profileNode ?? (
+          <div className="k12-nada-in">
+            <p className="k12-nada-t">Elige una clienta</p>
+            <p className="small">Su ficha abre aquí, sin perder la lista.</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+
+  const body = splitPane ? splitBody : normalBody;
+
   return (
-    <div className="answer117 people117">
-      <style>{answerStyle117 + clientStyle117 + clientPortraitStyle117 + clientProfilesStyle117 + clubStyle117 + binStyle555}</style>
+    <div className="answer117 people117 k118">
+      <style>{answerStyle117 + clientStyle117 + clientPortraitStyle117 + clientProfilesStyle117 + clubStyle117 + binStyle555 + clientV118Style}</style>
       <div className="wrap">
         {dialog ? (
           <dialog ref={dlg} className='clientDialog' aria-label={mode === 'form' ? 'Formulario de cliente' : history ? 'Historial del cliente' : picker ? 'Selector de clientes' : 'Clientes'} style={{ maxHeight: '90vh', overflowY: 'auto' }} onCancel={(e) => { e.preventDefault(); dialogCancel(); }}>

@@ -1,5 +1,7 @@
-// Club Florece en la ficha de la clienta (#199, P-28 «A3 con cambios») en Edge a 360 × 800, al 100 y al 200 %.
-// MACA_PLAYWRIGHT_MODULE may point to a local Playwright entry point; MACA_CLUB_CAPTURE_DIR saves the captures.
+// Club Florece v1.18 en Edge a 360 x 800, al 100 y al 200 % (#645).
+// Monta el shell web actual con MemoryRecordStore y un puerto de Club en memoria (sesión local) en un navegador:
+// NO es la prueba Worker de extremo a extremo; el camino real de sincronización vive en product/server y en #645.
+// MACA_PLAYWRIGHT_MODULE may point to a local Playwright entry point; MACA_CLUB_CAPTURE_DIR saves optional captures.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,12 +11,14 @@ import { test } from 'node:test';
 import { brokenWords, scaleEveryText, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
+process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED = 'true';
+
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captures = process.env.MACA_CLUB_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 
-test('Club Florece en Edge a 360 × 800', { timeout: 300_000 }, async (suite) => {
+test('Club Florece v1.18 montado en Edge a 360 x 800 (sin Worker)', { timeout: 300_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-club-florece-'));
   let server;
   let browser;
@@ -30,19 +34,25 @@ test('Club Florece en Edge a 360 × 800', { timeout: 300_000 }, async (suite) =>
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     const url = 'http://127.0.0.1:' + server.address().port;
-    const button = (name) => page.getByRole('button', { name, exact: true });
-    const card = page.getByTestId('club-florece');
+    const card = page.getByTestId('client-club');
+    const rulesButton = page.getByTestId('club-rules-open');
+    const rulesDialog = page.getByTestId('club-rules-dialog');
+    const search = page.getByTestId('client-search');
     const cardText = () => card.innerText();
+    const redemptions = () => page.evaluate(() => globalThis.clubRedemptions());
+    const clubOrders = () => page.evaluate(() => globalThis.clubOrders());
+
+    async function fresh() {
+      await page.goto(url);
+      await page.getByTestId('tab-clients').click();
+      await search.waitFor();
+    }
     async function open(name) {
-      await page.getByRole('tab', { name: 'Clientes', exact: true }).click();
+      await search.fill(name);
       await page.getByRole('button', { name: new RegExp('^' + name) }).first().click();
       await card.waitFor();
     }
-    async function back() {
-      await button('Regresar a Clientes').click();
-    }
     async function capture(file) {
-      await card.scrollIntoViewIfNeeded();
       await page.evaluate(() => document.fonts.ready.then(() => true));
       if (!captures) return;
       const dir = resolve(captures);
@@ -51,7 +61,7 @@ test('Club Florece en Edge a 360 × 800', { timeout: 300_000 }, async (suite) =>
     }
     async function at200(file) {
       await setTextSize(page, 200);
-      assert.deepEqual(await brokenWords(page, '[data-testid="club-florece"]'), []);
+      assert.deepEqual(await brokenWords(page, '[data-testid="client-club"]'), []);
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(width <= 361, 'sin desborde horizontal: ' + width);
       await capture(file + '-200');
@@ -62,58 +72,100 @@ test('Club Florece en Edge a 360 × 800', { timeout: 300_000 }, async (suite) =>
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
     }
     await page.goto(url);
+    await page.getByTestId('tab-clients').click();
 
-    await suite.test('3 de 8: la regla exacta, la fecha sin año y los motivos calculados', async () => {
+    await suite.test('3 de 8: puntos, regla exacta, ? con ventana y solo pedidos que sumaron', async () => {
+      await search.waitFor();
       await open('Sofía Ficticia');
-      const text = await cardText();
-      assert.match(text, /3 de 8/);
-      assert.match(text, /d'tallitos · hasta el 31 de diciembre/);
-      assert.match(text, /Cuenta el pedido que ya llegó, pagado y con el mínimo del Club · faltan 5/);
-      assert.doesNotMatch(text, /2026|Canjear|Deshacer|ver pedido|No cuenta/);
-      assert.doesNotMatch(text, /\$|entregado|cancelado/);
-      const body = await page.locator('body').innerText();
-      for (const motive of ["sumó 1 d'tallito", 'aún no se entrega', 'falta terminar de pagar', 'pedido sin el mínimo del Club', 'fuera de las fechas del Club']) {
-        assert.ok(body.includes(motive), motive);
-      }
+      assert.match(await cardText(), /3 de 8/);
+      assert.match(await cardText(), /Faltan 5 sellos para el regalo\./);
+      assert.equal(await page.getByTestId('club-dots').getAttribute('aria-label'), '3 sellos de 8');
+      assert.equal(await rulesButton.getAttribute('aria-label'), 'Cómo suma un sello en Club Florece');
+      await target(rulesButton);
+      await rulesButton.click();
+      assert.equal(await rulesDialog.evaluate((node) => node.open), true);
+      const rules = await rulesDialog.innerText();
+      assert.match(rules, /El pedido se entregó y está liquidado\./);
+      assert.match(rules, /Lleva \$500 o más en ramos y detalles\./);
+      assert.match(rules, /El envío, las cortesías y el regalo no suman\./);
+      assert.match(rules, /Cuentan las entregas del 1 mar 2026 al 31 dic 2026\. Con 8 sellos, su arreglo sorpresa\./);
+      await capture('reglas');
+      await page.getByTestId('club-rules-close').click();
+      assert.equal(await rulesDialog.evaluate((node) => node.open), false);
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'club-rules-open');
+      assert.equal(await page.getByTestId('club-reward').count(), 0);
+      const details = page.getByTestId('club-details');
+      await details.locator('summary').click();
+      await page.getByTestId('club-stamp-row').first().waitFor();
+      assert.equal(await page.getByTestId('club-stamp-row').count(), 3);
+      assert.match(await details.innerText(), /3 pedidos sumaron sello/);
+      assert.match(await details.innerText(), /Sumó un sello/);
+      assert.equal(await details.innerText().then((value) => /Ramo Sol|Ramo Bruma|Detalle Brisa|Ramo Nube/.test(value)), false);
       await capture('ficha');
       await at200('ficha');
-      await back();
     });
 
-    await suite.test('8 de 8: un canje, «Deshacer» de 48 px y la tarjeta vuelve al deshacer', async () => {
+    await suite.test('8 de 8: canje con entrega y dedicatoria, nuevo jardín y deshacer antes de entregar', async () => {
+      await fresh();
       await open('Elena Ficticia');
-      assert.match(await cardText(), /8 de 8 d'tallitos · jardín completo/);
-      assert.match(await cardText(), /El canje se guarda solo en este teléfono/);
-      assert.doesNotMatch(await cardText(), /sincroniz|servidor/i);
-      const redeem = button("Canjear d'tallito sorpresa");
-      assert.equal(await redeem.count(), 1);
+      assert.match(await cardText(), /Regalo listo/);
+      assert.equal(await page.getByTestId('club-dots').getAttribute('aria-label'), '8 sellos de 8');
+      assert.match(await cardText(), /¡Jardín completo! Puedes ofrecerle un arreglo sorpresa\./);
+      const redeem = page.getByTestId('club-reward');
+      await target(redeem);
       await capture('completo');
       await redeem.click();
-      await page.getByText('Tarjeta 1 canjeada', { exact: true }).waitFor();
-      assert.match(await cardText(), /Club Florece · tarjeta 2/);
+      const reward = page.getByTestId('club-reward-screen');
+      await reward.waitFor();
+      assert.match(await reward.innerText(), /Arreglo sorpresa/);
+      assert.match(await reward.innerText(), /Canje · 8 sellos/);
+      const day = await page.getByTestId('club-gift-day').inputValue();
+      assert.match(day, /^\d{4}-\d{2}-\d{2}$/);
+      await page.getByTestId('club-gift-card').fill('Para ti, con cariño');
+      await capture('canje');
+      await setTextSize(page, 200);
+      assert.deepEqual(await brokenWords(page, '[data-testid="club-reward-screen"]'), []);
+      await setTextSize(page, 100);
+      await page.getByTestId('club-reward-confirm').click();
+      await card.waitFor();
+      await page.getByTestId('club-status').filter({ hasText: /Canje guardado/ }).waitFor();
       assert.match(await cardText(), /0 de 8/);
-      assert.equal(await redeem.count(), 0);
-      const undo = button('Deshacer canje de la tarjeta 1');
+      assert.match(await cardText(), /Regalo · tarjeta 1/);
+      assert.match(await cardText(), /Por recoger ·/);
+      const afterRedeem = await redemptions();
+      assert.equal(afterRedeem.length, 1);
+      assert.equal(afterRedeem[0].id, `cf-${afterRedeem[0].clientId}-1`);
+      assert.equal(afterRedeem[0].undoneAt, null);
+      const gift = (await clubOrders()).find((entry) => entry.id === afterRedeem[0].giftOrderId);
+      assert.ok(gift, 'pedido de regalo guardado en la misma escritura');
+      assert.equal(gift.fields.deliveryDate, day);
+      assert.equal(gift.fields.cardMessage, 'Para ti, con cariño');
+      const undo = page.getByTestId('club-undo');
       await target(undo);
-      const meta = JSON.parse(await page.evaluate(() => globalThis.clubMeta()));
-      assert.equal(meta.length, 1);
-      assert.equal(meta[0].id.endsWith('-1'), true);
       await capture('deshacer');
       await at200('deshacer');
       await undo.click();
-      await redeem.waitFor();
-      assert.match(await cardText(), /8 de 8/);
-      const undone = JSON.parse(await page.evaluate(() => globalThis.clubMeta()));
-      assert.ok(undone[0].undoneAt);
-      await back();
+      const undoDialog = page.getByRole('dialog', { name: '¿Deshacer el canje?' });
+      await undoDialog.waitFor();
+      assert.equal(await page.getByTestId('club-gift').count(), 1);
+      await page.getByTestId('club-undo-yes').click();
+      await page.getByTestId('club-status').filter({ hasText: /Canje deshecho/ }).waitFor();
+      await page.waitForFunction(() => document.querySelector('[data-testid="club-dots"]')?.getAttribute('aria-label') === '8 sellos de 8');
+      assert.match(await cardText(), /Regalo listo/);
+      assert.equal(await page.getByTestId('club-gift').count(), 0);
+      const afterUndo = await redemptions();
+      assert.equal(afterUndo.length, 1);
+      assert.ok(afterUndo[0].undoneAt, 'el canje queda deshecho y no se borra');
     });
 
-    await suite.test('debe 1: el regalo entregado no tiene «Deshacer»', async () => {
+    await suite.test('regalo entregado: no ofrece canje ni deshacer y refluye a 200 %', async () => {
+      await fresh();
       await open('Inés Ficticia');
       const text = await cardText();
-      assert.match(text, /0 de 8 d'tallitos · debe 1 d'tallito/);
-      assert.match(text, /faltan 9 para otro regalo/);
-      assert.equal(await page.getByRole('button', { name: /^Deshacer/ }).count(), 0);
+      assert.match(text, /0 de 8/);
+      assert.equal(await page.getByTestId('club-reward').count(), 0);
+      assert.equal(await page.getByTestId('club-undo').count(), 0);
+      assert.equal(await page.getByTestId('club-gift').count(), 0);
       await capture('debe');
       await at200('debe');
     });

@@ -96,7 +96,7 @@ export function confirmOrderFields(client: TestClient): Fields {
 }
 
 export function clientFields(client: TestClient, patch: Fields = {}): Fields {
-  return { createdBy: client.link.uid, createdAt: '2026-11-13T18:00:00Z', name: 'Cliente ficticio', channel: 'whatsapp', ...patch };
+  return { createdBy: client.link.uid, createdAt: '2026-11-13T18:00:00Z', name: 'Cliente ficticio', phone: '+525550000000', channel: 'whatsapp', ...patch };
 }
 
 export const BASE_URL = 'https://spike.test';

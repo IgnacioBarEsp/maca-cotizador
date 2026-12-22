@@ -113,7 +113,7 @@ describe('familias de guardados con guard estable', () => {
       return result;
     }) as typeof w.engine.create;
     const result = await saveClient(w.deps, null, {
-      name: 'Lía Ficticia', phone: '', channel: 'whatsapp', notes: '',
+      name: 'Lía Ficticia', phone: '(555) 000 0001', channel: 'whatsapp', notes: '',
     }, undefined, () => live);
     expect(result).toMatchObject({ status: 'saved' });
     expect(await w.store.listPending()).toHaveLength(1);

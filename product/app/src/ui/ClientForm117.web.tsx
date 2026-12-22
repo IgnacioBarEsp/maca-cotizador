@@ -10,6 +10,7 @@ import { AVATAR_ERRORS, fileToAvatar } from '../order/accountProfile117';
 import { startNewClient } from '../quote/newClient';
 import { clientInputOf, type ClientInput, type ClientRecord } from '../quote/repository';
 import { completePhone } from '../quote/phone';
+import { clientChannelRequiresPhone } from '../../../shared/src/domain/quote';
 
 type P={people:ClientPort117;original:ClientRecord|null;seed:string;close:()=>void;saved:(id:string,channel?:ClientInput['channel'],undo?:PortraitUndo117)=>void;requestCloseRef?:{current:(()=>void)|null}};
 const CH:readonly ClientInput['channel'][]=['whatsapp','instagram','visita','telefono'];
@@ -166,6 +167,10 @@ export function ClientForm117({people,original,seed,close,saved,requestCloseRef}
    if(originalExtras.portrait117===null)delete next.portrait117;else next.portrait117=originalExtras.portrait117;
    if(originalExtras.instagramHandle117===null)delete next.instagramHandle117;else next.instagramHandle117=originalExtras.instagramHandle117;
   }else{delete next.portrait117;delete next.instagramHandle117;}
+  const initialPhoneKey=initial.phone.trim()===''?null:completePhone(initial.phone.trim());
+  const nextPhoneKey=raw===''?null:key;
+  const contactChanged=!original||next.channel!==initial.channel||nextPhoneKey!==initialPhoneKey;
+  if (clientChannelRequiresPhone(next.channel) && nextPhoneKey === null && contactChanged) { setErr('El teléfono es obligatorio para WhatsApp y Teléfono.'); return; }
   if(next.name===''){setErr('El nombre es obligatorio.');return;}
   if(bad){setErr('Revisa el teléfono.');return;}
   if(blocked||!people.current()){if(!people.current())setErr(GONE);return;}

@@ -64,7 +64,7 @@ async function newSupply(d: CatalogDeps, name: string): Promise<string> {
 }
 
 async function newClient(d: CatalogDeps, name: string, phone = ''): Promise<string> {
-  const result = await saveClient(d, null, { name, phone, channel: 'whatsapp', notes: '' });
+  const result = await saveClient(d, null, { name, phone, channel: phone === '' ? 'visita' : 'whatsapp', notes: '' });
   if (result.status !== 'saved') throw new Error('Cliente de prueba no guardado');
   return result.id;
 }

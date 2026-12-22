@@ -329,7 +329,7 @@ describe('papelera del taller (#555)', () => {
   it('no recupera una clienta sin teléfono si otra activa tiene el mismo nombre', async () => {
     const user = await newClient();
     const withoutPhone = (name: string): Fields => {
-      const data = clientFields(user, { name });
+      const data = clientFields(user, { name, channel: 'visita' });
       return Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'phone')) as Fields;
     };
     const binned = await created(user, 'client', withoutPhone('Clienta sin teléfono ficticia'));

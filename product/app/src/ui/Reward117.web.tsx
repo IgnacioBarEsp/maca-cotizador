@@ -1,6 +1,4 @@
-// «Arreglo sorpresa» web v1.17 (#566): the full garden of 8 stamps, «Elige la entrega» with the first day the client
-// can pick up her gift (rule 5 of connect-workshop-club-web-v117) and «Confirmar canje». Without a full garden it
-// shows the v1.17 empty state with «Abrir la ficha».
+// Arreglo sorpresa web v1.18 (#645): the full garden of 8 stamps, delivery and dedication, and confirm.
 import { useState } from 'react';
 import { addDays } from '../../../shared/src/domain/club-gift-day117';
 import { giftDayNote117, GIFT_CARD_MAX, GIFT_TIME_NOTE117, type Club117, type GiftPickup117 } from '../club/club117';
@@ -26,7 +24,7 @@ export function Reward117({ name, club, back, confirm }: RewardProps117) {
 
   if (club === null || !club.canRedeem) {
     return (
-      <div className="stack" data-workshop-screen="Reward117" data-testid="club-reward-screen">
+      <div className="stack k-reward" data-workshop-screen="Reward117" data-testid="club-reward-screen">
         <div className="empty">
           <Lotus117 />
           Ya no hay un jardín completo disponible.
@@ -59,18 +57,18 @@ export function Reward117({ name, club, back, confirm }: RewardProps117) {
   };
 
   return (
-    <div className="stack" data-workshop-screen="Reward117" data-testid="club-reward-screen" aria-busy={busy}>
+    <div className="stack k-reward" data-workshop-screen="Reward117" data-testid="club-reward-screen" aria-busy={busy}>
       <div className="spread wrap title">
         <div><h1>Arreglo sorpresa</h1></div>
-        <span className="tag gold">Canje · 8 sellos</span>
+        <span className="k-rewardTag">Canje · 8 sellos</span>
       </div>
       <div className="stack">
-        <div className="panel stack garden">
+        <div className="panel stack garden k-rewardGarden">
           <h2>{name}</h2>
           <Blooms117 count={8} />
           <p>Al confirmar, inicia un jardín nuevo. El regalo queda guardado en el taller y puedes deshacer el canje antes de entregarlo.</p>
         </div>
-        <div className="panel stack giftForm">
+        <div className="panel stack giftForm k-rewardForm">
           <h2>Elige la entrega</h2>
           <p>{`De lunes a sábado, con dos días de anticipación. Primer día disponible para recoger, ${club.firstDay ? clubDay117(club.firstDay) : 'sin fecha disponible'}.`}</p>
           {club.notices.map((notice) => (
@@ -81,14 +79,14 @@ export function Reward117({ name, club, back, confirm }: RewardProps117) {
             <input type="date" data-testid="club-gift-day" min={addDays(club.today, 2)} value={day} onChange={(event) => setDay(event.target.value)} />
           </label>
           <div data-testid="club-gift-note">
-            {note === null ? <span className="tag green">Día disponible</span> : <div className="notice warn">{note}</div>}
+            {note === null ? <span className="k-rewardOk">Día disponible</span> : <div className="notice warn">{note}</div>}
           </div>
           <label>
             Hora de recolección
             <input type="time" data-testid="club-gift-time" value={time} onChange={(event) => setTime(event.target.value)} />
           </label>
           <label>
-            Texto de la tarjeta
+            Dedicatoria (texto de la tarjeta)
             <textarea data-testid="club-gift-card" maxLength={GIFT_CARD_MAX} value={card} onChange={(event) => setCard(event.target.value)} />
           </label>
           <div className="spread wrap"><span className="dim">Arreglo sorpresa</span><b>Sin costo</b></div>

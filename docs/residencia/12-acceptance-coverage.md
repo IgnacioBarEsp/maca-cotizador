@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**674 de 1318 escenarios con cobertura** y 11 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**692 de 1348 escenarios con cobertura** y 17 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -467,6 +467,13 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Conciliar existencias por identidad de presentación | Cambio simultáneo o interrupción | Vitest `product/shared/test/migrate-presentation-stock117.test.ts` “undo exacto, idempotente tras restaurar completo y diagnostica cambios posteriores o estados parciales” |
 | Versión de sincronización para catálogo con presentaciones | Pestaña abierta con versión anterior | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “El envío con sobre versión 4 recibe 426 y mantiene la base.” |
 | Versión de sincronización para catálogo con presentaciones | Cola anterior desde lector actualizado | Manual `docs/residencia/evidence/E-615-activacion-presentaciones.md` “Una operación de precios guardada con versión 4 se acepta en el nuevo sobre, conserva la revisión y al repetir devuelve el mismo registro.” |
+| Conditional client phone is validated on the real write path | Create WhatsApp or Teléfono without a phone | Vitest `product/server/test/client-phone117.test.ts` “rechaza crear WhatsApp o Teléfono sin número y guarda los otros cinco canales vacíos” |
+| Conditional client phone is validated on the real write path | Other channels may omit the phone | Vitest `product/server/test/client-phone117.test.ts` “rechaza crear WhatsApp o Teléfono sin número y guarda los otros cinco canales vacíos” |
+| Conditional client phone is validated on the real write path | Legacy rows remain readable and unchanged writes stay valid | Vitest `product/server/test/client-phone117.test.ts` “una fila legacy WhatsApp sin teléfono se edita en nombre/notas y rechaza canal obligatorio sin número” |
+| Existing channels and records survive without destructive migration | Legacy channel survives edit and deploy | Vitest `product/server/test/client-phone117.test.ts` “conserva plataforma/legacy sin coerción y permite cambiarlo a un canal opcional sin número” |
+| Existing channels and records survive without destructive migration | Data survives rollback | Manual `docs/residencia/evidence/E-645-clientes-club-v118.md` “El Worker c8eb86f9 lee con el enlace previo la ficha escrita por el candidato” |
+| Duplicate phone offers the existing profile without automatic merge | Save with an existing phone | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Alta ofrece la ficha existente y no persiste otra” |
+| Duplicate phone offers the existing profile without automatic merge | Existing duplicates are not merged automatically | Vitest `product/server/test/client-phone117.test.ts` “dos altas con el mismo teléfono siguen separadas: el Worker no fusiona automáticamente” |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -1006,6 +1013,29 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Fanfarria del kit y hápticos por evento sin duplicados | Falta la API o hay rechazo | Vitest `product/app/src/platform/kitWeb.test.ts` “no solapa fanfarrias repetidas, desconecta nodos finitos y se recupera de ausencia, rechazo, cierre o falla” |
 | Fanfarria del kit y hápticos por evento sin duplicados | Se repite un disparo dentro de la ventana del toque | Vitest `product/app/src/platform/kitWeb.test.ts` “no pierde el primer lápiz por reloj bajo, rechaza duraciones inválidas y no consume debounce si no inicia” |
 | Alcance acotado de la fase 1 | Se revisa el diff de la fase | sin cobertura |
+| Client directory groups active work and keeps search fixed | Grouped directory with active and idle clients | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Directorio agrupa En curso y Sin pedido” |
+| Client directory groups active work and keeps search fixed | Fixed search and empty search result | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Búsqueda por nombre con foco y resultado vacío” |
+| Client directory groups active work and keeps search fixed | Row shows nearest delivery and gold balance | Parcial: Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Próxima entrega y Resta visibles” |
+| Client profile keeps one primary action and complete history | Start a quote for the client and return | Parcial: Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Ficha abre el editor con Lía Ficticia preseleccionada” |
+| Client profile keeps one primary action and complete history | Favor balance and history | sin cobertura |
+| Client profile keeps one primary action and complete history | Client action sheet keeps context | sin cobertura |
+| Club Florece lists only stamp-earning orders and explains its rule through a question button | Non-counting orders are absent from the Club detail | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Club omite los pedidos que no ganaron sello” |
+| Club Florece lists only stamp-earning orders and explains its rule through a question button | Rules dialog opens from the question button | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Reglas del Club con ventana accesible y devolución de foco” |
+| Club Florece lists only stamp-earning orders and explains its rule through a question button | No stamp-earning orders yet | sin cobertura |
+| Redeem eight stamps with delivery and dedication and undo before delivery | Confirm redemption and undo before delivery | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Canje con dedicatoria y Deshacer antes de entrega” |
+| Redeem eight stamps with delivery and dedication and undo before delivery | Invalid pickup or failed write | Parcial: Vitest `product/app/src/club/club117.test.ts` “refuses a forbidden day, a missing time, an incomplete garden and a stale session, writing nothing” |
+| Redeem eight stamps with delivery and dedication and undo before delivery | Gift delivered or another phone redeems first | sin cobertura |
+| Desktop split layout and 200 percent reflow without horizontal overflow | Select another client beside the list | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Escritorio permite cambiar ficha junto al directorio” |
+| Desktop split layout and 200 percent reflow without horizontal overflow | Breakpoint and 200 percent reflow | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Reflujo al 200 % en 360, 390 y 1280 px” |
+| Client form offers four channels, preserves legacy channels on read, and validates conditional phone | Four-channel form and legacy preservation | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Cuatro canales para altas y edición compatible de Plataforma” |
+| Client form offers four channels, preserves legacy channels on read, and validates conditional phone | Conditional phone requirement | sin cobertura |
+| Client form offers four channels, preserves legacy channels on read, and validates conditional phone | Duplicate phone offers the existing profile | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Alta ofrece la ficha existente y no persiste otra” |
+| Reunification and separation reuse the existing writer and undo | Join and undo through the existing writer | Manual `docs/residencia/evidence/E-645-clientes-club-v118.md` “Reunir y Deshacer persisten en Worker y D1 locales” |
+| Reunification and separation reuse the existing writer and undo | Keep separate, split and unsafe operations | Parcial: Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Mantener separadas, separar y reintentar” |
+| Gestures are shortcuts, focus is preserved, and effects follow reduced motion and preferences | Alternative path without gestures | sin cobertura |
+| Gestures are shortcuts, focus is preserved, and effects follow reduced motion and preferences | Reduced motion and effect switches | Parcial: Vitest `product/app/src/platform/kitWeb.test.ts` “respeta movimiento reducido del sistema o guardado y solo la muestra explícita fuerza el sonido” |
+| Client data stays private, scoped and verified on the real shell | External views and fixtures keep private data out | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Foto y nota internas, externalShares vacío” |
+| Client data stays private, scoped and verified on the real shell | Real end-to-end flows pass | Parcial: Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Cliente a cotización montada y persistencia real de alta y reunión” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 

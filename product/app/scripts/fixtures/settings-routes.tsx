@@ -251,7 +251,7 @@ async function seed() {
     }
   }
   const catalog = await loadCatalog(store);
-  const client = await saveClient(deps, null, { name: 'Florista ficticia', channel: 'whatsapp', phone: '', notes: '' });
+  const client = await saveClient(deps, null, { name: 'Florista ficticia', channel: 'visita', phone: '', notes: '' });
   if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
   const clientId = client.id;
   const luna = catalog.models.find((model) => model.id === budgetModels['Ramo Luna']);
