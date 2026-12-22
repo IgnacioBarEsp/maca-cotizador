@@ -1,7 +1,7 @@
 # release-pipeline Specification
 
 ## Purpose
-Entregar el cotizador de forma continua y verificable: un README vigente, un despliegue de QA serializado desde main con sondas de salud y rollback automático del Worker, una compuerta que bloquea migraciones D1 destructivas sin aprobación, y Releases APK arm64 privadas, firmadas fuera del código del repositorio y verificadas (firma, 16 KB y SHA-256), que terminan en SKIP sin publicar nada cuando falta configuración.
+Entregar el cotizador de forma continua y verificable: un README vigente, un despliegue serializado del entorno «qa» (la producción del taller, D-063), a mano y desde main, con sondas de salud y rollback automático del Worker, una compuerta que bloquea migraciones D1 destructivas sin aprobación, y Releases APK arm64 visibles solo para quien puede escribir en el repositorio, firmadas fuera del código del repositorio y verificadas (firma, 16 KB y SHA-256), que fallan sin publicar nada cuando falta configuración.
 ## Requirements
 ### Requirement: Current repository README
 
@@ -13,7 +13,7 @@ The README SHALL describe the current product in Spanish and link to module evid
 
 ### Requirement: Continuous delivery to QA
 
-The pipeline SHALL deploy the Worker and web on a push to main that changes product files. It SHALL use the qa environment, apply remote D1 migrations and verify both the Worker health response and the web shell. If publishing or the probes fail, it SHALL attempt to restore the previously active Worker version and report failure. A job missing required secrets SHALL be skipped with a clear reason.
+The pipeline SHALL deploy the Worker and web only on a manual run from main, never on a push (D-063). It SHALL use the qa environment, apply remote D1 migrations and verify both the Worker health response and the web shell. If publishing or the probes fail, it SHALL attempt to restore the previously active Worker version and report failure. A job missing required secrets SHALL be skipped with a clear reason, except when only the workshop ID or the public backup key is missing or not valid: then the run SHALL fail, so the workshop is never published without its isolated entry or its encrypted copies.
 
 #### Scenario: The published Worker or page fails its probe
 - **WHEN** the pipeline cannot verify the newly deployed Worker or page
@@ -22,8 +22,12 @@ The pipeline SHALL deploy the Worker and web on a push to main that changes prod
 
 #### Scenario: QA secrets are missing
 - **WHEN** one or more required QA secrets are absent
-- **THEN** automatic delivery remains skipped
+- **THEN** the delivery is skipped and nothing is published
 - **AND** the log lists the missing variable names without values.
+
+#### Scenario: The workshop ID or the backup key is missing
+- **WHEN** every other secret is present and the workshop ID or the public backup key is not
+- **THEN** the run fails with an error that names it, and nothing is published.
 
 ### Requirement: Signed private Android releases
 

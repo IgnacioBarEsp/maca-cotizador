@@ -2,7 +2,7 @@
 
 ### Requirement: First-run welcome
 
-On the app without the workshop web flags, MACA SHALL open on a welcome with the brand the first time it runs on a device without a linked account. From there, the florist SHALL be able to sign in with her account in place, with a way to show the password and a way to request a new-password link, or to continue without an account on that device only. After the welcome, the app SHALL land on «Hoy» with a single tip that goes away when she dismisses it or starts a quote. The welcome SHALL be reachable again from Ajustes › Ayuda. A device that already has a linked account SHALL NOT see the welcome.
+On the app without the workshop web flags, MACA SHALL open on a welcome with the brand the first time it runs on a device without a linked account. From there, the florist SHALL be able to sign in with her account in place, with a way to show the password and a way to request a new-password link, or to continue without an account on that device only. After the welcome, the app SHALL land on «Hoy» with a single tip that goes away when she dismisses it or starts a quote from «Hoy». The welcome SHALL be reachable again from Ajustes › Ayuda. A device that already has a linked account SHALL NOT see the welcome.
 
 #### Scenario: First opening without an account
 

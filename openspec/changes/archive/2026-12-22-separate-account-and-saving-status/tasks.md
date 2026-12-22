@@ -21,5 +21,7 @@
 
 Entran los dos requisitos de la cuenta: cambiar la contraseña y el aviso de privacidad. Los dos de Ajustes están en `no-sincronizado.md`.
 
+El requisito de la contraseña se ajustó a la app: el botón dice «Ver», y al terminar regresa a «Cuenta» con «Cambiaste tu contraseña.».
+
 La puerta de archivo no pasa y no se cambió ningún `pending` de `readiness.json`: falta evidencia que nunca se tomó.
 Se cierra por D-067, con las tareas sin hacer escritas como tales.

@@ -2,7 +2,7 @@
 
 ### Requirement: Signing in never erases work done without an account unasked
 
-When a phone without an account holds unsent work and the florist signs in, the app SHALL NOT link, retire the engine or clear the local database until she confirms it, and SHALL name what would be erased in her words. Without unsent work, signing in SHALL proceed as before.
+On the app without the workshop web flags, when a phone without an account holds unsent work and the florist signs in, the app SHALL NOT link, retire the engine or clear the local database until she confirms it, and SHALL name what would be erased in her words. Without unsent work, signing in SHALL proceed as before.
 
 #### Scenario: She signs in with work done without an account
 
