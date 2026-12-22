@@ -3133,6 +3133,11 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               season={ctx.data.season}
               items={(api.catalog?.materials ?? []).filter((item) => item.binnedAt117 === undefined)}
               {...(canEdit ? { bin: binPort('catalogo') } : {})}
+              {...(photos ? { photos } : {})}
+              loadStock={() => {
+                const guard = writeGuard();
+                return loadPurchases117(port.deps, () => writeLive117(guard, null));
+              }}
               sheet={canEdit ? {
                 load: () => {
                   const guard = writeGuard();
@@ -3164,8 +3169,9 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               save={async (id, input, base) => {
                 const guard = writeGuard();
                 if (!writeLive117(guard, 'catalogo')) throw new Error('No autorizado');
+                const prepared = photos?.prepare(input.photoKey ? [input.photoKey] : []);
                 const ok = await mutateOrders('catalogo', async (deps, live) => {
-                  await saveMaterial117(deps, () => live(), id, input, base);
+                  await saveMaterial117(deps, () => live(), id, input, base, prepared);
                   return true;
                 }, guard);
                 if (ok !== true) throw new Error('No se pudo guardar');

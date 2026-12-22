@@ -12,6 +12,7 @@ import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_M
 import { MAX_SHIFTS, MAX_STORED_SHIFTS, shownShifts } from './delivery';
 import { isValidPresentation, MAX_UNITS_PER_PACKAGE, RECIPE_UNITS } from './material-presentations';
 import { isValidPresentationBin } from './presentation-bin117';
+import { parseSizes118, sizes118Problem } from './sizes118';
 export { RECIPE_UNITS };
 import { REFERENCE_PHOTO_LIMIT, REFERENCE_PHOTO_NOTE_LIMIT } from './reference-photos';
 import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
@@ -542,7 +543,8 @@ const isVariant = (entry: unknown): boolean =>
     && entry.recipe117.length > 0
     && entry.recipe117.length <= LIST_MAX_ITEMS
     && entry.recipe117.every(isRecipeLine)
-  ));
+  ))
+  && (entry.sizes118 === undefined || sizes118Problem(entry.sizes118) === null);
 
 export const isQuoteLine = (entry: unknown): boolean => {
   if (!isObject(entry) || typeof entry.applyFactor !== 'boolean') return false;
@@ -840,6 +842,12 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields, options: ValidateRecord
     const before = options.before ?? null;
     if (before && before.channel === channel && (before.phone ?? null) === (phone ?? null)) return null;
     return 'bad_fields:phone:obligatorio';
+  },
+  model: (fields) => {
+    // #649: `sizes118` nunca puede persistirse ocultando el base y todas las variantes.
+    if (fields.variants === undefined || fields.variants === null) return null;
+    const parsed = parseSizes118({ variants: fields.variants });
+    return parsed.valid ? null : 'bad_fields:variants:sizes118';
   },
   material: (fields) => {
     const colors = readJsonArray(fields.colors);

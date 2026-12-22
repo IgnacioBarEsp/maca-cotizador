@@ -51,6 +51,8 @@ export interface Variant {
   label: string;
   multiplier: string;
   recipe117?: RecipeLine[];
+  /** Contrato v1.18 de tamaños ocultos (#649); el lector v1.17 lo tolera como clave extra. */
+  sizes118?: { version: 1; hidden: ({ kind: 'base' } | { kind: 'variant'; id: string })[] };
 }
 
 export interface Model {

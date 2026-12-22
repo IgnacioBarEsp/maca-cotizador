@@ -80,6 +80,10 @@ export type MaterialsProps117 = {
   presentationBin?: MaterialPresentationBinAccess117 | null;
   /** Papelera (#555): move a supply to the bin and undo it. */
   bin?: import('./bin555').BinPort555;
+  /** Lectura real de existencias/pedidos para las cubetas (F13 v1.18). */
+  loadStock?: () => Promise<import('../order/purchaseTypes117').Source541>;
+  /** Fotos privadas del taller para la ficha (F13 v1.18). */
+  photos?: import('../quote/privatePhotos117').PrivatePhotos117;
 };
 
 export type MoreProps117 = {

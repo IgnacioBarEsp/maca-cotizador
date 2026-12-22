@@ -3,6 +3,7 @@ import { linesFromModel } from './quote';
 import type { QuoteMaterialLine } from './quote';
 import { totals } from './pricing';
 import type { Factor } from './pricing';
+import { isSizeHidden118 } from './sizes118';
 
 export type Supply117 = Material & { family?: string | null; pending?: boolean };
 
@@ -160,6 +161,7 @@ export function fromModel117(model: Model): Bouquet117 {
       label: baseLabel,
       recipe: cloneRecipe(model.recipe),
       multiplier: '1',
+      ...(isSizeHidden118(model, null) ? { hidden: true as const } : {}),
     },
   ];
 
@@ -184,6 +186,7 @@ export function fromModel117(model: Model): Bouquet117 {
         : Number(normalizedMultiplier) !== 1
           ? { source: 'legacy' as const }
           : {}),
+      ...(isSizeHidden118(model, id) ? { hidden: true as const } : {}),
     });
   }
 
