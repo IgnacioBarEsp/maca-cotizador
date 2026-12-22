@@ -2,7 +2,7 @@
 
 ### Requirement: Changing the password from «Cuenta»
 
-With a linked account, «Cuenta» SHALL offer «Cambiar contraseña», set apart from «Cambiar de cuenta» and «Cerrar sesión». It SHALL open a full view with the current password, the new one and its repetition, each with «Mostrar». The app SHALL check the fields before sending, SHALL show each error under its field, SHALL show «Guardando…» while it works and «Contraseña cambiada.» when done. Before changing anything it SHALL verify that the current password belongs to the account of this phone. The device credential SHALL stay as it is, so unsent changes keep going. The passwords SHALL never appear in notices, logs or evidence.
+On the app without the workshop web flags, with a linked account, «Cuenta» SHALL offer «Cambiar contraseña» beside «Cambiar de cuenta» and «Cerrar sesión». It SHALL open a full view with the current password, the new one and its repetition, each with «Ver» and «Ocultar». The app SHALL check the fields before sending, SHALL show each error under its field, SHALL show «Guardando…» while it works and, when done, SHALL return to «Cuenta» with the notice «Cambiaste tu contraseña.». Before changing anything it SHALL verify that the current password belongs to the account of this phone. The device credential SHALL stay as it is, so unsent changes keep going. The passwords SHALL never appear in notices, logs or evidence.
 
 #### Scenario: Wrong current password
 - **WHEN** the florist types a current password that is not correct
@@ -14,7 +14,7 @@ With a linked account, «Cuenta» SHALL offer «Cambiar contraseña», set apart
 
 #### Scenario: Password changed
 - **WHEN** the current password is right and the new one is valid
-- **THEN** the view shows «Contraseña cambiada.» and «Volver a Cuenta», and this phone keeps saving as before.
+- **THEN** «Cuenta» opens with «Cambiaste tu contraseña.», and this phone keeps saving as before.
 
 ### Requirement: The privacy notice is reachable from «Cuenta»
 

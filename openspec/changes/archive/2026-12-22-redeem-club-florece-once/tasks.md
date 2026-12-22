@@ -22,11 +22,11 @@
 - [x] 3.4 Separar fichas después de un canje (199C m3): cuando exista la unión de fichas, aplicar design.md 2c (ajuste guardado de flores gastadas por ficha, o bloquear la separación). No programado aquí. **Comprobado al cerrar (21 dic):** la unión de fichas llegó después, en #629, y no deja separarlas si hay un canje que todavía cuenta (`product/shared/src/domain/client-profiles117.ts`).
 - [x] 3.5 Pantalla P-28 «A3 con cambios» en la ficha de la clienta (`product/app/src/club/clubFlorece.ts`, `ClubFloreceCard.tsx`): tarjeta 2 × 4, motivos de `flowerVerdict` en el historial, «debe 1» (`owed`), canje y «Deshacer» de 48 px solo en la última tarjeta con el regalo conocido y sin entregar. Minor 1, 2, 3, 4, 6 y 7 aplicados; el 5 es del detalle del pedido, que queda fuera. El canje vive en la meta del teléfono (sin entidad, 3.3) y la copia lo dice: «El canje se guarda solo en este teléfono». Evidencia (14 dic): Vitest app 1203/1203 (21 nuevas), `npx vitest run src/flows` 9/9, `tsc --noEmit` app y shared sin errores, recorrido Edge `scripts/test-club-florece.mjs` 4/4 con capturas `docs/residencia/ux/propuestas/club-florece-real-*.png` al 100 y 200 %.
 
-Los apartados 3.3 y 3.3.1 se verificaron en #566. La publicación de las escrituras sincronizadas depende del corte #640. La separación después de canjear sigue en #629.
+Los apartados 3.3 y 3.3.1 se verificaron en #566. La publicación de las escrituras sincronizadas depende del corte #640.
 
 ## Cierre administrativo (21 de diciembre de 2026)
 
 Requisito sincronizado sin dos frases que daban por pendiente la entidad del Worker, que ya existe.
 
 La puerta de archivo no pasa y no se cambió ningún `pending` de `readiness.json`: falta evidencia que nunca se tomó.
-Se cierra por D-067, con las tareas sin hacer escritas como tales.
+Se cierra por D-067.
