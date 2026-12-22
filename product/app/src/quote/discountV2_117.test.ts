@@ -18,6 +18,7 @@ import { saveEditor117, reopenEditor117, writeReview117, type Port117 } from './
 import { begin117, step117, type Input117, type Workspace117 } from './workspace117';
 import { draftEditNotice117 } from './draftEditUndo117';
 import { findSupplies117 } from './pickSupply117';
+import { toggleSeasonPrices117 } from './season117';
 import {
   applyDiscountV2_117,
   canApplyDiscount117,
@@ -235,6 +236,42 @@ describe('Deshacer en el ticket del borrador web', () => {
     expect(partOf(result, 'a').intent).toMatchObject({ cents: 1260 });
     expect(must(partOf(result, 'b').recipe.rows[0]).line.qty).toBe('2');
     expect(restored.undo).toBeNull();
+  });
+});
+
+describe('Base visible del descuento', () => {
+  it.each(['auto', 'manual', 'season'] as const)('reconoce %s en un borrador actual y reabierto', async (mode) => {
+    const ctx = catalog();
+    const port: Port117 = { deps: dependencies(), current: () => true };
+    const seasonal = mode === 'season';
+    if (seasonal) {
+      ctx.data.supplies.set('m', {
+        id: 'm', name: 'Rosa', kind: 'flor', recipeUnit: 'pieza', active: true, applyFactor: true,
+        packagePriceCents: 200, unitsPerPackage: 1, seasonPriceCents: 300,
+        seasonUntil117: '2099-01-01', synonyms: [],
+      });
+    }
+    const start = stateFor(ctx, mode === 'manual' ? { kind: 'fixed', source: 'typed', cents: 1800 } : { kind: 'auto' });
+    const withSeason = seasonal ? must(toggleSeasonPrices117(start, ctx, start.pair.scope, true, { today: '2026-12-22' })) : start;
+    const discounted = apply(withSeason, ctx, '1', 'Clienta de casa');
+    const saved = await saveEditor117(port, ctx, discounted, discounted.pair.scope, 'cero', null);
+    expect(saved).not.toBeNull();
+    const reopened = must(await reopenEditor117(port, ctx, 'q', { seasonOptIn117: true })).state;
+    for (const binding of [discounted, reopened]) {
+      const active = must(must(read117(binding, ctx, binding.pair.scope, HEAD)).options[0]);
+      expect(active).toMatchObject({
+        manual: mode === 'manual',
+        selected: mode === 'manual' ? null : 'p',
+        final: mode === 'manual' ? 1700 : seasonal ? 1460 : 940,
+      });
+      const other = must(update117(binding, ctx, binding.pair.scope, eventFor(binding, 'rule', undefined, 'r')));
+      const changed = must(must(read117(other, ctx, other.pair.scope, HEAD)).options[0]);
+      expect(changed).toMatchObject({ manual: false, selected: 'r', final: seasonal ? 1700 : 1100 });
+      const automatic = must(update117(other, ctx, other.pair.scope, eventFor(other, 'auto')));
+      expect(must(must(read117(automatic, ctx, automatic.pair.scope, HEAD)).options[0])).toMatchObject({
+        manual: false, selected: 'p', final: seasonal ? 1460 : 940,
+      });
+    }
   });
 });
 

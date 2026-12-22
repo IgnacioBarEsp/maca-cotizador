@@ -8,7 +8,7 @@
 - [x] 2.1 Verificar el marco web, Cotizar, Mis cotizaciones y el editor con las hojas y la escena enviada.
 - [x] 2.2 Comprobar temporada, descuento, borradores con importe nulo, reapertura y Deshacer con navegador y Worker real aislado.
 - [x] 2.3 Verificar que no se comparte ni aparta con importe pendiente y que enviadas, pedidos y pagos conservan sus importes.
-- [ ] 2.4 Revisar el grupo en privado y registrar su aprobación antes de pasar a Agenda.
+- [x] 2.4 Revisar el grupo en privado y registrar su aprobación delegada. Verificar la condición de mostrar la base real del descuento en borradores nuevos y reabiertos.
 
 ## 3. Resto del taller
 

@@ -209,6 +209,10 @@ function metaFor117(binding: Binding117, option: string): DiscountV2Meta117 | nu
   return ownValue117((binding as ReadyBinding117).discountV2?.v2, option);
 }
 
+export function discountBaseForEditor117(binding: Binding117, option: string): DiscountBase117 | null {
+  return metaFor117(binding, option)?.base ?? null;
+}
+
 function bookMetaMap117(binding: Binding117): Readonly<Record<string, DiscountV2Meta117>> {
   return (binding as ReadyBinding117).discountV2?.v2 ?? blankRecord117<DiscountV2Meta117>();
 }
