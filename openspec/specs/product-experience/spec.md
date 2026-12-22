@@ -210,7 +210,7 @@ The reorganized screens SHALL follow `docs/residencia/ux/08-protocolo-de-diseno.
 - dividers SHALL appear only in lists of four or more equal rows, with one boundary line allowed before the Catálogo utilities;
 - no text SHALL be cut with «…».
 
-The reorganized screens are the Ajustes home, «Avisos», «Precios», «Reglas», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientas, the bow in «Clienta de casa» SHALL be the file's only gold moment. In Catálogo, there SHALL be zero gold accents and the photos SHALL carry the visual identity directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
+The reorganized screens are the Ajustes home, «Avisos», «Precios», «Reglas», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientas, the list and the file SHALL have no gold accents, and the level SHALL be plain text. In Catálogo, there SHALL be zero gold accents and the photos SHALL carry the visual identity directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
 
 #### Scenario: A reorganized screen drifts back to generic patterns
 - **WHEN** a change adds `textTransform: 'uppercase'`, an eyebrow style, an `rgba(` literal or a negative `letterSpacing` to a reorganized screen
@@ -231,7 +231,7 @@ The reorganized screens are the Ajustes home, «Avisos», «Precios», «Reglas�
 #### Scenario: Comparing Clientes with its approved design
 - **WHEN** the Clientes list and client file are captured on the Galaxy S21 and in Edge at 360 × 800 with fictitious data
 - **THEN** the file matches the order, hierarchy and text approved for 134-A and updated by D12
-- **AND** the list matches approved alternative A: only the serif name and one relationship datum, with the client file's bow next to the datum of a «Clienta de casa»
+- **AND** the list matches approved alternative A: only the serif name and one relationship datum
 - **AND** E-021 records the comparison and the 12-element, zero-helper-text, contrast and 48 px-target audit.
 
 #### Scenario: A newcomer reads the client file
