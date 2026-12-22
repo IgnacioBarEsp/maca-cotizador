@@ -1,5 +1,5 @@
 // Tarea 3.2 (#565): la función de Pages functions/datos/[[ruta]].js reenvía solo las dos rutas públicas al Worker de
-// PAGINA_API; sin variable o con otra ruta responde 404 para que la landing use sus JSON fijos, y a otro método, 405.
+// PAGINA_API; sin variable la página responde 204 y otra ruta 404, para que la landing use sus JSON fijos, y a otro método, 405.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import source from '../../../landing/functions/datos/[[ruta]].js?raw';
 
@@ -64,7 +64,21 @@ describe('landing/functions/datos/[[ruta]].js', () => {
     ]);
   });
 
-  it('sin PAGINA_API, con ruta inválida o llave mala responde 404 sin tocar la red', async () => {
+  it('sin PAGINA_API la página responde 204, sin error en la consola, y una imagen 404; ninguna toca la red (#650)', async () => {
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const { onRequest } = load();
+    for (const env of [{}, { PAGINA_API: 'http://worker.example' }]) {
+      const pagina = await onRequest({ request: new Request('https://maca.example/datos/pagina.json'), env });
+      expect(pagina.status).toBe(204);
+      expect(await pagina.text()).toBe('');
+      const imagen = await onRequest({ request: new Request(`https://maca.example/datos/img/${'a'.repeat(32)}`), env });
+      expect(imagen.status).toBe(404);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('con ruta inválida o llave mala responde 404 sin tocar la red', async () => {
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     const { onRequestGet, onRequest } = load();
@@ -73,8 +87,6 @@ describe('landing/functions/datos/[[ruta]].js', () => {
       env,
     });
     for (const context of [
-      ctx('/datos/pagina.json', {}),
-      ctx('/datos/pagina.json', { PAGINA_API: 'http://worker.example' }),
       ctx('/datos/otra.json'),
       ctx('/datos/img/no-es-llave'),
       ctx('/datos/img/../img'),

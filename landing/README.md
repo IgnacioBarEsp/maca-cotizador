@@ -90,8 +90,8 @@ Lo que eligió Ignacio el 8 de diciembre de 2026 (#195, grupo 9) vive en tres ar
   editan a mano, se avisa en el informe de la tanda.
 - [`ramas-tarde.js`](ramas-tarde.js) dibuja las ramas de Atardecer: crecen desde abajo con gerberas y su sombra, se
   mecen con el viento al hacer scroll y, al dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
-  arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Lo genera el mismo generador de la
-  tanda 2 y usa GSAP 3.15.1 de [`vendor/gsap/`](vendor/gsap/LICENCIA.md), con licencia estándar «no charge».
+  arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Se dibujan en un lienzo y se editan a
+  mano desde #650: la página ya no usa GSAP.
 
 **Catálogo: repisa o libre.** El catálogo trae una línea fina bajo cada ramo («repisa»). La alternativa sin línea
 («libre») queda lista para que MACA la elija. Se cambia en la etiqueta `<html>` de `index.html`:
@@ -128,7 +128,7 @@ alternativa de cada una. Se pueden juntar varias en la misma etiqueta `<html>`:
 <html lang="es-MX" data-catalogo="repisa" data-ramas-lugar="centro">    <!-- una rama corta abajo a la izquierda y una alta a la derecha que se abre hacia el centro (C) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-salida="regresa">  <!-- al salir de Atardecer la rama se recoge, sin viento al hacer scroll (B) -->
 <html lang="es-MX" data-catalogo="repisa" data-ramas-sombra="no">       <!-- la rama sola, sin sombra (A) -->
-<html lang="es-MX" data-catalogo="repisa" data-ramas="casa">            <!-- las ramas de antes (GSAP se carga pero no se usa) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas="casa">            <!-- las ramas de antes (sin el lienzo) -->
 ```
 
 Estas variantes son las que el sistema interno de MACA podrá cambiar (issue #118).
@@ -247,14 +247,25 @@ Qué se cambió:
 - **Versiones ligeras para el celular:** `3d-fuente/versiones_movil.py` (lo llama `lote_v2.py` al terminar) hace una copia de cada ramo 3D con texturas de color de 1024 px y normal y oclusión de 512 px en `assets/3d-web-v2/movil/` (41.3 → 22.8 MB los 22 ramos; a 330 px se ven igual) y de cada canción en AAC de 64 kbps en `assets/sonidos/movil/` (10.1 → 6.8 MB). `app.js` (`modeloParaPantalla`) y `luz-de-tarde.js` (`SONIDO_MOVIL`) eligen la copia en pantallas de hasta 679 px.
 - **Huevo de Madrugada solo en computadora** (Ignacio): en el celular nunca se descargan la versión cantada, las letras (`letras-madrugada.css` y `.js`) ni sus efectos; en Madrugada suena la instrumental de Afternoon Bloom.
 
-Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchpriority`, scripts con `defer`, imágenes con `srcset` y medidas, fuentes sin bloqueo, `<model-viewer>` y los embeds de Instagram cargados solo al usarse. Lo que sigue pesando: el crecimiento de las ramas con GSAP al llegar a Atardecer y el viaje del cielo; son parte del diseño y se dejaron igual.
+Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchpriority`, scripts con `defer`, imágenes con `srcset` y medidas, fuentes sin bloqueo, `<model-viewer>` y los embeds de Instagram cargados solo al usarse. Lo que seguía pesando, el crecimiento de las ramas, se resolvió en [la pasada del 21 de diciembre](#animaciones-en-la-gpu-y-paquete-con-huellas-21-de-diciembre-de-2026-650).
 
 ### Paquete de publicación (#230)
 
 - El héroe usa las variantes de 360, 480, 600 y 720 px según el espacio y la densidad de la pantalla. Genera las tres fotos de 480 px y las variantes de 600 px del catálogo con `python landing/3d-fuente/versiones_hero.py <carpeta-de-despliegue>` después de copiar las fotos normalizadas al paquete. La precarga de Frida usa el mismo `srcset` y `sizes` que su imagen.
-- Las ramas y sus complementos GSAP se descargan al abrir en Atardecer, al elegirlo o al cruzarlo en un cambio de luz. Al abrir en Día, Noche o Madrugada, quedan fuera de la carga inicial.
+- Las ramas se descargan al abrir en Atardecer, al elegirlo o al cruzarlo en un cambio de luz. Al abrir en Día, Noche o Madrugada, quedan fuera de la carga inicial.
 - `fuentes.css` sirve las mismas variantes WOFF2 de Libre Caslon Text y Plus Jakarta Sans desde `assets/fuentes/tipografia-web/`, con `font-display: swap`. La portada precarga las dos variantes latinas normales que utiliza en el primer encuadre. Incluye esa carpeta completa en el paquete. [Licencia de Libre Caslon Text](assets/fuentes/tipografia-web/OFL-librecaslontext.txt) y [licencia de Plus Jakarta Sans](assets/fuentes/tipografia-web/OFL-plusjakartasans.txt).
 - El cielo inicial usa un degradado CSS con las tres paradas del espectro. El lienzo del viaje pinta por primera vez al cambiar de luz o arrastrar su control.
+
+## Animaciones en la GPU y paquete con huellas (21 de diciembre de 2026, #650)
+
+La landing se ve igual y trabaja menos. Las mediciones están en [E-650](../docs/residencia/evidence/E-650-landing-rapida.md). Reglas para no perderlo:
+
+- **Se mueve una caja HTML, no el `<svg>`.** Chrome solo lleva a la GPU la transformación de una caja HTML. La cortina, el emblema y las marcas de luz llevan el dibujo dentro de un `<i>` o un `<span>`, y las animaciones con `composite: "add"` se evitan por lo mismo.
+- **Las ramas de Atardecer son dos lienzos** (`ramas-tarde.js`). Solo piden cuadros mientras crecen, se mecen o caen.
+- **La tinta cambia de golpe bajo la cortina:** `landings.js` pone `data-cortina-corte` en `<html>` durante dos cuadros, cuando la cortina tapa toda la página.
+- **El visor 3D espera a que pare el scroll** (`cuandoPareElScroll` en `app.js`) y el dedo que desliza ya no descarga modelos.
+- **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.8 → 13.7 MB los 24): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
+- **El paquete se prepara con [`empaquetar.mjs`](empaquetar.mjs)**, que trabaja sobre la copia y nunca sobre esta carpeta: minifica, pone la huella del contenido en el nombre (`e/app.<huella>.js`, con caché de un año), junta las hojas de estilo y escribe dentro de `index.html` las reglas que usa la primera pintura. Abre Chrome para medir esas reglas y compara la primera pintura con y sin la hoja completa; si difieren, termina con error y no escribe la página.
 
 ## Pendientes para publicar
 
@@ -330,10 +341,14 @@ Necesitas acceso del titular al registrador del dominio y al proyecto de Cloudfl
 Prepara el paquete completo con los recursos locales ignorados por Git y los archivos versionados de `landing/`, incluida `functions/` en la raíz, **sin los archivos internos** (X-02, #247): este README, las sondas `qa-*.mjs`, los `.py` y las carpetas de fuentes y capturas no se publican. Desde la raíz del repositorio, en PowerShell:
 
 ```powershell
-robocopy landing <paquete> /E /XF README.md *.mjs *.py capturas-normalizadas.jpg /XD 3d-fuente sonidos-fuente capturas referencia 3d-crudo 3d-proyectado 3d-proyectado-v3 node_modules .wrangler
+robocopy landing <paquete> /E /XF README.md *.mjs *.py capturas-normalizadas.jpg /XD 3d-fuente sonidos-fuente capturas referencia 3d-crudo 3d-proyectado 3d-proyectado-v3 herramientas node_modules .wrangler
 python landing/3d-fuente/versiones_hero.py <paquete>
 python landing/3d-fuente/imagen_compartir.py <paquete>
+npm ci --prefix landing/herramientas
+node landing/empaquetar.mjs <paquete>
 ```
+
+`empaquetar.mjs` necesita Chrome (o su ruta en `CHROME`) y tarda cerca de un minuto. Para repetirlo sobre el mismo paquete, copia antes `landing/index.html` otra vez.
 
 Ejecuta `node landing/qa-paquete.mjs <paquete>` desde la raíz del repositorio: falla si falta una referencia local (también los archivos de `vendor/` que cargan los JS), si viaja un archivo interno o si un `<script>` en línea de `index.html` o `404.html` no tiene su hash `sha256` en la `script-src` de `_headers`. La CSP ya no lleva `'unsafe-inline'` ni jsDelivr: si cambias un script en línea, copia en `_headers` el hash que imprime el fallo y quita el viejo; no agregues atributos `on…=` en el HTML. Desde la raíz **del paquete** ejecuta `npx wrangler pages deploy . --project-name maca-floreria --branch main`: Wrangler descubre `./functions` desde el directorio actual. Comprueba que la salida indique `Compiled Worker successfully` y `Uploading Functions bundle`; anota el identificador con `npx wrangler pages deployment list --project-name maca-floreria`. Verifica audio móvil y de escritorio con Range en el sitio público después de cada publicación. No publiques carpetas de fuentes originales ni capturas de QA.
 
@@ -341,7 +356,7 @@ Ejecuta `node landing/qa-paquete.mjs <paquete>` desde la raíz del repositorio: 
 
 La función `functions/datos/[[ruta]].js` reenvía `/datos/pagina.json` y `/datos/img/<llave>` al Worker. Se configuran por **nombre**; ningún valor va en el repositorio:
 
-- `PAGINA_API` (Pages, variable): dirección https del Worker, sin barra final. Sin ella la función responde 404 y la landing sigue con sus JSON fijos.
+- `PAGINA_API` (Pages, variable): dirección https del Worker, sin barra final. Sin ella la función responde 204 en `/datos/pagina.json` y la landing sigue con sus JSON fijos.
 - `PAGINA_API_SECRETO` (Pages, variable cifrada) y `PUBLIC_PAGE_PROXY_SECRET` (Worker, `npx wrangler secret put PUBLIC_PAGE_PROXY_SECRET`): el **mismo** valor aleatorio de 32 caracteres o más. De Pages a `workers.dev` toda petición llega con la dirección de Cloudflare, así que sin el secreto todas las visitas comparten la cubeta de 60 peticiones por minuto del Worker. Con él, la función manda la dirección de la visitante en `x-maca-ip-cliente`, firmada en `x-maca-pagina-secreto`, y el Worker solo la acepta en las dos rutas públicas. Sin el secreto (o con uno corto) todo sigue como antes. «Publicar taller (producción)» avisa en su registro, sin fallar, si el Worker no tiene `PUBLIC_PAGE_PROXY_SECRET`; solo lee los nombres de los secretos.
 - `EXPO_PUBLIC_LANDING_URL` (build de la app): dirección https de esta landing para «Vista previa», «Girar el ramo» y «Probar 3D» de Mi página. Es pública; si falta o no es https, la app usa `https://maca-floreria.pages.dev/`. `deploy-qa.yml` la fija con ese mismo valor al exportar la web. La landing no abre un ramo por dirección (ni hash ni query), así que «Girar el ramo» y «Probar 3D» abren la raíz.
 
