@@ -1,6 +1,6 @@
 # E-650 · Landing más rápida
 
-[Encargo #650](https://github.com/IgnacioBarEsp/maca-cotizador/issues/650) · 21 de diciembre de 2026 · [change](../../../openspec/changes/speed-up-landing/TLDR.md)
+[Encargo #650](https://github.com/IgnacioBarEsp/maca-cotizador/issues/650) · 21 de diciembre de 2026 · [change](../../../openspec/changes/archive/2026-12-22-speed-up-landing/TLDR.md)
 
 Se compara la landing de `c8eb86f9` con el paquete de la rama, servidos en la misma computadora. El catálogo, las fotos y los sonidos son los mismos.
 

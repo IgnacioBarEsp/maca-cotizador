@@ -18,7 +18,7 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "openspec/changes/speed-up-landing/residency-state-review.json",
+      "evidence": "openspec/changes/archive/2026-12-22-speed-up-landing/residency-state-review.json",
       "justification": "Seis guías revisadas; la 04 se actualizó.",
       "profileCondition": null
     },
@@ -156,7 +156,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/speed-up-landing/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-speed-up-landing/tasks.md",
       "justification": "Superficies ui, infra-deploy y documentation cubiertas por las tareas 1.1 a 4.3.",
       "profileCondition": null
     },
@@ -164,7 +164,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/speed-up-landing/residency-state-review.json",
+      "ref": "openspec/changes/archive/2026-12-22-speed-up-landing/residency-state-review.json",
       "justification": "ramas-tarde.js pasa a editarse a mano y queda dicho en el README de la landing.",
       "profileCondition": null
     },
