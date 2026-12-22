@@ -30,7 +30,7 @@ The data model SHALL keep the synchronization rules of D-035 and SHALL list ever
 
 ### Requirement: Exact money and quantity representation
 
-The product SHALL store money as integer cents and quantities and factors as exact decimal text, and SHALL compute cost and reference prices with exact rational arithmetic, rounding half up to the cent only the total cost and each reference price.
+The product SHALL store money as integer cents and quantities and factors as exact decimal text, and SHALL compute cost and reference prices with exact rational arithmetic, rounding half up to the cent only the total cost and each reference price. The device and server SHALL accept valid quotes with an empty final-price reason, including prices below the lowest reference or the cost of lines charged at their own price. A supplied reason SHALL keep its field and validation.
 
 #### Scenario: A fractional package
 
@@ -53,7 +53,7 @@ The product SHALL store money as integer cents and quantities and factors as exa
 
 - **WHEN** every line of a quote is sold at its own price without factor
 - **THEN** the effective factor is empty and not shown
-- **AND** a positive final price below that exact cost triggers a warning and can be reviewed without a reason.
+- **AND** the quote remains valid below that cost with the reason empty.
 
 ### Requirement: Quote snapshot and freeze
 

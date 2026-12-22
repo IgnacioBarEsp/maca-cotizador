@@ -1,6 +1,6 @@
 # Crítica externa de diseño y riesgo de datos — P-43 (#374 / #384)
 
-Revisión independiente de solo lectura sobre `prototipo-llevar-a-cuenta.html`, las cinco capturas a `360 × 800` de `P-43`, `08-protocolo-de-diseno.md`, las filas `P-40` y `P-43` de `11-galeria.md` y `openspec/changes/carry-local-work-to-account/proposal.md`. Todos los ejemplos usan datos ficticios.
+Revisión independiente de solo lectura sobre `prototipo-llevar-a-cuenta.html`, las cinco capturas a `360 × 800` de `P-43`, `08-protocolo-de-diseno.md`, las filas `P-40` y `P-43` de `11-galeria.md` y `openspec/changes/archive/2026-12-22-carry-local-work-to-account/proposal.md`. Todos los ejemplos usan datos ficticios.
 
 ---
 

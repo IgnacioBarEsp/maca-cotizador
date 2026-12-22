@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "rehacer-experiencia-app",
+  "issue": 416,
+  "reviewedOn": "2026-12-15",
+  "evidenceRef": "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "P-55 se localiza desde la galería existente. El punto de entrada de la residencia sigue vigente.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Los flujos pertenecen al rediseño del producto. No se reasignan horas ni se cambia el alcance oficial.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Ignacio eligió la propuesta de la auditoría en #416. La prueba con floristas sigue pendiente.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden F0 a F6 se lleva en las tareas de #416. La entrega y el traspaso siguen pendientes.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md",
+        "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El cambio está en curso. El hito de entrega se registrará con evidencia al cerrar los flujos.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La corrección de la agenda y del anticipo mantiene el objetivo del cotizador y el alcance de titulación.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md",
+        "openspec/changes/archive/2026-12-22-rehacer-experiencia-app/proposal.md"
+      ]
+    }
+  ]
+}
