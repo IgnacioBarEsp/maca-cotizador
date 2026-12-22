@@ -12,6 +12,8 @@ import { archiveOrder118, unarchiveOrder118 } from '../order/marks118';
 import { readAgenda117 } from '../order/agenda117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { loadRules117 } from './EditDelivery117.web';
+import { useAppLocked117 } from './appLock117';
+import { ModalDialog117 } from './modalDialog117';
 import {
   EDIT_DELIVERY_CONFLICT_NOTICE_117,
   EDIT_DELIVERY_OFFLINE_NOTICE_117,
@@ -345,6 +347,9 @@ export function AgendaPared118({
   const styleInfo: WallStyleInfo118 = useWallStyleInfo118();
   const still = useWallReducedMotion118();
   const reduced = still || gestureBridge?.prefersReducedMotion?.() === true;
+  const appLocked = useAppLocked117();
+  const appLockedRef = React.useRef(appLocked);
+  appLockedRef.current = appLocked;
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
@@ -380,7 +385,6 @@ export function AgendaPared118({
   const helpNoteRef = React.useRef<HTMLDivElement | null>(null);
   const weekTitleRef = React.useRef<HTMLHeadingElement | null>(null);
   const menuBtnRef = React.useRef<HTMLButtonElement | null>(null);
-  const sheetHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
   const anchorRef = React.useRef(anchor);
   anchorRef.current = anchor;
   const todayRef = React.useRef(today);
@@ -549,12 +553,6 @@ export function AgendaPared118({
   }, [h.selected, h.rows, gestureBridge, announce]);
 
   React.useEffect(() => {
-    if (!sheet) return undefined;
-    const timer = setTimeout(() => focusNode118(sheetHeadingRef.current, gestureBridge), 0);
-    return () => clearTimeout(timer);
-  }, [sheet, gestureBridge]);
-
-  React.useEffect(() => {
     if (searchOpen) {
       const timer = setTimeout(() => focusNode118(searchInputRef.current, gestureBridge), 0);
       return () => clearTimeout(timer);
@@ -651,7 +649,7 @@ export function AgendaPared118({
   }, []);
 
   const openOrder = React.useCallback((id: string): void => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -694,7 +692,7 @@ export function AgendaPared118({
   }, [gestureBridge]);
 
   const goWeek = (delta: number): void => {
-    if (isWallLocked118()) return;
+    if (appLockedRef.current) return;
     const next = shiftWallWeek118(anchor, delta, today);
     if (next === anchor) {
       announce(delta < 0 ? 'Ya estás en la semana de hoy.' : 'No hay más semanas.');
@@ -705,7 +703,7 @@ export function AgendaPared118({
   };
 
   const goToday = (): void => {
-    if (isWallLocked118()) return;
+    if (appLockedRef.current) return;
     onAnchorChange(today);
     focusAfterNavRef.current = 'today';
     announce('Semana de hoy.');
@@ -754,7 +752,7 @@ export function AgendaPared118({
   };
 
   const moveDeliveryDay = async (row: AgendaItem117, day: string): Promise<void> => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -793,7 +791,7 @@ export function AgendaPared118({
   };
 
   const undoDelivery = async (undo: Extract<Undo118, { kind: 'delivery' }>): Promise<void> => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -810,7 +808,7 @@ export function AgendaPared118({
     setActionBusy(true);
     try {
       const freshReceipt = await readFreshReceipt118(props, undo.id);
-      if (cancelledSession118(props)) {
+      if (!sessionOk118(props) || appLockedRef.current) {
         setErrorNotice('La sesión cambió. Revisa el pedido y vuelve a intentarlo.');
         return;
       }
@@ -865,7 +863,7 @@ export function AgendaPared118({
   };
 
   const advanceRow = async (row: AgendaItem117, plan: ReturnType<typeof wallAdvancePlan118>): Promise<void> => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -909,7 +907,7 @@ export function AgendaPared118({
   };
 
   const archiveRow = async (row: AgendaItem117): Promise<void> => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -970,7 +968,7 @@ export function AgendaPared118({
   };
 
   const unarchiveRow = async (undo: Extract<Undo118, { kind: 'archive' }>): Promise<void> => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -1029,7 +1027,7 @@ export function AgendaPared118({
   };
 
   const triggerCancel = (row: AgendaItem117): void => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -1042,7 +1040,7 @@ export function AgendaPared118({
   };
 
   const openSheet = (row: AgendaItem117, trigger: HTMLElement | null): void => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       setErrorNotice('El taller está bloqueado. Desbloquea para continuar.');
       return;
     }
@@ -1178,7 +1176,7 @@ export function AgendaPared118({
   };
 
   const startCardDrag = (event: React.PointerEvent<HTMLElement>, row: AgendaItem117): void => {
-    if (isWallLocked118()) return;
+    if (appLockedRef.current) return;
     if (!isWallPrimaryPointer118(event, gestureBridge)) return;
     if (closest118(event.target, '.pw118-card-menu-btn,.pw118-cardmenu')) return;
     if (!canMoveDelivery118(row) && !canArchiveWall118(row)) return;
@@ -1208,7 +1206,7 @@ export function AgendaPared118({
   };
 
   const startBoardPan = (event: React.PointerEvent<HTMLElement>): void => {
-    if (isWallLocked118()) return;
+    if (appLockedRef.current) return;
     if (dragRef.current || !isWallPrimaryPointer118(event, gestureBridge)) return;
     if (closest118(event.target, '.pw118-card,button,a,input,select,textarea,label,summary')) return;
     const el = event.currentTarget;
@@ -1226,7 +1224,7 @@ export function AgendaPared118({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (isWallLocked118()) {
+    if (appLockedRef.current) {
       const lockedDrag = dragRef.current;
       if (lockedDrag && lockedDrag.on && event.pointerId === lockedDrag.pointerId) finishDrag(lockedDrag, true);
       else if (panRef.current && panRef.current.on && event.pointerId === panRef.current.pointerId) finishPan(true);
@@ -1418,6 +1416,22 @@ export function AgendaPared118({
     if (p && p.on && event.pointerId === p.pointerId) finishPan(true);
   };
 
+  // El candado de Root o el PIN local suspende la pared: cancela gestos y cierra menús; ModalDialog117 cierra la hoja
+  // mientras dure el bloqueo y la reabre al desbloquear.
+  React.useEffect(() => {
+    if (!appLocked) return;
+    setCardMenu(null);
+    setHelpOpen(false);
+    onMenuOpen(false);
+    const g = dragRef.current;
+    if (g) {
+      if (g.on) finishDrag(g, true);
+      else dragRef.current = null;
+    }
+    if (panRef.current) finishPan(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appLocked]);
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (isWallCancelKey118(event, gestureBridge)) {
       const g = dragRef.current;
@@ -1431,12 +1445,6 @@ export function AgendaPared118({
         event.preventDefault();
         event.stopPropagation();
         finishPan(true);
-        return;
-      }
-      if (sheet) {
-        event.preventDefault();
-        event.stopPropagation();
-        closeSheet(true);
         return;
       }
       if (cardMenu !== null) {
@@ -2077,74 +2085,62 @@ export function AgendaPared118({
       ) : null}
 
       {sheet && sheetRow ? (
-        <div
-          className="pw118-overlay"
-          data-testid="wall-change-sheet"
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) closeSheet(true);
-          }}
+        <ModalDialog117
+          className="pw118-sheet"
+          testId="wall-change-sheet"
+          labelledBy="wall-change-title"
+          onEscape={() => closeSheet(true)}
+          canEscape={() => !actionBusy}
+          returnFocusTo={sheetTriggerRef.current}
+          initialFocus={(dialog) => dialog.querySelector<HTMLElement>('#wall-change-title') ?? dialog.querySelector<HTMLElement>('[data-testid="wall-sheet-day"]')}
         >
-          <div
-            className="pw118-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="wall-change-title"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                closeSheet(true);
-              }
-            }}
-          >
-            <h2 id="wall-change-title" tabIndex={-1} ref={sheetHeadingRef}>Cambiar entrega de {sheetRow.meta.buyer || 'Cliente'}</h2>
-            <p className="b118-hint">
-              Día actual: {wallLongDate118(sheetRow.order.deliveryDate)}. Los días fuera de regla se resuelven en «Editar entrega» con su motivo.
-            </p>
-            {rulesRef.current === null ? <p role="status">Cargando reglas de entrega…</p> : null}
-            <div className="pw118-sheet-days">
-              {sheetDays.map((day) => {
-                const current = day === sheetRow.order.deliveryDate;
-                const plan = current || rulesRef.current === null
-                  ? null
-                  : planWallDelivery118(sheetRow, day, today, rulesRef.current, now);
-                const disabled = current || actionBusy || (plan !== null && !plan.ok);
-                const reason = plan !== null && !plan.ok ? plan.reason : '';
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    className="pw118-sheet-day"
-                    data-testid="wall-sheet-day"
-                    data-day={day}
-                    disabled={disabled}
-                    onClick={() => { closeSheet(false); void moveDeliveryDay(sheetRow, day); }}
-                  >
-                    <b>{wallDayTitle118(day, today)}</b>
-                    <small>{wallDayShort118(day)}{current ? ' · actual' : ''}</small>
-                    {reason ? <small>{reason}</small> : null}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="pw118-sheet-actions">
-              {onEditDelivery && canMoveDelivery118(sheetRow) ? (
+          <h2 id="wall-change-title" tabIndex={-1}>Cambiar entrega de {sheetRow.meta.buyer || 'Cliente'}</h2>
+          <p className="b118-hint">
+            Día actual: {wallLongDate118(sheetRow.order.deliveryDate)}. Los días fuera de regla se resuelven en «Editar entrega» con su motivo.
+          </p>
+          {rulesRef.current === null ? <p role="status">Cargando reglas de entrega…</p> : null}
+          <div className="pw118-sheet-days">
+            {sheetDays.map((day) => {
+              const current = day === sheetRow.order.deliveryDate;
+              const plan = current || rulesRef.current === null
+                ? null
+                : planWallDelivery118(sheetRow, day, today, rulesRef.current, now);
+              const disabled = current || actionBusy || (plan !== null && !plan.ok);
+              const reason = plan !== null && !plan.ok ? plan.reason : '';
+              return (
                 <button
+                  key={day}
                   type="button"
-                  className="pw118-btn"
-                  data-testid="wall-sheet-edit"
-                  disabled={actionBusy}
-                  onClick={() => { closeSheet(false); onEditDelivery(sheetRow); }}
+                  className="pw118-sheet-day"
+                  data-testid="wall-sheet-day"
+                  data-day={day}
+                  disabled={disabled}
+                  onClick={() => { closeSheet(false); void moveDeliveryDay(sheetRow, day); }}
                 >
-                  Editar entrega…
+                  <b>{wallDayTitle118(day, today)}</b>
+                  <small>{wallDayShort118(day)}{current ? ' · actual' : ''}</small>
+                  {reason ? <small>{reason}</small> : null}
                 </button>
-              ) : null}
-              <button type="button" className="pw118-btn" data-testid="wall-sheet-close" onClick={() => closeSheet(true)}>
-                Cerrar
-              </button>
-            </div>
+              );
+            })}
           </div>
-        </div>
+          <div className="pw118-sheet-actions">
+            {onEditDelivery && canMoveDelivery118(sheetRow) ? (
+              <button
+                type="button"
+                className="pw118-btn"
+                data-testid="wall-sheet-edit"
+                disabled={actionBusy}
+                onClick={() => { closeSheet(false); onEditDelivery(sheetRow); }}
+              >
+                Editar entrega…
+              </button>
+            ) : null}
+            <button type="button" className="pw118-btn" data-testid="wall-sheet-close" onClick={() => closeSheet(true)}>
+              Cerrar
+            </button>
+          </div>
+        </ModalDialog117>
       ) : null}
 
       <div className="pw118-live" role="status" aria-live="polite" aria-atomic="true" data-testid="wall-live">{live}</div>
@@ -2216,30 +2212,4 @@ async function readFreshReceipt118(
   } catch {
     return null;
   }
-}
-
-function cancelledSession118(props: OrdersProps117): boolean {
-  return !sessionOk118(props) || isWallLocked118();
-}
-
-/**
- * En este baseline #651 todavía no trae appLock117/ModalDialog117; al integrar #651/#648 esto pasa a
- * `useAppLocked117()` y la hoja/menú a `ModalDialog117`. Mientras tanto se comprueba el candado visible:
- * PinLock es un <dialog data-testid="pin-lock"> modal y AppLock oculta el marco (rect cero) sin desmontarlo.
- */
-function isWallLocked118(): boolean {
-  try {
-    if (typeof document === 'undefined') return false;
-    if (typeof document.querySelector === 'function' && document.querySelector('[data-testid="pin-lock"]')) return true;
-    const frame = typeof document.querySelector === 'function'
-      ? document.querySelector('[data-testid="workshop-frame"]') as HTMLElement | null
-      : null;
-    if (frame && typeof frame.getBoundingClientRect === 'function') {
-      const rect = frame.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
 }

@@ -11,6 +11,7 @@ import { scaleEveryText, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = 'true';
+process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED = 'true';
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -26,16 +27,20 @@ const server = await serveRouteFixture(await buildRouteFixture(await mkdtemp(joi
   fixture: 'Orders118Fixture', wrapper: 'Orders118Fixture',
 }));
 const url = 'http://127.0.0.1:' + server.address().port;
+const clientServer = await serveRouteFixture(await buildRouteFixture(await mkdtemp(join(tmpdir(), 'pared-clientes-v118-')), {
+  fixture: 'client-relationships', wrapper: 'ClientRelationshipsFixture',
+}));
+const clientUrl = 'http://127.0.0.1:' + clientServer.address().port;
 const browser = await chromium.launch({ executablePath: edge, headless: true });
 const errors = [];
 const report = [];
 
-function watch(page, label) {
+function watch(page, label, origin = url) {
   page.on('pageerror', (error) => errors.push(`${label}: ${error.message}`));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`${label}: ${message.text()}`); });
   return page.route('**/*', (route) => {
     const target = new URL(route.request().url());
-    if (target.origin === url) return route.continue();
+    if (target.origin === origin) return route.continue();
     if (['data:', 'blob:', 'about:'].includes(target.protocol)) return route.continue();
     errors.push(`external ${target.origin}`);
     return route.abort();
@@ -46,9 +51,41 @@ async function overflow(page) {
   return await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 }
 
+async function frameState(page) {
+  return await page.evaluate(() => {
+    const header = document.querySelector('[data-testid="workshop-header"]');
+    const corner = document.querySelector('[data-testid="workshop-mobile-corner"]');
+    const navs = [...document.querySelectorAll('[data-testid="workshop-nav"]')];
+    const nav = navs[0];
+    const box = nav ? nav.getBoundingClientRect() : null;
+    return {
+      header: header ? 1 : 0,
+      corner: corner ? 1 : 0,
+      navs: navs.length,
+      navInHeader: header && nav ? header.contains(nav) : false,
+      navY: box ? Math.round(box.y) : -1,
+    };
+  });
+}
+
+async function assertFrame(page, width, label) {
+  const frame = await frameState(page);
+  assert.equal(frame.navs, 1, `${label}: una sola barra de navegación (${JSON.stringify(frame)})`);
+  if (width >= 851) {
+    assert.equal(frame.header, 1, `${label}: barra superior única de escritorio`);
+    assert.equal(frame.corner, 0, `${label}: sin esquina móvil en escritorio`);
+    assert.equal(frame.navInHeader, true, `${label}: navegación dentro de la barra superior`);
+  } else {
+    assert.equal(frame.header, 0, `${label}: marco móvil sin barra de escritorio`);
+    assert.equal(frame.corner, 1, `${label}: esquina móvil`);
+    assert.ok(frame.navY > 600, `${label}: navegación al pie en teléfono (${frame.navY})`);
+  }
+}
+
 async function openLive(page, params = '') {
   await page.goto(`${url}/?screen=pared-live${params}`, { waitUntil: 'load' });
   await page.locator('[data-testid="agenda-page"]').first().waitFor({ state: 'visible' });
+  await page.waitForFunction(() => globalThis.__pared118?.pinReady === true);
   await page.evaluate(async () => { await document.fonts.ready; });
   await page.waitForTimeout(180);
 }
@@ -85,6 +122,7 @@ try {
       const page = await context.newPage();
       watch(page, `${theme} ${width}`);
       await openLive(page, `&night=${theme === 'noche' ? '1' : '0'}&still=1`);
+      await assertFrame(page, width, `pared ${theme} ${width}`);
       const wall = page.locator('[data-testid="wall-board"]');
       const wallCount = await wall.count();
       if (width >= 1180) {
@@ -103,6 +141,7 @@ try {
       if (width === 390 || width === 1280) {
         await setTextSize(page, 200);
         await openLive(page, `&night=${theme === 'noche' ? '1' : '0'}&still=1`);
+        await assertFrame(page, width, `pared ${theme} ${width} 200%`);
         const over200 = await overflow(page);
         assert.ok(over200 <= 1, `${theme} ${width} 200%: desborde ${over200}`);
         const name200 = `pared-${width}-${theme}-200.png`;
@@ -184,10 +223,42 @@ try {
   await page.locator('[role="menu"]').waitFor({ state: 'hidden' });
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'wall-card-menu');
 
-  // Cambiar entrega por hoja (teclado/menú): ACK local, Deshacer con nueva entrada y pagos intactos.
+  // Cambiar entrega por hoja (teclado/menú): PIN real cierra la hoja, desbloquear la reabre, ACK local,
+  // Deshacer con nueva entrada y pagos intactos.
   await menuButton.click();
   await page.locator('[data-testid="wall-action-change"]').click();
-  await page.locator('[data-testid="wall-change-sheet"]').waitFor({ state: 'visible' });
+  const sheetDialog = page.locator('dialog[data-testid="wall-change-sheet"][open]');
+  await sheetDialog.waitFor({ state: 'visible' });
+  assert.ok(await sheetDialog.evaluate((el) => el.matches(':modal')), 'la hoja debe ser un modal nativo');
+  const beforeLock = await snapshot(page);
+  await page.evaluate(() => window.__pared118.lock());
+  const pinLock = page.locator('dialog[data-testid="pin-lock"]');
+  await pinLock.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid="wall-change-sheet"]');
+    const open = [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.getAttribute('data-testid'));
+    const surface = document.querySelector('[data-testid="pared-live-shell"]');
+    return JSON.stringify({
+      sheetOpen: sheet ? sheet.open : null,
+      sheetModal: sheet ? sheet.matches(':modal') : null,
+      sheetDisplay: sheet ? getComputedStyle(sheet).display : null,
+      open,
+      inert: surface ? surface.hasAttribute('inert') : null,
+      hidden: surface ? surface.getAttribute('aria-hidden') : null,
+    });
+  }), JSON.stringify({
+    sheetOpen: false, sheetModal: false, sheetDisplay: 'none', open: ['pin-lock'], inert: true, hidden: 'true',
+  }), 'el PIN debe cerrar la hoja y dejar solo su diálogo sobre el taller inerte');
+  assert.equal(paymentsOf(await snapshot(page)), paymentsOf(beforeLock), 'bloquear no escribe');
+  await page.locator('[data-testid="pin-digit-1"]').click();
+  await page.locator('[data-testid="pin-digit-2"]').click();
+  await page.locator('[data-testid="pin-digit-3"]').click();
+  await page.locator('[data-testid="pin-digit-4"]').click();
+  await pinLock.waitFor({ state: 'detached' });
+  await sheetDialog.waitFor({ state: 'visible' });
+  assert.ok(await sheetDialog.evaluate((el) => el.matches(':modal')), 'al desbloquear la hoja vuelve como modal');
+  assert.equal(await page.evaluate(() => document.querySelector('[data-testid="pared-live-shell"]')?.hasAttribute('inert')), false);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'wall-change-title');
   const tooSoon = page.locator('[data-testid="wall-sheet-day"][data-day="2026-12-22"]');
   assert.ok(await tooSoon.isDisabled(), 'la anticipación de 2 días debe bloquear el día 22');
   await page.locator('[data-testid="wall-sheet-day"][data-day="2026-12-23"]').click();
@@ -204,20 +275,28 @@ try {
   assert.equal(paymentsOf(undone), sentinel, 'deshacer entrega no toca pagos');
   assert.ok(String(orderOf(undone, 'pared-1').ruleOverrides ?? '').length > traceAfterMove.length);
 
-  // Dos sesiones: otra sesión mueve la fecha; Deshacer se rechaza visible y no escribe.
+  // Dos sesiones: otra sesión mueve la fecha con su propio escritor; Deshacer se rechaza visible y no escribe.
   await menuButton.click();
   await page.locator('[data-testid="wall-action-change"]').click();
-  await page.locator('[data-testid="wall-change-sheet"]').waitFor({ state: 'visible' });
+  await page.locator('dialog[data-testid="wall-change-sheet"][open]').waitFor({ state: 'visible' });
   await page.locator('[data-testid="wall-sheet-day"][data-day="2026-12-23"]').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="wall-notice"]')?.textContent?.includes('movida al'));
   const beforeRemote = await snapshot(page);
-  const traceBeforeRemote = String(orderOf(beforeRemote, 'pared-1').ruleOverrides ?? '[]');
-  await page.evaluate(async () => await window.__pared118.remoteChangeDelivery('pared-1', '2026-12-25'));
+  const beforeRemoteOrder = orderOf(beforeRemote, 'pared-1');
+  const remoteWritten = await page.evaluate(
+    async () => await window.__pared118.remoteChangeDelivery('pared-1', '2026-12-25'),
+  );
+  const remoteOrder = orderOf(remoteWritten, 'pared-1');
+  assert.equal(remoteOrder.deliveryDate, '2026-12-25');
+  assert.ok(String(remoteOrder.ruleOverrides ?? '').includes('otra-sesion'), 'la otra sesión escribe por el mismo escritor');
+  assert.notEqual(remoteOrder.lastOpId, beforeRemoteOrder.lastOpId, 'el acuse de la otra sesión cambia lastOpId');
+  const traceAfterRemoteWrite = String(remoteOrder.ruleOverrides ?? '[]');
   await page.locator('[data-testid="wall-undo"]').click();
   await page.waitForFunction(() => document.querySelector('[data-testid="wall-notice"]')?.textContent?.includes('No se deshizo'));
   const afterRemote = await snapshot(page);
   assert.equal(orderOf(afterRemote, 'pared-1').deliveryDate, '2026-12-25');
-  assert.equal(String(orderOf(afterRemote, 'pared-1').ruleOverrides ?? '[]'), traceBeforeRemote);
+  assert.equal(String(orderOf(afterRemote, 'pared-1').ruleOverrides ?? '[]'), traceAfterRemoteWrite);
+  assert.equal(orderOf(afterRemote, 'pared-1').lastOpId, remoteOrder.lastOpId);
   assert.equal(paymentsOf(afterRemote), sentinel);
 
   // Abrir pedido con teclado y volver: foco a la tarjeta.
@@ -367,9 +446,48 @@ try {
   await page.screenshot({ path: join(out, liveShot), animations: 'disabled' });
   report.push(liveShot);
   await context.close();
+
+  // 4. Clientes y marco en los mismos anchos de canon: barra única desde 851 y lista+ficha lado a lado desde 1100.
+  for (const width of [850, 851, 1024, 1099, 1100, 1179, 1180, 1280]) {
+    const clientContext = await browser.newContext({
+      viewport: { width, height: 800 },
+      reducedMotion: 'reduce',
+      deviceScaleFactor: 1,
+    });
+    const clientPage = await clientContext.newPage();
+    clientPage.setDefaultTimeout(15000);
+    watch(clientPage, `clientes ${width}`, clientUrl);
+    await clientPage.goto(`${clientUrl}/`, { waitUntil: 'load' });
+    await clientPage.locator('[data-testid="workshop-nav"]').first().waitFor({ state: 'visible' });
+    await clientPage.getByTestId('tab-clients').click();
+    await clientPage.getByTestId('client-search').waitFor({ state: 'visible' });
+    await assertFrame(clientPage, width, `clientes ${width}`);
+    await clientPage.getByTestId('client-row').first().waitFor({ state: 'visible' });
+    const split = await clientPage.locator('.k12-split').count();
+    assert.equal(split, width >= 1100 ? 1 : 0, `clientes ${width}: lista y ficha lado a lado solo desde 1100`);
+    const over = await overflow(clientPage);
+    assert.ok(over <= 1, `clientes ${width}: desborde horizontal ${over}`);
+    await clientPage.getByTestId('client-row').first().click();
+    await clientPage.getByTestId('client-profile').waitFor({ state: 'visible' });
+    if (width >= 1100) {
+      const listBox = await clientPage.locator('.k12-lista').boundingBox();
+      const fichaBox = await clientPage.locator('.k12-ficha').boundingBox();
+      assert.ok(listBox && fichaBox && fichaBox.x >= listBox.x + listBox.width - 1,
+        `clientes ${width}: la ficha queda a la derecha de la lista (${JSON.stringify({ listBox, fichaBox })})`);
+      const listOver = await overflow(clientPage);
+      assert.ok(listOver <= 1, `clientes ${width} ficha: desborde ${listOver}`);
+    } else {
+      assert.equal(await clientPage.locator('.k12-lista').count(), 0, `clientes ${width}: una sola columna`);
+    }
+    const shot = `clientes-marco-${width}.png`;
+    await clientPage.screenshot({ path: join(out, shot), animations: 'disabled' });
+    report.push(shot);
+    await clientContext.close();
+  }
 } finally {
   await browser.close();
   await new Promise((done) => server.close(done));
+  await new Promise((done) => clientServer.close(done));
 }
 
 assert.deepEqual(errors, [], 'errores de consola o externos');

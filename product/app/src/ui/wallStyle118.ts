@@ -157,8 +157,9 @@ html[data-agenda-style="pizarra"] .orders118 .pw118-card.pw118-chg::after{conten
 .orders118 .pw118-edge::after{content:"";position:absolute;left:12px;right:12px;bottom:5px;height:3px;border-radius:2px;background:#f2efe6;transform-origin:left;scale:0 1}
 .orders118 .pw118-edge.is-on::after{scale:1 1}
 @keyframes pw118-edge{from{scale:0 1}to{scale:1 1}}
-.orders118 .pw118-overlay{position:fixed;z-index:100;inset:0;display:grid;place-items:center;padding:16px;background:var(--k-scrim,rgb(20 20 20 / .4))}
-.orders118 .pw118-sheet{display:grid;gap:12px;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:18px;border:1px solid var(--k-rule2);border-radius:var(--k-rSheet,14px);background:var(--k-paper);color:var(--k-ink);box-shadow:0 24px 44px -20px rgb(0 0 0 / .6)}
+.orders118 dialog.pw118-sheet{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);margin:auto;overflow:auto;padding:18px;border:1px solid var(--k-rule2);border-radius:var(--k-rSheet,14px);background:var(--k-paper);color:var(--k-ink);box-shadow:0 24px 44px -20px rgb(0 0 0 / .6)}
+.orders118 dialog.pw118-sheet[open]{display:grid;gap:12px;position:fixed;inset:0;z-index:60}
+.orders118 dialog.pw118-sheet::backdrop{background:var(--k-scrim,rgb(20 20 20 / .4))}
 .orders118 .pw118-sheet h2{font-size:var(--fs-head)}
 .orders118 .pw118-sheet-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .orders118 .pw118-sheet-day{display:grid;gap:2px;min-height:52px;padding:8px 10px;border:1px solid var(--k-rule2);border-radius:var(--k-rCtl);background:var(--k-raised);color:var(--k-ink);font:inherit;text-align:left;cursor:pointer}

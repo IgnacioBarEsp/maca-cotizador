@@ -15,6 +15,14 @@ import { themeStyle117 } from '../../src/ui/themeStyle117';
 import { usePrefs117Effect } from '../../src/ui/usePrefs117Effect';
 import { PREFERENCES_KEY } from '../../src/platform/preferences-store';
 import { Orders117 } from '../../src/ui/Orders117.web';
+import { WorkshopFrame117 } from '../../src/ui/WorkshopFrame117';
+import { AppLock } from '../../src/ui/sheet';
+import { PinLock117 } from '../../src/ui/PinLock117.web';
+import { applyShellInert117, clearPin117, createPin117 } from '../../src/ui/pinLock117';
+import { applyOrder117 } from '../../src/order/actions117';
+import { readAgenda117 } from '../../src/order/agenda117';
+import { loadRules117 } from '../../src/ui/EditDelivery117.web';
+import { planWallDelivery118 } from '../../src/order/wall118';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -196,8 +204,13 @@ function livePlatformFields(patch: Fields = {}): Fields {
 }
 
 /** Fixture vivo para la evidencia local de #656: usa los mismos escritores y guardas de #648 sobre un almacén en memoria. */
-function ParedLive118(): React.ReactElement {
+function ParedLive118({ night, still }: { night: boolean; still: boolean }): React.ReactElement {
   const [props, setProps] = React.useState<OrdersProps117 | null>(null);
+  const [locked, setLocked] = React.useState(false);
+  const surfaceRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    applyShellInert117(surfaceRef.current, locked);
+  }, [locked]);
   React.useEffect(() => {
     let alive = true;
     void (async () => {
@@ -231,7 +244,11 @@ function ParedLive118(): React.ReactElement {
       const snapshot = async () => {
         const current = await store.listRecords();
         const orders = current.filter((record) => record.entity === 'order' && !record.deleted)
-          .map((record) => ({ id: record.id, state: record.fields.state, deliveryDate: record.fields.deliveryDate, totalCents: record.fields.totalCents, ruleOverrides: record.fields.ruleOverrides ?? null }))
+          .map((record) => ({
+            id: record.id, state: record.fields.state, deliveryDate: record.fields.deliveryDate,
+            totalCents: record.fields.totalCents, ruleOverrides: record.fields.ruleOverrides ?? null,
+            revision: record.revision, lastOpId: record.lastOpId,
+          }))
           .sort((a, b) => String(a.id).localeCompare(String(b.id)));
         const payments = current.filter((record) => record.entity === 'payment' && !record.deleted)
           .map((record) => ({ id: record.id, fields: record.fields }))
@@ -240,45 +257,82 @@ function ParedLive118(): React.ReactElement {
           .map((record) => ({ id: record.id, fields: record.fields }));
         return { orders, payments, marks };
       };
-      const remoteChangeDelivery = async (orderId: string, deliveryDate: string) => {
-        const record = await store.getRecord('order', orderId);
-        if (!record || record.deleted) throw new Error('Sin pedido');
-        await store.applyPullPage([{
-          ...record,
-          revision: record.revision + 1,
-          lastOpId: null,
-          updatedBy: 'otra-sesion',
-          seq: record.seq + 5,
-          fields: { ...record.fields, deliveryDate },
-        }], {});
-        return await snapshot();
+      let remoteId = 0;
+      const remoteDeps = {
+        store,
+        engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'remoto', deviceCode: 'L0' }, () => `remoto-${++remoteId}`),
+        author: 'otra-sesion', now: () => NOW, newId: () => `remoto-${++remoteId}`,
       };
-      (window as unknown as { __pared118?: unknown }).__pared118 = { snapshot, remoteChangeDelivery };
-      const liveProps = {
-        port: { deps, current: () => true },
+      const common = {
         ctx: { data: { workshop: 'w', sessionKey: 's', bouquets: [], supplies: new Map(), photos: new Map() } } as unknown as Catalog117,
         photos: privatePhotos117(store, null),
         current: () => true,
-        mutate: async <T,>(work: (runDeps: typeof deps, live?: () => boolean) => Promise<T>) => await work(deps, () => true),
         home: () => undefined,
         canWrite: () => true,
         isAdmin: true,
         recorder: 'Ana Ficticia',
         receivers: ['Ana Ficticia'],
+      };
+      const liveProps = {
+        ...common,
+        port: { deps, current: () => true },
+        mutate: async <T,>(work: (runDeps: typeof deps, live?: () => boolean) => Promise<T>) => await work(deps, () => true),
       } as unknown as OrdersProps117;
-      if (alive) setProps(liveProps);
+      const remoteProps = {
+        ...common,
+        port: { deps: remoteDeps, current: () => true },
+        mutate: async <T,>(work: (runDeps: typeof remoteDeps, live?: () => boolean) => Promise<T>) => await work(remoteDeps, () => true),
+      } as unknown as OrdersProps117;
+      const remoteChangeDelivery = async (orderId: string, deliveryDate: string) => {
+        const row = (await readAgenda117(remoteProps)).find((entry) => entry.order.id === orderId);
+        if (!row) throw new Error('Sin pedido');
+        const rules = await loadRules117(remoteProps, row);
+        const plan = planWallDelivery118(row, deliveryDate, '2026-12-21', rules, NOW);
+        if (!plan.ok) throw new Error(plan.reason || 'No se pudo cambiar la entrega');
+        const written = await applyOrder117(remoteProps, row, plan.action);
+        if (!written || !('orderId' in written) || written.status !== 'pending') throw new Error('La otra sesión no pudo guardar');
+        return await snapshot();
+      };
+      clearPin117();
+      const pin = await createPin117('1234', '1234');
+      if (!pin.ok) throw new Error(pin.error);
+      if (alive) {
+        (window as unknown as { __pared118?: unknown }).__pared118 = {
+          snapshot,
+          remoteChangeDelivery,
+          lock: () => setLocked(true),
+          pinReady: true,
+        };
+        setProps(liveProps);
+      }
     })();
     return () => {
       alive = false;
       delete (window as unknown as { __pared118?: unknown }).__pared118;
+      clearPin117();
     };
   }, []);
   if (props === null) return <div data-testid="pared-loading">Cargando pedidos…</div>;
   return (
-    <div className="answer117 book117 orders117 orders118" data-testid="pared-live-shell">
+    <AppLock locked={locked}>
       <style>{themeStyle117 + answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118 + wallStyle118}</style>
-      <div className="wrap"><Orders117 {...props} /></div>
-    </div>
+      <div ref={surfaceRef} className="answer117 orders118" data-testid="pared-live-shell">
+        <WorkshopFrame117
+          variant118
+          current="agenda"
+          onOpen={() => undefined}
+          night={night}
+          reducedMotion={still}
+          textScale={1}
+          accountName="Ana Ficticia"
+          alerts={1}
+          late={1}
+        >
+          <Orders117 {...props} />
+        </WorkshopFrame117>
+      </div>
+      {locked ? <PinLock117 name="Ana Ficticia" onUnlock={() => setLocked(false)} onForgot={() => undefined} /> : null}
+    </AppLock>
   );
 }
 
@@ -328,7 +382,7 @@ export function Orders118Fixture({ Gate: _Gate }: { Gate: unknown }): React.Reac
   }, [params]);
 
   if (screen === 'pared-live') {
-    return <ParedLive118 />;
+    return <ParedLive118 night={night} still={still} />;
   }
 
   if (screen === 'booking') {

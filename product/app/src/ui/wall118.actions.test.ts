@@ -7,6 +7,9 @@ import type { Fields } from '../../../shared/src/protocol/types';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { readAgenda117 } from '../order/agenda117';
 import { readOrderMarks118 } from '../order/marks118';
+import { applyOrder117 } from '../order/actions117';
+import { planWallDelivery118 } from '../order/wall118';
+import { loadRules117 } from './EditDelivery117.web';
 import { paymentFields } from '../order/payments';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { Agenda117 } from './Agenda117.web';
@@ -240,17 +243,37 @@ describe('Acciones reales de la pared F7 con escritores #648 (#656)', () => {
     expect(byTestId(screen.container, 'wall-undo')).toBeTruthy();
     const traceAfterMove = String(moved?.fields.ruleOverrides ?? '[]');
 
-    // Sesión B cambia la entrega al 25 desde otro dispositivo.
-    await store.applyPullPage([{
-      entity: 'order', id: 'o1', revision: (moved?.revision ?? 1) + 1, lastOpId: null, updatedBy: 'u2',
-      seq: (moved?.seq ?? 1) + 4, deleted: false,
-      fields: { ...moved!.fields, deliveryDate: '2026-12-25' },
-    }], {});
+    // Sesión B cambia la entrega al 25 con su propio escritor editDelivery sobre el mismo taller.
+    let n2 = 0;
+    const depsB = {
+      store,
+      newId: () => `b-${++n2}`,
+      now: () => NOW,
+      author: 'u2',
+      engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'remoto', deviceCode: 'L0' }, () => `b-${++n2}`),
+    };
+    const propsB = {
+      ...props,
+      port: { deps: depsB, current: () => true },
+      current: () => true,
+      mutate: async <T,>(work: (runDeps: typeof depsB, live?: () => boolean) => Promise<T>) => await work(depsB, () => true),
+    } as unknown as OrdersProps117;
+    const rowB = (await readAgenda117(propsB)).find((entry) => entry.order.id === 'o1')!;
+    const rulesB = await loadRules117(propsB, rowB);
+    const planB = planWallDelivery118(rowB, '2026-12-25', TODAY, rulesB, NOW);
+    expect(planB.ok).toBe(true);
+    if (!planB.ok) return;
+    await applyOrder117(propsB, rowB, planB.action);
+    const fromB = await store.getRecord('order', 'o1');
+    expect(fromB?.fields.deliveryDate).toBe('2026-12-25');
+    expect(fromB?.lastOpId).toBeTruthy();
+    expect(fromB?.lastOpId).not.toBe(moved?.lastOpId);
+    const traceFromB = String(fromB?.fields.ruleOverrides ?? '[]');
     await click(byTestId(screen.container, 'wall-undo')!);
     await flush();
     const afterRejected = await store.getRecord('order', 'o1');
     expect(afterRejected?.fields.deliveryDate).toBe('2026-12-25');
-    expect(String(afterRejected?.fields.ruleOverrides ?? '[]')).toBe(traceAfterMove);
+    expect(String(afterRejected?.fields.ruleOverrides ?? '[]')).toBe(traceFromB);
     expect(byTestId(screen.container, 'wall-notice')?.textContent).toContain('No se deshizo');
     expect(await paymentSnapshot(store)).toBe(paymentsBefore);
   });

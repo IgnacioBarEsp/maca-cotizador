@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, createElement } from 'react';
+import { act, createElement, type ReactNode } from 'react';
 import { Agenda117 } from './Agenda117.web';
+import { AppLock } from './sheet';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { OrderRecord } from '../order/repository';
 import type { useOrders117 } from './useOrders117';
 import { allByTag, byTestId, change, click, propsOf, settle, walk, webScreen, type WebNode } from '../test/webDom';
+
+vi.mock('react-native', () => ({
+  Platform: { OS: 'web' },
+  Modal: ({ children }: { children: ReactNode }) => createElement('section', null, children),
+  KeyboardAvoidingView: ({ children }: { children: ReactNode }) => children,
+}));
 
 const screen = webScreen();
 const TODAY = '2026-12-21';
@@ -235,26 +242,28 @@ describe('Agenda de pared F7 montada (#656)', () => {
     const h = makeH([row('confirmado', { id: 'a' })]);
     const onCancel = vi.fn();
     const onOpen = vi.fn();
-    await screen.mount(() => createElement(Agenda117, {
-      props: makeProps(), h, today: TODAY, onCancelOrder: onCancel, onOpenOrder: onOpen,
+    let locked = true;
+    await screen.mount(() => createElement(AppLock, {
+      locked,
+      children: createElement(Agenda117, {
+        props: makeProps(), h, today: TODAY, onCancelOrder: onCancel, onOpenOrder: onOpen,
+      }),
     }));
-    const doc = screen.document as unknown as { querySelector: (selector: string) => unknown };
-    const original = doc.querySelector;
-    const lock = screen.document.createElement('div') as unknown as WebNode;
-    lock.setAttribute('data-testid', 'pin-lock');
-    doc.querySelector = (selector: string) => selector === '[data-testid="pin-lock"]' ? lock : original.call(doc, selector);
-    try {
-      await click(byTestId(screen.container, 'wall-card-menu')!);
-      const cancel = screen.container.querySelector('[data-testid="wall-action-cancel"]');
-      expect(cancel).toBeTruthy();
-      await click(cancel!);
-      expect(onCancel).not.toHaveBeenCalled();
-      expect(onOpen).not.toHaveBeenCalled();
-      expect(byTestId(screen.container, 'wall-notice')?.textContent).toContain('bloqueado');
-    } finally {
-      doc.querySelector = original;
-    }
-    // Perder la captura del puntero cancela el arrastre sin abrir ni escribir.
+    await click(byTestId(screen.container, 'wall-card-menu')!);
+    const cancel = screen.container.querySelector('[data-testid="wall-action-cancel"]');
+    expect(cancel).toBeTruthy();
+    await click(cancel!);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(byTestId(screen.container, 'wall-notice')?.textContent).toContain('bloqueado');
+    await click(byTestId(screen.container, 'wall-card-menu')!);
+    const change = screen.container.querySelector('[data-testid="wall-action-change"]');
+    await click(change!);
+    expect(byTestId(screen.container, 'wall-change-sheet')).toBeNull();
+    // Desbloquear permite de nuevo las acciones, pero el gesto a medias se cancela al perder el puntero.
+    locked = false;
+    await screen.redraw();
+    await settle(4);
     const root = byTestId(screen.container, 'agenda-page')!;
     const card = screen.container.querySelector('[data-testid="wall-card"]')!;
     const openButton = byTestId(card, 'wall-card-open')!;
@@ -294,6 +303,48 @@ describe('Agenda de pared F7 montada (#656)', () => {
     expect(screen.container.querySelector('.pw118-ghost')).toBeNull();
     expect(onOpen).not.toHaveBeenCalled();
     expect(byTestId(screen.container, 'wall-live')?.textContent).toContain('Movimiento cancelado');
+  });
+
+  it('AppLock suspende la hoja, cierra ayuda y menú, y la reabre al desbloquear', async () => {
+    let locked = false;
+    const h = makeH([row('confirmado', { id: 'a' })]);
+    await screen.mount(() => createElement(AppLock, {
+      locked,
+      children: createElement(Agenda117, {
+        props: makeProps(), h, today: TODAY, onCancelOrder: vi.fn(), onEditDelivery: vi.fn(),
+      }),
+    }));
+    await click(byTestId(screen.container, 'wall-help')!);
+    expect(screen.container.querySelector('#pared-nota')).toBeTruthy();
+    await click(byTestId(screen.container, 'ag-menu')!);
+    expect(byTestId(screen.container, 'wall-menu')).toBeTruthy();
+    expect(screen.container.querySelector('#pared-nota')).toBeTruthy();
+    locked = true;
+    await screen.redraw();
+    await settle(4);
+    expect(screen.container.querySelector('#pared-nota')).toBeNull();
+    expect(byTestId(screen.container, 'wall-menu')).toBeNull();
+    locked = false;
+    await screen.redraw();
+    await settle(4);
+
+    await click(byTestId(screen.container, 'wall-card-menu')!);
+    const changeBtn = screen.container.querySelectorAll('button').find((button: WebNode) => button.textContent?.trim() === 'Cambiar entrega');
+    await click(changeBtn!);
+    await settle(6);
+    expect(byTestId(screen.container, 'wall-change-sheet')?.open).toBe(true);
+    locked = true;
+    await screen.redraw();
+    await settle(6);
+    expect(byTestId(screen.container, 'wall-change-sheet')?.open).toBe(false);
+    locked = false;
+    await screen.redraw();
+    await settle(6);
+    expect(byTestId(screen.container, 'wall-change-sheet')?.open).toBe(true);
+    await click(byTestId(screen.container, 'wall-sheet-close')!);
+    await settle(4);
+    expect(byTestId(screen.container, 'wall-change-sheet')).toBeNull();
+    expect(screen.focusLog.at(-1)?.getAttribute('data-testid')).toBe('wall-card-menu');
   });
 
   it('el menú de la Agenda ofrece la lista y Pared semanal vuelve a la pared', async () => {
