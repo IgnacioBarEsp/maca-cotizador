@@ -24,6 +24,14 @@ export type HomeFlower117Props = {
   readonly selected: string | null;
   readonly onChoose: (key: string | null) => void;
   readonly onClose: () => void;
+  /** F2 filter sheet: multiple flower selection and price ordering. */
+  readonly multiple?: boolean;
+  readonly selectedKeys?: readonly string[];
+  readonly onToggle?: (key: string) => void;
+  readonly title?: string;
+  readonly order?: number;
+  readonly onOrder?: (order: number) => void;
+  readonly onDone?: () => void;
 };
 
 type FocusState117 = {
@@ -44,6 +52,13 @@ export function HomeFlower117({
   selected,
   onChoose,
   onClose,
+  multiple = false,
+  selectedKeys = [],
+  onToggle,
+  title,
+  order = 0,
+  onOrder,
+  onDone,
 }: HomeFlower117Props): React.ReactElement {
   const [query, setQuery] = React.useState<string>('');
   const closeRef = React.useRef<View>(null);
@@ -139,7 +154,7 @@ export function HomeFlower117({
                 { color: colors.ink, fontSize: scaled(22.72), lineHeight: scaled(27.7) },
               ]}
             >
-              Por flor
+              {title ?? 'Por flor'}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -197,13 +212,35 @@ export function HomeFlower117({
             />
           </View>
 
+          {onOrder ? (
+            <View style={styles.orderRow} accessibilityRole="radiogroup" accessibilityLabel="Ordenar por">
+              {['Recomendado', 'Precio: menor a mayor', 'Precio: mayor a menor'].map((label, index) => {
+                const active = order === index;
+                return (
+                  <Pressable
+                    key={label}
+                    testID={`flower-order-${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    {...(Platform.OS === 'web' ? { 'aria-pressed': active } : { accessibilityState: { selected: active } })}
+                    onPress={() => onOrder(index)}
+                    style={[styles.orderButton, active ? { borderBottomColor: colors.gold, borderBottomWidth: 2 } : null]}
+                  >
+                    <Text allowFontScaling={allowFontScaling} style={[styles.orderText, look.fonts ? (active ? styles.fontJakarta600 : styles.fontJakarta400) : undefined, { color: active ? colors.ink : colors.muted, fontSize: scaled(13.6), lineHeight: scaled(20) }]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
           >
             {visibleFamilies.map((family, index) => {
-              const isSelected = selected === family.key;
+              const isSelected = multiple ? selectedKeys.includes(family.key) : selected === family.key;
               return (
                 <Pressable
                   key={family.key}
@@ -211,7 +248,7 @@ export function HomeFlower117({
                   accessibilityRole="button"
                   accessibilityLabel={family.name}
                   {...(Platform.OS === 'web' ? { 'aria-pressed': isSelected } : { accessibilityState: { selected: isSelected } })}
-                  onPress={() => onChoose(family.key)}
+                  onPress={() => (multiple && onToggle ? onToggle(family.key) : onChoose(family.key))}
                   style={({ pressed, focused }: FocusState117) => [
                     styles.option,
                     index > 0 && { borderTopWidth: 1, borderTopColor: colors.hairline },
@@ -290,9 +327,9 @@ export function HomeFlower117({
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Ver todos los ramos"
+              accessibilityLabel={multiple ? 'Ver ramos' : 'Ver todos los ramos'}
               testID="flower-all"
-              onPress={() => onChoose(null)}
+              onPress={() => (multiple && onDone ? onDone() : onChoose(null))}
               style={({ pressed, focused }: FocusState117) => [
                 styles.allButton,
                 pressed && styles.pressed,
@@ -317,7 +354,7 @@ export function HomeFlower117({
                   },
                 ]}
               >
-                Ver todos los ramos
+                {multiple ? 'Ver ramos' : 'Ver todos los ramos'}
               </Text>
             </Pressable>
           </ScrollView>
@@ -397,6 +434,24 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   scroll: {
+    flexShrink: 1,
+  },
+  orderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  orderButton: {
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  orderText: {
     flexShrink: 1,
   },
   scrollContent: {

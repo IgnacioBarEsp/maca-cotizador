@@ -16,21 +16,25 @@ import {
   type Filter117,
 } from '../../../shared/src/domain/bouquet-filter117';
 import { usePresentationView117 } from './usePresentationView117';
+import { visibleSizes118 } from '../../../shared/src/domain/bouquet-size117';
 
 export function HomeCatalog117({
   look,
   data,
   onOpen,
   admin = false,
+  embedded = false,
 }: {
   look: HomeLook117;
   data: HomeData117;
   onOpen: HomeOpen117;
   admin?: boolean;
+  embedded?: boolean;
 }) {
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState<Filter117>({ kind: 'all' });
   const [flowerOpen, setFlowerOpen] = React.useState(false);
+  const [order, setOrder] = React.useState(0);
   const [focused, setFocused] = React.useState<string | null>(null);
   const presentationView = usePresentationView117();
   const separate = presentationView === 'separate';
@@ -48,9 +52,10 @@ export function HomeCatalog117({
   const appliedKind = appliedFilter.kind;
   const appliedKey =
     appliedFilter.kind === 'flower' ? appliedFilter.key : null;
+  const wantedKeys = filter.kind === 'flower' ? [filter.key, ...(filter.keys ?? [])] : [];
   const familyExists =
     filter.kind === 'flower'
-      ? result.families.some((family) => family.key === filter.key)
+      ? wantedKeys.some((key) => result.families.some((family) => family.key === key))
       : true;
 
   React.useEffect(() => {
@@ -95,17 +100,29 @@ export function HomeCatalog117({
   const chipSize = scaleText(chipBase);
   const chipLine = scaleText(chipBase * 1.35);
 
-  const hasBouquets = data.bouquets.some((bouquet) => bouquet.active && bouquet.sizes.length > 0);
+  const hasBouquets = data.bouquets.some((bouquet) => bouquet.active && visibleSizes118(bouquet).length > 0);
   const hasFamilies = result.families.length > 0;
-  const selectedFamily =
+  const selectedFamilies =
     filter.kind === 'flower'
-      ? result.families.find((family) => family.key === filter.key)
+      ? wantedKeys.map((key) => result.families.find((family) => family.key === key)).filter((family): family is NonNullable<typeof family> => family !== undefined)
       : undefined;
+  const selectedFamily = selectedFamilies?.[0];
   const flowerLabel = selectedFamily
     ? `${selectedFamily.name} ⌄`
     : 'Flores ⌄';
   const showHeart = look.width > 670;
   const filterGap = look.width <= 350 ? 2 : phone ? 5 : 18;
+
+  const cards = React.useMemo(() => {
+    if (order === 0) return result.cards;
+    const byId = new Map(data.bouquets.map((bouquet) => [bouquet.id, bouquet.name]));
+    return [...result.cards].sort((a, b) => {
+      const av = a.minimumCents ?? Number.MAX_SAFE_INTEGER;
+      const bv = b.minimumCents ?? Number.MAX_SAFE_INTEGER;
+      if (av !== bv) return order === 1 ? av - bv : bv - av;
+      return (byId.get(a.id) ?? '').localeCompare(byId.get(b.id) ?? '', 'es');
+    });
+  }, [data.bouquets, order, result.cards]);
 
   const handleChooseFlower = (key: string | null): void => {
     if (key === null) {
@@ -114,6 +131,15 @@ export function HomeCatalog117({
       setFilter({ kind: 'flower', key });
     }
     setFlowerOpen(false);
+  };
+
+  const toggleFlowerKey = (key: string): void => {
+    const next = wantedKeys.includes(key) ? wantedKeys.filter((item) => item !== key) : [...wantedKeys, key];
+    if (next.length === 0) {
+      setFilter({ kind: 'all' });
+      return;
+    }
+    setFilter(next.length === 1 ? { kind: 'flower', key: next[0]! } : { kind: 'flower', key: next[0]!, keys: next });
   };
 
   const handleCloseFlower = (): void => {
@@ -184,35 +210,37 @@ export function HomeCatalog117({
       <View
         style={[
           styles.header,
-          stackedHeader ? styles.headerStack : styles.headerRow,
-          { marginTop: phone ? 16 : 28 },
+          embedded || stackedHeader ? styles.headerStack : styles.headerRow,
+          { marginTop: embedded ? (phone ? 4 : 8) : phone ? 16 : 28 },
         ]}
       >
-        <Text
-          accessibilityRole="header"
-          testID="home-catalog-head"
-          allowFontScaling={allowFontScaling}
-          style={[
-            styles.heading,
-            {
-              color: ink,
-              fontFamily: serif,
-              fontSize: headingSize,
-              lineHeight: headingLine,
-            },
-          ]}
-        >
-          {admin ? 'Tus recetas' : 'Ramos del catálogo'}
-        </Text>
+        {embedded ? null : (
+          <Text
+            accessibilityRole="header"
+            testID="home-catalog-head"
+            allowFontScaling={allowFontScaling}
+            style={[
+              styles.heading,
+              {
+                color: ink,
+                fontFamily: serif,
+                fontSize: headingSize,
+                lineHeight: headingLine,
+              },
+            ]}
+          >
+            {admin ? 'Tus recetas' : 'Ramos del catálogo'}
+          </Text>
+        )}
 
         <View
           style={[
             styles.searchWrap,
-            stackedHeader ? styles.searchFull : styles.searchHalf,
+            embedded || stackedHeader ? styles.searchFull : styles.searchHalf,
             {
               borderBottomColor: focused === 'search' ? gold : muted,
               borderBottomWidth: focused === 'search' ? 2 : 1,
-              marginTop: stackedHeader ? (phone ? 4 : 8) : 0,
+              marginTop: embedded ? 0 : stackedHeader ? (phone ? 4 : 8) : 0,
             },
           ]}
         >
@@ -273,11 +301,27 @@ export function HomeCatalog117({
             () => setFilter({ kind: 'favorites' }),
             showHeart,
           )}
+          {renderChip(
+            'home-best',
+            'Más vendidos',
+            filter.kind === 'best',
+            () => setFilter({ kind: 'best' }),
+            false,
+          )}
           {hasFamilies
             ? renderChip(
                 'home-flowers',
                 flowerLabel,
                 filter.kind === 'flower',
+                () => setFlowerOpen(true),
+                false,
+              )
+            : null}
+          {hasFamilies
+            ? renderChip(
+                'home-filters-open',
+                'Filtros',
+                false,
                 () => setFlowerOpen(true),
                 false,
               )
@@ -297,7 +341,7 @@ export function HomeCatalog117({
       <HomeCards117
         look={look}
         data={data}
-        cards={result.cards}
+        cards={cards}
         onOpen={onOpen}
         onClear={handleClear}
       />
@@ -309,6 +353,13 @@ export function HomeCatalog117({
           selected={filter.kind === 'flower' ? filter.key : null}
           onChoose={handleChooseFlower}
           onClose={handleCloseFlower}
+          multiple
+          selectedKeys={wantedKeys}
+          onToggle={toggleFlowerKey}
+          title="Filtros"
+          order={order}
+          onOrder={setOrder}
+          onDone={handleCloseFlower}
         />
       ) : null}
     </View>

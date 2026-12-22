@@ -2,7 +2,7 @@ import type { Bouquet117, Supply117 } from '../../../shared/src/domain/bouquet-s
 import type { Factor } from '../../../shared/src/domain/pricing';
 
 export type HomeAction117 =
-  | { kind: 'sync' | 'start' | 'budget' | 'agenda' | 'quotes' | 'waiting' | 'supply' | 'pending' }
+  | { kind: 'sync' | 'start' | 'catalog' | 'catalogBack' | 'budget' | 'agenda' | 'quotes' | 'waiting' | 'supply' | 'pending' }
   | { kind: 'order' | 'quote' | 'favorite' | 'options'; id: string }
   | { kind: 'bouquet'; id: string; sizeId: string | null };
 

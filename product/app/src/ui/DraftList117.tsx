@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -11,9 +11,21 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useFonts } from 'expo-font';
-import { DraftRows117 } from './DraftRows117';
 import { HomeGlyph117 } from './HomeGlyph117';
-import { selectDrafts117, type DraftRow117 } from '../quote/listDrafts117';
+import { BIN_NOTICE555 } from './MoveToBin555.web';
+import type { DraftRow117 } from '../quote/listDrafts117';
+import {
+  QUOTE_FILTERS_118,
+  groupQuoteRows118,
+  quoteFilterCounts118,
+  quoteStatusText118,
+  selectQuoteRows118,
+  type QuoteFilter118,
+  type QuoteRow118,
+} from '../quote/marks118';
+
+type LegacyFilter117 = 'Borradores' | 'Por responder' | 'Aceptadas' | 'Sin interés' | 'Falta apartar';
+export type DraftFilter117 = QuoteFilter118 | LegacyFilter117;
 
 type DraftList117Props = {
   rows: readonly DraftRow117[];
@@ -22,31 +34,35 @@ type DraftList117Props = {
   textScale: number;
   back: boolean;
   waiting: boolean;
-  /** #597 · Filtro con el que abre, si no es Todas ni Por responder. */
   filter?: DraftFilter117;
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
-  /** Avisa que la florista filtra; con el filtro elegido cuando toca una pestaña de la lista. */
   onFilter: (filter?: DraftFilter117) => void;
   onHome: () => void;
   onPick: (id: string) => void;
+  /** #647: optional sidecar actions; QuoteDesk wires them to the shared writer. */
+  onArchive?: (id: string, archived: boolean) => Promise<boolean | void> | boolean | void;
+  onMoveToBin?: (id: string) => Promise<string | null | void> | string | null | void;
+  onUndoMoveToBin?: (id: string, opId: string) => Promise<boolean | void> | boolean | void;
 };
 
-const FILTERS = [
-  'Todas',
-  'Borradores',
-  'Por responder',
-  'Aceptadas',
-  'Sin interés',
-  'Falta apartar',
-] as const;
+function initialFilter(filter: DraftFilter117 | undefined, waiting: boolean): QuoteFilter118 {
+  if (filter === 'Por responder' || waiting) return 'Esperan respuesta';
+  if (filter === 'Falta apartar') return 'Apartadas';
+  if (filter === 'Borradores') return 'Sin compartir';
+  if (filter === 'Archivar' as unknown as DraftFilter117) return 'Archivadas';
+  if (filter !== undefined && (QUOTE_FILTERS_118 as readonly string[]).includes(filter)) return filter as QuoteFilter118;
+  return 'Todas';
+}
 
-export type DraftFilter117 = (typeof FILTERS)[number];
+function localTodayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 export function DraftList117({
   rows,
-  lastId,
   night,
   textScale,
   back,
@@ -58,214 +74,175 @@ export function DraftList117({
   onFilter,
   onHome,
   onPick,
+  onArchive,
+  onMoveToBin,
+  onUndoMoveToBin,
 }: DraftList117Props) {
   const [fontsLoaded] = useFonts({
     Jakarta400: require('../../assets/fonts/Jakarta400.ttf'),
     Jakarta600: require('../../assets/fonts/Jakarta600.ttf'),
     Caslon400: require('../../assets/fonts/Caslon400.ttf'),
   });
-
   const { width, fontScale: nativeFontScale } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
   const effectiveTextScale = isWeb && Number.isFinite(textScale) && textScale > 0 ? textScale : 1;
   const fontScale = isWeb ? effectiveTextScale : (Number.isFinite(nativeFontScale) && nativeFontScale > 0 ? nativeFontScale : 1);
   const px = (value: number): number => (isWeb ? value * effectiveTextScale : value);
+  const contentWidth = Math.max(0, Math.min(width - 40, 980));
+  const compact = width < 480;
 
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<number>(filter !== undefined ? FILTERS.indexOf(filter) : waiting ? 2 : 0);
+  const [current, setCurrent] = useState<QuoteFilter118>(() => initialFilter(filter, waiting));
+  useEffect(() => {
+    setCurrent(initialFilter(filter, waiting));
+  }, [filter, waiting]);
   const [searchFocused, setSearchFocused] = useState(false);
-
-  const contentWidth = Math.max(0, Math.min(width - 40, 760));
-  const showSearchHint = fontScale * 188 + 38 > contentWidth;
-  const compactHeader = width < 480;
-  const largeHeader = width >= 1160;
-  const mediumHeader = !compactHeader && !largeHeader;
-  const topPadding = width > 850 ? 38 : 20;
-  const headerMarginBottom = compactHeader ? 16 : 20;
-
-  const h1Size = largeHeader ? 43.52 : mediumHeader ? 33.28 : 30.56;
-  const h1Line = largeHeader ? 53.08 : mediumHeader ? 40.6 : 37.28;
-  const softHeaderBreak = h1Size * 6.3 * fontScale > contentWidth;
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmBin, setConfirmBin] = useState<QuoteRow118 | null>(null);
+  const [moved, setMoved] = useState<{ id: string; title: string; opId: string | null; busy: boolean } | null>(null);
+  const [actionError, setActionError] = useState<{ id: string; action: 'archive' | 'move' | 'undo'; message: string } | null>(null);
 
   const palette = {
     ink: night ? '#f2e6d2' : '#183551',
     muted: night ? '#c1cfce' : '#516173',
     gold: night ? '#efc17b' : '#895d22',
     hairline: night ? '#556976' : '#dcd6c9',
+    paper: night ? '#26313b' : '#fffdf7',
+    line: night ? 'rgba(160,190,230,.12)' : 'rgba(70,110,160,.12)',
     primaryBg: night ? '#eedec0' : '#183551',
     primaryInk: night ? '#16232d' : '#fffef9',
   };
-
-  const selection = useMemo(
-    () => selectDrafts117(rows, query, category, lastId),
-    [rows, query, category, lastId],
-  );
-
-  const trimmedQuery = query.trim();
-  const isEmpty = selection.resume === null && selection.rest.length === 0;
-  const isApartados = category === 5;
-  const isResponderWithoutQuery = category === 2 && trimmedQuery.length === 0;
-
-  let emptyMessage = 'Sin cotizaciones en esta vista.';
-  if (isApartados) {
-    emptyMessage = trimmedQuery.length > 0
-      ? 'No se encontraron apartados.'
-      : 'No tienes apartados pendientes.';
-  } else if (isResponderWithoutQuery) {
-    emptyMessage = 'No hay cotizaciones por responder.';
-  }
-
-  const emptyActionLabel = isApartados ? 'Ver todas' : 'Cotizar un ramo';
-  const onEmptyAction = (): void => {
-    if (isApartados) {
-      setQuery('');
-      setCategory(0);
-      return;
-    }
-    onHome();
-  };
-
   const h1Font = fontsLoaded ? styles.fontCaslon400 : null;
   const bodyFont = fontsLoaded ? styles.fontJakarta400 : null;
   const strongFont = fontsLoaded ? styles.fontJakarta600 : null;
-  const compactH1MinWidth = compactHeader ? Math.min(224, contentWidth) : undefined;
+
+  const projected = rows as readonly QuoteRow118[];
+  const counts = useMemo(() => quoteFilterCounts118(projected, query), [projected, query]);
+  const selection = useMemo(() => selectQuoteRows118(projected, query, current), [projected, query, current]);
+  const groups = useMemo(() => groupQuoteRows118(selection, localTodayIso()), [selection]);
+  const trimmedQuery = query.trim();
+  const isEmpty = selection.length === 0;
+
+  const applyFilter = (next: QuoteFilter118): void => {
+    setCurrent(next);
+    onFilter(next);
+  };
+
+  const doArchive = async (row: QuoteRow118): Promise<void> => {
+    if (busyId !== null) return;
+    if (!onArchive) {
+      setActionError({ id: row.id, action: 'archive', message: 'No se pudo guardar el cambio. Reintentar.' });
+      return;
+    }
+    setBusyId(row.id);
+    setActionError(null);
+    try {
+      const result = await onArchive(row.id, row.archived !== true);
+      if (result === false) throw new Error('failed');
+    } catch {
+      setActionError({ id: row.id, action: 'archive', message: 'No se pudo guardar el cambio. Reintentar.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmMove = async (): Promise<void> => {
+    const row = confirmBin;
+    if (!row || busyId !== null) return;
+    setBusyId(row.id);
+    setActionError(null);
+    try {
+      if (!onMoveToBin) throw new Error('missing');
+      const result = await onMoveToBin(row.id);
+      if (result === null) throw new Error('failed');
+      setConfirmBin(null);
+      setMoved({
+        id: row.id,
+        title: row.title,
+        opId: typeof result === 'string' ? result : null,
+        busy: false,
+      });
+    } catch {
+      setActionError({ id: row.id, action: 'move', message: 'No se pudo mover a la papelera. Reintentar.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const undoMove = async (): Promise<void> => {
+    if (!moved || moved.busy) return;
+    if (!moved.opId || !onUndoMoveToBin) {
+      setActionError({ id: moved.id, action: 'undo', message: 'No se pudo deshacer. Reintentar.' });
+      return;
+    }
+    setMoved({ ...moved, busy: true });
+    setActionError(null);
+    try {
+      const result = await onUndoMoveToBin(moved.id, moved.opId);
+      if (result === false) throw new Error('failed');
+      setMoved(null);
+    } catch {
+      setMoved({ ...moved, busy: false });
+      setActionError({ id: moved.id, action: 'undo', message: 'No se pudo deshacer. Reintentar.' });
+    }
+  };
+
+  let emptyMessage = 'No hay cotizaciones aquí.';
+  if (trimmedQuery.length > 0) emptyMessage = `Ninguna cotización con «${trimmedQuery}».`;
+  else if (current === 'Archivadas') emptyMessage = 'No hay cotizaciones archivadas.';
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View
-        style={[
-          styles.content,
-          {
-            width: contentWidth,
-            paddingTop: topPadding,
-          },
-        ]}
-      >
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <View style={[styles.content, { width: contentWidth, paddingTop: width > 850 ? 38 : 20 }]}>
         {back ? (
           <Pressable
             testID="draft-back"
             accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={onHome}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
           >
             <View style={styles.backIconFlip}>
               <HomeGlyph117 icon="arrow" color={palette.ink} size={20} />
             </View>
-            <Text
-              allowFontScaling={!isWeb}
-              style={[
-                styles.backText,
-                strongFont,
-                {
-                  color: palette.ink,
-                  fontSize: px(14.4),
-                  lineHeight: px(20),
-                },
-              ]}
-            >
+            <Text allowFontScaling={!isWeb} style={[styles.backText, strongFont, { color: palette.ink, fontSize: px(14.4), lineHeight: px(20) }]}>
               Volver
             </Text>
           </Pressable>
         ) : null}
 
-        <View style={[styles.headerRow, { marginBottom: headerMarginBottom }]}>
+        <View style={[styles.headerRow, { marginBottom: compact ? 16 : 20 }]}>
           <Text
             accessibilityRole="header"
             accessibilityLabel="Mis cotizaciones"
             allowFontScaling={!isWeb}
-            style={[
-              styles.h1,
-              h1Font,
-              {
-                color: palette.ink,
-                fontSize: px(h1Size),
-                lineHeight: px(h1Line),
-                minWidth: compactH1MinWidth,
-              },
-            ]}
+            style={[styles.h1, h1Font, { color: palette.ink, fontSize: px(compact ? 30.56 : 43.52), lineHeight: px(compact ? 37.28 : 53.08) }]}
           >
-            {softHeaderBreak ? 'Mis cotiza­ciones' : 'Mis cotizaciones'}
+            Mis cotizaciones
           </Text>
-
           <Pressable
             testID="draft-start"
             accessibilityRole="button"
             accessibilityLabel="Cotizar"
             onPress={onHome}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              compactHeader && styles.primaryButtonCompact,
-              {
-                backgroundColor: palette.primaryBg,
-                ...(isWeb
-                  ? ({
-                      backgroundImage: night
-                        ? 'linear-gradient(150deg, #f3e6d2, #e6d3b3)'
-                        : 'linear-gradient(155deg, #2c5475, #173654 78%)',
-                      boxShadow:
-                        '0 2px 4px #17365529,0 7px 14px -9px #1736556b,inset 0 1px 1px #ffffff3b',
-                    } as ViewStyle)
-                  : {}),
-              },
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.primaryButton, { backgroundColor: palette.primaryBg }, pressed && styles.pressed]}
           >
             <HomeGlyph117 icon="plus" color={palette.primaryInk} size={20} />
-            <Text
-              allowFontScaling={!isWeb}
-              style={[
-                styles.primaryText,
-                h1Font,
-                {
-                  color: palette.primaryInk,
-                  fontSize: px(compactHeader ? 14.4 : 16),
-                  lineHeight: px((compactHeader ? 14.4 : 16) * 1.35),
-                },
-              ]}
-            >
+            <Text allowFontScaling={!isWeb} style={[styles.primaryText, h1Font, { color: palette.primaryInk, fontSize: px(16), lineHeight: px(21.6) }]}>
               Cotizar
             </Text>
           </Pressable>
         </View>
 
-        {showSearchHint ? (
-          <Text
-            allowFontScaling={!isWeb}
-            style={[
-              bodyFont,
-              {
-                color: palette.muted,
-                fontSize: px(15.04),
-                lineHeight: px(21),
-              },
-            ]}
-          >
-            Folio, encargo o cliente
-          </Text>
-        ) : null}
-        <View
-          style={[
-            styles.searchRow,
-            { borderBottomColor: searchFocused ? palette.gold : palette.muted },
-          ]}
-        >
+        <View style={[styles.searchRow, { borderBottomColor: searchFocused ? palette.gold : palette.muted }]}>
           <HomeGlyph117 icon="search" color={palette.muted} size={20} />
           <TextInput
             testID="draft-search"
             accessible
             accessibilityLabel="Buscar cotizaciones"
-            accessibilityHint={showSearchHint ? 'Folio, encargo o cliente' : undefined}
             value={query}
             onChangeText={(value) => { onFilter(); setQuery(value); }}
-            placeholder={showSearchHint ? '' : 'Folio, encargo o cliente'}
+            placeholder="Busca un ramo, clienta o folio"
             placeholderTextColor={palette.muted}
             selectionColor={palette.gold}
             autoCorrect={false}
@@ -275,27 +252,13 @@ export function DraftList117({
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
             allowFontScaling={!isWeb}
-            style={[
-              styles.searchInput,
-              bodyFont,
-              {
-                color: palette.ink,
-                fontSize: px(15.04),
-                lineHeight: px(21),
-              },
-            ]}
+            style={[styles.searchInput, bodyFont, { color: palette.ink, fontSize: px(15.04), lineHeight: px(21) }]}
           />
         </View>
 
-        <View style={[styles.filterRow, { borderBottomColor: palette.hairline, columnGap: Math.min(24, Math.max(12, width * 0.02)) }]}>
-          {FILTERS.map((label, index) => {
-            const active = category === index;
-            const filterFont = fontsLoaded
-              ? active
-                ? styles.fontJakarta600
-                : styles.fontJakarta400
-              : null;
-
+        <View style={[styles.filterRow, { borderBottomColor: palette.hairline }]} accessibilityRole="radiogroup" accessibilityLabel="Qué cotizaciones ver">
+          {QUOTE_FILTERS_118.map((label, index) => {
+            const active = current === label;
             return (
               <Pressable
                 key={label}
@@ -303,287 +266,233 @@ export function DraftList117({
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
-                onPress={() => { onFilter(FILTERS[index]); setCategory(index); }}
-                style={({ pressed }) => [
-                  styles.filterButton,
-                  { borderBottomColor: active ? palette.gold : 'transparent' },
-                  pressed && styles.pressed,
-                ]}
+                onPress={() => applyFilter(label)}
+                style={({ pressed }) => [styles.filterButton, { borderBottomColor: active ? palette.gold : 'transparent' }, pressed && styles.pressed]}
               >
-                <Text
-                  allowFontScaling={!isWeb}
-                  style={[
-                    styles.filterText,
-                    filterFont,
-                    {
-                      color: night ? (active ? palette.gold : palette.muted) : (active ? palette.ink : '#324f67'),
-                      fontSize: px(14.56),
-                      lineHeight: px(20),
-                    },
-                  ]}
-                >
-                  {label}
+                <Text allowFontScaling={!isWeb} style={[styles.filterText, active ? strongFont : bodyFont, { color: night ? (active ? palette.gold : palette.muted) : (active ? palette.ink : '#324f67'), fontSize: px(14.56), lineHeight: px(20) }]}>
+                  {label} <Text style={[styles.countText, { color: palette.muted }]}>{counts[label]}</Text>
                 </Text>
               </Pressable>
             );
           })}
         </View>
+        {current === 'Archivadas' ? (
+          <Text allowFontScaling={!isWeb} style={[bodyFont, styles.caption, { color: palette.muted, fontSize: px(13.6), lineHeight: px(20) }]}>
+            Las que guardaste aparte.
+          </Text>
+        ) : null}
+
+        {actionError !== null ? (
+          <View style={styles.actionError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            <Text style={[bodyFont, { color: palette.ink, fontSize: px(14.4), lineHeight: px(20) }]}>{actionError.message}</Text>
+            <Pressable
+              testID="draft-action-retry"
+              accessibilityRole="button"
+              accessibilityLabel="Reintentar"
+              onPress={() => {
+                const row = projected.find((item) => item.id === actionError.id);
+                setActionError(null);
+                if (actionError.action === 'archive' && row) void doArchive(row);
+                else if (actionError.action === 'move' && row) setConfirmBin(row);
+                else if (actionError.action === 'undo') void undoMove();
+              }}
+              style={styles.actionButton}
+            >
+              <Text style={[strongFont, { color: palette.gold, fontSize: px(14.4), lineHeight: px(20) }]}>Reintentar</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {moved !== null ? (
+          <View style={styles.binNotice} accessibilityLiveRegion="polite" testID="draft-bin-notice">
+            <Text style={[bodyFont, { color: '#ffffff', fontSize: px(14.4), lineHeight: px(20) }]}>
+              {`${moved.title}. ${BIN_NOTICE555}`}
+            </Text>
+            <Pressable
+              testID="draft-bin-undo"
+              accessibilityRole="button"
+              accessibilityLabel="Deshacer"
+              disabled={moved.busy}
+              onPress={() => { void undoMove(); }}
+              style={styles.actionButton}
+            >
+              <Text style={[strongFont, { color: '#ffdf9e', fontSize: px(14.4), lineHeight: px(20) }]}>
+                {moved.busy ? 'Restaurando…' : 'Deshacer'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {failed ? (
           <View style={styles.stateBox}>
-            <Text
-              accessibilityLiveRegion="polite"
-              allowFontScaling={!isWeb}
-              style={[
-                styles.stateText,
-                bodyFont,
-                {
-                  color: palette.ink,
-                  fontSize: px(15.04),
-                  lineHeight: px(22),
-                },
-              ]}
-            >
+            <Text accessibilityLiveRegion="polite" style={[bodyFont, styles.stateText, { color: palette.ink, fontSize: px(15.04), lineHeight: px(22) }]}>
               No se pudieron leer las cotizaciones
             </Text>
-            <Pressable
-              testID="draft-retry"
-              accessibilityRole="button"
-              accessibilityLabel="Reintentar"
-              onPress={onRetry}
-              style={({ pressed }) => [
-                styles.actionButton,
-                { borderColor: palette.gold },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                allowFontScaling={!isWeb}
-                style={[
-                  styles.actionText,
-                  strongFont,
-                  {
-                    color: palette.gold,
-                    fontSize: px(14.4),
-                    lineHeight: px(20),
-                  },
-                ]}
-              >
-                Reintentar
-              </Text>
+            <Pressable testID="draft-retry" accessibilityRole="button" accessibilityLabel="Reintentar" onPress={onRetry} style={[styles.actionButton, { borderColor: palette.gold }]}>
+              <Text style={[strongFont, { color: palette.gold, fontSize: px(14.4), lineHeight: px(20) }]}>Reintentar</Text>
             </Pressable>
           </View>
         ) : loading ? (
           <View style={styles.stateBox}>
-            <Text
-              accessibilityLiveRegion="polite"
-              allowFontScaling={!isWeb}
-              style={[
-                styles.stateText,
-                bodyFont,
-                {
-                  color: palette.muted,
-                  fontSize: px(15.04),
-                  lineHeight: px(22),
-                },
-              ]}
-            >
-              Cargando…
-            </Text>
+            <Text accessibilityLiveRegion="polite" style={[bodyFont, { color: palette.muted, fontSize: px(15.04), lineHeight: px(22) }]}>Cargando.</Text>
           </View>
         ) : isEmpty ? (
           <View style={styles.stateBox}>
             <HomeGlyph117 icon="flower" color={night ? palette.ink : '#926627'} size={32} />
-            <Text
-              accessibilityLiveRegion="polite"
-              allowFontScaling={!isWeb}
-              style={[
-                styles.emptyText,
-                bodyFont,
-                {
-                  color: palette.ink,
-                  fontSize: px(15.04),
-                  lineHeight: px(22),
-                },
-              ]}
-            >
+            <Text accessibilityLiveRegion="polite" style={[bodyFont, styles.emptyText, { color: palette.ink, fontSize: px(15.04), lineHeight: px(22) }]}>
               {emptyMessage}
             </Text>
-            <Pressable
-              testID="draft-empty-action"
-              accessibilityRole="button"
-              accessibilityLabel={emptyActionLabel}
-              onPress={onEmptyAction}
-              style={({ pressed }) => [
-                styles.actionButton,
-                { borderColor: palette.gold },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                allowFontScaling={!isWeb}
-                style={[
-                  styles.actionText,
-                  strongFont,
-                  {
-                    color: night ? '#c9dfec' : '#204766',
-                    fontSize: px(14.72),
-                    lineHeight: px(20),
-                  },
-                ]}
-              >
-                {emptyActionLabel}
-              </Text>
+            <Pressable testID="draft-empty-action" accessibilityRole="button" accessibilityLabel="Cotizar un ramo" onPress={onHome} style={[styles.actionButton, { borderColor: palette.gold }]}>
+              <Text style={[bodyFont, { color: night ? '#c9dfec' : '#204766', fontSize: px(14.72), lineHeight: px(20) }]}>Cotizar un ramo</Text>
             </Pressable>
           </View>
         ) : (
-          <DraftRows117
-            resume={selection.resume}
-            rest={selection.rest}
-            night={night}
-            fonts={fontsLoaded}
-            textScale={textScale}
-            onPick={onPick}
-          />
+          <View>
+            {groups.map((group) => (
+              <View key={group.title} style={styles.group}>
+                <Text style={[strongFont, { color: palette.muted, fontSize: px(13.28), lineHeight: px(19) }]}>{group.title}</Text>
+                {group.rows.map((row) => {
+                  const statusText = quoteStatusText118(row);
+                  const busy = busyId === row.id;
+                  return (
+                    <View
+                      key={row.id}
+                      style={[styles.hoja, { backgroundColor: palette.paper, borderColor: palette.hairline, boxShadow: 'none' }, row.archived === true ? { opacity: 0.86 } : null]}
+                    >
+                      <Pressable
+                        testID={`draft-row-${row.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${statusText}. ${row.title}. ${row.detail} · ${row.when}`}
+                        focusable
+                        onPress={() => onPick(row.id)}
+                        style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+                      >
+                        <View style={styles.rowCopy}>
+                          <Text style={[styles.title, h1Font, { color: palette.ink, fontSize: px(compact ? 17.6 : 19.2), lineHeight: px(26) }]}>{row.title}</Text>
+                          <Text style={[bodyFont, { color: palette.muted, fontSize: px(13.68), lineHeight: px(20) }]}>{`${row.detail} · ${row.when}`}</Text>
+                        </View>
+                        <Text testID={`draft-status-${row.id}`} style={[strongFont, styles.sello, { color: palette.gold }]}>{statusText}</Text>
+                      </Pressable>
+                      <View style={styles.rowActions}>
+                        <Pressable
+                          testID={`draft-archive-${row.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={row.archived === true ? 'Sacar del archivo' : 'Archivar'}
+                          disabled={busyId !== null}
+                          onPress={() => { void doArchive(row); }}
+                          style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}
+                        >
+                          <Text style={[strongFont, { color: palette.gold, fontSize: px(13.76), lineHeight: px(19) }]}>
+                            {busy ? 'Guardando…' : row.archived === true ? 'Sacar del archivo' : 'Archivar'}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          testID={`draft-bin-${row.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel="Mover a la papelera"
+                          disabled={busyId !== null || row.archived === true}
+                          onPress={() => { setActionError(null); setConfirmBin(row); }}
+                          style={({ pressed }) => [styles.rowAction, pressed && styles.pressed, row.archived === true && { opacity: 0.5 }]}
+                        >
+                          <Text style={[strongFont, { color: night ? '#ffb5a8' : '#9b2c2c', fontSize: px(13.76), lineHeight: px(19) }]}>
+                            Mover a la papelera
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
         )}
+
+        {confirmBin !== null ? (
+          <View style={styles.confirmOverlay} accessibilityViewIsModal accessibilityRole="alert">
+            <View testID="draft-bin-sheet" style={[styles.confirmSheet, { backgroundColor: night ? '#101c2c' : '#fff9ef', borderColor: palette.hairline }]}>
+              <Text accessibilityRole="header" style={[h1Font, { color: palette.ink, fontSize: px(24), lineHeight: px(30) }]}>Mover a la papelera</Text>
+              <Text style={[strongFont, { color: palette.ink, fontSize: px(15.36), lineHeight: px(22) }]}>{confirmBin.title}</Text>
+              <Text style={[bodyFont, { color: palette.muted, fontSize: px(14.4), lineHeight: px(21) }]}>
+                Se conserva completa. Puedes recuperarla después en Papelera.
+              </Text>
+              <Pressable
+                testID="draft-bin-keep"
+                accessibilityRole="button"
+                accessibilityLabel="Conservar"
+                disabled={busyId !== null}
+                onPress={() => setConfirmBin(null)}
+                style={[styles.sheetButton, { borderColor: palette.ink }]}
+              >
+                <Text style={[strongFont, { color: palette.ink, fontSize: px(14.72), lineHeight: px(20) }]}>Conservar</Text>
+              </Pressable>
+              <Pressable
+                testID="draft-bin-confirm"
+                accessibilityRole="button"
+                accessibilityLabel="Mover a la papelera"
+                disabled={busyId !== null}
+                onPress={() => { void confirmMove(); }}
+                style={[styles.sheetButton, { backgroundColor: night ? '#f3e6d2' : '#183551' }]}
+              >
+                <Text style={[strongFont, { color: night ? '#16232d' : '#fffef9', fontSize: px(14.72), lineHeight: px(20) }]}>
+                  {busyId !== null ? 'Moviendo…' : 'Mover a la papelera'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    alignItems: 'center',
-  },
-  content: {
-    paddingBottom: 142,
-  },
-  backButton: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    marginBottom: 4,
-    minWidth: 48,
-    gap: 6,
-    paddingRight: 8,
-  },
-  backIconFlip: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '180deg' }],
-  },
-  backText: {
-    includeFontPadding: false,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 6,
-  },
-  h1: {
-    flexShrink: 1,
-    maxWidth: '100%',
-    includeFontPadding: false,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 100,
-    minHeight: 48,
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: 5,
-  },
-  primaryButtonCompact: {
-    minWidth: 100.31,
-    paddingHorizontal: 10,
-  },
-  primaryText: {
-    includeFontPadding: false,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    paddingHorizontal: 3,
+  scroll: { flex: 1 },
+  scrollContent: { alignItems: 'center' },
+  content: { paddingBottom: 142 },
+  backButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 48, marginBottom: 4, minWidth: 48, gap: 6, paddingRight: 8 },
+  backIconFlip: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '180deg' }] },
+  backText: { includeFontPadding: false },
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  h1: { flexShrink: 1, maxWidth: '100%', includeFontPadding: false },
+  primaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: 100, minHeight: 48, gap: 8, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14 },
+  primaryText: { includeFontPadding: false },
+  searchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 3, gap: 10, borderBottomWidth: 1 },
+  searchInput: { flex: 1, ...(Platform.OS === 'web' ? { minWidth: 0, width: 0 } : {}), minHeight: 48, paddingHorizontal: 0, paddingVertical: 0 },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 0, marginTop: 6, marginBottom: 12, borderBottomWidth: 1 },
+  filterButton: { minWidth: 48, minHeight: 48, maxWidth: '100%', paddingHorizontal: 2, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  filterText: { textAlign: 'center', includeFontPadding: false },
+  countText: { fontSize: 12 },
+  caption: { marginBottom: 12 },
+  group: { marginTop: 12, gap: 12 },
+  hoja: {
+    borderRadius: 3,
+    borderWidth: 1,
+    padding: 16,
     gap: 10,
-    borderBottomWidth: 1,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'linear-gradient(90deg, transparent 0 14px, rgba(196,92,92,.35) 14px 15.5px, transparent 15.5px), linear-gradient(90deg, rgba(70,110,160,.12) 1px, transparent 1px) 0 8px / 14px 14px, linear-gradient(180deg, rgba(70,110,160,.12) 1px, transparent 1px) 0 8px / 14px 14px',
+        } as unknown as ViewStyle)
+      : null),
   },
-  searchInput: {
-    flex: 1,
-    ...(Platform.OS === 'web' ? { minWidth: 0, width: 0 } : {}),
-    minHeight: 48,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: 12,
-    rowGap: 0,
-    marginTop: 6,
-    marginBottom: 18,
-    borderBottomWidth: 1,
-  },
-  filterButton: {
-    minWidth: 48,
-    minHeight: 48,
-    maxWidth: '100%',
-    paddingHorizontal: 2,
-    justifyContent: 'center',
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
-  },
-  filterText: {
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  stateBox: {
-    alignItems: 'center',
-    marginTop: 32,
-    paddingHorizontal: 12,
-  },
-  stateText: {
-    textAlign: 'center',
-  },
-  emptyText: {
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  actionButton: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 5,
-    borderWidth: 0,
-  },
-  actionText: {
-    includeFontPadding: false,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  fontJakarta400: {
-    fontFamily: 'Jakarta400',
-  },
-  fontJakarta600: {
-    fontFamily: 'Jakarta600',
-  },
-  fontCaslon400: {
-    fontFamily: 'Caslon400',
-  },
+  rowMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, minHeight: 48 },
+  rowCopy: { flexGrow: 1, flexShrink: 1, minWidth: 180, gap: 2 },
+  title: { includeFontPadding: false },
+  sello: { borderWidth: 2, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, transform: [{ rotate: '-4deg' }] },
+  rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  rowAction: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: 4 },
+  actionButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  actionError: { marginTop: 12, gap: 6, alignItems: 'flex-start' },
+  binNotice: { marginTop: 12, marginBottom: 4, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#173653', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  stateBox: { alignItems: 'center', marginTop: 32, paddingHorizontal: 12 },
+  stateText: { textAlign: 'center' },
+  emptyText: { textAlign: 'center', marginTop: 10 },
+  pressed: { opacity: 0.72 },
+  confirmOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 40, backgroundColor: 'rgba(19,46,82,.5)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  confirmSheet: { width: '100%', maxWidth: 440, borderRadius: 24, borderWidth: 1, padding: 20, gap: 14 },
+  sheetButton: { minHeight: 48, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  fontJakarta400: { fontFamily: 'Jakarta400' },
+  fontJakarta600: { fontFamily: 'Jakarta600' },
+  fontCaslon400: { fontFamily: 'Caslon400' },
 });

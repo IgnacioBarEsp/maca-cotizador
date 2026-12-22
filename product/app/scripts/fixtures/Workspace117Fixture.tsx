@@ -473,6 +473,7 @@ const writeFail = query.get('writeFail')==='1';
             port={stablePort}
             reviewFactory={reviewFactory}
             {...(review ? { canBook117: !noOrders } : {})}
+            canSaveModel117={query.get('noCatalog') !== '1'}
             offers={query.get('promo') === '1' ? promoOffers : undefined}
           />
         ) : (

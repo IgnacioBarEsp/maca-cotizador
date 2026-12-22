@@ -2,9 +2,9 @@ export const shareCardStyle117 = `
 dialog.q117 {
   --ag-sans: "Jakarta400", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --ag-serif: "Caslon400", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --deep: #153253;
-  --line: #d6cbb7;
-  --relief: 0 10px 28px #112b4226;
+  --deep: #2e2213;
+  --line: #c9ab78;
+  --relief: 0 10px 28px #2e221333;
   box-sizing: border-box;
   position: fixed;
   inset: 0;
@@ -12,13 +12,15 @@ dialog.q117 {
   max-width: 100%;
   max-height: 94dvh;
   margin: auto;
-  padding: 20px 20px 0;
+  padding: 22px 20px 0;
   overflow: hidden;
-  border: 0;
-  border-radius: 24px;
-  background: #fffcf6;
+  border: 12px solid #b98f59;
+  border-radius: 20px;
+  background: #ecd9b6;
+  background-image: radial-gradient(circle at 23% 37%, #54381c14 0 1px, transparent 1.5px), repeating-linear-gradient(115deg, #ffffff0d 0 2px, transparent 2px 9px);
+  background-size: 37px 29px, auto;
   color: var(--deep);
-  box-shadow: 0 18px 48px #112b4236;
+  box-shadow: 0 0 0 1px #7f5e3577, inset 0 1px 0 #fff4d759, 0 18px 48px #2e22134d;
   font-family: var(--ag-sans);
   font-size: 16px;
   font-weight: 400;
@@ -26,6 +28,20 @@ dialog.q117 {
   text-align: left;
   -webkit-text-size-adjust: 100%;
   color-scheme: light;
+}
+dialog.q117::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: -1px;
+  width: 100px;
+  height: 18px;
+  margin-left: -50px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #e7eaed, #a7aeb5 55%, #80878e);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 5px #0000002e;
+  pointer-events: none;
 }
 dialog.q117 small {
   display: block;
@@ -322,9 +338,9 @@ dialog.q117 .cardFoot {
   z-index: 1;
   margin: 0 -20px;
   padding: 12px 20px max(4px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: #fffdf7;
-  box-shadow: 0 -9px 20px -17px #22344380;
+  border-top: 1.5px dashed var(--line);
+  background: #ecd9b6;
+  box-shadow: 0 -9px 20px -17px #3c281966;
 }
 dialog.q117 .cardFoot .spread {
   flex-wrap: wrap;
@@ -365,13 +381,15 @@ dialog.q117[data-big=true] .cardFoot {
   position: static;
 }
 dialog.q117[data-night=true] {
-  --deep: #f2e9da;
-  --line: #405066;
+  --deep: #f2e6d2;
+  --line: #6b5435;
   --relief: 0 14px 36px #00000073;
   color-scheme: dark;
-  background: #132131;
+  border-color: #5f4a2d;
+  background: #33291d;
+  background-image: repeating-linear-gradient(115deg, #ffffff08 0 2px, transparent 2px 9px);
   color: var(--deep);
-  box-shadow: 0 18px 48px #00000080;
+  box-shadow: 0 0 0 1px #21180f, 0 18px 48px #00000080;
 }
 dialog.q117[data-night=true]::backdrop {
   background: #050a10b3;
@@ -417,8 +435,8 @@ dialog.q117[data-night=true] .btn:hover {
   background: #f3e6cb;
 }
 dialog.q117[data-night=true] .cardFoot {
-  background: #132131;
-  border-top-color: #405066;
+  background: #33291d;
+  border-top-color: #6b5435;
   box-shadow: 0 -9px 20px -17px #000000b3;
 }
 dialog.q117[data-night=true] .cardFoot .confirmShare {

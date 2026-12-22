@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**692 de 1348 escenarios con cobertura** y 17 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**706 de 1378 escenarios con cobertura** y 25 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -474,6 +474,14 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Existing channels and records survive without destructive migration | Data survives rollback | Manual `docs/residencia/evidence/E-645-clientes-club-v118.md` “El Worker c8eb86f9 lee con el enlace previo la ficha escrita por el candidato” |
 | Duplicate phone offers the existing profile without automatic merge | Save with an existing phone | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Alta ofrece la ficha existente y no persiste otra” |
 | Duplicate phone offers the existing profile without automatic merge | Existing duplicates are not merged automatically | Vitest `product/server/test/client-phone117.test.ts` “dos altas con el mismo teléfono siguen separadas: el Worker no fusiona automáticamente” |
+| Persistencia lateral compatible de marcas de cotización | Crear, leer y quitar marcas sin tocar quote | Parcial: Vitest `product/server/test/quote-marks118.test.ts` “creates marks without touching quote and accepts v1.17 edits on active and archived quotes” |
+| Persistencia lateral compatible de marcas de cotización | Concurrencia, reintento y permisos | Vitest `product/server/test/quote-marks118.test.ts` “handles stale revision, idempotent replay, archive + bin, admin recovery and 15-minute own undo” |
+| Persistencia lateral compatible de marcas de cotización | Cotización muerta o descartada | Vitest `product/server/test/quote-marks118.test.ts` “rejects future stamps on create and update, malformed patches and dead/discarded quotes” |
+| Persistencia lateral compatible de marcas de cotización | Respaldos y retención | Parcial: Vitest `product/server/test/workshop-backup.test.ts` “preserves a quote and its quoteMarks118 sidecar exactly through backup and restore” |
+| Proyección compatible y convivencia de versiones | Lector v1.17 con filas laterales presentes | Manual `docs/residencia/evidence/E-647-cotizar-v118.md` “Pull de c8eb86f9 lee la cotización creada por candidato con la marca en D1” |
+| Proyección compatible y convivencia de versiones | Proyección v1.18 y recuperación | Parcial: Vitest `product/app/src/quote/marks118.test.ts` “reads the single Más → Papelera entry kind quote and ignores orphan/private rows” |
+| Proyección compatible y convivencia de versiones | Rollout y rollback ejecutables | Parcial: Manual `docs/residencia/evidence/E-647-cotizar-v118.md` “El Worker anterior usa el enlace existente y conserva la marca en el mismo D1” |
+| Proyección de visibilidad v1.18 de tamaños | Tamaño base y variantes ocultas en la proyección | sin cobertura |
 
 ### [product-experience](../../openspec/specs/product-experience/spec.md)
 
@@ -1036,6 +1044,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Gestures are shortcuts, focus is preserved, and effects follow reduced motion and preferences | Reduced motion and effect switches | Parcial: Vitest `product/app/src/platform/kitWeb.test.ts` “respeta movimiento reducido del sistema o guardado y solo la muestra explícita fuerza el sonido” |
 | Client data stays private, scoped and verified on the real shell | External views and fixtures keep private data out | Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Foto y nota internas, externalShares vacío” |
 | Client data stays private, scoped and verified on the real shell | Real end-to-end flows pass | Parcial: Edge `docs/residencia/evidence/E-645-clientes-club-v118.md` “Cliente a cotización montada y persistencia real de alta y reunión” |
+| Cotizar y Mis cotizaciones web v1.18 | Inicio Cotizar en teléfono y escritorio | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Tres tarjetas de inicio y Mis cotizaciones en móvil y escritorio” |
+| Cotizar y Mis cotizaciones web v1.18 | Revisión visual de una pantalla visible | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Revisión visual de Cotizar de día y noche en 360, 390 y 1280 px” |
+| Cotizar y Mis cotizaciones web v1.18 | La Web se usa con texto al 200 % o movimiento reducido | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Editor al 200 % y con movimiento reducido, sin desborde ni palabras cortadas” |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1402,6 +1413,25 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Discard and restore a paired quote draft in place | Discard a current paired draft | Vitest `product/server/test/paired-quote117.test.ts` “discards and restores the exact paired draft with repeat-safe writes” |
 | Discard and restore a paired quote draft in place | Undo the paired draft discard | Vitest `product/server/test/paired-quote117.test.ts` “discards and restores the exact paired draft with repeat-safe writes” |
 | Discard and restore a paired quote draft in place | Refuse a stale or converted draft | Vitest `product/server/test/paired-quote117.test.ts` “guards discard permission, author and exact revision against concurrent changes” |
+| Inicio, catálogo y Por monto v1.18 | Buscar y filtrar desde un ramo | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Catálogo de Cotizar abre, busca y filtra ramos” |
+| Inicio, catálogo y Por monto v1.18 | Tamaños ocultos quedan fuera | sin cobertura |
+| Inicio, catálogo y Por monto v1.18 | Por monto con ofertas y sin ofertas | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “Por monto abre ofertas y explica el vacío de resultados” |
+| Inicio, catálogo y Por monto v1.18 | Error o reintento al abrir catálogo o presupuesto | sin cobertura |
+| Editor y tarjeta v1.18 | Ajustar receta, margen y descuento | Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “El editor ajusta receta, ganancia y descuentos” |
+| Editor y tarjeta v1.18 | Dos opciones y tamaño | Parcial: Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “El editor cambia opción y tamaño sin reescribir la otra” |
+| Editor y tarjeta v1.18 | Foto y tarjeta | Parcial: Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “La tarjeta viva refleja los campos de la opción actual” |
+| Editor y tarjeta v1.18 | Cierre, recarga o reintento conserva el borrador | sin cobertura |
+| Compartir cotización v1.18 sin datos internos | Compartir la opción elegida | sin cobertura |
+| Compartir cotización v1.18 sin datos internos | Fallo al compartir y reintento | sin cobertura |
+| Compartir cotización v1.18 sin datos internos | Abrir, compartir y Apartar conservan la opción | Parcial: Edge `docs/residencia/evidence/E-647-cotizar-v118.md` “La edición y Apartar mantienen la opción elegida” |
+| Mis cotizaciones v1.18, archivo y Papelera única de Más | Filtros exactos y búsqueda | Vitest `product/app/src/quote/marks118.test.ts` “matches previous statuses, search without accents and exact filters without rewriting status” |
+| Mis cotizaciones v1.18, archivo y Papelera única de Más | Estados anteriores sin reescritura | Vitest `product/app/src/quote/marks118.test.ts` “projects legacy states and hides binned/discarded rows while keeping archived ones” |
+| Mis cotizaciones v1.18, archivo y Papelera única de Más | Archivar, sacar del archivo y mover a la única Papelera de Más | Parcial: Vitest `product/server/test/quote-marks118.test.ts` “handles stale revision, idempotent replay, archive + bin, admin recovery and 15-minute own undo” |
+| Mis cotizaciones v1.18, archivo y Papelera única de Más | Propiedad de la papelera en la coordinación con #648 | sin cobertura |
+| Mis cotizaciones v1.18, archivo y Papelera única de Más | Error y reintento del historial | sin cobertura |
+| Compatibilidad observable con clientes v1.17 y estados previos | Cotización marcada leída por ambas versiones | Manual `docs/residencia/evidence/E-647-cotizar-v118.md` “El lector v1.17 y el candidato mantienen legible la cotización marcada” |
+| Compatibilidad observable con clientes v1.17 y estados previos | Edición v1.17 con marca lateral vigente | Vitest `product/server/test/quote-marks118.test.ts` “creates marks without touching quote and accepts v1.17 edits on active and archived quotes” |
+| Compatibilidad observable con clientes v1.17 y estados previos | Conflicto, reintento y transición rechazada | Vitest `product/server/test/quote-marks118.test.ts` “handles stale revision, idempotent replay, archive + bin, admin recovery and 15-minute own undo” |
 
 ### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
 

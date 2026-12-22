@@ -12,6 +12,21 @@ export interface Size117 {
   recipe: RecipeLine[];
   multiplier: string;
   source?: 'legacy' | 'explicit';
+  /**
+   * Derived v1.18 visibility assigned by `fromModel117` from #649's `sizes118` contract. It is never persisted
+   * by #647; `forSize117`/`pricedSize117` still resolve hidden sizes for historical quotes and the editor.
+   */
+  hidden?: boolean;
+}
+
+/**
+ * Single v1.18 visibility projection for new selection (catalog cards, counts, filters and Por monto offers).
+ * It consumes the derived `Size117.hidden` property assigned by #649's `fromModel117`; it never adds stored
+ * fields, rewrites sizes or removes them from `Bouquet117.sizes`.
+ */
+export function visibleSizes118(bouquet: Bouquet117): Size117[] {
+  const sizes = Array.isArray(bouquet?.sizes) ? bouquet.sizes : [];
+  return sizes.filter((size) => size.hidden !== true);
 }
 
 export interface Bouquet117 {

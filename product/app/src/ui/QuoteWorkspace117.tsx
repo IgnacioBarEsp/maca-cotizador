@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Text, View, type ImageSourcePropType } from 'react-native';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { QuoteHome117 } from './QuoteHomeScreen117';
+import { CatalogScreen117 } from './CatalogScreen117';
 import { BudgetScreen117 } from './BudgetScreen117';
 import { EditorScreen117 } from './EditorScreen117';
 import { SupplyPicker117, SecondPicker117 } from './SupplyPicker117';
@@ -17,6 +18,7 @@ import { DiscountSheet117 } from './DiscountSheet117';
 import { validPromos117 } from '../quote/discount117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { DraftRow117 } from '../quote/listDrafts117';
+import type { Event117 } from './editor117';
 
 
 type Draft117 = ReturnType<typeof read117>;
@@ -63,6 +65,8 @@ type QuoteWorkspace117Props = {
   startRecipe?: { id: string; sizeId: string | null } | null;
   homePhotos?: ReadonlyMap<string, string>;
   onDesk?: (handoff: Handoff117, current: () => Workspace117 | null) => void;
+  command?: { id: number; kind: 'newModel' } | null;
+  onCommandDone?: (id: number) => void;
   offers?: Offers117;
   onEditing117?: (editing: boolean) => void;
   /** #597 · `false` oculta «Apartar pedido» del borrador: la cuenta no puede apartar pedidos. */
@@ -91,6 +95,8 @@ export function QuoteWorkspace117({
   drafts,
   busy,
   onDesk,
+  command,
+  onCommandDone,
   onEditing117,
   canBook117,
   people,
@@ -530,6 +536,36 @@ export function QuoteWorkspace117({
     return true;
   };
 
+  const runRef = useRef(run);
+  runRef.current = run;
+  const commandSeenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (command === null || command === undefined || commandSeenRef.current === command.id) return;
+    commandSeenRef.current = command.id;
+    if (command.kind === 'newModel') {
+      const latest = currentRef.current;
+      if (
+        latest.page === 'editor' &&
+        latest.binding !== null &&
+        latest.dialog === null &&
+        !lockedRef.current &&
+        !busyRef.current &&
+        token === sessionRef.current
+      ) {
+        const scope = latest.binding.pair.scope;
+        const event: Event117 = {
+          sessionKey: scope.session,
+          workshop: scope.workshop,
+          proposal: scope.proposal,
+          option: scope.option,
+          kind: 'newModel',
+        };
+        runRef.current({ kind: 'editor', event });
+      }
+    }
+    onCommandDone?.(command.id);
+  }, [command, onCommandDone, token]);
+
   const {
     uri: photoUri,
     handle: handlePhoto,
@@ -604,6 +640,15 @@ export function QuoteWorkspace117({
             run({ kind: 'home', action });
           }}
           flower={flower}
+        />
+      ) : state.page === 'catalog' ? (
+        <CatalogScreen117
+          data={{ ...ctx.data, photos: homePhotos ?? ctx.data.photos }}
+          night={night}
+          textScale={scale}
+          onOpen={(action) => {
+            run({ kind: 'home', action });
+          }}
         />
       ) : state.page === 'budget' ? (
         <BudgetScreen117

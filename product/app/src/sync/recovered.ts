@@ -46,7 +46,7 @@ export interface RecoveredEntry {
 }
 
 const NAMES: Record<EntityName, string> = {
-  quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
+  quote: 'Cotización', quoteMarks118: 'Marcas de cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
   setting: 'Precios', order: 'Pedido', payment: 'Pago', redemption: 'Canje',
 };
 
@@ -392,13 +392,13 @@ export interface RecoveredSection {
 
 /** Her own name for a record without one, as P-07's notices say it: «Borrar este ramo». */
 const NAMELESS: Record<EntityName, string> = {
-  quote: 'esta cotización', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
+  quote: 'esta cotización', quoteMarks118: 'estas marcas', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
   setting: 'este ajuste', order: 'este pedido', payment: 'este pago', redemption: 'este canje',
 };
 
 /** Where she finds the account's version of a record, to compare it (N2). */
 const PLACES: Record<EntityName, string> = {
-  quote: 'Cotizar', client: 'Clientes', material: 'Catálogo', model: 'Catálogo',
+  quote: 'Cotizar', quoteMarks118: 'Cotizar', client: 'Clientes', material: 'Catálogo', model: 'Catálogo',
   setting: 'Precios', order: 'Pedidos', payment: 'Pedidos', redemption: 'Clientes',
 };
 

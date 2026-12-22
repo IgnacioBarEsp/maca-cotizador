@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { EButton, EField, EText, ui117 } from "./EditorControls117";
+import { paperTone118 } from "./EditorPaper118";
 import type { EditorProps117 } from "./editor117";
 import { safeHomePhoto117, type HomeLook117 } from "./quoteHome117";
 
@@ -322,7 +323,10 @@ export function EditorPhoto117({
   emit,
 }: EditorProps117) {
   const ui = ui117(look);
-  const panelGap = look.width >= 851 ? 13 : 12;
+  const palette = paperTone118(look, "blanca");
+  const web = look.scale > 1;
+  const px = (value: number): number => (web ? value * look.scale : value);
+  const panelGap = px(10);
   const attached = opt.attached;
   const retryPhoto = opt.retryPhoto;
   const safePhoto = attached
@@ -342,48 +346,91 @@ export function EditorPhoto117({
     >
       <EText
         look={look}
-        size={16}
-        line={23.2}
-        face="semi"
-        color={ui.ink}
+        size={22.72}
+        line={27.72}
+        face="serif"
+        color={palette.ink}
         title
       >
         Foto del ramo
       </EText>
       <EText
         look={look}
-        size={13.68}
-        line={20.25}
+        size={13.44}
+        line={19.2}
         face="body"
-        color={ui.muted}
+        color={palette.muted}
         style={{ flexShrink: 1 }}
       >
         La foto adjunta es privada. Puedes incluirla al revisar el mensaje.
       </EText>
 
-      {attached && photoSource ? (
-        <Image
-          testID="editor-photo-preview"
-          accessibilityLabel="Foto del ramo adjunta"
-          source={photoSource}
-          resizeMode="cover"
+      <View style={{ alignItems: "center", paddingVertical: px(2) }}>
+        <View
           style={{
             width: "100%",
-            minWidth: 0,
-            aspectRatio: 4 / 3,
-            borderRadius: 12,
-            backgroundColor: ui.input,
+            maxWidth: px(250),
+            padding: px(6),
+            paddingBottom: px(20),
+            borderRadius: 3,
+            borderWidth: 1,
+            borderColor: look.night ? "rgba(0,0,0,.25)" : "rgba(60,45,30,.14)",
+            backgroundColor: look.night ? "#f4ecdf" : "#fffdf8",
+            transform: [{ rotate: "-1.2deg" }],
+            boxShadow: "0 1px 1px rgba(60,45,30,.08), 0 10px 18px -12px rgba(60,45,30,.45)",
           }}
-        />
-      ) : null}
+        >
+          <View
+            style={{
+              width: "100%",
+              aspectRatio: 4 / 5,
+              overflow: "hidden",
+              borderRadius: 1,
+              backgroundColor: "#efe5d8",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {attached && photoSource ? (
+              <Image
+                testID="editor-photo-preview"
+                accessibilityLabel="Foto del ramo adjunta"
+                source={photoSource}
+                resizeMode="cover"
+                style={{ width: "100%", height: "100%" }}
+              />
+            ) : (
+              <View style={{ alignItems: "center", gap: 6, paddingHorizontal: 12 }}>
+                <CameraIcon117 color="#895d22" />
+                <EText look={look} size={13.28} line={18} color="#56432b" style={{ textAlign: "center" }}>
+                  {attached ? "Foto guardada" : "Sin foto todavía"}
+                </EText>
+              </View>
+            )}
+          </View>
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: px(-8),
+              left: "29%",
+              width: "42%",
+              height: px(16),
+              transform: [{ rotate: "-3deg" }],
+              backgroundColor: look.night ? "rgba(200,190,165,.45)" : "rgba(240,232,210,.86)",
+            }}
+          />
+        </View>
+      </View>
+
       {attached && !photoSource && retryPhoto ? (
         <>
           <EText
             look={look}
-            size={13.68}
-            line={20.25}
+            size={13.44}
+            line={19.8}
             face="body"
-            color={ui.muted}
+            color={palette.muted}
             style={{ flexShrink: 1 }}
           >
             Foto guardada. No se pudo cargar la vista previa.
@@ -393,7 +440,7 @@ export function EditorPhoto117({
             label="Reintentar"
             id="editor-photo-retry"
             onPress={retryPhoto}
-            style={{ minHeight: 56, alignSelf: "center" }}
+            style={{ minHeight: 48, alignSelf: "center" }}
           >
             <LinkText117 look={look} color={ui.link}>
               Reintentar
@@ -407,7 +454,7 @@ export function EditorPhoto117({
           label="Quitar foto"
           id="editor-noPhoto"
           onPress={() => emit("noPhoto")}
-          style={{ minHeight: 56, alignSelf: "center" }}
+          style={{ minHeight: 48, alignSelf: "center" }}
         >
           <LinkText117 look={look} color={ui.link}>
             Quitar foto
@@ -420,7 +467,7 @@ export function EditorPhoto117({
         label={actionLabel}
         id="editor-photo"
         onPress={() => emit("photo")}
-        style={{ minHeight: 56, alignSelf: "center" }}
+        style={{ minHeight: 48, alignSelf: "center" }}
       >
         <CameraIcon117 color={ui.link} />
         <EText
