@@ -3,6 +3,7 @@
 // 2. Que no viajen archivos internos (README, sondas qa-*.mjs, fuentes de 3D y sonido, capturas) (X-02 m6, #247).
 // 3. Que cada <script> en línea de index.html y 404.html tenga su hash en la CSP de _headers (X-02 m1).
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile, readdir, access } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -32,10 +33,14 @@ const content = await readFile(html, 'utf8');
 for (const m of content.matchAll(/\b(src|srcset|imagesrcset|href)\s*=\s*["']([^"']*)["']/gi)) {
   for (const ref of m[1].toLowerCase().endsWith('srcset') ? m[2].split(',').map(x => x.trim().split(/\s+/)[0]) : [m[2]]) await check(ref, html);
 }
-// Archivos de vendor/ que los JS cargan en tiempo de ejecución (model-viewer, Draco, GSAP).
-for (const file of (await readdir(root)).filter(name => name.endsWith('.js'))) {
+// Archivos de vendor/ y de e/ que los JS cargan en tiempo de ejecución (model-viewer, Draco, ramas, letras, ramos.json).
+const empaquetado = existsSync(path.join(root, 'e'));
+if (empaquetado && !content.includes('"e/estilos.')) { console.error('FAIL: hay carpeta e/ pero index.html no la usa; vuelve a correr empaquetar.mjs.'); process.exitCode = 1; }
+console.log(empaquetado ? 'PASS: paquete minificado y con huellas (empaquetar.mjs).' : 'WARN: paquete sin empaquetar.mjs; antes de publicar, córrelo.');
+const guiones = [...(await readdir(root)), ...(empaquetado ? (await readdir(path.join(root, 'e'))).map(name => `e/${name}`) : [])];
+for (const file of guiones.filter(name => name.endsWith('.js'))) {
   const js = path.join(root, file);
-  for (const m of (await readFile(js, 'utf8')).matchAll(/["'](vendor\/[^"'?#]+)/g)) {
+  for (const m of (await readFile(js, 'utf8')).matchAll(/["'`]((?:vendor|e)\/[^"'`?#\s]+)/g)) {
     const ref = m[1].endsWith('/') ? `${m[1]}draco_wasm_wrapper.js` : m[1];
     await check(ref, path.join(root, 'index.html'));
   }
@@ -53,7 +58,7 @@ if (missing.length) { console.error(`FAIL: ${missing.length} referencias ausente
 else console.log(`PASS: ${checked} referencias locales en HTML, ${visited.size} CSS y vendor/ de los JS; incluye srcset y preload.`);
 
 // Archivos internos: se publican solo si alguien copió la carpeta landing/ entera.
-const INTERNAL = [/^README\.md$/i, /\.mjs$/i, /\.py$/i, /^3d-fuente(\/|$)/, /^sonidos-fuente(\/|$)/, /^capturas(\/|$)/, /^referencia(\/|$)/,
+const INTERNAL = [/^README\.md$/i, /\.mjs$/i, /\.py$/i, /^3d-fuente(\/|$)/, /^sonidos-fuente(\/|$)/, /^capturas(\/|$)/, /^herramientas(\/|$)/, /^referencia(\/|$)/,
   /^capturas-normalizadas\.jpg$/, /^assets\/3d-crudo(\/|$)/, /^assets\/3d-proyectado[^/]*(\/|$)/];
 const internal = [];
 async function walk(dir) {

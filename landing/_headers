@@ -43,6 +43,10 @@
 /vendor/*
   Cache-Control: public, max-age=31536000, immutable
 
+# e/ la escribe landing/empaquetar.mjs: cada nombre lleva la huella del contenido, así que un cambio siempre es un archivo nuevo.
+/e/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Tipo de contenido explícito para los formatos que nos importan en el visor
 # 3D y en el audio. Wrangler ya deduce el MIME por extensión; esto es la red
 # de seguridad. Verificar después de publicar con: curl -I <url>

@@ -3316,8 +3316,9 @@
     const heroLayerCenter = document.querySelector(".hero-layer-center");
     const heroLayerRight = document.querySelector(".hero-layer-right");
 
-    let lastY = window.scrollY;
-    let lagY = lastY;
+    // Sin leer scrollY al cargar: esa lectura obligaba a acomodar toda la página antes de tiempo (#650).
+    let lastY = -1;
+    let lagY = 0;
     let smoothedVelocity = 0;
     let lastHeroProgress = -1;
     let rafId = 0;
@@ -3332,6 +3333,7 @@
       if (document.hidden || prefersReducedMotion()) return;
 
       const y = window.scrollY;
+      if (lastY < 0) lastY = lagY = y;
       if (isViewMuted()) {
         lastY = lagY = y;
         smoothedVelocity = 0;
