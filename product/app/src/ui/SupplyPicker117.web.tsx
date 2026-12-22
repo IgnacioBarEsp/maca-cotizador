@@ -423,10 +423,10 @@ export function SupplyPicker117(props: SupplyProps) {
     return (
       <div className="mrow">
         <span className="mp-step" role="group" aria-label="Cantidad">
-          <button type="button" aria-label="Menos" data-testid="supply-qty-less"
+          <button type="button" aria-label="Reducir cantidad" data-testid="supply-qty-less"
             disabled={qty <= step} onClick={() => setQty(value => Math.max(step, value - step))}>−</button>
           <output data-testid="supply-qty" aria-live="polite" aria-atomic="true">{qty}</output>
-          <button type="button" aria-label="Más" data-testid="supply-qty-more"
+          <button type="button" aria-label="Aumentar cantidad" data-testid="supply-qty-more"
             disabled={qty >= 9999} onClick={() => setQty(value => Math.min(9999, value + step))}>+</button>
         </span>
         <span className="small">{word}</span>
