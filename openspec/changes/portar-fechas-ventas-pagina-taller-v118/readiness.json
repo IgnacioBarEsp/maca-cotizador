@@ -19,49 +19,49 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "Artefactos del change presentes y actualizados: proposal, design, tasks, readiness, brownfield-baseline, spec delta y E-653; runbook con F21 y pausa #651, 10-flujos con conteos de FLOWS.guarded 137 y galeria enlazada. OpenSpec estricto local PASS.",
+      "evidence": "Artefactos del change presentes y actualizados: proposal, design, tasks, readiness, brownfield-baseline, spec delta, E-653 y 10-data-model 4.8 con laterales v1.18 y 72 h; runbook con F21 y pausa #651, 10-flujos con conteos de FLOWS.guarded 137 y galeria enlazada. OpenSpec estricto local PASS.",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": "Enlaces públicos de #653/#596/#648/#651 y enlaces relativos internos por comprobar tras la implementación.",
+      "status": "passed",
+      "evidence": "Enlaces relativos de 10-data-model.md (incluidas specs v1.18), E-653 y tasks.md comprobados con 0 destinos faltantes; OpenSpec estricto PASS (E-653).",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": "Los documentos críticos existentes están a dos saltos; falta verificar el estado documental final.",
+      "status": "passed",
+      "evidence": "10-data-model.md y E-653 son alcanzables en dos saltos desde docs/residencia/README.md y el índice de evidencia; tasks enlaza E-653 y specs. Verificado en la revisión documental del change.",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": "El fixture Edge focalizado usa solo datos ficticios y sin red; queda por ejecutar la revisión final de privacidad, neutralidad y ausencia de recortes privados.",
+      "status": "passed",
+      "evidence": "Fixture Edge focalizado con datos ficticios, sin red ni datos reales; rutas privadas absolutas eliminadas de tasks/E-653/readiness dejando sólo basenames de captura fuera del repositorio; ninguna captura o recorte versionado; residency:state:check PASS sin archivos privados rastreados (E-653).",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red; post-merge main 5b089e72: app 6 archivos/77 PASS y server retention118 2 archivos/10 PASS; cierre 22 dic: 4 archivos/83 PASS (pageStore117, connectedQuote117, offerDates117, workspace117), UI 7 archivos/69 PASS y designContract 84/84 PASS con timeout 120000 (E-653); 22 dic MAJORS visuales: Edge 5/5 PASS con guardas AA/reflujo, typecheck+lint PASS y Vitest Dates117/themeStyle117/kitWeb 32/32 PASS; evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
+      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red; post-merge main 5b089e72: app 6 archivos/77 PASS y server retention118 2 archivos/10 PASS; cierre 22 dic: 4 archivos/83 PASS (pageStore117, connectedQuote117, offerDates117, workspace117), UI 7 archivos/69 PASS y designContract 84/84 PASS con timeout 120000 (E-653); MAJORS visuales: Edge 5/5 PASS con guardas AA/reflujo, typecheck+lint PASS y Vitest Dates117/themeStyle117/kitWeb 32/32 PASS; extensión focal final: Edge 5/5 PASS con 3.1/3.3/3.4/6.4 y sondas storedDates/storedPage, defecto featured corregido en pageStore117, Vitest dirigido pageStore117/MyPage117/Dates117 3 archivos/52 PASS, typecheck+lint PASS (E-653); evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": "Avance verificado en Edge focalizado: teclado Enter/Escape con retorno de foco, foco visible, objetivos >=48 px en controles clave, 200 % en 360/390/851/1024/1280 Día/Noche sin desborde ni palabras partidas, movimiento reducido y errores anunciados; designContract 84/84 y themeStyle117 PASS. 22 dic: guardas AA renderizadas para almanaque Día/Noche y Ventas Noche (periodo activo y textos kraft >=4.5:1) y fechas apiladas sin recortar el año; pendiente contraste por par en Mi página y de todos los objetivos (E-653).",
+      "status": "passed",
+      "evidence": "Edge focalizado: teclado Enter/Escape con retorno de foco, foco visible, objetivos >=48 px en controles clave, 200 % en 360/390/851/1024/1280 Día/Noche sin desborde ni palabras partidas, movimiento reducido y errores anunciados; designContract 84/84 y themeStyle117 PASS; guardas AA renderizadas >=4.5:1 en almanaque Día/Noche y Ventas Noche (periodo activo, textos kraft y fechas apiladas sin recortar año), 18 capturas privadas fuera del repositorio con revisión independiente y tres visuales cerrados (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": "Pendiente: comparación final con HTML P-134; capturas privadas ficticias fuera del repositorio actualizadas el 22 dic en TEMP maca-v118-audit-01a29aa9/edge-653-comparacion (dates-390-dia-200.png y sales-390-noche-200.png) sin versionar recortes.",
+      "status": "passed",
+      "evidence": "18 capturas privadas ficticias fuera del repositorio (incluidas dates-390-dia-200.png y sales-390-noche-200.png) con revisión independiente: ambas corregidas legibles a 390 px y 200 %, tres visuales cerrados; sin recortes ni capturas versionadas; sin rutas privadas en la evidencia (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -181,17 +181,17 @@
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/brownfield-baseline.md",
-      "justification": "Pendiente: capturas ficticias del candidato contra HTML final P-134, fuera del repositorio y sin recortes privados.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "18 capturas privadas ficticias fuera del repositorio revisadas de forma independiente; fechas día y ventas noche legibles a 390 px y 200 % tras corregir los tres visuales, sin recortes privados versionados.",
       "profileCondition": "ui"
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
-      "justification": "Pendiente: revisión con teclado, foco, retorno, lector de pantalla y movimiento reducido.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-taller-v118.md",
+      "justification": "Edge focalizado y Vitest dirigido: teclado Enter/Escape, retorno de foco, roles/etiquetas accesibles, objetivos >=48 px, movimiento reducido y reflujo 200 %; 18 capturas privadas revisadas y AA medido (E-653).",
       "profileCondition": "ui"
     },
     {

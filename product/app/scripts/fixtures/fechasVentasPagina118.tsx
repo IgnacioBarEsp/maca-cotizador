@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { defaultDates547, encodeDates547 } from '../../../shared/src/domain/dates117';
-import { encodeCalendarMeta118, encodePageMeta118 } from '../../../shared/src/domain/sidecars118';
+import { encodeCalendarMeta118, encodePageMeta118, readCalendarMeta118, readPageMeta118 } from '../../../shared/src/domain/sidecars118';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
@@ -191,6 +191,20 @@ function DatesFixture({ night, still, canEdit, fail }: { night: boolean; still: 
     void seedDates(deps).then(() => { if (alive) setReady(true); });
     return () => { alive = false; };
   }, [deps]);
+  useEffect(() => {
+    (globalThis as typeof globalThis & { f653?: unknown }).f653 = {
+      screen: 'dates',
+      storedDates: async () => {
+        const records = await deps.store.listRecords();
+        const setting = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
+        const meta = records.find((record) => record.entity === 'calendarMeta118' && record.id === 'global');
+        return {
+          dates117: typeof setting?.fields.dates117 === 'string' ? setting.fields.dates117 : null,
+          meta: readCalendarMeta118(meta?.fields ?? null),
+        };
+      },
+    };
+  }, [deps]);
   if (!ready) return <p role="status">Preparando fechas ficticias…</p>;
   return (
     <Frame night={night} still={still}>
@@ -261,8 +275,17 @@ function MyPageFixture({ night, still, canEdit, fail }: { night: boolean; still:
       screen: 'mypage',
       previewCalls: () => previewCalls.current,
       openMaterialsCalls: () => (globalThis as typeof globalThis & { f653Materials?: number }).f653Materials ?? 0,
+      storedPage: async () => {
+        const records = await deps.store.listRecords();
+        const setting = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
+        const meta = records.find((record) => record.entity === 'pageMeta118' && record.id === 'global');
+        return {
+          page117: typeof setting?.fields.page117 === 'string' ? JSON.parse(setting.fields.page117) : null,
+          meta: readPageMeta118(meta?.fields ?? null),
+        };
+      },
     };
-  }, []);
+  }, [deps]);
   if (!ready) return <p role="status">Preparando Mi página ficticia…</p>;
   return (
     <Frame night={night} still={still}>

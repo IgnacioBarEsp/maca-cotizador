@@ -210,6 +210,65 @@ test('F19/F20/F21 fixture focalizada en Edge (#653)', { timeout: 600_000 }, asyn
       assert.equal(await page.getByTestId('dates-remove-closed').count(), 1);
       assert.equal(await page.getByTestId('dates-undo').count(), 0);
 
+      // 3.1/3.3: fija visible retirar + Deshacer; especial editar y su interruptor persisten.
+      const annual = page.getByTestId('dates-annual');
+      await annual.locator('summary').click();
+      const annualRows = annual.locator('.editDate');
+      await annualRows.filter({ hasText: 'Navidad' }).waitFor();
+      assert.equal(await annualRows.filter({ hasText: 'San Valentín' }).count(), 0, 'la fija retirada sigue oculta');
+      await annualRows.filter({ hasText: 'Navidad' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.getByTestId('dates-annual-remove').click();
+      await page.getByText('Quitaste Navidad').waitFor();
+      assert.equal(await annualRows.filter({ hasText: 'Navidad' }).count(), 0, 'la fija retirada desaparece de la lista');
+      let storedDates = await page.evaluate(() => globalThis.f653.storedDates());
+      assert.deepEqual(storedDates.meta.removedAnnual, ['valentin', 'navidad']);
+      assert.match(storedDates.dates117, /"id":"navidad"/, 'el canónico dates117 conserva la fija');
+      const canonicalDates = storedDates.dates117;
+      await page.getByTestId('dates-undo').click();
+      await annualRows.filter({ hasText: 'Navidad' }).waitFor();
+      storedDates = await page.evaluate(() => globalThis.f653.storedDates());
+      assert.deepEqual(storedDates.meta.removedAnnual, ['valentin']);
+      assert.equal(storedDates.dates117, canonicalDates, 'Deshacer no reescribe el canónico dates117');
+
+      await annualRows.filter({ hasText: 'Graduaciones' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.getByTestId('dates-annual-name').fill('Graduación ficticia');
+      await page.getByTestId('dates-annual-day').fill('16/6');
+      await page.getByTestId('dates-annual-lead').fill('10');
+      assert.match(await page.locator('dialog .annualPreview118').innerText(), /Graduación ficticia[\s\S]*16\/6[\s\S]*10 días antes/);
+      await page.getByTestId('dates-annual-save').click();
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      const editedAnnual = annualRows.filter({ hasText: 'Graduación ficticia' });
+      await editedAnnual.waitFor();
+      assert.match(await editedAnnual.innerText(), /16 de junio de 2027[\s\S]*10 días antes/);
+      storedDates = await page.evaluate(() => globalThis.f653.storedDates());
+      assert.deepEqual(JSON.parse(storedDates.dates117).annual.find((item) => item.id === 'graduacion'), {
+        id: 'graduacion', name: 'Graduación ficticia', m: 6, d: 16, lead: 10, on: true, custom: false,
+      });
+
+      const enabledSwitch = page.getByTestId('dates-enabled');
+      assert.equal(await enabledSwitch.isChecked(), true);
+      await enabledSwitch.uncheck();
+      await page.waitForFunction(() => {
+        const input = document.querySelector('[data-testid="dates-enabled"]');
+        return input instanceof HTMLInputElement && !input.disabled && !input.checked;
+      });
+      assert.match(await annual.locator('summary').innerText(), /Avisos apagados/);
+      await enabledSwitch.check();
+      await page.waitForFunction(() => {
+        const input = document.querySelector('[data-testid="dates-enabled"]');
+        return input instanceof HTMLInputElement && !input.disabled && input.checked;
+      });
+      const annualRow = annual.locator('.annualRow').filter({ hasText: 'Graduación ficticia' });
+      const annualToggle = annualRow.getByRole('switch', { name: 'Aviso de Graduación ficticia' });
+      await annualToggle.uncheck();
+      await annualRow.getByText(/Sin aviso/).waitFor();
+      storedDates = await page.evaluate(() => globalThis.f653.storedDates());
+      assert.equal(JSON.parse(storedDates.dates117).annual.find((item) => item.id === 'graduacion').on, false);
+      await annualToggle.check();
+      await annualRow.getByText(/10 días antes/).waitFor();
+
       // Alta de promoción con atajo y vista previa viva; se conserva hasta retirar.
       await page.getByTestId('dates-promos-name').fill('Promo ficticia 15');
       await page.getByRole('button', { name: 'Esta semana', exact: true }).last().click();
@@ -225,6 +284,16 @@ test('F19/F20/F21 fixture focalizada en Edge (#653)', { timeout: 600_000 }, asyn
       await page.keyboard.press('Escape');
       await page.getByRole('menu', { name: 'Acciones para Promo ficticia 15' }).waitFor({ state: 'detached' });
       assert.equal(await options.evaluate((node) => node === document.activeElement), true, 'Escape devuelve el foco al botón que abrió el menú');
+      await options.click();
+      const repeatMenu = page.getByRole('menu', { name: 'Acciones para Promo ficticia 15' });
+      await repeatMenu.waitFor();
+      await repeatMenu.getByRole('menuitem', { name: 'Repetir el próximo año' }).click();
+      await page.getByText('Repetiste Promo ficticia 15 el próximo año').waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('.dateTag118')]
+        .filter((node) => node.textContent.includes('Promo ficticia 15')).length === 2);
+      const repeatedPromos = page.locator('.dateTag118').filter({ hasText: 'Promo ficticia 15' });
+      assert.equal(await repeatedPromos.count(), 2);
+      assert.equal(await repeatedPromos.filter({ hasText: '2027' }).count(), 1, 'la copia se mueve un año adelante');
 
       await goto('dates', '&night=0&still=1&readonly=1');
       await ready('dates');
@@ -412,6 +481,41 @@ test('F19/F20/F21 fixture focalizada en Edge (#653)', { timeout: 600_000 }, asyn
       await page.getByTestId('mypage-undo').click();
       await page.getByTestId('mypage-review-r1').waitFor();
       assert.match(await page.getByTestId('mypage-review-r1').innerText(), /Reseña destacada[\s\S]*Cita ficticia visible/);
+
+      // 6.4: editar reseña y su metadato lateral persistido sin cambiar la forma canónica.
+      await page.getByTestId('mypage-review-r2').locator('button.item').click();
+      await page.getByTestId('mypage-review-quote').fill('Cita editada ficticia de la reseña');
+      await page.getByTestId('mypage-review-tag').fill('Motivo editado ficticio');
+      await page.getByTestId('mypage-review-background').fill('#EEDDC8');
+      await page.getByTestId('mypage-review-source').selectOption('facebook');
+      await page.getByTestId('mypage-review-alt').fill('Reseña editada ficticia');
+      await page.getByTestId('mypage-save').click();
+      await page.getByText('Visible en la vista previa').waitFor();
+      const editedReview = page.getByTestId('mypage-review-r2');
+      await editedReview.waitFor();
+      assert.match(await editedReview.innerText(), /Motivo editado ficticio[\s\S]*Facebook[\s\S]*Cita editada ficticia de la reseña/);
+      assert.equal(await editedReview.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(238, 221, 200)');
+      doc = await page.locator('iframe[title="Vista previa local de MACA"]').getAttribute('srcdoc');
+      assert.match(doc, /Cita editada ficticia de la reseña/);
+      assert.doesNotMatch(doc, /Cita ficticia de la segunda reseña/);
+      const storedPage = await page.evaluate(() => globalThis.f653.storedPage());
+      const canonicalR2 = storedPage.page117.reviews.find((review) => review.id === 'r2');
+      assert.deepEqual(Object.keys(canonicalR2).sort(), ['alt', 'id', 'key', 'visible']);
+      assert.equal(canonicalR2.alt, 'Reseña editada ficticia');
+      const lateralR2 = storedPage.meta.reviews.find((entry) => entry.id === 'r2');
+      assert.deepEqual(lateralR2, {
+        id: 'r2', key: canonicalR2.key, source: 'facebook', quote: 'Cita editada ficticia de la reseña',
+        tag: 'Motivo editado ficticio', background: '#EEDDC8',
+      });
+      assert.equal(storedPage.meta.featuredReviewId, 'r1');
+      await editedReview.locator('button.item').click();
+      await page.getByTestId('mypage-review-quote').waitFor();
+      assert.equal(await page.getByTestId('mypage-review-quote').inputValue(), 'Cita editada ficticia de la reseña');
+      assert.equal(await page.getByTestId('mypage-review-tag').inputValue(), 'Motivo editado ficticio');
+      assert.equal(await page.getByTestId('mypage-review-background').inputValue(), '#EEDDC8');
+      assert.equal(await page.getByTestId('mypage-review-source').inputValue(), 'facebook');
+      assert.equal(await page.getByTestId('mypage-review-alt').inputValue(), 'Reseña editada ficticia');
+      await page.getByRole('button', { name: 'Volver', exact: true }).click();
 
       // Ramos: vista previa del ramo visible y alternar precio/estado.
       await page.getByRole('button', { name: 'Volver', exact: true }).click();

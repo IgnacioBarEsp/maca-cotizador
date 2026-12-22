@@ -769,7 +769,9 @@ function planChange117(
       if (at >= 0) nextMeta.reviews[at] = merged;
       else nextMeta.reviews.push(merged);
     }
-    if (targetId !== undefined && change.featured !== undefined) {
+    if (targetId !== undefined && change.featured !== undefined
+      && (change.featured === true || targetId === baseMeta.featuredReviewId)) {
+      // Editing a non-featured review with featured=false must not clear another review's star.
       let mine: string | undefined;
       if (change.featured === true) {
         const target = nextReviews.find((review) => review.id === targetId && review.visible);
