@@ -23,6 +23,15 @@ export type AccionesPedidoInicio118 = {
 };
 
 /** Puertos mínimos que conectan Inicio con los flujos existentes de QuoteDesk (sin escribir dominio aquí). */
+/** Aviso de una acción de pedido desde Inicio, con Deshacer real cuando el escritor lo permite. */
+export type AvisoPedidoInicio118 = {
+  token: number;
+  texto: string;
+  error?: boolean;
+  busy?: boolean;
+  deshacer?: () => Promise<boolean | void> | boolean | void;
+};
+
 export type GestosInicioPort118 = {
   abrirCotizacion?: (id: string) => void;
   archivarCotizacion?: (id: string, archived: boolean) => Promise<boolean | void> | boolean | void;
@@ -31,6 +40,8 @@ export type GestosInicioPort118 = {
   puedeGuardarRamo?: boolean;
   abrirPedido?: (orderId: string, receipt?: boolean) => void;
   accionesPedido?: (id: string) => AccionesPedidoInicio118 | null;
+  /** #657 · Aviso controlado por QuoteDesk para avances/archivo de pedidos de hoy. */
+  avisoPedido?: AvisoPedidoInicio118 | null;
 };
 
 export type EliminarCotizacionInicio118 = (row: HomeRow117) => void;

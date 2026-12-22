@@ -17,6 +17,7 @@ import type { Handoff117, Input117, Offers117, Workspace117 } from '../quote/wor
 import { DiscountSheet117 } from './DiscountSheet117';
 import { validPromos117 } from '../quote/discount117';
 import type { GestosInicioPort118 } from './gestosInicio118';
+import type { HomeRow117 } from './quoteHome117';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import type { Event117 } from './editor117';
@@ -75,6 +76,8 @@ type QuoteWorkspace117Props = {
   photos?: Parameters<typeof useQuotePhoto117>[0]['photos'];
   /** #657 · puerto mínimo de acciones existentes de QuoteDesk para las filas de Inicio. */
   homeGestos?: GestosInicioPort118;
+  /** #657 · Agenda de hoy real desde `readAgenda117` (solo pedidos vigentes de hoy). */
+  homeOrdersToday?: readonly HomeRow117[];
 };
 
 export function QuoteWorkspace117({
@@ -108,6 +111,7 @@ export function QuoteWorkspace117({
   startRecipe,
   homePhotos,
   homeGestos,
+  homeOrdersToday,
 }: QuoteWorkspace117Props) {
   const [shown, setShown] = useState<Workspace117>(() => {
     const editor = initialEditor;
@@ -629,15 +633,18 @@ export function QuoteWorkspace117({
     >
       {state.page === 'home' ? (
         <QuoteHome117
-          data={drafts !== undefined ? {
+          data={{
             ...ctx.data,
             photos: homePhotos ?? ctx.data.photos,
             feed: {
               ...ctx.data.feed,
-              drafts: drafts.filter((row) => row.sent !== true),
-              waiting: drafts.filter((row) => row.sent === true && row.answer === undefined),
+              ...(homeOrdersToday !== undefined ? { today: homeOrdersToday } : {}),
+              ...(drafts !== undefined ? {
+                drafts: drafts.filter((row) => row.sent !== true),
+                waiting: drafts.filter((row) => row.sent === true && row.answer === undefined),
+              } : {}),
             },
-          } : { ...ctx.data, photos: homePhotos ?? ctx.data.photos }}
+          }}
           night={night}
           textScale={scale}
           onOpen={(action) => {

@@ -110,7 +110,7 @@ import type { RetentionUiPort118 } from '../ui/retentionUi118';
 import { MisPedidos118 } from '../ui/MisPedidos118.web';
 import { readQuoteBinEntries118, restoreQuoteFromBin118 } from '../quote/marks118';
 import { restoreOrderFromBin118 } from '../order/marks118';
-import { abrirDetallePedido118 } from '../ui/gestosAdaptadores118';
+import type { OrderDetailIntentKind118 } from '../order/orderIntent118';
 import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, isPresentationBinEntry555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
@@ -683,6 +683,8 @@ type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
   initialId?: string;
+  /** #657 · Intención inicial declarativa al abrir el detalle (p. ej. cobro, entrega o comprobante). */
+  initialDetailIntent?: OrderDetailIntentKind118;
   /** Abierto desde Avisos: al volver, regresa a la bandeja con el foco en ese aviso. */
   fromNotice?: boolean;
   followOpen?: boolean;
@@ -1709,7 +1711,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setListOnOpen(false);
   };
 
-  const openAgenda = (id?: string, followOpen?: boolean, fromNotice = false): void => {
+  const openAgenda = (
+    id?: string,
+    followOpen?: boolean,
+    fromNotice = false,
+    initialDetailIntent?: OrderDetailIntentKind118,
+  ): void => {
     if (!fromNotice) {
       pendingNoticeIdRef.current = null;
       noticesReturnRef.current = null;
@@ -1726,6 +1733,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           session,
           workshop,
           initialId: id,
+          ...(initialDetailIntent !== undefined ? { initialDetailIntent } : {}),
           ...(fromNotice ? { fromNotice: true } : {}),
           ...(followOpen ? { followOpen: true } : {}),
         });
@@ -2761,11 +2769,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     receivers,
     dismissConflict: (opId) => api.dismissConflict(opId, session.dataScope),
   };
+  // Inicio reutiliza exactamente el mismo useOrders117/readAgenda117 de Agenda, con refresco por snapshot
+  // (incluye marcas laterales, cotizaciones, conflictos y estado de sincronización).
+  const homeOrdersProps: OrdersProps117 = {
+    ...orderBaseProps,
+    snapshot: JSON.stringify([
+      api.orderData?.orders.map((o) => [o.id, o.fields, o.pending, o.archivedAt118 ?? null, o.binnedAt117 ?? null, o.cancelledAt118 ?? null]),
+      api.orderData?.payments, api.orderData?.shifts, api.orderData?.zones,
+      api.quoteData?.quotes, api.pending, api.conflicts, api.failed, api.report?.state,
+    ]),
+  };
 
   const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
     ...orderBaseProps,
     ...(agenda.fromNotice ? { home: returnToNotices, onNoticeBack: returnToNotices } : {}),
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
+    ...(agenda.initialDetailIntent !== undefined ? { initialDetailIntent: agenda.initialDetailIntent } : {}),
     ...(agenda.followOpen === true ? { followOpen: true } : {}),
   } : null;
   const counterSaleDetailOn = counterSaleDetail !== null
@@ -3338,9 +3357,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           canCounterSale117={canCounterSale117}
           canSaveModel117={canWritePermission('catalogo')}
           onOpenOrder118={(orderId, receipt) => {
-            if (receipt === true) abrirDetallePedido118(openAgenda, orderId, '[data-testid="order-receipt"]');
-            else openAgenda(orderId);
+            openAgenda(orderId, false, false, receipt === true ? 'receipt' : undefined);
           }}
+          onOpenOrderIntent118={(orderId, kind) => {
+            openAgenda(orderId, false, false, kind === 'open' ? undefined : kind);
+          }}
+          {...(Platform.OS === 'web' ? { homeOrders: homeOrdersProps } : {})}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
           {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}

@@ -41,6 +41,9 @@ function QuoteHomeBody117({ night, textScale, data, flower, onOpen, gestos }: Qu
   const [binError, setBinError] = React.useState<string | null>(null);
   const keepRef = React.useRef<View>(null);
   const undoRef = React.useRef<View>(null);
+  const orderUndoRef = React.useRef<View>(null);
+  const avisoPedido = gestos?.avisoPedido ?? null;
+  const orderNoticeToken = avisoPedido?.deshacer ? avisoPedido.token : null;
   useGestosInicio118({
     data,
     onOpen,
@@ -75,6 +78,13 @@ function QuoteHomeBody117({ night, textScale, data, flower, onOpen, gestos }: Qu
     }, 0);
     return () => clearTimeout(timer);
   }, [moved]);
+  React.useEffect(() => {
+    if (orderNoticeToken === null) return;
+    const timer = setTimeout(() => {
+      try { (orderUndoRef.current as unknown as HTMLElement | null)?.focus?.({ preventScroll: true }); } catch { /* sin foco */ }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [orderNoticeToken]);
   if (!fontsLoaded && !fontError) return null;
   const width = measured ?? win.width;
   const rawScale = Platform.OS === 'web' ? (textScale ?? 1) : win.fontScale;
@@ -221,6 +231,35 @@ function QuoteHomeBody117({ night, textScale, data, flower, onOpen, gestos }: Qu
           </View>
         </View>
       ) : null}
+      {avisoPedido !== null ? (
+        <View style={styles.orderNoticeWrap}>
+          <View testID="home-order-notice" accessibilityLiveRegion="polite" style={styles.binNotice}>
+            <Text
+              accessibilityLiveRegion="polite"
+              {...(avisoPedido.error === true ? { role: 'alert' } : {})}
+              style={[styles.sheetBody, { color: avisoPedido.error === true ? '#ffd0c7' : '#ffffff', flexShrink: 1 }]}
+            >
+              {avisoPedido.texto}
+            </Text>
+            {avisoPedido.deshacer ? (
+              <Pressable
+                ref={orderUndoRef}
+                testID="home-order-undo"
+                accessibilityRole="button"
+                accessibilityLabel="Deshacer"
+                disabled={avisoPedido.busy === true}
+                onPress={() => {
+                  if (avisoPedido.busy === true) return;
+                  void Promise.resolve(avisoPedido.deshacer?.()).catch(() => undefined);
+                }}
+                style={styles.binUndo}
+              >
+                <Text style={[styles.sheetStrong, { color: '#ffdf9e' }]}>{avisoPedido.busy === true ? 'Deshaciendo…' : 'Deshacer'}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -239,6 +278,7 @@ const styles = StyleSheet.create({
   sheetBody: { fontFamily: 'Jakarta400', fontSize: 14.4, lineHeight: 21 },
   sheetButton: { minHeight: 48, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   binNoticeWrap: { position: 'absolute', left: 20, right: 20, bottom: 20, zIndex: 45, alignItems: 'center' },
+  orderNoticeWrap: { position: 'absolute', left: 20, right: 20, bottom: 84, zIndex: 46, alignItems: 'center' },
   binNotice: { maxWidth: 680, width: '100%', marginTop: 12, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#173653', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   binUndo: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
 });
