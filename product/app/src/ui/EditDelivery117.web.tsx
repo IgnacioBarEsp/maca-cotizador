@@ -184,7 +184,7 @@ function nowOf(props: OrdersProps117): string {
   }
 }
 
-async function loadRules117(
+export async function loadRules117(
   props: OrdersProps117,
   item: AgendaItem117,
 ): Promise<Rules117> {

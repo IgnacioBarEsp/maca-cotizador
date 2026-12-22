@@ -1,0 +1,238 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 656,
+  "change": "portar-agenda-pared-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-agenda-pared-taller-v118 --strict --no-interactive: Change 'portar-agenda-pared-taller-v118' is valid (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "TLDR, proposal, design, tasks, readiness, specs, brownfield-baseline y E-656 presentes en el change y enlazados (21 dic 2026).",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobación local de enlaces relativos en E-656, 10-flujos, README de evidencia y artefactos del change: 0 enlaces rotos (21 dic 2026).",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "E-656 enlazada desde 10-flujos y evidence/README; P-134 sigue en 11-galeria y 08; sin enlaces privados.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Datos ficticios en fixtures y E-656; 46 capturas locales en carpeta temporal no versionada; sin fuentes privadas enlazadas ni secretos.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "Vitest dirigido 131/131 en 15 archivos (pared, acciones, interacción, flujos, ModalDialog117, AppLock, pedidos, Clientes, estilos y ConnectedQuote117) y Edge 46 capturas con errors:[] (21 dic 2026).",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge: teclado/Escape con retorno de foco, hoja modal nativa, PIN real sobre taller inerte, 200 % sin desborde, movimiento reducido sin animaciones, objetivos 48 px y Día/Noche; Vitest montada cubre foco, aria-hidden y anuncios.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "46 capturas locales ficticias en carpeta temporal no versionada: 360/390/850/851/1024/1099/1100/1179/1180/1280, Día/Noche, 200 %, seis estilos y tres cambios de post-it, Clientes 850–1280 y lector Agenda lista a 1179; P-134 conservada en galería.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge con desborde horizontal <=1 px en todos los anchos: barra única desde 851, Clientes lado a lado desde 1100, pared desde 1180, lista #648 debajo y lector a 1179 sin desborde a 100/200 %; cambios de ancho/tema y 200 % verificados.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "Sin cambios en backend/rutas/entidades: la pared consume applyOrder117/editDelivery (baseRevision, ACK opId), archiveOrder118/unarchiveOrder118 y el flujo existente de Cancelar; wall118.actions.test 8/8 y Edge live.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "wall118.test.ts y wall118.actions.test.ts: fecha pasada, día sin envío/zona, pedido cerrado/bloqueado, revisión obsoleta, lastOpId distinto, permiso/sesión y archivo cambiado; Edge: dos sesiones reales, destino inválido, Escape y lostpointercapture.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Sin campos nuevos en order/quote ni segundo almacén de preferencias; lectura de registros/atributos #651/#648 conservada; connectedQuote117Hooks.test.ts PASS tras reordenar retentionPort antes de los returns de carga.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Humo local ficticio en memoria con Edge (46 capturas, errors:[]), centinelas de pagos intactos y dos sesiones; sin despliegue ni operación de producción.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/656",
+      "justification": "DoR #656 PASS 13/13 verificado el 21 de diciembre de 2026; issue OPEN en Residencia MACA 2026 y proposal.md enlaza la URL exacta.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-state",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Base 3c448d17 integra #648/#651/#664; #657 sigue como coordinación de gestos detrás de WallGestureBridge118; #645/#647/#643 cerrados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/656#issuecomment-7938878949",
+      "justification": "Código y diseño con P-134 y las cuatro preguntas. CAS y cambio entre dos sesiones, bloqueo por PIN, teclado/foco, ancho/tema y regreso a lector de lista con mismo almacén. Cero Blockers/Majors.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Revisión local de superficies documentation/ui/backend-api; sin archivos product/server ni product/shared modificados por #656.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Documentación del change, 10-flujos y E-656 actualizados con el estado real y límites de #657, sin capturas privadas versionadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Decisiones registradas: base 3c448d17 con #648/#651; #657 E0 diferido tras WallGestureBridge118; reordenado retentionPort en ConnectedQuote117 para conservar el orden de hooks.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Comparación local ficticia contra P-134/HTML final v1.18 en 11 anchos, Día/Noche, 200 %, seis estilos y Clientes 850–1280; capturas temporales no versionadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Revisión en Edge/Vitest de teclado, menú visible, foco y retorno, hoja modal nativa, PIN real, 200 %, movimiento reducido y equivalencia a gestos; sin lector físico.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Vitest cubre vacío, búsqueda/filtro, avisos offline y conflicto; Edge cubre dos sesiones reales, PIN real y acciones; sin prueba de red real ni permiso denegado en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "La pared solo consume applyOrder117/editDelivery, archiveOrder118/unarchiveOrder118, readAgenda117 y loadRules117; sin backend, rutas ni entidades nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Humo local ficticio en memoria Edge con 46 capturas y errors:[]; sin operación de producción ni Worker real (contratos sin cambios).",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Sin campos nuevos en order/quote, sin segundo almacén de preferencias y lectura v1.17 conservada.",
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-agenda-pared-taller-v118/tasks.md",
+      "justification": "node ./.project-constructor/openspec.mjs validate portar-agenda-pared-taller-v118 --strict --no-interactive: Change is valid (21 dic 2026); OpenSpec local 1.6.0.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+      "justification": "Vitest dirigido 131/131; suite completa 277 archivos y 3573/3573 PASS; wall118 18/18; flowContract 11/11; Edge 46 capturas errors:[] (21 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change portar-agenda-pared-taller-v118: PASS residency-state-review: portar-agenda-pared-taller-v118; PASS private-sources: 16 carpetas privadas ignoradas y sin archivos rastreados (21 dic 2026); git diff --check sin salida.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la capa de pared/gestos y la integración de marco al estado integrado de #648/#651; la Agenda vuelve a la lista ancha y el marco a la barra/preferencias vigentes, conservando pedidos, pagos, folios, historial, entregas y preferencias compatibles.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
+    "justification": "Rollback ensayado en worktree temporal: revertir 23fdca6e y 021fbbf5 sobre 021fbbf5 iguala el árbol de 4fc43025 (git diff --quiet 0; tree-id a4fb7e9e); en la base revertida pasan 5 archivos dirigidos (26/26), incluida compatibilidad de lectura/escritura con el mismo almacén. En Edge, volver de pared a lista a 1179 sin recargar conserva sesión y snapshot sin escrituras, fecha/historial/marcas/pagos y 0 px de desborde a 100/200 %. Sin migración ni Worker real."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/656#issuecomment-7938878949",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
