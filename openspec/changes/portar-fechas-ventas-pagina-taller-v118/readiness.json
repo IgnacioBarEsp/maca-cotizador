@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 653,
+  "change": "portar-fechas-ventas-pagina-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-fechas-ventas-pagina-taller-v118 --strict --no-interactive: PASS tras corregir la spec; pendiente repetir tras cualquier ajuste final.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": "Artefactos de propuesta corregidos creados; falta evidencia de implementación y actualizaciones documentales que exija la revisión.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": "Enlaces públicos de #653/#596/#648/#651 y enlaces relativos internos por comprobar tras la implementación.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": "Los documentos críticos existentes están a dos saltos; falta verificar el estado documental final.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": "Sin datos reales, recortes privados ni reseñas reales versionadas o citadas; queda por ejecutar la revisión final de privacidad y neutralidad.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": "Pendiente de implementación: pruebas dirigidas de Fechas, Ventas y Mi página con datos ficticios, después de la base compartida.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": "Pendiente de implementación: teclado, foco, 48 px, 200 %, Día/Noche y movimiento reducido en las tres pantallas.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": "Pendiente: capturas privadas ficticias fuera del repositorio y comparación con HTML final P-134.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": "Pendiente: 360, 390, 851/1024 y 1280 px, 200 % sin desborde horizontal.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": "Pendiente: entidades laterales versionadas calendarMeta118/pageMeta118, validación, permisos, proyección pública aditiva y compatibilidad v1.17 congelada.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": "Pendiente: versión/ID inválidos, lateral huérfano, entradas inválidas, revisión obsoleta, sesión revocada, foto de referencia y fallo de escritura.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": "Pendiente: lector y escritor v1.17 congelados frente a registros nuevos (canónicos + laterales), old writer posterior, IDs/versiones estables, respuesta pública antigua y rollback de código sin instantánea.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": "Pendiente: smoke local sintético con Worker/D1 local desechable si aplica, sin datos reales.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": "Pendiente: sin migración de esquema; comprobar lectura/escritura de canónicos y laterales con D1 local sintética y despliegue Worker→web.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": "Pendiente: rollback sólo de código sin instantánea: web y luego Worker, canónicos y laterales intactos, re-despliegue reaplica válidos y descarta huérfanos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "pending",
+      "evidence": "Pendiente: conservar fechas, página, reseñas, fotos, pedidos, pagos y laterales sin reescritura destructiva ni pérdida de escrituras v1.17.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": "Pendiente: CAS/reintentos de laterales, concurrencia de dos teléfonos en fechas/página, rebase de listas y poda segura de huérfanos.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653",
+      "justification": "Issue #653 con DoR PASS 13/13 y alcance F19–F21; proposal.md enlaza la URL exacta y el plan maestro #596.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente de implementación y revisión independiente de código y diseño; la corrección de la revisión previa queda reflejada en la spec.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente de evidencia del candidato sobre las cuatro superficies declaradas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/brownfield-baseline.md",
+      "justification": "Pendiente de revisión cualitativa final y verificación de propiedad documental.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Decisiones registradas: laterales calendarMeta118/pageMeta118 versionados con ID estable, JSON canónicos intactos, quitaEspecial reversible y no retroactiva, ocultos no públicos, 72 h y rollback de código sin instantánea; pendiente evidencia de implementación.",
+      "profileCondition": null
+    },
+    {
+      "id": "v117-frozen-compatibility",
+      "kind": "automatic",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/tasks.md",
+      "justification": "Pendiente: lector y escritor v1.17 congelados frente a registros nuevos, old writer posterior, IDs/versiones estables y rollback sin instantánea, todo local y sintético.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/brownfield-baseline.md",
+      "justification": "Pendiente: capturas ficticias del candidato contra HTML final P-134, fuera del repositorio y sin recortes privados.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente: revisión con teclado, foco, retorno, lector de pantalla y movimiento reducido.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente: estados de carga/vacío/error/sesión revocada y recuperación de borrador.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente de contrato público aditivo, validación de laterales, permisos y compatibilidad Worker implementados.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente de smoke local sintético sin datos reales.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Decisión registrada: no extender JSON canónicos; laterales versionados con ID global, Worker nuevo primero, web nueva después, old writer intacto y rollback de código sin snapshot; pendiente prueba congelada.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente de confirmación de que no se reescriben datos existentes y que las pruebas no tocan datos reales.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente: ensayo de rollback de código sin instantánea, lectura v1.17 de registros nuevos y re-despliegue con copia sintética.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/design.md",
+      "justification": "Pendiente: revisión de proyección pública, reseña oculta/destacada, metadatos huérfanos, fotos de referencia, retención y ausencia de recortes privados.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "spec-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/653",
+      "justification": "Pendiente: nueva revisión de esta propuesta corregida y resolución de observaciones antes de implementar.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir sólo código: primero la Web nueva y después, si aplica, el Worker. Conservar canónicos y laterales calendarMeta118/pageMeta118 en records; no restaurar ninguna instantánea ni sobrescribir escrituras posteriores de v1.17. La web v1.17 lee/escribe JSON canónicos sin tocar laterales; al re-desplegar la versión nueva se reaplican laterales válidos por ID+versión y se ignoran/podan huérfanos. Probar con lector/escritor v1.17 congelados y datos ficticios locales.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verificará con prueba local sintética de rollback y re-despliegue tras la implementación; no se ejecutó todavía."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

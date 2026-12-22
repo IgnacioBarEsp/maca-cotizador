@@ -21,11 +21,19 @@ import {
   priceNeedsReview117,
   priceSelection117,
   priceStatus117,
+  pausedRows117,
   publishesPrice117,
   showAllPrices117,
   type PriceAction117,
 } from '../../../shared/src/domain/page-prices117';
 import { resolveShowcase117, showcaseRowLabel117 } from '../../../shared/src/domain/public-page117';
+import {
+  resolveFeaturedReview118,
+  reviewMeta118For,
+  type PageMeta118,
+  type PageReviewMeta118,
+  type PageReviewSource118,
+} from '../../../shared/src/domain/sidecars118';
 import { formatMoney } from '../catalog/format';
 import { MY_PAGE_COPY_117 } from '../page/myPageCopy117';
 import { pageSaveError117, priceRows117 } from '../page/pageStore117';
@@ -52,7 +60,19 @@ type DraftRamo117 = {
   photoKey: string | null;
 };
 type DraftFoto117 = { kind: 'fotos'; slot: NosotrasSlot117; key: string | null };
-type DraftResena117 = { kind: 'resenas'; id: string; key: string; alt: string; visible: boolean; isNew: boolean };
+type DraftResena117 = {
+  kind: 'resenas';
+  id: string;
+  key: string;
+  alt: string;
+  visible: boolean;
+  isNew: boolean;
+  source: PageReviewSource118 | '';
+  quote: string;
+  tag: string;
+  background: string;
+  featured: boolean;
+};
 type DraftPost117 = {
   kind: 'redes';
   id: string;
@@ -131,8 +151,34 @@ function ramoDraft117(b: PageBouquet117): DraftRamo117 {
   };
 }
 
-function reviewDraft117(review: PageReview117, isNew: boolean): DraftResena117 {
-  return { kind: 'resenas', id: review.id, key: review.key, alt: review.alt, visible: review.visible, isNew };
+function reviewDraft117(
+  review: PageReview117,
+  isNew: boolean,
+  meta?: PageReviewMeta118,
+  featured = false,
+): DraftResena117 {
+  return {
+    kind: 'resenas',
+    id: review.id,
+    key: review.key,
+    alt: review.alt,
+    visible: review.visible,
+    isNew,
+    source: meta?.source ?? '',
+    quote: meta?.quote ?? '',
+    tag: meta?.tag ?? '',
+    background: meta?.background ?? '',
+    featured,
+  };
+}
+
+function cleanReviewMeta117(draft: DraftResena117): PageReviewMeta118 {
+  const out: PageReviewMeta118 = { id: draft.id, key: draft.key };
+  if (draft.source !== '') out.source = draft.source;
+  if (draft.quote.trim() !== '') out.quote = draft.quote.trim();
+  if (draft.tag.trim() !== '') out.tag = draft.tag.trim();
+  if (draft.background.trim() !== '') out.background = draft.background.trim();
+  return out;
 }
 
 function postDraft117(post: PagePost117, isNew: boolean): DraftPost117 {
@@ -154,6 +200,7 @@ function previewHtml117(
   source: PageSource117,
   draft: Draft117 | null,
   photoUrls: ReadonlyMap<string, string>,
+  view: View117 = 'home',
 ): string {
   const rows = priceRows117(source);
   const anyVisibleUnreviewed = source.bouquets.some((b) => b.page.visible && b.costUnreviewed);
@@ -162,6 +209,7 @@ function previewHtml117(
     const uri = photoUrls.get(key);
     return uri ? `<img src="${escapeHtml117(uri)}" alt="${escapeHtml117(alt)}">` : '';
   };
+  const activeClass = (section: View117): string => (view === section ? ' active' : '');
   const ramos = source.bouquets
     .map((b) => {
       const visible = draft?.kind === 'ramos' && draft.id === b.id ? draft.visible : b.page.visible;
@@ -189,16 +237,44 @@ function previewHtml117(
   }).join('');
 
   let reviews = (source.page.reviews ?? []).map((review) => ({ ...review }));
+  const effectiveMeta: PageMeta118 = {
+    version: 1,
+    ...(source.meta?.featuredReviewId === undefined ? {} : { featuredReviewId: source.meta.featuredReviewId }),
+    reviews: (source.meta?.reviews ?? []).map((entry) => ({ ...entry })),
+  };
   if (draft?.kind === 'resenas') {
     const found = reviews.findIndex((review) => review.id === draft.id);
     const next: PageReview117 = { id: draft.id, key: draft.key, alt: draft.alt, visible: draft.visible };
     if (found >= 0) reviews[found] = next;
     else reviews = [next, ...reviews];
+    const metaAt = effectiveMeta.reviews.findIndex((entry) => entry.id === draft.id);
+    const cleanMeta = cleanReviewMeta117(draft);
+    if (metaAt >= 0) effectiveMeta.reviews[metaAt] = cleanMeta;
+    else effectiveMeta.reviews.push(cleanMeta);
+    if (draft.featured) effectiveMeta.featuredReviewId = draft.id;
+    else if (effectiveMeta.featuredReviewId === draft.id) delete effectiveMeta.featuredReviewId;
   }
-  const reviewsHtml = reviews
-    .filter((review) => review.visible && isPageImageKey117(review.key))
-    .map((review) => `<figure>${photos(review.key, review.alt)}<figcaption>${escapeHtml117(review.alt)}</figcaption></figure>`)
-    .join('');
+  const visibleReviews = reviews.filter((review) => review.visible && isPageImageKey117(review.key));
+  const featuredId = resolveFeaturedReview118(visibleReviews, effectiveMeta);
+  const labelSource = (value: PageReviewSource118 | undefined): string => {
+    if (value === 'whatsapp') return 'WhatsApp';
+    if (value === 'instagram') return 'Instagram';
+    if (value === 'facebook') return 'Facebook';
+    return 'Reseña';
+  };
+  const reviewCard = (review: PageReview117, featured: boolean): string => {
+    const meta = reviewMeta118For(review, effectiveMeta);
+    const style = meta?.background ? ` style="background:${escapeHtml117(meta.background)}"` : '';
+    const quote = meta?.quote ? `<blockquote>${escapeHtml117(meta.quote)}</blockquote>` : '';
+    const tag = meta?.tag ? `<span class="reviewTag">${escapeHtml117(meta.tag)}</span>` : '';
+    const source = meta?.source ? `<small class="reviewSource">${escapeHtml117(labelSource(meta.source))}${featured ? ' · Reseña destacada' : ''}</small>` : '';
+    return `<figure class="polaroid${featured ? ' featured' : ''}"${style}>${photos(review.key, review.alt)}${source}${quote}<figcaption>${escapeHtml117(meta?.tag ?? review.alt)}</figcaption>${tag}</figure>`;
+  };
+  const featuredReview = featuredId === null ? null : visibleReviews.find((review) => review.id === featuredId) ?? null;
+  const otherReviews = visibleReviews.filter((review) => review.id !== featuredId);
+  const reviewsHtml = featuredReview
+    ? `${reviewCard(featuredReview, true)}<div class="deck">${otherReviews.map((review) => reviewCard(review, false)).join('')}</div>`
+    : '<p>Pronto compartiremos más reseñas.</p>';
 
   let posts = source.posts.map((post) => ({ ...post }));
   if (draft?.kind === 'redes') {
@@ -222,19 +298,46 @@ function previewHtml117(
     .join('');
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>MACA · Vista previa local</title><style>
-body{margin:0;padding:20px;background:#fffcf6;color:#183551;font:16px/1.5 system-ui,sans-serif}
-header{padding-bottom:12px;border-bottom:1px solid #dcd6c9;margin-bottom:18px}
+:root{color-scheme:light}
+body{margin:0;padding:20px;background:#fbf8f1;color:#183551;font:16px/1.5 system-ui,sans-serif}
+header{padding-bottom:12px;border-bottom:1px solid #e1d9ca;margin-bottom:18px}
 h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.2}
 h1{font-size:2rem;margin:0} h2{margin:6px 0;font-size:1.35rem}
-section{margin:22px 0} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
-.card{border-top:1px solid #e3e2dc;padding-top:10px} img{max-width:100%;height:auto;border-radius:8px}
-figure{margin:0} small,p{color:#516173} .price{display:block;color:#183551;font-family:Georgia,serif;font-size:1.1rem}
+section{margin:22px 0;scroll-margin-top:12px;padding:10px;border-radius:12px;transition:background .18s}
+section.active{background:#fff7e8;box-shadow:0 0 0 1px #e1d9ca}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+.card{border-top:1px solid #e3e2dc;padding-top:10px} img{max-width:100%;height:auto;border-radius:8px;display:block}
+figure{margin:0} small,p,figcaption{color:#516173} .price{display:block;color:#183551;font-family:Georgia,serif;font-size:1.1rem}
+.polaroid{max-width:340px;margin:0 auto 16px;padding:12px 12px 16px;border-radius:4px;background:#fffdf8;box-shadow:0 10px 24px -18px #183551;border:1px solid #e1d9ca}
+.polaroid img{width:100%;border-radius:2px}.polaroid blockquote{margin:10px 0 6px;font-family:Georgia,serif;font-size:1.2rem;line-height:1.35}.polaroid figcaption{font-size:.9rem}
+.polaroid.featured{transform:rotate(-.6deg)}.deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.deck .polaroid{margin:0}
+.reviewTag{display:inline-block;margin-top:6px;padding:3px 8px;border-radius:999px;background:#e9dcc7;color:#5b4022;font-size:.8rem;font-weight:600}
+.reviewSource{display:block;margin-top:4px;font-weight:600;color:#286048}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.polaroid img{object-fit:cover}
 </style></head><body><header><h1>Mi página</h1></header>
-<section><h2>Ramos y precios</h2><div class="grid">${ramos || '<p>Pronto tendremos ramos para mostrar.</p>'}</div></section>
-<section><h2>Fotos de Nosotras</h2><div class="grid">${nosotras}</div></section>
-<section><h2>Reseñas</h2><div class="grid">${reviewsHtml || '<p>Pronto compartiremos más reseñas.</p>'}</div></section>
-<section><h2>Blog y redes</h2><div class="grid">${postsHtml || '<p>Aún no hay publicaciones aquí.</p>'}</div></section>
+<section data-preview-section="ramos" class="sectionRamos${activeClass('ramos')}"><h2>Ramos y precios</h2><div class="grid">${ramos || '<p>Pronto tendremos ramos para mostrar.</p>'}</div></section>
+<section data-preview-section="vitrina" class="sectionVitrina${activeClass('vitrina')}"><h2>Vitrina 3D</h2><div class="grid">${showcasePreview117(source, draft, photos)}</div></section>
+<section data-preview-section="nosotras" class="sectionNosotras${activeClass('fotos')}"><h2>Fotos de Nosotras</h2><div class="grid">${nosotras}</div></section>
+<section data-preview-section="resenas" class="sectionResenas${activeClass('resenas')}"><h2>Reseñas</h2>${reviewsHtml}</section>
+<section data-preview-section="redes" class="sectionRedes${activeClass('redes')}"><h2>Blog y redes</h2><div class="grid">${postsHtml || '<p>Aún no hay publicaciones aquí.</p>'}</div></section>
 </body></html>`;
+}
+
+function showcasePreview117(
+  source: PageSource117,
+  draft: Draft117 | null,
+  photos: (key: string | null | undefined, alt: string) => string,
+): string {
+  const visible = source.bouquets.filter((b) => {
+    const shown = draft?.kind === 'ramos' && draft.id === b.id ? draft.visible : b.page.visible;
+    return shown && b.page.glb;
+  });
+  const id = resolveShowcase117(visible.map((b) => ({ id: b.id, ...(b.page.glb ? { glb: b.page.glb } : {}) })), source.page.featuredModelId);
+  const lead = visible.find((b) => b.id === id);
+  return lead
+    ? `<article class="card">${photos(lead.photoKey, lead.name)}<h2>${escapeHtml117(lead.name)}</h2><small>${escapeHtml117(showcaseRowLabel117(lead.name))} · ${escapeHtml117(MY_PAGE_COPY_117.modelLocal)}</small></article>`
+    : '';
 }
 
 export function MyPage117(props: MyPageProps117) {
@@ -270,6 +373,14 @@ export function MyPage117(props: MyPageProps117) {
   toastRef.current = toast;
 
   const [view, setView] = useState<View117>('home');
+  const [previewOpen, setPreviewOpen] = useState<boolean>(() => {
+    try {
+      return typeof sessionStorage === 'undefined' || sessionStorage.getItem('maca-mypage-preview118') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const previewFrameRef = useRef<HTMLIFrameElement | null>(null);
   const [draft, setDraft] = useState<Draft117 | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   // Como v1.17 (#mpError): el error de validación del borrador va junto a «Guardar cambios» y recibe el foco cada vez.
@@ -491,6 +602,21 @@ export function MyPage117(props: MyPageProps117) {
     return null;
   }
 
+  useEffect(() => {
+    if (!previewOpen) return;
+    const frame = previewFrameRef.current;
+    const contentWindow = (frame as unknown as { contentWindow?: Window | null } | null)?.contentWindow;
+    if (!contentWindow) return;
+    try {
+      const section = view === 'home' ? 'ramos' : view === 'fotos' ? 'nosotras' : view;
+      const target = contentWindow.document.querySelector(`[data-preview-section="${section}"]`);
+      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    } catch {
+      // La vista previa es local y decorativa: si no se puede sincronizar, sigue mostrando el documento.
+    }
+  }, [view, previewOpen, draft, source]);
+
   const src = source;
   if (!src) {
     return (
@@ -562,6 +688,18 @@ export function MyPage117(props: MyPageProps117) {
 
   const openPreview = (): void => previewRef.current?.();
 
+  const togglePreviewOpen = (): void => {
+    setPreviewOpen((current) => {
+      const next = !current;
+      try {
+        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('maca-mypage-preview118', next ? '1' : '0');
+      } catch {
+        // Preferences de sesión no disponibles: conserva el estado en memoria.
+      }
+      return next;
+    });
+  };
+
   const pricePanel = (() => {
     const buttons = priceButtons117(priceMode, rows);
     const status = priceStatus117(priceMode, rows);
@@ -578,12 +716,76 @@ export function MyPage117(props: MyPageProps117) {
       });
       if (ok) setShowChooser(false);
     };
+    const paused = pausedRows117(priceMode, rows);
+    const anyVisibleUnreviewed = src.bouquets.some((b) => b.page.visible && b.costUnreviewed);
+    const example = src.bouquets.find((b) => b.page.visible);
+    const reviewCosts = async (): Promise<void> => {
+      const ok = await commit({ kind: 'review-costs' });
+      if (ok) setToast({ text: 'Costos revisados · vigentes por 72 horas' });
+    };
     return (
       <section className="stack" aria-label="Precios «Desde»">
         <h2>Precios «Desde»</h2>
+        <div className="mpPriceCards" role="group" aria-label="Modo de precios">
+          {([
+            ['off', 'Sin precios', 'Se ocultan todos los importes.'],
+            ['all', 'Todos con «desde»', 'Cada ramo visible muestra su precio.'],
+            ['some', 'Solo algunos', 'Tú eliges qué ramos muestran su precio.'],
+          ] as const).map(([mode, title, detail]) => (
+            <button
+              key={mode}
+              type="button"
+              className={`mpPriceCard${priceMode === mode ? ' isOn' : ''}`}
+              data-testid={`mypage-price-card-${mode}`}
+              aria-pressed={priceMode === mode}
+              disabled={ro}
+              onClick={() => {
+                if (mode === 'off') void apply(hidePrices117(src.page.priceDecision));
+                else if (mode === 'all') void apply(showAllPrices117(rows, nowIso(), newId()));
+                else openChooser();
+              }}
+            >
+              <span className="mpPriceCardArt" aria-hidden="true"><i /><i /><i /></span>
+              <strong>{title}</strong>
+              <small>{detail}</small>
+            </button>
+          ))}
+        </div>
+        {example ? (
+          <small className="mpPriceExample">
+            Ejemplo: {example.name}
+            {example.page.price && Object.keys(example.page.price.sizes).length > 0
+              ? ` · Desde ${formatMoney(Math.min(...Object.values(example.page.price.sizes)))} MXN`
+              : ' · Sin precio autorizado'}
+          </small>
+        ) : null}
         <div className="mpPriceRow">
           <p role="status" data-testid="mypage-price-status">{status}</p>
         </div>
+        <small className="mpFieldHelp">La revisión de costos vale 72 horas; si vence, el precio se pausa.</small>
+        {anyVisibleUnreviewed ? (
+          <div className="mpCostNotice">
+            <span>Hay costos por revisar o vencidos para los ramos visibles.</span>
+            <div className="mpActions">
+              <button
+                type="button"
+                className="btn light"
+                data-testid="mypage-review-costs"
+                disabled={ro}
+                onClick={() => { void reviewCosts(); }}
+              >
+                Ya revisé los costos de hoy
+              </button>
+              {props.openMaterials ? (
+                <button type="button" className="link" data-testid="mypage-open-materials" onClick={props.openMaterials}>
+                  Ver Flores e insumos
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : paused.length > 0 ? (
+          <p className="mpCostNotice" role="status">Precios en pausa por costos sin revisar.</p>
+        ) : null}
         <div className="mpActions">
           {buttons.hide !== null ? (
             <button
@@ -665,19 +867,36 @@ export function MyPage117(props: MyPageProps117) {
   };
 
   const previewFrame = (): ReactElement => (
-    <aside id="mpSide" className="mpSide" aria-label="Vista previa local">
+    <aside id="mpSide" className={`mpSide${previewOpen ? '' : ' isCollapsed'}`} aria-label="Vista previa local">
       <div className="mpStrip">
         <strong>Vista previa local</strong>
-        <button type="button" className="link" onClick={openPreview}>Ampliar</button>
+        <span className="mpStripActions">
+          <button
+            type="button"
+            className="link mpPreviewToggle"
+            data-testid="mypage-preview-toggle"
+            aria-expanded={previewOpen}
+            aria-controls="mpGlass"
+            onClick={togglePreviewOpen}
+          >
+            {previewOpen ? 'Ocultar' : 'Mostrar'}
+          </button>
+          <button type="button" className="link" onClick={openPreview}>Ampliar</button>
+        </span>
       </div>
-      <iframe
-        id="mpGlass"
-        title="Vista previa local de MACA"
-        sandbox="allow-same-origin"
-        referrerPolicy="no-referrer"
-        srcDoc={previewHtml117(src, draft, photoUrls)}
-        className="mpPreviewFrame"
-      />
+      {previewOpen ? (
+        <iframe
+          ref={previewFrameRef}
+          id="mpGlass"
+          title="Vista previa local de MACA"
+          sandbox="allow-same-origin"
+          referrerPolicy="no-referrer"
+          srcDoc={previewHtml117(src, draft, photoUrls, view)}
+          className="mpPreviewFrame"
+        />
+      ) : (
+        <p className="mpPreviewCollapsed">Vista previa oculta en esta sesión.</p>
+      )}
     </aside>
   );
 
@@ -821,7 +1040,27 @@ export function MyPage117(props: MyPageProps117) {
 
   const saveDraftReview = async (): Promise<void> => {
     if (!draft || draft.kind !== 'resenas') return;
-    const alt = draft.alt.trim();
+    const quote = draft.quote.trim();
+    const tag = draft.tag.trim();
+    const background = draft.background.trim();
+    if (quote.length > 260) {
+      failDraft('La cita puede tener hasta 260 caracteres.');
+      return;
+    }
+    if (tag.length > 40) {
+      failDraft('El motivo puede tener hasta 40 caracteres.');
+      return;
+    }
+    if (background !== '' && !/^#[0-9A-Fa-f]{6}$/.test(background)) {
+      failDraft('Escribe el fondo como #RRGGBB.');
+      return;
+    }
+    if (draft.source !== '' && draft.source !== 'whatsapp' && draft.source !== 'instagram' && draft.source !== 'facebook') {
+      failDraft('Elige WhatsApp, Instagram o Facebook.');
+      return;
+    }
+    let alt = draft.alt.trim();
+    if (!alt) alt = (tag || quote).slice(0, 120);
     if (!alt) {
       failDraft('Describe la imagen de la reseña.');
       return;
@@ -834,12 +1073,19 @@ export function MyPage117(props: MyPageProps117) {
       failDraft('Elige una imagen antes de guardar.');
       return;
     }
+    if (draft.featured && !draft.visible) {
+      failDraft('Solo una reseña visible puede destacarse.');
+      return;
+    }
     const review: PageReview117 = { id: draft.id, key: draft.key, alt, visible: draft.visible };
+    const meta = cleanReviewMeta117({ ...draft, alt });
     const prepared = preparedPhotos([draft.key]);
     const ok = await commit({
       kind: 'review',
       action: draft.isNew ? 'add' : 'update',
       review,
+      meta,
+      featured: draft.featured,
       ...(prepared ? { photos: prepared } : {}),
     });
     if (ok) {
@@ -852,14 +1098,22 @@ export function MyPage117(props: MyPageProps117) {
     if (!draft || draft.kind !== 'resenas' || draft.isNew) return;
     const previous = (src.page.reviews ?? []).find((review) => review.id === draft.id);
     if (!previous) return;
+    const previousMeta = reviewMeta118For(previous, src.meta);
+    const previousFeatured = resolveFeaturedReview118(src.page.reviews ?? [], src.meta) === previous.id;
     const ok = await commit({ kind: 'review', action: 'remove', id: previous.id });
     if (!ok) return;
     setDraft(null);
     setToast({
-      text: 'Reseña quitada.',
+      text: 'Reseña borrada.',
       undo: () => {
         void (async () => {
-          const restored = await commit({ kind: 'review', action: 'add', review: previous });
+          const restored = await commit({
+            kind: 'review',
+            action: 'add',
+            review: previous,
+            ...(previousMeta ? { meta: { ...previousMeta } } : {}),
+            featured: previousFeatured,
+          });
           if (restored) setToast(null);
         })();
       },
@@ -1037,6 +1291,67 @@ export function MyPage117(props: MyPageProps117) {
         {draftNode.kind === 'resenas' ? (
           <>
             <label>
+              <span>Red de la reseña</span>
+              <select
+                data-testid="mypage-review-source"
+                value={draftNode.source}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value as PageReviewSource118 | '';
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, source: value } : current));
+                }}
+              >
+                <option value="">Sin red</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+              </select>
+            </label>
+            <label>
+              <span>Cita de la reseña (opcional)</span>
+              <textarea
+                rows={3}
+                data-testid="mypage-review-quote"
+                maxLength={260}
+                value={draftNode.quote}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, quote: value } : current));
+                }}
+              />
+            </label>
+            <label>
+              <span>Motivo o pedido (opcional)</span>
+              <input
+                type="text"
+                data-testid="mypage-review-tag"
+                maxLength={40}
+                value={draftNode.tag}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, tag: value } : current));
+                }}
+              />
+            </label>
+            <label>
+              <span>Fondo de la polaroid (opcional, #RRGGBB)</span>
+              <input
+                type="text"
+                data-testid="mypage-review-background"
+                maxLength={7}
+                placeholder="#f5e6d8"
+                value={draftNode.background}
+                disabled={ro}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, background: value } : current));
+                }}
+              />
+            </label>
+            <small className="mpFieldHelp">La cita, red, motivo y fondo viven aparte de la lista canónica; nunca se publican si ocultas o quitas la reseña.</small>
+            <label>
               <span>Describe la reseña para quien no la ve</span>
               <textarea
                 rows={5}
@@ -1050,7 +1365,7 @@ export function MyPage117(props: MyPageProps117) {
                 }}
               />
             </label>
-            <small className="mpFieldHelp">Recorta la imagen para que no se vean nombres, teléfonos ni datos del pedido.</small>
+            <small className="mpFieldHelp">Elige capturas con permiso y sin nombres, teléfonos ni datos del pedido. No pegues recortes privados.</small>
             <div className="mpPhoto">
               {thumb(draftNode.key ? draftNode.key : null, draftNode.alt || 'Imagen de reseña', 'mpSquare')}
               <div>
@@ -1072,10 +1387,25 @@ export function MyPage117(props: MyPageProps117) {
                 disabled={ro}
                 onChange={(event) => {
                   const checked = event.target.checked;
-                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, visible: checked } : current));
+                  setDraft((current) => (current && current.kind === 'resenas'
+                    ? { ...current, visible: checked, ...(checked ? {} : { featured: false }) }
+                    : current));
                 }}
               />
               <span>Mostrar en mi página</span>
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                data-testid="mypage-review-featured"
+                checked={draftNode.featured}
+                disabled={ro || !draftNode.visible}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraft((current) => (current && current.kind === 'resenas' ? { ...current, featured: checked } : current));
+                }}
+              />
+              <span>Destacar como reseña principal</span>
             </label>
           </>
         ) : null}
@@ -1186,7 +1516,7 @@ export function MyPage117(props: MyPageProps117) {
               disabled={ro}
               onClick={() => { void removeDraftReview(); }}
             >
-              Quitar reseña
+              Borrar reseña
             </button>
           ) : null}
           {draftNode.kind === 'redes' && !draftNode.isNew ? (
@@ -1262,10 +1592,10 @@ export function MyPage117(props: MyPageProps117) {
             </span>
           </button>
           <button type="button" className="item" data-testid="mypage-open-resenas" onClick={() => openSection('resenas')}>
-            {thumb(reviews[0]?.key, 'Reseñas')}
+            {thumb(reviews.find((review) => review.visible)?.key, 'Reseñas')}
             <span className="grow">
               <b>Reseñas</b>
-              <small>{visibleCountLabel117(reviewCount.shown, reviewCount.total)}</small>
+              <small>{visibleCountLabel117(reviewCount.shown, reviewCount.total)}{src.meta?.featuredReviewId ? ' · destacada' : ''}</small>
             </span>
           </button>
           <button type="button" className="item" data-testid="mypage-open-redes" onClick={() => openSection('redes')}>
@@ -1464,6 +1794,83 @@ export function MyPage117(props: MyPageProps117) {
     </>
   );
 
+  const featuredReviewId = resolveFeaturedReview118(reviews, src.meta);
+  const featuredReview = featuredReviewId === null
+    ? null
+    : reviews.find((review) => review.id === featuredReviewId && review.visible) ?? null;
+  const visibleReviews = reviews.filter((review) => review.visible);
+  const otherVisibleReviews = visibleReviews.filter((review) => review.id !== featuredReviewId);
+  const hiddenReviews = reviews.filter((review) => !review.visible);
+  const openReviewDraft = (review: PageReview117): void => {
+    setDraftError(null);
+    setDraft(reviewDraft117(
+      review,
+      false,
+      reviewMeta118For(review, src.meta),
+      featuredReviewId === review.id,
+    ));
+  };
+  const reviewMetaLine = (review: PageReview117): string => {
+    const meta = reviewMeta118For(review, src.meta);
+    if (!meta) return 'Imagen de reseña';
+    const parts: string[] = [];
+    if (meta.source === 'whatsapp') parts.push('WhatsApp');
+    else if (meta.source === 'instagram') parts.push('Instagram');
+    else if (meta.source === 'facebook') parts.push('Facebook');
+    if (meta.tag) parts.push(meta.tag);
+    if (meta.quote) parts.push(`«${meta.quote.length > 54 ? `${meta.quote.slice(0, 54)}…` : meta.quote}»`);
+    return parts.join(' · ') || 'Imagen de reseña';
+  };
+  const reviewRow = (review: PageReview117, featured: boolean) => {
+    const meta = reviewMeta118For(review, src.meta);
+    return (
+      <div
+        className={`mpRow mpReviewRow${featured ? ' isFeatured' : ''}`}
+        key={review.id}
+        data-testid={`mypage-review-${review.id}`}
+        style={meta?.background ? { background: meta.background } : undefined}
+      >
+        <button type="button" className="item" onClick={() => openReviewDraft(review)}>
+          {thumb(review.key, review.alt || 'Imagen de reseña')}
+          <span className="grow">
+            <b>{featured ? 'Reseña destacada' : (meta?.tag || review.alt || 'Imagen de reseña')}</b>
+            <small>{reviewMetaLine(review)}</small>
+            <span className={review.visible ? 'mpStatusTag' : 'mpOffTag'}>{review.visible ? 'Visible' : 'Guardada · no se ve'}</span>
+          </span>
+        </button>
+        <div className="mpActions">
+          {review.visible ? (
+            <button
+              type="button"
+              className="link"
+              data-testid={`mypage-review-feature-${review.id}`}
+              aria-label={featured ? `Quitar destacada ${review.alt || 'Imagen de reseña'}` : `Destacar ${review.alt || 'Imagen de reseña'}`}
+              aria-pressed={featured}
+              disabled={ro}
+              onClick={() => {
+                void (async () => {
+                  const ok = await commit({ kind: 'featured', id: featured ? null : review.id });
+                  if (ok && !featured) setToast({ text: 'Reseña destacada en la vista previa' });
+                })();
+              }}
+            >
+              {featured ? 'Γÿà Destacada' : 'Γÿå Destacar'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="link"
+            disabled={ro}
+            aria-label={`${review.visible ? 'Ocultar' : 'Volver a poner'} ${review.alt || 'Imagen de reseña'}`}
+            onClick={() => { void toggleReview(review); }}
+          >
+            {review.visible ? 'Ocultar' : 'Volver a poner'}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const resenasView = (
     <>
       <header className="head">
@@ -1480,45 +1887,28 @@ export function MyPage117(props: MyPageProps117) {
             disabled={ro}
             onClick={() => {
               setDraftError(null);
-              setDraft(reviewDraft117({ id: newId(), key: '', alt: '', visible: true }, true));
+              setDraft(reviewDraft117({ id: newId(), key: '', alt: '', visible: true }, true, undefined, false));
             }}
           >
             Agregar reseña
           </button>
         </div>
-        <p className="mpNote">Elige capturas con permiso y sin nombres, teléfonos ni fotos de perfil.</p>
+        <p className="mpNote">Elige capturas con permiso y sin nombres, teléfonos ni fotos de perfil. No uses recortes privados ajenos a tu taller.</p>
         <div>
-          {reviews.length === 0 ? <p>Aún no hay publicaciones aquí.</p> : null}
-          {reviews.map((review) => (
-            <div className="mpRow" key={review.id} data-testid={`mypage-review-${review.id}`}>
-              <button
-                type="button"
-                className="item"
-                onClick={() => { setDraftError(null); setDraft(reviewDraft117(review, false)); }}
-              >
-                {thumb(review.key, review.alt || 'Imagen de reseña')}
-                <span className="grow">
-                  <b>{review.alt || 'Imagen de reseña'}</b>
-                  <small>Imagen de reseña</small>
-                  <span className={review.visible ? 'mpStatusTag' : 'mpOffTag'}>{review.visible ? 'Visible' : 'Oculto'}</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="link"
-                disabled={ro}
-                aria-label={`${review.visible ? 'Ocultar' : 'Mostrar'} ${review.alt || 'Imagen de reseña'}`}
-                onClick={() => { void toggleReview(review); }}
-              >
-                {review.visible ? 'Ocultar' : 'Mostrar'}
-              </button>
-            </div>
-          ))}
+          {visibleReviews.length === 0 ? <p>Aún no hay reseñas visibles.</p> : null}
+          {featuredReview ? reviewRow(featuredReview, true) : null}
+          {otherVisibleReviews.map((review) => reviewRow(review, false))}
         </div>
+        {hiddenReviews.length > 0 ? (
+          <section className="stack" aria-labelledby="mpHiddenReviews">
+            <h2 id="mpHiddenReviews">Guardadas · no se ven</h2>
+            <small className="mpFieldHelp">Siguen guardadas con sus metadatos, pero nunca salen en la página pública ni en la vista previa.</small>
+            {hiddenReviews.map((review) => reviewRow(review, false))}
+          </section>
+        ) : null}
       </div>
     </>
   );
-
   const redesView = (
     <>
       <header className="head">

@@ -9,6 +9,7 @@ import type {
   PriceDecision117,
   SettingPage117,
 } from '../../../shared/src/domain/page117';
+import type { PageMeta118, PageReviewMeta118 } from '../../../shared/src/domain/sidecars118';
 import type { PrivatePhotos117 } from '../quote/privatePhotos117';
 
 /** One active bouquet outside the Papelera, with the page fields and today's price per size (#565). */
@@ -33,6 +34,10 @@ export type PageSource117 = {
   page: SettingPage117;
   posts: PagePost117[];
   bouquets: PageBouquet117[];
+  /** Lateral v1.18 review metadata; absent means empty and never invalidates canonical page117. */
+  meta?: PageMeta118;
+  /** Revision of pageMeta118/global, or null when the sidecar does not exist yet. */
+  metaRevision?: number | null;
 };
 
 export type PageModelPatch117 = {
@@ -65,7 +70,13 @@ export type PageChange117 =
       id?: string;
       visible?: boolean;
       photos?: ReadonlyMap<string, string>;
+      /** Optional lateral v1.18 metadata tied to this canonical review id+key. */
+      meta?: PageReviewMeta118;
+      /** True stars this review (only while visible); false clears the star when this review held it. */
+      featured?: boolean;
     }
+  | { kind: 'featured'; id: string | null }
+  | { kind: 'review-costs' }
   | {
       kind: 'post';
       action: 'add' | 'update' | 'remove' | 'visibility';
@@ -134,6 +145,8 @@ export type MyPageProps117 = {
   editId?: string | null;
   newId?: () => string;
   photos?: PrivatePhotos117;
+  /** #648/#651: opens Flores e insumos from the price notice without duplicating routes. */
+  openMaterials?: () => void;
 };
 
 /** Copy from v1.17 that contains a vocabulary-test word lives in `myPageCopy117.ts`, outside the UI scan. */

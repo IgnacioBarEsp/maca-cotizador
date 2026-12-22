@@ -14,6 +14,10 @@
   var FECHA = /^\d{4}-\d{2}-\d{2}$/;
   var RANURAS = ['retrato-1', 'retrato-2', 'las-dos', 'taller-1', 'taller-2', 'taller-3', 'taller-4'];
   var MAX = { ramos: 200, tamanos: 11, resenas: 24, entradas: 20 };
+  var MAX_CITA = 260;
+  var MAX_MOTIVO = 40;
+  var COLOR_FONDO = /^#[0-9A-Fa-f]{6}$/;
+  var REDES_RESENA = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook' };
   var RUTA_PAGINA = '/datos/pagina.json';
   var ESPERA_MS = 3000;
   // Tarjeta de un ramo publicado sin foto, o cuya foto no carga y no tiene una del paquete (está en Git).
@@ -172,6 +176,31 @@
     return limpia;
   }
 
+  /** Texto breve de la respuesta con la misma regla del lado v1.18: sin controles ni exceso de largo. */
+  function textoMeta(valor, max, permiteSalto) {
+    if (typeof valor !== 'string' || valor.length > max) return undefined;
+    for (var i = 0; i < valor.length; i++) {
+      var code = valor.charCodeAt(i);
+      if (code <= 0x1f && !(permiteSalto && code === 0x0a)) return undefined;
+      if (code === 0x7f) return undefined;
+    }
+    var limpio = valor.trim();
+    return limpio.length > 0 ? limpio : undefined;
+  }
+
+  function resena(dato) {
+    if (!esObjeto(dato) || typeof dato.key !== 'string' || !LLAVE.test(dato.key) || texto(dato.alt, 120) === undefined) return null;
+    var limpia = { foto: dato.key, alt: dato.alt };
+    if (typeof dato.id === 'string' && ID.test(dato.id)) limpia.id = dato.id;
+    if (typeof dato.source === 'string' && Object.prototype.hasOwnProperty.call(REDES_RESENA, dato.source)) limpia.source = dato.source;
+    var cita = textoMeta(dato.quote, MAX_CITA, true);
+    if (cita !== undefined) limpia.quote = cita;
+    var motivo = textoMeta(dato.tag, MAX_MOTIVO, false);
+    if (motivo !== undefined) limpia.tag = motivo;
+    if (typeof dato.background === 'string' && COLOR_FONDO.test(dato.background)) limpia.background = dato.background;
+    return limpia;
+  }
+
   /**
    * Revisa de nuevo la respuesta del Worker. Devuelve null si no es la versión esperada: la landing sigue entonces con
    * sus JSON fijos y sus fotos del paquete, sin aviso visible.
@@ -189,11 +218,18 @@
         if (typeof llave === 'string' && LLAVE.test(llave)) nosotras[ranura] = llave;
       });
     }
-    var resenas = (Array.isArray(datos.reviews) ? datos.reviews : []).slice(0, MAX.resenas).map(function (resena) {
-      return esObjeto(resena) && typeof resena.key === 'string' && LLAVE.test(resena.key) && texto(resena.alt, 120) !== undefined
-        ? { foto: resena.key, alt: resena.alt }
-        : null;
-    }).filter(Boolean);
+    var resenas = (Array.isArray(datos.reviews) ? datos.reviews : []).slice(0, MAX.resenas).map(resena).filter(Boolean);
+    var destacada = typeof datos.featuredReviewId === 'string' && ID.test(datos.featuredReviewId) ? datos.featuredReviewId : undefined;
+    if (destacada !== undefined) {
+      var posDestacada = -1;
+      for (var i = 0; i < resenas.length; i++) {
+        if (resenas[i].id === destacada) { posDestacada = i; break; }
+      }
+      if (posDestacada >= 0) {
+        if (posDestacada > 0) resenas.unshift(resenas.splice(posDestacada, 1)[0]);
+        resenas[0].destacada = true;
+      }
+    }
     var entradas = (Array.isArray(datos.posts) ? datos.posts : []).slice(0, MAX.entradas).map(entrada).filter(Boolean);
     return {
       ramos: ramos,
@@ -412,8 +448,16 @@
   }
 
   function crearResena(doc, dato) {
-    var figura = crear(doc, 'figure', 'pagina-resena');
+    var figura = crear(doc, 'figure', 'pagina-resena' + (dato.destacada ? ' is-destacada' : ''));
+    if (dato.background && figura.style && typeof figura.style.setProperty === 'function') {
+      figura.style.setProperty('background-color', dato.background);
+    }
     figura.appendChild(crearImagen(doc, dato.foto, dato.alt));
+    if (dato.source && REDES_RESENA[dato.source]) {
+      figura.appendChild(crear(doc, 'small', 'pagina-resena-red', REDES_RESENA[dato.source]));
+    }
+    if (dato.quote) figura.appendChild(crear(doc, 'blockquote', 'pagina-resena-cita', dato.quote));
+    if (dato.tag) figura.appendChild(crear(doc, 'span', 'pagina-resena-motivo', dato.tag));
     return figura;
   }
 

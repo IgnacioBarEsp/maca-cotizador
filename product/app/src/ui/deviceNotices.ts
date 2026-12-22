@@ -8,6 +8,7 @@ import { rejectedOrderCapture } from '../order/repository';
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', quoteMarks118: 'Marcas de cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
   setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido', payment: 'Pago', redemption: 'Canje',
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
@@ -38,7 +39,7 @@ export function onlyHereGroups(failed: FailedOp[], erasing: ReadonlyMap<string, 
 const nameless: Partial<Record<EntityName, string>> = {
   quote: 'esta cotización', quoteMarks118: 'estas marcas', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
   order: 'este pedido', orderMarks118: 'estas marcas del pedido', payment: 'este pago', redemption: 'este canje',
-};
+  calendarMeta118: 'estas fechas', pageMeta118: 'esta página',};
 
 /**
  * The rejected changes as the florist sees them: one notice per record, because «Borrar Ramo Luna» and its «Deshacer» are

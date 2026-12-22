@@ -13,6 +13,7 @@ import {
   type PublicPage117,
 } from '../../shared/src/domain/public-page117';
 import type { CostReview117 } from '../../shared/src/domain/page-prices117';
+import type { Fields } from '../../shared/src/protocol/types';
 import type { Env } from './env';
 import { HttpError } from './http';
 import { IMAGE_KEY } from './images';
@@ -145,8 +146,14 @@ async function readPage(env: Env, now: string): Promise<PublicPage117> {
   const models = await env.DB.prepare(
     "SELECT id, fields FROM records WHERE entity = 'model' AND deleted_at IS NULL ORDER BY created_seq, id",
   ).all<{ id: string; fields: string }>();
-  const setting = await env.DB.prepare("SELECT fields FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL")
-    .bind(SETTING_ID).first<{ fields: string }>();
+  // Canonical setting and its v1.18 page sidecar come from one statement so a concurrent save can never mix revisions.
+  const settingRow = await env.DB.prepare(
+    `SELECT s.fields AS setting_fields, m.fields AS meta_fields
+       FROM records s
+       LEFT JOIN records m
+         ON m.entity = 'pageMeta118' AND m.id = 'global' AND m.deleted_at IS NULL
+      WHERE s.entity = 'setting' AND s.id = ? AND s.deleted_at IS NULL`,
+  ).bind(SETTING_ID).first<{ setting_fields: string; meta_fields: string | null }>();
   const materialRows = await env.DB.prepare(
     "SELECT id, fields FROM records WHERE entity = 'material' AND deleted_at IS NULL",
   ).all<{ id: string; fields: string }>();
@@ -155,7 +162,13 @@ async function readPage(env: Env, now: string): Promise<PublicPage117> {
   const materials = new Map<string, CostReview117>(
     materialRows.results.map((row) => [row.id, parseFields(row.fields) as CostReview117]),
   );
-  const base = { models: records, setting: setting ? parseFields(setting.fields) : null, materials, now };
+  const base = {
+    models: records,
+    setting: settingRow ? parseFields(settingRow.setting_fields) : null,
+    materials,
+    ...(settingRow?.meta_fields != null ? { pageMeta: parseFields(settingRow.meta_fields) as Fields } : {}),
+    now,
+  };
 
   const blockedKeys = await referencePhotoKeys(env, candidatePageImageKeys117(base));
   return buildPublicPage117({ ...base, blockedKeys });

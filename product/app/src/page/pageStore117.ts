@@ -6,10 +6,23 @@
 import {
   PROTOCOL_VERSION,
   changesPage117,
+  isProtected,
   type Fields,
   type Operation,
   type PageVisibility117Operation,
 } from '../../../shared/src/protocol/types';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import {
+  PAGE_META_ENTITY_118,
+  SIDECAR_ID_118,
+  emptyPageMeta118,
+  encodePageMeta118,
+  prunePageMeta118,
+  readPageMeta118,
+  safePageMeta118,
+  type PageMeta118,
+  type PageReviewMeta118,
+} from '../../../shared/src/domain/sidecars118';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
 import {
@@ -32,7 +45,7 @@ import {
   type SettingPage117,
 } from '../../../shared/src/domain/page117';
 import { modelCostUnreviewed117, type CostReview117, type PriceRow117 } from '../../../shared/src/domain/page-prices117';
-import { modelSizes117, publishableModel117 } from '../../../shared/src/domain/public-page117';
+import { modelMaterialIds117, modelSizes117, publishableModel117 } from '../../../shared/src/domain/public-page117';
 import { fromModel117, pricedSize117, type Supply117 } from '../../../shared/src/domain/bouquet-size117';
 import { keepImage } from '../catalog/images';
 import { readCatalog, type CatalogDeps } from '../catalog/repository';
@@ -52,6 +65,7 @@ type Latest117 = {
   source: PageSource117;
   setting: LocalRecord;
   models: Map<string, LocalRecord>;
+  metaRecord: LocalRecord | null;
 };
 
 type ModelPlan117 = {
@@ -71,14 +85,16 @@ type Plan117 = {
   posts?: PagePost117[];
   models: ModelPlan117[];
   prepared?: ReadonlyMap<string, string>;
+  meta?: PageMeta118;
 };
 
 type RecordUpdate117 = {
-  entity: 'setting' | 'model';
+  entity: 'setting' | 'model' | 'pageMeta118';
   id: string;
   patch: Fields;
   missingMessage: string;
   check: (existing: LocalRecord) => void;
+  create?: boolean;
 };
 
 type Binding117 = {
@@ -120,6 +136,8 @@ function fingerprint117(source: PageSource117): string {
     source.settingRevision,
     source.page,
     source.posts,
+    source.meta ?? emptyPageMeta118(),
+    source.metaRevision ?? null,
     source.bouquets.map((b) => [
       b.id,
       b.revision,
@@ -231,13 +249,17 @@ function readLatest117(records: readonly LocalRecord[], now: string): Latest117 
     });
   }
 
+  const metaRecord = records.find((record) => record.entity === PAGE_META_ENTITY_118 && record.id === SIDECAR_ID_118 && !record.deleted) ?? null;
+  const meta = safePageMeta118(metaRecord?.fields);
   const source: PageSource117 = {
     settingRevision: setting.revision,
     page: settingPage,
     posts: readPagePosts117(setting.fields.pagePosts117),
     bouquets,
+    meta,
+    metaRevision: metaRecord?.revision ?? null,
   };
-  return { source, setting, models: rawModels };
+  return { source, setting, models: rawModels, metaRecord };
 }
 
 /** Rows of «Precios «Desde»» in the order of Ramos y precios. */
@@ -589,6 +611,7 @@ function planChange117(
   rawModels: ReadonlyMap<string, LocalRecord>,
 ): Plan117 {
   const plan: Plan117 = { models: [] };
+  if (change.kind === 'review-costs') return plan;
   const basePage = base.page;
   const latestPage = latest.page;
 
@@ -679,6 +702,73 @@ function planChange117(
     nextPage.reviews = nextReviews;
     plan.page = markPublished117(nextPage, { reviews: true });
     if (change.photos && change.photos.size > 0) plan.prepared = change.photos;
+
+    const latestMeta = latest.meta ?? emptyPageMeta118();
+    const nextMeta: PageMeta118 = {
+      version: 1,
+      ...(latestMeta.featuredReviewId === undefined ? {} : { featuredReviewId: latestMeta.featuredReviewId }),
+      reviews: latestMeta.reviews.map((entry) => ({ ...entry })),
+    };
+    const targetId = change.id ?? change.review?.id;
+    if (change.action === 'remove' && targetId !== undefined) {
+      nextMeta.reviews = nextMeta.reviews.filter((entry) => entry.id !== targetId);
+    }
+    if (change.action === 'update' && change.review !== undefined && change.meta === undefined) {
+      // A v1.17-style review edit keeps the lateral metadata with the same stable review id; if the image key changed,
+      // the metadata follows the new key so it remains bound to the canonical review.
+      nextMeta.reviews = nextMeta.reviews.map((entry) =>
+        entry.id === change.review!.id ? { ...entry, key: change.review!.key } : entry);
+    }
+    if (change.meta !== undefined) {
+      if (targetId === undefined || change.meta.id !== targetId) {
+        throw new PageValidationError117('La reseña de los metadatos no coincide.');
+      }
+      const clean: PageReviewMeta118 = { ...change.meta };
+      const at = nextMeta.reviews.findIndex((entry) => entry.id === clean.id);
+      if (at >= 0) nextMeta.reviews[at] = clean;
+      else nextMeta.reviews.push(clean);
+    }
+    if (targetId !== undefined && change.featured === true) {
+      const target = nextReviews.find((review) => review.id === targetId && review.visible);
+      if (!target) throw new PageValidationError117('Elige una reseña visible para destacar.');
+      nextMeta.featuredReviewId = target.id;
+    } else if (targetId !== undefined && change.featured === false && nextMeta.featuredReviewId === targetId) {
+      delete nextMeta.featuredReviewId;
+    }
+    let pruned = prunePageMeta118(nextPage, nextMeta);
+    if (change.action === 'remove' && targetId !== undefined) {
+      // Keep the removed review's lateral metadata orphaned for an immediate «Deshacer»; it is never published
+      // without a matching canonical id+key and the next lateral save prunes it if it stays orphaned.
+      const kept = latestMeta.reviews.find((entry) => entry.id === targetId);
+      if (kept !== undefined && !pruned.reviews.some((entry) => entry.id === targetId)) {
+        pruned = { ...pruned, reviews: [...pruned.reviews, { ...kept }] };
+      }
+    }
+    const problem = validateRecord('pageMeta118', {
+      ...encodePageMeta118(pruned),
+      ...(pruned.featuredReviewId === undefined ? { featuredReviewId: null } : {}),
+    });
+    if (problem !== null) throw new PageValidationError117('Revisa los datos de la reseña.');
+    if (!same(pruned, latestMeta)) plan.meta = pruned;
+    return plan;
+  }
+
+  if (change.kind === 'featured') {
+    const latestMeta = latest.meta ?? emptyPageMeta118();
+    const nextMeta: PageMeta118 = {
+      version: 1,
+      ...(latestMeta.featuredReviewId === undefined ? {} : { featuredReviewId: latestMeta.featuredReviewId }),
+      reviews: latestMeta.reviews.map((entry) => ({ ...entry })),
+    };
+    if (change.id === null) {
+      delete nextMeta.featuredReviewId;
+    } else {
+      const target = (latestPage.reviews ?? []).find((review) => review.id === change.id && review.visible);
+      if (!target) throw new PageValidationError117('Elige una reseña visible para destacar.');
+      nextMeta.featuredReviewId = target.id;
+    }
+    const pruned = prunePageMeta118(latestPage, nextMeta);
+    if (!same(pruned, latestMeta)) plan.meta = pruned;
     return plan;
   }
 
@@ -906,9 +996,36 @@ async function attemptAtomic117(
       ensureLive117(deps, current, author);
       const existing = await deps.store.getRecord(update.entity, update.id);
       ensureLive117(deps, current, author);
+      if (update.create) {
+        if (existing) throw new Retry117();
+        const op: Operation = {
+          opId: deps.newId(),
+          deviceId,
+          entity: update.entity,
+          entityId: update.id,
+          kind: 'create',
+          fields: { ...update.patch },
+          protocolVersion: PROTOCOL_VERSION,
+          ...(isProtected(update.entity) ? { baseRevision: 0, prevOpId: null } : {}),
+        };
+        entries.push({
+          record: {
+            entity: update.entity,
+            id: update.id,
+            revision: 0,
+            lastOpId: null,
+            updatedBy: deviceId,
+            seq: 0,
+            deleted: false,
+            fields: { ...update.patch },
+          },
+          op,
+        });
+        continue;
+      }
       if (!existing || existing.deleted) throw new PageValidationError117(update.missingMessage);
       update.check(existing);
-      const chain = changesPage117(update.entity, update.patch)
+      const chain = isProtected(update.entity) || changesPage117(update.entity, update.patch)
         ? { baseRevision: existing.revision, prevOpId: previous.get(`${update.entity}:${update.id}`) ?? null }
         : {};
       const op: Operation = {
@@ -943,13 +1060,18 @@ async function saveSequential117(
 ): Promise<void> {
   const ordered = [
     ...updates.filter((update) => update.entity === 'model'),
-    ...updates.filter((update) => update.entity === 'setting'),
+    ...updates.filter((update) => update.entity !== 'model'),
   ];
   const previous: Fields[] = [];
   for (const update of ordered) {
     ensureLive117(deps, current, author);
     const existing = await deps.store.getRecord(update.entity, update.id);
     ensureLive117(deps, current, author);
+    if (update.create) {
+      if (existing) throw new Retry117();
+      previous.push({});
+      continue;
+    }
     if (!existing || existing.deleted) throw new PageValidationError117(update.missingMessage);
     update.check(existing);
     previous.push({ ...existing.fields });
@@ -957,15 +1079,25 @@ async function saveSequential117(
   const applied: number[] = [];
   try {
     for (const [index, update] of ordered.entries()) {
-      await deps.engine.update(update.entity, update.id, update.patch, (existing) => {
-        update.check(existing);
-      });
+      if (update.create) {
+        await deps.engine.create(update.entity, update.id, update.patch, async () => {
+          ensureLive117(deps, current, author);
+          const existing = await deps.store.getRecord(update.entity, update.id);
+          ensureLive117(deps, current, author);
+          if (existing) throw new Retry117();
+        });
+      } else {
+        await deps.engine.update(update.entity, update.id, update.patch, (existing) => {
+          update.check(existing);
+        });
+      }
       applied.push(index);
     }
   } catch (error) {
     // A failed later write restores what the earlier writes changed; the failure is never reported as success.
     for (const index of applied.reverse()) {
       const update = ordered[index]!;
+      if (update.create) continue;
       const before = previous[index]!;
       const rollback: Fields = {};
       for (const field of Object.keys(update.patch)) rollback[field] = before[field] ?? null;
@@ -991,6 +1123,10 @@ async function attemptSave117(
   const records = await deps.store.listRecords();
   ensureLive117(deps, current, author);
   const latest = readLatest117(records, now);
+  if (change.kind === 'review-costs') {
+    await reviewPageCosts118(deps, current, records, now);
+    return;
+  }
   const plan = planChange117(base, latest.source, change, latest.models);
   const prepared = plan.prepared ?? (change.kind !== 'setting' && 'photos' in change ? change.photos : undefined);
   await storePrepared117(deps.store, prepared);
@@ -1082,9 +1218,94 @@ async function attemptSave117(
       }),
     });
   }
+  const latestMeta = latest.source.meta ?? emptyPageMeta118();
+  if (plan.meta !== undefined && !same(plan.meta, latestMeta)) {
+    const nextMeta = plan.meta;
+    const encodedMeta = encodePageMeta118(nextMeta);
+    const createMeta = latest.metaRecord === null;
+    const metaPatch: Fields = {
+      ...encodedMeta,
+      ...(createMeta ? {} : { featuredReviewId: nextMeta.featuredReviewId ?? null }),
+    };
+    const metaProblem = validateRecord('pageMeta118', metaPatch);
+    if (metaProblem !== null) throw new PageValidationError117('Revisa los datos de la reseña.');
+    const expectedMeta = latestMeta;
+    const expectedRevision = latest.source.metaRevision ?? null;
+    const sidecarUpdate: RecordUpdate117 = {
+      entity: 'pageMeta118',
+      id: SIDECAR_ID_118,
+      patch: metaPatch,
+      missingMessage: 'No se pudo guardar Mi página.',
+      ...(createMeta ? { create: true } : {}),
+      check: (existing) => {
+        ensureLive117(deps, current, author);
+        if (existing.deleted || existing.revision !== expectedRevision) throw new Retry117();
+        const currentMeta = readPageMeta118(existing.fields);
+        if (currentMeta === null || !same(currentMeta, expectedMeta)) throw new Retry117();
+      },
+    };
+    const canonicalFirst = change.kind === 'review'
+      && (change.action === 'remove' || (change.action === 'visibility' && change.visible === false));
+    if (canonicalFirst) updates.push(sidecarUpdate);
+    else updates.unshift(sidecarUpdate);
+  }
   if (updates.length === 0) return;
   if (await attemptAtomic117(deps, current, author, updates)) return;
   await saveSequential117(deps, current, author, updates);
+}
+
+/**
+ * "Ya revisé los costos de hoy": writes only `costChecked117` on the materials used by visible bouquets, through the
+ * real material writer. Prices, package costs, stock and page settings are untouched.
+ */
+export async function reviewPageCosts118(
+  deps: CatalogDeps,
+  current: () => boolean,
+  records: readonly LocalRecord[],
+  now: string,
+): Promise<void> {
+  const author = deps.author;
+  ensureLive117(deps, current, author);
+  const materialRecords = new Map<string, LocalRecord>();
+  for (const record of records) {
+    if (record.entity === 'material' && !record.deleted) materialRecords.set(record.id, record);
+  }
+  const targets = new Set<string>();
+  for (const record of records) {
+    if (record.entity !== 'model' || record.deleted || !publishableModel117(record.fields)) continue;
+    const page = readModelPage117(record.fields.page117);
+    if (page?.visible !== true) continue;
+    for (const id of modelMaterialIds117(record.fields)) {
+      let target = id;
+      const seen = new Set<string>();
+      let material = materialRecords.get(target);
+      while (material && typeof material.fields.mergedInto117 === 'string') {
+        if (seen.has(target)) break;
+        seen.add(target);
+        target = material.fields.mergedInto117;
+        material = materialRecords.get(target);
+      }
+      if (material && material.fields.active !== false && material.fields.binnedAt117 == null) targets.add(target);
+    }
+  }
+  for (const id of [...targets].sort()) {
+    ensureLive117(deps, current, author);
+    const expected = materialRecords.get(id);
+    if (!expected) continue;
+    await deps.engine.update(
+      'material',
+      id,
+      { costChecked117: now },
+      (existing) => {
+        ensureLive117(deps, current, author);
+        if (existing.deleted) throw new PageValidationError117('Este insumo ya no está disponible.');
+        if (existing.revision !== expected.revision) throw new PageStaleError117();
+        if (existing.fields.active === false || existing.fields.binnedAt117 != null) {
+          throw new PageValidationError117('Este insumo ya no está disponible.');
+        }
+      },
+    );
+  }
 }
 
 /** Saves over the read revision, rebasing list operations and asking about a scalar both phones changed. */

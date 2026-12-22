@@ -9,13 +9,32 @@ export const PULL_PAGE_LIMIT = 500;
 export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
 export const CLUB_REDEMPTION_HOLD_REASON = 'club_redemption_en_pausa';
 
-export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'quoteMarks118' | 'orderMarks118' | 'order' | 'payment' | 'redemption';
+export type EntityName =
+  | 'setting'
+  | 'material'
+  | 'model'
+  | 'client'
+  | 'quote'
+  | 'quoteMarks118'
+  | 'orderMarks118'
+  | 'order'
+  | 'payment'
+  | 'redemption'
+  | 'calendarMeta118'
+  | 'pageMeta118';
 
 /** Editable data merged field by field: the last change the server accepts wins per field. */
 export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client'];
 /** Protected data: an update must match the expected revision or chain on the previous pending op. */
-export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'quoteMarks118', 'orderMarks118', 'order', 'redemption'];
-/** Append-only data: created once, corrected only by a reversal entry. */
+export const PROTECTED_ENTITIES: readonly EntityName[] = [
+  'quote',
+  'quoteMarks118',
+  'orderMarks118',
+  'order',
+  'redemption',
+  'calendarMeta118',
+  'pageMeta118',
+];/** Append-only data: created once, corrected only by a reversal entry. */
 export const APPEND_ONLY_ENTITIES: readonly EntityName[] = ['payment'];
 
 /** Money is integer cents, quantities are decimal strings, dates are ISO strings. */

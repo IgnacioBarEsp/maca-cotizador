@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { validDay547 } from '../../../shared/src/domain/dates117';
+import { mergeCalendarDates118 } from '../../../shared/src/domain/sidecars118';
 import type { DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import { calendarError547, alerts547, pretty547 } from '../order/dateRules117';
 import type { Calendar547 } from '../order/dateStore117';
@@ -24,18 +25,117 @@ export type DatesProps547 = {
 
 type Toast547 = {
   label: string;
+  text: string;
   previous: Calendar547;
   base: Calendar547;
 };
 
 type CommitOpts547 = {
   removed?: string;
+  message?: string;
 };
+
+type DateMenu118 =
+  | { kind: 'closed'; id: string; label: string; x: number | null; y: number | null }
+  | { kind: 'peak'; id: string; label: string; x: number | null; y: number | null }
+  | { kind: 'promo'; id: string; label: string; x: number | null; y: number | null };
 
 function validPct547(value: string): boolean {
   if (!/^\d+(?:\.\d{1,6})?$/.test(value)) return false;
   const n = Number(value);
   return Number.isFinite(n) && n > 0 && n < 100;
+}
+
+const MONTH_NAMES_118 = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] as const;
+const MONTH_SHORT_118 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] as const;
+const FIXED_ANNUAL_IDS_118: readonly string[] = ['valentin', 'marzo', 'madres', 'graduacion', 'septiembre', 'muertos', 'hombre', 'navidad'];
+
+function addDaysIso118(day: string, days: number): string {
+  if (!validDay547(day)) return day;
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const date = new Date(0);
+  date.setUTCFullYear(y, m - 1, d + days);
+  const yy = String(date.getUTCFullYear()).padStart(4, '0');
+  const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(date.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function nextYearDay118(day: string): string {
+  if (!validDay547(day)) return day;
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return `${String(y + 1).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function monthEnd118(day: string): string {
+  if (!validDay547(day)) return day;
+  const [y, m] = day.split('-').map(Number) as [number, number, number];
+  const end = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(end).padStart(2, '0')}`;
+}
+
+function Almanac118({ calendar, today }: { calendar: Calendar547; today: string }) {
+  const year = Number(today.slice(0, 4));
+  const visibleDates = mergeCalendarDates118(calendar.dates, {
+    version: 1,
+    removedAnnual: calendar.removedAnnual ?? [],
+  });
+  const marks: Record<number, { closed: number; peak: number; promo: number; annual: number }> = {};
+  for (let m = 1; m <= 12; m += 1) marks[m] = { closed: 0, peak: 0, promo: 0, annual: 0 };
+  for (const day of calendar.closed) {
+    if (Number(day.slice(0, 4)) === year) marks[Number(day.slice(5, 7))]!.closed += 1;
+  }
+  for (const peak of visibleDates.peaks) {
+    for (let m = 1; m <= 12; m += 1) {
+      const start = `${year}-${String(m).padStart(2, '0')}-01`;
+      const end = `${year}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(year, m, 0)).getUTCDate()).padStart(2, '0')}`;
+      if (peak.from <= end && peak.to >= start) marks[m]!.peak += 1;
+    }
+  }
+  for (const promo of visibleDates.promos) {
+    for (let m = 1; m <= 12; m += 1) {
+      const start = `${year}-${String(m).padStart(2, '0')}-01`;
+      const end = `${year}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(year, m, 0)).getUTCDate()).padStart(2, '0')}`;
+      if (promo.from <= end && promo.to >= start) marks[m]!.promo += 1;
+    }
+  }
+  for (const annual of visibleDates.annual) marks[annual.m]!.annual += 1;
+  return (
+    <section className="almanac118" aria-label="Almanaque de doce meses" data-testid="dates-almanac">
+      <div className="almanacHead">
+        <strong>Almanaque {year}</strong>
+        <span>Fechas del taller de un vistazo</span>
+      </div>
+      <ol className="almanacMonths">
+        {MONTH_NAMES_118.map((name, index) => {
+          const m = index + 1;
+          const mark = marks[m]!;
+          const bits: string[] = [];
+          if (mark.closed) bits.push(`${mark.closed} sin envío`);
+          if (mark.peak) bits.push(`${mark.peak} fuertes`);
+          if (mark.promo) bits.push(`${mark.promo} promociones`);
+          if (mark.annual) bits.push(`${mark.annual} especiales`);
+          return (
+            <li key={name} className="almanacMonth" aria-label={`${name}: ${bits.length > 0 ? bits.join(', ') : 'sin marcas'}`}>
+              <span aria-hidden="true">{MONTH_SHORT_118[index]}</span>
+              <span className="almanacDots" aria-hidden="true">
+                {mark.closed > 0 ? <i className="dotClosed" /> : null}
+                {mark.peak > 0 ? <i className="dotPeak" /> : null}
+                {mark.promo > 0 ? <i className="dotPromo" /> : null}
+                {mark.annual > 0 ? <i className="dotAnnual" /> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <ul className="almanacLegend" aria-label="Leyenda del almanaque">
+        <li><i className="dotClosed" aria-hidden="true" />Días sin envío</li>
+        <li><i className="dotPeak" aria-hidden="true" />Fechas fuertes</li>
+        <li><i className="dotPromo" aria-hidden="true" />Promociones</li>
+        <li><i className="dotAnnual" aria-hidden="true" />Fechas especiales</li>
+      </ul>
+    </section>
+  );
 }
 
 function DatesQuestionAlerts547({ questions, busy, answer, row = false }: {
@@ -123,6 +223,83 @@ export function Dates117(props: DatesProps547) {
   const [promoFrom, setPromoFrom] = useState('');
   const [promoTo, setPromoTo] = useState('');
   const [promoPct, setPromoPct] = useState('');
+  const [menu, setMenu] = useState<DateMenu118 | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuOpenerRef = useRef<HTMLElement | null>(null);
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    menuRef.current?.querySelector<HTMLElement>('button')?.focus();
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenu(null);
+        menuOpenerRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menu]);
+
+  const openMenu = (
+    kind: DateMenu118['kind'],
+    id: string,
+    label: string,
+    event?: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>,
+    point?: { x: number; y: number },
+  ): void => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    const target = event?.currentTarget && typeof event.currentTarget === 'object'
+      ? event.currentTarget as unknown as HTMLElement
+      : null;
+    menuOpenerRef.current = target;
+    const mouse = event && 'clientX' in event ? event : null;
+    setMenu({
+      kind,
+      id,
+      label,
+      x: point?.x ?? (mouse && mouse.clientX > 0 ? mouse.clientX : null),
+      y: point?.y ?? (mouse && mouse.clientY > 0 ? mouse.clientY : null),
+    });
+  };
+
+  const closeMenu = (): void => {
+    setMenu(null);
+    menuOpenerRef.current?.focus();
+  };
+
+  const menuKey = (kind: DateMenu118['kind'], id: string, label: string) =>
+    (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        openMenu(kind, id, label, event);
+      }
+    };
+
+  const menuPointer = (kind: DateMenu118['kind'], id: string, label: string) => ({
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse') return;
+      const x = event.clientX;
+      const y = event.clientY;
+      if (longPressRef.current) clearTimeout(longPressRef.current);
+      longPressRef.current = setTimeout(() => {
+        longPressRef.current = null;
+        openMenu(kind, id, label, undefined, { x, y });
+      }, 500);
+    },
+    onPointerUp: () => {
+      if (longPressRef.current) clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    },
+    onPointerCancel: () => {
+      if (longPressRef.current) clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    },
+    onPointerLeave: () => {
+      if (longPressRef.current) clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    },
+  });
 
   async function loadCalendar(): Promise<void> {
     if (busyRef.current) return;
@@ -208,8 +385,9 @@ export function Dates117(props: DatesProps547) {
       calRef.current = saved;
       setCalendar(saved);
 
-      if (opts.removed !== undefined) {
-        setToast({ label: opts.removed, previous: base, base: saved });
+      if (opts.removed !== undefined || opts.message !== undefined) {
+        const text = opts.message ?? `Quitaste ${opts.removed}`;
+        setToast({ label: opts.removed ?? '', text, previous: base, base: saved });
       } else {
         setToast(null);
       }
@@ -380,6 +558,82 @@ export function Dates117(props: DatesProps547) {
     await commit547(t.previous);
   }
 
+  async function repeatPeak118(id: string): Promise<void> {
+    if (busyRef.current || loadingRef.current || !canEditRef.current) return;
+    const current = calRef.current;
+    const target = current?.dates.peaks.find((peak) => peak.id === id);
+    if (!current || !target) return;
+    if (current.dates.peaks.length >= 60) {
+      setError('Llegaste al límite de 60 fechas fuertes.');
+      return;
+    }
+    const next: Calendar547 = {
+      ...current,
+      dates: {
+        ...current.dates,
+        peaks: [
+          ...current.dates.peaks,
+          { id: newIdRef.current(), name: target.name, from: nextYearDay118(target.from), to: nextYearDay118(target.to) },
+        ],
+      },
+    };
+    if (await commit547(next, { message: `Repetiste ${target.name} el próximo año` })) closeMenu();
+  }
+
+  async function repeatPromo118(id: string): Promise<void> {
+    if (busyRef.current || loadingRef.current || !canEditRef.current) return;
+    const current = calRef.current;
+    const target = current?.dates.promos.find((promo) => promo.id === id);
+    if (!current || !target) return;
+    if (current.dates.promos.length >= 60) {
+      setError('Llegaste al límite de 60 promociones.');
+      return;
+    }
+    const next: Calendar547 = {
+      ...current,
+      dates: {
+        ...current.dates,
+        promos: [
+          ...current.dates.promos,
+          {
+            id: newIdRef.current(),
+            name: target.name,
+            from: nextYearDay118(target.from),
+            to: nextYearDay118(target.to),
+            pct: target.pct,
+          },
+        ],
+      },
+    };
+    if (await commit547(next, { message: `Repetiste ${target.name} el próximo año` })) closeMenu();
+  }
+
+  async function applyPeakPreset118(kind: 'week' | 'next' | 'month'): Promise<void> {
+    if (kind === 'week') {
+      setPeakFrom(today);
+      setPeakTo(addDaysIso118(today, 6));
+    } else if (kind === 'next') {
+      setPeakFrom(addDaysIso118(today, 7));
+      setPeakTo(addDaysIso118(today, 13));
+    } else {
+      setPeakFrom(today);
+      setPeakTo(monthEnd118(today));
+    }
+  }
+
+  async function applyPromoPreset118(kind: 'week' | 'next' | 'month'): Promise<void> {
+    if (kind === 'week') {
+      setPromoFrom(today);
+      setPromoTo(addDaysIso118(today, 6));
+    } else if (kind === 'next') {
+      setPromoFrom(addDaysIso118(today, 7));
+      setPromoTo(addDaysIso118(today, 13));
+    } else {
+      setPromoFrom(today);
+      setPromoTo(monthEnd118(today));
+    }
+  }
+
   async function answerQuestion(id: number, choice: 'theirs' | 'mine'): Promise<void> {
     const answer = answerRef.current;
     if (!answer || !canEditRef.current || busyRef.current || loadingRef.current) return;
@@ -413,7 +667,10 @@ export function Dates117(props: DatesProps547) {
     alertRef.current?.focus();
     alertRef.current?.scrollIntoView({ block: 'center' });
   }, [shownError]);
-  const alertList = calendar && alertsOnly ? alerts547(calendar.dates, today) : [];
+  const visibleDates = calendar === null
+    ? null
+    : mergeCalendarDates118(calendar.dates, { version: 1, removedAnnual: calendar.removedAnnual ?? [] });
+  const alertList = visibleDates !== null && alertsOnly ? alerts547(visibleDates, today) : [];
   type DateQuestionConflict =
     | Extract<DeliveryQuestion['conflict'], { kind: 'dates' }>
     | Extract<DeliveryQuestion['conflict'], { kind: 'full' }>;
@@ -530,6 +787,7 @@ export function Dates117(props: DatesProps547) {
           </div>
         ) : (
           <>
+            {visibleDates !== null ? <Almanac118 calendar={calendar} today={today} /> : null}
             <Annual117
               base={calendar}
               today={today}
@@ -543,63 +801,92 @@ export function Dates117(props: DatesProps547) {
               )}
             />
 
-            <section className="panel stack">
+            <section className="panel stack sheetDates118" aria-labelledby="datesClosedTitle">
               <DatesQuestionAlerts547 questions={daysLooseQuestions} busy={busy} answer={answerOnDates} />
-              <h2>Días sin envío</h2>
+              <h2 id="datesClosedTitle">Días sin envío</h2>
               <small>
                 Al agendar a domicilio verás un aviso. La recolección sigue disponible.
               </small>
               {calendar.closed.map((d) => (
-                <div key={d}>
+                <div
+                  key={d}
+                  className="dateItem118"
+                  tabIndex={0}
+                  onContextMenu={(event) => openMenu('closed', d, pretty547(d), event)}
+                  onKeyDown={menuKey('closed', d, pretty547(d))}
+                  {...menuPointer('closed', d, pretty547(d))}
+                >
                   <div className="spread">
                     <span>{pretty547(d)}</span>
-                    <button
-                      type="button"
-                      className="icon"
-                      data-testid="dates-remove-closed"
-                      disabled={ro}
-                      aria-label={`Quitar día ${pretty547(d)}`}
-                      onClick={() => {
-                        void removeClosed(d);
-                      }}
-                    >
-                      ×
-                    </button>
+                    <span className="rowActions118">
+                      <button
+                        type="button"
+                        className="menuBtn118"
+                        aria-label={`Opciones de ${pretty547(d)}`}
+                        disabled={ro}
+                        onClick={(event) => openMenu('closed', d, pretty547(d), event)}
+                      >
+                        ⋮
+                      </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        data-testid="dates-remove-closed"
+                        disabled={ro}
+                        aria-label={`Quitar día ${pretty547(d)}`}
+                        onClick={() => {
+                          void removeClosed(d);
+                        }}
+                      >
+                        −
+                      </button>
+                    </span>
                   </div>
                   <DatesQuestionAlerts547 questions={dayRowQuestions(d)} busy={busy} answer={answerOnDates} row />
                 </div>
               ))}
-              <div className="stack">
-                <label>
-                  <span>Día</span>
-                  <input
-                    type="date"
-                    data-testid="dates-closed"
-                    value={closedInput}
-                    disabled={ro}
-                    onChange={(e) => setClosedInput(e.target.value)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="btn tint"
-                  data-testid="dates-add-closed"
-                  disabled={ro || calendar.closed.length >= 60}
-                  onClick={() => {
-                    void addClosed();
-                  }}
-                >
-                  Añadir día
-                </button>
+              <div className="dateFormSheet">
+                <h3 className="sheetTitle">Añadir día sin envío</h3>
+                <div className="stack">
+                  <label>
+                    <span>Día</span>
+                    <input
+                      type="date"
+                      data-testid="dates-closed"
+                      value={closedInput}
+                      disabled={ro}
+                      onChange={(e) => setClosedInput(e.target.value)}
+                    />
+                  </label>
+                  {closedInput ? <p className="livePreview118" role="status">Se verá: {pretty547(closedInput)} · sin entrega a domicilio</p> : null}
+                  <button
+                    type="button"
+                    className="btn tint"
+                    data-testid="dates-add-closed"
+                    disabled={ro || calendar.closed.length >= 60}
+                    onClick={() => {
+                      void addClosed();
+                    }}
+                  >
+                    Añadir día
+                  </button>
+                </div>
               </div>
             </section>
 
-            <section className="panel stack">
+            <section className="panel stack sheetDates118" aria-labelledby="datesPeaksTitle">
               <DatesQuestionAlerts547 questions={peaksLooseQuestions} busy={busy} answer={answerOnDates} />
-              <h2>Fechas fuertes</h2>
+              <h2 id="datesPeaksTitle">Fechas fuertes</h2>
               <small>Recibirás un aviso siete días antes y durante estas fechas.</small>
               {calendar.dates.peaks.map((p) => (
-                <div key={p.id}>
+                <div
+                  key={p.id}
+                  className="dateRibbon118 dateItem118"
+                  tabIndex={0}
+                  onContextMenu={(event) => openMenu('peak', p.id, p.name, event)}
+                  onKeyDown={menuKey('peak', p.id, p.name)}
+                  {...menuPointer('peak', p.id, p.name)}
+                >
                   <div className="spread">
                     <div>
                       <span>{p.name}</span>
@@ -607,174 +894,283 @@ export function Dates117(props: DatesProps547) {
                         {pretty547(p.from)} – {pretty547(p.to)}
                       </small>
                     </div>
-                    <button
-                      type="button"
-                      className="icon"
-                      data-testid="dates-remove-peaks"
-                      disabled={ro}
-                      aria-label={`Quitar ${p.name}`}
-                      onClick={() => {
-                        void removePeak(p.id);
-                      }}
-                    >
-                      ×
-                    </button>
+                    <span className="rowActions118">
+                      <button
+                        type="button"
+                        className="menuBtn118"
+                        aria-label={`Opciones de ${p.name}`}
+                        disabled={ro}
+                        onClick={(event) => openMenu('peak', p.id, p.name, event)}
+                      >
+                        ⋮
+                      </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        data-testid="dates-remove-peaks"
+                        disabled={ro}
+                        aria-label={`Quitar ${p.name}`}
+                        onClick={() => {
+                          void removePeak(p.id);
+                        }}
+                      >
+                        −
+                      </button>
+                    </span>
                   </div>
                   <DatesQuestionAlerts547 questions={peakRowQuestions(p.id)} busy={busy} answer={answerOnDates} row />
                 </div>
               ))}
-              <div className="stack">
-                <label>
-                  <span>Nombre</span>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    data-testid="dates-peaks-name"
-                    value={peakName}
-                    disabled={ro}
-                    onChange={(e) => setPeakName(e.target.value)}
-                  />
-                </label>
-                <div className="two">
+              <div className="dateFormSheet">
+                <h3 className="sheetTitle">Añadir fecha fuerte</h3>
+                <div className="stack">
                   <label>
-                    <span>Desde</span>
+                    <span>Nombre</span>
                     <input
-                      type="date"
-                      data-testid="dates-peaks-from"
-                      value={peakFrom}
+                      type="text"
+                      maxLength={60}
+                      data-testid="dates-peaks-name"
+                      value={peakName}
                       disabled={ro}
-                      onChange={(e) => setPeakFrom(e.target.value)}
+                      onChange={(e) => setPeakName(e.target.value)}
                     />
                   </label>
-                  <label>
-                    <span>Hasta</span>
-                    <input
-                      type="date"
-                      data-testid="dates-peaks-to"
-                      value={peakTo}
-                      disabled={ro}
-                      onChange={(e) => setPeakTo(e.target.value)}
-                    />
-                  </label>
+                  <div className="quickDates118" role="group" aria-label="Atajos de fechas">
+                    <button type="button" className="chip118" disabled={ro} onClick={() => void applyPeakPreset118('week')}>Esta semana</button>
+                    <button type="button" className="chip118" disabled={ro} onClick={() => void applyPeakPreset118('next')}>Próxima semana</button>
+                    <button type="button" className="chip118" disabled={ro} onClick={() => void applyPeakPreset118('month')}>Fin de mes</button>
+                  </div>
+                  <div className="two">
+                    <label>
+                      <span>Desde</span>
+                      <input
+                        type="date"
+                        data-testid="dates-peaks-from"
+                        value={peakFrom}
+                        disabled={ro}
+                        onChange={(e) => setPeakFrom(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>Hasta</span>
+                      <input
+                        type="date"
+                        data-testid="dates-peaks-to"
+                        value={peakTo}
+                        disabled={ro}
+                        onChange={(e) => setPeakTo(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {peakName.trim() || peakFrom || peakTo ? (
+                    <p className="livePreview118 listonPreview118" role="status">
+                      Listón: <strong>{peakName.trim() || 'Fecha fuerte'}</strong>
+                      {validDay547(peakFrom) && validDay547(peakTo) ? ` · ${pretty547(peakFrom)} – ${pretty547(peakTo)}` : ''}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn tint"
+                    data-testid="dates-add-peaks"
+                    disabled={ro || calendar.dates.peaks.length >= 60}
+                    onClick={() => {
+                      void addPeak();
+                    }}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}><path d="M12 4v16M4 12h16" /></svg>
+                    Añadir fecha fuerte
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn tint"
-                  data-testid="dates-add-peaks"
-                  disabled={ro || calendar.dates.peaks.length >= 60}
-                  onClick={() => {
-                    void addPeak();
-                  }}
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}><path d="M12 4v16M4 12h16" /></svg>
-                  Añadir fecha fuerte
-                </button>
               </div>
             </section>
 
-            <section className="panel stack">
+            <section className="panel stack sheetDates118" aria-labelledby="datesPromosTitle">
               <DatesQuestionAlerts547 questions={promosLooseQuestions} busy={busy} answer={answerOnDates} />
-              <h2>Promociones</h2>
+              <h2 id="datesPromosTitle">Promociones</h2>
               <small>
                 Aplica el descuento desde la cotización cuando lo decidas. No cambia la
                 búsqueda por presupuesto.
               </small>
               {calendar.dates.promos.map((p) => (
-                <div key={p.id}>
+                <div
+                  key={p.id}
+                  className="dateTag118 dateItem118"
+                  tabIndex={0}
+                  onContextMenu={(event) => openMenu('promo', p.id, p.name, event)}
+                  onKeyDown={menuKey('promo', p.id, p.name)}
+                  {...menuPointer('promo', p.id, p.name)}
+                >
                   <div className="spread">
                     <div>
                       <span>
-                        {p.name} · {p.pct} %
+                        {p.name} · <b>{p.pct} %</b>
                       </span>
                       <small>
                         {pretty547(p.from)} – {pretty547(p.to)}
                       </small>
                     </div>
-                    <button
-                      type="button"
-                      className="icon"
-                      data-testid="dates-remove-promos"
-                      disabled={ro}
-                      aria-label={`Quitar ${p.name}`}
-                      onClick={() => {
-                        void removePromo(p.id);
-                      }}
-                    >
-                      ×
-                    </button>
+                    <span className="rowActions118">
+                      <button
+                        type="button"
+                        className="menuBtn118"
+                        aria-label={`Opciones de ${p.name}`}
+                        disabled={ro}
+                        onClick={(event) => openMenu('promo', p.id, p.name, event)}
+                      >
+                        ⋮
+                      </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        data-testid="dates-remove-promos"
+                        disabled={ro}
+                        aria-label={`Quitar ${p.name}`}
+                        onClick={() => {
+                          void removePromo(p.id);
+                        }}
+                      >
+                        −
+                      </button>
+                    </span>
                   </div>
                   <DatesQuestionAlerts547 questions={promoRowQuestions(p.id)} busy={busy} answer={answerOnDates} row />
                 </div>
               ))}
-              <div className="stack">
-                <label>
-                  <span>Nombre</span>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    data-testid="dates-promos-name"
-                    value={promoName}
-                    disabled={ro}
-                    onChange={(e) => setPromoName(e.target.value)}
-                  />
-                </label>
-                <div className="two">
+              <div className="dateFormSheet">
+                <h3 className="sheetTitle">Añadir promoción</h3>
+                <div className="stack">
                   <label>
-                    <span>Desde</span>
+                    <span>Nombre</span>
                     <input
-                      type="date"
-                      data-testid="dates-promos-from"
-                      value={promoFrom}
+                      type="text"
+                      maxLength={60}
+                      data-testid="dates-promos-name"
+                      value={promoName}
                       disabled={ro}
-                      onChange={(e) => setPromoFrom(e.target.value)}
+                      onChange={(e) => setPromoName(e.target.value)}
                     />
                   </label>
+                  <div className="quickDates118" role="group" aria-label="Atajos de fechas">
+                    <button type="button" className="chip118" disabled={ro} onClick={() => void applyPromoPreset118('week')}>Esta semana</button>
+                    <button type="button" className="chip118" disabled={ro} onClick={() => void applyPromoPreset118('next')}>Próxima semana</button>
+                    <button type="button" className="chip118" disabled={ro} onClick={() => void applyPromoPreset118('month')}>Fin de mes</button>
+                  </div>
+                  <div className="two">
+                    <label>
+                      <span>Desde</span>
+                      <input
+                        type="date"
+                        data-testid="dates-promos-from"
+                        value={promoFrom}
+                        disabled={ro}
+                        onChange={(e) => setPromoFrom(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>Hasta</span>
+                      <input
+                        type="date"
+                        data-testid="dates-promos-to"
+                        value={promoTo}
+                        disabled={ro}
+                        onChange={(e) => setPromoTo(e.target.value)}
+                      />
+                    </label>
+                  </div>
                   <label>
-                    <span>Hasta</span>
+                    <span>Descuento (%)</span>
                     <input
-                      type="date"
-                      data-testid="dates-promos-to"
-                      value={promoTo}
+                      type="number"
+                      inputMode="decimal"
+                      min="0.000001"
+                      max="99.999999"
+                      step="0.000001"
+                      data-testid="dates-promos-pct"
+                      value={promoPct}
                       disabled={ro}
-                      onChange={(e) => setPromoTo(e.target.value)}
+                      onChange={(e) => setPromoPct(e.target.value)}
                     />
                   </label>
+                  <div className="quickDates118" role="group" aria-label="Atajos de descuento">
+                    {[10, 15, 20, 25].map((pct) => (
+                      <button key={pct} type="button" className="chip118" disabled={ro} onClick={() => setPromoPct(String(pct))}>
+                        {pct} %
+                      </button>
+                    ))}
+                  </div>
+                  {promoName.trim() || promoFrom || promoTo || promoPct ? (
+                    <p className="livePreview118 promoPreview118" role="status">
+                      Etiqueta kraft: <strong>{promoName.trim() || 'Promoción'}</strong>
+                      {validPct547(promoPct) ? ` · ${promoPct} %` : ''}
+                      {validDay547(promoFrom) && validDay547(promoTo) ? ` · ${pretty547(promoFrom)} – ${pretty547(promoTo)}` : ''}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn tint"
+                    data-testid="dates-add-promos"
+                    disabled={ro || calendar.dates.promos.length >= 60}
+                    onClick={() => {
+                      void addPromo();
+                    }}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}><path d="M12 4v16M4 12h16" /></svg>
+                    Añadir promoción
+                  </button>
                 </div>
-                <label>
-                  <span>Descuento (%)</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0.000001"
-                    max="99.999999"
-                    step="0.000001"
-                    data-testid="dates-promos-pct"
-                    value={promoPct}
-                    disabled={ro}
-                    onChange={(e) => setPromoPct(e.target.value)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="btn tint"
-                  data-testid="dates-add-promos"
-                  disabled={ro || calendar.dates.promos.length >= 60}
-                  onClick={() => {
-                    void addPromo();
-                  }}
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}><path d="M12 4v16M4 12h16" /></svg>
-                  Añadir promoción
-                </button>
               </div>
             </section>
           </>
         )}
       </div>
 
+      {menu !== null ? (
+        <>
+          <div className="dateMenuBackdrop118" aria-hidden="true" onClick={closeMenu} />
+          <div
+            ref={menuRef}
+            className="dateMenu118"
+            role="menu"
+            aria-label={`Acciones para ${menu.label}`}
+            style={menu.x !== null && menu.y !== null ? { left: menu.x, top: menu.y } : undefined}
+          >
+            {menu.kind === 'peak' || menu.kind === 'promo' ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = menu;
+                  closeMenu();
+                  if (target.kind === 'peak') void repeatPeak118(target.id);
+                  else if (target.kind === 'promo') void repeatPromo118(target.id);
+                }}
+              >
+                Repetir el próximo año
+              </button>
+            ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const target = menu;
+                closeMenu();
+                if (target.kind === 'closed') void removeClosed(target.id);
+                else if (target.kind === 'peak') void removePeak(target.id);
+                else void removePromo(target.id);
+              }}
+            >
+              Quitar {menu.label}
+            </button>
+            <button type="button" role="menuitem" onClick={closeMenu}>
+              Cerrar
+            </button>
+          </div>
+        </>
+      ) : null}
+
       {toast ? (
         <div className="toast547" role="status" aria-live="polite" aria-atomic="true">
-          <span>Se quitó {toast.label} de la lista</span>
+          <span>{toast.text}</span>
           <button
             type="button"
             className="link"

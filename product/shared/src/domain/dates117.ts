@@ -31,7 +31,7 @@ const MAX_CUSTOM = 30;
 const MAX_PEAKS = 60;
 const MAX_PROMOS = 60;
 
-const FIXED_ANNUAL_IDS = [
+export const FIXED_ANNUAL_IDS_547 = [
   'valentin',
   'marzo',
   'madres',
@@ -42,7 +42,9 @@ const FIXED_ANNUAL_IDS = [
   'navidad',
 ] as const;
 
-const FIXED_ANNUAL_ID_SET: ReadonlySet<string> = new Set<string>(FIXED_ANNUAL_IDS);
+export type FixedAnnualId547 = (typeof FIXED_ANNUAL_IDS_547)[number];
+
+const FIXED_ANNUAL_ID_SET: ReadonlySet<string> = new Set<string>(FIXED_ANNUAL_IDS_547);
 const UNSAFE_KEYS: ReadonlySet<string> = new Set<string>(['__proto__', 'constructor', 'prototype']);
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -234,7 +236,7 @@ function parsePromoEntry(value: unknown): Promo547 | null {
 
 function parseAnnual(value: unknown): Annual547[] | null {
   if (!Array.isArray(value)) return null;
-  if (value.length < FIXED_ANNUAL_IDS.length || value.length > FIXED_ANNUAL_IDS.length + MAX_CUSTOM) {
+  if (value.length < FIXED_ANNUAL_IDS_547.length || value.length > FIXED_ANNUAL_IDS_547.length + MAX_CUSTOM) {
     return null;
   }
   const out: Annual547[] = [];
@@ -257,7 +259,7 @@ function parseAnnual(value: unknown): Annual547[] | null {
     }
     out.push(entry);
   }
-  if (fixedSeen.size !== FIXED_ANNUAL_IDS.length) return null;
+  if (fixedSeen.size !== FIXED_ANNUAL_IDS_547.length) return null;
   return out;
 }
 

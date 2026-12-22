@@ -138,8 +138,20 @@ export {
   quoteDraftDiscardEnabled117,
 };
 
-const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'orderMarks118', 'order', 'payment', 'redemption'];
-/** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
+const ENTITIES: readonly EntityName[] = [
+  'setting',
+  'material',
+  'model',
+  'client',
+  'quote',
+  'quoteMarks118',
+  'orderMarks118',
+  'order',
+  'payment',
+  'redemption',
+  'calendarMeta118',
+  'pageMeta118',
+];/** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
 const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.

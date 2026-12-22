@@ -13,7 +13,7 @@ import { loadPage117, priceRows117, savePage117 } from './pageStore117';
 import { PageConflictError117, PageStaleError117, type PageChange117, type PageSource117 } from './myPageTypes117';
 
 const NOW = '2026-12-18T22:00:00Z';
-const BEFORE = '2026-12-01T00:00:00Z';
+const BEFORE = '2026-12-17T22:00:00Z';
 const KEY_A = 'a'.repeat(32);
 
 type Raw = Record<string, unknown>;
@@ -556,7 +556,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(source.bouquets[0]!.page).toEqual({
       visible: false, slug: 'legado-dos', glb: 'assets/3d-web-v2/legado-dos.glb',
     });
-    expect((await publicPage117(legacy.store)).published.bouquets).toBe(true);
+    expect((await publicPage117(legacy.store)).published.bouquets).toBe(false);
     expect(JSON.parse(String((await legacy.store.getRecord('setting', SETTING_ID))?.fields.page117))).toEqual(legacyPage);
     expect((await legacy.store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
 
@@ -739,7 +739,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
       const stored = await store.getRecord('setting', SETTING_ID);
       expect(JSON.parse(String(stored?.fields.page117)).published, name).toEqual(mark);
       expect((await publicPage117(store)).published, name).toEqual({
-        bouquets: true, reviews: true, blog: true, redes: true,
+        bouquets: false, reviews: true, blog: true, redes: true,
       });
     }
   });
@@ -760,7 +760,7 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     const stored = await store.getRecord('setting', SETTING_ID);
     expect(JSON.parse(String(stored?.fields.page117))).toEqual(legacyPage);
     expect((await publicPage117(store)).published).toEqual({
-      bouquets: true, reviews: true, blog: true, redes: true,
+      bouquets: false, reviews: true, blog: true, redes: true,
     });
     expect((await store.listPending()).map(({ op }) => op.entity)).toEqual(['model']);
   });

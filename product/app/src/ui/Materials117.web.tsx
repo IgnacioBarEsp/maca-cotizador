@@ -5,6 +5,7 @@ import { formatMoney } from '../catalog/format';
 import { price117 } from '../catalog/materialForm117';
 import type { SheetPort117 } from '../catalog/sheetService117';
 import { normalizeName } from '../../../shared/src/domain/catalog';
+import { COST_REVIEW_FRESH_MS_117 } from '../../../shared/src/domain/page-prices117';
 import { isPendingPresentation, unitCostCents } from '../../../shared/src/domain/material-presentations';
 import { parseStockKey541 } from '../../../shared/src/domain/shelf117';
 import { purchases117 } from '../order/purchases117';
@@ -58,7 +59,7 @@ function summary117(m: MaterialRecord, today: string): string {
   if (!Number.isFinite(checked) || checked > now || current <= 0) {
     chunks.push('Costo por revisar');
   } else {
-    const expiry = checked + 72 * 3600000;
+    const expiry = checked + COST_REVIEW_FRESH_MS_117;
     const expiryLabel = new Date(expiry).toLocaleDateString('es-MX', {
       day: 'numeric',
       month: 'short',

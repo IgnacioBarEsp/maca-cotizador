@@ -1,6 +1,7 @@
 // Respuesta 4 del orquestador (#565, tarea 3.2): la landing pone todo texto de /datos/pagina.json con textContent,
 // nunca con innerHTML. Corre landing/pagina-datos.js con un documento falso que falla si alguien escribe innerHTML.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildPublicPage117 } from '../src/domain/public-page117';
 import source from '../../../landing/pagina-datos.js?raw';
 import appSource from '../../../landing/app.js?raw';
 import landingsSource from '../../../landing/landings.js?raw';
@@ -45,7 +46,7 @@ interface Api {
     ramos: { id: string; nombre: string; slug?: string; descripcion?: string; tecnica?: string; foto?: string; glb?: string; precios?: { desde: number; tamanos: { etiqueta: string; centavos: number }[] } }[];
     vitrina: string | null;
     nosotras: Record<string, string>;
-    resenas: { foto: string; alt: string }[];
+    resenas: { foto: string; alt: string; id?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string; texto?: string; foto?: string; enlace?: string }[];
     publicado: { ramos: boolean; resenas: boolean; blog: boolean; redes: boolean };
   };
@@ -55,7 +56,7 @@ interface Api {
     ramos: { id: string; nombre: string; slug?: string }[];
     vitrina: string | null;
     nosotras: Record<string, string>;
-    resenas: { foto: string; alt: string }[];
+    resenas: { foto: string; alt: string; id?: string; source?: string; quote?: string; tag?: string; background?: string; destacada?: boolean }[];
     entradas: { id: string; tipo: string; titulo: string; fecha: string }[];
   }>;
   ponerTexto(el: FakeElement, valor: unknown): FakeElement;
@@ -144,6 +145,40 @@ describe('landing/pagina-datos.js', () => {
     expect(page.entradas.map((e) => e.id)).toEqual(['p1', 'p2']);
     expect(page.entradas[1]?.enlace).toBe('https://www.instagram.com/p/Ficticio1/');
     expect(page.ramos[0]?.precios).toEqual({ desde: 85000, tamanos: [{ etiqueta: 'Chico', centavos: 85000 }, { etiqueta: 'Grande', centavos: 123450 }] });
+  });
+
+  it('normaliza opcionales de reseña y ordena la destacada primero sin confiar en valores inválidos', () => {
+    const api = load();
+    const page = api.normalizarPagina({
+      ...response,
+      reviews: [
+        { key: KEY('e'), alt: 'Uno', id: 'r1', source: 'whatsapp', quote: ' Cita ficticia ', tag: 'Pedido ficticio', background: '#f5e6d8' },
+        { key: KEY('f'), alt: 'Dos', id: 'r2', source: 'instagram' },
+        { key: KEY('9'), alt: 'Tres', id: 'bad id', source: 'tiktok', quote: 'x'.repeat(261), tag: 'y'.repeat(41), background: 'rojo' },
+        { key: KEY('8'), alt: 'Cuatro' },
+      ],
+      featuredReviewId: 'r2',
+    })!;
+    expect(page.resenas.map((resena) => resena.alt)).toEqual(['Dos', 'Uno', 'Tres', 'Cuatro']);
+    expect(page.resenas[0]).toEqual({ foto: KEY('f'), alt: 'Dos', id: 'r2', source: 'instagram', destacada: true });
+    expect(page.resenas[1]).toEqual({
+      foto: KEY('e'), alt: 'Uno', id: 'r1', source: 'whatsapp', quote: 'Cita ficticia', tag: 'Pedido ficticio', background: '#f5e6d8',
+    });
+    expect(page.resenas[2]).toEqual({ foto: KEY('9'), alt: 'Tres' });
+    const fig = api.crearResena(doc, page.resenas[1]);
+    expect(fig.children.map((child) => [child.tagName, child.className, child.textContent])).toEqual([
+      ['img', '', ''],
+      ['small', 'pagina-resena-red', 'WhatsApp'],
+      ['blockquote', 'pagina-resena-cita', 'Cita ficticia'],
+      ['span', 'pagina-resena-motivo', 'Pedido ficticio'],
+    ]);
+
+    const noMatch = api.normalizarPagina({
+      ...response,
+      reviews: [{ key: KEY('e'), alt: 'Uno', id: 'r1' }],
+      featuredReviewId: 'r9',
+    })!;
+    expect(noMatch.resenas).toEqual([{ foto: KEY('e'), alt: 'Uno', id: 'r1' }]);
   });
 
   it('una vitrina sin modelo publicado no se usa', () => {
@@ -271,6 +306,44 @@ describe('landing/pagina-datos.js', () => {
     expect(api.combinarRamos(paquete, page)).toEqual({ raw: [], modelosExtra: {}, vitrinaId: null });
     // El 404 o la caída (null) siguen dejando el paquete inicial intacto.
     expect(api.combinarRamos(paquete, null).raw).toBe(paquete);
+  });
+
+  it('respuesta pública real: un legado vacío sin señal deja el paquete nuevo; el vacío explícito v1.18 queda en cero', () => {
+    const api = load();
+    const paquete = (JSON.parse(ramosSource) as { ramos: { id: string; nombre: string }[] }).ramos;
+    expect(paquete.length).toBeGreaterThan(0);
+    const model = {
+      id: 'modelo-ficticio',
+      fields: {
+        name: 'Ramo ficticio', active: true, recipe: '[]',
+        page117: JSON.stringify({ visible: false }),
+      },
+    };
+    const legacy = buildPublicPage117({
+      models: [model],
+      setting: { page117: JSON.stringify({ prices: 'off' }) },
+      materials: new Map(),
+      blockedKeys: new Set(),
+      now: '2026-12-18T22:00:00Z',
+    });
+    expect(legacy.bouquets).toEqual([]);
+    expect(legacy.published.bouquets).toBe(false);
+    const legacyPage = api.normalizarPagina(legacy)!;
+    expect(api.grupoPublicado(legacyPage, 'ramos')).toBe(false);
+    expect(api.combinarRamos(paquete, legacyPage).raw).toBe(paquete);
+
+    const explicit = buildPublicPage117({
+      models: [model],
+      setting: { page117: JSON.stringify({ prices: 'off', published: { bouquets: true } }) },
+      materials: new Map(),
+      blockedKeys: new Set(),
+      now: '2026-12-18T22:00:00Z',
+    });
+    expect(explicit.bouquets).toEqual([]);
+    expect(explicit.published.bouquets).toBe(true);
+    const explicitPage = api.normalizarPagina(explicit)!;
+    expect(api.grupoPublicado(explicitPage, 'ramos')).toBe(true);
+    expect(api.combinarRamos(paquete, explicitPage)).toEqual({ raw: [], modelosExtra: {}, vitrinaId: null });
   });
 
   it('la señal publicada solo acepta el contrato vigente published como objeto por grupo', () => {

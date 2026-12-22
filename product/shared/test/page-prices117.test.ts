@@ -20,7 +20,7 @@ import {
 
 // Fictitious bouquets and prices.
 const now = '2026-12-18T22:00:00Z';
-const before = '2026-12-10T12:00:00Z';
+const before = '2026-12-17T12:00:00Z';
 const row = (id: string, patch: Partial<PriceRow117> = {}): PriceRow117 => ({
   id, name: `Ramo ${id}`, visible: true, currentSizes: { base: 85000, v1: 120000 }, costUnreviewed: false, ...patch,
 });
@@ -33,8 +33,11 @@ describe('costo sin revisar', () => {
     expect(costUnreviewed117({ costChecked117: null }, now)).toBe(true);
     expect(costUnreviewed117({ costChecked117: '2027-01-01T00:00:00Z' }, now)).toBe(true);
     expect(costUnreviewed117({ costChecked117: before }, now)).toBe(false);
-    expect(costUnreviewed117({ costChecked117: before, costChangedAt: '2026-12-11T00:00:00Z' }, now)).toBe(true);
-    expect(costUnreviewed117({ costChecked117: before, costChangedAt: '2026-12-01T00:00:00Z' }, now)).toBe(false);
+    expect(costUnreviewed117({ costChecked117: before, costChangedAt: '2026-12-18T00:00:00Z' }, now)).toBe(true);
+    expect(costUnreviewed117({ costChecked117: before, costChangedAt: '2026-12-16T00:00:00Z' }, now)).toBe(false);
+    // 72 horas exactas siguen vigentes; un milisegundo más tarde ya no.
+    expect(costUnreviewed117({ costChecked117: '2026-12-15T22:00:00Z' }, now)).toBe(false);
+    expect(costUnreviewed117({ costChecked117: '2026-12-15T21:59:59.999Z' }, now)).toBe(true);
   });
 });
 
@@ -105,7 +108,7 @@ describe('autorizar precios (#565, tarea 2.2)', () => {
     expect(priceNeedsReview117(row('a', { price: copy }))).toBe(false);
     expect(priceNeedsReview117(row('a', { price: copy, currentSizes: { base: 90000, v1: 120000 } }))).toBe(true);
     expect(priceNeedsReview117(row('a', { price: copy, currentSizes: { base: 85000 } }))).toBe(true);
-    expect(priceNeedsReview117(row('a', { price: copy, changedAt: '2026-12-15T00:00:00Z' }))).toBe(true);
+    expect(priceNeedsReview117(row('a', { price: copy, changedAt: '2026-12-18T00:00:00Z' }))).toBe(true);
     expect(priceNeedsReview117(row('a', { price: copy, changedAt: '2026-12-01T00:00:00Z' }))).toBe(false);
   });
 });

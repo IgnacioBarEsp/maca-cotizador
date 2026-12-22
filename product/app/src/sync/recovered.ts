@@ -48,6 +48,7 @@ export interface RecoveredEntry {
 const NAMES: Record<EntityName, string> = {
   quote: 'Cotización', quoteMarks118: 'Marcas de cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
   setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido', payment: 'Pago', redemption: 'Canje',
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',
 };
 
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -394,13 +395,14 @@ export interface RecoveredSection {
 const NAMELESS: Record<EntityName, string> = {
   quote: 'esta cotización', quoteMarks118: 'estas marcas', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
   setting: 'este ajuste', order: 'este pedido', orderMarks118: 'estas marcas del pedido', payment: 'este pago', redemption: 'este canje',
+  calendarMeta118: 'estas fechas', pageMeta118: 'esta página',
 };
 
 /** Where she finds the account's version of a record, to compare it (N2). */
 const PLACES: Record<EntityName, string> = {
   quote: 'Cotizar', quoteMarks118: 'Cotizar', client: 'Clientes', material: 'Catálogo', model: 'Catálogo',
   setting: 'Precios', order: 'Pedidos', orderMarks118: 'Pedidos', payment: 'Pedidos', redemption: 'Clientes',
-};
+  calendarMeta118: 'Fechas', pageMeta118: 'Mi página',};
 
 /**
  * `signIn`: «Tu cuenta» shows the sign-in form instead of «Guardar todo ahora» (no account, or its password expired), so a
