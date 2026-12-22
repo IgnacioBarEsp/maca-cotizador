@@ -264,7 +264,7 @@ La landing se ve igual y trabaja menos. Las mediciones están en [E-650](../docs
 - **Las ramas de Atardecer son lienzos** (`ramas-tarde.js`). Solo piden cuadros mientras crecen o caen.
 - **La tinta cambia de golpe bajo la cortina:** `landings.js` pone `data-cortina-corte` en `<html>` durante dos cuadros, cuando la cortina tapa toda la página.
 - **El visor 3D espera a que pare el scroll** (`cuandoPareElScroll` en `app.js`) y el dedo que desliza ya no descarga modelos.
-- **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.8 → 13.7 MB los 24; Lyla perdió un triángulo de 123 422): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
+- **Los modelos del celular** conservan todos los triángulos y pesan un tercio menos (19.4 → 12.9 MB los 23; Lyla perdió un triángulo de 123 422): `versiones_movil.py` los empaca con Draco y WebP. Quitar triángulos se probó y dejaba puntos blancos entre las flores.
 - **Las rosas de `data-ramas-flor="rosa"`** llevan ahora sus dos pétalos de afuera detrás del botón; antes uno quedaba suelto debajo. No es la variante de fábrica.
 - **El paquete se prepara con [`empaquetar.mjs`](empaquetar.mjs)**, que trabaja sobre la copia y nunca sobre esta carpeta: minifica, pone la huella del contenido en el nombre (`e/app.<huella>.js`, con caché de un año), junta las hojas de estilo y escribe dentro de `index.html` las reglas que usa la primera pintura. Abre Chrome para medir esas reglas y compara la primera pintura con y sin la hoja completa; si difieren, termina con error y no escribe la página.
 
