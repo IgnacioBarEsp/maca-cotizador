@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 22 de diciembre de 2026: la foto se vuelve 3D
+
+- **Landing (#675).** Los 22 ramos en 3D se ven de frente como su foto y nacen de ella: una línea dorada los escanea y las flores se levantan. El sello de MACA se lee en dorado. Está lista en la landing local; falta que Ignacio decida publicarla. La evidencia está en [E-675](../evidence/E-675-foto-a-3d.md).
+
 ## 21 de diciembre de 2026: proyecto en orden y README nuevo
 
 - **Entrega.** La tesis y los documentos del ITESZ están entregados; la página y la app están en producción. Sigue la app con el diseño v1.18.

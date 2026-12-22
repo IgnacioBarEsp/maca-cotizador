@@ -856,7 +856,7 @@ window.MacaVistas = (base) => {
                   <div class="cp-gift-halo"></div>
                   <div class="cp-gift-layer cp-gift-back">${buildMacaGiftBoxBackSvg()}</div>
                   <div class="cp-gift-layer cp-gift-bouquet">
-                    <img src="assets/ramos-norm/frida.webp" alt="" width="720" height="720" fetchpriority="high" decoding="async">
+                    <img src="assets/ramos-norm/frida-v2.webp" alt="" width="720" height="720" fetchpriority="high" decoding="async">
                   </div>
                   <div class="cp-gift-layer cp-gift-front">${buildMacaGiftBoxFrontSvg()}</div>
                   <div class="cp-gift-layer cp-gift-lid">${buildMacaGiftBoxLidSvg()}</div>
