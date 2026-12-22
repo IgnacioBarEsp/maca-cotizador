@@ -1,0 +1,238 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 656,
+  "change": "portar-agenda-pared-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-agenda-pared-taller-v118 --strict --no-interactive: Change 'portar-agenda-pared-taller-v118' is valid (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Propuesta, diseño, tareas, deltas, TLDR, línea base, readiness y residencia creados; verificación final de archivo en apply.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica en apply/CI sobre documentos y artefactos del change; sin enlaces privados.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "P-134 y 08 ya son alcanzables en dos saltos; los enlaces de flujos y evidencia se actualizan en apply.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Solo datos ficticios en fixtures futuros; fuentes privadas leídas en solo lectura, no enlazadas ni versionadas.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pruebas dirigidas de app/UI/order/flows para pared, estilos, guardas, undo, teclado y dinero en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Teclado, foco, lector, 200 %, movimiento reducido, objetivos de 48 y contraste Día/Noche en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Capturas locales ficticias 360/390/850/851/1024/1099/1100/1179/1180/1280, Día/Noche y 200 % contra P-134 en apply, sin versionar.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Reflujo 0 px, barra única desde 851, Clientes a 1100, pared desde 1180 y foco al cruzar anchos/temas en apply.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Contratos existentes de applyOrder117/editDelivery, cancelación/reversa y archivo de #648 en apply; sin rutas ni entidades nuevas.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Rechazos por regla/día, revisión obsoleta, permiso, sesión/taller, bloqueo, conflicto, offline y fallo de escritura en apply.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Compatibilidad con registros/lectura v1.17 y contratos #648/#651 integrados en apply; sin migración ni campos nuevos.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Humo local con los escritores/guardas existentes y datos ficticios en apply; sin despliegue ni operación de producción.",
+      "profileCondition": "backend-api"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/656",
+      "justification": "DoR #656 PASS 13/13 verificado el 21 de diciembre de 2026; issue OPEN en Residencia MACA 2026 y proposal.md enlaza la URL exacta.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-state",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/portar-agenda-pared-taller-v118/proposal.md",
+      "justification": "Estado verificado: #643, #645 y #647 CLOSED/Completado; #648 y #651 OPEN/En progreso sin integrar; #657 OPEN como coordinación de gestos.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión adversarial independiente de código y diseño en apply, con las dos mitades y las cuatro preguntas de 08.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión de superficies documentation/ui/backend-api y convivencia con #648/#651/#657 en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión cualitativa y de propiedad vigente de los artefactos en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Registrar en apply las decisiones de integración congeladas de #648/#651 y la coordinación de gestos con #657.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Comparación local ficticia contra P-134/HTML final v1.18 en los anchos, temas y escalas declarados, sin capturas privadas versionadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión en Edge de teclado, menú visible, foco, lector/árbol accesible, 200 %, movimiento reducido y equivalencia a gestos.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Probar carga, vacío, error, reintento, sin red, conflicto, sin permiso y dos sesiones con datos ficticios.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión de que la pared solo consume escritores/guardas existentes de #648 y no crea backend, rutas ni entidades.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Humo local del camino existente de pedidos/Worker con datos ficticios y centinelas de pagos, sin operación de producción.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Decisión registrada en apply: sin campos nuevos en order/quote, sin segundo almacén de preferencias y lectura v1.17 conservada.",
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/portar-agenda-pared-taller-v118/tasks.md",
+      "justification": "node ./.project-constructor/openspec.mjs validate portar-agenda-pared-taller-v118 --strict --no-interactive: Change is valid (21 dic 2026); OpenSpec local 1.6.0.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "pending",
+      "ref": "openspec/changes/portar-agenda-pared-taller-v118/tasks.md",
+      "justification": "Pruebas de producto y Edge se ejecutan y registran en apply; no se declaran PASS en esta propuesta.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change portar-agenda-pared-taller-v118: PASS residency-state-review: portar-agenda-pared-taller-v118; PASS private-sources: 16 carpetas privadas ignoradas y sin archivos rastreados (21 dic 2026); git diff --check sin salida.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la capa de pared/gestos y la integración de marco al estado integrado de #648/#651; la Agenda vuelve a la lista ancha y el marco a la barra/preferencias vigentes, conservando pedidos, pagos, folios, historial, entregas y preferencias compatibles.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Sin migración, DDL ni almacén nuevo de #656; ensayo de rollback y verificación de registros en apply."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
