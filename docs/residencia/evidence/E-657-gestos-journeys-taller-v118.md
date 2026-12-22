@@ -121,6 +121,32 @@ remoto, despliegue, datos reales ni toques al worktree de #653.
   Workerd 61/61, runner J1–J3 transita `901a79ec` y `orders118.mounted`/`f9f10Mounted` PASS exacto; no sustituyen la
   revalidación final con Inicio y filas.
 
+## Rollback focal #657 con lectores previos reales
+
+- **Fixture sintético generado con acciones #657 (HEAD `305bcb38`):** con `platformOrderFields117` se creó el pedido
+  `pedido-rollback657` (folio `D1-0657`, revisión 1, `track117` activo y código `C4D5F6H7J8`) con
+  `deliveryJob117 = «Nota interna Solo para el taller #657»`, total 50050 y pago `pago-rollback657` de 40000
+  (efectivo, 2026-12-20). Sobre `applyOrder117` se ejecutó `prepare` → recibo `crearReciboAvance118` → `correct` con
+  el recibo y motivo «Se deshizo el avance por gesto #657» → `prepare` final: estado `en_produccion`, 3 entradas de
+  `stateHistory`, pagos 40000, saldo 10050 y `deliveryJob117` intacto. El fixture serializado quedó en
+  `%TEMP%\opencode\rollback657-run\records.json` y el generador temporal no se versionó.
+- **Lector previo exacto `0e1debfc`:** en worktree temporal fijo `%TEMP%\opencode\rollback657-old` (sin Node
+  modules versionados, enlaces locales temporales), el lector de la app de `0e1debfc` leyó los mismos registros:
+  `readOrders` devolvió `unreadable = 0`, `readAgenda117` encontró `pedido-rollback657` en `en_produccion`, conservó
+  las 3 entradas de historial con el motivo de Deshacer, `deliveryJob117` y el pago `pago-rollback657` de 40000;
+  `paymentSummary` dio pagado 40000 y saldo 10050. PASS literal: `READER 0e1debfc PASS`.
+- **Proyección pública con Worker previo real sobre la misma D1:** el bundle del Worker construido desde `0e1debfc`
+  y el bundle previo v1.17 `c8eb86f9` existente (`worker-baseline-c8`) leyeron la misma D1 temporal persistente con
+  los registros anteriores. Ambos respondieron `200` a `POST /api/v1/public/track` con folio `D1-0657`, etapa
+  `En preparación` y claves `brand, folio, description, stage, steps, modality, date, shift, photo`; el cuerpo no
+  contenía la nota interna `deliveryJob117` ni las claves `deliveryJob117`, `notes`, `cardMessage`, `payment` ni
+  `buyer`. El Worker `c8eb86f9` respondió además `200` en `/health`. PASS literal: `PUBLIC OLD 0e1debfc PASS` y
+  `PUBLIC OLD v1.17 c8eb86f9 PASS`.
+- **Alcance:** no se duplicó el ensayo general de folio/pagos ya cubierto por `rollback-folio-655.mjs` ni el de
+  marcas/pedidos de `rollback-pedidos.mjs`; esta prueba focal cubre el hueco de #657 (escritor con recibo/Deshacer,
+  `deliveryJob117` y proyección pública sin nota). Sin secretos, capturas ni datos reales; todo el experimento quedó
+  en TEMP y no toca los worktrees preparados.
+
 ## Límites, freeze y pendientes reales
 
 - **Freeze local de la corrección principal y de los bloqueos CI**, no validación final integrada: se deja commit
