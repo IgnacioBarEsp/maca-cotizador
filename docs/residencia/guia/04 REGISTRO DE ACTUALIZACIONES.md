@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 21 de diciembre de 2026: proyecto en orden y README nuevo
+
+- **Entrega.** La tesis y los documentos del ITESZ están entregados; la página y la app están en producción. Sigue la app con el diseño v1.18.
+- **GitHub.** Se cerraron 55 issues y 9 PR con su motivo, el tablero ya no tiene tarjetas sin estado y los hitos M1 a M8 quedaron cerrados. Quedan abiertos los issues del port v1.18, el de la página y tres para después: [#66](https://github.com/IgnacioBarEsp/maca-cotizador/issues/66), [#118](https://github.com/IgnacioBarEsp/maca-cotizador/issues/118) y [#551](https://github.com/IgnacioBarEsp/maca-cotizador/issues/551).
+- **README.** Presenta la página y la app con capturas; lo técnico pasó a la [guía de desarrollo](../../engineering/DESARROLLO.md). Las capturas siguen [D-065](../03-decisions.md#presentación-pública-21-de-diciembre-de-2026).
+
 ## 21 de diciembre de 2026: la landing carga y responde más rápido
 
 - **Landing (#650).** Se ve igual y trabaja menos: en un Galaxy S21 ya no se traba al cargar, Atardecer se desliza a 46 cuadros por segundo en lugar de 26 y una segunda visita no vuelve a pedir lo que ya tiene. La evidencia está en [E-650](../evidence/E-650-landing-rapida.md).

@@ -2,6 +2,8 @@
 
 Actualizado: **27 de noviembre de 2026**.
 
+> La residencia se entregó en diciembre de 2026. Esta guía queda como historia; el estado al día está en [«Empieza aquí»](../README.md#empieza-aquí).
+
 ## Resultado
 
 Construir una experiencia universal para Android, iPhone, tablet y web que permita a las floristas de MACA:
