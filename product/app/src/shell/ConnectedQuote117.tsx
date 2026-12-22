@@ -115,7 +115,7 @@ import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, is
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
-import { modelCost, type Catalog } from '../catalog/repository';
+import { modelCost, readCatalog, type Catalog } from '../catalog/repository';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { counterSale117EntryEnabled } from '../ui/counterSale117Contract';
 
@@ -3210,6 +3210,15 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               loadStock={() => {
                 const guard = writeGuard();
                 return loadPurchases117(port.deps, () => writeLive117(guard, null));
+              }}
+              loadModels={() => {
+                const guard = writeGuard();
+                return (async () => {
+                  if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+                  const records = await session.store.listRecords();
+                  if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+                  return readCatalog(records).models;
+                })();
               }}
               sheet={canEdit ? {
                 load: () => {

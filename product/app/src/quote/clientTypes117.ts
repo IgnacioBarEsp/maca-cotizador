@@ -205,3 +205,10 @@ export type ClientsProps117 = {
   start?: (id: string, model?: { id: string; sizeId: string | null }) => void;
   order?: (id: string) => void;
 };
+
+/** Intención declarativa de la lista de Clientes hacia la ficha (#657): id, tipo y token, sin consultar el DOM. */
+export type ClientProfileIntent118 = {
+  token: number;
+  clientId: string;
+  kind: 'start' | 'contact';
+};

@@ -21,8 +21,9 @@ import { catalogoV118Style } from './catalogoV118Style';
 import { BouquetPhotoV118 } from './BouquetPhotoV118';
 import { BouquetSizeDrawing118, EyeGlyph118 } from './BouquetSizeDrawing118';
 import { MaterialIcon118 } from './MaterialGlyph118';
-import { registrarFilaGestos118, type AccionGestos118, type FilaGestos118 } from './gestosWeb118';
+import { registrarFilaGestos118 } from './gestosWeb118';
 import { activarControlHermano118, controlHermano118, hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecRamoAdmin118 } from './gestosFilas118';
 
 const pageClass = 'answer117 people117 stock117 ck118';
 const styles117 = answerStyle117 + clientStyle117 + materialStyle117 + binStyle555 + catalogoV118Style + `
@@ -246,6 +247,16 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
   const busyRef = useRef(false);
   const favSeq = useRef(0);
   const bin = useBinMove555(port.bin);
+  const portRef = useRef(port);
+  portRef.current = port;
+  const pageEditRef = useRef(pageEdit);
+  pageEditRef.current = pageEdit;
+  const binOpenRef = useRef(bin.open);
+  binOpenRef.current = bin.open;
+  const binDisponibleRef = useRef(bin.available);
+  binDisponibleRef.current = bin.available;
+  const binSheetRef = useRef(bin.sheet !== null);
+  binSheetRef.current = bin.sheet !== null;
   useEffect(() => {
     if (bin.moved && detail?.id === bin.moved.id) setDetail(null);
   }, [bin.moved, detail]);
@@ -347,36 +358,55 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
       if (!id) return null;
       return modelsRef.current.find((model) => model.id === id && model.active) ?? null;
     };
-    const spec: FilaGestos118 = {
-      id: 'catalogo-ramos-taller-118',
-      sel: '[data-gestos-catalogo]',
-      puede: (el) => !!modeloDe(el),
-      menu: (el) => {
-        const model = modeloDe(el);
-        if (!model) return null;
-        let bouquet: Bouquet117;
-        try {
-          bouquet = fromModel117(model);
-        } catch {
-          return null;
-        }
-        const sizeId = bouquet.sizes.find((size) => size.id === null)?.id ?? bouquet.sizes[0]?.id ?? null;
-        const items: AccionGestos118[] = [
-          {
-            t: 'Cotizar este ramo', ico: 'receta',
-            run: () => quoteRef.current({ id: model.id, sizeId }),
-          },
-        ];
-        if (controlHermano118(el, '.k18-fav')) {
-          items.push({
-            t: model.favorite === true ? 'Quitar de Favoritos' : 'Añadir a Favoritos',
-            ico: 'favorito', tono: 'oro',
-            run: (target) => { activarControlHermano118(target, '.k18-fav'); },
-          });
-        }
-        return { t: model.name, s: 'Catálogo', items };
-      },
+    const datosCotizar = (model: ModelRecord): { sizeId: string | null } | null => {
+      let bouquet: Bouquet117;
+      try {
+        bouquet = fromModel117(model);
+      } catch {
+        return null;
+      }
+      const sizeId = bouquet.sizes.find((size) => size.id === null)?.id ?? bouquet.sizes[0]?.id ?? null;
+      const chosen = bouquet.sizes.find((size) => size.id === sizeId);
+      if (chosen?.hidden === true) return null;
+      const data = portRef.current.data;
+      const priced = pricedSize117(bouquet, sizeId, data.supplies, data.factors, data.season);
+      return priced ? { sizeId } : null;
     };
+    const spec = crearSpecRamoAdmin118({
+      ramoDe: (el) => {
+        const model = modeloDe(el);
+        return model ? { id: model.id, name: model.name, favorite: model.favorite === true } : null;
+      },
+      puede: () => !binSheetRef.current,
+      cotizar: (ramo) => {
+        const model = modelsRef.current.find((item) => item.id === ramo.id);
+        const datos = model ? datosCotizar(model) : null;
+        if (datos) quoteRef.current({ id: ramo.id, sizeId: datos.sizeId });
+      },
+      puedeCotizar: (ramo) => {
+        const model = modelsRef.current.find((item) => item.id === ramo.id);
+        return !!model && !!datosCotizar(model);
+      },
+      editar: (ramo) => {
+        if (!portRef.current.canEdit) return;
+        const model = modelsRef.current.find((item) => item.id === ramo.id);
+        if (model) setEdit({ base: model, sizeId: null });
+      },
+      puedeEditar: () => portRef.current.canEdit,
+      verReceta: (ramo) => {
+        setEdit(null);
+        setDetail({ id: ramo.id, sizeId: null });
+      },
+      favorito: (el) => { activarControlHermano118(el, '.k18-fav'); },
+      puedeFavorito: (el) => {
+        const favorito = controlHermano118(el, '.k18-fav');
+        return !!favorito && !favorito.hasAttribute('disabled') && favorito.getAttribute('aria-disabled') !== 'true';
+      },
+      verEnPagina: (ramo) => { pageEditRef.current?.(ramo.id); },
+      puedePagina: () => portRef.current.canEdit && typeof pageEditRef.current === 'function',
+      moverPapelera: (ramo) => { binOpenRef.current('model', ramo.id, ramo.name); },
+      puedePapelera: () => portRef.current.canEdit && binDisponibleRef.current,
+    });
     const desregistrar = registrarFilaGestos118(spec);
     return () => { desregistrar(); };
   }, []);

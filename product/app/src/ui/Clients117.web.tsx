@@ -8,6 +8,7 @@ import {
   type ClientProfilesJournalUndo117,
   type ClientProfilesPort117,
   type ClientProfilesScope117,
+  type ClientProfileIntent118,
   type ClientsProps117,
   type PortraitUndo117,
 } from '../quote/clientTypes117';
@@ -46,6 +47,10 @@ import {
   type GiftPickup117,
 } from '../club/club117';
 import { binStyle555, useBinMove555 } from './MoveToBin555.web';
+import { registrarFilaGestos118 } from './gestosWeb118';
+import { hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecClientes118 } from './gestosFilas118';
+import { useAppLocked117 } from './appLock117';
 
 const clientPortraitStyle117 = `.answer117.people117 .clientForm label{display:flex;flex-direction:column;gap:6px}.answer117.people117 .clientClose{display:inline-grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border:2px solid #895d22;border-radius:50%;background:transparent;color:#183551;font:400 1.7rem/1 Georgia,serif;cursor:pointer}.answer117.people117 .clientPortraitBlock{display:flex;flex-direction:column;gap:8px;min-width:0}.answer117.people117 .clientPortrait{display:flex;align-items:flex-start;gap:12px;min-width:0}.answer117.people117 .clientPortraitPreview{width:64px;height:70px;flex:0 0 64px;padding:0;overflow:hidden}.answer117.people117 .clientPortraitPreview img,.answer117.people117 .clientPortraitPhoto img{display:block;width:100%;height:100%;object-fit:cover}.answer117.people117 .clientPortraitPhoto{flex-basis:64px;width:64px;height:70px;padding:0;overflow:hidden}.answer117.people117 .clientPortraitActions{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}.answer117.people117 .clientPhotoAction,.answer117.people117 .clientPhotoUndo{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 4px;border:0;background:transparent;color:#183551;font:600 .95rem/1.2 "Jakarta600",system-ui,sans-serif;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}.answer117.people117 .clientPhotoAction.danger{color:#a3261b}.answer117.people117 .clientPhotoUndo{border:1px solid #895d22;border-radius:6px;padding-inline:10px}.answer117.people117 .clientPhotoUndo::before{content:"← "}.answer117.people117 .clientPhotoStatus{margin:0;color:#5b6b7c;font-size:.86rem;line-height:1.4}.answer117.people117 .clientPhotoStatus:empty{display:none}.answer117.people117 .fieldError{margin:0;color:#a3261b;font-size:.88rem;line-height:1.4}.answer117.people117 .photoUndoNotice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-left:5px solid #895d22;background:#fff3d6;color:#183551}.answer117.people117 .photoUndoNotice .link{min-height:48px}.answer117.people117 .srOnly117{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.answer117.people117 .clientForm .clientClose{width:48px;padding:0}`;
 const clientProfilesStyle117 = `.answer117.people117 .clientSuggestion{display:flex;align-items:center;width:100%;min-height:48px;padding:8px 0 8px 14px;border:0;border-left:5px solid #895d22;background:transparent;color:#152e52;font:600 .92rem/1.3 "Jakarta600",system-ui,sans-serif;text-align:left;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}.answer117.people117 .clientRowSecondary{padding-left:26px;opacity:.86}.answer117.people117 .clientProfilesStatus{margin:0;color:#40566b;font-size:.9rem;line-height:1.4}.answer117.people117 .clientProfilesStatus:empty{display:none}`;
@@ -672,6 +677,11 @@ export function Clients117(props: ClientsProps117) {
   const history = !picker && props.selectedId != null;
   const wide = useWideClients();
   useKit118();
+  const appLocked = useAppLocked117();
+  const [profileIntent, setProfileIntent] = useState<ClientProfileIntent118 | null>(null);
+  const profileIntentSeqRef = useRef(0);
+  const appLockedRef = useRef(appLocked);
+  appLockedRef.current = appLocked;
   const [mode, setMode] = useState<'list' | 'profile' | 'form' | 'reward' | 'compare'>(props.selectedId && !picker ? 'profile' : 'list');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(props.selectedId ?? null);
@@ -1862,13 +1872,15 @@ export function Clients117(props: ClientsProps117) {
     props.cancel();
   };
   const choose = (id: string) => {
+    setProfileIntent(null);
     if (props.pick) { props.pick(id); return; }
     kitHaptic('sel');
     setHeadingFocusId(null); setPhotoUndo(null); setSel(id); setMode('profile');
   };
-  const toList = () => { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setClubStatus(null); setCompareSuggestion(null); setReunionNotice(''); setMode('list'); };
+  const toList = () => { setProfileIntent(null); setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setClubStatus(null); setCompareSuggestion(null); setReunionNotice(''); setMode('list'); };
   const newClient = () => { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setCompareSuggestion(null); setReunionNotice(''); setSeed(q); setMode('form'); };
   const saved = (id: string, channel?: ClientRecord['channel'], undo?: PortraitUndo117) => {
+    setProfileIntent(null);
     setEd(null);
     if (props.pick) { props.pick(id, channel); return; }
     setPhotoUndo(undo ? { id, undo } : null);
@@ -1891,7 +1903,7 @@ export function Clients117(props: ClientsProps117) {
   };
 
   useEffect(() => {
-    if (bin.moved && sel === bin.moved.id) { setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setMode('list'); }
+    if (bin.moved && sel === bin.moved.id) { setProfileIntent(null); setHeadingFocusId(null); setEd(null); setPhotoUndo(null); setSel(null); setMode('list'); }
   }, [bin.moved, sel]);
 
   const clientsById = new Map(props.people.clients.map((client) => [client.id, client]));
@@ -2028,7 +2040,70 @@ export function Clients117(props: ClientsProps117) {
   const toBin = !picker && !history && bin.available && selected
     ? () => { bin.open('client', selected.id, selected.name); }
     : undefined;
-  const startEdit = () => { setHeadingFocusId(null); if (!selected) { toList(); return; } setPhotoUndo(null); setEd(selected); setSeed(selected.name); setMode('form'); };
+  const editarCliente = (cliente: ClientRecord) => {
+    setHeadingFocusId(null);
+    setPhotoUndo(null);
+    setProfileIntent(null);
+    setEd(cliente);
+    setSeed(cliente.name);
+    setMode('form');
+  };
+  const startEdit = () => {
+    if (!selected) { toList(); return; }
+    editarCliente(selected);
+  };
+  const clientesFilaRef = useRef(new Map<string, ClientRecord>());
+  clientesFilaRef.current = new Map(rows.map((cliente) => [cliente.id, cliente]));
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const binRef = useRef(bin);
+  binRef.current = bin;
+  const binSheetRef = useRef(bin.sheet !== null);
+  binSheetRef.current = bin.sheet !== null;
+  const chooseRef = useRef<(id: string) => void>(() => undefined);
+  chooseRef.current = choose;
+  const editarClienteRef = useRef<(cliente: ClientRecord) => void>(() => undefined);
+  editarClienteRef.current = editarCliente;
+  useEffect(() => {
+    if (!profileIntent) return;
+    const currentLive = live && Boolean(props.people.current());
+    if (appLocked || !currentLive || mode !== 'profile' || sel !== profileIntent.clientId) {
+      setProfileIntent(null);
+    }
+  }, [profileIntent, appLocked, live, mode, sel, props.people]);
+  const pedirPerfil118 = (kind: ClientProfileIntent118['kind'], cliente: { id: string }) => {
+    if (picker || appLockedRef.current || !propsRef.current.people.current()) return;
+    const actual = clientesFilaRef.current.get(cliente.id);
+    if (!actual) return;
+    chooseRef.current(actual.id);
+    setProfileIntent({ token: ++profileIntentSeqRef.current, clientId: actual.id, kind });
+  };
+  useEffect(() => {
+    if (!hayDomGestos118() || picker) return;
+    const spec = crearSpecClientes118({
+      clienteDe: (el) => clientesFilaRef.current.get(el.getAttribute('data-client-id') ?? '') ?? null,
+      puede: () => !picker && !binSheetRef.current && !appLockedRef.current
+        && (typeof propsRef.current.people.current === 'function' ? propsRef.current.people.current() : false),
+      abrirFicha: (cliente) => { chooseRef.current(cliente.id); },
+      editarFicha: (cliente) => {
+        const actual = clientesFilaRef.current.get(cliente.id);
+        if (actual) editarClienteRef.current(actual);
+      },
+      puedeEditar: () => !picker && !appLockedRef.current,
+      cotizar: (cliente) => { pedirPerfil118('start', cliente); },
+      puedeCotizar: () => !appLockedRef.current && typeof propsRef.current.start === 'function',
+      contactar: (cliente) => { pedirPerfil118('contact', cliente); },
+      puedeContactar: () => !appLockedRef.current
+        && (typeof propsRef.current.people.current === 'function' ? propsRef.current.people.current() : false),
+      verHistorial: (cliente) => { chooseRef.current(cliente.id); },
+      moverPapelera: (cliente) => {
+        if (binRef.current.available) binRef.current.open('client', cliente.id, cliente.name);
+      },
+      puedePapelera: () => binRef.current.available,
+    });
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, [picker]);
   const openReward = () => {
     if (clubHeldRef.current || actionBusyRef.current) return;
     setHeadingFocusId(null);
@@ -2250,6 +2325,7 @@ export function Clients117(props: ClientsProps117) {
           type="button"
           className="k2-row clientRow"
           data-testid="client-row"
+          data-client-id={c.id}
           aria-current={isCurrent ? 'true' : undefined}
           aria-label={label}
           onClick={() => choose(c.id)}
@@ -2462,6 +2538,10 @@ export function Clients117(props: ClientsProps117) {
       {...(photoUndo?.id === selected.id ? { photoUndo: photoUndo.undo, onPhotoUndone: () => setPhotoUndo(null) } : {})}
       focusHeading={headingFocusId === selected.id}
       onHeadingFocused={() => setHeadingFocusId((current) => (current === selected.id ? null : current))}
+      profileIntent={profileIntent && profileIntent.clientId === selected.id ? profileIntent : null}
+      onProfileIntentHandled={(token) => {
+        setProfileIntent((current) => (current !== null && current.token === token ? null : current));
+      }}
     />
   ) : null;
 
