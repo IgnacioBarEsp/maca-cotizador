@@ -37,12 +37,32 @@ A pull page SHALL contain at most 500 records and at most 256 KB of record field
 
 ### Requirement: Encrypted, locked and linked app
 
-The app SHALL store its data encrypted (SQLCipher on Android, IndexedDB encrypted with a passphrase on the web), SHALL open only after PIN, biometrics or passphrase, SHALL lock again after five minutes away from the app (and on the web also after five minutes without input) without discarding the open screen, and SHALL link a device only for an allowlisted account, receiving the user's `uid` for authorship.
+The app SHALL store its data encrypted (SQLCipher on Android, IndexedDB encrypted with AES-GCM on the web), SHALL offer «Máxima seguridad» in «Avisos», off by default, on the app without the workshop web flags (the connected web app has its own PIN lock, in `product-experience`), and SHALL link a device only for an allowlisted account, receiving the user's `uid` for authorship. With «Máxima seguridad» on, the app SHALL open only after PIN, biometrics or passphrase and SHALL lock again after five minutes away from the app (and on the web also after five minutes without input) without discarding the open screen. With it off, the app SHALL open without asking and SHALL NOT lock for inactivity. Turning the option on or off SHALL NOT delete or lose local data, and a device that already had a passphrase or a phone lock before this option SHALL keep it on until it is turned off with the current passphrase or the phone lock.
 
 #### Scenario: A non-allowlisted account
 
 - **WHEN** an account outside the allowlist tries to link a device
 - **THEN** the link is refused and no device is created.
+
+#### Scenario: A new browser opens straight away
+
+- **WHEN** MACA opens for the first time in a browser
+- **THEN** it opens without a passphrase, the data is encrypted with a key kept in that browser, and it does not lock after five minutes without input.
+
+#### Scenario: Turning «Máxima seguridad» on
+
+- **WHEN** the florist turns the option on and writes a valid new passphrase twice
+- **THEN** the same data key is wrapped by the passphrase, the browser no longer keeps it bare, the next opening asks for the passphrase and five minutes without input lock the app, and every record is still readable.
+
+#### Scenario: Turning «Máxima seguridad» off
+
+- **WHEN** the florist turns the option off and writes the current passphrase
+- **THEN** the data key returns to the browser, the app opens without a passphrase from then on and no record is lost; a wrong passphrase changes nothing.
+
+#### Scenario: A device that already had a passphrase
+
+- **WHEN** a browser that had a passphrase before this option, or a phone that already had MACA, opens the new version
+- **THEN** «Máxima seguridad» is on and the passphrase or the phone lock is asked as before.
 
 ### Requirement: Product CI
 
@@ -413,3 +433,114 @@ El port SHALL preservar la separación entre sesión vinculada, espacio invitada
 #### Scenario: Cierre de sesión con trabajo pendiente
 - **WHEN** una cuenta con cambios sin enviar elige cerrar sesión, cambiar de cuenta o borrar la cuenta
 - **THEN** la interfaz explica y confirma el efecto, y cancelar conserva el trabajo intacto.
+
+### Requirement: Work done without an account can go to the account
+
+On the app without the workshop web flags, when a phone without an account holds unsent work and the florist signs in, MACA SHALL offer to take it to her account. Clients, quotes, orders, payments and queued photos SHALL travel as the newly linked device, each change once, with order folios of that device. Price and catalog changes SHALL stay out and the sheet SHALL name them. A cut at any write SHALL leave the phone as it was or finish from the copy, and a retry SHALL NOT send any change twice.
+
+#### Scenario: She takes her work to her account
+
+- **WHEN** a phone without an account holds 1 unsent client and she chooses «Llevarlo a mi cuenta»
+- **THEN** the phone links once, the client is sent once as the new device, and the account's own clients stay next to it.
+
+#### Scenario: Prices stay out
+
+- **WHEN** the phone also holds a price change
+- **THEN** the sheet says «No pasa y se borra aquí: 1 cambio de precios.» and that change is not sent.
+
+#### Scenario: The network is cut in the middle
+
+- **WHEN** the app stops at any write while taking the work to the account and opens again
+- **THEN** either every carried change is in the outbox exactly once as the new device, or the phone still holds all its work without an account.
+
+#### Scenario: She tries again
+
+- **WHEN** she chooses «Llevarlo a mi cuenta» again after a lost answer
+- **THEN** no change is added twice and each order keeps the folio it got the first time.
+
+### Requirement: Signing in never erases work done without an account unasked
+
+When a phone without an account holds unsent work and the florist signs in, the app SHALL NOT link, retire the engine or clear the local database until she confirms it, and SHALL name what would be erased in her words. Without unsent work, signing in SHALL proceed as before.
+
+#### Scenario: She signs in with work done without an account
+
+- **WHEN** a phone without an account holds 1 unsent client and the florist taps «Entrar con mi cuenta»
+- **THEN** a sheet names that client, offers «Seguir sin cuenta» and «Borrar de este teléfono y entrar», and no link request is sent.
+
+#### Scenario: She keeps working without an account
+
+- **WHEN** she chooses «Seguir sin cuenta»
+- **THEN** the sheet closes and every record and pending change stays on the phone.
+
+#### Scenario: She confirms the erase
+
+- **WHEN** she chooses «Borrar de este teléfono y entrar»
+- **THEN** the phone links, clears what was done without an account and shows the account's data.
+
+#### Scenario: Nothing waits on the phone
+
+- **WHEN** a phone without an account has no unsent work and she signs in
+- **THEN** it links without asking.
+
+### Requirement: The workshop production publishes only on demand
+
+The workshop production environment SHALL be published only by a manual run from the main branch, never by a push, and its daily backup status SHALL be watched with that environment's own read-only credentials.
+
+#### Scenario: Merge to main
+
+- **WHEN** a change to the product is merged to main
+- **THEN** nothing is published to the workshop production environment until someone runs the publish workflow by hand
+
+#### Scenario: Manual publish
+
+- **WHEN** someone runs the publish workflow from main
+- **THEN** it publishes with the same probes, mark seeding and rollback as before, and the preview APK is not changed
+
+#### Scenario: Backup watcher
+
+- **WHEN** the backup watcher is enabled and the workshop backup status is missing, without a key, failed or older than 48 hours
+- **THEN** the watcher run fails and opens or updates a single issue, reading the status with a token that can only read KV
+
+### Requirement: Changing the password from «Cuenta»
+
+With a linked account, «Cuenta» SHALL offer «Cambiar contraseña», set apart from «Cambiar de cuenta» and «Cerrar sesión». It SHALL open a full view with the current password, the new one and its repetition, each with «Mostrar». The app SHALL check the fields before sending, SHALL show each error under its field, SHALL show «Guardando…» while it works and «Contraseña cambiada.» when done. Before changing anything it SHALL verify that the current password belongs to the account of this phone. The device credential SHALL stay as it is, so unsent changes keep going. The passwords SHALL never appear in notices, logs or evidence.
+
+#### Scenario: Wrong current password
+- **WHEN** the florist types a current password that is not correct
+- **THEN** «Tu contraseña actual no es correcta.» shows under that field and nothing changes.
+
+#### Scenario: The saved e-mail opens another account
+- **WHEN** the e-mail saved on this phone now signs in to another account
+- **THEN** the change stops before updating any password and asks to sign out and in again.
+
+#### Scenario: Password changed
+- **WHEN** the current password is right and the new one is valid
+- **THEN** the view shows «Contraseña cambiada.» and «Volver a Cuenta», and this phone keeps saving as before.
+
+### Requirement: The privacy notice is reachable from «Cuenta»
+
+«Cuenta» SHALL end with «Aviso de privacidad ↗», with or without a session, which opens the approved notice in the browser. The address SHALL come from the build as an https URL. Without one the entry SHALL NOT be drawn.
+
+#### Scenario: Build without an approved address
+- **WHEN** the build has no https privacy address
+- **THEN** «Cuenta» shows no privacy entry.
+
+### Requirement: Deployed workers use the isolated workshop entry
+
+QA and production workers SHALL be deployed from the isolated workshop entry with a configured workshop identifier, and the daily backup SHALL run through that same entry.
+
+#### Scenario: Requests carry the workshop marker
+
+- **WHEN** a deployed worker receives an API request
+- **THEN** the request is handled with the configured workshop identifier as its isolated workshop marker
+
+#### Scenario: Backup runs through the isolated entry
+
+- **WHEN** the daily cron fires on a worker with a valid workshop identifier
+- **THEN** the backup workflow is started and runs with the same isolated workshop marker
+
+#### Scenario: Missing workshop identifier
+
+- **WHEN** the workshop identifier is missing or invalid
+- **THEN** the cron and the backup workflow fail without copying data, and the deployment configuration step fails before publishing
+

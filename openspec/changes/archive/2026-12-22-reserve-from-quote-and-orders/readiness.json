@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 349,
+  "change": "reserve-from-quote-and-orders",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/tasks.md · openspec validate reserve-from-quote-and-orders --strict (14 dic).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/proposal.md · Propuesta, TLDR, línea base, tareas, delta y readiness.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente en CI.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md · P-37 enlaza el change, la ronda 1 y las capturas; 10-flujos enlaza la galería.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/tasks.md · Solo datos ficticios de fixtures y prototipo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/tasks.md · El diff no agrega credenciales ni variables.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/proposal.md · Sin cambios en package.json ni lockfiles.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/tasks.md · Vitest app --pool=threads 1261/1261, src/flows verde, tsc sin errores; Edge: list-filters, order-conversion, price-flow, quote-editor, budget-flow, client-relationships, quote-flow, quote-preview, special-dates, special-flow y mobile-taps en verde. payment-recovery FAIL también en origin/main (previo).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/src/ui/QuoteFlow.tsx · La distancia se lee en la etiqueta hablada del precio; «Venta en tienda» conserva 48 px (test-list-filters).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/apartar-353/despues-pedidos-apartar-un-pedido.png · capturas reales a 360 × 800, 320 × 560 y 200 %.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/propuestas/apartar-353/despues-pedidos-apartar-un-pedido.png · capturas reales a 360 × 800, 320 × 560 y 200 %.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/353",
+      "justification": "#353 trae la lista para ronda; este change resuelve sus puntos 1 y 2.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/proposal.md",
+      "justification": "Editor de la cotización, Pedidos e historial de cotizaciones; pruebas y documentación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/tasks.md",
+      "justification": "Revisión de otro asiento pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/brownfield-baseline.md",
+      "justification": "El buscador de Pedidos ya se sale a 200 % antes de este cambio: anotado, va con el punto 6 de #353.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/11-galeria.md",
+      "justification": "Ronda 1 (prototipo con tokens y letras de la app, capturado en Edge) y capturas reales después.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-order-conversion.mjs",
+      "justification": "Botones con nombre hablado «Apartar un pedido» y «Regresar a Pedidos» probados en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/OrdersComponents.test.ts",
+      "justification": "Sin aceptadas: sin cifra y abre Cotizar (OrdersComponents.test.ts); día vacío probado en Edge.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni esquema que deshacer.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/proposal.md",
+    "justification": "Solo UI y documentación."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/archive/2026-12-22-reserve-from-quote-and-orders/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
