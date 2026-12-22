@@ -3034,7 +3034,6 @@
     if (dialog3dControls) dialog3dControls.hidden = true;
     if (dialogDragHint) dialogDragHint.hidden = true;
     if (dialog3dCaption) dialog3dCaption.hidden = true;
-    dialog3dToggle.setAttribute("aria-pressed", "false");
     ponerBoton3D(false);
   }
 
@@ -3125,13 +3124,14 @@
     poner("--piso-y0", `${(12 + hueco / 2 + (lado * escala) / 2 - 16).toFixed(1)}px`);
     poner("--bajo", `${bajo}px`);
     const [deFoto, de3D] = [".jale-foto", ".jale-3d"].map((sel) => anchoDe(dialog3dToggle, sel));
+    const pie = parseFloat(getComputedStyle(dialogBody).paddingBottom);
     const orilla = ancho < 330 ? 12 : 16;
     const fijo = ancho < 330 ? 18 + 6 + 20 : 18 + 8 + 32;
     poner("--jale-w0", `${deFoto + fijo}px`);
     poner("--jale-w1", `${de3D + fijo}px`);
     poner("--jale-x1", `${orilla - (ancho - de3D - fijo) / 2}px`);
     poner("--pedir-w1", `${anchoDe(dialogWhatsapp, ".pedir-corto") + 34}px`);
-    jaleViaje = Math.max(80, bajo + 4 - 16);
+    jaleViaje = Math.max(80, bajo + 4 - pie);
     poner("--viaje", `${jaleViaje}px`);
   }
   if (typeof ResizeObserver === "function") {
@@ -3147,22 +3147,24 @@
     ponerJale(0);
   }
   async function entrarAmplio() {
+    jale = null; // un dedo que siga abajo ya no manda
     dialogEl.scrollTop = 0;
     dialogEl.classList.add(AMPLIO);
     await llevarJale(1);
   }
   function salirAmplio() {
+    jale = null;
     dialogEl.classList.remove(AMPLIO, "is-volviendo");
     return llevarJale(0);
   }
 
-  /* El dedo manda: el botón y el texto se jalan hacia abajo para entrar al 3D; el botón, hacia arriba, para volver. */
+  /* El dedo manda: la foto, el botón y el texto se jalan hacia abajo para entrar al 3D; el botón, hacia arriba, para volver. */
   dialogEl.addEventListener("pointerdown", (event) => {
     if (!conDedo.matches || jale || ramoCerrando || !event.isPrimary || event.button || !currentRamo || !currentRamo.modelo3d) return;
     const enBoton = dialog3dToggle.contains(event.target);
     const en3D = dialogEl.classList.contains(AMPLIO);
-    const enTexto = !en3D && dialogBody.contains(event.target) && !dialogWhatsapp.contains(event.target);
-    if (dialogEl.classList.contains("is-desborda") || !(enBoton || enTexto)) return;
+    const enTarjeta = !en3D && event.target !== dialogEl && !dialogWhatsapp.contains(event.target) && !dialogCloseBtn.contains(event.target);
+    if (dialogEl.classList.contains("is-desborda") || !(enBoton || enTarjeta)) return;
     jale = { id: event.pointerId, inicio: event.clientY, y: event.clientY, t: event.timeStamp, p0: jaleP, en3D, meta: en3D ? 0.66 : 0.34, movido: false, v: 0 };
   }, { passive: true });
   window.addEventListener("pointermove", (event) => {
@@ -3189,7 +3191,7 @@
     jale.y = event.clientY;
     jale.t = event.timeStamp;
     const p = jale.p0 + (event.clientY - jale.inicio) / jaleViaje;
-    ponerJale(p < 0 ? p * 0.12 : p > 1 ? 1 + (p - 1) * 0.12 : p);
+    ponerJale(p < 0 ? Math.max(-0.03, p * 0.12) : p > 1 ? Math.min(1.03, 1 + (p - 1) * 0.12) : p);
   }, { passive: true });
   function soltarJale(event) {
     if (!jale || event.pointerId !== jale.id) return;
@@ -3261,7 +3263,6 @@
     if (dialog3dCaption) dialog3dCaption.hidden = false;
     if (dialog3dControls) dialog3dControls.hidden = true;
     if (dialogDragHint) dialogDragHint.hidden = true;
-    dialog3dToggle.setAttribute("aria-pressed", "true");
     ponerBoton3D(true);
     dialog3dStatus.hidden = false;
     dialog3dStatus.textContent = "Cargando vista 3D…";
@@ -3364,7 +3365,7 @@
   dialog3dToggle.addEventListener("click", (event) => {
     if (event.detail && event.timeStamp - jaleSoltado < 400) return; // el dedo venía jalando
     if (!currentRamo || !currentRamo.modelo3d) return;
-    const is3DActive = dialog3dToggle.getAttribute("aria-pressed") === "true";
+    const is3DActive = !dialog3dWrap.hidden;
     // No button sound: the scan sweep plays its own sound when the bouquet is scanned for the first time.
     if (is3DActive) {
       resetDialog3DView();
@@ -3567,7 +3568,7 @@
           salida.forEach((a) => a.cancel());
           dialogImg.style.viewTransitionName = "";
           dialogEl.close();
-          dialogEl.classList.remove("is-saliendo");
+          dialogEl.classList.remove("is-saliendo", "is-de-vuelta");
           quitarAmplio();
           document.body.classList.remove("is-dialog-open");
           currentRamo = null;
@@ -3596,6 +3597,7 @@
     }
   }
   function limpiarCierre() {
+    dialogEl.classList.remove("is-de-vuelta");
     document.body.classList.remove("is-dialog-open");
     quitarAmplio();
     currentRamo = null;
@@ -3606,14 +3608,31 @@
   // Dos Escape o dos «atrás» muy seguidos cierran sin pasar por closeRamoDetail.
   dialogEl.addEventListener("close", () => {
     if (dialogEl.open || ramoCerrando || !document.body.classList.contains("is-dialog-open")) return;
+    const en3D = dialogEl.classList.contains(AMPLIO);
     resetDialog3DView();
+    if (en3D) {
+      // Jalar no le cuenta a Chrome como toque, así que «atrás» desde el 3D puede cerrar sin preguntar: vuelve en la foto.
+      dialogEl.classList.add("is-de-vuelta");
+      dialogEl.showModal();
+      dialog3dToggle.focus({ preventScroll: true });
+      salirAmplio();
+      return;
+    }
     limpiarCierre();
   });
 
   dialogCloseBtn.addEventListener("click", closeRamoDetail);
+  // El velo cierra si ahí empezó y terminó el toque; un jalón que acaba fuera de la tarjeta no cuenta.
+  let enVelo = false;
+  dialogEl.addEventListener("pointerdown", (event) => { enVelo = event.target === dialogEl; }, { passive: true });
   dialogEl.addEventListener("click", (event) => {
-    if (event.target === dialogEl) closeRamoDetail();
+    if (event.target === dialogEl && enVelo) closeRamoDetail();
   });
+  // La rueda sobre el ramo no mueve la página de atrás.
+  dialogEl.addEventListener("wheel", (event) => {
+    const corre = [dialogEl, dialogBody].some((el) => el.contains(event.target) && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY === "auto");
+    if (!corre) event.preventDefault();
+  }, { passive: false });
   dialogEl.addEventListener("cancel", (event) => {
     if (!event.cancelable) return; // el navegador ya decidió cerrar; limpia el evento close
     event.preventDefault();

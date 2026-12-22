@@ -12,14 +12,14 @@ Ignacio pidió un 3D lo bastante grande para pinchar y girar en el celular y, de
 |---|---:|---:|
 | Espacio del 3D a 360 px de ancho | 254 × 254 px | **344 × 724 px** |
 | Espacio del 3D a 1366 px de ancho | 371 × 371 px | **804 × 720 px** |
-| Foto del ramo a 360 px de ancho | 254 px | **unos 330 px** |
+| Foto del ramo a 360 × 740 px | 254 px | **342 px** |
 
 En un Galaxy S21 por USB, con toques reales:
 
 | Gesto | Resultado |
 |---|---|
 | Jalar el botón hacia abajo | Entra al 3D; 77 cuadros por segundo (53 antes de separar la foto y el texto en capas) |
-| Tirón corto, o jalar desde el texto | Entra al 3D |
+| Tirón corto, o jalar desde el texto o la foto | Entra al 3D; la página de atrás no se mueve ni se recarga |
 | Soltar antes de un tercio | Todo regresa a su lugar |
 | Deslizar el botón hacia arriba | Vuelve a la foto y al texto |
 | Girar de lado y de arriba abajo | Gira sin mover la página, 17 ms por cuadro (percentil 95) |
@@ -62,5 +62,6 @@ Lighthouse local sobre el paquete: celular 100 en accesibilidad, buenas práctic
 ## Revisión independiente
 
 - **Código y diseño, contexto limpio:** 0 Blockers y 4 Majors, todos corregidos: volver a pulsar durante la salida del 3D dejaba la tarjeta recortada; dos Escape seguidos escondían la barra; el último toque no ganaba si un apartado venía en camino; un apartado sin conexión no se avisaba a la vista. Minors corregidos: un solo toque guardado, música con el primer toque guardado, regla de Trusted Types más estricta, celular acostado en la comparación de estilos y reencuadre al girar el celular durante el barrido.
-- CRITICA14
+- **Crítica de «Jala para ver en 3D», otra silla:** 0 Blockers y 3 Majors, corregidos y repetidos: «atrás» con el dedo a medio regreso dejaba un 3D vacío; jalar la foto no hacía nada y movía la página de atrás; el botón para volver caía en la franja del gesto de inicio de Android (ahora termina a 36 px del borde). Minors corregidos: relevo de textos sin quedar en blanco, foto en su lugar al ensanchar la ventana, un jalón que termina fuera no cierra la tarjeta, sin `aria-pressed` y con letra grande se puede desplazar desde el botón.
+- **Hallazgo propio en el S21:** Chrome no cuenta un jalón como toque y «atrás» cerraba el ramo desde el 3D; ahora vuelve a la foto siempre.
 - **Minors aceptados:** un apartado que falla deja una entrada repetida en el historial; la comparación de estilos no cubre barras de desplazamiento ni la entrada animada; a 200 % la página completa se ensancha a 386 px, como antes.
