@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "node ./.project-constructor/openspec.mjs validate integrar-gestos-journeys-taller-v118 --strict --no-interactive: Change 'integrar-gestos-journeys-taller-v118' is valid (22 dic 2026, base local c93393e4).",
+      "evidence": "node ./.project-constructor/openspec.mjs validate integrar-gestos-journeys-taller-v118 --strict --no-interactive: Change 'integrar-gestos-journeys-taller-v118' is valid (22 dic 2026, base 901a79ec).",
       "justification": null,
       "profileCondition": null
     },
@@ -47,8 +47,8 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Evidencia local 22 dic 2026 (corrección principal #657 sobre c93393e4, sin integrar base 0e1debfc): typecheck app PASS; ESLint dirigido PASS; unitarias dirigidas 143/143 PASS en 14 archivos (incluye advanceUndo118, agendaAdvance118, orderDetail118.major, ordersIntent118, agendaIntent118 y quoteDesk117.book); E0 navegador 10/10 PASS (10 738 ms); adaptadores reales 7/7 PASS (10 117 ms); pared test-agenda-pared-v118.mjs PASS con 46 capturas y errors []; J1–J3 PASS (20 375 / 13 775 / 21 420 ms).",
-      "justification": "Freeze local de la corrección principal; no declara validación final integrada ni sustituye integrar main 0e1debfc (#653 exacto CI 12/12 reportada) y reconciliar Inicio dc760498.",
+      "evidence": "Evidencia local 22 dic 2026 (corrección principal #657 sobre c93393e4): typecheck app PASS; ESLint dirigido PASS; unitarias dirigidas 143/143 PASS en 14 archivos (incluye advanceUndo118, agendaAdvance118, orderDetail118.major, ordersIntent118, agendaIntent118 y quoteDesk117.book); E0 navegador 10/10 PASS (10 738 ms); adaptadores reales 7/7 PASS (10 117 ms); pared test-agenda-pared-v118.mjs PASS con 46 capturas y errors []; J1–J3 PASS (20 375 / 13 775 / 21 420 ms). Cierre CI 22 dic 2026 sobre 901a79ec (main 0e1debfc ya mergeada): vocabulary.test.ts y flowContract.test.ts 438/438 PASS; dirigidas ampliadas 7 archivos 464/464 PASS (gestosWeb118, agendaIntent118, agendaAdvance118, orders118.mounted, f9f10Mounted); tsc --noEmit -p tsconfig.json PASS; ESLint dirigido PASS; git diff --check sin salida. Señales de integración en 901a79ec reportadas: E4 app 46/46, Workerd 61/61, runner J1–J3 transita 901a79ec, orders118.mounted/f9f10Mounted PASS.",
+      "justification": "Freeze local de la corrección principal y cierre de bloqueos CI; base 901a79ec ya integra main 0e1debfc (#653 exacto CI 12/12 reportada). No declara validación final integrada ni sustituye reconciliar Inicio dc760498 y filas 398c... e integrar después.",
       "profileCondition": "ui"
     },
     {
@@ -76,7 +76,7 @@
       "id": "contract-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Contratos ejercitados por J1-J3 (Worker/D1/IDB), E0 10/10 y puente de pared con guardas PIN/permisos/cancelacion; contrato exacto con #653 y main 15cb1440 queda pendiente de integrar y repetir.",
+      "justification": "Contratos ejercitados por J1-J3 (Worker/D1/IDB), E0 10/10 y puente de pared con guardas PIN/permisos/cancelacion; la base 901a79ec ya integra main 0e1debfc (#653) y el puente de flujos cubre las 4 acciones declaradas; queda repetir contrato exacto tras integrar Inicio dc760498 y filas 398c....",
       "profileCondition": "backend-api"
     },
     {
@@ -97,7 +97,7 @@
       "id": "observability-smoke",
       "status": "pending",
       "evidence": null,
-      "justification": "Humo local J1-J3 PASS sobre c93393e4 con Worker/D1 real aislado, IDB y enlace publico anonimo, sin despliegue ni produccion. Sin #653; repetir en base exacta integrada.",
+      "justification": "Humo local J1-J3 PASS sobre c93393e4 con Worker/D1 real aislado, IDB y enlace publico anonimo, sin despliegue ni produccion. La integración reporta que J1–J3 transitan la base 901a79ec (main 0e1debfc ya mergeada); repetir concluyente al integrar Inicio dc760498 y filas 398c....",
       "profileCondition": "backend-api"
     },
     {
@@ -111,14 +111,14 @@
       "id": "migration-rollback-test",
       "status": "pending",
       "evidence": null,
-      "justification": "Sin migracion nueva; rollback de gestos/adaptadores/puente conserva datos. Revertir c93393e4 restaura 8d8f9404 sin #651/#655/#656; #653 F19-21 y exacto main 15cb1440 quedan pendientes.",
+      "justification": "Sin migracion nueva; rollback de gestos/adaptadores/puente conserva datos. Revertir c93393e4 restaura 8d8f9404 sin #651/#655/#656; main 0e1debfc (#653) ya está mergeada en 901a79ec y el cierre CI solo toca pruebas/registro/documentación. Confirmar rollback en base integrada tras Inicio dc760498 y filas 398c....",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "data-integrity-test",
       "status": "passed",
       "evidence": "Runner local 22 dic 2026 tras corrección principal sobre c93393e4: J1 PASS 20 375 ms, J2 PASS 13 775 ms, J3 PASS 21 420 ms; verifican D1/IDB, recarga, folio, historial, pagos append-only, outbox/ACK y J3 deliveryJob117 interno no público.",
-      "justification": "Freeze local de corrección principal; repetir sobre base integrada exacta con main 0e1debfc (#653) y aportes reconciliados.",
+      "justification": "Freeze local de corrección principal y cierre CI sobre 901a79ec (main 0e1debfc ya mergeada); repetir sobre base integrada final con Inicio dc760498 y filas 398c... reconciliados.",
       "profileCondition": "data-migration-sync"
     },
     {
@@ -143,7 +143,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/integrar-gestos-journeys-taller-v118/proposal.md",
-      "justification": "Estado 22 dic 2026: main 0e1debfc ya integra #653 exacto (CI 12/12 reportada por integración); esta rama mantiene el merge local c93393e4 (padres 8d8f9404 + 76fb9fec) más la corrección principal #657 en commit local, sin merge de 0e1debfc todavía. Inicio dc760498 (QuoteDesk/QuoteWorkspace y segunda ronda feed real Agenda de hoy vacío, proceso separado) aún no se integra; usar intents acotados como contrato y conservar escritores/hooks únicos. Otros workers cubren kit/flujo 13 y actionsFor. No es cierre final integrado.",
+      "justification": "Estado 22 dic 2026: base 901a79ec ya mergea main 0e1debfc (#653 exacto, CI 12/12 reportada) sobre la corrección principal 84b4f9af, más el cierre local de bloqueos CI de vocabulario y contrato de flujos. Merges diferidos al coordinador: Inicio dc760498 (QuoteDesk/QuoteWorkspace y segunda ronda feed real Agenda de hoy vacío, proceso separado) y filas 398c..., que corrigen callbacks legados bajo su responsabilidad; conservar intents acotados sin duplicar escritores/hooks. Otros workers cubren kit/flujo 13 y actionsFor. No es cierre final integrado.",
       "profileCondition": null
     },
     {
@@ -175,7 +175,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": null,
-      "justification": "Decisiones locales en design/tasks/E-657: motor único E0, puente WallGestureBridge118 compartido, guardas PIN/permisos/cancelación, intents declarativos acotados de pedido y cotización (sin clic global), recibo/CAS atómico de Deshacer, guarda listo+envío con saldo, ajustes de integración para J1–J3 congelados sin crear dominio/almacén/motor paralelo; sin comparación con prototipo antiguo/v1.17 (canon único HTML final v1.18/P-134 y 08). Pendientes reales: integrar main 0e1debfc (#653 exacto) y reconciliar Inicio dc760498, y repetir validación concluyente.",
+      "justification": "Decisiones locales en design/tasks/E-657: motor único E0, puente WallGestureBridge118 compartido, guardas PIN/permisos/cancelación, intents declarativos acotados de pedido y cotización (sin clic global), recibo/CAS atómico de Deshacer, guarda listo+envío con saldo, excepción exacta de «Más» canónico en gestosWeb118.ts, parser AST de vocabulario sin falso positivo JSX, declaración real de las 4 acciones en registry/10-flujos (142; 66/47/12/17) y ajustes de integración para J1–J3 congelados sin crear dominio/almacén/motor paralelo; sin comparación con prototipo antiguo/v1.17 (canon único HTML final v1.18/P-134 y 08). Pendientes reales: el coordinador integra Inicio dc760498 y filas 398c..., y después se repite validación concluyente sobre la base integrada.",
       "profileCondition": null
     },
     {
@@ -215,7 +215,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "product/app/scripts/gestos-journeys-runner.mjs",
-      "justification": "Humo local/freeze 22 dic 2026 sobre c93393e4 (sin #653): J1-J3 PASS con Worker/D1 aislado, enlace publico anonimo, pagos y folios; sin operacion de produccion. Repetir sobre base integrada exacta.",
+      "justification": "Humo local/freeze 22 dic 2026 sobre c93393e4: J1-J3 PASS con Worker/D1 aislado, enlace publico anonimo, pagos y folios; sin operacion de produccion. La integración reporta J1–J3 transitan 901a79ec (main 0e1debfc ya mergeada); repetir concluyente con Inicio dc760498 y filas 398c....",
       "profileCondition": "backend-api"
     },
     {
@@ -263,7 +263,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "product/app/scripts/gestos-journeys-runner.mjs",
-      "justification": "Evidencia local/freeze de corrección principal 22 dic 2026 sobre c93393e4, SIN integrar main 0e1debfc: --journey 1,2,3 PASS en Edge real + Worker/D1 aislado + IDB (J1 20 375 ms, J2 13 775 ms, J3 21 420 ms), scripts de autores congelados sin editar, J3 deliveryJob117 interno no público. No es PASS final integrado; al integrar main 0e1debfc (#653 exacto CI 12/12) y reconciliar Inicio dc760498, repetir. E-657 en docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md.",
+      "justification": "Evidencia local/freeze de corrección principal 22 dic 2026 sobre c93393e4: --journey 1,2,3 PASS en Edge real + Worker/D1 aislado + IDB (J1 20 375 ms, J2 13 775 ms, J3 21 420 ms), scripts de autores congelados sin editar, J3 deliveryJob117 interno no público. Base 901a79ec ya integra main 0e1debfc (#653 exacto CI 12/12) y la integración reporta que J1–J3 transitan 901a79ec. No es PASS final integrado; al integrar Inicio dc760498 y filas 398c..., reconciliar y repetir. E-657 en docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md.",
       "profileCondition": "ui"
     },
     {
@@ -287,7 +287,7 @@
       "kind": "automatic",
       "status": "verified",
       "ref": "openspec/changes/integrar-gestos-journeys-taller-v118/tasks.md",
-      "justification": "Evidencia local/freeze 22 dic 2026 sobre c93393e4 (sin #653): E0 navegador 10/10, adaptadores reales 7/7, pared 46 capturas/errors 0, unitarias dirigidas 65/65 y Rules118 4/4, J1-J3 PASS (39 342 / 20 145 / 24 261 ms), typecheck app PASS, OpenSpec estricto y residencia PASS. No es PASS de producto final integrado; #653 y exacto main 15cb1440 pendientes.",
+      "justification": "Evidencia local/freeze 22 dic 2026 sobre c93393e4: E0 navegador 10/10, adaptadores reales 7/7, pared 46 capturas/errors 0, unitarias dirigidas 65/65 y Rules118 4/4, J1-J3 PASS (39 342 / 20 145 / 24 261 ms), typecheck app PASS, OpenSpec estricto y residencia PASS. Cierre CI sobre 901a79ec (main 0e1debfc ya mergeada): vocabulary+flowContract 438/438, dirigidas 464/464, typecheck y ESLint dirigidos PASS. No es PASS de producto final integrado; falta integrar Inicio dc760498 y filas 398c... y repetir.",
       "profileCondition": null
     },
     {
@@ -295,15 +295,15 @@
       "kind": "automatic",
       "status": "verified",
       "ref": "scripts/check-residency-state.mjs",
-      "justification": "npm run residency:state:check -- --change integrar-gestos-journeys-taller-v118: PASS residency-state-review y PASS private-sources (22 dic 2026); OpenSpec estricto PASS; git diff --check sin salida; E-657 creado en docs/residencia/evidence/ y enlazado en evidence/README.md.",
+      "justification": "npm run residency:state:check -- --change integrar-gestos-journeys-taller-v118: PASS residency-state-review y PASS private-sources (22 dic 2026, base 901a79ec); OpenSpec estricto PASS; git diff --check sin salida; E-657 creado en docs/residencia/evidence/ y enlazado en evidence/README.md.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el puente/adaptadores y cambios de gestos de #657; las pantallas vuelven a sus botones y menus visibles. Si se revierte el merge local c93393e4 completo se vuelve a 8d8f9404 sin #651/#655/#656. Conservar pedidos, pagos, folios, historial, cotizaciones, marcas y preferencias; sin migracion ni limpieza.",
+    "strategy": "Revertir el commit local de cierre CI devuelve pruebas, registro y documentación previas sin tocar producto ni datos; revertir el puente/adaptadores y cambios de gestos de #657 devuelve las pantallas a sus botones y menús visibles. Si se revierte el merge local c93393e4 completo se vuelve a 8d8f9404 sin #651/#655/#656; la base 901a79ec conserva main 0e1debfc (#653). Conservar pedidos, pagos, folios, historial, cotizaciones, marcas y preferencias; sin migracion ni limpieza.",
     "status": "pending",
     "evidence": null,
-    "justification": "Sin migracion, DDL ni almacen nuevo; rollback de gestos/adaptadores/puente conserva datos. Revertir el merge local c93393e4 restaura 8d8f9404 sin #651/#655/#656; el rollback de solo gestos/pared conserva #656. #653 F19-21 y exacto main 15cb1440 pendientes."
+    "justification": "Sin migracion, DDL ni almacen nuevo; rollback de gestos/adaptadores/puente y del cierre CI conserva datos. Revertir el merge local c93393e4 restaura 8d8f9404 sin #651/#655/#656; el rollback de solo gestos/pared conserva #656. main 0e1debfc (#653) ya está mergeada en 901a79ec; confirmar rollback final tras integrar Inicio dc760498 y filas 398c...."
   },
   "adversarialReview": {
     "status": "pending",

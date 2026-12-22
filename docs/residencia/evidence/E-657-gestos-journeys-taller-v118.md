@@ -1,10 +1,11 @@
-# E-657 · Gestos web v1.18, adaptadores y recorridos J1–J3 (corrección principal)
+# E-657 · Gestos web v1.18, adaptadores y recorridos J1–J3 (corrección principal y bloqueos CI)
 
-Evidencia local ficticia de [#657](https://github.com/IgnacioBarEsp/maca-cotizador/issues/657) sobre el merge local
-`c93393e4` (padres `8d8f9404` del snapshot #657 y `76fb9fec` de #656 con #651/#655) más la corrección principal de
-los tres hallazgos MAJOR de la revisión independiente. La base `main` `0e1debfc` ya integra #653 exacto (CI 12/12
-reportada por la integración); esta rama todavía no hace merge de esa base. Sin push, merge remoto, despliegue, datos
-reales ni toques al worktree de #653.
+Evidencia local ficticia de [#657](https://github.com/IgnacioBarEsp/maca-cotizador/issues/657) sobre la rama
+`codex/integrar-gestos-journeys-taller-v118` en el merge `901a79ec`: `main` `0e1debfc` con #653 exacto (CI 12/12
+reportada) integrado sobre la corrección principal `84b4f9af`, más el cierre local de los bloqueos CI de vocabulario
+y contrato de flujos. La corrección principal se validó primero sobre el merge local `c93393e4` (padres `8d8f9404`
+del snapshot #657 y `76fb9fec` de #656 con #651/#655); esa evidencia se conserva como historial. Sin push, merge
+remoto, despliegue, datos reales ni toques al worktree de #653.
 
 ## Integración de pared y gestos (base local)
 
@@ -97,20 +98,45 @@ reales ni toques al worktree de #653.
 - `git diff --check`, OpenSpec local estricto y `residency:state:check` se registran en `readiness.json` y la nota de
   fase de `tasks.md` tras el commit local de freeze.
 
+## Cierre local de bloqueos CI sobre `901a79ec`
+
+- **Vocabulario (`vocabulary.test.ts`):** `visibleTexts` usa el parser de TypeScript y separa literales de texto,
+  plantillas y `JsxText` de los genéricos y tokens de código; elimina el falso positivo JSX de
+  `Orders117.web.tsx` sin bajar la detección. Se añade la excepción exacta y documentada
+  `GESTOS118_PERMITTED_TEXTS = ['Más']` solo para la etiqueta canónica del menú de fila en `gestosWeb118.ts`, con
+  pruebas negativas que rechazan variantes y otros archivos. El literal no canónico sigue prohibido.
+- **Contrato de flujos (`registry.ts` y `flowContract.test.ts`):** se declaran las cuatro acciones que faltaban con su
+  vuelta atrás real: `Confirmar pedido` en `agendaAdvance118.ts` (abre el detalle/cobro existente y conserva la
+  confirmación en la comanda), `Cancelar pedido` en `Agenda117.web.tsx` (abre la hoja existente de Cancelar de #648
+  con nota y confirmación), `Quitar de Favoritos` en `Bouquets117.web.tsx` (inversa visible «Añadir a Favoritos» en
+  la misma tarjeta) y `Eliminar` en `DraftList117.tsx` (usa el botón visible «Mover a la papelera», su confirmación
+  y «Deshacer» de 15 minutos).
+- **`10-flujos.md`:** el registro declara 142 acciones: «Confirmar en su lugar» 66, «Deshacer» 47, «Sin guardar
+  hasta otra acción» 12 e «Inversa a la vista» 17, en línea con `FLOWS.guarded` y sin cambiar el canon.
+- **Evidencia local de esta ronda (22 dic 2026, base `901a79ec`):** `npx vitest run src/ui/vocabulary.test.ts
+  src/flows/flowContract.test.ts` 438/438 PASS; dirigidas ampliadas 7 archivos 464/464 PASS (incluye
+  `gestosWeb118`, `agendaIntent118`, `agendaAdvance118`, `orders118.mounted` y `f9f10Mounted`); `npx tsc --noEmit -p
+  tsconfig.json` PASS; ESLint dirigido PASS; `git diff --check` sin salida; OpenSpec local estricto y
+  `residency:state:check` PASS. Señales de integración en `901a79ec` reportadas por el coordinador: E4 app 46/46,
+  Workerd 61/61, runner J1–J3 transita `901a79ec` y `orders118.mounted`/`f9f10Mounted` PASS exacto; no sustituyen la
+  revalidación final con Inicio y filas.
+
 ## Límites, freeze y pendientes reales
 
-- **Freeze local de la corrección principal**, no validación final integrada: se deja commit local en esta rama; sin
-  push, despliegue, merge remoto ni cierre. La base `main` `0e1debfc` ya integra #653 exacto (CI 12/12 reportada),
-  pero esta rama no la ha integrado todavía.
-- **Reconciliación pendiente con Inicio (`dc760498`):** esa rama tocó `QuoteDesk117`/`QuoteWorkspace117` (freeze Edge
-  10, unit 7, lint PASS) y añade segunda ronda de feed real de Agenda de hoy vacío en proceso separado. No se integra
-  aún; nuestros intents acotados son el contrato a conservar, sin duplicar escritores/hooks compartidos. Los otros
-  workers cubren el canon exacto de kit/flujo 13 y `actionsFor`.
-- Al integrar la base `0e1debfc` y los aportes de Inicio/filas, repetir typecheck/lint/unitarias dirigidas, E0,
-  adaptadores, pared y J1–J3 concluyentes sobre esa base; faltan además E4 completa de red/concurrencia, revalidación
-  visual 200 %/contraste/reflujo con #653 y la mitad de diseño de la revisión adversarial final.
+- **Freeze local de la corrección principal y de los bloqueos CI**, no validación final integrada: se deja commit
+  local en esta rama; sin push, despliegue, merge remoto ni cierre. La base `main` `0e1debfc` con #653 exacto ya está
+  mergeada en `901a79ec`.
+- **Merges diferidos al coordinador:** Inicio (`dc760498`) y filas (`398c...`) no se integran en esta ronda; sus
+  callbacks legados se corrigen bajo su responsabilidad y deben conservar los intents acotados sin duplicar
+  escritores/hooks. Reconciliación con Inicio: esa rama tocó `QuoteDesk117`/`QuoteWorkspace117` (freeze Edge 10,
+  unit 7, lint PASS) y añade segunda ronda de feed real de Agenda de hoy vacío en proceso separado. Los otros workers
+  cubren el canon exacto de kit/flujo 13 y `actionsFor`.
+- Al integrar Inicio/filas, repetir typecheck/lint/unitarias dirigidas, E0, adaptadores, pared y J1–J3 concluyentes
+  sobre la base integrada; faltan además E4 completa de red/concurrencia, revalidación visual
+  200 %/contraste/reflujo con #653 y la mitad de diseño de la revisión adversarial final.
 - **Sin comparación con el prototipo antiguo:** el único canon de esta fase es el HTML final v1.18 (P-134, D-064) y
   los mínimos/protocolo de 08; no se compara ni se usa como referencia el prototipo anterior/v1.17.
 - Sin migración, DDL, almacén nuevo ni datos reales. Retirar el puente/adaptadores de gestos devuelve las pantallas a
-  sus botones y menús visibles; revertir el merge `c93393e4` restaura `8d8f9404` sin #651/#655/#656. Capturas, rutas
-  privadas y fuentes de P-134 no se versionan.
+  sus botones y menús visibles; revertir la corrección principal y el cierre CI restaura el estado previo sin tocar
+  datos, y revertir el merge `c93393e4` restaura `8d8f9404` sin #651/#655/#656. Capturas, rutas privadas y fuentes de
+  P-134 no se versionan.
