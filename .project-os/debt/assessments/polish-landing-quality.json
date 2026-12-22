@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "polish-landing-quality",
+  "date": "2026-12-21",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Ramo abierto que se jala para ver en 3D y avisos de PageSpeed. Blockers y Majors de las dos revisiones quedaron corregidos. Minors aceptados y descritos en E-663: entrada repetida en el historial cuando un apartado falla, partes que empaquetar.mjs no compara y el ancho de 386 px con letra al 200 %, que ya existía."
+}
