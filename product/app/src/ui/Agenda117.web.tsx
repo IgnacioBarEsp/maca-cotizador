@@ -7,6 +7,9 @@ import { bloom117 } from './agendaBloom117';
 import { OrderPhoto117 } from './orderParts117.web';
 import { archiveOrder118 } from '../order/marks118';
 import type { useOrders117 } from './useOrders117';
+import { AgendaPared118, type WallDetailMode118 } from './AgendaPared118.web';
+import { isWallMode118, normalizeWallAnchor118 } from '../order/wall118';
+import { useWallViewportWidth118 } from './wallHooks118';
 
 type H117 = ReturnType<typeof useOrders117>;
 const PERIODS = ['Hoy', 'Mañana', 'Semana', 'Todos'] as const;
@@ -86,6 +89,7 @@ function rowNode(
   tilt: number,
   onArchive: (row: AgendaItem117) => void,
   onCancel: (id: string) => void,
+  openOrder: (id: string) => void,
   actionBusy: boolean,
 ): React.ReactNode {
   const cancelled = row.order.state === 'cancelado';
@@ -110,7 +114,7 @@ function rowNode(
       className={`ag118-row ag118-st${info.step} ${tilt < 0 ? 'ag118-tilt-a' : 'ag118-tilt-b'}`}
       data-testid="ag-order"
       disabled={h.busy}
-      onClick={() => h.open(row.order.id)}
+      onClick={() => openOrder(row.order.id)}
     >
       <OrderPhoto117 photos={props.photos} item={row} className="agPhoto ag118-photo" />
       <span className="ag118-who">{who}</span>
@@ -144,8 +148,20 @@ function rowNode(
   );
 }
 
-export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; h: H117; onCancelOrder?: (id: string) => void }) {
-  const today = localDate(new Date());
+export function Agenda117({ props, h, onCancelOrder, onOpenOrder, onDetailMode, onEditDelivery, today: todayProp }: {
+  props: OrdersProps117;
+  h: H117;
+  onCancelOrder?: (id: string) => void;
+  onOpenOrder?: (id: string) => void;
+  onDetailMode?: (id: string, mode: WallDetailMode118) => void;
+  onEditDelivery?: (item: AgendaItem117) => void;
+  today?: string;
+}) {
+  const today = todayProp ?? localDate(new Date());
+  const viewportWidth118 = useWallViewportWidth118();
+  const [wallAnchor118, setWallAnchor118] = React.useState(today);
+  const [forcedList118, setForcedList118] = React.useState(false);
+  const [wallFocusId118, setWallFocusId118] = React.useState<string | null>(null);
   const [period, setPeriod] = React.useState(0);
   const [exact, setExact] = React.useState('');
   const [query, setQuery] = React.useState('');
@@ -156,6 +172,8 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
   const [calendarOpen, setCalendarOpen] = React.useState(false);
   const [actionBusy, setActionBusy] = React.useState(false);
   const [actionMsg, setActionMsg] = React.useState('');
+  const openOrder = onOpenOrder ?? ((id: string) => h.open(id));
+  const wallActive118 = !forcedList118 && isWallMode118(viewportWidth118, query, mode, exact, DEFAULT_MODE);
 
   const archiveRow = async (row: AgendaItem117) => {
     if (actionBusy) return;
@@ -179,6 +197,43 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
       setActionBusy(false);
     }
   };
+
+  const wallAnchor = normalizeWallAnchor118(wallAnchor118, today);
+  if (wallActive118) {
+    return (
+      <AgendaPared118
+        props={props}
+        h={h}
+        today={today}
+        anchor={wallAnchor}
+        onAnchorChange={(day) => setWallAnchor118(normalizeWallAnchor118(day, today))}
+        onOpenOrder={openOrder}
+        onCancelOrder={onCancelOrder}
+        onEditDelivery={onEditDelivery}
+        onDetailMode={onDetailMode}
+        onShowList={() => { setPeriod(3); setExact(''); setQuery(''); setMode(DEFAULT_MODE); setForcedList118(true); }}
+        onWallFocus={(id) => setWallFocusId118(id)}
+        restoreFocusId={wallFocusId118}
+        query={query}
+        onQuery={(value) => {
+          setQuery(value);
+          if (value.trim()) { setPeriod(3); setExact(''); }
+        }}
+        mode={mode}
+        onMode={(value) => {
+          setMode(value);
+          if (value !== DEFAULT_MODE) { setPeriod(3); setExact(''); }
+        }}
+        exact={exact}
+        onExact={(value) => {
+          setExact(value);
+          if (value) { setPeriod(3); setQuery(''); }
+        }}
+        menuOpen={menuOpen}
+        onMenuOpen={setMenuOpen}
+      />
+    );
+  }
 
   const selected = exact || (period === 3 ? '' : shiftDay(today, period === 1 ? 1 : 0));
   const dateLabel = exact ? fmtDay(exact, false, today) : period === 3 ? 'Todas las fechas'
@@ -263,7 +318,7 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
           rowIndex += 1;
           return (
             <React.Fragment key={row.order.id}>
-              {rowNode(row, props, h, tilt, archiveRow, id => { if (onCancelOrder) onCancelOrder(id); else h.open(id); }, actionBusy)}
+              {rowNode(row, props, h, tilt, archiveRow, id => { if (onCancelOrder) onCancelOrder(id); else openOrder(id); }, openOrder, actionBusy)}
               {row.notice ? (
                 <div className="panel" role="status" aria-live="polite">
                   <p>{row.notice}</p>
@@ -318,6 +373,16 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
           <p className="b118-sub">Pedidos del taller</p>
         </div>
         <div className="b118-choices">
+          {viewportWidth118 >= 1180 && forcedList118 ? (
+            <button
+              type="button"
+              className="ag118-menu-btn"
+              data-testid="ag-show-wall"
+              onClick={() => { setForcedList118(false); setPeriod(0); setExact(''); setQuery(''); setMode(DEFAULT_MODE); }}
+            >
+              Pared semanal
+            </button>
+          ) : null}
           <button
             type="button"
             className="ag118-menu-btn"

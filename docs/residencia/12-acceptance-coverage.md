@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**733 de 1663 escenarios con cobertura** y 97 con cobertura parcial en las 23 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**733 de 1682 escenarios con cobertura** y 99 con cobertura parcial en las 23 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -1057,7 +1057,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Selección, estados y piezas del taller v1.18 | Un vacío o un detalle iconográfico | sin cobertura |
 | Escritorio, medidas y temas v1.18 | Se abre la web en escritorio | sin cobertura |
 | Escritorio, medidas y temas v1.18 | Se abre Clientes desde 1100 px | sin cobertura |
-| Escritorio, medidas y temas v1.18 | Clientes se compone a 1024 px | sin cobertura |
+| Escritorio, medidas y temas v1.18 | Clientes se compone a 1024 px | Parcial: Manual `docs/residencia/evidence/E-656-agenda-pared-v118.md` “una columna hasta 1099” |
+| Escritorio, medidas y temas v1.18 | Se elige pared o lista de Agenda según ancho y filtros | Parcial: Manual `docs/residencia/evidence/E-656-agenda-pared-v118.md` “Agenda en pared desde 1180 px sin búsqueda ni filtro” |
 | Escritorio, medidas y temas v1.18 | Se cambia de tema | sin cobertura |
 | Escritorio, medidas y temas v1.18 | Se revisan medidas y tipografía | sin cobertura |
 | Movimiento y salvaguardas v1.18 | Se activa movimiento reducido | sin cobertura |
@@ -1227,6 +1228,19 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Landing entry reaches the public folio page without duplicating the app or weakening the code contract | Fallback without landing API configuration | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “respaldo estático accesible” |
 | Pagos por revisar and consulta pública v1.18 meet accessibility, themes, and reflow minimums | Keyboard, zoom, and theme review | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “Edge” |
 | Pagos por revisar and consulta pública v1.18 meet accessibility, themes, and reflow minimums | Reduced motion and disabled effects | sin cobertura |
+| Agenda de pared semanal v1.18 y barra única de escritorio | Anchos de barra, lista, pared y Clientes | sin cobertura |
+| Agenda de pared semanal v1.18 y barra única de escritorio | Búsqueda o filtro devuelve la lista y limpiar recupera la pared | sin cobertura |
+| Agenda de pared semanal v1.18 y barra única de escritorio | Navegar semanas sin escribir ni retroceder de hoy | sin cobertura |
+| Agenda de pared semanal v1.18 y barra única de escritorio | Pared vacía y estados de la pared | sin cobertura |
+| Seis estilos de Agenda v1.18, cambio de post-it y movimiento reducido | Estilos y persistencia en la pared | sin cobertura |
+| Seis estilos de Agenda v1.18, cambio de post-it y movimiento reducido | Cambio de post-it y Pizarra con gis | sin cobertura |
+| Seis estilos de Agenda v1.18, cambio de post-it y movimiento reducido | Movimiento reducido en la pared | sin cobertura |
+| Acciones reales de la pared, menú visible y teclado equivalente a todo gesto | Recorrido completo solo con teclado y menú visible | sin cobertura |
+| Acciones reales de la pared, menú visible y teclado equivalente a todo gesto | Arrastre cancelado o con error no escribe ni deja estado falso | sin cobertura |
+| Acciones reales de la pared, menú visible y teclado equivalente a todo gesto | Cesto activo, caja de entregado y dinero intacto | sin cobertura |
+| Acciones reales de la pared, menú visible y teclado equivalente a todo gesto | Reflujo, estilos y foco al 200 % | sin cobertura |
+| Ayuda flotante y estados de la pared sin tapar el tablero | Abrir y cerrar la ayuda de la pared | sin cobertura |
+| Ayuda flotante y estados de la pared sin tapar el tablero | Leyenda y filtro por estado | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1478,6 +1492,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Public folio serves photos only for active opted-in orders with allowed sources | Pending «Falta apartar», cancelled, or closed order is denied a photo | sin cobertura |
 | Public folio serves photos only for active opted-in orders with allowed sources | Minimum projection stays private | sin cobertura |
 | Public folio serves photos only for active opted-in orders with allowed sources | Expiration by retention | sin cobertura |
+| Wall Agenda actions reuse existing order writers and preserve money history | Mover entrega y deshacer conserva historial y pagos | sin cobertura |
+| Wall Agenda actions reuse existing order writers and preserve money history | Destino inválido, revisión obsoleta o permiso/sesión rechazados | sin cobertura |
+| Wall Agenda actions reuse existing order writers and preserve money history | Avanzar con saldo o entrega usa el flujo existente sin cobrar ni entregar solo | sin cobertura |
+| Wall Agenda actions reuse existing order writers and preserve money history | Cesto activo abre Cancelar y caja de entregado archiva reversible | sin cobertura |
+| Wall Agenda actions reuse existing order writers and preserve money history | Ninguna acción de pared borra o edita un movimiento de dinero | sin cobertura |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 

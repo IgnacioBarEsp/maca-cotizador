@@ -234,6 +234,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'La florista sabe qué sigue y abre el pedido; el pedido de plataforma queda confirmado con su folio externo y saldo completo, con la entrega corregida en el mismo folio',
     },
     {
+      id: 'F-08b', name: 'Agenda de pared semanal F7 (v1.18)', tab: 'pedidos',
+      trigger: 'La Web del taller v1.18 desde 1180 px sin búsqueda ni filtro activos; desde 851 px la barra superior única de escritorio',
+      steps: [
+        { screen: 'OrdersScreen', action: 'Arrastrar un post-it a otro día o usar «Acciones del pedido» › «Cambiar entrega» y elegir día', result: 'La entrega cambia con reglas, revisión y acuse por opId; «Deshacer» restaura la fecha anterior con nueva entrada de historial', place: 'dato' },
+        { screen: 'OrdersScreen', action: '«Semana anterior», «Semana siguiente», «Volver a hoy», o pan en hueco y borde', result: 'La semana avanza o retrocede de 7 en 7 sin escribir y sin retroceder antes de hoy', place: 'dato' },
+        { screen: 'OrdersScreen', action: '«Acciones del pedido» › «Avanzar» o «Cobrar»', result: 'Avanza con el siguiente paso real; con saldo o entrega abre el flujo existente y no cobra ni entrega solo', place: 'dato' },
+        { screen: 'OrdersScreen', action: 'Soltar en el cesto o pulsar «Cancelar» sobre un activo; soltar en la caja o pulsar «Archivar» sobre un entregado', result: 'El cesto abre el flujo existente de Cancelar sin mandar a Papelera; la caja archiva reversible con «Deshacer»; los pagos no se tocan', place: 'hoja' },
+      ],
+      taps: { usual: 1, long: 4, source: 'codigo' },
+      remember: 'El ancla de semana, el post-it enfocado y el borrador o resultado de la entrega; el filtro o la búsqueda devuelven la lista ancha y al limpiar vuelve la pared',
+      exit: 'Escape cancela el arrastre o cierra la hoja y devuelve el foco; «Deshacer» revierte entrega o archivo; el candado de la app o el PIN suspende la hoja y los gestos sin escribir',
+      endState: 'La semana visible sin escrituras de navegación; la entrega o el archivo confirmados con historial y pagos intactos, o el flujo existente de Cancelar abierto',
+    },
+    {
       id: 'F-09', name: 'Armar, entregar y avisar', tab: 'hoy',
       trigger: 'El botón de abajo del pedido, que siempre es el paso siguiente: «Empezar a armar», «Ya está listo», «Entregado»',
       steps: [
@@ -718,6 +732,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
     { label: 'Anular pago', file: 'src/ui/PaymentIssue117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre «¿Anular pago?» con el saldo resultante, «Confirmar anulación» y «Volver»; «Deshacer» durante 8 s cancela la reversa antes de encolarla y el original se conserva', issue: 550 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },
+    { label: 'Cancelar pedido', file: 'src/ui/AgendaPared118.web.tsx', kind: 'dinero', guard: 'confirmar', issue: 656, how: 'El cesto y el menú visible de la pared solo abren el flujo existente de Cancelar de #648 (nota, resultado y confirmación); soltar una tarjeta en el cesto no cancela ni manda a Papelera por el gesto' },
     { label: 'Reactivar', file: 'src/ui/MisPedidos118.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación que nombra el crédito o reembolso y «Conservar cancelado» no escribe', issue: 648 },
     { label: 'Reactivar pedido …', file: 'src/ui/MisPedidos118.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el título de la confirmación de reactivación con el folio; «Conservar cancelado» la cierra sin escribir', issue: 648 },
     { label: 'Cancelar pedido', file: 'src/ui/Payment117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide confirmación con «Confirmar cancelación» y «Cerrar» cierra el resultado' },
