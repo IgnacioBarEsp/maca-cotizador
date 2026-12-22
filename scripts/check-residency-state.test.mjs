@@ -98,6 +98,109 @@ test('recupera el gate al restaurar el artefacto retirado', () => {
   });
 });
 
+function dropChanges(root) {
+  fs.rmSync(path.join(root, 'openspec', 'changes', 'fixture-change'), { recursive: true });
+  writeText(root, 'openspec/changes/archive/2026-01-01-viejo/tasks.md');
+}
+
+test('sin changes activos dice SKIP, no PASS ni FAIL', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    assert.deepEqual(validateResidencyState({ root }), { ok: true, skipped: true, change: null, errors: [] });
+  });
+});
+
+test('sin changes activos todavía rechaza un README que perdió una guía', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    writeText(root, 'docs/residencia/README.md', '# Índice\n');
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, false);
+    assert.notEqual(result.skipped, true);
+    assert.match(result.errors.join('\n'), /no enlaza la guía requerida/);
+  });
+});
+
+test('con un solo change activo lo encuentra sin --change', () => {
+  withFixture(({ root }) => {
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, true);
+    assert.equal(result.change, 'fixture-change');
+  });
+});
+
+test('con varios changes activos falla y pide cuál', () => {
+  withFixture(({ root }) => {
+    writeText(root, 'openspec/changes/otro-change/tasks.md');
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /se encontraron 2: fixture-change, otro-change\. Indica cuál con --change/);
+  });
+});
+
+test('pedir un change que no existe, o ninguno por nombre, nunca se omite', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    for (const change of ['no-existe', '', null, false, 0]) {
+      const result = validateResidencyState({ root, change });
+      assert.equal(result.ok, false);
+      assert.notEqual(result.skipped, true);
+    }
+  });
+});
+
+test('sin changes activos rechaza un enlace roto dentro de una guía', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    writeText(root, REQUIRED_GUIDES[2], '# fixture\n\n[Fuente](../NO-EXISTE.md)\n');
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /enlaza un archivo inexistente: docs\/residencia\/NO-EXISTE\.md/);
+  });
+});
+
+test('un archivo suelto en openspec/changes no cuenta como cero changes', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    writeText(root, 'openspec/changes/.gitkeep', '');
+    assert.equal(validateResidencyState({ root }).skipped, true);
+    writeText(root, 'openspec/changes/mi-change.md');
+    const result = validateResidencyState({ root });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /Entrada inesperada en openspec\/changes: mi-change\.md/);
+  });
+});
+
+test('la línea de comandos con cero changes: SKIP y salida 0, y los fallos siguen siendo fallos', () => {
+  withFixture(({ root }) => {
+    dropChanges(root);
+    const script = path.join(import.meta.dirname, 'check-residency-state.mjs');
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+    const inRepo = (...args) => assert.equal(spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' }).status, 0);
+    inRepo('init', '--quiet');
+    writeText(root, '.gitignore', PRIVATE_SOURCE_DIRS.map((directory) => `/${directory}/`).join('\n') + '\n');
+
+    const clean = run();
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /^SKIP residency-state-review: /);
+    assert.doesNotMatch(clean.stdout, /PASS residency-state-review/);
+
+    // Un nombre mal pedido no se convierte en SKIP; «no-existe» solo es lo que llega si npm se queda con «--change».
+    for (const args of [['--change'], ['--change=no-existe'], ['no-existe'], ['--Change', 'x'], ['--change', 'a', 'b'], ['--change', 'no-existe']]) {
+      const wrong = run(...args);
+      assert.equal(wrong.status, 1, args.join(' '));
+      assert.match(wrong.stderr, /FAIL residency-state-review/);
+      assert.doesNotMatch(wrong.stdout, /SKIP/);
+    }
+
+    writeText(root, 'docs/residencia/private/nota.md');
+    inRepo('add', '--force', 'docs/residencia/private/nota.md');
+    const leaked = run();
+    assert.equal(leaked.status, 1);
+    assert.match(leaked.stderr, /FAIL private-sources/);
+  });
+});
+
 const invalidCases = [
   {
     name: 'ruta fuera del repositorio',
