@@ -9,6 +9,9 @@ import { mxn117 } from './budgetPanel117';
 import { formatMoney } from '../catalog/format';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
+import { registrarFilaGestos118 } from './gestosWeb118';
+import { hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecPedidoFicha118 } from './gestosFilas118';
 import {
   clientCreditCents,
   clientFacts,
@@ -85,6 +88,30 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     });
     return () => { live = false; };
   }, [props.people, client.id]);
+  const pedidosFichaRef = useRef(props.people.orders);
+  pedidosFichaRef.current = props.people.orders;
+  const abrirPedidoRef = useRef(props.order);
+  abrirPedidoRef.current = props.order;
+  useEffect(() => {
+    if (!hayDomGestos118()) return;
+    const spec = crearSpecPedidoFicha118({
+      pedidoDe: (el) => {
+        const id = el.getAttribute('data-order-id') ?? '';
+        if (!id) return null;
+        const pedido = pedidosFichaRef.current.find((item) => item.id === id);
+        if (!pedido || !canOrder(pedido)) return null;
+        return {
+          id: pedido.id,
+          titulo: pedido.description || pedido.folio,
+          resumen: `${pedido.folio} · ${orderState(pedido, clientToday()).word}`,
+        };
+      },
+      puede: () => typeof abrirPedidoRef.current === 'function',
+      abrirPedido: (pedido) => { abrirPedidoRef.current?.(pedido.id); },
+    });
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, []);
 
   const current = props.people.clients.find((item) => item.id === client.id);
   if (current === undefined) return null;
@@ -208,11 +235,11 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       </>
     );
     return open ? (
-      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" aria-label={label} onClick={() => openOrder?.(order.id)}>
+      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" data-order-id={order.id} aria-label={label} onClick={() => openOrder?.(order.id)}>
         {body}
       </button>
     ) : (
-      <div key={order.id} className="k2-row k2-o k2-static" data-testid="client-order-row" aria-label={label}>
+      <div key={order.id} className="k2-row k2-o k2-static" data-testid="client-order-row" data-order-id={order.id} aria-label={label}>
         {body}
       </div>
     );
@@ -240,7 +267,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const quoteCount = quotes.length + pendingPaired.length;
 
   return (
-    <div className={`stack k2-profile${inSplit ? ' in-split' : ''}`} data-testid="client-profile" data-workshop-screen="ClientProfile117">
+    <div className={`stack k2-profile${inSplit ? ' in-split' : ''}`} data-testid="client-profile" data-client-id={currentId} data-workshop-screen="ClientProfile117">
       <div className="k2-head">
         <div className="k2-headTop">
           {!inSplit ? <button type="button" className="k2-back" data-testid="client-back" onClick={back}>Volver</button> : <button type="button" className="k2-back k2-hidden" tabIndex={-1} aria-hidden="true" data-testid="client-back" onClick={back}>Volver</button>}

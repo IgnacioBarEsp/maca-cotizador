@@ -46,6 +46,9 @@ import {
   type GiftPickup117,
 } from '../club/club117';
 import { binStyle555, useBinMove555 } from './MoveToBin555.web';
+import { registrarFilaGestos118 } from './gestosWeb118';
+import { abrirYActivar118, hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecClientes118 } from './gestosFilas118';
 
 const clientPortraitStyle117 = `.answer117.people117 .clientForm label{display:flex;flex-direction:column;gap:6px}.answer117.people117 .clientClose{display:inline-grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border:2px solid #895d22;border-radius:50%;background:transparent;color:#183551;font:400 1.7rem/1 Georgia,serif;cursor:pointer}.answer117.people117 .clientPortraitBlock{display:flex;flex-direction:column;gap:8px;min-width:0}.answer117.people117 .clientPortrait{display:flex;align-items:flex-start;gap:12px;min-width:0}.answer117.people117 .clientPortraitPreview{width:64px;height:70px;flex:0 0 64px;padding:0;overflow:hidden}.answer117.people117 .clientPortraitPreview img,.answer117.people117 .clientPortraitPhoto img{display:block;width:100%;height:100%;object-fit:cover}.answer117.people117 .clientPortraitPhoto{flex-basis:64px;width:64px;height:70px;padding:0;overflow:hidden}.answer117.people117 .clientPortraitActions{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}.answer117.people117 .clientPhotoAction,.answer117.people117 .clientPhotoUndo{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 4px;border:0;background:transparent;color:#183551;font:600 .95rem/1.2 "Jakarta600",system-ui,sans-serif;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}.answer117.people117 .clientPhotoAction.danger{color:#a3261b}.answer117.people117 .clientPhotoUndo{border:1px solid #895d22;border-radius:6px;padding-inline:10px}.answer117.people117 .clientPhotoUndo::before{content:"← "}.answer117.people117 .clientPhotoStatus{margin:0;color:#5b6b7c;font-size:.86rem;line-height:1.4}.answer117.people117 .clientPhotoStatus:empty{display:none}.answer117.people117 .fieldError{margin:0;color:#a3261b;font-size:.88rem;line-height:1.4}.answer117.people117 .photoUndoNotice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-left:5px solid #895d22;background:#fff3d6;color:#183551}.answer117.people117 .photoUndoNotice .link{min-height:48px}.answer117.people117 .srOnly117{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.answer117.people117 .clientForm .clientClose{width:48px;padding:0}`;
 const clientProfilesStyle117 = `.answer117.people117 .clientSuggestion{display:flex;align-items:center;width:100%;min-height:48px;padding:8px 0 8px 14px;border:0;border-left:5px solid #895d22;background:transparent;color:#152e52;font:600 .92rem/1.3 "Jakarta600",system-ui,sans-serif;text-align:left;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}.answer117.people117 .clientRowSecondary{padding-left:26px;opacity:.86}.answer117.people117 .clientProfilesStatus{margin:0;color:#40566b;font-size:.9rem;line-height:1.4}.answer117.people117 .clientProfilesStatus:empty{display:none}`;
@@ -2028,7 +2031,63 @@ export function Clients117(props: ClientsProps117) {
   const toBin = !picker && !history && bin.available && selected
     ? () => { bin.open('client', selected.id, selected.name); }
     : undefined;
-  const startEdit = () => { setHeadingFocusId(null); if (!selected) { toList(); return; } setPhotoUndo(null); setEd(selected); setSeed(selected.name); setMode('form'); };
+  const editarCliente = (cliente: ClientRecord) => {
+    setHeadingFocusId(null);
+    setPhotoUndo(null);
+    setEd(cliente);
+    setSeed(cliente.name);
+    setMode('form');
+  };
+  const startEdit = () => {
+    if (!selected) { toList(); return; }
+    editarCliente(selected);
+  };
+  const clientesFilaRef = useRef(new Map<string, ClientRecord>());
+  clientesFilaRef.current = new Map(rows.map((cliente) => [cliente.id, cliente]));
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const binRef = useRef(bin);
+  binRef.current = bin;
+  const binSheetRef = useRef(bin.sheet !== null);
+  binSheetRef.current = bin.sheet !== null;
+  const chooseRef = useRef<(id: string) => void>(() => undefined);
+  chooseRef.current = choose;
+  const editarClienteRef = useRef<(cliente: ClientRecord) => void>(() => undefined);
+  editarClienteRef.current = editarCliente;
+  useEffect(() => {
+    if (!hayDomGestos118() || picker) return;
+    const perfilDe = (id: string): HTMLElement | null => {
+      const perfiles = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="client-profile"]'));
+      return perfiles.find((nodo) => nodo.getAttribute('data-client-id') === id) ?? null;
+    };
+    const activarEnPerfil = (id: string, selector: string): void => {
+      abrirYActivar118(() => { chooseRef.current(id); }, selector, {
+        raiz: () => perfilDe(id),
+        timeout: 4_000,
+      });
+    };
+    const spec = crearSpecClientes118({
+      clienteDe: (el) => clientesFilaRef.current.get(el.getAttribute('data-client-id') ?? '') ?? null,
+      puede: () => !picker && !binSheetRef.current,
+      abrirFicha: (cliente) => { chooseRef.current(cliente.id); },
+      editarFicha: (cliente) => {
+        const actual = clientesFilaRef.current.get(cliente.id);
+        if (actual) editarClienteRef.current(actual);
+      },
+      puedeEditar: () => !picker,
+      cotizar: (cliente) => { activarEnPerfil(cliente.id, '[data-testid="client-start"]'); },
+      puedeCotizar: () => typeof propsRef.current.start === 'function',
+      contactar: (cliente) => { activarEnPerfil(cliente.id, '[data-testid="client-contact"]'); },
+      puedeContactar: () => true,
+      verHistorial: (cliente) => { chooseRef.current(cliente.id); },
+      moverPapelera: (cliente) => {
+        if (binRef.current.available) binRef.current.open('client', cliente.id, cliente.name);
+      },
+      puedePapelera: () => binRef.current.available,
+    });
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, [picker]);
   const openReward = () => {
     if (clubHeldRef.current || actionBusyRef.current) return;
     setHeadingFocusId(null);
@@ -2250,6 +2309,7 @@ export function Clients117(props: ClientsProps117) {
           type="button"
           className="k2-row clientRow"
           data-testid="client-row"
+          data-client-id={c.id}
           aria-current={isCurrent ? 'true' : undefined}
           aria-label={label}
           onClick={() => choose(c.id)}
