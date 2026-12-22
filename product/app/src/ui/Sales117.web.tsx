@@ -35,7 +35,7 @@ const salesStyle117 = `
 .sales117 .reportPeriods button{min-width:48px;min-height:48px;padding:8px 16px;border:1px solid var(--k-rule2,#8e8474);border-radius:999px;background:transparent;color:var(--k-link,var(--blue));font:600 .95rem/1.2 var(--k-sans,var(--ag-sans));cursor:pointer}
 .sales117 .reportPeriods button[aria-pressed=true]{background:var(--k-fill,var(--blue));border-color:var(--k-fill,var(--blue));color:var(--k-fillInk,#fff)}
 .sales117 .two{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 16px}
-.sales117 .salesField{display:flex;flex-direction:column;gap:6px;flex:1 1 170px;color:var(--k-dim,var(--muted));font:600 .85rem/1.3 var(--k-sans,var(--ag-sans))}
+.sales117 .salesField{display:flex;flex-direction:column;gap:6px;flex:1 1 9rem;min-width:min(100%,9rem);color:var(--k-dim,var(--muted));font:600 .85rem/1.3 var(--k-sans,var(--ag-sans))}
 .sales117 .salesField input[type="date"]{display:block;width:100%;min-height:48px;padding:8px 10px;border:1px solid var(--k-edge,#778499);border-radius:var(--k-rCtl,2px);background:var(--k-field,var(--field));color:var(--k-ink,var(--ink));font:400 1rem/1.3 var(--k-sans,var(--ag-sans));accent-color:var(--k-link,var(--blue))}
 .sales117 .salesNote{display:block;color:var(--k-dim,var(--muted));font-size:.85rem;line-height:1.5}
 .sales117 .salesResults{min-width:0}

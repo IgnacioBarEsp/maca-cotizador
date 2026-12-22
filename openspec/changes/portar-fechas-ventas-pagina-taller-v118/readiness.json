@@ -47,28 +47,28 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red; post-merge main 5b089e72: app 6 archivos/77 PASS y server retention118 2 archivos/10 PASS (E-653); evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
+      "evidence": "Vitest dirigido app 7 archivos/103 PASS (dateStore117 24, MyPage117, Dates117, flowContract, sales117 10, salesRead117, pageStore117) y Edge focalizado F19/F20/F21 5/5 PASS con fixture real sobre MemoryRecordStore/SyncEngine sin red; post-merge main 5b089e72: app 6 archivos/77 PASS y server retention118 2 archivos/10 PASS; cierre 22 dic: 4 archivos/83 PASS (pageStore117, connectedQuote117, offerDates117, workspace117), UI 7 archivos/69 PASS y designContract 84/84 PASS con timeout 120000 (E-653); 22 dic MAJORS visuales: Edge 5/5 PASS con guardas AA/reflujo, typecheck+lint PASS y Vitest Dates117/themeStyle117/kitWeb 32/32 PASS; evidencia previa app 12 archivos/199 PASS, orders 62 capturas/0 errores y cuenta 6/6.",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "accessibility-check",
       "status": "pending",
-      "evidence": "Avance verificado en Edge focalizado: teclado Enter/Escape con retorno de foco, foco visible, objetivos >=48 px en controles clave, 200 % en 360/390/851/1024/1280 Día/Noche sin desborde ni palabras partidas, movimiento reducido y errores anunciados; pendiente revisión exhaustiva de contraste y de todos los objetivos (E-653).",
+      "evidence": "Avance verificado en Edge focalizado: teclado Enter/Escape con retorno de foco, foco visible, objetivos >=48 px en controles clave, 200 % en 360/390/851/1024/1280 Día/Noche sin desborde ni palabras partidas, movimiento reducido y errores anunciados; designContract 84/84 y themeStyle117 PASS. 22 dic: guardas AA renderizadas para almanaque Día/Noche y Ventas Noche (periodo activo y textos kraft >=4.5:1) y fechas apiladas sin recortar el año; pendiente contraste por par en Mi página y de todos los objetivos (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
-      "evidence": "Pendiente: capturas privadas ficticias fuera del repositorio y comparación con HTML final P-134.",
+      "evidence": "Pendiente: comparación final con HTML P-134; capturas privadas ficticias fuera del repositorio actualizadas el 22 dic en TEMP maca-v118-audit-01a29aa9/edge-653-comparacion (dates-390-dia-200.png y sales-390-noche-200.png) sin versionar recortes.",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "responsive-check-when-configured",
       "status": "passed",
-      "evidence": "Edge focalizado F19/F20/F21: matriz 360/390/851/1024/1280 px × Día/Noche × tres pantallas reales al 200 %, sin desborde horizontal ni palabras partidas (30 casos); tablas de Ventas abiertas a 360 px con desplazamiento interno (E-653).",
+      "evidence": "Edge focalizado F19/F20/F21: matriz 360/390/851/1024/1280 px × Día/Noche × tres pantallas reales al 200 %, sin desborde horizontal ni palabras partidas (30 casos); tablas de Ventas abiertas a 360 px con desplazamiento interno; 22 dic: almanaque 390 al 200 % en 3 columnas sin partir ni solapar meses y Ventas Noche 390 al 200 % con fechas apiladas (358 px, tipo 32 px) y año completo (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },

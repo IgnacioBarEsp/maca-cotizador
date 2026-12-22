@@ -99,6 +99,7 @@ function Almanac118({ calendar, today }: { calendar: Calendar547; today: string 
       if (promo.from <= end && promo.to >= start) marks[m]!.promo += 1;
     }
   }
+  const currentMonth = Number(today.slice(5, 7));
   for (const annual of visibleDates.annual) marks[annual.m]!.annual += 1;
   return (
     <section className="almanac118" aria-label="Almanaque de doce meses" data-testid="dates-almanac">
@@ -116,7 +117,12 @@ function Almanac118({ calendar, today }: { calendar: Calendar547; today: string 
           if (mark.promo) bits.push(`${mark.promo} promociones`);
           if (mark.annual) bits.push(`${mark.annual} especiales`);
           return (
-            <li key={name} className="almanacMonth" aria-label={`${name}: ${bits.length > 0 ? bits.join(', ') : 'sin marcas'}`}>
+            <li
+              key={name}
+              className="almanacMonth"
+              aria-current={m === currentMonth ? 'date' : undefined}
+              aria-label={`${name}: ${bits.length > 0 ? bits.join(', ') : 'sin marcas'}`}
+            >
               <span aria-hidden="true">{MONTH_SHORT_118[index]}</span>
               <span className="almanacDots" aria-hidden="true">
                 {mark.closed > 0 ? <i className="dotClosed" /> : null}

@@ -11,6 +11,7 @@ import {
 import { formatMoney } from '../catalog/format';
 import { purchaseStyle117 } from './purchaseStyle117';
 import { PaymentIssue117, reviewStyle550 } from './PaymentIssue117.web';
+import { reviewV118Style } from './paymentV118Style';
 import { deferredPaymentScope117 } from '../order/deferredPayment117';
 
 type OrderLike = { id?: string; folio?: string; buyer?: string; clientName?: string; fields?: Record<string, unknown> };
@@ -124,6 +125,23 @@ function BackArrow() {
   );
 }
 
+function ReceiptArt() {
+  return (
+    <svg className="k23-rec-art" viewBox="0 0 150 120" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M44 14h62v88l-6-5-6 5-6-5-6 5-6-5-6 5-6-5-6 5-6-5-8 5z" fill="#fffdf6" stroke="#8a7a62" strokeWidth="1.4" />
+      <path d="M54 28h42M54 38h30M54 48h36M54 58h24" stroke="#b9ab94" strokeWidth="2" />
+      <g transform="rotate(-14 90 70)">
+        <circle cx="90" cy="70" r="19" stroke="#2f7445" strokeWidth="2.2" />
+        <circle cx="90" cy="70" r="15" stroke="#2f7445" strokeWidth="1" strokeDasharray="2.4 2" />
+        <path d="M82 70l5.5 5.5L99 64" stroke="#2f7445" strokeWidth="2.6" />
+      </g>
+      <path d="M20 96c8-6 16-6 24 0M108 98c7-5 14-5 22 0" stroke="#c9bba3" strokeWidth="1.2" />
+      <path d="M118 22c3-4 9-4 10 1 1 4-3 7-7 9-3-3-6-6-3-10z" fill="#f2b8bd" stroke="#8a4a55" strokeWidth="1" />
+      <path d="M122 32c0 6 1 11 4 15" stroke="#5c7f55" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
 export function PaymentReview117(props: PaymentReview117Props) {
   const rawOrders = props.items ?? props.orders ?? props.rows ?? props.agenda ?? [];
   const now = props.now instanceof Date
@@ -206,8 +224,8 @@ export function PaymentReview117(props: PaymentReview117Props) {
   const deferredScope = props.scope ?? (props.authorId ? deferredPaymentScope117(props.authorId, props.workshop) : undefined);
 
   return (
-    <div className="buy117 review550" data-workshop-screen="PaymentReview117" data-testid="review-page">
-      <style>{purchaseStyle117 + reviewStyle550}</style>
+    <div className="buy117 review550 review118" data-workshop-screen="PaymentReview117" data-testid="review-page">
+      <style>{purchaseStyle117 + reviewStyle550 + reviewV118Style}</style>
       <div className="wrap">
         <button
           type="button"
@@ -224,21 +242,27 @@ export function PaymentReview117(props: PaymentReview117Props) {
 
         <div className="reviewHead">
           <h1 ref={headingRef} tabIndex={-1} data-testid="review-title">Pagos por revisar</h1>
-          <span className="tag gold reviewCount" data-testid="review-count">{countLabel}</span>
+          <span className="reviewCount" data-testid="review-count">{countLabel}</span>
         </div>
 
         {count === 0 ? (
-          <section className="reviewEmpty stack">
-            <p>Todos los pagos están revisados.</p>
-            <button type="button" className="link" data-testid="review-agenda" onClick={() => {
-              if (props.onBack) props.onBack();
-              else props.onAgenda?.();
-            }}>
-              Volver
-            </button>
+          <section className="k23-caja reviewEmpty" data-testid="review-empty" aria-label="Sin pagos por revisar">
+            <span className="k23-clip" aria-hidden="true" />
+            <div className="k23-todo" role="status">
+              <ReceiptArt />
+              <p className="k23-todo-t">Todo cuadra</p>
+              <p className="k23-todo-s">No hay pagos por revisar. Si uno sale rechazado, duplicado o con la fecha equivocada, aparece aquí para que lo compruebes en el banco o en caja.</p>
+              <button type="button" className="btn light" data-testid="review-agenda" onClick={() => {
+                if (props.onBack) props.onBack();
+                else props.onAgenda?.();
+              }}>
+                Volver
+              </button>
+            </div>
           </section>
         ) : (
-          <section className="reviewList stack" aria-label="Pagos por revisar">
+          <section className="k23-caja reviewList stack" data-testid="review-list" aria-label="Pagos por revisar">
+            <span className="k23-clip" aria-hidden="true" />
             <p>Comprueba el movimiento en el banco o en caja. Hasta que decidas, el importe sigue en lo recibido.</p>
             <div>
               {items.map(({ order, payment }) => {
@@ -264,7 +288,7 @@ export function PaymentReview117(props: PaymentReview117Props) {
                     <span className="reviewWallet"><WalletIcon /></span>
                     <span className="reviewRowText">
                       <strong>{reasonText117(paymentCheck117(order, payment.id, paymentsFor(order.id))?.issue)} · {formatMoney(payment.amountCents)}</strong>
-                      <small>{buyer} · {order.folio} · {paymentDateText117(payment, now)}</small>
+                      <small>{buyer} · <span className="reviewFolio">{order.folio}</span> · {paymentDateText117(payment, now)}</small>
                     </span>
                   </button>
                 );

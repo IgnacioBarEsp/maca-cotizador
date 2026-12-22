@@ -2,7 +2,7 @@
 // Dates117, Sales117 y MyPage117 sobre MemoryRecordStore + SyncEngine sin transporte (datos ficticios).
 // Uso: MACA_PLAYWRIGHT_MODULE=<ruta a playwright/index.mjs> node --test scripts/test-fechas-ventas-pagina-118.mjs
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -65,6 +65,56 @@ test('F19/F20/F21 fixture focalizada en Edge (#653)', { timeout: 600_000 }, asyn
       const box = await locator.boundingBox();
       assert.ok(box && box.width >= 47.5 && box.height >= 47.5, `${label}: ${JSON.stringify(box)}`);
     };
+    const captures = process.env.MACA_653_CAPTURE_DIR;
+    const shot = async (name) => {
+      if (!captures) return;
+      await mkdir(captures, { recursive: true });
+      await page.screenshot({ path: join(captures, name), fullPage: true });
+    };
+    const contrastReport = async (selector) => page.evaluate((rootSelector) => {
+      const root = document.querySelector(rootSelector);
+      if (!root) return null;
+      const channel = (value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      const luminance = ([r, g, b]) => 0.2126 * channel(r / 255) + 0.7152 * channel(g / 255) + 0.0722 * channel(b / 255);
+      const ratio = (a, b) => {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      };
+      const rgb = (value) => [...String(value).matchAll(/rgba?\(([^)]+)\)/g)]
+        .map((match) => match[1].split(',').slice(0, 3).map((part) => parseFloat(part)))
+        .filter((parts) => parts.length === 3);
+      const transparent = (value) => Number(value.match(/rgba\([^)]*,\s*([\d.]+)\)/)?.[1] ?? 1) === 0;
+      const backgrounds = (node) => {
+        for (let up = node; up; up = up.parentElement) {
+          const style = getComputedStyle(up);
+          const image = rgb(style.backgroundImage);
+          if (image.length > 0) return image;
+          if (!transparent(style.backgroundColor)) {
+            const solid = rgb(style.backgroundColor);
+            if (solid.length > 0) return [solid[0]];
+          }
+        }
+        return [[255, 255, 255]];
+      };
+      const failures = [];
+      let checked = 0;
+      let minimum = Infinity;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent.trim() || !node.parentElement || node.parentElement.getClientRects().length === 0) continue;
+        const element = node.parentElement;
+        const style = getComputedStyle(element);
+        if (style.visibility === 'hidden' || style.display === 'none') continue;
+        if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(0, 0, 0, 0)') continue;
+        const foreground = rgb(style.color)[0];
+        if (!foreground) continue;
+        const worst = Math.min(...backgrounds(element).map((background) => ratio(foreground, background)));
+        checked += 1;
+        minimum = Math.min(minimum, worst);
+        if (worst < 4.5) failures.push(`${node.textContent.trim().slice(0, 40)}: ${worst.toFixed(2)}`);
+      }
+      return { checked, minimum: Number(minimum.toFixed(2)), failures };
+    }, selector);
 
     await suite.test('matriz 360/390/851/1024/1280, Día/Noche y 200 % sin desborde ni palabras partidas', async () => {
       for (const screen of SCREENS) {
@@ -97,6 +147,48 @@ test('F19/F20/F21 fixture focalizada en Edge (#653)', { timeout: 600_000 }, asyn
       assert.equal(await almanac.getByRole('list', { name: 'Leyenda del almanaque' }).locator('li').count(), 4);
       const december = almanac.locator('li.almanacMonth').nth(11);
       assert.match((await december.getAttribute('aria-label')) ?? '', /^diciembre: 1 sin envío, 1 fuertes, 1 promociones, 1 especiales$/);
+      assert.equal(await december.getAttribute('aria-current'), 'date');
+      assert.equal(await almanac.locator('li.almanacMonth').nth(10).getAttribute('aria-current'), null);
+      const currentMonthStyle = await december.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { background: style.backgroundColor, border: style.borderTopColor, weight: style.fontWeight };
+      });
+      assert.deepEqual(currentMonthStyle, { background: 'rgb(245, 235, 213)', border: 'rgb(149, 101, 42)', weight: '700' });
+      const almanacContrast = await contrastReport('[data-testid="dates-almanac"]');
+      assert.ok(almanacContrast && almanacContrast.checked >= 16 && almanacContrast.failures.length === 0 && almanacContrast.minimum >= 4.5, `almanaque AA: ${JSON.stringify(almanacContrast)}`);
+      await setTextSize(page, 200);
+      const fitMonths = await almanac.evaluate((region) => {
+        const months = [...region.querySelectorAll('li.almanacMonth')];
+        const boxes = months.map((month) => {
+          const label = month.querySelector('span');
+          const box = month.getBoundingClientRect();
+          const span = label.getBoundingClientRect();
+          return { text: label.textContent, box, span, whiteSpace: getComputedStyle(label).whiteSpace, lines: label.getClientRects().length };
+        });
+        const spill = boxes.filter(({ box, span }) => span.left < box.left - 0.5 || span.right > box.right + 0.5);
+        const overlap = [];
+        for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i].box; const b = boxes[j].box;
+          if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5) overlap.push([boxes[i].text, boxes[j].text]);
+        }
+        return { spill: spill.map(({ text }) => text), overlap, whiteSpace: [...new Set(boxes.map(({ whiteSpace }) => whiteSpace))], current: months.filter((month) => month.getAttribute('aria-current') === 'date').length };
+      });
+      assert.deepEqual(fitMonths.spill, [], 'meses del almanaque fuera de su celda al 200 %');
+      assert.deepEqual(fitMonths.overlap, [], 'meses del almanaque superpuestos al 200 %');
+      assert.deepEqual(fitMonths.whiteSpace, ['nowrap']);
+      assert.equal(fitMonths.current, 1, 'solo el mes actual queda marcado');
+      assert.deepEqual(await brokenWords(page, '[data-testid="dates-page"]'), [], 'Fechas 390 al 200 %: sin palabras partidas');
+      await shot('dates-390-dia-200.png');
+      await setTextSize(page, 100);
+      await goto('dates', '&night=1&still=1');
+      await ready('dates');
+      await setTextSize(page, 200);
+      const nightAlmanacContrast = await contrastReport('[data-testid="dates-almanac"]');
+      assert.ok(nightAlmanacContrast && nightAlmanacContrast.checked >= 16 && nightAlmanacContrast.failures.length === 0 && nightAlmanacContrast.minimum >= 4.5, `almanaque Noche AA: ${JSON.stringify(nightAlmanacContrast)}`);
+      assert.deepEqual(await brokenWords(page, '[data-testid="dates-page"]'), [], 'Fechas Noche 390 al 200 %: sin palabras partidas');
+      await setTextSize(page, 100);
+      await goto('dates', '&night=0&still=1');
+      await ready('dates');
       assert.equal(await page.getByText('San Valentín').count(), 0, 'la fecha fija retirada no debe aparecer');
       assert.match(await page.getByTestId('dates-closed').inputValue(), /^$/);
       await page.getByText('24 de diciembre de 2026').first().waitFor();
@@ -210,6 +302,63 @@ test('F19/F20/F21 fixture focalizada en Edge (#653)', { timeout: 600_000 }, asyn
       assert.ok(tableFit.scrolls.some(Boolean), 'las tablas abiertas al 200 % se desplazan dentro de su región');
       await setTextSize(page, 100);
       await page.setViewportSize({ width: 390, height: 844 });
+
+      // Noche a 390 px y 200 %: contraste AA real y fechas apiladas sin recortar el año.
+      await goto('sales', '&night=1&still=1');
+      await ready('sales');
+      await setTextSize(page, 200);
+      assert.equal(await page.getByTestId('sales-days-30').getAttribute('aria-pressed'), 'true');
+      const salesNightContrast = {
+        periods: await contrastReport('.reportPeriods'),
+        kraft: await contrastReport('.kraft'),
+      };
+      for (const [label, report] of Object.entries(salesNightContrast)) {
+        assert.ok(report && report.checked >= 3 && report.failures.length === 0 && report.minimum >= 4.5,
+          `Ventas Noche ${label} sin contraste AA: ${JSON.stringify(report)}`);
+      }
+      const salesNightFit = await page.evaluate(() => {
+        const fields = [...document.querySelectorAll('.salesField')];
+        const inputs = [...document.querySelectorAll('.salesField input[type=date]')];
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        const dateFits = inputs.map((input) => {
+          const style = getComputedStyle(input);
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const [year, month, day] = input.value.split('-').map(Number);
+          const date = new Date(year, month - 1, day, 12);
+          const labels = [
+            new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date),
+            new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }).format(date),
+          ];
+          const textWidth = Math.max(...labels.map((label) => context.measureText(label).width));
+          const rect = input.getBoundingClientRect();
+          const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+          return {
+            id: input.dataset.testid, value: input.value, width: rect.width, contentWidth: rect.width - padding,
+            textWidth, needed: textWidth + 32, fontSize: parseFloat(style.fontSize),
+            scrollWidth: input.scrollWidth, clientWidth: input.clientWidth,
+          };
+        });
+        const rects = fields.map((field) => field.getBoundingClientRect());
+        const overlap = rects.some((rect, index) => index > 0
+          && rect.left < rects[index - 1].right - 0.5 && rect.right > rects[index - 1].left + 0.5
+          && rect.top < rects[index - 1].bottom - 0.5 && rect.bottom > rects[index - 1].top + 0.5);
+        return {
+          dateFits, overlap,
+          stacked: rects.length === 2 && rects[1].top >= rects[0].bottom - 0.5,
+          overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        };
+      });
+      assert.equal(salesNightFit.overlap, false, 'fechas Desde/Hasta superpuestas al 200 %');
+      assert.equal(salesNightFit.stacked, true, 'Desde/Hasta deben apilarse cuando no cabe el año completo');
+      assert.ok(salesNightFit.overflow <= 391, `Ventas Noche 390 al 200 %: desborde ${salesNightFit.overflow}`);
+      for (const fit of salesNightFit.dateFits) {
+        assert.ok(fit.contentWidth >= fit.needed, `${fit.id}: el año se recorta al 200 % ${JSON.stringify(fit)}`);
+        assert.ok(fit.fontSize >= 32, `${fit.id}: tipo reducido para falsear el ajuste (${fit.fontSize}px)`);
+      }
+      assert.deepEqual(await brokenWords(page, '[data-testid="sales-page"]', { slides: true }), [], 'Ventas Noche 390 al 200 %: palabra partida');
+      await shot('sales-390-noche-200.png');
+      await setTextSize(page, 100);
 
       await goto('sales', '&night=1&still=1&fail=sales-load');
       await page.getByTestId('sales-page').waitFor();

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { prepareCustomer117 } from './discount117';
 import { secondChoices117 } from './secondBouquet117';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
@@ -9,6 +12,11 @@ import { begin117, step117, type Input117, type Workspace117 } from './workspace
 import { untouched117 } from './untouched117';
 import { findSupplies117 } from './pickSupply117';
 import type { Event117 } from '../ui/editor117';
+import type { Calendar547 } from '../order/dateStore117';
+import { loadDates547, saveDates547 } from '../order/dateStore117';
+import { offerDates547 } from '../shell/offerDates117';
+import { budgetView117 } from '../ui/budgetPanel117';
+import { UnlinkedTransport } from '../sync/http-transport';
 
 type Fields = Record<string, string | boolean | number | null>;
 const AUTHOR = 'synthetic-author', CREATED_AT = '2026-01-01T00:00:00.000Z';
@@ -140,6 +148,50 @@ describe('workspace117', () => {
     expect(viewOf(current)!.options[0]!.final).toBe(999);
     expect(viewOf(current)!.options[1]!.lines).toHaveLength(0);
     expect(prepareCustomer117(current.binding!, ctx, current.binding!.pair.scope, 'v1')).toBeNull();
+  });
+
+  it('una promoción guardada en Fechas se aplica sólo al elegirla y no cambia la búsqueda por presupuesto', async () => {
+    const store = new MemoryRecordStore();
+    let next = 0;
+    const newId = () => `promo-${++next}`;
+    const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, newId);
+    const deps = { store, engine, author: 'local', now: () => '2026-12-15T12:00:00.000Z', newId };
+    await store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false,
+      fields: { ...SEED_SETTINGS },
+    }], {});
+    const base = await loadDates547(deps, () => true);
+    const calendar: Calendar547 = {
+      dates: {
+        ...base.dates,
+        promos: [{ id: 'p', name: 'Temporada', from: '2026-12-01', to: '2026-12-15', pct: '6.25' }],
+      },
+      closed: [...base.closed],
+    };
+    await saveDates547(deps, () => true, base, calendar);
+    const stored = await store.getRecord('setting', SETTING_ID);
+    const rawDates = stored?.fields.dates117;
+    expect(typeof rawDates).toBe('string');
+    const offers = {
+      workshop: WORKSHOP,
+      sessionKey: SESSION,
+      catalogKey: CATALOG_KEY,
+      items: offerDates547(typeof rawDates === 'string' ? rawDates : undefined, [])?.promos ?? [],
+      today: () => '2026-12-15',
+    };
+    expect(offers.items.map(({ id }) => id)).toEqual(['p']);
+
+    const ed = startEditor();
+    expect(viewOf(ed)!.options[0]!.final).toBe(1040);
+    const budgetBefore = budgetView117(ctx.data, '900');
+    const applied = step117(
+      ed, ed, ctx,
+      { kind: 'editor' as const, event: eventFor(ed.binding!, 'promo', { id: 'p' }) },
+      seq(), offers,
+    );
+    expect(applied).not.toBeNull();
+    expect(viewOf(applied!.state)!.options[0]!.final).toBe(975);
+    expect(budgetView117(ctx.data, '900')).toEqual(budgetBefore);
   });
 
   it.each(['size', 'line'] as const)('restores the second bouquet after a blank-reason preview (%s)', kind => {

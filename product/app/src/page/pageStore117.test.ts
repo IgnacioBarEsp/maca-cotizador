@@ -263,6 +263,37 @@ describe('pageStore117: Mi página sobre la revisión leída', () => {
     expect(priceStatus117(hidden.page.prices, priceRows117(hidden))).toBe('Precios ocultos. Conservamos tu selección por ramo.');
   });
 
+  it('«Ya revisé los costos de hoy» escribe solo costChecked117 en el material real y conserva precio y ajuste', async () => {
+    const { deps, store } = await setup(
+      { page117: JSON.stringify({ visible: true }) },
+      { page117: JSON.stringify({ prices: 'all' }) },
+      { costChecked117: null },
+    );
+    await store.applyPullPage([
+      record('material', 'm-extra', materialFields({ name: 'Eucalipto ficticio', costChecked117: null }), 1, 10),
+    ], {});
+    const before = await loadPage117(deps, live, NOW);
+    expect(before.bouquets[0]!.costUnreviewed).toBe(true);
+    expect(before.page.prices).toBe('all');
+    const materialBefore = (await store.getRecord('material', 'm-rosa'))!;
+    const otherBefore = (await store.getRecord('material', 'm-extra'))!;
+    const settingBefore = (await store.getRecord('setting', SETTING_ID))!;
+    const saved = await savePage117(deps, live, before, { kind: 'review-costs' }, NOW);
+    expect(saved.bouquets[0]!.costUnreviewed).toBe(false);
+    const materialAfter = (await store.getRecord('material', 'm-rosa'))!;
+    expect(Object.keys(materialAfter.fields).filter((key) => materialAfter.fields[key] !== materialBefore.fields[key]))
+      .toEqual(['costChecked117']);
+    expect(materialAfter.fields.costChecked117).toBe(NOW);
+    expect(materialAfter.fields.packagePriceCents).toBe(30000);
+    expect(await store.getRecord('material', 'm-extra')).toEqual(otherBefore);
+    expect(await store.getRecord('setting', SETTING_ID)).toEqual(settingBefore);
+    const pending = await store.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]!.op).toMatchObject({
+      entity: 'material', entityId: 'm-rosa', kind: 'update', fields: { costChecked117: NOW },
+    });
+  });
+
   it('una decisión por ramo excluye copias viejas y pregunta si otro teléfono cambió la selección', async () => {
     const { deps, store } = await setup({ page117: JSON.stringify({ visible: true }) });
     const base = await loadPage117(deps, live, NOW);

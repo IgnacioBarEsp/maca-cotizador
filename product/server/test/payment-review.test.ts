@@ -569,6 +569,27 @@ describe('payment review on the Worker (#550)', () => {
       .toMatchObject({ status: 'invalid', reason: 'bad_fields:paymentChecks117:by' });
   });
 
+  it('replaying the same review operation returns duplicate without duplicating a payment, reversal or review', async () => {
+    const { user, oid, pid } = await capturedPayment(500);
+    const at = '2026-11-29T05:00:00Z';
+    const mark = operation(user, 'order', oid, 'update', {
+      paymentChecks117: JSON.stringify({ [pid]: { issue: 'rechazado', by: user.link.uid, at } }),
+    }, { baseRevision: 1 });
+    expect((await send(user, mark)).results[0]).toMatchObject({ status: 'applied' });
+    expect((await send(user, mark)).results[0]).toMatchObject({ status: 'duplicate' });
+    expect(await checksField(oid)).toEqual({ [pid]: { issue: 'rechazado', by: user.link.uid, at } });
+
+    const reversalId = id();
+    const reversal = operation(user, 'payment', reversalId, 'append', paymentFields(user, oid, -500, {
+      reverses: pid, effectiveDate: '2026-11-29', createdAt: at, reviewIssue117: 'rechazado', reviewResult117: 'anulado',
+    }));
+    expect((await send(user, reversal)).results[0]).toMatchObject({ status: 'applied' });
+    expect((await send(user, reversal)).results[0]).toMatchObject({ status: 'duplicate' });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.orderId') = ?").bind(oid).first<{ n: number }>()).toEqual({ n: 2 });
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?').bind(pid).first<{ n: number }>()).toEqual({ n: 1 });
+    expect(await fieldsOf('payment', pid)).toMatchObject({ amountCents: 500, effectiveDate: '2026-11-13' });
+  });
+
   it('tells an old app to update instead of accepting new payment or order fields', async () => {
     const old = await newClient();
     old.transport.pullVersion = 3;

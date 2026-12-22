@@ -82,8 +82,29 @@
   - Typecheck de `product/app`, `product/shared` y `product/server`: PASS.
 - `landing/seguimiento.html` y las funciones de folio de la landing siguen sin tocarse; #655/PR #669 continúa en CI.
 
+## Cierre de evidencias dirigidas (22 dic 2026)
+
+- Merge local `ed88f741` (#655) aplicado sobre `8f6ec6c4` sin conflictos, con snapshot staging coincidente con la preview real `14e3c3ba` (landings.js combinado, pagina-datos, seguimiento.html y Function); se integra en el commit de freeze de esta ronda. La revisión independiente de código y diseño quedó registrada en https://github.com/IgnacioBarEsp/maca-cotizador/issues/653#issuecomment-7939215987 y el assessment de deuda en `.project-os/debt/assessments/portar-fechas-ventas-pagina-taller-v118.json` con `result: clean`. Sin push, deploy, PR ni publicación de Pages `main`.
+- Nuevos tests dirigidos, sin repetir matriz ni suites completas:
+  - `pageStore117.test.ts`: «Ya revisé los costos de hoy» escribe sólo `costChecked117` en el material real (`engine.update`), conserva `packagePriceCents`, ajuste y material no usado; el pendiente contiene únicamente ese campo.
+  - `connectedQuote117.test.ts`: el botón de revisión escribe con permiso `catalogo`; al retirar el permiso se rechaza con «No autorizado» y no cambia el material ni el contador de cambios.
+  - `offerDates117.test.ts`: `saveDates547` guarda día sin envío y promoción; `readOrders`/`offeredShifts` bloquean Apartar en el día y `assessBook117` pide motivo; `offerDates547` expone la promoción como oferta manual.
+  - `workspace117.test.ts`: la promoción guardada en Fechas no se autoaplica al abrir el editor, sólo se aplica al elegirla y no altera la búsqueda por presupuesto (`budgetView117` antes/después igual).
+  - Resultado: 4 archivos, **83/83 PASS**; `npm run typecheck` en `product/app`: PASS.
+- Verificación UI restante:
+  - `MyPage117`, `privatePhotos117`, `moreMenu117`, `workshopMore118`, `Dates117`, `themeStyle117` y `flowContract` → 7 archivos, **69/69 PASS** (tests de foto y preview conservados; `privatePhotos117` 8/8).
+  - `designContract.test.ts` → **84/84 PASS** con `--testTimeout=120000`; con el timeout por defecto de 30 s una prueba pesada agotó tiempo sin fallo de aserción, por lo que se reporta como timeout de entorno, no como PASS en la corrida por defecto.
+- Tareas marcadas con evidencia concreta en `tasks.md`: 1.1, 1.2, 1.3, 3.2, 3.5, 5.2, 6.1, 6.2, 6.3, 6.5, 7.2 y 7.5. Faltantes auténticos registrados aparte: pruebas UI dirigidas de fechas 3.1, 3.3 y 3.4, documentación condicional 5.5, editor de Reseñas 6.4, contraste/objetivos exhaustivos 6.6, capturas privadas/comparación 7.3 y gates manuales 7.6.
+
+## Corrección de MAJORS visuales Edge 390 al 200 % (22 dic 2026)
+
+- **Fechas / almanaque**: `Almanac118` distingue el mes actual con `aria-current="date"`, borde/fondo con tokens `--k-sel`/`--k-selBg` y peso 700; `dateStyle117.ts` usa rejilla `repeat(auto-fit,minmax(2.8rem,1fr))` y `white-space:nowrap` para los meses. En Edge 390 al 200 % resultan 3 columnas × 4 filas: MAR, MAY, AGO y NOV quedan completos en una línea, sin solapes ni desborde; un solo mes lleva `aria-current`. Contraste AA renderizado del almanaque comprobado en Día y Noche (≥4.5:1).
+- **Ventas Noche**: el periodo activo (30 días) usa tinta oscura `var(--base)` sobre `var(--action)` y el bloque kraft fuerza tinta `#2b241c` en todos sus textos, corrigiendo la tinta clara sobre crema. A 390 px y 200 % los campos Desde/Hasta se apilan (358 px cada uno, tipo de 32 px sin reducir) y muestran el año completo; el guarda mide el ancho del texto de fecha + indicador nativo y falla si se recorta o si se reduce el tipo. Contraste AA del texto renderizado del selector de periodo y de todos los textos de `.kraft` ≥4.5:1, y sin palabras partidas.
+- **Guardas focales añadidas** en `product/app/scripts/test-fechas-ventas-pagina-118.mjs`: contraste AA renderizado (resolviendo fondos sólidos y gradientes), ajuste del almanaque a 200 % sin solapes/derrame, mes actual único, reflujo y tipo de fechas, y capturas privadas opcionales solo si `MACA_653_CAPTURE_DIR` está definido (sin archivos versionados).
+- **Evidencia ejecutada**: `MACA_PLAYWRIGHT_MODULE=<playwright/index.mjs> node --test scripts/test-fechas-ventas-pagina-118.mjs` → Edge focalizado 5/5 PASS, 30.9 s; `npm run typecheck` PASS; `npx eslint scripts/test-fechas-ventas-pagina-118.mjs src/ui/Sales117.web.tsx src/ui/Dates117.web.tsx src/ui/dateStyle117.ts src/ui/themeStyle117.ts --max-warnings 0` PASS; `npx vitest run src/ui/Dates117.test.ts src/ui/themeStyle117.test.ts src/platform/kitWeb.test.ts` → 3 archivos, 32/32 PASS. Capturas actualizadas fuera del repositorio: `dates-390-dia-200.png` (100 942 bytes) y `sales-390-noche-200.png` (72 872 bytes) en el directorio TEMP indicado; sin capturas nuevas versionadas, sin push ni deploy.
+
 ## Freeze y pendiente
 
-- Freeze final de esta ronda en el commit de merge posterior a `f7df1c47` que incluye la integración de `main 5b089e72`, fixture, script, correcciones, pruebas y esta evidencia. Sin push, deploy, PR ni publicación de Pages `main`.
+- Freeze local en el commit de merge posterior a `8f6ec6c4` que integra `ed88f741` (#655), los tests/evidencia de esta ronda y el assessment de deuda; snapshot de staging igual a la preview real `14e3c3ba`. Sin push, deploy, PR ni publicación de Pages `main`.
 - El freeze v1.17 permanece intacto tras el rebase: `dates117.ts` y `page117.ts` conservan sus blobs y SHA-256 fijados; el lector congelado se validó contra producción.
 - Pendiente fuera de esta ronda: revisión adversarial independiente, tareas de producto aún abiertas en `tasks.md`, capturas privadas/comparación P-134 y archivo final del change.

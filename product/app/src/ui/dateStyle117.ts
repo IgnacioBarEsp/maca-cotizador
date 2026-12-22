@@ -58,8 +58,10 @@ export const dateStyle117: string = `
 .dates547 .almanacHead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:10px}
 .dates547 .almanacHead strong{font:400 1.25rem/1.2 var(--k-serif,var(--ag-serif))}
 .dates547 .almanacHead span{font-size:.8rem;color:var(--k-dim,#516173)}
-.dates547 .almanacMonths{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
-.dates547 .almanacMonth{min-width:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:5px;border:1px solid var(--k-rule,#e1d9ca);border-radius:8px;background:var(--k-field,rgba(255,253,247,.72));font:600 .7rem/1 var(--k-sans,var(--ag-sans));text-transform:uppercase}
+.dates547 .almanacMonths{display:grid;grid-template-columns:repeat(auto-fit,minmax(2.8rem,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.dates547 .almanacMonth{min-width:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:5px;border:1px solid var(--k-rule,#e1d9ca);border-radius:8px;background:var(--k-field,rgba(255,253,247,.72));font:600 .7rem/1 var(--k-sans,var(--ag-sans));text-transform:uppercase;overflow-wrap:normal}
+.dates547 .almanacMonth > span:first-child{white-space:nowrap}
+.dates547 .almanacMonth[aria-current="date"]{border-color:var(--k-sel,#95652a);background:var(--k-selBg,#f5ebd5);color:var(--k-ink,var(--ink));box-shadow:inset 0 0 0 1px var(--k-sel,#95652a);font-weight:700}
 .dates547 .almanacDots{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:6px}
 .dates547 .almanacDots i,.dates547 .almanacLegend i{display:inline-block;width:6px;height:6px;border-radius:50%;flex:none}
 .dates547 .dotClosed{background:#972e31}
@@ -88,7 +90,6 @@ export const dateStyle117: string = `
 @media(max-width:760px){
   .dates547 .two{grid-template-columns:1fr}
   .dates547 dialog .panel{padding:14px}
-  .dates547 .almanacMonths{grid-template-columns:repeat(6,minmax(0,1fr))}
   .dates547 .dateMenu118{left:12px!important;right:12px!important;top:auto!important;bottom:12px;transform:none;max-width:none;border-radius:20px 20px 12px 12px}
 }
 @media(max-width:400px){

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
+import { encodeTrack117 } from '../../../shared/src/domain/tracking117';
+import { trackPreviewPhotoKey117 } from './TrackOrder117.web';
 import {
   orderExtensions117Enabled,
   orderTrack117,
@@ -86,6 +88,18 @@ describe('seguimiento local y enlaces (#560)', () => {
       if (previous === undefined) delete process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED;
       else process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED = previous;
     }
+  });
+
+  it('la vista previa usa la misma guarda de foto activa y opt-in que el Worker', () => {
+    const photo = 'aa'.repeat(16);
+    const allowed = new Set([photo]);
+    const fields = { state: 'en_produccion', modality: 'envio', track117: encodeTrack117({ on: true, photoKey: photo }) };
+    expect(trackPreviewPhotoKey117(fields, allowed)).toBe(photo);
+    expect(trackPreviewPhotoKey117({ ...fields, state: 'pendiente_anticipo' }, allowed)).toBeNull();
+    expect(trackPreviewPhotoKey117({ ...fields, state: 'cancelado' }, allowed)).toBeNull();
+    expect(trackPreviewPhotoKey117({ ...fields, state: 'entregado' }, allowed)).toBeNull();
+    expect(trackPreviewPhotoKey117({ ...fields, track117: encodeTrack117({ on: false, photoKey: photo }) }, allowed)).toBeNull();
+    expect(trackPreviewPhotoKey117(fields, new Set())).toBeNull();
   });
 
   it('solo EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED exactamente true activa las escrituras de seguimiento', () => {
