@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**732 de 1562 escenarios con cobertura** y 85 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**732 de 1592 escenarios con cobertura** y 95 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -1206,6 +1206,23 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Limpieza del taller con controles de administración y acciones manuales reversibles de la Papelera | Acción manual con deshacer real | sin cobertura |
 | Pantallas operativas en carga, vacío, error, sin red y sesión cambiada | Abrir Ajustes o Reglas sin conexión | sin cobertura |
 | Pantallas operativas en carga, vacío, error, sin red y sesión cambiada | Sesión o taller cambian durante una edición | Parcial: Manual `docs/residencia/evidence/E-651-limpieza-taller-v118.md` “cambio de sesión/taller remonta la pantalla” |
+| Pagos por revisar v1.18 uses the cash-book presentation and draws its empty state | Pending payments appear on the cash book | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “Pagos por revisar” |
+| Pagos por revisar v1.18 uses the cash-book presentation and draws its empty state | No pending payments shows the drawn receipt | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “Todo cuadra” |
+| Pagos por revisar v1.18 keeps loading, error, permission, stale, and recovery states visible | Offline or server failure is not shown as empty | sin cobertura |
+| Pagos por revisar v1.18 keeps loading, error, permission, stale, and recovery states visible | Missing permission or stale review | sin cobertura |
+| Pagos por revisar v1.18 keeps loading, error, permission, stale, and recovery states visible | Undo and deferred recovery | sin cobertura |
+| Consulta pública de folio v1.18 follows the landing folio canon and shows only allowed states | Open an active order through the access link | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “enlace compartido directo con un solo POST” |
+| Consulta pública de folio v1.18 follows the landing folio canon and shows only allowed states | Cancelled or closed order | sin cobertura |
+| Consulta pública de folio v1.18 follows the landing folio canon and shows only allowed states | Folio without a bound access code | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “La entrada sin código no envía POST de seguimiento” |
+| Consulta pública v1.18 shows photos only for active opted-in orders and uses a local preview | Active order with active opt-in and an allowed photo | sin cobertura |
+| Consulta pública v1.18 shows photos only for active opted-in orders and uses a local preview | Non-active, pending, cancelled, closed, or expired order never shows a photo | sin cobertura |
+| Consulta pública v1.18 shows photos only for active opted-in orders and uses a local preview | Tracking off, no chosen photo, or disallowed private source | sin cobertura |
+| Consulta pública v1.18 shows photos only for active opted-in orders and uses a local preview | Private fields never reach the public surface | sin cobertura |
+| Landing entry reaches the public folio page without duplicating the app or weakening the code contract | Generic landing entry opens the public page | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “GET y HEAD a Seguimiento devuelven 302” |
+| Landing entry reaches the public folio page without duplicating the app or weakening the code contract | Shared link keeps the code contract | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “el navegador conserve” |
+| Landing entry reaches the public folio page without duplicating the app or weakening the code contract | Fallback without landing API configuration | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “respaldo estático accesible” |
+| Pagos por revisar and consulta pública v1.18 meet accessibility, themes, and reflow minimums | Keyboard, zoom, and theme review | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “Edge” |
+| Pagos por revisar and consulta pública v1.18 meet accessibility, themes, and reflow minimums | Reduced motion and disabled effects | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1397,6 +1414,19 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Contrato coherente de archivo y Papelera de pedidos para la retención | Sacar del archivo conserva la excepción en la marca de #648 | sin cobertura |
 | Contrato coherente de archivo y Papelera de pedidos para la retención | Contrato de #648 ausente o incompatible | sin cobertura |
 | Contrato coherente de archivo y Papelera de pedidos para la retención | Purga de pedido solo desde la Papelera posterior a la activación | sin cobertura |
+| Pagos por revisar v1.18 reuses append-only payments, permissions, reversals, and date corrections | Confirm, void, and correct a flagged payment | sin cobertura |
+| Pagos por revisar v1.18 reuses append-only payments, permissions, reversals, and date corrections | Duplicate reversal, second correction, or stale write | sin cobertura |
+| Pagos por revisar v1.18 reuses append-only payments, permissions, reversals, and date corrections | Order trace loses a conflict | sin cobertura |
+| Pagos por revisar v1.18 preserves idempotency, two-session conflicts, and deferred undo | Idempotent retry after an ambiguous response | sin cobertura |
+| Pagos por revisar v1.18 preserves idempotency, two-session conflicts, and deferred undo | Two sessions act on the same payment | sin cobertura |
+| Consulta pública de folio reuses the existing read-only tracking contract | Existing routes serve a valid access | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “Edge real y Worker local Miniflare” |
+| Consulta pública de folio reuses the existing read-only tracking contract | Invalid, disabled, or expired access | sin cobertura |
+| Consulta pública de folio reuses the existing read-only tracking contract | Access code stays out of logs and traces | sin cobertura |
+| Consulta pública de folio reuses the existing read-only tracking contract | Two sessions toggle tracking | sin cobertura |
+| Public folio serves photos only for active opted-in orders with allowed sources | Photo allowed only for an active opted-in order | Parcial: Manual `docs/residencia/evidence/E-655-revision-pagos-folio-v118.md` “foto solo con pedido activo” |
+| Public folio serves photos only for active opted-in orders with allowed sources | Pending «Falta apartar», cancelled, or closed order is denied a photo | sin cobertura |
+| Public folio serves photos only for active opted-in orders with allowed sources | Minimum projection stays private | sin cobertura |
+| Public folio serves photos only for active opted-in orders with allowed sources | Expiration by retention | sin cobertura |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 

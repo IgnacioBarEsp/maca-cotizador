@@ -202,7 +202,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
       "justification": "design.md, specs y tasks actualizados con clave v1.18 separada, recarga por variante, reversa sin snapshot y base final 2eaef893 rebasada limpia sobre #651 61d76e00; integración conjunta probada con montura real 8 archivos/63 PASS. #667 4fc43025 (unión de specs/docs) no se incorpora; main y docs se resuelven al merge.",
       "profileCondition": null
     },
@@ -210,7 +210,7 @@
       "id": "ground-truth-comparison",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/brownfield-baseline.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/brownfield-baseline.md",
       "justification": "Referencia privada final v1.18 comparada sin versionarla ni enlazarla: libreta verde rayada y clip superior de Pagos por revisar, recibo sellado «Todo cuadra» y texto exacto; tokens de la landing para consulta pública. Edge local 360/390/1280 Día/Noche y 200 % con 0 fallos de contraste/desborde; aviso sin acceso añadido con enlaces y contraste 8.24/6.46.",
       "profileCondition": "ui"
     },
@@ -218,7 +218,7 @@
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/tasks.md",
       "justification": "Edge real local 360/390/1280 × Día/Noche: foco inicial/retorno, tabulación, ariaSnapshot de diálogo y tarjeta, Escape y objetivos ≥48 px PASS; 12 recorridos sin errores.",
       "profileCondition": "ui"
     },
@@ -226,7 +226,7 @@
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/tasks.md",
       "justification": "Estados cubiertos con fixtures ficticios: lista/hoja/vacío «Todo cuadra», carga, error, sin permiso, revisión vieja, sin red con reintento y Deshacer; folio activo/pendiente/cancelado/no encontrado, aviso sin acceso, corte local sin POST y reintento 503; E-655 y pruebas dirigidas PASS.",
       "profileCondition": "ui"
     },
@@ -234,7 +234,7 @@
       "id": "contract-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
       "justification": "Sin endpoints, campos, tablas ni migraciones nuevas; pruebas shared/server y ensayo local de las dos rutas públicas PASS.",
       "profileCondition": "backend-api"
     },
@@ -242,7 +242,7 @@
       "id": "operational-smoke",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/tasks.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/tasks.md",
       "justification": "product/server/scripts/test-folio-worker-local-655.mjs PASS con Edge real y Worker local D1/KV ficticio; sin red externa, sin códigos impresos. Redirección y catálogo probados en Pages preview 14e3c3ba. https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938350538",
       "profileCondition": "backend-api"
     },
@@ -250,7 +250,7 @@
       "id": "compatibility-decision",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
       "justification": "Clave v1.18 separada de la clave cruda v1.17; misma pestaña y reversa c8eb86f9 sobre la misma D1 local PASS; enlaces originales y sesión heredada conservados.",
       "profileCondition": "backend-api"
     },
@@ -266,7 +266,7 @@
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
       "justification": "Reversa c8eb86f9 sobre la misma D1 local sin snapshot conserva folio, recibo y pago; pull autenticado y salud PASS.",
       "profileCondition": "data-migration-sync"
     },
@@ -274,7 +274,7 @@
       "id": "privacy-and-retention-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-revision-pagos-folio-taller-v118/design.md",
       "justification": "Lista blanca pública, guarda de foto activo/opt-in/fuente, 404 uniforme, código fuera de logs/URL/headers/DOM y caducidad verificados en shared, server y ensayo Edge → Worker local; sin fuentes privadas ni datos reales.",
       "profileCondition": "data-migration-sync"
     },
