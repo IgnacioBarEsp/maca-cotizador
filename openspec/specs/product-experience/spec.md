@@ -1,7 +1,7 @@
 # product-experience Specification
 
 ## Purpose
-Define how the MACA app looks, speaks and responds for the florists: the deck and direction B as visual ground truth, florist language enforced by a test, the quoting tab first, the brand identity working offline, and accessible, calm interaction with an honest saving state.
+Define how the MACA app looks, speaks and responds for the florists: the deck and direction B as visual ground truth, florist language enforced by a test, the day first on «Hoy», the brand identity working offline, and accessible, calm interaction with an honest saving state. Requirements that name the workshop web, v1.17 or v1.18 govern the published web; the other screen requirements describe the app without the workshop web flags, which is the one the Android APK ships. Where both cover the same surface, the workshop one prevails on the web.
 ## Requirements
 ### Requirement: Visual ground truth
 
@@ -3827,6 +3827,39 @@ Ayuda y recorrido SHALL presentar los diez temas del canon P-134 como renglones 
 #### Scenario: Volver a ver un recorrido
 - **WHEN** la florista elige Recorrer el taller, Bienvenida o Cómo sale el precio
 - **THEN** el recorrido se muestra, Volver regresa a Ayuda con el foco en el control de origen y no se modifica ningún dato.
+
+### Requirement: First-run welcome
+
+On the app without the workshop web flags, MACA SHALL open on a welcome with the brand the first time it runs on a device without a linked account. From there, the florist SHALL be able to sign in with her account in place, with a way to show the password and a way to request a new-password link, or to continue without an account on that device only. After the welcome, the app SHALL land on «Hoy» with a single tip that goes away when she dismisses it or starts a quote from «Hoy». The welcome SHALL be reachable again from Ajustes › Ayuda. A device that already has a linked account SHALL NOT see the welcome.
+
+#### Scenario: First opening without an account
+
+- **WHEN** MACA opens for the first time on a device without a linked account
+- **THEN** the welcome shows before the tabs, with «Entrar con mi cuenta» and «Usar sin cuenta, solo en este teléfono».
+
+#### Scenario: Forgotten password
+
+- **WHEN** the florist taps «Olvidé mi contraseña» and «Enviarme el enlace» with an e-mail
+- **THEN** the app answers with the same message whether or not the e-mail has an account, and nothing on the device changes.
+
+#### Scenario: The welcome only once
+
+- **WHEN** the florist has left the welcome and opens MACA again
+- **THEN** the app opens on the tabs without the welcome, and the tip shows only until it is dismissed.
+
+### Requirement: A reading width on wide screens
+
+On a screen wider than 720 px, the app without the workshop web flags SHALL keep its content in a centered column of at most 720 px. Below 1024 px the tab bar SHALL stay at the bottom of that column. From 1024 px the four tabs SHALL leave the bottom and SHALL become a 168 px vertical rail to the left of the column, drawn before the screen so the keyboard reaches it first; the column SHALL keep at least 208 px on its left and 24 px on its right, and SHALL be centered from 1160 px. A phone at 360 px SHALL look as before.
+
+#### Scenario: A computer at 1280 × 800
+
+- **WHEN** the florist opens MACA in a 1280 × 800 browser window
+- **THEN** the content measures 720 px and is centered on cream, and the four tabs stand one under the other to its left, each at least 48 px tall, at least 24 px from the column.
+
+#### Scenario: A phone and a tablet keep the bar
+
+- **WHEN** the florist opens MACA at 360 × 800 or at 768 px wide
+- **THEN** the four tabs stay in one row at the bottom, as before.
 
 ### Requirement: Marco móvil, navegación, cabeceras y pie común v1.18
 

@@ -1,6 +1,6 @@
 # E-069: producción tras la segunda revisión (#65)
 
-Rama `nube/65-deploy-prod`, change [prepare-production-deployment](../../../openspec/changes/prepare-production-deployment/proposal.md). Fecha: 11 de diciembre de 2026. Solo datos inventados; ningún despliegue.
+Rama `nube/65-deploy-prod`, change [prepare-production-deployment](../../../openspec/changes/archive/2026-12-22-prepare-production-deployment/proposal.md). Fecha: 11 de diciembre de 2026. Solo datos inventados; ningún despliegue.
 
 ## Revisión
 Segunda revisión del Orquestador sobre `17af3da`: 0 Blocker, 5 Major, 9 Minor.
