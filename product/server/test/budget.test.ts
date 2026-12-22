@@ -85,10 +85,11 @@ describe('presupuesto de consultas de D1 por petición', () => {
     expect(measured).toMatchObject({
       'cliente: crear': 6,
       'cotización: crear': 6,
-      'cotización: editar': 8,
+      // #647: edit/send add the sidecar lookup + atomic Papelera guard; rejection stays a pre-batch refusal.
+      'cotización: editar': 10,
       // Choosing the client on send reads it once, to refuse an erased one (sync-perdidas, m5).
-      'cotización: enviar': 9,
-      'cotización: rechazo tras el envío': 3,
+      'cotización: enviar': 11,
+      'cotización: rechazo tras el envío': 4,
     });
   });
 

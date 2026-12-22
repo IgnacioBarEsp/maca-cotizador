@@ -6,6 +6,8 @@ import { parseDiscard117 } from '../../../shared/src/domain/dictionary';
 import { reviewPair117 } from '../../../shared/src/domain/quote-options117';
 import { readSentFields117 } from '../../../shared/src/domain/sent-fields117';
 import { readQuotes } from './repository';
+import { readQuoteMarksIndex118 } from './marks118';
+import { foldQuoteText118 } from './marks118';
 
 export type DraftRow117 = {
   id: string;
@@ -18,6 +20,13 @@ export type DraftRow117 = {
   sent?: true;
   answer?: 'accepted' | 'declined';
   booked?: boolean;
+  status?: string;
+  expired?: boolean;
+  archived?: boolean;
+  binned?: boolean;
+  discarded?: boolean;
+  sortDay?: string;
+  createdAt?: string;
 };
 
 type PairName117 = { option: string; name: string };
@@ -332,6 +341,11 @@ export function selectDrafts117(
   };
 }
 
+/**
+ * #647 · v1.18 reader: projects the sidecar `quoteMarks118` marks without rewriting `quote`, keeps archived
+ * rows available for the `Archivadas` filter and excludes binned/discarded rows from Mis cotizaciones. Legacy
+ * quotes (without `draft117`) are read with their real status instead of disappearing.
+ */
 export async function listDrafts117(
   port: Port117,
   ctx: Catalog117,
@@ -345,6 +359,7 @@ export async function listDrafts117(
     const today = localDate117(new Date()).day;
     const entries: DraftEntry117[] = [];
     const linkedQuoteIds = new Set<string>();
+    const marks = readQuoteMarksIndex118(records);
     const clientNames = new Map<string, string>(
       readQuotes(records.filter(r => r && r.entity === 'client')).clients.map(c => [c.id, c.name] as const),
     );
@@ -354,6 +369,7 @@ export async function listDrafts117(
       if (record.entity !== 'order') continue;
       const fields = record.fields;
       if (!isRecord117(fields)) continue;
+      if (field117(fields, 'state') === 'cancelado') continue;
       const quoteId = fields.quoteId;
       if (typeof quoteId === 'string' && quoteId.trim() !== '') linkedQuoteIds.add(quoteId);
     }
@@ -361,96 +377,108 @@ export async function listDrafts117(
     for (const record of records) {
       if (!record || record.deleted) continue;
       if (record.entity !== 'quote') continue;
-
       const id = record.id;
       if (typeof id !== 'string' || id.trim() === '') continue;
-
       const fields = record.fields;
       if (!isRecord117(fields)) continue;
-      if (typeof field117(fields, 'draft117') !== 'string') continue;
       if (parseDiscard117(field117(fields, 'discard117')) !== null) continue;
+      const marksRow = marks.get(id);
+      if (marksRow?.binnedAt) continue;
 
-  const basePrice = field117(fields, 'finalPriceCents');
-  const clientIdValue = field117(fields, 'clientId');
-  const clientId = typeof clientIdValue === 'string' ? clientIdValue : undefined;
-
-      const sent = field117(fields, 'status') === 'enviada';
-      const owner = {
-        workshop: ctx.data.workshop,
-        session: ctx.data.sessionKey,
-        proposal: id,
-      };
-      const created = parseIso117(
-        field117(fields, sent ? 'sentAt' : 'createdAt'),
-      );
+      const basePrice = field117(fields, 'finalPriceCents');
+      const clientIdValue = field117(fields, 'clientId');
+      const clientId = typeof clientIdValue === 'string' ? clientIdValue : undefined;
+      const statusValue = field117(fields, 'status');
+      const status = typeof statusValue === 'string' ? statusValue : 'borrador';
+      const validUntil = field117(fields, 'validUntil');
+      const created = parseIso117(field117(fields, status !== 'borrador' ? 'sentAt' : 'createdAt')) ?? parseIso117(field117(fields, 'createdAt'));
       if (!created) continue;
-
-      const sentData = sent ? readSentFields117(fields, owner) : null;
-      const pair = sent ? sentData?.pair : readPaired117(fields, owner);
-      if (!pair) continue;
-
-      const chosen =
-        sentData?.answer?.kind === 'accepted' ||
-        sentData?.answer?.kind === 'declined';
-      const optionId = sentData?.answer?.option ?? pair.scope.option;
-      const selectedPrice = chosen
-        ? reviewPair117(
-            pair,
-            pair.scope,
-            sentData.confirmation.version,
-          )?.options.find((opt) => opt.optionId === optionId)?.priceCents
-        : undefined;
-      const price = chosen ? selectedPrice : basePrice;
-      if (chosen && typeof selectedPrice !== 'number') continue;
-      if (typeof price !== 'number' || !Number.isFinite(price)) continue;
-
-      const names = pair.details?.names ?? [];
-      const job = pair.details?.job ?? '';
-      const channel = pair.details?.channel ?? '';
-      const activePart = pair.parts.find((part) => part.id === optionId);
-      const activeModel = activePart?.model ?? null;
-      const name =
-        customName117(optionId, names) ??
-        bouquetName117(activeModel, ctx.data.bouquets) ??
-        FALLBACK_NAME_117;
-
       const date = localDate117(created);
-      const optionNames: string[] = [name];
-      for (const item of names) optionNames.push(item.name);
-      for (const part of pair.parts) {
-        const optionName =
-          optionName117(part.id, part.model, names, ctx.data.bouquets) ??
-          FALLBACK_NAME_117;
-        optionNames.push(optionName);
-      }
-
-      const priceText = mxn117(price);
-      const title = `${job || name} · ${priceText}`;
       const clientLabel = clientId
         ? clientNames.get(clientId) ?? 'Ficha no disponible'
         : 'Sin cliente';
-      const detail = job ? `${clientLabel} · ${name}` : clientLabel;
-      const search = buildSearch117(
-        name,
-        clientId && clientNames.has(clientId) ? [...optionNames, clientLabel] : optionNames,
-        job,
-        channel,
-        date,
-        today,
-      );
+      const archived = marksRow?.archivedAt != null;
+      const archivedFields = archived ? { archived: true as const } : {};
 
+      if (typeof field117(fields, 'draft117') === 'string') {
+        const sent = status === 'enviada';
+        const owner = { workshop: ctx.data.workshop, session: ctx.data.sessionKey, proposal: id };
+        const sentData = sent ? readSentFields117(fields, owner) : null;
+        const pair = sent ? sentData?.pair : readPaired117(fields, owner);
+        if (!pair) continue;
+        const chosen = sentData?.answer?.kind === 'accepted' || sentData?.answer?.kind === 'declined';
+        const optionId = sentData?.answer?.option ?? pair.scope.option;
+        const selectedPrice = chosen
+          ? reviewPair117(pair, pair.scope, sentData.confirmation.version)?.options.find((opt) => opt.optionId === optionId)?.priceCents
+          : undefined;
+        const price = chosen ? selectedPrice : basePrice;
+        if (chosen && typeof selectedPrice !== 'number') continue;
+        if (typeof price !== 'number' || !Number.isFinite(price)) continue;
+        const names = pair.details?.names ?? [];
+        const job = pair.details?.job ?? '';
+        const channel = pair.details?.channel ?? '';
+        const activePart = pair.parts.find((part) => part.id === optionId);
+        const activeModel = activePart?.model ?? null;
+        const name = customName117(optionId, names) ?? bouquetName117(activeModel, ctx.data.bouquets) ?? FALLBACK_NAME_117;
+        const optionNames: string[] = [name];
+        for (const item of names) optionNames.push(item.name);
+        for (const part of pair.parts) {
+          const optionName = optionName117(part.id, part.model, names, ctx.data.bouquets) ?? FALLBACK_NAME_117;
+          optionNames.push(optionName);
+        }
+        const priceText = mxn117(price);
+        const title = `${job || name} · ${priceText}`;
+        const detail = job ? `${clientLabel} · ${name}` : clientLabel;
+        const search = `${buildSearch117(name, clientId && clientNames.has(clientId) ? [...optionNames, clientLabel] : optionNames, job, channel, date, today)} ${id} ${status}`;
+        const expired = status === 'enviada' && typeof validUntil === 'string' && validUntil < today;
+        entries.push({
+          row: {
+            id,
+            ...(clientId !== undefined ? { clientId } : {}),
+            title,
+            detail,
+            when: date.when,
+            search,
+            day: date.day,
+            sortDay: date.day,
+            createdAt: created.toISOString(),
+            status,
+            ...(sent ? { sent: true as const } : {}),
+            ...(sentData?.answer ? { answer: sentData.answer.kind } : {}),
+            ...(linkedQuoteIds.has(id) ? { booked: true as const } : {}),
+            ...(expired ? { expired: true } : {}),
+            ...archivedFields,
+          },
+          time: created.getTime(),
+        });
+        continue;
+      }
+
+      const titleValue = field117(fields, 'title');
+      const baseTitle = typeof titleValue === 'string' && titleValue.trim() ? titleValue.trim() : FALLBACK_NAME_117;
+      const priceText = typeof basePrice === 'number' && Number.isFinite(basePrice) ? ` · ${mxn117(basePrice)}` : '';
+      const title = `${baseTitle}${priceText}`;
+      const answerKind = status === 'aceptada' ? 'accepted' : status === 'rechazada' ? 'declined' : undefined;
+      const sent = status !== 'borrador';
+      const expired = status === 'enviada' && typeof validUntil === 'string' && validUntil < today;
+      const search = `${foldQuoteText118(`${baseTitle} ${clientLabel} ${id} ${status}`)} ${buildSearch117(baseTitle, [baseTitle, clientLabel], '', '', date, today)}`;
       entries.push({
         row: {
           id,
           ...(clientId !== undefined ? { clientId } : {}),
           title,
-          detail,
+          detail: clientLabel,
           when: date.when,
           search,
           day: date.day,
+          sortDay: date.day,
+          createdAt: created.toISOString(),
+          status,
           ...(sent ? { sent: true as const } : {}),
-          ...(sentData?.answer ? { answer: sentData.answer.kind } : {}),
+          ...(answerKind ? { answer: answerKind } : {}),
           ...(linkedQuoteIds.has(id) ? { booked: true as const } : {}),
+          ...(expired ? { expired: true } : {}),
+          ...archivedFields,
         },
         time: created.getTime(),
       });
@@ -462,3 +490,5 @@ export async function listDrafts117(
     return null;
   }
 }
+
+export const listDrafts118 = listDrafts117;

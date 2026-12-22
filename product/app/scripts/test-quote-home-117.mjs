@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildRouteFixture,serveRouteFixture} from './web-route-fixture.mjs';
 import {checkQuoteLayout} from './quote-home-layout.mjs';
+
 test('quote home 117',{timeout:420000},async()=>{
   const dir=await mkdtemp(join(tmpdir(),'quote-home-117-'));
   let server,browser,origin,unexpected=0,testImageBlocked=0;
@@ -30,57 +31,24 @@ test('quote home 117',{timeout:420000},async()=>{
       unexpected++;return route.abort('blockedbyclient');
     });
     const tid=id=>page.locator(`[data-testid="${id}"]`);
-    const cards=()=>page.locator('[data-testid^="home-card-"]');
     const actions=async()=>JSON.parse(await page.evaluate(()=>document.body.dataset.actions||'[]'));
-    const bouquetActions=async()=>(await actions()).filter(a=>a.kind==='bouquet');
-    const assertClean=()=>{
-      assert.equal(unexpected,0,'unexpected external request');
-      assert.equal(testImageBlocked,0,'disallowed test image requested');
-      assert.equal(errors.length,0,errors.join('\n'));
-    };
-    const visibleCount=async loc=>{
-      const n=await loc.count(); let c=0;
-      for(let i=0;i<n;i++) if(await loc.nth(i).isVisible()) c++;
-      return c;
-    };
+    const assertClean=()=>{assert.equal(unexpected,0,'unexpected external request');assert.equal(testImageBlocked,0,'disallowed test image requested');assert.equal(errors.length,0,errors.join('\n'));};
+    const visibleCount=async loc=>{const n=await loc.count();let c=0;for(let i=0;i<n;i++)if(await loc.nth(i).isVisible())c++;return c;};
     const waitVisible=async(loc,label,timeout=5000)=>{
       const end=Date.now()+timeout;
-      while(Date.now()<end){
-        const n=await loc.count();
-        for(let i=0;i<n;i++){const el=loc.nth(i);if(await el.isVisible())return el;}
-        await page.waitForTimeout(50);
-      }
+      while(Date.now()<end){const n=await loc.count();for(let i=0;i<n;i++){const el=loc.nth(i);if(await el.isVisible())return el;}await page.waitForTimeout(50);}
       throw new Error('not visible: '+label);
     };
     const waitVisibleCount=async(loc,count,label,timeout=5000)=>{
       const end=Date.now()+timeout;
-      while(Date.now()<end){
-        if(await visibleCount(loc)===count)return;
-        await page.waitForTimeout(50);
-      }
+      while(Date.now()<end){if(await visibleCount(loc)===count)return;await page.waitForTimeout(50);}
       throw new Error(`visible count ${label}: expected ${count} got ${await visibleCount(loc)}`);
     };
-    const clickVisible=async(loc,label)=>{
-      const el=await waitVisible(loc,label);
-      await el.click();
-    };
-    const clickText=(text)=>clickVisible(page.getByText(text,{exact:true}),text);
-    const clickRoleButton=name=>clickVisible(page.getByRole('button',{name,exact:true}),name);
+    const clickVisible=async(loc,label)=>{const el=await waitVisible(loc,label);await el.click();};
     const waitActionCount=async(count,timeout=5000)=>{
       const end=Date.now()+timeout;
-      while(Date.now()<end){
-        if((await actions()).length===count)return;
-        await page.waitForTimeout(40);
-      }
+      while(Date.now()<end){if((await actions()).length===count)return;await page.waitForTimeout(40);}
       throw new Error(`actions count: expected ${count} got ${JSON.stringify(await actions())}`);
-    };
-    const waitInputValue=async(loc,value,label,timeout=5000)=>{
-      const end=Date.now()+timeout;
-      while(Date.now()<end){
-        if(await loc.inputValue()===value)return;
-        await page.waitForTimeout(40);
-      }
-      throw new Error(`${label}: input expected ${JSON.stringify(value)} got ${JSON.stringify(await loc.inputValue())}`);
     };
     const ready=async(query='')=>{
       const qs=query?(query.startsWith('?')?query:'?'+query):'';
@@ -90,27 +58,14 @@ test('quote home 117',{timeout:420000},async()=>{
       await page.waitForTimeout(300);
       assertClean();
     };
-    const galleryText=name=>tid('home-gallery').getByText(name,{exact:true});
-    const clickCard=name=>clickVisible(galleryText(name),'card '+name);
-    const openFlowers=async()=>{
-      await clickVisible(tid('home-flowers'),'home-flowers');
-      await waitVisible(tid('flower-search'),'flower-search');
-    };
-    const closeFlowerIfOpen=async()=>{
-      await page.waitForTimeout(100);
-      if(await visibleCount(tid('flower-close'))>0) await clickVisible(tid('flower-close'),'flower-close');
-      await waitVisibleCount(tid('flower-search'),0,'flower modal closed');
-    };
-    const selectFlower=async name=>{
-      await openFlowers();
-      await clickRoleButton(name);
-      await closeFlowerIfOpen();
-    };
 
     await ready();
     await waitVisible(page.getByText('Guardado aquí',{exact:true}),'Guardado aquí');
-    assert.equal((await (await waitVisible(tid('home-title'),'home-title')).textContent()).trim(),'Cotizar');
-    assert.equal((await (await waitVisible(tid('home-date'),'home-date')).textContent()).trim(),'Jueves, 17 de diciembre');
+    assert.equal((await (await waitVisible(tid('home-title'),'home-title')).textContent()).trim(),'¿Cómo quieres cotizar hoy?','principal question, not a duplicate Cotizar heading');
+    assert.equal(await visibleCount(tid('home-catalog-head')),0,'Inicio does not embed the F2 catalog heading');
+    assert.equal(await visibleCount(tid('home-search')),0,'Inicio does not embed the F2 catalog search');
+    assert.equal(await visibleCount(page.locator('[data-testid^="home-card-"]')),0,'Inicio does not embed the F2 card grid');
+    for(const id of ['home-start','home-catalog-mode','home-budget']) assert.equal(await visibleCount(tid(id)),1,`Inicio mode card ${id}`);
     assert.deepEqual(await actions(),[]);
     await checkQuoteLayout(page,origin,Boolean(mediaDir),process.env.MACA_QUOTE_HOME_CAPTURE_DIR);
     await page.setViewportSize({width:360,height:800});
@@ -127,166 +82,73 @@ test('quote home 117',{timeout:420000},async()=>{
     await page.keyboard.press('Enter');
     await waitActionCount(1);
     assert.deepEqual(await actions(),[{kind:'start'}],'Enter on home-start only once');
-    await clickVisible(tid('home-budget'),'home-budget'); await waitActionCount(2);
-    await clickVisible(tid('home-save'),'home-save'); await waitActionCount(3);
-    await clickVisible(tid('home-agenda'),'home-agenda'); await waitActionCount(4);
-    await clickVisible(tid('home-quotes'),'home-quotes'); await waitActionCount(5);
+    await clickVisible(tid('home-catalog-mode'),'home-catalog-mode'); await waitActionCount(2);
+    await clickVisible(tid('home-budget'),'home-budget'); await waitActionCount(3);
+    await clickVisible(tid('home-save'),'home-save'); await waitActionCount(4);
+    await clickVisible(tid('home-quotes-all'),'home-quotes-all'); await waitActionCount(5);
     await clickVisible(tid('home-waiting'),'home-waiting'); await waitActionCount(6);
-    assert.equal(await visibleCount(tid('home-flowers')),0,'empty home has no home-flowers');
-    assert.equal(await visibleCount(tid('home-filters')),0,'empty home has no filters');
     assert.deepEqual(await actions(),[
       {kind:'start'},
+      {kind:'catalog'},
       {kind:'budget'},
       {kind:'sync'},
-      {kind:'agenda'},
       {kind:'quotes'},
       {kind:'waiting'}
-    ],'empty home actions');
+    ],'home actions');
+    assert.equal(await page.locator('[data-testid="home-quotes"]').count(),1,'single Mis cotizaciones panel');
+    assert.equal(await page.locator('[data-testid="home-quotes-all"]').count(),1,'single Ver todas link');
 
     await ready('?state=stock');
-    await waitVisible(page.getByText('Armar un ramo',{exact:true}),'Armar un ramo');
-    assert.equal(await visibleCount(cards()),0,'stock has no bouquets');
+    await waitVisible(tid('home-body'),'stock home');
+    assert.equal(await visibleCount(page.locator('[data-testid^="home-card-"]')),0,'stock has no cards on Inicio');
+    assert.equal(await visibleCount(tid('home-quick-b1')),0,'stock has no quick row');
     await ready('?state=inactive');
-    await waitVisible(page.getByText('Añadir flores e insumos',{exact:true}),'Añadir flores e insumos');
-    assert.equal(await visibleCount(cards()),0,'inactive has no bouquets');
-    assert.equal(await visibleCount(tid('home-filters')),0,'inactive has no filters');
-    await clickVisible(page.getByRole('button',{name:'Añadir flores e insumos',exact:true}),'Añadir flores e insumos');
-    assert.deepEqual(await actions(),[
-      {kind:'supply'}
-    ],'inactive add supplies action');
+    assert.equal(await visibleCount(page.locator('[data-testid^="home-card-"]')),0,'inactive has no cards on Inicio');
+    assert.equal(await visibleCount(tid('home-search')),0,'inactive has no F2 search on Inicio');
 
     await ready('?offline=1');
     await waitVisible(page.getByText('Sin conexión',{exact:true}),'Sin conexión');
     assert.equal(await tid('home-save').locator('svg').count(),0,'offline home-save has no svg');
 
-
     await ready('?state=filled');
-    await waitVisibleCount(cards(),2,'filled cards');
-    await waitVisible(galleryText('Aurora'),'Aurora card');
-    await waitVisible(galleryText('Brisa'),'Brisa card');
-    await waitVisible(page.getByRole('button',{name:'Favorito Aurora',exact:true}),'Favorito Aurora');
-    await waitVisible(page.getByRole('button',{name:'Opciones de Aurora',exact:true}),'Opciones de Aurora');
-    await openFlowers();
-    await waitVisible(page.getByText('Buscar flor',{exact:true}),'Buscar flor');
-    assert.ok((await tid('flower-backdrop').evaluate((el)=>el.tabIndex))<0,'flower-backdrop not tabbable');
-    const captureDir=process.env.MACA_QUOTE_HOME_CAPTURE_DIR;
-    if(captureDir) await page.screenshot({path:join(captureDir,'home-flowers-360.png')});
-    await page.keyboard.press('Escape');
-    await waitVisibleCount(tid('flower-search'),0,'flowers closed');
-    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'home-flowers','Escape restores home-flowers focus');
-    assert.deepEqual(await actions(),[],'Escape emits no action');
-    await clickVisible(page.getByRole('button',{name:'Opciones de Aurora',exact:true}),'Opciones de Aurora');
+    assert.equal(await visibleCount(page.locator('[data-testid^="home-card-"]')),0,'mobile Inicio has no card grid');
+    assert.equal(await visibleCount(tid('home-quick-b1')),0,'mobile Inicio has no quick list');
+    assert.equal(await visibleCount(tid('home-quotes')),1,'mobile shows Mis cotizaciones paper panel');
+    assert.equal(await visibleCount(tid('home-quotes-all')),1,'mobile shows one Ver todas link');
+    await page.setViewportSize({width:1160,height:900});
+    await ready('?state=filled');
+    await waitVisible(tid('home-quick-b1'),'desktop quick Aurora');
+    await waitVisible(tid('home-quick-b2'),'desktop quick Brisa');
+    assert.equal(await visibleCount(page.locator('[data-testid^="home-card-"]')),0,'desktop Inicio keeps cards out of Inicio');
+    await clickVisible(tid('home-quick-b1'),'home-quick-b1');
     await waitActionCount(1);
-    assert.deepEqual(await actions(),[{kind:'options',id:'b1'}],'options button emits options b1 once');
-    assert.equal((await bouquetActions()).length,0,'options button never bouquet');
-    await tid('home-card-0').focus();
-    await page.keyboard.press('Shift+F10');
-    await waitActionCount(2);
-    assert.deepEqual(await actions(),[{kind:'options',id:'b1'},{kind:'options',id:'b1'}],'Shift+F10 emits options b1 once');
-    assert.equal((await bouquetActions()).length,0,'Shift+F10 never bouquet');
-    assert.equal(await page.getByRole('button',{name:'Favorito Aurora',exact:true}).getAttribute('aria-pressed'),'true','Favorito Aurora pressed before click');
-    await clickVisible(page.getByRole('button',{name:'Favorito Aurora',exact:true}),'Favorito Aurora');
-    assert.equal(await page.getByRole('button',{name:'Favorito Aurora',exact:true}).getAttribute('aria-pressed'),'false','Favorito Aurora unpressed after click');
-    assert.equal((await bouquetActions()).length,0,'favorite does not open bouquet');
-    await clickVisible(tid('home-favorites'),'home-favorites');
-    assert.equal(await tid('home-favorites').getAttribute('aria-pressed'),'true','Favoritos chip pressed after select');
-    await waitVisibleCount(cards(),0,'favorites none');
-    await waitVisible(tid('home-empty'),'home-empty favorites');
-    await clickVisible(tid('home-all'),'home-all');
-    await waitVisibleCount(cards(),2,'restored all cards');
-    await clickCard('Aurora');
-    await waitVisibleCount(tid('home-empty'),0,'not empty after default card click');
-    {
-      const end=Date.now()+5000;
-      while(Date.now()<end&&(await bouquetActions()).length<1) await page.waitForTimeout(40);
-      const b=await bouquetActions();
-      assert.equal(b.length,1,'default Aurora bouquet action once');
-      assert.deepEqual(b.at(-1),{kind:'bouquet',id:'b1',sizeId:null},'Aurora default sizeId');
-    }
-    const search=await waitVisible(tid('home-search'),'home-search');
-    await search.fill('BRÍSA');
-    await waitVisibleCount(cards(),1,'BRÍSA filter');
-    await waitVisible(galleryText('Brisa'),'Brisa search');
-    assert.equal(await visibleCount(galleryText('Aurora')),0,'BRÍSA hides Aurora');
-    await search.fill('NO-EXISTE');
-    await waitVisible(tid('home-empty'),'home-empty search');
-    await waitVisible(tid('home-clear'),'home-clear');
-    await waitVisibleCount(cards(),0,'no match cards');
-    await clickVisible(tid('home-clear'),'home-clear');
-    await waitInputValue(tid('home-search'),'','home-search');
-    await waitVisibleCount(cards(),2,'cleared search cards');
-
-    await openFlowers();
-    const fsearch=await waitVisible(tid('flower-search'),'flower-search');
-    await fsearch.fill('NO-EXISTE');
-    await waitVisibleCount(page.locator('[data-testid^="flower-option-"]'),0,'flower search nonmatch');
-    await page.keyboard.press('Escape');
-    await waitVisibleCount(tid('flower-search'),0,'flower Escape closed');
-    await waitVisibleCount(cards(),2,'flower Escape cancels');
-
-    await selectFlower('Lirio');
-    await waitVisibleCount(cards(),2,'Lirio both cards');
-    await waitVisible(galleryText('Aurora'),'Lirio Aurora');
-    await waitVisible(galleryText('Brisa'),'Lirio Brisa');
-    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'home-flowers','focus returns to home-flowers');
-    await search.fill('Aurora');
-    await waitVisibleCount(cards(),1,'Aurora filter');
-    assert.ok((await tid('home-card-0').getAttribute('aria-label')??'').includes('Desde $24'),'Aurora card Desde $24');
-    await search.fill('');
-    await waitVisibleCount(cards(),2,'clear filter');
-    {
-      const before=(await bouquetActions()).length;
-      await clickCard('Aurora');
-      const end=Date.now()+5000;
-      while(Date.now()<end&&(await bouquetActions()).length<before+1) await page.waitForTimeout(40);
-      const b=await bouquetActions();
-      assert.equal(b.length,before+1,'Lirio Aurora one new action');
-      assert.deepEqual(b.at(-1),{kind:'bouquet',id:'b1',sizeId:'g'},'Lirio Aurora sizeId g');
-    }
-
-    await selectFlower('Mixtos');
-    await waitVisibleCount(cards(),1,'Mixtos single card');
-    await waitVisible(galleryText('Aurora'),'Mixtos Aurora');
-    assert.equal(await visibleCount(galleryText('Brisa')),0,'Mixtos hides Brisa');
-    {
-      const before=(await bouquetActions()).length;
-      await clickCard('Aurora');
-      const end=Date.now()+5000;
-      while(Date.now()<end&&(await bouquetActions()).length<before+1) await page.waitForTimeout(40);
-      const b=await bouquetActions();
-      assert.equal(b.length,before+1,'Mixtos Aurora one new action');
-      assert.deepEqual(b.at(-1),{kind:'bouquet',id:'b1',sizeId:'g'},'Mixtos Aurora sizeId g');
-    }
-
-    await (await waitVisible(tid('home-search'),'home-search')).fill('Aurora');
-    await waitVisibleCount(cards(),1,'pre-swap search one card');
-    await page.evaluate(()=>window.dispatchEvent(new Event('lab-session')));
-    await waitInputValue(tid('home-search'),'','home-search after session swap');
-    await waitVisibleCount(cards(),1,'session swap one card');
-    await waitVisible(galleryText('Brisa'),'session swap Brisa');
-    assert.equal(await visibleCount(galleryText('Aurora')),0,'session swap hides Aurora');
-    assert.equal(await visibleCount(page.getByRole('button',{name:'Opciones de Brisa',exact:true})),0,'session swap Brisa has no options button');
-    assert.deepEqual(await actions(),[],'session swap clears actions');
-    assertClean();
+    assert.deepEqual(await actions(),[{kind:'bouquet',id:'b1',sizeId:null}],'quick row opens bouquet once');
 
     await ready('?state=broken');
     await waitVisible(tid('home-pending'),'home-pending broken');
-    await waitVisible(page.getByText('Revisar insumos',{exact:true}),'Revisar insumos');
-    await clickVisible(tid('home-review'),'Por revisar');
-    await waitVisibleCount(cards(),1,'review filter one card');
-    await waitVisible(galleryText('Aurora'),'review Aurora');
-    await waitVisible(page.getByRole('button',{name:/Aurora[\s\S]*Revisar insumos/}),'Aurora accessible Revisar insumos');
-    assert.equal(await visibleCount(galleryText('Brisa')),0,'review hides Brisa');
+    await clickVisible(tid('home-pending'),'home-pending');
+    await waitActionCount(1);
+    assert.deepEqual(await actions(),[{kind:'pending'}],'pending row action');
+
+    await page.setViewportSize({width:360,height:800});
+    await ready('?state=filled');
+    await page.evaluate(()=>window.dispatchEvent(new Event('lab-session')));
+    await page.waitForTimeout(120);
+    assert.deepEqual(await actions(),[],'session swap clears actions');
+    assert.equal(await visibleCount(tid('home-title')),1,'session swap keeps principal heading');
+    assert.equal(await visibleCount(page.locator('[data-testid^="home-card-"]')),0,'session swap keeps Inicio free of F2 cards');
 
     await page.setViewportSize({width:1160,height:900});
     await ready('?state=feed');
     for(const t of ['Pedido 1','Pedido 2','Pedido 3']) await waitVisible(page.getByText(t,{exact:true}),t);
     assert.equal(await visibleCount(page.getByText('Pedido 4',{exact:true})),0,'today capped 3');
     await waitVisible(page.getByText('¿La enviaste? · Envio 1',{exact:true}),'¿La enviaste? · Envio 1');
-    for(const t of ['Borrador 1','Borrador 2']) await waitVisible(page.getByText(t,{exact:true}),t);
-    assert.equal(await visibleCount(page.getByText('Borrador 3',{exact:true})),0,'drafts capped 2');
+    for(const t of ['Borrador 1','Borrador 2','Borrador 3']) await waitVisible(page.getByText(t,{exact:true}),t);
+    assert.equal(await page.locator('[data-testid="home-quotes"]').count(),1,'one Mis cotizaciones list');
+    assert.equal(await page.locator('[data-testid="home-quotes-all"]').count(),1,'one Ver todas link');
     for(const t of ['Espera 1','Espera 2']) await waitVisible(page.getByText(t,{exact:true}),t);
     assert.equal(await visibleCount(page.getByText('Espera 3',{exact:true})),0,'waiting capped 2');
+    const clickText=async(text)=>clickVisible(page.getByText(text,{exact:true}),text);
     await clickText('Pedido 1'); await waitActionCount(1);
     await clickText('¿La enviaste? · Envio 1'); await waitActionCount(2);
     await clickText('Borrador 1'); await waitActionCount(3);
@@ -297,7 +159,7 @@ test('quote home 117',{timeout:420000},async()=>{
     await page.setViewportSize({width:360,height:800});
     await ready('?state=feed');
     await waitVisible(tid('home-pending'),'mobile feed pending');
-    await waitVisible(page.getByText('Revisar insumos',{exact:true}),'mobile Revisar insumos');
+    assert.equal(await visibleCount(tid('home-quotes')),1,'mobile feed keeps Mis cotizaciones paper panel');
     assertClean();
   }finally{
     if(browser)await browser.close().catch(()=>{});

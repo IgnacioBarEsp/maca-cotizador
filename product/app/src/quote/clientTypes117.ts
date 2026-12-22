@@ -176,6 +176,8 @@ export type ClientProfilesPort117 = {
 export type ClientPort117 = {
   clients: readonly ClientRecord[];
   orders: readonly OrderRecord[];
+  /** Payments for order balances in the client profile and list; optional for older callers. */
+  payments?: readonly import('../order/payments').Payment[];
   quotes: readonly QuoteRecord[];
   models: readonly { id: string; sizeId: string | null; name: string; price: number }[];
   current: () => boolean;
@@ -188,7 +190,10 @@ export type ClientPort117 = {
     base?: ClientInput
   ) => ReturnType<typeof saveClient>;
   club?: ClubPort117;
+  /** #629: stamps for one merged group (comparison and split confirmation). */
   clubSeals?: (clientIds: readonly string[]) => Promise<number>;
+  /** List directory: all groups in one snapshot read; one entry per requested group. */
+  clubSealsBatch?: (groups: readonly (readonly string[])[]) => Promise<readonly (number | null)[]>;
   clientProfiles?: ClientProfilesPort117;
 };
 

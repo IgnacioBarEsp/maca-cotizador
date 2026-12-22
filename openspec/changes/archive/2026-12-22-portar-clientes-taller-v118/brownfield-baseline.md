@@ -1,0 +1,18 @@
+# Línea base
+
+- Base del change: `main` en `c8eb86f9`, con el canon v1.18 integrado (D-064, P-134) y la línea base v1.17 del taller. El gate de DoR de [#645](https://github.com/IgnacioBarEsp/maca-cotizador/issues/645) está en PASS 13/13. La fuente visual y de comportamiento es el HTML final v1.18 elegido por Ignacio el 21 de diciembre de 2026; manda sobre v1.17 y no se abren variantes. Las fuentes privadas saneadas de flujo 2, 11, 12 y 24 no se enlazan ni versionan.
+- Estado actual de Clientes en Web: `product/app/src/ui/Clients117.web.tsx`, `ClientProfile117.web.tsx`, `ClientForm117.web.tsx`, `ClientReunification117.web.tsx`, `ClubPanel117.web.tsx` y `Reward117.web.tsx` sobre el canon v1.17; `product/app/src/club/club117.ts` y `shared/src/domain/club-florece.ts` ya concentran el conteo, canje y undo del Club; `client-profiles117.ts` y las rutas/store de #629 ya concentran reunir/separar con recibos, journal y protección de Club. `product/shared/src/domain/dictionary.ts` y `product/server/src/sync.ts` validan el registro completo en el camino real de sincronización.
+- Canales guardados actuales: `CLIENT_CHANNELS` acepta `whatsapp`, `instagram`, `facebook`, `visita`, `plataforma`, `otro` y `telefono`. El formulario de Clientes ya ofrece cuatro opciones para altas y conserva el canal original en ediciones; el formulario de `Apartar` mantiene seis canales y queda fuera de este port (se porta después). El teléfono es hoy opcional en todos los canales y no existe la regla condicional de obligatoriedad en escritura.
+- Temas y efectos: el PR #646 dejó `themeStyle117.ts` con la capa `kit118Layer` y `platform/kitWeb.ts` con preferencias independientes de sonido/vibración, defaults apagados, Web Audio sin media, `prefers-reduced-motion` y `motion: reducido` del almacén actual. Esta fase no crea otro motor de tema ni de efectos.
+- Línea base de pruebas comprobada para #645: 37 Vitest app, 8 Vitest server y typecheck server PASS. En Edge, dos scripts viejos fallan en baseline: `product/app/scripts/test-client-relationships.mjs` apunta a `src/ui/ClientRelationships.tsx`, ya eliminado, y `product/app/scripts/test-club-florece.mjs` usa la pestaña legacy. Deberán adaptarse al shell vigente con un fixture nuevo y datos ficticios, preservando las aserciones de privacidad de vista externa, Club y reintentos sin debilitar cobertura.
+- Evidencia de referencia aportada por Codex: 12 capturas privadas ficticias a 360, 390 y 1280 px de día y noche, no versionadas; se usarán para comparación visual y de comportamiento durante el apply. No se ejecutó implementación en esta fase de artefactos.
+
+## Revisión visual
+
+| Revisión visual | Pregunta | Respuesta |
+|---|---|---|
+| Huecos | ¿Qué hueco real llena? | Clientes aún usa lista, ficha, formulario y Club de v1.17; el port lleva la superficie al HTML v1.18 y añade la validación condicional de teléfono en el camino real. |
+| Alcance | ¿Cambia el alcance? | No se abre alcance nuevo: ejecuta P-134/D-064 dentro de #645, con la especificación revisada antes de implementar; `Apartar` de seis canales y las reglas del Club quedan fuera. |
+| Símbolo | ¿Añade un símbolo? | No inventa símbolos: reutiliza los trazos, aro, estrella de selección, sello del Club y controles del HTML v1.18 y de `themeStyle117`/`kitWeb`. |
+| Familia | ¿Pertenece a la familia? | Sí: sigue el canon v1.18 de papel, tipografías, colores de estado, oro solo con significado y mínimos accesibles de 08. |
+| Elegido por Ignacio | HTML v1.18 (P-134), elegido el 21 de diciembre de 2026 | Manda sobre v1.17, guías y alternativas; se porta el código original saneado de flujo 2, 11, 12 y 24 sin abrir variantes nuevas. |

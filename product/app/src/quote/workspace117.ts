@@ -33,7 +33,7 @@ function revisionBumped117(before: Binding117['pair'], after: Binding117['pair']
 }
 export type Workspace117 = {
   ctx: Catalog117;
-  page: 'home' | 'budget' | 'editor';
+  page: 'home' | 'catalog' | 'budget' | 'editor';
   binding: Binding117 | null;
   entry: 'cero' | 'modelo' | 'presupuesto' | null;
   dialog: 'supply' | 'second' | 'discount' | 'missing' | null;
@@ -159,7 +159,7 @@ function isEdit117(k: Event117['kind']): boolean {
 function homeOk117(a: HomeAction117): boolean {
   switch (a.kind) {
     case 'sync': case 'agenda': case 'quotes': case 'waiting': case 'supply': case 'pending':
-    case 'start': case 'budget':
+    case 'start': case 'catalog': case 'catalogBack': case 'budget':
       return true;
     case 'order': case 'quote': case 'favorite': case 'options':
       return nonEmpty(a.id);
@@ -193,11 +193,20 @@ export function step117(
 
     switch (input.kind) {
       case 'home': {
-        if (current.page !== 'home') return null;
         const a = input.action;
         if (!isObj(a) || !homeOk117(a)) return null;
+        if (a.kind === 'catalog') {
+          if (current.page !== 'home') return null;
+          return pass117(current, { page: 'catalog', binding: null, entry: null, dialog: null, undo: null });
+        }
+        if (a.kind === 'catalogBack') {
+          if (current.page !== 'catalog') return null;
+          return pass117(current, { page: 'home', binding: null, entry: null, dialog: null, undo: null });
+        }
+        if (current.page !== 'home' && current.page !== 'catalog') return null;
         switch (a.kind) {
           case 'budget':
+            if (current.page !== 'home') return null;
             return pass117(current, { page: 'budget', binding: null, entry: 'presupuesto', dialog: null, undo: null });
           case 'start':
           case 'bouquet': {

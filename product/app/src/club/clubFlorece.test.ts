@@ -1,7 +1,8 @@
 // Club Florece view model (#199, P-28 A3 con cambios). Fictitious data.
 import { describe, expect, it } from 'vitest';
-import { SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
+import { META, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { ORDERS_CAPABILITY } from '../../../shared/src/protocol/types';
 import {
   CLUB_META, CLUB_META_NOTICE, CLUB_META_NOTICE_TEXT, clubDate, clubMotive, clubView, combineRedemptions,
   loadClubRedemptions, readClubRedemptions, readEntityRedemptions, redeemClubCard, redemptionsFromGiftOrders,
@@ -13,11 +14,17 @@ const transport: Transport = {
   push: async () => ({ status: 200, body: { epoch: 'e', results: [] } }),
   pull: async () => ({ status: 200, body: { epoch: 'e', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } }),
 };
-function setup() {
+function setup(deviceCode = 'L0') {
   const store = new MemoryRecordStore();
   let n = 0;
-  const engine = new SyncEngine(store, transport, { deviceId: 'dev-test', deviceCode: 'L0' }, () => `op-${++n}`);
+  const engine = new SyncEngine(store, transport, { deviceId: 'dev-test', deviceCode }, () => `op-${++n}`);
   return { store, engine, author: 'florista' };
+}
+/** Linked D1 device: waits for the real Worker ACK and keeps canonical records untouched until it arrives. */
+async function linkedSetup() {
+  const deps = setup('D1');
+  await deps.store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY, [META.epoch]: 'e' });
+  return deps;
 }
 
 const today = '2026-12-14';
@@ -85,7 +92,7 @@ describe('clubView', () => {
   });
 
   it('undo leaves canonical records intact while pending, then the exact ACK returns the 8 flowers, cancels the gift and allows a redo with attempt 2', async () => {
-    const deps = setup();
+    const deps = await linkedSetup();
     await redeemClubCard(deps, { ...input(eight), cardNumber: 1, now: '2026-12-14T18:00:00Z', by: 'florista', pickup: { date: '2026-12-16' } });
     const undone = await undoClubRedemption(deps, { ...input(eight), id: 'cf-c1-1', now: '2026-12-14T18:01:00Z' });
     expect(undone.ok).toBe(true);

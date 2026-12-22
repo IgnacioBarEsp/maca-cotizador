@@ -129,6 +129,7 @@ type World = {
   discardPort?: unknown;
   nextId?: () => string;
   locked?: boolean;
+  canSaveModel117?: boolean;
 };
 
 function world(patch: World = {}) {
@@ -151,6 +152,7 @@ function world(patch: World = {}) {
     ...(patch.port !== undefined ? { port: patch.port } : {}),
     ...(patch.discardPort !== undefined ? { discardPort: patch.discardPort } : {}),
     ...(patch.nextId !== undefined ? { nextId: patch.nextId } : {}),
+    ...(patch.canSaveModel117 !== undefined ? { canSaveModel117: patch.canSaveModel117 } : {}),
   };
   return { props, onHandoff, commit, factory };
 }
@@ -1310,5 +1312,28 @@ describe('QuoteDesk117 · descarte reversible P-132 (#635)', () => {
       expect(ui.seen.has('discard-draft-117-notice')).toBe(true);
       expect(ui.texts).toContain('Borrador descartado');
     });
+  });
+});
+
+describe('QuoteDesk117 · Guardar como ramo nuevo desde ⋮ (#647)', () => {
+  it('con permiso de catálogo ofrece la entrada y envía newModel al workspace', async () => {
+    await mount({ canSaveModel117: true });
+    await send(editor('menu'));
+    const entry = ui.buttons['quote-menu-save-model-117'];
+    expect(entry).toBeDefined();
+    expect(entry!.accessibilityLabel).toBe('Guardar como ramo nuevo');
+    await act(async () => { entry!.onPress(); });
+    await settle();
+    expect(ui.workspace!.command).toEqual({ id: expect.any(Number), kind: 'newModel' });
+    const id = ui.workspace!.command!.id as number;
+    await act(async () => { ui.workspace!.onCommandDone!(id); });
+    await settle();
+    expect(ui.workspace!.command).toBeNull();
+  });
+
+  it('sin permiso de catálogo no muestra la entrada en el menú', async () => {
+    await mount({ canSaveModel117: false });
+    await send(editor('menu'));
+    expect(ui.buttons['quote-menu-save-model-117']).toBeUndefined();
   });
 });

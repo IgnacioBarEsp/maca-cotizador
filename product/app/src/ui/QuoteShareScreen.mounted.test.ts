@@ -168,7 +168,7 @@ async function mount() {
   };
   const rose = await saveMaterial(deps, null, { ...base, name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 1000 });
   const catalog = await loadCatalog(deps.store);
-  const client = await saveClient(deps, null, { name: 'Lía Ficticia', channel: 'whatsapp', phone: '', notes: '' });
+  const client = await saveClient(deps, null, { name: 'Lía Ficticia', channel: 'visita', phone: '', notes: '' });
   if (client.status !== 'saved') throw new Error('sin clienta');
   const quote = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '12' }]), { clientId: client.id }));
   const first = await loadQuotes(store);

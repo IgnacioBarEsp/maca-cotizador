@@ -424,6 +424,45 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     expect(ui.notice).toBe('Borrador guardado en Mis cotizaciones');
   });
 
+  it.each([
+    ['con permiso de catálogo abre la hoja', ['catalogo'] as Permission[], true],
+    ['sin permiso de catálogo no abre la hoja', [] as Permission[], false],
+  ])('Guardar como ramo nuevo desde ⋮: %s', async (_name, permissions, allowed) => {
+    await makeWorld(permissions);
+    expect(ui.quoteDesk!.canSaveModel117).toBe(allowed);
+    const state = {
+      page: 'editor',
+      binding: {
+        pair: {
+          scope: { proposal: 'propuesta-1', option: 'op-1', workshop: 'taller-ficticio', session: 'scope-1', revision: 0 },
+          parts: [{ id: 'op-1', model: null, size: null, recipe: { rows: [] }, intent: { kind: 'auto' }, status: 'ready', description: '', photoKey: null }],
+          budget: null,
+        },
+        typed: new Map(),
+      },
+      entry: 'cero', dialog: null, undo: null,
+    };
+    ui.notice = null;
+    await act(async () => {
+      ui.quoteDesk!.onHandoff({
+        input: {
+          kind: 'editor',
+          event: { sessionKey: 'scope-1', workshop: 'taller-ficticio', proposal: 'propuesta-1', option: 'op-1', kind: 'newModel' },
+        },
+        state,
+      });
+    });
+    await redraw();
+    if (allowed) {
+      expect(ui.saveBouquet).not.toBeNull();
+      expect(ui.saveBouquet!.part.id).toBe('op-1');
+      expect(ui.notice).toBeNull();
+    } else {
+      expect(ui.saveBouquet).toBeNull();
+      expect(ui.notice).toBe('Esta función aún no está disponible.');
+    }
+  });
+
   it('una sync a mitad de un guardado de pedidos no rompe el cableado', async () => {
     const world = await makeWorld(['pedidos']);
     const orders = await openAgenda();
@@ -474,7 +513,7 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
 
     const saved = await quoteDesk.people!.save(null, {
       name: 'Clienta Ficticia',
-      phone: '',
+      phone: '+525550000123',
       channel: 'whatsapp',
       notes: '',
     });

@@ -690,8 +690,8 @@ export function toggleSeasonPrices(draft: QuoteDraft, materials: Material[], use
   return editDraft(draft, { lines, useSeasonPrices });
 }
 
-function quoteValidation(entity: 'client' | 'quote', fields: Fields): void {
-  const problem = validateRecord(entity, fields);
+function quoteValidation(entity: 'client' | 'quote', fields: Fields, options?: Parameters<typeof validateRecord>[2]): void {
+  const problem = validateRecord(entity, fields, options);
   if (!problem) return;
   const [, field, detail] = problem.split(':');
   const labels: Record<string, string> = {
@@ -1025,7 +1025,7 @@ class ClientNameTaken extends Error {}
 
 async function createClientRecord(deps: CatalogDeps, fields: Fields, checkBeforeWrite?: () => Promise<void>) {
   const created = { createdBy: deps.author, createdAt: deps.now(), ...fields };
-  quoteValidation('client', created);
+  quoteValidation('client', created, { create: true });
   const id = deps.newId();
   await deps.engine.create('client', id, created, checkBeforeWrite);
   return { status: 'saved', id } as const;
@@ -1101,7 +1101,7 @@ export function saveClient(
           if (!client) throw new Error('Esta ficha ya no está disponible.');
           const conflict = conflictWith(client, clientFields(clientInputOf(client)));
           if (conflict) throw new ClientChanged(conflict);
-          quoteValidation('client', { ...current.fields, ...patch });
+          quoteValidation('client', { ...current.fields, ...patch }, { before: current.fields });
         });
       } catch (error) {
         if (error instanceof ClientChanged) return error.conflict;

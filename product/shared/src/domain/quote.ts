@@ -16,6 +16,11 @@ export type QuoteEntry = (typeof QUOTE_ENTRIES)[number];
 export const CLIENT_CHANNELS = ['whatsapp', 'instagram', 'facebook', 'visita', 'plataforma', 'otro', 'telefono'] as const;
 export type ClientChannel = (typeof CLIENT_CHANNELS)[number];
 
+/** New and edited contact data requires a phone only for these two channels. */
+export function clientChannelRequiresPhone(channel: ClientChannel): boolean {
+  return channel === 'whatsapp' || channel === 'telefono';
+}
+
 /** Quick reasons for the final price (10-data-model §4.5); «Otro» takes free text. */
 export const FINAL_REASONS = ['Cliente recurrente', 'Ramo sencillo', 'Flor de temporada barata'] as const;
 

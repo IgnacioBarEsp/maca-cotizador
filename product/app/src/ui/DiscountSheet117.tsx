@@ -14,8 +14,6 @@ const SERIF = 'Caslon400';
 const SANS = 'Jakarta400';
 const ERR_DAY = '#932d29';
 const ERR_NIGHT = '#ffb4a8';
-const HEADER_DAY = ['#fff5df', '#fffdf8', '#fffefa', '#edf4f7'] as const;
-const HEADER_NIGHT = ['#263946', '#202e39', '#302f31'] as const;
 const BTN_DAY = ['#2c5475', '#294f70', '#244a6b', '#1e4262', '#173654'] as const;
 
 const DialogView = View as unknown as React.ComponentType<Omit<React.ComponentProps<typeof View>, 'role' | 'aria-modal'> & {role?: 'dialog'; 'aria-modal'?: boolean}>;
@@ -104,12 +102,12 @@ export function DiscountSheet117({locked, night, textScale, price, reason, onClo
   }, [locked]);
 
   const submit = () => { const ok = onApply(amount, motive); setError(!ok); };
-  const ink = night ? '#f2e6d2' : '#183551';
-  const muted = night ? '#c1cfce' : '#516173';
-  const bodyBg = night ? '#1c2c38' : '#fffbf6';
-  const inputBg = night ? '#1c2c38' : '#fffdf7';
-  const inputBorder = night ? '#93a5ad' : '#778778';
-  const headerBorder = night ? '#334955' : '#e6dac6';
+  const ink = night ? '#e8f0dc' : '#203a2a';
+  const muted = night ? '#bfcbb8' : '#4f6354';
+  const bodyBg = night ? '#1e2e28' : '#f1f5e4';
+  const inputBg = night ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.62)';
+  const inputBorder = night ? '#8fa394' : '#778778';
+  const headerBorder = night ? '#3a5144' : '#c9d5b6';
   const errColor = night ? ERR_NIGHT : ERR_DAY;
   const title = missingIndex !== null ? 'Falta un detalle' : 'Descuento';
   const web = Platform.OS === 'web';
@@ -124,7 +122,7 @@ export function DiscountSheet117({locked, night, textScale, price, reason, onClo
 
   const header = (
     <View style={[styles.header, {borderBottomColor: headerBorder}]}>
-      <Gradient colors={night ? HEADER_NIGHT : HEADER_DAY} />
+      <Gradient colors={night ? ['#263a30', '#1e2e28'] : ['#e6edd4', '#f1f5e4']} />
       <Text allowFontScaling={!web} style={[styles.title, {color: ink, fontSize: sz(22.72, textScale), lineHeight: sz(27.7, textScale)}]}>{title}</Text>
       {closeButton}
     </View>
@@ -195,9 +193,9 @@ const styles = StyleSheet.create({
   overlayBottom: {justifyContent: 'flex-end'},
   overlayCentered: {justifyContent: 'center'},
   backdrop: {position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0e233e75'},
-  sheet: {width: '100%', maxHeight: '90%', overflow: 'hidden', elevation: 12},
-  sheetBottom: {width: '100%', borderTopLeftRadius: 24, borderTopRightRadius: 24},
-  sheetCentered: {width: 530, maxWidth: '100%', borderRadius: 24},
+  sheet: {width: '100%', maxHeight: '90%', overflow: 'hidden', elevation: 12, borderWidth: 6, borderColor: '#b98f59'},
+  sheetBottom: {width: '100%', borderTopLeftRadius: 18, borderTopRightRadius: 18},
+  sheetCentered: {width: 530, maxWidth: '100%', borderRadius: 18},
   header: {minHeight: 73, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center'},
   grad: {position: 'absolute', top: 0, right: 0, bottom: 0, left: 0},
   title: {fontFamily: SERIF, fontWeight: '400', flex: 1, flexShrink: 1, textAlign: 'left', marginRight: 12},

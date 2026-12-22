@@ -824,6 +824,33 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await deps.store.listPending()).toHaveLength(1);
   });
 
+  it('exige teléfono al crear WhatsApp o Teléfono y lo deja opcional en los demás canales', async () => {
+    const deps = dependencies();
+    await expect(saveClient(deps, null, { ...clientInput, name: 'WhatsApp sin teléfono', phone: '', channel: 'whatsapp' })).rejects.toThrow('Revisa el número');
+    await expect(saveClient(deps, null, { ...clientInput, name: 'Teléfono sin teléfono', phone: '', channel: 'telefono' })).rejects.toThrow('Revisa el número');
+    expect(await deps.store.listPending()).toEqual([]);
+    for (const channel of ['instagram', 'visita', 'facebook', 'plataforma', 'otro'] as const) {
+      await expect(saveClient(deps, null, { ...clientInput, name: `Canal ${channel}`, phone: '', channel })).resolves.toMatchObject({ status: 'saved' });
+    }
+    expect(await deps.store.listPending()).toHaveLength(5);
+  });
+
+  it('conserva canal y teléfono legacy en lectura y al editar un campo ajeno, y exige contacto al cambiarlo', async () => {
+    const deps = dependencies();
+    const legacyId = 'clienta-legacy-sin-telefono';
+    await deps.store.applyPullPage([{
+      entity: 'client', id: legacyId, revision: 1, seq: 5, lastOpId: null, updatedBy: null, deleted: false,
+      fields: { createdBy: 'socia', createdAt: deps.now(), name: 'Legacy Ficticia', phone: null, channel: 'whatsapp', notes: 'Nota previa' },
+    }], {});
+    expect((await loadQuotes(deps.store)).clients).toMatchObject([{ id: legacyId, name: 'Legacy Ficticia', phone: null, channel: 'whatsapp' }]);
+    const base = { name: 'Legacy Ficticia', phone: '', channel: 'whatsapp' as const, notes: 'Nota previa' };
+    await expect(saveClientField(deps, legacyId, base, 'notes', 'Nota nueva')).resolves.toEqual({ status: 'saved', id: legacyId });
+    await expect(saveClientField(deps, legacyId, { ...base, notes: 'Nota nueva' }, 'channel', 'telefono')).rejects.toThrow('Revisa el número');
+    await expect(saveClientField(deps, legacyId, { ...base, notes: 'Nota nueva' }, 'phone', '+525550000099')).resolves.toEqual({ status: 'saved', id: legacyId });
+    const saved = (await loadQuotes(deps.store)).clients.find(({ id }) => id === legacyId);
+    expect(saved).toMatchObject({ phone: '+525550000099', channel: 'whatsapp', notes: 'Nota nueva' });
+  });
+
   it('editar la nota a partir de la ficha vista conserva el teléfono y canal cambiados por la socia', async () => {
     const deps = dependencies();
     const id = await addClient(deps);
@@ -872,7 +899,7 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await createClientFromPicker(deps, ' Ágata  Carrera ')).toEqual({ status: 'exists' });
     expect((await loadQuotes(store)).clients.map(({ id }) => id)).toEqual(['clienta-remota']);
     expect(await store.listPending()).toEqual([]);
-    expect(await saveClient(deps, null, { ...clientInput, phone: '', name: 'Ágata Carrera' })).toMatchObject({ status: 'saved' });
+    expect(await saveClient(deps, null, { ...clientInput, phone: '', channel: 'otro', name: 'Ágata Carrera' })).toMatchObject({ status: 'saved' });
     expect((await loadQuotes(store)).clients).toHaveLength(2);
   });
 
@@ -925,7 +952,7 @@ describe('cotizaciones y clientes de la app', () => {
   it('rechaza el nombre vacío y el teléfono duplicado como cambios de un campo', async () => {
     const deps = dependencies();
     const existing = await addClient(deps);
-    const base = { ...clientInput, name: 'Vera Ficticia', phone: '' };
+    const base = { ...clientInput, name: 'Vera Ficticia', phone: '', channel: 'otro' as const };
     const created = await saveClient(deps, null, base);
     if (created.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
     await expect(saveClientField(deps, created.id, base, 'name', ' ')).rejects.toThrow();

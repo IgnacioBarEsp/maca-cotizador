@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-21",
+  "flow": "portar-cotizar-taller-v118",
+  "resolves": [],
+  "notes": "Revisión en https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737. Papelera global #648, tamaños #649 y marco #651 tienen responsables propios. Sin deuda nueva en el alcance de #647.",
+  "kind": "feature",
+  "schemaVersion": 1,
+  "result": "clean",
+  "candidates": [],
+  "exceptions": []
+}

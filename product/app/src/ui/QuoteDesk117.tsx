@@ -10,6 +10,12 @@ import { QuoteWorkspace117 } from './QuoteWorkspace117';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { listDrafts117 } from '../quote/listDrafts117';
 import type { DraftRow117 } from '../quote/listDrafts117';
+import {
+  archiveQuote118,
+  moveQuoteToBin118,
+  quoteMarks118WriterEnabled,
+  undoMoveQuoteToBin118,
+} from '../quote/marks118';
 import { reopenWorkspace117, saveWorkspace117 } from '../quote/saveWorkspace117';
 import type { SavedWorkspace117 } from '../quote/saveWorkspace117';
 import { loadSentBase117 } from '../quote/saveEditor117';
@@ -1121,6 +1127,8 @@ type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
   onNoticeBack?: () => void;
   /** #635: port de descarte/restitución ligado al Engine candidato. */
   discardPort?: QuoteDeskDiscard117Port;
+  /** #647 · «Guardar como ramo nuevo» en ⋮ solo con permiso de catálogo. */
+  canSaveModel117?: boolean;
 };
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
@@ -1169,12 +1177,12 @@ const BOOK_WAITING117 = 'No se pudo apartar. Quedó en Por responder.';
 /** El pedido ya existe (se guardó mientras se salía de Apartar): no se deshizo nada. */
 const BOOKED117 = 'El pedido ya quedó apartado.';
 const UNAVAILABLE117 = 'Esta función aún no está disponible.';
-const MENU_ENTRY_SELECTOR117 = '[data-testid="counter-sale-117-menu-entry"], [data-testid="discard-draft-117-menu-entry"]';
+const MENU_ENTRY_SELECTOR117 = '[data-testid="quote-menu-save-model-117"], [data-testid="counter-sale-117-menu-entry"], [data-testid="discard-draft-117-menu-entry"]';
 const FOCUS117: Record<Focus117, string> = {
   book: '[data-testid="book-page"] h1',
   editor: '[data-testid="editor-book"], [data-testid="editor-preview"]',
   heading: 'h1, [role="heading"]',
-  menu: `[data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [data-testid="discard-draft-117-menu-entry"], [data-testid="counter-sale-117-menu-entry"], [role="heading"], h1`,
+  menu: `[data-testid="editor-menu"], [data-testid="editor-more-117"], [data-testid="editor-options-117"], [data-testid="quote-options-117"], [data-testid="quote-menu-117"], [data-testid="quote-menu-panel-117"], [data-testid="quote-menu-save-model-117"], [data-testid="discard-draft-117-menu-entry"], [data-testid="counter-sale-117-menu-entry"], [role="heading"], h1`,
   editorMenu: '[data-testid="editor-menu"]',
   discardMenu: '[data-testid="discard-draft-117-menu-entry"]',
   discardUndo: '[data-testid="discard-draft-117-undo"]',
@@ -1225,6 +1233,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [counterSale, setCounterSale] = useState<{ key: number; quoteId: string } | null>(null);
   const [counterSaleRefreshKey, setCounterSaleRefreshKey] = useState(0);
   const [quoteMenu, setQuoteMenu] = useState<QuoteMenu117 | null>(null);
+  const [workspaceCommand, setWorkspaceCommand] = useState<{ id: number; kind: 'newModel' } | null>(null);
   const [menuSaving, setMenuSaving] = useState(false);
   const [menuCheck, setMenuCheck] = useState<{ quoteId: string; saved: boolean } | null>(null);
   const [discardCheck, setDiscardCheck] = useState<{ quoteId: string; info: QuoteDeskDiscard117Info | null; loading: boolean } | null>(null);
@@ -1267,6 +1276,12 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   canBookRef.current = props.canBook117;
   const canCounterSaleRef = useRef(props.canCounterSale117);
   canCounterSaleRef.current = props.canCounterSale117;
+  const canSaveModelRef = useRef(props.canSaveModel117);
+  canSaveModelRef.current = props.canSaveModel117;
+  const workspaceCommandSeqRef = useRef(0);
+  const clearWorkspaceCommand = useCallback((id: number): void => {
+    setWorkspaceCommand((previous) => (previous !== null && previous.id === id ? null : previous));
+  }, []);
   const counterSaleOriginRef = useRef<HTMLElement | null>(null);
   const counterSaleSeqRef = useRef(0);
   const counterSaleCloseTokenRef = useRef(props.counterSaleCloseToken ?? 0);
@@ -1348,6 +1363,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     setMenuCheck(null);
     setDiscardCheck(null);
     setDiscardConfirm(null);
+    setWorkspaceCommand(null);
     setQuoteMenu({ state, current, quoteId });
   }, []);
 
@@ -1360,6 +1376,21 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     menuSavingRef.current = false;
     focusRef.current = 'editorMenu';
   }, []);
+
+  const openSaveModelFromMenu = useCallback((): void => {
+    if (!mountedRef.current || lockedRef.current || busyRef.current) return;
+    if (canSaveModelRef.current !== true) {
+      showToast('Tu cuenta no puede guardar ramos en el catálogo.');
+      return;
+    }
+    const menu = quoteMenuRef.current;
+    if (menu === null) return;
+    const state = menu.current() ?? menu.state;
+    if (state.page !== 'editor' || state.binding === null) return;
+    closeQuoteMenu();
+    workspaceCommandSeqRef.current += 1;
+    setWorkspaceCommand({ id: workspaceCommandSeqRef.current, kind: 'newModel' });
+  }, [closeQuoteMenu, showToast]);
 
   /** #624 · «Venta en mostrador» desde el menú: guarda el borrador propio si aún no existe y abre P-129. */
   const openCounterSaleFromMenu = useCallback((): void => {
@@ -1537,6 +1568,81 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     setLoading(false);
     setFailed(false);
   }, []);
+
+  /** #647: live check for sidecar marks; the writer stays behind the exact rollout switch. */
+  const marksLive118 = useCallback((): boolean => {
+    if (!mountedRef.current || lockedRef.current || !quoteMarks118WriterEnabled()) return false;
+    const ctx = ctxRef.current;
+    const port = portRef.current;
+    try {
+      return port.current(ctx);
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const archiveRow118 = useCallback(async (quoteId: string, archived: boolean): Promise<boolean> => {
+    if (busyRef.current || !marksLive118()) return false;
+    const ctx = ctxRef.current;
+    const port = portRef.current;
+    const generation = generationRef.current;
+    const key = ctx.key;
+    const live = (): boolean =>
+      mountedRef.current && !lockedRef.current && quoteMarks118WriterEnabled()
+      && generationRef.current === generation && ctxRef.current.key === key && portRef.current === port
+      && marksLive118();
+    try {
+      if (!live()) return false;
+      const op = await archiveQuote118(port.deps, live, quoteId, archived);
+      if (op === null || !live()) return false;
+      await loadDrafts();
+      return true;
+    } catch {
+      return false;
+    }
+  }, [loadDrafts, marksLive118]);
+
+  const moveRowToBin118 = useCallback(async (quoteId: string): Promise<string | null> => {
+    if (busyRef.current || !marksLive118()) return null;
+    const ctx = ctxRef.current;
+    const port = portRef.current;
+    const generation = generationRef.current;
+    const key = ctx.key;
+    const live = (): boolean =>
+      mountedRef.current && !lockedRef.current && quoteMarks118WriterEnabled()
+      && generationRef.current === generation && ctxRef.current.key === key && portRef.current === port
+      && marksLive118();
+    try {
+      if (!live()) return null;
+      const op = await moveQuoteToBin118(port.deps, live, quoteId);
+      if (op === null || !live()) return null;
+      await loadDrafts();
+      return op.opId;
+    } catch {
+      return null;
+    }
+  }, [loadDrafts, marksLive118]);
+
+  const undoMoveRow118 = useCallback(async (quoteId: string, moveOpId: string): Promise<boolean> => {
+    if (busyRef.current || !marksLive118()) return false;
+    const ctx = ctxRef.current;
+    const port = portRef.current;
+    const generation = generationRef.current;
+    const key = ctx.key;
+    const live = (): boolean =>
+      mountedRef.current && !lockedRef.current && quoteMarks118WriterEnabled()
+      && generationRef.current === generation && ctxRef.current.key === key && portRef.current === port
+      && marksLive118();
+    try {
+      if (!live()) return false;
+      const op = await undoMoveQuoteToBin118(port.deps, live, quoteId, moveOpId);
+      if (op === null || !live()) return false;
+      await loadDrafts();
+      return true;
+    } catch {
+      return false;
+    }
+  }, [loadDrafts, marksLive118]);
 
   const openList = useCallback((back: boolean, waiting: boolean, filter?: DraftFilter117): void => {
     if (!mountedRef.current || lockedRef.current) return;
@@ -3000,6 +3106,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     && discardMenuInfo.eligibleDiscard
     && discardMenuInfo.marker === null
     && discardMenuInfo.pending === null;
+  const saveModelMenuReady = quoteMenu !== null && props.canSaveModel117 === true;
   const menuBg = props.night ? '#101C2C' : '#FFF9EF';
   const menuInk = props.night ? '#FFF9EF' : '#153253';
   const menuBorder = props.night ? '#94A3B8' : '#5B6B7E';
@@ -3070,6 +3177,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
               }}
               onHome={goHome}
               onPick={openDraft}
+              onArchive={archiveRow118}
+              onMoveToBin={moveRowToBin118}
+              onUndoMoveToBin={undoMoveRow118}
             />
           ) : null}
         </WorkshopFrame117>
@@ -3080,6 +3190,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           initialEditor={opened?.state}
           busy={busy}
           drafts={rows}
+          command={workspaceCommand}
+          onCommandDone={clearWorkspaceCommand}
           onDesk={receive}
         />
       )}
@@ -3147,6 +3259,38 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
                 </Text>
               </Pressable>
             </View>
+            {saveModelMenuReady ? (
+              <Pressable
+                testID="quote-menu-save-model-117"
+                accessibilityRole="button"
+                accessibilityLabel="Guardar como ramo nuevo"
+                accessibilityState={{ disabled: menuSaving || busy }}
+                disabled={menuSaving || busy}
+                onPress={openSaveModelFromMenu}
+                style={({ pressed }) => [
+                  styles.menuEntry,
+                  {
+                    borderColor: menuInk,
+                    backgroundColor: props.night ? '#243447' : '#FFFFFF',
+                    opacity: menuSaving || busy ? 0.5 : pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  allowFontScaling={Platform.OS !== 'web'}
+                  style={{
+                    color: menuInk,
+                    fontSize: 15 * scale,
+                    lineHeight: 20 * scale,
+                    fontWeight: '600',
+                    textAlign: 'left',
+                    flexShrink: 1,
+                  }}
+                >
+                  Guardar como ramo nuevo
+                </Text>
+              </Pressable>
+            ) : null}
             <CounterSaleMenuEntry117
               port={props.port}
               quoteId={quoteMenu.quoteId}

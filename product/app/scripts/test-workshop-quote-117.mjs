@@ -2500,7 +2500,8 @@ async function runTarget({ playwright, target, origin, offOrigin, chunks, entryF
       await capture(page, captureDir, `${target.key}-stock-quote`);
       if (process.env.MACA_BOUQUET_TEST === '1') {
         await choosePhoto(page, '#e53935', undefined);
-        await testId(page, 'editor-newModel').click();
+        await testId(page, 'editor-menu').click();
+        await testId(page, 'quote-menu-save-model-117').click();
         await testId(page, 'bouquet-use-photo').check();
         await testId(page, 'bouquet-name-new').fill('Jardín de ensayo');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'bouquet-save horizontal overflow');

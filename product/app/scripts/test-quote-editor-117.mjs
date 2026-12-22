@@ -37,6 +37,33 @@ test('quote editor 117',{timeout:420000},async()=>{
     const offerText=async i=>clean(await T('budget-offer-'+i).innerText());
     const ax=loc=>loc.evaluate(el=>el.getAttribute('aria-label')||el.innerText||el.textContent||'').then(clean);
     const box=id=>page.evaluate(id=>{const e=document.querySelector('[data-testid="'+id+'"]');if(!e)return null;const r=e.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};},id);
+    const waitTotal=async exp=>{await T('editor-total').waitFor(); await page.waitForFunction(exp=>{const e=document.querySelector('[data-testid="editor-total"]'); if(!e)return false; const n=Number((e.textContent||'').replace(/[^0-9.]/g,'')); return Number.isFinite(n)&&Math.abs(n-Number(exp))<0.005;},String(exp));};
+    const openPrice=async()=>{ if(await T('editor-price').count()===0){ await T('editor-price-edit').click(); await T('editor-price').waitFor(); } };
+
+await go({mode:'editor'});
+assert.equal(clean(await T('editor-title').innerText()),'Aurora','header takes the bouquet name');
+assert.equal(await T('editor-recipe').getByText('Guardar como ramo nuevo',{exact:true}).count(),0,'new bouquet action is not on the recipe paper');
+assert.equal(await T('editor-newModel').count(),0,'old recipe action is gone');
+assert.equal(clean(await T('editor-total').innerText()),'$31.20');
+assert.equal(await T('editor-price').count(),0,'footer shows one price before opening the pencil');
+assert.equal(await T('editor-price-edit').getAttribute('aria-label'),'Escribir otro precio');
+for(const id of ['editor-total','editor-price-edit','editor-save','editor-book']) assert.equal(await T('editor-footer').getByTestId(id).count(),1,id+' lives in the footer');
+assert.equal((await T('editor-footer').innerText()).match(/\$31\.20/g)?.length,1,'single visible price in footer');
+await T('editor-price-edit').click();
+await T('editor-price').waitFor();
+assert.equal(await T('editor-total').count(),0,'editing replaces the displayed price');
+assert.equal(await T('editor-price').inputValue(),'31.2');
+assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'editor-price');
+await T('editor-price').fill('44.5');
+await T('editor-price').blur();
+await waitTotal('44.5');
+assert.equal(await T('editor-total').count(),1);
+assert.equal(await T('editor-price').count(),0);
+assert.equal((await T('editor-footer').innerText()).match(/\$44\.50/g)?.length,1,'one visible price after editing');
+assert.equal(await T('editor-menu').getAttribute('aria-label'),'Más opciones de cotización');
+await T('editor-menu').click();
+await page.waitForFunction(()=>JSON.parse(document.body.dataset.actions||'[]').some(a=>a.kind==='menu'));
+
 await go({mode:'home'},'home-budget');
 await T('home-budget').click();
 await T('budget-panel').waitFor();
@@ -45,12 +72,12 @@ await T('budget-input').fill('25');
 await page.waitForFunction(()=>{const e=document.querySelector('[data-testid="budget-offer-0"]');return !!e&&(e.textContent||'').includes('Aurora · Grande');});
 await T('budget-offer-0').click();
 await T('editor-body').waitFor();
-await T('editor-price').waitFor();
-assert.equal(await T('editor-price').inputValue(),'25');
+await waitTotal('25');
+assert.equal(await T('editor-price').count(),0,'manual price is single until edited');
 await T('editor-plus-0').click();
-assert.equal(await T('editor-price').inputValue(),'25');
+await waitTotal('25');
 await T('editor-rule-0').click();
-assert.equal(await T('editor-price').inputValue(),'36.4');
+await waitTotal('36.4');
 await go({mode:'editor'});
 await T('editor-size-0').click();
 await T('editor-qty-0').fill('1.15');
@@ -60,7 +87,7 @@ assert.match(clean(await T('editor-recipe').innerText()),/\$2\.30(?!\d)/);
 await go({mode:'editor'});
 await T('editor-save').focus();
 await page.keyboard.press('Tab');
-assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'editor-menu');
+assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'editor-book');
 await T('editor-channel').focus();
 await page.keyboard.press('Enter');
 assert.equal(await T('editor-channel').getAttribute('aria-expanded'),'true');
@@ -136,8 +163,7 @@ await waitOffers(3);
 await T('budget-offer-0').waitFor();
 await T('budget-offer-0').click();
 await T('editor-body').waitFor();
-await T('editor-price').waitFor();
-assert.equal(await T('editor-price').inputValue(),'31.2');
+await waitTotal('31.2');
 assert.equal(await T('editor-qty-0').inputValue(),'3');
 adj117=clean(await T('editor-price-panel').innerText());
 assert.match(adj117,/Precio efectivo ×2\.60 · Igual a «\+160 %»/);
@@ -151,11 +177,13 @@ assert.equal(ev117.workshop,'W');
 assert.equal(ev117.sessionKey,'lab:W');
 await T('budget-panel').waitFor();
 assert.equal(await T('budget-input').inputValue(),'400');
-await go({mode:'home'},'home-card-0');
-await T('home-card-0').click();
+await page.setViewportSize({width:1160,height:900});
+await go({mode:'home'},'home-quick-b1');
+await T('home-quick-b1').click();
 await T('editor-body').waitFor();
 await T('editor-price-panel').waitFor();
 assert.doesNotMatch(clean(await T('editor-price-panel').innerText()),/Presupuesto de/);
+await page.setViewportSize({width:360,height:800});
 
 await go({mode:'home',night:'1',scale:'1'},'home-budget');
 await T('home-budget').click();
@@ -176,7 +204,7 @@ await T('editor-body').waitFor();
 await T('editor-price-panel').waitFor();
 assert.match(clean(await T('editor-price-panel').innerText()),/Presupuesto de \$500/);
 await go({mode:'editor',night:'1',scale:'1'});
-assert.equal(await T('editor-price').inputValue(),'31.2');
+await waitTotal('31.2');
 adj117=clean(await T('editor-price-panel').innerText());
 assert.match(adj117,/Precio efectivo ×2\.60 · Igual a «\+160 %»/);
 total117=clean(await T('editor-total').innerText());
@@ -192,7 +220,7 @@ assert.equal(ev117.proposal,'q');
 assert.equal(ev117.id,'s1');
 if(ev117.value!==undefined) assert.equal(ev117.value,'4');
 assert.equal(await T('editor-qty-0').inputValue(),'4');
-assert.equal(await T('editor-price').inputValue(),'36.4');
+await waitTotal('36.4');
 total117=clean(await T('editor-total').innerText());
 assert.ok(total117.includes('36.4'));
 n117=await cnt();
@@ -202,15 +230,17 @@ assert.equal(ev117.kind,'qty');
 assert.equal(ev117.option,'A');
 assert.equal(ev117.id,'s1');
 assert.equal(ev117.value,'5');
-assert.equal(await T('editor-price').inputValue(),'41.6');
+await waitTotal('41.6');
 total117=clean(await T('editor-total').innerText());
 assert.ok(total117.includes('41.6'));
 n117=await cnt();
+await openPrice();
 await T('editor-price').fill('99.5');
 ev117=await waitNew(n117);
 assert.ok(['price','manual'].includes(ev117.kind));
 if(ev117.value!==undefined) assert.equal(ev117.value,'99.5');
-assert.equal(await T('editor-price').inputValue(),'99.5');
+await T('editor-price').blur();
+await waitTotal('99.5');
 n117=await cnt();
 await T('editor-minus-0').click();
 ev117=await waitNew(n117);
@@ -218,12 +248,12 @@ assert.equal(ev117.kind,'minus');
 assert.equal(ev117.option,'A');
 assert.equal(ev117.id,'s1');
 assert.equal(await T('editor-qty-0').inputValue(),'4');
-assert.equal(await T('editor-price').inputValue(),'99.5');
+await waitTotal('99.5');
 n117=await cnt();
 await T('editor-auto').click();
 ev117=await waitNew(n117);
 assert.equal(ev117.kind,'auto');
-assert.equal(await T('editor-price').inputValue(),'36.4');
+await waitTotal('36.4');
 adj117=clean(await T('editor-price-panel').innerText());
 assert.match(adj117,/\+160 %/);
 
@@ -237,19 +267,19 @@ await T('editor-rule-1').click();
 ev117=await waitNew(n117);
 assert.equal(ev117.kind,'rule');
 assert.equal(ev117.option,'A');
-assert.ok(Math.abs(Number(await T('editor-price').inputValue())-21.6)<1e-9);
+await waitTotal('21.6');
 adj117=clean(await T('editor-price-panel').innerText());
 assert.match(adj117,/\+80 %/);
 n117=await cnt();
 await T('editor-rule-2').click();
 ev117=await waitNew(n117);
 assert.equal(ev117.kind,'rule');
-assert.ok(Math.abs(Number(await T('editor-price').inputValue())-21)<1e-9);
+await waitTotal('21');
 n117=await cnt();
 await T('editor-rule-0').click();
 ev117=await waitNew(n117);
 assert.equal(ev117.kind,'rule');
-assert.equal(await T('editor-price').inputValue(),'31.2');
+await waitTotal('31.2');
 
 await go({mode:'editor',night:'1',scale:'1'});
 n117=await cnt();
@@ -258,7 +288,7 @@ ev117=await waitNew(n117);
 assert.equal(ev117.kind,'size');
 assert.equal(ev117.option,'A');
 assert.equal(await T('editor-qty-0').inputValue(),'2');
-assert.ok(Math.abs(Number(await T('editor-price').inputValue())-10.4)<1e-9);
+await waitTotal('10.4');
 
 await go({mode:'editor',night:'1',scale:'1'});
 for(const [id,kind] of [['editor-save','save'],['editor-preview','preview'],['editor-book','book']]){
@@ -327,15 +357,17 @@ assert.equal(ev117.option,'B');
 
 await go({mode:'editor',night:'1',scale:'1'});
 n117=await cnt();
+await openPrice();
 await T('editor-price').fill('55.5');
 ev117=await waitNew(n117);
 assert.ok(['price','manual'].includes(ev117.kind));
+await T('editor-price').blur();
 n117=await cnt();
 await T('editor-description').fill('stale');
 ev117=await waitNew(n117);
 assert.equal(ev117.kind,'description');
 await page.evaluate(()=>document.dispatchEvent(new CustomEvent('lab-session',{detail:{workshop:'Z',sessionKey:'lab:Z',proposal:'q',value:'Z'},bubbles:true})));
-await page.waitForFunction(()=>document.querySelector('[data-testid="editor-price"]')?.value==='31.2');
+await waitTotal('31.2');
 assert.equal(await T('editor-description').inputValue(),'');
 assert.equal((await acts()).filter(e=>e.workshop==='W').length,0);
 assert.match(clean(await T('editor-price-panel').innerText()),/\+160 %/);
@@ -352,9 +384,70 @@ await go({mode:'editor',empty:'1',night:'1',scale:'1'});
 await T('editor-body').waitFor();
 assert.equal(await cnt(),0);
 assert.equal(await T('editor-qty-0').count(),0);
-const ep117=await T('editor-price').inputValue();
-assert.ok(ep117===''||Number(ep117)===0);
+assert.equal(clean(await T('editor-total').innerText()),'Revisar precio');
+assert.equal(await T('editor-price').count(),0);
+assert.equal(clean(await T('editor-title').innerText()),'Ramo a medida','custom header falls back to Ramo a medida');
 assert.ok(!/NaN|Infinity/.test(clean(await T('editor-body').innerText())));
+if(await T('editor-job').count()===0) await T('editor-job-toggle').click();
+await T('editor-job').fill('Aniversario');
+await page.waitForFunction(()=>document.querySelector('[data-testid="editor-title"]')?.textContent?.trim()==='Aniversario');
+await T('editor-name').fill('Ramo azul');
+await page.waitForFunction(()=>document.querySelector('[data-testid="editor-title"]')?.textContent?.trim()==='Ramo azul');
+for(const width of [360,390])for(const night of [0,1]){
+  await page.setViewportSize({width,height:width===390?844:800});
+  await go({mode:'editor',empty:'1',night,scale:'2'});
+  const splitAudit=await page.evaluate(()=>{
+    const targets=['editor-title','editor-price-name','editor-card-name'].map((id,index)=>{
+      const matches=[...document.querySelectorAll(`[data-testid="${id}"]`)];
+      if(matches.length!==1)return {id,count:matches.length,heading:false,lines:[],words:[]};
+      const el=matches[0];
+      const own=[...el.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());
+      const text=own?own.textContent:el.textContent;
+      const node=own??el.firstChild;
+      const lines=[]; let curTop=null; let cur='';
+      if(node&&node.nodeType===3){
+        for(let i=0;i<text.length;i++){
+          const range=document.createRange(); range.setStart(node,i); range.setEnd(node,i+1);
+          const rect=range.getBoundingClientRect(); if(rect.width===0&&rect.height===0)continue;
+          const top=Math.round(rect.top);
+          if(curTop===null||Math.abs(top-curTop)<=2){cur+=text[i]; if(curTop===null)curTop=top;}
+          else{lines.push(cur);cur=text[i];curTop=top;}
+        }
+      }
+      if(cur)lines.push(cur);
+      return {
+        id,
+        count:1,
+        heading:el.getAttribute('role')==='heading'||/^h[1-6]$/i.test(el.tagName),
+        lines,
+        words:lines.join(' ').trim().split(/\s+/),
+      };
+    });
+    const actions=['editor-total','editor-price-edit','editor-save','editor-book'].map(id=>[id,document.querySelectorAll(`[data-testid="${id}"]`).length]);
+    const textOf=el=>String(el.textContent??'').replace(/\s+/g,' ').trim();
+    const headingTitles=[...document.querySelectorAll('[role="heading"]')]
+      .filter(el=>textOf(el)==='Ramo a medida')
+      .map(el=>el.getAttribute('data-testid'));
+    return {
+      targets,
+      actions,
+      headingTitles,
+      oldRecipeAction:document.querySelectorAll('[data-testid="editor-newModel"]').length,
+      scrollW:document.documentElement.scrollWidth,
+      innerW:innerWidth,
+    };
+  });
+  assert.deepEqual(splitAudit.targets.map(t=>[t.id,t.count]),[['editor-title',1],['editor-price-name',1],['editor-card-name',1]],`${width} ${night} one header, one price title and one card title`);
+  for(const hit of splitAudit.targets){
+    if(hit.id!=='editor-card-name')assert.equal(hit.heading,true,`${width} ${night} ${hit.id} is a heading`);
+    assert.deepEqual(hit.words,['Ramo','a','medida'],`${width} ${night} ${hit.id} keeps «medida» whole`);
+    assert.ok(hit.lines.length<=2,`${width} ${night} ${hit.id} reflows by words only`);
+  }
+  assert.deepEqual(splitAudit.headingTitles,['editor-title','editor-price-name'],`${width} ${night} semantic headings carry the two titles once each`);
+  assert.deepEqual(splitAudit.actions,[['editor-total',1],['editor-price-edit',1],['editor-save',1],['editor-book',1]],`${width} ${night} unique footer actions and price`);
+  assert.equal(splitAudit.oldRecipeAction,0,`${width} ${night} saved bouquet is not on the recipe`);
+  assert.ok(splitAudit.scrollW<=splitAudit.innerW+1,`${width} ${night} 200% no horizontal overflow`);
+}
     const E117_TOL=2;
     const fsp=await import('node:fs/promises');
     const e117Ids=['editor-title','editor-price-panel','editor-cost','editor-refs','editor-price','editor-recipe','editor-qty-0','editor-total','editor-photo','editor-description','editor-footer'];
@@ -421,7 +514,7 @@ assert.ok(!/NaN|Infinity/.test(clean(await T('editor-body').innerText())));
       return {badOverflow,small,clipped,overlap:overlap(q,p)||overlap(q,m),missing:!q||!p||!m};
     });
     const e117Reach=async base=>{
-      for(const id of ['editor-compare','editor-removeOpt','editor-footer','editor-preview','editor-book']){
+      for(const id of ['editor-compare','editor-removeOpt','editor-footer','editor-preview','editor-save','editor-book','editor-price-edit']){
         const loc=T(id);
         if(await loc.count()===0)continue;
         await loc.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
@@ -445,14 +538,21 @@ assert.ok(!/NaN|Infinity/.test(clean(await T('editor-body').innerText())));
       assert.equal(a.overlap,false,`${base} stepper overlap`);
       assert.equal(a.missing,false,`${base} missing stepper`);
       if(state==='initial'&&o.width===360&&o.height===800&&o.scale===1){
-        for(const [id,y] of [['editor-price-panel',248.28],['editor-refs',489.81],['editor-footer',647]]){
-          const r=await box(id);
-          assert.ok(r,`${base} ${id}`);
-          assert.ok(Math.abs(r.y-y)<=E117_TOL,`${base} ${id} y ${r.y}`);
-        }
+        const recipe=await box('editor-recipe-board'),price=await box('editor-price-board'),card=await box('editor-card-board'),footer=await box('editor-footer');
+        assert.ok(recipe&&price&&card&&footer,`${base} boards and receipt`);
+        assert.ok(recipe.y<price.y&&price.y<card.y,`${base} mobile boards stack recipe, gain, card`);
+        const panel=await box('editor-price-panel'),refs=await box('editor-refs');
+        assert.ok(panel&&refs,`${base} price panel and margin tags`);
+        assert.ok(panel.y>=price.y-E117_TOL&&panel.y+panel.h<=price.y+price.h+E117_TOL,`${base} price panel inside green tablita`);
+        assert.ok(refs.y>=panel.y-E117_TOL&&refs.y+refs.h<=panel.y+panel.h+E117_TOL,`${base} margin tags inside gain tablita`);
+        assert.ok(footer.y>=0&&footer.y+footer.h<=o.height+E117_TOL,`${base} receipt reachable at phone bottom`);
+        const footerInner=await T('editor-footer').innerText();
+        assert.equal((footerInner.match(/\$31\.20/g)||[]).length,1,`${base} single visible price`);
+        assert.equal(await T('editor-price').count(),0,`${base} no price input until pencil`);
+        for(const id of ['editor-total','editor-price-edit','editor-save','editor-book']) assert.equal(await T('editor-footer').getByTestId(id).count(),1,`${base} ${id} in footer`);
       }
     assert.equal((await T('editor-compare').count()) + (await T('editor-removeOpt').count()), 1);
-    for (const id of ['editor-footer', 'editor-preview', 'editor-book']) {
+    for (const id of ['editor-footer', 'editor-preview', 'editor-book', 'editor-save', 'editor-total', 'editor-price-edit']) {
       assert.equal(await T(id).count(), 1);
     }
     await e117Reach(base);
@@ -468,7 +568,7 @@ assert.ok(!/NaN|Infinity/.test(clean(await T('editor-body').innerText())));
     };
     const combos=[];
     for(const width of WIDTHS)for(const night of [0,1])combos.push({width,height:width===390?844:width>=768?900:800,night,scale:1});
-    for(const width of [320,1024])for(const night of [0,1])combos.push({width,height:width>=768?900:800,night,scale:2});
+    for(const width of [320,360,390,1024])for(const night of [0,1])combos.push({width,height:width===390?844:width>=768?900:800,night,scale:2});
     for(const o of combos){
       await page.setViewportSize({width:o.width,height:o.height});
       for(const state of ['initial','stepped','two']){

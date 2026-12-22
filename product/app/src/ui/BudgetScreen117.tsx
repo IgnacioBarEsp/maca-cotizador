@@ -38,6 +38,7 @@ const NIGHT = {
 const PRESETS: readonly number[] = [400, 600, 800, 1200];
 const LABEL = '¿Cuánto quiere gastar? · MXN';
 const START_LABEL = 'Armar desde cero con este monto';
+const OTHER_LABEL = 'Otro monto';
 
 type BudgetScreenInnerProps117 = {
   data: BudgetData117;
@@ -196,7 +197,7 @@ function BudgetScreenInner117({
             },
           ]}
         >
-          Por presupuesto
+          Por monto
         </Text>
 
         <View
@@ -247,6 +248,29 @@ function BudgetScreenInner117({
           </View>
 
           <View style={styles.presets}>
+            <Pressable
+              testID="budget-other"
+              accessibilityRole="button"
+              accessibilityLabel={OTHER_LABEL}
+              onPress={() => setText('')}
+              style={[styles.preset, ring('other')]}
+            >
+              <Text
+                allowFontScaling={allowFontScaling}
+                style={[
+                  styles.presetText,
+                  presetWebText,
+                  {
+                    color: night ? colors.muted : '#324f67',
+                    fontFamily: headingFont,
+                    fontSize: sz(16.64),
+                    lineHeight: sz(21),
+                  },
+                ]}
+              >
+                {OTHER_LABEL}
+              </Text>
+            </Pressable>
             {PRESETS.map((pesos) => {
               const cents = pesos * 100;
               const label = mxn117(cents);
@@ -301,7 +325,7 @@ function BudgetScreenInner117({
           <Pressable
             testID="budget-start"
             accessibilityRole="button"
-            accessibilityLabel={START_LABEL}
+            accessibilityLabel={view.amountCents !== null ? `Armar uno desde cero con ${mxn117(view.amountCents)}` : START_LABEL}
             accessibilityState={{ disabled: startDisabled }}
             disabled={startDisabled}
             onPress={handleStart}
@@ -328,7 +352,7 @@ function BudgetScreenInner117({
                 },
               ]}
             >
-              {START_LABEL}
+              {view.amountCents !== null ? `Armar uno desde cero con ${mxn117(view.amountCents)}` : START_LABEL}
             </Text>
           </Pressable>
         </View>

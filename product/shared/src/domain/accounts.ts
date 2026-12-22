@@ -39,6 +39,7 @@ const ENTITY_PERMISSION: Record<EntityName, Permission | null> = {
   model: 'catalogo',
   client: null,
   quote: null,
+  quoteMarks118: null,
   order: 'pedidos',
   payment: 'pedidos',
   redemption: 'pedidos',

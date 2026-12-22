@@ -8,6 +8,11 @@ import {
  readStockAliases117,
 } from '../../shared/src/domain/stock-aliases117';
 import type { Fields } from '../../shared/src/protocol/types';
+import {
+ createQuoteMarks118,
+ QUOTE_ARCHIVED_FIELD118,
+ QUOTE_MARKS_ENTITY118,
+} from '../../shared/src/domain/quote-marks118';
 import { keyThumbprint, manifestKey, parseManifest } from '../src/backup-format';
 import type { Env } from '../src/env';
 import {
@@ -665,5 +670,38 @@ describe('workshop backup', () => {
   expect(pulledModel.fields['recipe']).toBe(JSON.stringify(recipe));
   expect(pulledQuote.fields['lines']).toBe(quote['lines']);
   expect(pulledQuote.fields['references']).toBe(quote['references']);
+ });
+
+ it('preserves a quote and its quoteMarks118 sidecar exactly through backup and restore', async () => {
+  const { a } = await seedRecords();
+  const quoteId = 'quote-' + crypto.randomUUID();
+  const quote = quoteFields(a, 1250, { title: 'Cotización con marca ficticia' });
+  const archivedAt = '2026-11-20T12:00:00Z';
+  const marks = createQuoteMarks118(quoteId, a.link.uid, '2026-11-13T18:00:00Z', {
+   [QUOTE_ARCHIVED_FIELD118]: archivedAt,
+  });
+  await a.engine.create('quote', quoteId, quote);
+  await a.engine.create(QUOTE_MARKS_ENTITY118, quoteId, marks);
+  expect((await a.engine.sync()).state).toBe('synced');
+
+  const sourceRows = await recordRows(env.DB);
+  const quoteBefore = sourceRows.find((row) => row.entity === 'quote' && row.id === quoteId);
+  const markBefore = sourceRows.find((row) => row.entity === QUOTE_MARKS_ENTITY118 && row.id === quoteId);
+  if (!quoteBefore || !markBefore) throw new Error('Missing quote or quoteMarks118 before backup');
+  expect(quoteBefore.deleted_at).toBeNull();
+  expect(markBefore.deleted_at).toBeNull();
+  expect(JSON.parse(quoteBefore.fields)).toEqual(quote);
+  expect(JSON.parse(markBefore.fields)).toEqual(marks);
+
+  const receipt = await backupWorkshop(env, step, '2026-12-15', workshop);
+  await restoreWorkshop(env.KV, env.OTHER_DB, receipt, privateKey);
+
+  const restoredRows = await recordRows(env.OTHER_DB);
+  const restoredQuote = restoredRows.find((row) => row.entity === 'quote' && row.id === quoteId);
+  const restoredMark = restoredRows.find((row) => row.entity === QUOTE_MARKS_ENTITY118 && row.id === quoteId);
+  expect(restoredQuote).toEqual(quoteBefore);
+  expect(restoredMark).toEqual(markBefore);
+  expect(JSON.parse(restoredMark!.fields)).toEqual(marks);
+  expect(JSON.parse(restoredQuote!.fields)).toEqual(quote);
  });
 });

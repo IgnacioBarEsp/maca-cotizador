@@ -1,4 +1,4 @@
-// Fictitious offline data for the Club Florece walkthrough (#199, P-28). Gate mounts the production shell and routes.
+// Fictitious offline data for the Club Florece v1.18 walkthrough (#645). Mounts the current web shell.
 import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
 import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
 import { PublicSans_500Medium } from '@expo-google-fonts/public-sans/500Medium';
@@ -11,19 +11,22 @@ import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, type CatalogDeps } from '../../src/catalog/repository';
-import { CLUB_META } from '../../src/club/clubFlorece';
+import { CLUB_META, readEntityRedemptions } from '../../src/club/clubFlorece';
 import type { Payment } from '../../src/order/payments';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, saveClient } from '../../src/quote/repository';
+import { ConnectedQuote117 } from '../../src/shell/ConnectedQuote117';
 import type { SessionApi } from '../../src/shell/useSession';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 
+const WORKSHOP = 'taller-ficticio-club';
+const AUTHOR = 'florista-ficticia-club';
 const store = new MemoryRecordStore();
 const transport = new UnlinkedTransport();
 const newId = () => crypto.randomUUID();
 const deps: CatalogDeps = {
-  store, newId, now: () => '2026-12-14T18:00:00Z', author: 'florista-ficticia',
-  engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
+  store, newId, now: () => '2026-12-14T18:00:00Z', author: AUTHOR,
+  engine: new SyncEngine(store, transport, { deviceId: 'fixture-club', deviceCode: 'L0' }, newId),
 };
 const browser = globalThis as typeof globalThis & Record<string, unknown>;
 const line = { name: 'Peonía ficticia', qty: '4', measure: 'unidad', unitsPerPackage: 1, recipeUnit: 'tallo' };
@@ -33,8 +36,8 @@ async function seed() {
     entity: 'setting', id: SETTING_ID, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false, fields: SEED_SETTINGS,
   }], {});
   const ids: Record<string, string> = {};
-  for (const name of ['Sofía', 'Elena', 'Inés']) {
-    const client = await saveClient(deps, null, { name: name + ' Ficticia', phone: '', channel: 'whatsapp', notes: '' });
+  for (const [name, phone] of [['Sofía', '+525550000101'], ['Elena', '+525550000102'], ['Inés', '+525550000103']] as const) {
+    const client = await saveClient(deps, null, { name: name + ' Ficticia', phone, channel: 'whatsapp', notes: '' });
     if (client.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
     ids[name] = client.id;
   }
@@ -47,10 +50,10 @@ async function seed() {
     orders.push({
       id, folio: 'D1-' + String(orders.length + 1).padStart(4, '0'), quoteId: newId(), clientId: ids[client]!, modelId: null,
       origin: 'propio', description, itemsCents: cents, shippingCents: 0, totalCents: cents, state, stateHistory: [],
-      modality: 'recoleccion', deliveryDate: day, shiftId: null, deliveryTime: null, createdAt, createdBy: deps.author,
+      modality: 'recoleccion', deliveryDate: day, shiftId: null, deliveryTime: null, createdAt, createdBy: AUTHOR,
       pending: false, practice: false, lines: [line] as unknown as OrderRecord['lines'], fields: {}, folioReview: false,
     });
-    if (paid) payments.push({ id: newId(), orderId: id, amountCents: paid, method: 'efectivo', effectiveDate: day, createdAt, createdBy: deps.author, note: null, reverses: null } as Payment);
+    if (paid) payments.push({ id: newId(), orderId: id, amountCents: paid, method: 'efectivo', effectiveDate: day, createdAt, createdBy: AUTHOR, note: null, reverses: null } as Payment);
   }
   // Sofía: 3 de 8 and one order for each calculated reason.
   order('Sofía', 'Ramo Alba', '2026-12-02');
@@ -61,41 +64,81 @@ async function seed() {
   order('Sofía', 'Detalle Brisa', '2026-11-19', { cents: 45000 });
   order('Sofía', 'Ramo Nube', '2026-02-18');
   // Elena: 8 de 8, ready to redeem.
-  for (let i = 1; i <= 8; i++) order('Elena', 'Ramo ' + i, `2026-${String(3 + i).padStart(2, '0')}-10`);
+  for (let index = 1; index <= 8; index += 1) order('Elena', 'Ramo ' + index, `2026-${String(3 + index).padStart(2, '0')}-10`);
   // Inés: redeemed card 1, gift delivered, then one counted order was cancelled: «debe 1».
-  for (let i = 1; i <= 7; i++) order('Inés', 'Ramo ' + i, `2026-${String(3 + i).padStart(2, '0')}-12`);
+  for (let index = 1; index <= 7; index += 1) order('Inés', 'Ramo ' + index, `2026-${String(3 + index).padStart(2, '0')}-12`);
   order('Inés', 'Ramo Luna Grande', '2026-12-08', { state: 'cancelado', cents: 94000 });
-  order('Inés', "D'tallito sorpresa", '2026-12-10', { cents: 0, paid: 0, id: `cf-${ids['Inés']}-1-r1` });
+  order('Inés', 'Detalle sorpresa', '2026-12-10', { cents: 0, paid: 0, id: `cf-${ids['Inés']}-1-r1` });
   const catalog = await loadCatalog(store);
   const quoteData = await loadQuotes(store);
-  return { catalog, quoteData, orderData: { ...readOrders([]), orders, payments } };
+  const baseOrderData = readOrders([]);
+  return { catalog, quoteData, orderData: { ...baseOrderData, orders, payments }, clientIds: ids };
 }
 
 let initial: ReturnType<typeof seed> | null = null;
-browser.clubMeta = async () => store.getMeta(CLUB_META);
+// Stable identities: `connectedQuote117` compares them when deciding whether Clientes stays mounted after a write.
+const session = { store, engine: deps.engine, images: transport, linkedCode: null, author: AUTHOR, dataScope: 'club-ficticio-645', hasCredential: () => true };
+const account = { uid: AUTHOR, name: 'Florista Ficticia', role: 'admin' as const, permissions: ['catalogo', 'pedidos'], pending: 0 };
 
-export function ClubFloreceFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
+browser.clubMeta = async () => store.getMeta(CLUB_META);
+browser.clubRedemptions = async () => readEntityRedemptions(await store.listRecords());
+browser.clubOrders = async () => {
+  const records = (await store.listRecords()).filter((record) => record.entity === 'order');
+  return records.map((record) => ({ id: record.id, fields: record.fields }));
+};
+
+export function ClubFloreceFixture({ Gate: _Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [message, setMessage] = useState('');
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   if (!fonts || !data) return null;
+  // Mounted browser fixture: local (unlinked) session so the queued Club write settles against the in-memory store
+  // without pretending this is a Worker end-to-end test. The real Worker path is covered in product/server.
   const api = {
-    ...data, phase: 'lista', welcomeReady: true, welcomeOpen: false, requestUnlock: async () => {}, session: { store, images: transport, linkedCode: null, dataScope: 'taller-ficticio', author: deps.author },
-    message, setMessage, pending: 0, ordersEnabled: true,
+    ...data,
+    phase: 'lista', welcomeReady: true, welcomeOpen: false, requestUnlock: async () => {},
+    session,
+    account,
+    accountPending: 0, message, setMessage, pending: 0, ordersEnabled: true, maxSecurity: false,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
-    failed: [], conflicts: [], recovered: [], remindersAvailable: false,
+    failed: [], conflicts: [], recovered: [], remindersAvailable: false, people: [], accountNote: '',
+    reread: async () => true,
+    sync: async () => {},
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
       try {
         const result = await action(deps);
-        const quoteData = await loadQuotes(store);
-        setData((current) => current && { ...current, quoteData });
+        const [quoteData, records] = await Promise.all([loadQuotes(store), store.listRecords()]);
+        const stored = readOrders(records);
+        setData((current) => {
+          if (!current) return current;
+          const baseOrders = current.orderData.orders;
+          const storedOrders = new Map(stored.orders.map((order) => [order.id, order]));
+          const basePayments = current.orderData.payments;
+          const storedPayments = new Map(stored.payments.map((payment) => [payment.id, payment]));
+          return {
+            ...current,
+            quoteData,
+            orderData: {
+              ...current.orderData, ...stored,
+              orders: [
+                ...baseOrders.map((order) => storedOrders.get(order.id) ?? order),
+                ...stored.orders.filter((order) => !baseOrders.some((entry) => entry.id === order.id)),
+              ],
+              payments: [
+                ...basePayments.map((payment) => storedPayments.get(payment.id) ?? payment),
+                ...stored.payments.filter((payment) => !basePayments.some((entry) => entry.id === payment.id)),
+              ],
+            },
+          };
+        });
         return result;
       } catch (error) {
+        browser.lastFixtureError = String(error);
         setMessage(String(error));
         return null;
       }
     },
   } as unknown as SessionApi;
-  return <SafeAreaProvider><Gate api={api} /></SafeAreaProvider>;
+  return <SafeAreaProvider><ConnectedQuote117 api={api} workshop={WORKSHOP} /></SafeAreaProvider>;
 }

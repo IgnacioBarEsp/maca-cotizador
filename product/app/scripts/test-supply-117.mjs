@@ -56,6 +56,10 @@ const roundNum=v=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*100)/100:
       await page.waitForFunction(([id,v])=>{const el=document.querySelector(`[data-testid="${id}"]`); return !!el&&String(el.value)===v;},[id,v]);
       assert.equal(await T(id).inputValue(),v);
     };
+    const waitTotal=async v=>{
+      await T('editor-total').waitFor({state:'visible'});
+      await page.waitForFunction(v=>{const e=document.querySelector('[data-testid="editor-total"]'); if(!e)return false; const n=Number((e.textContent||'').replace(/[^0-9.]/g,'')); return Number.isFinite(n)&&Math.abs(n-Number(v))<0.005;},String(v));
+    };
     const activeInfo=()=>page.evaluate(()=>{
       const d=document.querySelector('[data-testid="supply-dialog"]');
       const a=document.activeElement;
@@ -194,9 +198,9 @@ assert.equal((await T('supply-empty').innerText()).replace(/\s+/g,' ').trim(),'N
     const addUrl=page.url();
     assert.equal(await T('editor-qty-0').count(),0);
     await open(); await T('supply-row-s1').click(); await closed(); await expectCounters(1,0);
-    await waitValue('editor-qty-0','1'); await waitValue('editor-price','5.2');
+    await waitValue('editor-qty-0','1'); await waitTotal('5.2');
     await open(); await T('supply-row-s1').click(); await closed(); await expectCounters(2,0);
-    await waitValue('editor-qty-0','2'); await waitValue('editor-price','10.4');
+    await waitValue('editor-qty-0','2'); await waitTotal('10.4');
     assert.equal(page.url(),addUrl);
 
     await go({});
@@ -208,7 +212,7 @@ assert.equal((await T('supply-empty').innerText()).replace(/\s+/g,' ').trim(),'N
     await page.evaluate(()=>window.dispatchEvent(new Event('supply-reset')));
     await closed(); await expectCounters(0,0);
     assert.equal(await T('editor-qty-0').count(),0);
-assert.equal(await T('editor-price').count(),1); assert.equal(await T('editor-price').inputValue(),'');
+assert.equal(await T('editor-price').count(),0); assert.equal((await T('editor-total').innerText()).trim(),'Revisar precio'); assert.equal(await T('editor-price-edit').count(),1);
     await page.waitForTimeout(160);
     assert.equal(await T('supply-dialog').count(),0);
     assert.equal(await T('editor-qty-0').count(),0);

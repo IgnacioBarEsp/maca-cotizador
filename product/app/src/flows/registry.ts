@@ -27,6 +27,7 @@ export const FLOWS: FlowRegistry = {
     Receipt: { file: 'src/ui/OrderReceiptScreen.tsx', name: 'Comprobante del pedido' },
     ClientsScreen: { file: 'src/ui/ClientsScreen.tsx', name: 'Clientas' },
     ClientaScreen: { file: 'src/ui/ClientaScreen.tsx', name: 'Ficha de la clienta' },
+    ClientProfile117: { file: 'src/ui/ClientProfile117.web.tsx', name: 'Ficha web de la clienta v1.18' },
     ClientaFormScreen: { file: 'src/ui/ClientaFormScreen.tsx', name: 'Datos de la clienta' },
     CatalogScreen: { file: 'src/ui/CatalogScreen.tsx', name: 'Catálogo: Ramos · Flores e insumos' },
     RamoScreen: { file: 'src/ui/RamoScreen.tsx', name: 'Ficha del ramo' },
@@ -263,6 +264,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
         { screen: 'ClientaScreen', action: '«Llamar», «Escribir», abrir un pedido, «Editar» o «Nueva cotización»', result: 'La llamada, el mensaje, el pedido, sus datos o una cotización nueva', place: 'dato' },
         { screen: 'ClientaScreen', action: "Tocar «Club Florece · 3 de 8»: por qué cada pedido suma o no; con 8 de 8, «Canjear d'tallito sorpresa»", result: 'La tarjeta siguiente en 0 de 8, con «Deshacer» mientras el regalo no se entregue', place: 'hoja' },
         { screen: 'ClientaScreen', action: 'P-131 · En la ficha web v1.17, «Contactar» abre la hoja de canales: «Llamada» con el teléfono canónico y «WhatsApp» solo si el canal está declarado; «Instagram» queda inactivo sin handle confirmado y «Cerrar» o un rechazo devuelven el foco a «Contactar»', result: 'La llamada o WhatsApp reales se abren con el dato confirmado; sin dato válido no se crea enlace ni se simula un envío', place: 'hoja' },
+        { screen: 'ClientProfile117', action: 'Ficha web v1.18: «Cotizar para …», «Contactar», ver pedidos y cotizaciones, editar, nota interna y hoja de acciones con «Mover a la papelera»', result: 'La cotización con la clienta preseleccionada, los datos de contacto, el historial o la hoja de acciones; «Volver» regresa a Clientes', place: 'pantalla' },
         { screen: 'Reward117', action: 'Ficha web v1.17 › «Club Florece» con 8 de 8 › «Canjear arreglo sorpresa»; elegir el día, la hora y la tarjeta en «Elige la entrega» y «Confirmar canje»', result: 'La ficha con el jardín nuevo en 0 de 8 y «Regalo · tarjeta N» con «Deshacer canje», que pide confirmar, mientras el regalo no se entregue; sin jardín completo, «Ya no hay un jardín completo disponible.» y «Abrir la ficha»', place: 'pantalla' },
         { screen: 'ClientsScreen', action: 'P-133 #629 · Abrir la sugerencia de duplicado en su fila (dos (2) toques desde Clientes hasta decidir).', result: 'Comparar fichas con principal, notas, folios y sellos.', place: 'pantalla' },
         { screen: 'ClientsScreen', action: '«Reunir fichas» o «Mantener separadas», al pie de la comparación (dos (2) toques desde Clientes).', result: 'Ficha principal o listas separadas. Deshacer se enfoca tras el acuse.', place: 'dato' },
@@ -567,12 +569,55 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       remember: 'Mover a la papelera (hoja con «Conservar …» y el enlace rojo) no borra: el registro sale de las listas activas, el aviso «En Más → Papelera.» ofrece «Deshacer» y pedidos, pagos y cotizaciones lo siguen mostrando',
       exit: '«Conservar …» cierra la hoja sin escribir; «Deshacer» devuelve el registro movido; «Conservar cancelado» cierra la confirmación',
       endState: 'El registro en la papelera o de vuelta en su lista; el pedido reactivado en Agenda',
+    },
+    {
+      id: 'F1', name: 'Desde cero (v1.18)', tab: 'hoy',
+      trigger: 'Cotizar > «Desde cero» (Ramo a medida)',
+      steps: [
+        { screen: 'DraftEditor', action: 'Cotizar > «Desde cero»', result: 'Editor con receta en hoja blanca', place: 'pantalla' },
+        { screen: 'DraftEditor', action: 'Añadir flores e insumos, margen, descuento, tarjeta y recibo', result: 'Opción, receta, tamaño y foto conservados al guardar, compartir o entrar a Apartar pedido', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 8, source: 'codigo' },
+      remember: 'La opción, receta, tamaño, margen, descuento y foto privada', exit: 'Quitar una opción o línea ofrece Deshacer; Apartar conserva la opción elegida', endState: 'Cotización guardada o compartida con su tarjeta',
+    },
+    {
+      id: 'F2', name: 'Desde un ramo (v1.18)', tab: 'hoy',
+      trigger: 'Cotizar > «Desde un ramo» (Elige uno del catálogo)',
+      steps: [
+        { screen: 'PickBouquetScreen', action: 'Desde un ramo: buscar por ramo o flor, abrir filtros de orden y flores múltiples, elegir Todos/Favoritos/Más vendidos', result: 'Tarjetas en arco con precio o Revisar precio y tamaños ocultos fuera', place: 'pantalla' },
+        { screen: 'PickBouquetScreen', action: 'Elegir una tarjeta', result: 'Editor con ramo, tamaño y receta cargados', place: 'pantalla' },
+        { screen: 'DraftEditor', action: 'Ajustar, compartir o Apartar pedido', result: 'La opción elegida se conserva', place: 'dato' },
+      ],
+      taps: { usual: 3, long: 9, source: 'codigo' },
+      remember: 'Búsqueda, filtros, favorito y la opción elegida', exit: 'Quitar un filtro o borrar la búsqueda devuelve la lista; Volver conserva lo seleccionado', endState: 'Cotización abierta o guardada',
+    },
+    {
+      id: 'F3', name: 'Por monto (v1.18)', tab: 'hoy',
+      trigger: 'Cotizar > «Por monto» (Según el presupuesto)',
+      steps: [
+        { screen: 'PickBouquetScreen', action: 'Por monto: escribir monto, elegir rango u Otro monto y ordenar por precio', result: 'Ofertas que caben, No alcanzan plegado y Armar uno desde cero con $X', place: 'dato' },
+        { screen: 'DraftEditor', action: 'Elegir una oferta o armar desde cero con el monto', result: 'Editor con la receta y presupuesto elegidos', place: 'pantalla' },
+      ],
+      taps: { usual: 3, long: 7, source: 'codigo' },
+      remember: 'Monto escrito y oferta elegida', exit: 'Volver regresa a Cotizar sin perder el monto; elegir oferta abre el editor', endState: 'Borrador con presupuesto guardado',
+    },
+    {
+      id: 'F5', name: 'Mis cotizaciones (v1.18)', tab: 'hoy',
+      trigger: 'Cotizar > Ver todas o una fila reciente de Mis cotizaciones',
+      steps: [
+        { screen: 'OrdersScreen', action: 'Mis cotizaciones: buscar y filtrar por Todas, Esperan respuesta, Sin compartir, Vencidas, Apartadas o Archivadas', result: 'Hojas cuadriculadas con sello de estado agrupadas Esta semana y Antes', place: 'dato' },
+        { screen: 'OrdersScreen', action: 'Archivar, sacar del archivo o Mover a la papelera con confirmación', result: 'Se conserva todo; Mover a la papelera avisa En Más → Papelera. con Deshacer de 15 minutos', place: 'hoja' },
+        { screen: 'Bin555', action: 'Recuperar en la única Papelera de Más (F10, #648)', result: 'Vuelve a Archivadas si estaba archivada o a su estado activo', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 6, source: 'codigo' },
+      remember: 'Filtro y búsqueda; las marcas laterales quoteMarks118', exit: 'Archivar/sacar es reversible; Recuperar limpia solo binnedAt117 y exige administradora o Deshacer del mismo dispositivo', endState: 'Cotización activa, archivada o recuperada sin purga',
     }
   ],
   guarded: [
     { label: 'Salir sin guardar', file: 'src/ui/LeaveSheet117.tsx', kind: 'borra', guard: 'confirmar', issue: 597, how: 'Solo aparece cuando el borrador no se pudo guardar al salir; «Seguir editando» es la acción principal y conserva todo lo escrito' },
     { label: 'Mover a la papelera', file: 'src/ui/MoveToBin555.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'La hoja abre con el foco en «Conservar …»; mover no borra y el aviso «En Más → Papelera.» ofrece «Deshacer»' },
     { label: 'Mover a la papelera', file: 'src/ui/ClientProfile117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
+    { label: 'Borrar búsqueda', file: 'src/ui/Clients117.web.tsx', kind: 'borra', guard: 'sin-guardar', issue: 645, how: 'Solo limpia el texto del buscador de Clientes y devuelve el foco al campo; no borra ninguna ficha ni guarda nada' },
     { label: 'Quitar foto', file: 'src/ui/ClientForm117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 636, how: 'Quita la foto del borrador con «Deshacer» y foco en él; al guardar la retirada, la ficha enfoca «Deshacer» con la revisión posterior para devolverla sin pisar un cambio remoto' },
     { label: 'Descartar', file: 'src/ui/ClientForm117.web.tsx', kind: 'borra', guard: 'confirmar', issue: 636, how: 'Es la respuesta de la hoja «¿Guardar los cambios?» de F-10, junto a «Guardar» y «Seguir editando»; descarta lo editado sin guardarlo' },
     { label: 'Mover a la papelera', file: 'src/ui/Bouquets117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 555, how: 'Abre la hoja «Mover a la papelera», que no escribe hasta su enlace rojo; después el aviso ofrece «Deshacer»' },
@@ -690,5 +735,6 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Descartar …', file: 'src/ui/Notices117.web.tsx', kind: 'borra', guard: 'deshacer', issue: 96, how: 'Solo descarta el aviso de la bandeja personal en este navegador por cuenta y taller; «Deshacer» recibe el foco de inmediato y recupera el último aviso descartado. Si no se pudo guardar, el aviso se conserva' },
     { label: 'Descartar borrador', file: 'src/ui/QuoteDesk117.tsx', kind: 'borra', guard: 'deshacer', issue: 635, how: 'P-132: en Opciones de cotización abre la hoja «¿Descartar el borrador?», que dice «Se quitará de Mis cotizaciones.» y «Volver» regresa al menú; «Descartar» confirma y, tras el acuse de la misma cotización, vuelve a Mis cotizaciones con el aviso «Deshacer» enfocado y persistente que recupera el borrador con su folio, receta y fotos' },
     { label: 'Descartar', file: 'src/ui/QuoteDesk117.tsx', kind: 'borra', guard: 'deshacer', issue: 635, how: 'P-132: confirma el descarte en la hoja «¿Descartar el borrador?»; tras el acuse válido de la misma cotización vuelve a Mis cotizaciones y el aviso ofrece «Deshacer» enfocado mientras accesible, que recupera el borrador con su mismo folio, receta y fotos y devuelve el foco a la ficha; una escritura pendiente no cuenta como éxito' },
+    { label: 'Mover a la papelera', file: 'src/ui/DraftList117.tsx', kind: 'borra', guard: 'deshacer', issue: 647, how: 'F5 v1.18: la acción visible de la fila abre la hoja «Mover a la papelera» con «Conservar» y confirmación; no borra ni purga, avisa «En Más → Papelera.» con «Deshacer» durante los 15 minutos del mismo dispositivo y la recuperación vive en la única Papelera de Más (F10, #648)' },
   ],
 };

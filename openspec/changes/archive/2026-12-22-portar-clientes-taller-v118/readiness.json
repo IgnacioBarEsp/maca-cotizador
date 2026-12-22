@@ -1,0 +1,299 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 645,
+  "change": "portar-clientes-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-clientes-taller-v118 --strict --no-interactive: PASS; 4/4 artefactos y specs válidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-22-portar-clientes-taller-v118: proposal.md, TLDR.md, design.md, tasks.md, brownfield-baseline.md, readiness.json, residency-state-review.json y specs/*/spec.md presentes.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Único enlace en los artefactos: URL pública exacta de #645 en proposal.md; sin enlaces relativos nuevos rotos.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "Sin documentos críticos nuevos; docs/residencia/README.md mantiene a dos saltos 10-flujos.md y 11-galeria.md (P-134), y el change referencia #645.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Solo datos ficticios y fotos sintéticas; fuentes privadas saneadas no enlazadas ni versionadas; private-sources PASS (16 carpetas privadas ignoradas, 0 rastreadas).",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "Edge Clientes+Club 10/10 PASS (6 Clientas + 4 Club montados con MemoryRecordStore + puertos en memoria, sin Worker e2e, etiquetados así); QA independiente candidato 10/10; app 3380/3380 PASS (maxWorkers=2), worklets+useSession aislados 86/86 PASS, shared 1078/1078 PASS; refs #645 #issuecomment-7932013305 y #issuecomment-7931529630.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge 10/10 con reducedMotion reduce: foco en Deshacer y retorno de ?; 48 px y 200 % sin cortes; aviso de reunificación centrado sin transform; refs #645 #issuecomment-7932013305 y #issuecomment-7931529630.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "QA independiente sobre candidato: Edge Clientes+Club 10/10 PASS; comparación visual con las capturas privadas ficticias de referencia y capturas del candidato sin versionar; ref #645 #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge 10/10 PASS: 360/390/1280 a 200 %, 0 px de desborde y 0 cortes; división desde 1100 px con scroll y selección preservados; QA confirmó seis combinaciones de tema/ancho; ref #645 #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/server/test/client-phone117.test.ts 5/5 PASS; Workerd 120 PASS y phone Workerd 5/5 PASS; reglas por canal en create/update y no fusión automática; refs #645 #issuecomment-7931529630 y #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "client-phone117.test.ts: WhatsApp/Teléfono sin número, teléfono inválido, cinco canales vacíos, cambio de canal/teléfono rechazado atómicamente sin escritura parcial y fila legacy rechazada al cambiar a canal obligatorio; E2E negativo de teléfono PASS; refs #645 #issuecomment-7931529630 y #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Shared 1078/1078 PASS; client-phone117: fila legacy WhatsApp sin teléfono edita nombre/notas, canal legacy plataforma se conserva sin coerción y puede pasar a opcional sin número; Workerd 120 PASS; sin migración destructiva.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "E2E local con Edge, HttpTransport real, Worker Wrangler fijado y D1 migrado: alta, normalización, recarga, dedupe sin segunda escritura y proyección D1 de reunión activa/revertida PASS; refs #645 #issuecomment-7931529630 y #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Sin migración de esquema; E2E con D1 migrado y Workerd 120 PASS conservan lectura/escritura de filas legacy y fichas existentes; ref #645 #issuecomment-7931529630.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Git apply --reverse --check y --check en c8eb86f9. Reversa a c8eb86f9 con la misma D1 ficticia y pull autenticado de la ficha creada por candidato. https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Workerd 120 PASS y app 3380/3380 PASS; E2E D1 confirma proyección de reunión y su reversión; pruebas preservan historial, pedidos, cotizaciones, sellos, canjes y canales legacy; ref #645 #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "club117/clubFlorece 49/49 PASS (reintento, ACK exacto, deshacer/rehacer, L0 y D1); Edge 10/10 incluye reintento de reunificación y canje/deshacer; E2E Reunir/Deshacer PASS; refs #645 #issuecomment-7932013305.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645",
+      "justification": "Gate DoR #645 PASS 13/13 y proposal.md enlaza la URL exacta del issue; referencias de evidencia #645 #issuecomment-7932013305 y #issuecomment-7931529630.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Revisión independiente de código y diseño, sin bloqueantes ni mayores abiertos. Se probaron las correcciones de contrato legacy, Club local/vinculado, reflujo y foco.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Revisión de UI, documentación, contrato y datos contra P-134, pruebas del candidato y D1 ficticio.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Alcance y responsabilidades contrastados con D-064/P-134, #645 y #651. Guías preservadas y fuentes privadas fuera del historial.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-clientes-taller-v118/design.md",
+      "justification": "Decisiones registradas en design.md y brownfield-baseline.md: L0 proyecta canje/deshacer local, fixture montado con MemoryRecordStore + puertos en memoria (sin Worker e2e), aviso de reunificación centrado sin transform para movimiento reducido y teléfono condicional solo en create/update con contexto.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932013305",
+      "justification": "QA independiente sobre candidato: Edge Clientes+Club 10/10 PASS con capturas privadas ficticias de referencia y del candidato fuera del repo, sin versionar.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Edge con árbol accesible, diálogos nombrados, Enter/Escape y foco devuelto a Cotizar y Contactar en seis combinaciones. Además reglas del Club y Deshacer. No se ejecutó un lector de pantalla externo.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Edge con datos ficticios y pruebas de fallos/reintento, espera de acuse, perfiles en carga/sin coincidencias, cancelación si cambia sesión y canje/deshacer L0 sin conectividad.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Alta valida teléfono según canal; update fusionado rechaza escritura parcial y acepta ediciones ajenas al contacto de legado. Workerd completo 794/794.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932013305",
+      "justification": "E2E real local con Edge, HttpTransport, Worker Wrangler fijado y D1 migrado: teléfono/alta/dedupe/normalización/recarga y reunión activa→revertida PASS (refs #645 #issuecomment-7931529630 y #issuecomment-7932013305).",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-clientes-taller-v118/design.md",
+      "justification": "Decisión registrada: canales legacy/plataforma se conservan sin coerción; fila legacy WhatsApp sin teléfono sigue editable si no cambia contacto; sin migración destructiva.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Ignacio autorizó la entrega completa en #596 y D-051. No se reescriben registros ni se cambia su retención.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "Reversa de Worker con Wrangler fijado, misma D1 ficticia persistente, enlace previo y lectura de la ficha escrita por candidato desde c8eb86f9.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+      "justification": "La prueba de ficha y cotizar verifica nota interna y externalShares vacío. Se usa foto ficticia, sin nueva publicación, acceso ni retención. private-sources PASS.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "spec-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645",
+      "justification": "Revisión previa registrada en #645: OpenSpec 4/4 y validación estricta PASS, sin Blockers/Majors para implementar.",
+      "profileCondition": null
+    },
+    {
+      "id": "real-e2e-flow",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932013305 ; https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7931529630",
+      "justification": "E2E local real con Edge, HttpTransport, Worker Wrangler fijado y D1 migrado: teléfono/alta/normalización/recarga/dedupe sin segunda escritura (#issuecomment-7931529630) y Reunir/Deshacer con proyección D1 activa→revertida (#issuecomment-7932013305); QA independiente candidato: Edge Clientes+Club 10/10 (montados MemoryRecordStore + puertos en memoria), app 3380/3380, worklets+useSession 86/86, shared 1078/1078, app tsc PASS, phone Workerd 5/5.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "legacy-edge-fixtures",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932013305",
+      "justification": "test-client-relationships.mjs (6) y test-club-florece.mjs (4) adaptados al shell vigente con datos ficticios: Edge 10/10 PASS; conservan privacidad, Club y reintentos; montados con MemoryRecordStore + puertos en memoria (sin Worker e2e) y etiquetados así.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-clientes-taller-v118/tasks.md",
+      "justification": "App 3380/3380 PASS (maxWorkers=2), worklets+useSession aislados 86/86 PASS, shared 1078/1078 PASS, app/server/shared tsc --noEmit PASS; Workerd 120 PASS y phone Workerd 5/5 PASS; club117/clubFlorece 49/49 PASS. Workerd completo 794/794, publicación web 92/92 en Git Bash.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-clientes-taller-v118/tasks.md",
+      "justification": "openspec validate estricto PASS; node scripts/check-residency-state.mjs --change portar-clientes-taller-v118 PASS (residency-state-review + private-sources); npm run residency:state:check sin --change falla solo por los 24 changes activos preexistentes de la base, ajeno a este change; gate de archivo pendiente para Codex.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los cambios de #645 en la UI web de Clientes/Club, la validación compartida, las pruebas y los artefactos. No hay migración destructiva ni reescritura de fichas, canales legacy, historial, pedidos, cotizaciones, sellos, canjes, retratos o sesiones; todos permanecen intactos y legibles.",
+    "status": "verified",
+    "evidence": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+    "justification": "Git apply --reverse --check y --check en c8eb86f9. Reversa a c8eb86f9 con la misma D1 ficticia y pull autenticado de la ficha creada por candidato."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

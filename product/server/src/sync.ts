@@ -81,6 +81,13 @@ import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, rever
 import { deliveryEditProblem117, isDeliveryEditFields117 } from '../../shared/src/domain/delivery-edit117';
 import { ACCEPTED_VERSION, FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
+import {
+  QUOTE_ARCHIVED_FIELD118,
+  QUOTE_BINNED_FIELD117,
+  QUOTE_MARKS_ENTITY118,
+  isQuoteBinned118,
+  quoteMarksPatchProblem118,
+} from '../../shared/src/domain/quote-marks118';
 import { newOrderTrack117, TRACK_PERMISSION117, type TrackWrite117 } from '../../shared/src/domain/tracking117';
 import { can, permissionFor } from '../../shared/src/domain/accounts';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
@@ -119,7 +126,7 @@ export {
   quoteDraftDiscardEnabled117,
 };
 
-const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment', 'redemption'];
+const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'quoteMarks118', 'order', 'payment', 'redemption'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
@@ -1247,8 +1254,12 @@ async function planOperation(
       if (op.entity === 'order') delete recordFields.track117;
       const createProblem = validateRecord(op.entity, recordFields, { create: true }) ?? newImpossibleInstant(op.entity, null, recordFields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
-      if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
+      if ((op.entity === 'quote' || op.entity === 'quoteMarks118' || op.entity === 'client' || op.entity === 'order' || op.entity === 'redemption') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
+      }
+      if (op.entity === QUOTE_MARKS_ENTITY118) {
+        const markProblem = await quoteMarksWriteProblem118(env, device, op, current, null, nowIso);
+        if (markProblem) return invalid(op, markProblem, null);
       }
       if (op.entity === 'quote') {
         if (op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
@@ -1290,8 +1301,9 @@ async function planOperation(
       }
       if (op.entity !== 'order') {
         const clientProfileGuard = touchesClientProfile117(op) ? await liveEntityGuard117(env, device, permissionFor('client')) : undefined;
+        const markGuard = op.entity === QUOTE_MARKS_ENTITY118 ? [quoteMarksLiveGuard118(env, op.entityId)] : [];
         return {
-          statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)],
+          statements: [applied, ...markGuard, log(op.entity, op.entityId, 'create'), insertRecord(op.fields, op.entity === QUOTE_MARKS_ENTITY118 ? { entity: 'quote', id: op.entityId } : undefined)],
           ...(orderExtensions117Enabled(env) && changesTrackNew117(op.entity, op.fields) && { epochGuarded117: true }),
           ...(clientProfileGuard ? { counterGuard624: clientProfileGuard, epochGuarded117: true } : {}),
         };
@@ -1420,7 +1432,11 @@ async function planOperation(
         // the CASE NULL and aborts the batch; Apartar keeps the un-incremented revision in this same check.
         const quoteCheckoutGuard = order.quoteCheckoutMarker === undefined
           ? ''
-          : ` AND last_op_id = ?2 AND json_extract(fields, '$.counterSale117') = ?10`;
+          : ` AND last_op_id = ?2 AND json_extract(fields, '$.counterSale117') = ?10
+             AND NOT EXISTS (
+               SELECT 1 FROM records m WHERE m.entity = 'quoteMarks118' AND m.id = ?4 AND m.deleted_at IS NULL
+                 AND json_extract(m.fields, '$.binnedAt117') IS NOT NULL
+             )`;
         // One log statement and one record statement keep checkout within the same budget as conversion alone.
         const checkoutLog = env.DB.prepare(
           `INSERT INTO change_log (entity, entity_id, kind, actor, at)
@@ -1479,6 +1495,13 @@ async function planOperation(
     case 'update': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
+      // #647: a quote in Papelera is inert for every quote edit/send/answer/discard write; the same condition repeats
+      // atomically inside the batch. A concurrent move aborts that batch and the retry re-reads here as en_papelera.
+      if (op.entity === 'quote' && await quoteBinned118(env, op.entityId)) return invalid(op, 'en_papelera', current);
+      const quoteMarksProblem = op.entity === QUOTE_MARKS_ENTITY118
+        ? await quoteMarksWriteProblem118(env, device, op, current, parseFields(current), nowIso)
+        : null;
+      if (quoteMarksProblem) return invalid(op, quoteMarksProblem, current);
       const discardRequest = op.entity === 'quote' ? quoteDraftDiscardRequest117(op) : null;
       if (discardRequest && 'error' in discardRequest) return invalid(op, discardRequest.error, current);
       const discardIntent = discardRequest && !('error' in discardRequest) ? discardRequest : null;
@@ -1617,7 +1640,7 @@ async function planOperation(
         if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
       }
       // The server validates the resulting record, not only the patch (10-data-model §1).
-      const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
+      const mergedProblem = validateRecord(op.entity, merged, op.entity === 'client' ? { before } : undefined) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       // Mi página (#565): una foto de referencia de una cotización o un pedido nunca se publica.
       if (op.entity === 'setting' && (Object.hasOwn(op.fields, 'page117') || Object.hasOwn(op.fields, 'pagePosts117'))) {
@@ -2167,6 +2190,11 @@ async function planOperation(
         ...(restoreKey ? [JSON.stringify(restoreKey.values), op.entity, restoreKey.marker] : []),
       );
       const updateLog = log(op.entity, op.entityId, presentations ? PRESENTATIONS_LOG_KIND : 'update');
+      const quoteWriteGuards = op.entity === 'quote'
+        ? [quoteBinGuard118(env, op.entityId)]
+        : op.entity === QUOTE_MARKS_ENTITY118
+          ? [quoteMarksLiveGuard118(env, op.entityId)]
+          : [];
       const statements: D1PreparedStatement[] = refundPlan
         ? [
             ...platformReactivationGuard,
@@ -2182,6 +2210,7 @@ async function planOperation(
         : [
             ...platformReactivationGuard,
             ...(permission555 ? [papeleraPermissionGuard555(env, device, permission555)] : []),
+            ...quoteWriteGuards,
             applied,
             updateOrder,
             guard(),
@@ -2257,6 +2286,7 @@ async function planOperation(
 
     case 'delete': {
       if (!current) return invalid(op, 'unknown_record', null);
+      if (op.entity === 'quote' && await quoteBinned118(env, op.entityId)) return invalid(op, 'en_papelera', current);
       if (op.entity === 'quote' && Object.hasOwn(op.fields, DISCARD_117_FIELD)) {
         return invalid(op, 'bad_fields:discard117:estado', current);
       }
@@ -2306,6 +2336,7 @@ async function planOperation(
       }
       // Recheck within the write batch in case another device created a link or a profile group after the read.
       const statements = [
+        ...(op.entity === 'quote' ? [quoteBinGuard118(env, op.entityId)] : []),
         applied,
         env.DB.prepare(
           `UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ?
@@ -2791,8 +2822,13 @@ async function prepareOrder(
   } else if (state === 'confirmado' && !hasAdvanceOverride([], overridesOf(op.fields))) {
     return invalid(op, 'advance_reason_required', null);
   }
-  const quote = await readRow(env, 'quote', quoteId);
+  const { quote, marks: quoteMarks } = await readQuoteAndMarks118(env, quoteId);
   const before = quote && !quote.deleted_at ? parseFields(quote) : null;
+  // #647: a quote in Papelera is inert for Apartar, Mostrador or any conversion. The combined read keeps the D1
+  // budget unchanged and the batch guard repeats the check atomically if the sidecar lands while planning.
+  if (quoteMarks !== null && !quoteMarks.deleted_at && isQuoteBinned118(parseFields(quoteMarks))) {
+    return invalid(op, 'en_papelera', null);
+  }
   // #635: a marked draft is inert for Apartar or Mostrador; no order or payment may originate from it.
   if (hasDiscard117(before)) return invalid(op, 'bad_fields:discard117:estado', null);
   if (op.fields.booking117 != null && (before == null || quote?.deleted_at)) {
@@ -2879,11 +2915,15 @@ async function prepareOrder(
     if (counterClient) return invalid(op, counterClient, null);
     quoteWrites.push(log('quote', quoteId, quote ? 'update' : 'create'));
     if (quote) {
-      // A stale revision must abort, even if another writer changed the draft to an accepted quote.
+      // A stale revision or a quote moved to Papelera must abort, even if another writer changed the draft meanwhile.
       quoteWrites.push(env.DB.prepare(
-        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED} THEN ? END, received = ?,
+        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL AND ${CLIENT_NOT_DELETED}
+           AND NOT EXISTS (
+             SELECT 1 FROM records m WHERE m.entity = 'quoteMarks118' AND m.id = ? AND m.deleted_at IS NULL
+               AND json_extract(m.fields, '$.binnedAt117') IS NOT NULL
+           ) THEN ? END, received = ?,
          revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid() WHERE entity = 'quote' AND id = ?`,
-      ).bind(quoteRevision, newCounterClient, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null), op.opId, device.code, quoteId));
+      ).bind(quoteRevision, quoteId, newCounterClient, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null, quote.last_write ?? null), op.opId, device.code, quoteId));
     } else {
       quoteWrites.push(env.DB.prepare(
         `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
@@ -2979,6 +3019,7 @@ async function prepareOrder(
       quoteRevision,
       quoteWrites,
       extra: [
+        ...(counterFlow || op.counterQuote !== undefined ? [] : [quoteBinGuard118(env, quoteId)]),
         env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
         env.DB.prepare('UPDATE folios SET order_id = ? WHERE folio = ? AND order_id = ?').bind(op.entityId, reservedFolio, reservationId),
         env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0'),
@@ -3022,11 +3063,15 @@ async function prepareOrder(
     quoteWrites.push(log('quote', quoteId, 'update'));
     quoteWrites.push(env.DB.prepare(
       `UPDATE records SET fields = ?, received = ?, revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid()
-       WHERE entity = 'quote' AND id = ? AND revision = ? AND deleted_at IS NULL RETURNING *`,
+       WHERE entity = 'quote' AND id = ? AND revision = ? AND deleted_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM records m WHERE m.entity = 'quoteMarks118' AND m.id = ? AND m.deleted_at IS NULL
+             AND json_extract(m.fields, '$.binnedAt117') IS NOT NULL
+         ) RETURNING *`,
     ).bind(
       JSON.stringify(accepted),
       receivedInstants('quote', before, accepted, quote!.received, nowIso, quote!.received_fallback ?? null, quote!.last_write ?? null),
-      op.opId, device.code, quoteId, quoteRevision,
+      op.opId, device.code, quoteId, quoteRevision, quoteId,
     ));
     quoteRevision += 1;
   }
@@ -3041,6 +3086,7 @@ async function prepareOrder(
     quoteWrites,
     ...(counterFlow ? { counterSale: true, quoteCheckoutMarker: String(accepted.counterSale117) } : {}),
     extra: [
+      ...(counterFlow || op.counterQuote !== undefined ? [] : [quoteBinGuard118(env, quoteId)]),
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
       env.DB.prepare('UPDATE devices SET folio_high = MAX(folio_high, ?) WHERE id = ?').bind(n, device.id),
@@ -3586,6 +3632,107 @@ function validateReactivateRefund117(op: Operation, device: DeviceContext): stri
     ) return 'bad_reactivate_refund117';
     paymentIds.add(paymentId);
     reversalIds.add(reversalId);
+  }
+  return null;
+}
+
+/** #647: reads the sidecar mark row for a quote (or null) and whether it holds `binnedAt117`. */
+async function quoteMarksRow118(env: Env, quoteId: string): Promise<RecordRow | null> {
+  return readRow(env, QUOTE_MARKS_ENTITY118, quoteId);
+}
+
+/** #647: one D1 read returns both the canonical quote and its sidecar row (keeps the order-create budget tight). */
+async function readQuoteAndMarks118(
+  env: Env,
+  quoteId: string,
+): Promise<{ quote: RecordRow | null; marks: RecordRow | null }> {
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM records WHERE (entity = 'quote' AND id = ?) OR (entity = 'quoteMarks118' AND id = ?)",
+  ).bind(quoteId, quoteId).all<RecordRow>();
+  return {
+    quote: results.find((row) => row.entity === 'quote') ?? null,
+    marks: results.find((row) => row.entity === QUOTE_MARKS_ENTITY118) ?? null,
+  };
+}
+
+async function quoteBinned118(env: Env, quoteId: string): Promise<boolean> {
+  const row = await quoteMarksRow118(env, quoteId);
+  return row !== null && !row.deleted_at && isQuoteBinned118(parseFields(row));
+}
+
+/** Atomic guard: aborts a quote write/order-create batch if the quote went to Papelera meanwhile. */
+function quoteBinGuard118(env: Env, quoteId: string): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'quoteMarks118' AND id = ? AND deleted_at IS NULL
+         AND json_extract(fields, '$.binnedAt117') IS NOT NULL
+     )`,
+  ).bind(quoteId);
+}
+
+/** Atomic guard: a new/edited mark row requires the canonical quote alive, not anonymized and not discarded. */
+function quoteMarksLiveGuard118(env: Env, quoteId: string): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE NOT EXISTS (
+       SELECT 1 FROM records
+       WHERE entity = 'quote' AND id = ? AND deleted_at IS NULL
+         AND json_extract(fields, '$.anonymizedAt') IS NULL
+         AND json_extract(fields, '$.discard117') IS NULL
+     )`,
+  ).bind(quoteId);
+}
+
+/** #647: server checks for the sidecar mark row; quote content is never edited for convenience. */
+async function quoteMarksWriteProblem118(
+  env: Env,
+  device: DeviceContext,
+  op: Operation,
+  current: RecordRow | null,
+  before: Fields | null,
+  nowIso: string,
+): Promise<string | null> {
+  if (op.entity !== QUOTE_MARKS_ENTITY118) return null;
+  const problem = quoteMarksPatchProblem118(op.fields, op.kind === 'create' ? 'create' : 'update');
+  if (problem) return problem;
+  if (op.fields.quoteId !== undefined && op.fields.quoteId !== op.entityId) return 'bad_fields:quoteId:registro';
+  if (op.kind === 'create') {
+    if (op.fields.createdBy !== device.uid) return 'bad_fields:createdBy:autor';
+    const createdAt = typeof op.fields.createdAt === 'string' ? Date.parse(op.fields.createdAt) : Number.NaN;
+    if (!Number.isFinite(createdAt) || createdAt > Date.parse(nowIso) + FUTURE_DATE_MARGIN_MS) return 'bad_fields:createdAt:futuro';
+    for (const key of [QUOTE_ARCHIVED_FIELD118, QUOTE_BINNED_FIELD117] as const) {
+      const value = op.fields[key];
+      if (value === undefined || value === null) continue;
+      const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+      if (!Number.isFinite(parsed) || parsed > Date.parse(nowIso) + FUTURE_DATE_MARGIN_MS) return `bad_fields:${key}:futuro`;
+    }
+  }
+  const quote = await readRow(env, 'quote', op.entityId);
+  if (!quote || quote.deleted_at) return 'unknown_quote';
+  const quoteFields = parseFields(quote);
+  if (quoteFields.anonymizedAt != null) return 'anonymized';
+  if (hasDiscard117(quoteFields)) return 'bad_fields:discard117:estado';
+  if (op.kind === 'update' && current) {
+    const key = Object.keys(op.fields)[0] as typeof QUOTE_ARCHIVED_FIELD118 | typeof QUOTE_BINNED_FIELD117;
+    const value = op.fields[key];
+    const now = Date.parse(nowIso);
+    if (value !== null) {
+      const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+      if (!Number.isFinite(parsed) || parsed > now + FUTURE_DATE_MARGIN_MS) return `bad_fields:${key}:futuro`;
+    }
+    const wasBinned = before !== null && isQuoteBinned118(before);
+    if (key === QUOTE_BINNED_FIELD117) {
+      if (wasBinned) {
+        if (value !== null) return 'en_papelera';
+        const movedAt = current.last_write ? Date.parse(current.last_write) : Number.NaN;
+        const undo = op.prevOpId != null && op.prevOpId === current.last_op_id && current.updated_by === device.code
+          && Number.isFinite(movedAt) && now - movedAt < UNDO_WINDOW_555_MS;
+        return device.role === 'admin' || undo ? null : 'forbidden';
+      }
+      if (value === null) return device.role === 'admin' ? null : 'forbidden';
+      return null;
+    }
+    if (wasBinned && key === QUOTE_ARCHIVED_FIELD118) return 'en_papelera';
   }
   return null;
 }

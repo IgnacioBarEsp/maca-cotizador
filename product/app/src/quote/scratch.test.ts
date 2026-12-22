@@ -147,7 +147,7 @@ describe('Ramo especial (#49)', () => {
   // Revisión nube #49, B1: la tarjeta lleva la lista, pero enviar escribía la descripción del ramo (ninguno) y lanzaba.
   it('marcar como enviado un Ramo especial guarda la lista que vio la clienta, y la escrita a mano también', async () => {
     const { deps, catalog, rose, leaf } = await fixture();
-    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'whatsapp', phone: '', notes: '' });
+    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'visita', phone: '', notes: '' });
     if (client.status !== 'saved') throw new Error('sin clienta');
     const picks = [{ materialId: rose.id, qty: '12' }, { materialId: leaf.id, qty: '2' }];
     const saved = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, picks), { clientId: client.id }));
@@ -165,7 +165,7 @@ describe('Ramo especial (#49)', () => {
 
   it('sin la lista de la tarjeta, enviar un Ramo especial guarda la que se arma con su receta', async () => {
     const { deps, catalog, rose } = await fixture();
-    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'whatsapp', phone: '', notes: '' });
+    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'visita', phone: '', notes: '' });
     if (client.status !== 'saved') throw new Error('sin clienta');
     const saved = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '12' }]), { clientId: client.id }));
     const sent = await transitionQuote(deps, saved.id, 'enviada', { expected: saved });

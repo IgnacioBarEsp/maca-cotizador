@@ -107,6 +107,7 @@ export type ETextProps117 = {
   color?: string;
   style?: StyleProp<TextStyle>;
   title?: boolean;
+  testID?: string;
   children: ReactNode;
 };
 
@@ -118,6 +119,7 @@ export function EText({
   color,
   style,
   title = false,
+  testID,
   children,
 }: ETextProps117) {
   const c = ui117(look);
@@ -126,6 +128,7 @@ export function EText({
   const familyStyle = family === undefined ? null : { fontFamily: family };
   return (
     <Text
+      testID={testID}
       accessibilityRole={title ? 'header' : undefined}
       style={[
         {

@@ -1,25 +1,29 @@
 import { money117, date117 } from './publicCard117';
 import type { Card117 } from './publicCard117';
 
-const BLUE = '#163967';
-const GOLD = '#93682c';
-const MUTED = '#4f6076';
+const BROWN = '#2e2213';
+const MUTED = '#56432b';
+const ACCENT = '#8a4a22';
+const PAPER = '#fffdf6';
+const KRAFT = '#ecd9b6';
+const KRAFT_EDGE = '#c9ab78';
 
 const serif = (size: number): string => `${size}px Caslon400`;
 const sans = (size: number): string => `${size}px Jakarta400`;
 const sansBold = (size: number): string => `600 ${size}px Jakarta600`;
 
 const FONT_LIST: readonly string[] = [
-  serif(62),
+  serif(66),
+  serif(58),
+  serif(42),
+  serif(36),
+  sans(36),
+  sans(34),
   sansBold(26),
   sansBold(28),
   sansBold(36),
-  sans(36),
-  sans(35),
   sansBold(54),
   sans(38),
-  serif(38),
-  serif(40),
 ];
 
 async function loadFonts(): Promise<void> {
@@ -104,7 +108,7 @@ export async function renderCard117(card: Card117): Promise<{ canvas: HTMLCanvas
   const ops: Op[] = [];
   let y = 0;
 
-  const line = (text: string, font: string, color: string, lead: number, width = 922): void => {
+  const line = (text: string, font: string, color: string, lead: number, width = 880): void => {
     ctx.font = font;
     let str = '';
 
@@ -127,61 +131,69 @@ export async function renderCard117(card: Card117): Promise<{ canvas: HTMLCanvas
     }
   };
 
-  y = 56;
-  line('M A C A', serif(62), BLUE, 88);
-  line('C O T I Z A C I Ó N', sansBold(26), GOLD, 65);
+  y = 54;
+  line('M A C A', serif(66), BROWN, 74, 1000);
+  line('F l o r e r í a', sansBold(26), MUTED, 52, 1000);
+  y += 8;
 
   for (const [i, x] of card.options.entries()) {
     const image = images[i];
     if (image) {
       ops.push({ kind: 'image', image, y });
-      y += 735;
+      y += 760;
     }
 
     if (card.options.length > 1) {
-      line('OPCIÓN ' + (i + 1), sansBold(28), GOLD, 48);
+      line('OPCIÓN ' + (i + 1), sansBold(30), ACCENT, 44);
     }
 
     if (i === 0 && card.folio) {
-      line('Folio ' + card.folio, sansBold(36), BLUE, 62);
+      line('Folio ' + card.folio, sansBold(34), ACCENT, 54);
     }
 
-    line(x.name || 'Ramo a medida', serif(62), BLUE, 85);
-    line(x.size, sans(36), MUTED, 56);
+    line(x.name || 'Ramo a medida', serif(58), BROWN, 72);
+    line(x.size, sans(34), MUTED, 50);
 
     if (x.description.trim()) {
-      line(x.description.trim(), sans(35), MUTED, 49);
+      line(x.description.trim(), sans(34), MUTED, 46);
     }
 
-    y += 17;
+    y += 14;
 
-    line(money117(x.priceCents) + ' MXN', sansBold(54), BLUE, 79);
+    line(money117(x.priceCents) + ' MXN', sansBold(54), BROWN, 72);
     line(
       'Anticipo de ' + money117(x.depositCents) + '  ·  ' + card.percent + ' %',
-      sans(38),
-      GOLD,
-      86,
+      sans(36),
+      MUTED,
+      78,
     );
   }
 
-  line('Válida hasta el ' + date117(card.expiry), serif(38), BLUE, 65);
+  line('Válida hasta el ' + date117(card.expiry), serif(36), BROWN, 58);
 
   if (card.how === 'En la tarjeta') {
     if (!card.terms) throw new Error('Missing card terms');
-    line('Cómo comprar', serif(40), BLUE, 62);
-    line(card.terms, sans(36), MUTED, 52);
+    line('Cómo comprar', serif(38), BROWN, 54);
+    line(card.terms, sans(34), MUTED, 48);
   }
 
   if (y > 12000) throw new Error('Card height limit exceeded');
 
   canvas.width = 1080;
-  canvas.height = y + 65;
+  canvas.height = y + 76;
 
-  ctx.fillStyle = '#fffdf6';
+  ctx.fillStyle = KRAFT;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#cdb280';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(255,255,255,.055)';
+  for (let fy = 0; fy < canvas.height; fy += 9) {
+    ctx.fillRect(0, fy, canvas.width, 2);
+  }
+  ctx.strokeStyle = KRAFT_EDGE;
+  ctx.lineWidth = 3;
   ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+  ctx.strokeStyle = 'rgba(86,67,43,.25)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(35, 35, canvas.width - 70, canvas.height - 70);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
@@ -196,23 +208,37 @@ export async function renderCard117(card: Card117): Promise<{ canvas: HTMLCanvas
 
     const w = op.image.naturalWidth;
     const a = op.image.naturalHeight;
-    const scale = Math.min(952 / w, 690 / a);
+    const frameW = 700;
+    const frameH = 650;
+    const frameX = 540 - frameW / 2;
+    const scale = Math.min((frameW - 34) / w, (frameH - 64) / a);
+    const drawW = w * scale;
+    const drawH = a * scale;
+    const drawX = 540 - drawW / 2;
+    const drawY = op.y + 17 + (frameH - 64 - drawH) / 2;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(60,35,10,.28)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(frameX, op.y, frameW, frameH);
+    ctx.restore();
 
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(64, op.y, 952, 690, 24);
+    ctx.rect(frameX + 17, op.y + 17, frameW - 34, frameH - 64);
     ctx.clip();
-    ctx.drawImage(
-      op.image,
-      0,
-      0,
-      w,
-      a,
-      540 - (w * scale) / 2,
-      op.y + 345 - (a * scale) / 2,
-      w * scale,
-      a * scale,
-    );
+    ctx.fillStyle = '#efe5d8';
+    ctx.fillRect(frameX + 17, op.y + 17, frameW - 34, frameH - 64);
+    ctx.drawImage(op.image, drawX, drawY, drawW, drawH);
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(240,232,210,.86)';
+    ctx.save();
+    ctx.translate(540, op.y + 1);
+    ctx.rotate(-0.045);
+    ctx.fillRect(-105, -15, 210, 30);
     ctx.restore();
   }
 

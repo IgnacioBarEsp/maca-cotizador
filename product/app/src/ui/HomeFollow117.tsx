@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { HomeGlyph117 } from './HomeGlyph117';
-import { homeLayout117, todayLabel117, type HomeAction117, type HomeFeed117, type HomeLook117, type HomeOpen117, type HomeRow117 } from './quoteHome117';
+import { homeLayout117, type HomeAction117, type HomeFeed117, type HomeLook117, type HomeOpen117, type HomeRow117 } from './quoteHome117';
 
-type FollowProps117 = { look: HomeLook117; feed: HomeFeed117; onOpen: HomeOpen117 };
+type Quick117 = { id: string; name: string; sizeId: string | null; favorite: boolean };
+type FollowProps117 = { look: HomeLook117; feed: HomeFeed117; onOpen: HomeOpen117; quick?: readonly Quick117[] };
 type ButtonProps117 = { label: string; onPress: () => void; focusColor: string; style?: StyleProp<ViewStyle>; testID?: string; children: React.ReactNode };
 type Family117 = 'Jakarta400' | 'Jakarta600' | 'Caslon400';
 
@@ -38,9 +39,13 @@ const styles = StyleSheet.create({
   row: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 6, paddingHorizontal: 4 },
   rowBody: { flex: 1, minWidth: 0, gap: 2 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  quickCard: { position: 'relative', borderRadius: 2, marginTop: 16, paddingTop: 26, paddingBottom: 18, paddingHorizontal: 18 },
+  tape: { position: 'absolute', top: -8, width: 68, height: 19, borderRadius: 1, zIndex: 0 },
+  tapeLeft: { left: 12, transform: [{ rotate: '-7deg' }] },
+  tapeRight: { right: 12, transform: [{ rotate: '6deg' }] },
 });
 
-export function HomeFollow117({ look, feed, onOpen }: FollowProps117) {
+export function HomeFollow117({ look, feed, onOpen, quick = [] }: FollowProps117) {
   const { desktop } = homeLayout117(look.width, look.scale);
   const web = Platform.OS === 'web';
   const allow = !web;
@@ -48,6 +53,8 @@ export function HomeFollow117({ look, feed, onOpen }: FollowProps117) {
   const muted = look.night ? '#c1cfce' : '#516173';
   const gold = look.night ? '#efc17b' : '#895d22';
   const hairline = look.night ? '#556976' : '#dcd6c9';
+  const quickInk = look.night ? ink : '#2e2213';
+  const quickMuted = look.night ? muted : '#56432b';
   const txt = (size: number, family: Family117, color: string, weight: 'normal' | '600' = 'normal'): TextStyle => ({
     ...(look.fonts ? { fontFamily: family, fontWeight: 'normal' as const } : { fontWeight: weight }),
     fontSize: web ? size * look.scale : size, lineHeight: web ? size * 1.3 * look.scale : size * 1.3, color,
@@ -95,30 +102,47 @@ export function HomeFollow117({ look, feed, onOpen }: FollowProps117) {
     </>
   );
   if (!desktop) {
-    const summaryColor = look.night ? '#c9dfec' : '#204766';
-    const summarySize = look.width <= 350 ? 12.8 : look.width <= 670 ? 13.52 : 13.92;
-    const summaryGap = look.width <= 350 ? 4 : 6;
-    const todayText = todayLabel117(feed.today.length);
-    const summaryText = (text: string) => <Text allowFontScaling={allow} style={[txt(summarySize, 'Jakarta600', summaryColor, '600'), styles.shrink]}>{text}</Text>;
     return (
-      <View>
-        <View testID="home-summary" style={styles.summary}>
-          <FollowButton117 label={todayText} focusColor={gold} onPress={() => onOpen({ kind: 'agenda' })} testID="home-agenda" style={[styles.summaryButton, { gap: summaryGap }]}>
-            <HomeGlyph117 icon="cal" color={summaryColor} size={19} />
-            {summaryText(todayText)}
-          </FollowButton117>
-          <FollowButton117 label="Mis cotizaciones" focusColor={gold} onPress={() => onOpen({ kind: 'quotes' })} testID="home-quotes" style={[styles.summaryButton, { gap: summaryGap }]}>
-            <HomeGlyph117 icon="clock" color={summaryColor} size={19} />
-            {summaryText('Mis cotizaciones')}
-          </FollowButton117>
-        </View>
-        <View testID="home-follow" style={[styles.follow, styles.followBorder, look.night ? { borderTopColor: hairline, borderBottomColor: hairline } : null]}>{followBody}</View>
+      <View testID="home-follow" style={[styles.follow, styles.followBorder, { marginTop: 20 }, look.night ? { borderTopColor: hairline, borderBottomColor: hairline } : null]}>
+        {followBody}
       </View>
     );
   }
   return (
     <View testID="home-aside" style={[styles.aside, { paddingLeft: look.width <= 1170 ? 18 : 26 }, look.night ? { borderLeftColor: hairline } : null]}>
       <View testID="home-follow" style={styles.follow}>{followBody}</View>
+      <View
+        testID="home-quick"
+        style={[
+          styles.panel,
+          styles.quickCard,
+          look.night
+            ? { backgroundColor: '#3a2e20' }
+            : { backgroundColor: '#e6cc9f', boxShadow: '0 1px 2px rgba(0,0,0,.1), 0 14px 24px -16px rgba(60,35,10,.55)' },
+        ]}
+      >
+        <View pointerEvents="none" style={[styles.tape, styles.tapeLeft, { backgroundColor: look.night ? 'rgba(200,190,165,.35)' : 'rgba(240,232,210,.82)' }]} />
+        <View pointerEvents="none" style={[styles.tape, styles.tapeRight, { backgroundColor: look.night ? 'rgba(200,190,165,.35)' : 'rgba(240,232,210,.82)' }]} />
+        <View style={{ marginBottom: -2 }}>
+          <View style={[styles.head, { marginBottom: 8 }]}>
+            <Text allowFontScaling={allow} style={[txt(21.6, 'Caslon400', quickInk), styles.shrink]}>Para cotizar rápido</Text>
+          </View>
+          {quick.length === 0 ? (
+            <Text allowFontScaling={allow} style={[txt(14.72, 'Jakarta400', quickMuted), styles.shrink]}>Aún no tienes ramos en el catálogo.</Text>
+          ) : (
+            quick.map((item) => (
+              <FollowButton117 key={item.id} label={item.name} focusColor={gold} testID={`home-quick-${item.id}`}
+                onPress={() => onOpen({ kind: 'bouquet', id: item.id, sizeId: item.sizeId })} style={styles.row}>
+                <HomeGlyph117 icon="flower" color={look.night ? gold : '#5a3b12'} size={18} />
+                <View style={styles.rowBody}>
+                  <Text allowFontScaling={allow} style={[txt(17.12, 'Caslon400', quickInk), styles.shrink]}>{item.name}</Text>
+                  <Text allowFontScaling={allow} style={[txt(13.44, 'Jakarta400', quickMuted), styles.shrink]}>{item.favorite ? 'Favorito' : 'Del catálogo'}</Text>
+                </View>
+              </FollowButton117>
+            ))
+          )}
+        </View>
+      </View>
       <View testID="home-agenda" style={styles.panel}>
         <View style={{ borderTopWidth: 1, borderTopColor: hairline, paddingTop: 22.6, marginTop: -2, marginBottom: -2 }}>
           <View style={[styles.head, { gap: 6, marginBottom: 12, flexWrap: 'nowrap' }]}>
@@ -142,20 +166,6 @@ export function HomeFollow117({ look, feed, onOpen }: FollowProps117) {
             <Text allowFontScaling={allow} style={[txt(14.72, 'Jakarta600', ink, '600'), styles.shrink]}>Ver agenda</Text>
           </FollowButton117>
         </View>
-      </View>
-      <View testID="home-quotes" style={{ borderTopWidth: 1, borderTopColor: hairline, paddingTop: 22.6 }}>
-        <View style={[styles.head, { justifyContent: 'space-between', marginBottom: 12 }]}>
-          <Text allowFontScaling={allow} style={[txt(21.6, 'Caslon400', ink), styles.shrink]}>Borradores</Text>
-          <FollowButton117 label="Mis cotizaciones" focusColor={gold} onPress={() => onOpen({ kind: 'quotes' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <HomeGlyph117 icon="next" color={ink} size={18} />
-            <Text allowFontScaling={allow} style={[txt(14.72, 'Jakarta600', ink, '600'), styles.shrink]}>Mis cotizaciones</Text>
-          </FollowButton117>
-        </View>
-        {feed.drafts.length === 0 ? (
-          <Text allowFontScaling={allow} style={[txt(14.72, 'Jakarta400', muted), styles.shrink, { lineHeight: web ? 21.78 * look.scale : 21.78 }]}>Aquí podrás retomar lo que empieces.</Text>
-        ) : (
-          feed.drafts.slice(0, 2).map((row, index) => rowView(row, index, { kind: 'quote', id: row.id }))
-        )}
       </View>
     </View>
   );

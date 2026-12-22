@@ -1,0 +1,11 @@
+{
+  "kind": "feature",
+  "notes": "Sin deuda nueva de Clientes y Club. Marco móvil común ya planificado en #651. El aviso de Workerd de E-038/E-054 es de la base. Revisión en https://github.com/IgnacioBarEsp/maca-cotizador/issues/645#issuecomment-7932538086.",
+  "flow": "portar-clientes-taller-v118",
+  "date": "2026-12-21",
+  "schemaVersion": 1,
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": []
+}
