@@ -35,7 +35,7 @@ El catálogo muestra los ramos reales de MACA y se filtra por forma. Cada uno ti
 
 ### Cambia con la hora del día
 
-La página abre con la luz que hay en Zamora: día con pétalos, atardecer con ramas en flor, noche con estrellas y madrugada con luna. También se elige a mano, y el cielo recorre las horas intermedias.
+La página abre con la luz que hay en Zamora: día con pétalos, atardecer con ramas en flor, y noche y madrugada con luna y estrellas. También se elige a mano, y el cielo recorre las horas intermedias.
 
 <img src="docs/imagenes/landing-luces.webp" alt="La misma portada con sus cuatro luces: día, atardecer, noche y madrugada." width="100%">
 
@@ -55,7 +55,7 @@ La página abre con la luz que hay en Zamora: día con pétalos, atardecer con r
 
 ## La app del taller
 
-Las capturas son del **diseño v1.18, el definitivo**. La app ya se usa en producción y está pasando a este diseño por partes. Las clientas, los precios, las recetas y los pedidos que aparecen aquí son inventados.
+Las capturas son del **diseño v1.18, el definitivo**. La app ya está publicada y pasa a este diseño por partes, así que algunas pantallas de abajo todavía no se ven igual en la versión publicada. Las clientas, los precios, las recetas y los pedidos que aparecen aquí son inventados.
 
 ### Cotizar sin hacer cuentas
 
@@ -69,7 +69,7 @@ La agenda es un tablero de corcho: cada pedido es una nota con su foto, su hora,
 
 <img src="docs/imagenes/app-pedidos.webp" alt="Tres pantallas: la agenda en corcho, un pedido en preparación con sus pagos y la ficha de una clienta con cinco de ocho sellos." width="100%">
 
-En la computadora del taller, la agenda se vuelve de pared: una semana completa donde un pedido cambia de día con solo arrastrarlo.
+En la computadora del taller, el diseño v1.18 convierte la agenda en una de pared: la semana completa, donde un pedido cambia de día al arrastrarlo ([en desarrollo](https://github.com/IgnacioBarEsp/maca-cotizador/issues/656)).
 
 <img src="docs/imagenes/app-agenda-escritorio.webp" alt="La agenda semanal en computadora, con notas de colores por estado y el total por cobrar de cada día." width="100%">
 
@@ -106,9 +106,9 @@ flowchart LR
 ```
 
 - **Un solo lenguaje para la app:** TypeScript en la interfaz, el servidor y las reglas de negocio que comparten.
-- **Datos cuidados:** cifrados en cada dispositivo, con respaldos y permisos por persona. Las recetas, los costos y los datos de clientes de MACA nunca se guardan en este repositorio.
+- **Datos cuidados:** cifrados en cada dispositivo, con respaldos y permisos por persona. Las recetas, los costos y los datos de clientes de MACA se mantienen fuera del repositorio; los ejemplos son inventados.
 - **Costo mensual de cero:** la [arquitectura](docs/residencia/08-architecture-decision.md) se eligió para que la florería no pague por usarla.
-- **Cada cambio con su porqué:** más de 300 cambios fusionados, con especificación, pruebas y revisión.
+- **Cada cambio con su porqué:** más de 300 cambios fusionados; los del producto pasan por especificación, pruebas y revisión.
 
 ## Explorar el repositorio
 

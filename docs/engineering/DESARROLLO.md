@@ -20,7 +20,7 @@ El [índice de residencia](../residencia/README.md) reúne el plan y la evidenci
 
 ## Carpetas
 
-Qué contiene cada carpeta y quién es su dueño está en [«Carpetas del repositorio»](../../README.md#explorar-el-repositorio).
+Todo el proyecto vive en una sola carpeta, `MACA`, y los agentes empiezan siempre ahí. Qué contiene cada carpeta está en el [README](../../README.md#explorar-el-repositorio), al abrir «Carpetas del repositorio».
 
 Para compilar un APK local hace falta una ruta corta por el límite de Windows. Se crea con `git worktree add C:\mqa-<n> <rama>` y se quita con `git worktree remove` al terminar. La caché de Gradle vive en `C:\mg-112` y el SDK en `AppData\Local\MacaAndroidQA`. Las pruebas de una rama en el teléfono usan un release de la CI, no un APK local.
 
