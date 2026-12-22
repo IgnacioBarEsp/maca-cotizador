@@ -11,10 +11,21 @@ import { SETTING_ID } from '../../../shared/src/domain/seed';
 import { localDate } from '../../../shared/src/domain/quote';
 import { checkChoices545 } from './additions117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
+import { bookingChannelForClientChannel118 } from './booking118';
+import { readQuotes, type ClientRecord } from '../quote/repository';
 
 export type Booked117 = { id: string; folio: string; name: string; buyer: string; day: string; delivery: string; total: number; paid: number; balance: number; payment: Payment | null };
 
-type Loaded117 = { a: Agreed117; r: Rules117; existing: Booked117 | null; records: LocalRecord[]; payments: Payment[] };
+type Loaded117 = {
+  a: Agreed117;
+  r: Rules117;
+  existing: Booked117 | null;
+  records: LocalRecord[];
+  payments: Payment[];
+  clients: ClientRecord[];
+  orderDays: Record<string, number>;
+  orderHours: Record<string, number>;
+};
 
 function guard(props: ReviewProps117): void {
   if (!props.current()) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
@@ -76,9 +87,14 @@ export function projectOrder(record: LocalRecord, payments: readonly Payment[]):
     }
   }
   const sum = paymentSummary(total, own);
+  const deliveryTime = text(record.fields.deliveryTime);
+  const delivery =
+    record.fields.modality === 'envio'
+      ? 'A domicilio' + (booking.shift ? ' · ' + booking.shift : '')
+      : 'Recoge en tienda' + (deliveryTime ? ' · ' + deliveryTime : '');
   return {
     id: record.id, folio: text(record.fields.folio), name: text(record.fields.description), buyer: booking.buyer,
-    day: text(record.fields.deliveryDate), delivery: record.fields.modality === 'envio' ? 'A domicilio · ' + booking.shift : 'Recoge en tienda · ' + text(record.fields.deliveryTime), total,
+    day: text(record.fields.deliveryDate), delivery, total,
     paid: Number(sum.paid), balance: Number(sum.balance), payment,
   };
 }
@@ -124,12 +140,31 @@ async function loadBook117(deps: CatalogDeps, props: ReviewProps117): Promise<Lo
   const records = await deps.store.listRecords();
   const payments = readPayments(records);
   const existing = bookedFor(records, payments, props.proposal);
+  const book = readQuotes(records);
+  const clients = book.clients.filter((client) => client.binnedAt117 === undefined);
+  const orderDays: Record<string, number> = {};
+  const orderHours: Record<string, number> = {};
+  for (const record of records) {
+    if (record.entity !== 'order' || record.deleted || record.fields.state === 'cancelado') continue;
+    const day = text(record.fields.deliveryDate);
+    if (day) orderDays[day] = (orderDays[day] ?? 0) + 1;
+    const booking = readBooking117(record.fields.booking117);
+    const hour = (booking?.shift || text(record.fields.deliveryTime)).trim();
+    if (day && hour) orderHours[`${day}T${hour}`] = (orderHours[`${day}T${hour}`] ?? 0) + 1;
+  }
   await assertClean(deps, props.proposal, existing === null ? null : existing.id);
   guard(props);
-  return { a, r, existing, records, payments };
+  return { a, r, existing, records, payments, clients, orderDays, orderHours };
 }
 
-export async function readBook117(props: ReviewProps117): Promise<{ a: Agreed117; r: Rules117; existing: Booked117 | null }> {
+export async function readBook117(props: ReviewProps117): Promise<{
+  a: Agreed117;
+  r: Rules117;
+  existing: Booked117 | null;
+  clients: ClientRecord[];
+  orderDays: Record<string, number>;
+  orderHours: Record<string, number>;
+}> {
   guard(props);
   const loaded = await loadBook117(props.port.deps, props);
   guard(props);
@@ -140,7 +175,14 @@ export async function readBook117(props: ReviewProps117): Promise<{ a: Agreed117
       if (extra.kind === 'detail') detailIdeas.add(extra.name);
     }
   }
-  return { a: loaded.a, r: { ...loaded.r, detailIdeas: [...detailIdeas] }, existing: loaded.existing };
+  return {
+    a: loaded.a,
+    r: { ...loaded.r, detailIdeas: [...detailIdeas] },
+    existing: loaded.existing,
+    clients: loaded.clients,
+    orderDays: loaded.orderDays,
+    orderHours: loaded.orderHours,
+  };
 }
 
 export async function submitBook117(
@@ -156,31 +198,46 @@ export async function submitBook117(
     const loaded = await loadBook117(deps, props);
     if (loaded.existing !== null) return { saved: loaded.existing };
     if (!checkChoices545(props.ctx, b.extras ?? [])) throw new Error('Una opción adicional ya no está disponible. Vuelve a seleccionarla.');
+    const form: BookForm117 = {
+      ...b,
+      buyer: b.buyer.trim(),
+      channel: b.clientChannel ? bookingChannelForClientChannel118(b.clientChannel) : b.channel,
+    };
     const now = deps.now();
-    const res = assessBook117(b, loaded.a, loaded.r, now);
+    const res = assessBook117(form, loaded.a, loaded.r, now);
     if (res.error) throw new Error(res.error);
-    const day = b.day.trim();
+    const day = form.day.trim();
     if (!allowDuplicate) {
-      const duplicate = findDuplicate(loaded.records, loaded.payments, props.proposal, b.buyer, day, res.total);
+      const duplicate = findDuplicate(loaded.records, loaded.payments, props.proposal, form.buyer, day, res.total);
       if (duplicate !== null) return { duplicate };
     }
-  const normalizedReason = b.reason.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
-  const zero = res.amount === 0;
-  const finalReason = res.warnings.length === 0 ? (zero ? 'Sin anticipo requerido' : '') : normalizedReason;
+    const quoteClientId = typeof loaded.a.snapshot.clientId === 'string' ? loaded.a.snapshot.clientId : null;
+    const clientId = typeof form.clientId === 'string' && form.clientId.length > 0 ? form.clientId : quoteClientId;
+    if (clientId !== quoteClientId) {
+      if (clientId === null || !loaded.clients.some((client) => client.id === clientId)) {
+        throw new Error('La clienta elegida ya no está disponible. Vuelve a elegirla.');
+      }
+    }
+    const normalizedReason = form.reason.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
+    const zero = res.amount === 0;
+    const finalReason = res.warnings.length === 0 ? (zero ? 'Sin anticipo requerido' : '') : normalizedReason;
     const ruleOverrides = finalReason.length > 0 ? JSON.stringify([{ rule: 'anticipo', reason: finalReason, at: now, by: deps.author }]) : null;
     const receivedBy =
       res.amount > 0 &&
-      b.receivedBy !== undefined &&
-      b.receivedBy !== props.recorder &&
-      (props.receivers ?? []).includes(b.receivedBy)
-        ? b.receivedBy
+      form.receivedBy !== undefined &&
+      form.receivedBy !== props.recorder &&
+      (props.receivers ?? []).includes(form.receivedBy)
+        ? form.receivedBy
         : undefined;
     const booking: Booking117 = {
       version: loaded.a.version.trim(), option: loaded.a.option.trim(), answeredAt: loaded.a.answeredAt.trim(),
-      job: b.job.trim(), buyer: b.buyer.trim(), channel: b.channel, zone: b.ship ? b.zone.trim() : '', shift: b.ship ? b.shift.trim() : '',
-      driver: b.ship ? b.driver.trim() : '', surprise: b.ship ? b.surprise : false, paidAt: res.paidAt, reason: finalReason,
+      job: form.job.trim(), buyer: form.buyer.trim(), channel: form.channel,
+      zone: form.ship ? form.zone.trim() : '',
+      // Compatibilidad v1.17: sin hora se guarda el centinela 00:00 (fuera del horario 7–21 de v1.18); la UI v1.18 lo lee como «Sin hora».
+      shift: form.ship ? (res.shiftLabel || '00:00') : '',
+      driver: form.ship ? form.driver.trim() : '', surprise: form.ship ? form.surprise : false, paidAt: res.paidAt, reason: finalReason,
       ...(receivedBy === undefined ? {} : { receivedBy }),
-      ...(b.extras && b.extras.length > 0 ? { extras: b.extras } : {}),
+      ...(form.extras && form.extras.length > 0 ? { extras: form.extras } : {}),
     };
     const encoded = encodeBooking117(booking);
     if (encoded === null) throw new Error('Revisa los datos de la reserva.');
@@ -188,16 +245,18 @@ export async function submitBook117(
     const paid = res.amount > 0;
     if (paid && res.paidAt === null) throw new Error('La fecha de pago no es válida.');
     const initial = paid
-      ? { id: deps.newId(), fields: paymentFields({ amountCents: res.amount, method: b.method, effectiveDate: localDate(new Date(res.paidAt!)), note: null }, id, deps.author, now) }
+      ? { id: deps.newId(), fields: paymentFields({ amountCents: res.amount, method: form.method, effectiveDate: localDate(new Date(res.paidAt!)), note: null }, id, deps.author, now) }
       : undefined;
-    const shipping = b.ship;
+    const shipping = form.ship;
     const fields: Fields = {
-      ...loaded.a.snapshot, createdAt: now, createdBy: deps.author, quoteId: props.proposal,
+      ...loaded.a.snapshot, clientId, createdAt: now, createdBy: deps.author, quoteId: props.proposal,
       origin: 'propio', itemsCents: res.total - res.fee,
       shippingCents: res.fee, totalCents: res.total, modality: shipping ? 'envio' : 'recoleccion', deliveryDate: day,
-      deliveryTime: shipping ? null : clean(b.pickup), shiftId: res.shiftId, zoneId: res.zoneId,
-      address: shipping ? clean(b.addr) : null, addressRefs: shipping ? clean(b.details) : null,
-      recipientName: shipping ? clean(b.dest) : null, recipientPhone: null, cardMessage: clean(b.card),
+      deliveryTime: shipping ? null : (res.pickupTime ? res.pickupTime : '00:00'), shiftId: res.shiftId, zoneId: res.zoneId,
+      address: shipping ? clean(form.addr) : null, addressRefs: shipping ? clean(form.details) : null,
+      recipientName: shipping ? clean(form.dest) : null,
+      recipientPhone: shipping ? clean(form.phone ?? '') : null,
+      cardMessage: clean(form.card),
       pickupByOther: false, state: 'confirmado', stateHistory: '[]',
       ruleOverrides, booking117: encoded,
     };
@@ -205,7 +264,7 @@ export async function submitBook117(
     await deps.engine.createOrder(id, fields, undefined, initial, {
       workshop: props.ctx.data.workshop,
       current: () => props.current() && (!live || live()),
-    });
+    }, undefined, clientId !== quoteClientId && clientId !== null ? { clientId } : undefined);
     const after = await deps.store.listRecords();
     const saved = bookedById(after, readPayments(after), id, props.proposal);
     if (saved === null) throw new Error('No se pudo confirmar el pedido.');

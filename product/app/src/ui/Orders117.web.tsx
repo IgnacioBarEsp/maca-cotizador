@@ -6,6 +6,7 @@ import { PendingPayment117 } from './PendingPayment117.web';
 import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
+import { ordersStyle118 } from './ordersStyle118';
 import { trackStyle117 } from './trackStyle117';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { Payment } from '../order/payments';
@@ -73,8 +74,8 @@ const orderExtensions117Enabled = (): boolean =>
 
 function OrdersPermission117({ back }: { back: () => void }) {
   return (
-    <div className="answer117 book117 orders117" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117}</style>
+    <div className="answer117 book117 orders117 orders118" data-testid="orders-shell">
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118}</style>
       <div className="wrap">
         <div className="panel stack" data-testid="review-permission">
           <div className="row">
@@ -109,6 +110,7 @@ function OrdersBody117(props: Orders117Props) {
   const h = useOrders117(props);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [review, setReview] = useState(false);
+  const [cancelRequestId, setCancelRequestId] = useState<string | null>(null);
   const [platformOpen, setPlatformOpen] = useState(false);
   const [platformDetailFocus, setPlatformDetailFocus] = useState<PlatformDetailFocus117 | null>(null);
   const platformDetailFocusToken = useRef(0);
@@ -654,8 +656,8 @@ function OrdersBody117(props: Orders117Props) {
   const recoveryDisabled = recoverBusy || recoveringEdit || !canOrders;
 
   return (
-    <div ref={shellRef} className="answer117 book117 orders117" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117}</style>
+    <div ref={shellRef} className="answer117 book117 orders117 orders118" data-testid="orders-shell">
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117 + ordersStyle118}</style>
       <div className="wrap">
         {h.error !== '' ? (
           <div className="panel">
@@ -949,6 +951,7 @@ function OrdersBody117(props: Orders117Props) {
                 props={props}
                 h={h}
                 item={selected}
+                initialMode={cancelRequestId === selected.order.id ? 'cancel' : undefined}
                 onReview={() => setReview(true)}
                 onEditDelivery={orderExtensions117Enabled() ? () => startEditDelivery(selected) : undefined}
                 focusEditTrigger={editFocus}
@@ -958,7 +961,7 @@ function OrdersBody117(props: Orders117Props) {
             ) : null}
 
             <div hidden={hideAgenda} style={hideAgenda ? { display: 'none' } : undefined} aria-hidden={hideAgenda || undefined}>
-              <Agenda117 props={props} h={h} />
+              <Agenda117 props={props} h={h} onCancelOrder={id => { setCancelRequestId(id); h.open(id); }} />
             </div>
           </>
         )}

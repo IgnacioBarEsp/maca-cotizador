@@ -24,6 +24,7 @@ export type MoreIcon117 =
 export type MoreTarget117 =
   | 'supply'
   | 'quotes'
+  | 'orders'
   | 'stock'
   | 'catalog'
   | 'manage'
@@ -54,6 +55,7 @@ type MoreRowTuple117 = readonly [MoreRowId117, string, string, MoreIcon117];
 const MORE_ROWS117: readonly MoreRowTuple117[] = [
   ['supply', 'Compras', 'Faltantes por periodo y existencias', 'bag'],
   ['quotes', 'Mis cotizaciones', 'Borradores, enviadas y aceptadas', 'quote'],
+  ['orders', 'Mis pedidos', 'Entregados, archivados y cancelados', 'bag'],
   ['stock', 'Flores e insumos', 'Precios habituales y de temporada', 'flower'],
   ['catalog', 'Administrar ramos', 'Recetas y tamaños', 'list'],
   ['manage', 'Mi página', 'Vitrina, ramos, fotos, reseñas y blog', 'storefront'],

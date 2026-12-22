@@ -4,6 +4,7 @@ import { money117 } from '../quote/publicCard117';
 import type { BookForm117 } from '../order/bookingRules117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
+import { ordersStyle118 } from './ordersStyle118';
 
 const METHODS = ['transferencia', 'efectivo', 'deposito', 'tarjeta'] as const;
 const CHANNELS = ['WhatsApp', 'Instagram', 'Mostrador', 'Teléfono'] as const;
@@ -15,15 +16,17 @@ export function BookingPage({
   back,
   testId = 'book-page',
   busy = false,
+  surface118 = false,
 }: {
   children: ReactNode;
   back: () => void;
   testId?: string;
   busy?: boolean;
+  surface118?: boolean;
 }) {
   return (
-    <div className="answer117 book117" data-testid={testId}>
-      <style>{answerStyle117 + bookingStyle117}</style>
+    <div className={`answer117 book117${surface118 ? ' orders118' : ''}`} data-testid={testId}>
+      <style>{answerStyle117 + bookingStyle117 + (surface118 ? ordersStyle118 : '')}</style>
       <div className="wrap">
         <div className="row">
           <button

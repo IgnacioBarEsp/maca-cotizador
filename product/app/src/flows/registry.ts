@@ -65,6 +65,7 @@ export const FLOWS: FlowRegistry = {
     TrackSettings117: { file: 'src/ui/TrackSettings117.web.tsx', name: 'Ajustes del taller · Seguimiento de pedidos' },
     PublicTrack117: { file: 'src/ui/PublicTrack117.web.tsx', name: '¿Cómo va tu ramo? (consulta pública)' },
     Bin555: { file: 'src/ui/Bin555.web.tsx', name: 'Papelera' },
+    MisPedidos118: { file: 'src/ui/MisPedidos118.web.tsx', name: 'Mis pedidos: entregados, archivados y cancelados' },
     Notices117: { file: 'src/ui/Notices117.web.tsx', name: 'Avisos del taller' },
   },
   flows: [
@@ -563,6 +564,20 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
       endState: 'La apariencia, la entrada sin cuenta, las listas y las personas con su acceso al día',
     },
     {
+      id: 'F-09c', name: 'Mis pedidos, archivo y Papelera única', tab: 'pedidos',
+      trigger: 'Más › «Mis pedidos»; en Agenda, la caja de un entregado o el cesto de un activo; Más › «Papelera»',
+      steps: [
+        { screen: 'MisPedidos118', action: 'Elegir Entregados, Archivados o Cancelados; buscar por clienta o folio', result: 'Cada pedido con su foto, sello, total y resta', place: 'pantalla' },
+        { screen: 'MisPedidos118', action: '«Archivar» un entregado, «Sacar» uno archivado, «Reactivar» un cancelado o mandar a la «Papelera»', result: 'La marca lateral cambia en una escritura atómica; archivar saca de Agenda, sacar excluye la misma entrega efectiva del rearchivo automático y mandar a la Papelera ofrece «Deshacer»', place: 'dato' },
+        { screen: 'MisPedidos118', action: 'Confirmar «Reactivar» un cancelado (solo administración)', result: 'El pedido vuelve a su estado anterior con su historial y la confirmación nombra el crédito o reembolso', place: 'hoja' },
+        { screen: 'Bin555', action: 'Más › «Papelera»: filtrar por tipo o buscar; «Recuperar» un pedido o cotización desde su marca lateral, o reactivar un cancelado antiguo', result: 'El pedido o la cotización vuelven a su lista; los cancelados nuevos viven en Mis pedidos y los antiguos siguen recuperables', place: 'dato' },
+      ],
+      taps: { usual: 2, long: 5, source: 'codigo' },
+      remember: 'La pestaña de Mis pedidos, la búsqueda y la marca lateral del pedido o cotización; nada se purga ni se borra automáticamente',
+      exit: '«Deshacer» revierte mandar a la Papelera durante la ventana de 15 minutos; «Conservar cancelado» cierra la reactivación; una no administradora no recupera desde la Papelera',
+      endState: 'El pedido en Entregados, Archivados, Cancelados o la Papelera única, con Agenda y Mis pedidos al día',
+    },
+    {
       id: 'F-27', name: 'Papelera', tab: 'ajustes',
       trigger: 'En la ficha de un cliente, ramo o insumo: «Mover a la papelera»; Más › «Papelera» (P-121)',
       steps: [
@@ -645,7 +660,7 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Quitar foto', file: 'src/ui/EditorClient117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la foto quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Quitar …', file: 'src/ui/EditorRecipe117.tsx', kind: 'borra', guard: 'deshacer', issue: 486, how: 'El anfitrión restaura la línea quitada en la misma sesión de laboratorio con «Deshacer»' },
     { label: 'Confirmar pedido', file: 'src/order/state.ts', kind: 'dinero', guard: 'confirmar', how: 'Es la acción siguiente de un pedido sin anticipo: abre «Continuar sin anticipo», que pide el motivo' },
-    { label: 'Confirmar pedido · …', file: 'src/ui/Booking117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El total se confirma en el formulario. Deshacer pago exige confirmación y registra un movimiento inverso en el pedido.' },
+    { label: 'Apartar con …', file: 'src/ui/Booking117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El total se confirma en el formulario. Deshacer pago exige confirmación y registra un movimiento inverso en el pedido.' },
     { label: 'Cancelar cotización', file: 'src/quote/actions.ts', kind: 'borra', guard: 'confirmar', how: 'Pregunta «¿Cancelar esta cotización?» en su lugar' },
     { label: 'Olvidé mi clave', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Abre «Borrar lo de este navegador» o «Cancelar»' },
     { label: 'Olvidé mi clave', file: 'src/ui/EntryForm117.tsx', kind: 'navega', guard: 'sin-guardar', how: 'P-86 solo abre «Recuperar acceso»; «Volver» regresa sin guardar ni borrar datos del taller' },
@@ -702,7 +717,8 @@ exit: '‹ Atrás en cada paso y, ya enviada, a Hoy; el borrador se guarda solo 
     { label: 'Anular pago de … con … del …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el nombre accesible de «Anular pago» y pide «Confirmar anulación», con «Volver» para salir' },
     { label: 'Anular pago', file: 'src/ui/PaymentIssue117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre «¿Anular pago?» con el saldo resultante, «Confirmar anulación» y «Volver»; «Deshacer» durante 8 s cancela la reversa antes de encolarla y el original se conserva', issue: 550 },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide una nota, «Confirmar cancelación» lo cancela y «Cerrar» cierra el resultado' },
-    { label: 'Liquidar · …', file: 'src/ui/OrderDetail117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'El diálogo se confirma con «Confirmar liquidación» y «Anular pago» lo revierte con confirmación' },
+    { label: 'Reactivar', file: 'src/ui/MisPedidos118.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la confirmación que nombra el crédito o reembolso y «Conservar cancelado» no escribe', issue: 648 },
+    { label: 'Reactivar pedido …', file: 'src/ui/MisPedidos118.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Es el título de la confirmación de reactivación con el folio; «Conservar cancelado» la cierra sin escribir', issue: 648 },
     { label: 'Cancelar pedido', file: 'src/ui/Payment117.web.tsx', kind: 'dinero', guard: 'confirmar', how: 'Pide confirmación con «Confirmar cancelación» y «Cerrar» cierra el resultado' },
     { label: 'Liquidar pedido', file: 'src/ui/Payment117.web.tsx', kind: 'dinero', guard: 'inverso', how: 'Se confirma con «Confirmar liquidación» y «Anular pago» lo revierte con confirmación' },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre la hoja que pide el acuerdo y «Confirmar cancelación»; «Conservar pedido» la deja' },

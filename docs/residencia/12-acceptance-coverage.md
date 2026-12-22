@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**727 de 1472 escenarios con cobertura** y 51 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**732 de 1507 escenarios con cobertura** y 72 con cobertura parcial en las 21 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -194,7 +194,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Información esencial sin JavaScript | Un texto cambia en un solo lugar | sin cobertura |
 | Datos del negocio comprobables | Horario contradictorio | sin cobertura |
 | Movimiento que se puede pausar | Pausar la franja | sin cobertura |
-| Movimiento que se puede pausar | Movimiento reducido | sin cobertura |
+| Movimiento que se puede pausar | Movimiento reducido | Parcial: Edge `docs/residencia/evidence/E-648-pedidos-v118.md` “Comparación en 360, 390 y 1280 px” |
 | Publicaciones con origen claro | Recorrer las tarjetas con lector de pantalla | sin cobertura |
 
 ### [landing-sound-cues](../../openspec/specs/landing-sound-cues/spec.md)
@@ -770,6 +770,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Manage web workshop orders from the agenda | Find a booking | Manual `docs/residencia/evidence/E-531-agenda-pedidos-web.md` “La búsqueda por folio devuelve un solo pedido.” |
 | Manage web workshop orders from the agenda | Collect and reverse money | Manual `docs/residencia/evidence/E-531-agenda-pedidos-web.md` “Anular el anticipo devuelve el saldo al total y no permite anularlo dos veces.” |
 | Manage web workshop orders from the agenda | Prepare and hand over | Manual `docs/residencia/evidence/E-531-agenda-pedidos-web.md` “La recolección y el envío se completan con saldo cero.” |
+| Manage web workshop orders from the agenda | Cancel and reopen | sin cobertura |
 | Manage web workshop orders from the agenda | Check the customer receipt | Manual `docs/residencia/evidence/E-531-agenda-pedidos-web.md` “El comprobante muestra el folio y el pago completo sin nombre de cliente ni dirección.” |
 | Use workshop clients from the web quotation | Look up a client | Manual `docs/residencia/evidence/E-533-clientes-web.md` “La búsqueda por nombre y por teléfono recupera la ficha editada.” |
 | Use workshop clients from the web quotation | Save a profile | Manual `docs/residencia/evidence/E-533-clientes-web.md` “Un segundo registro con el mismo teléfono queda bloqueado.” |
@@ -918,6 +919,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Move records to the bin with undo | Read the sheet | Vitest `product/app/src/ui/Bin555.test.ts` “ofrece conservar con el nombre del tipo, el enlace rojo y la nota de v1.17” |
 | Move records to the bin with undo | Move and undo | Vitest `product/server/test/bin555.test.ts` “Deshacer de quien movió pasa sin ser administradora; otra colaboradora no recupera” |
 | Move records to the bin with undo | Deshacer after 15 minutes | Vitest `product/server/test/bin555.test.ts` “Deshacer de una no administradora vale menos de 15 minutos, por el reloj del servidor (m2, vuelta 3)” |
+| Move records to the bin with undo | Active order basket and delivered box | Vitest `product/app/src/ui/f9f10Mounted.test.ts` “en Agenda la caja archiva un entregado de forma reversible y el cesto de un activo abre Cancelar” |
 | Move records to the bin with undo | Keep historical references | Vitest `product/server/test/bin555.test.ts` “rechaza una cotización nueva con una clienta en la papelera y conserva las ya escritas” |
 | Only an administrator recovers | An administrator recovers | Vitest `product/server/test/bin555.test.ts` “una administradora recupera lo que movió otra persona” |
 | Only an administrator recovers | A collaborator tries to recover | Vitest `product/app/src/ui/Bin555.test.ts` “quien no es administradora ve la papelera sin recuperar ni reactivar” |
@@ -1099,6 +1101,39 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Flujos F11/F13/F14/F20 con tira, toques medidos y reversión | Se revisa la tira antes de codificar | sin cobertura |
 | Flujos F11/F13/F14/F20 con tira, toques medidos y reversión | Una acción reversible nueva | sin cobertura |
 | Flujos F11/F13/F14/F20 con tira, toques medidos y reversión | Los toques no coinciden con el prototipo | sin cobertura |
+| Apartar v1.18 con seis canales, calendario kraft y validación | Apartar con clienta existente o nueva | Parcial: Vitest `product/app/src/ui/orders118.mounted.test.ts` “ofrece seis canales, calendario kraft y alta explícita de clienta con teléfono opcional en Facebook” |
+| Apartar v1.18 con seis canales, calendario kraft y validación | Calendario y hora inválidos | sin cobertura |
+| Apartar v1.18 con seis canales, calendario kraft y validación | Anticipo y reglas reales | Parcial: Vitest `product/app/src/order/book117Wiring.test.ts` “valida antes de escribir y no deja pedido, pago ni cambio de cotización si el importe es inválido” |
+| Apartar v1.18 con seis canales, calendario kraft y validación | Movimiento reducido | sin cobertura |
+| Confirmación única de pedido y anticipo ante reintentos y fallos | Respuesta perdida y reintento | sin cobertura |
+| Confirmación única de pedido y anticipo ante reintentos y fallos | Fallo o rechazo del Worker | Parcial: Vitest `product/app/src/order/book117Wiring.test.ts` “si se retira el permiso de pedidos a mitad, falla con el aviso de permiso y no crea nada” |
+| Confirmación única de pedido y anticipo ante reintentos y fallos | Dos sesiones reservan la misma cotización | sin cobertura |
+| Confirmación única de pedido y anticipo ante reintentos y fallos | Cambio en la Agenda tras confirmación | sin cobertura |
+| Agenda Corcho y estados v1.18 con atajos compatibles | Abrir Agenda en teléfono y en ancho grande | Parcial: Edge `docs/residencia/evidence/E-648-pedidos-v118.md` “Agenda Corcho muestra estados mediante texto y color” |
+| Agenda Corcho y estados v1.18 con atajos compatibles | Estados y filtros | Parcial: Vitest `product/app/src/ui/orders118.mounted.test.ts` “muestra los seis estados por palabra y leyenda, con menú y calendario accesibles” |
+| Agenda Corcho y estados v1.18 con atajos compatibles | Atajos compatibles y límite de F7 | sin cobertura |
+| Comanda v1.18 con folio, cotización de lectura y cobro primero | Abrir la comanda con saldo | Parcial: Vitest `product/app/src/ui/orders118.mounted.test.ts` “con saldo la acción principal es cobrar y entregar con saldo es explícita, con receptor y sin cobro automático” |
+| Comanda v1.18 con folio, cotización de lectura y cobro primero | Ver cotización en solo lectura | Vitest `product/app/src/ui/orders118.mounted.test.ts` “muestra folio copiable, abre «Ver cotización» en solo lectura y no ofrece editar ni cobrar dentro” |
+| Comanda v1.18 con folio, cotización de lectura y cobro primero | Pedido pagado o cancelado | Parcial: Vitest `product/app/src/ui/orders118.mounted.test.ts` “cancelado con crédito muestra saldo a favor y reabrir solo aparece a administración con confirmación que nombra el crédito” |
+| Entrega con saldo explícita y receptor a domicilio | Entrega a domicilio con receptor | sin cobertura |
+| Entrega con saldo explícita y receptor a domicilio | Entregar con saldo | Parcial: Vitest `product/app/src/ui/orders118.mounted.test.ts` “con saldo la acción principal es cobrar y entregar con saldo es explícita, con receptor y sin cobro automático” |
+| Entrega con saldo explícita y receptor a domicilio | Falta el receptor | sin cobertura |
+| Cancelación con crédito y reapertura reversible | Cancelar con crédito | Parcial: Vitest `product/server/test/order-marks118.test.ts` “writes the cancellation mark atomically with the order cancel and covers retry, refusal, old reader and recancel” |
+| Cancelación con crédito y reapertura reversible | Reabrir un cancelado con crédito | Parcial: Vitest `product/server/test/bin555.test.ts` “con crédito vuelve a confirmado y conserva su pago” |
+| Cancelación con crédito y reapertura reversible | Reabrir un cancelado con reembolso | Parcial: Vitest `product/server/test/bin555.test.ts` “reactiva con reembolso en un solo batch: asientos negativos desde el pago real y saldo exacto” |
+| Cancelación con crédito y reapertura reversible | Sin permiso o sin datos de entrega | Parcial: Vitest `product/app/src/ui/f9f10Mounted.test.ts` “shows cancelled orders (new and legacy) with admin-only Reactivar and keeps them out of the old Papelera” |
+| Mis pedidos v1.18 con archivo y cesto reversibles | Mis pedidos con sus tres listas | Parcial: Vitest `product/app/src/ui/f9f10Mounted.test.ts` “lists delivered rows with stamp, total and rest, archives and unarchives with effective exclusion, and trashes with Deshacer” |
+| Mis pedidos v1.18 con archivo y cesto reversibles | Archivar y sacar del archivo | Parcial: Vitest `product/app/src/ui/f9f10Mounted.test.ts` “lists delivered rows with stamp, total and rest, archives and unarchives with effective exclusion, and trashes with Deshacer” |
+| Mis pedidos v1.18 con archivo y cesto reversibles | Cesto activo y caja de entregado | Vitest `product/app/src/ui/f9f10Mounted.test.ts` “en Agenda la caja archiva un entregado de forma reversible y el cesto de un activo abre Cancelar” |
+| Mis pedidos v1.18 con archivo y cesto reversibles | Mandar a la Papelera con Deshacer | Parcial: Vitest `product/app/src/ui/f9f10Mounted.test.ts` “lists delivered rows with stamp, total and rest, archives and unarchives with effective exclusion, and trashes with Deshacer” |
+| Una sola Papelera en Más sobre Bin555 y descarte #635 | Abrir la Papelera única | Parcial: Edge `docs/residencia/evidence/E-648-pedidos-v118.md` “Papelera reúne cinco tipos de registro” |
+| Una sola Papelera en Más sobre Bin555 y descarte #635 | Cotizaciones y descarte #635 | Parcial: Vitest `product/app/src/ui/f9f10Mounted.test.ts` “muestra papelitos por tipo, recupera pedido y cotización desde su sidecar y pide administración” |
+| Una sola Papelera en Más sobre Bin555 y descarte #635 | Pedidos cancelados y antiguos | Vitest `product/app/src/order/marks118.test.ts` “lists order sidecar rows and quote sidecar rows in the single Papelera, keeping legacy cancelled orders recoverable” |
+| Una sola Papelera en Más sobre Bin555 y descarte #635 | Permisos de recuperación | Vitest `product/server/test/bin555.test.ts` “Deshacer de quien movió pasa sin ser administradora; otra colaboradora no recupera” |
+| Contrato compatible con lector v1.17 y aislamiento de #645/#647 | Lector v1.17 lee registros después del cambio | Parcial: Manual `docs/residencia/evidence/E-648-pedidos-v118.md` “El Worker anterior lee el pedido entregado, por el mismo enlace y desde el mismo D1” |
+| Contrato compatible con lector v1.17 y aislamiento de #645/#647 | Dependencia de integración con #647 y #645 | Parcial: Vitest `product/app/src/order/book117Wiring.test.ts` “usa el id real de la clienta en el pedido y actualiza la cotización en el mismo lote” |
+| Contrato compatible con lector v1.17 y aislamiento de #645/#647 | Rollback conserva datos | Parcial: Manual `docs/residencia/evidence/E-648-pedidos-v118.md` “La reversión conserva el importe y la marca lateral en D1 y responde en salud” |
+| Sin purga ni automatismos en este cambio | No hay acciones de purga nuevas | sin cobertura |
 | Portar Personas, Cuenta, Entrada, PIN y Ayuda al canon P-134 | Superficie visible en móvil y escritorio | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “En Noche efectiva desde Preferencias” |
 | Portar Personas, Cuenta, Entrada, PIN y Ayuda al canon P-134 | Texto ampliado y teclado | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “En esos anchos se comprobó reflujo al 200 %” |
 | Personas del taller usa solicitudes y permisos reales | Administradora resuelve una solicitud | Parcial: Edge `docs/residencia/evidence/E-654-personas-cuenta-v118.md` “Personas permite aprobar, quitar y devolver acceso” |

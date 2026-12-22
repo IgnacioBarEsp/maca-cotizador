@@ -173,12 +173,18 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         return;
       }
       const rows = await readAgenda117(p);
+      let selected = keepId ? rows.find((r) => r.order.id === keepId) ?? null : null;
+      // #648: Mis pedidos may open an archived order that is intentionally hidden from the Agenda list; keep the
+      // visible list intact and open only its detail.
+      if (keepId && !selected) {
+        const hidden = await readAgenda117(p, { includeHidden: true });
+        selected = hidden.find((r) => r.order.id === keepId) ?? null;
+      }
       if (!aliveRef.current || token !== reqRef.current || busyRef.current !== token || scopeRef.current !== scope) return;
       if (!canRead117(liveRef.current)) {
         clear117(scope);
         return;
       }
-      const selected = keepId ? rows.find((r) => r.order.id === keepId) ?? null : null;
       selectedIdRef.current = selected?.order.id ?? null;
       put({ rows, selected, scope, ready: true });
       setError("");

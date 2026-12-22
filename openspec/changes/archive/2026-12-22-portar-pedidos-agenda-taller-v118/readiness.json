@@ -1,0 +1,283 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 648,
+  "change": "portar-pedidos-agenda-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-pedidos-agenda-taller-v118 --strict --no-interactive: Change 'portar-pedidos-agenda-taller-v118' is valid (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "TLDR, propuesta, diseño, tasks, baseline, readiness, residencia y delta presente. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Flujos y galería enlazan P-134; registro de residencia y expediente alcanzable desde el índice. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "Índice de residencia enlaza Evidencia y el índice enlaza E-648. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Solo fixtures ficticios y evidencia saneada; revisión de fuentes privadas PASS. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "96 pruebas Workerd integradas de pedidos, marcas, reserva, recuperación y respaldo. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "Permiso, revisión obsoleta, folio, recancelación, recuperación concurrente y reintento con rollback transaccional. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Contratos canónicos de order y quote preservados; lectura v1.17 y edición compatible; mismo D1 en reversión a c8eb86f9. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Wrangler fijado; Worker nuevo y anterior con salud y pull autenticado sobre D1 ficticio persistente. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Nueva marca lateral guardada en records sin DDL; orden y pago canónicos se mantienen. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Reversa c8eb86f9 sobre el mismo D1 más restauración de pedido, marca y pago exactos en Workerd. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Reserva y anticipo en lote; cancelación con marca atómica; backup y restore conservan las filas order, orderMarks118 y payment. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "Stale revision, recibo idempotente, dos sesiones, rechazo y recancelación; lote sin fila optimista falsa. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "116 pruebas dirigidas de app más Edge con teclado. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge verifica modal, retorno de foco, flechas en calendario y radios, Escape y borrador conservado. Contrato semántico y movimiento reducido. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "62 capturas ficticias a 360, 390 y 1280, Día y Noche. Apartar, Agenda, comanda y Papelera comparadas con P-134. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "200 % a 360 Día y 390 Día y Noche sin desborde. A 360 margen 20 y controles Mis pedidos de al menos 48. https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": null,
+      "profileCondition": "ui"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648",
+      "justification": "DoR #648 PASS 13/13 (21 dic 2026) y proposal.md enlaza la URL exacta del issue.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Revisión independiente de código y visual. Se corrigieron Apartar, Agenda, comanda, Mis pedidos y el foco de las hojas.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "UI, contratos y sincronización probados. Marca lateral; rutas y datos canónicos compatibles.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Se distingue reserva, cancelación, archivo y recuperación. Las fases #651, #656 y #657 tienen alcance propio.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "P-134 conserva precedencia. Se registran cesto activo, caja entregada y contratos reales de #645, #647 y #649.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Comparación ficticia local y revisión de diseño en tres anchos, ambos temas y 200 %.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Comprobado árbol semántico y teclado, incluido radio, calendario, modales, foco de retorno y Escape.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Pruebas montadas y de escritor cubren vacío, fallo, pérdida de respuesta, conectividad y sesión; sin datos de producción.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Escritura lateral aditiva. Reversa del código anterior sin pérdida del pedido ni la marca y sin reescritura masiva.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-pedidos-agenda-taller-v118/tasks.md",
+      "justification": "node ./.project-constructor/openspec.mjs validate portar-pedidos-agenda-taller-v118 --strict --no-interactive: Change is valid (21 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-648-pedidos-v118.md",
+      "justification": "116 app dirigidas, 96 Workerd, tipado app y Worker y 62 capturas Edge con foco de regreso.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-648-pedidos-v118.md",
+      "justification": "residency:state:check para el cambio y private-sources PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Reserva con clienta real enlazada, cancelación y marca atómicas, recuperación con permiso, revisión y Deshacer.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Pull autenticado, salud y reversión sobre el mismo D1 persistente ficticio.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "El propietario delegó el port y su validación en #596; D1 de laboratorio.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "workshop-backup.test.ts restaura pedido, pago y marca lateral exactos.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+      "justification": "Material privado no versionado, datos ficticios, acciones de retención y eliminación definitiva corresponden a #651.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la UI, el contrato compatible y las guardas de esta fase conservando pedidos, pagos, folios, historial y registros guardados; verificar lectura con la versión v1.17 y repetir pruebas de convivencia antes de reactivar.",
+    "status": "verified",
+    "evidence": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+    "justification": "Revertir binario y vista sin tocar D1. c8eb86f9 lee pedido e importe con marca lateral intacta; respaldo restauró las tres filas exactas."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/648#issuecomment-7934488460",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -35,6 +35,13 @@ describe('ventanas sobre la app (#250, M1 y M3)', () => {
     expect(app(false)).toContain('Lía Ficticia');
     expect(app(true)).toBe('');
     expect(app(false)).toContain('Lía Ficticia');
+    const nested = (outer: boolean, inner: boolean) => renderToStaticMarkup(createElement(AppLock, {
+      locked: outer,
+      children: createElement(AppLock, { locked: inner, children: createElement(Modal, { visible: true, children: 'Lía Ficticia' }) }),
+    }));
+    expect(nested(true, false)).toBe('');
+    expect(nested(false, true)).toBe('');
+    expect(nested(false, false)).toContain('Lía Ficticia');
   });
 
   it('ningún archivo abre una ventana sin pasar por sheet.tsx', () => {

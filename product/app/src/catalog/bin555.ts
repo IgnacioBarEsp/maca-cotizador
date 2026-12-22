@@ -3,11 +3,13 @@ import type { Fields } from '../../../shared/src/protocol/types';
 import { activeDuplicate555, chargesAdvanceAgain555, foldText555, isBinned555, reactivationState555, refundablePayments555, type BinKind555, type RefundPayment555 } from '../../../shared/src/domain/bin555';
 import { localDate } from '../../../shared/src/domain/quote';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { readOrderMarksIndex118 } from '../../../shared/src/domain/order-marks118';
 import type { CancelOutcome, OrderState, StateChange } from '../../../shared/src/domain/order';
 import { isBinnedPresentation, isValidPresentationBin } from '../../../shared/src/domain/presentation-bin117';
 import type { CatalogDeps } from './repository';
 import type { Model } from '../../../shared/src/domain/catalog';
 import { changePresentationBin117 } from './materials117';
+import type { QuoteBinEntry118 } from '../quote/marks118';
 
 /**
  * Papelera del taller (#555): what the bin lists and its three writes. Moving and recovering write only `binnedAt117`
@@ -15,8 +17,8 @@ import { changePresentationBin117 } from './materials117';
  * every check (who recovers, duplicates, retired delivery data), so these are the phone's first line, not the rule.
  */
 
-export type BinFilter555 = 'all' | 'client' | 'order' | 'model' | 'material';
-export type BinEntity555 = BinKind555 | 'order';
+export type BinFilter555 = 'all' | 'quote' | 'client' | 'order' | 'model' | 'material';
+export type BinEntity555 = BinKind555 | 'order' | 'quote';
 
 export type BinEntry555 = {
   kind: BinEntity555;
@@ -61,6 +63,10 @@ export type BinEntry555 = {
   previousActive117?: boolean;
   /** Destination ficha id when this material is the source of a merge (#609); it is not recovered generically. */
   mergedInto117?: string;
+  /** #648: order/quote row whose reversible mark (`binnedAt117`) is the sidecar, not the canonical record. */
+  binnedByMark?: boolean;
+  /** #648: quote status shown in the single Papelera of Más. */
+  quoteStatus?: string | null;
 };
 
 /** Literal notice shown for a merged source and thrown by the generic restore path. */
@@ -92,16 +98,18 @@ export function presentationBinName555(entry: Pick<BinEntry555, 'name' | 'presen
 }
 
 export const BIN_LABELS555: Record<BinEntity555, string> = {
-  client: 'Cliente',
+  client: 'Clienta',
   order: 'Pedido',
+  quote: 'Cotización',
   model: 'Ramo',
   material: 'Insumo',
 };
 
 export const BIN_FILTERS555: readonly { id: BinFilter555; label: string }[] = [
   { id: 'all', label: 'Todo' },
-  { id: 'client', label: 'Clientes' },
   { id: 'order', label: 'Pedidos' },
+  { id: 'quote', label: 'Cotizaciones' },
+  { id: 'client', label: 'Clientas' },
   { id: 'model', label: 'Ramos' },
   { id: 'material', label: 'Insumos' },
 ];
@@ -145,14 +153,42 @@ function paymentsOf555(records: readonly LocalRecord[]): StoredPayment555[] {
   });
 }
 
-export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
+export function readBin555(records: readonly LocalRecord[], quoteEntries: readonly QuoteBinEntry118[] = []): BinEntry555[] {
   const entries: BinEntry555[] = [];
   const payments = paymentsOf555(records);
+  const orderMarks = readOrderMarksIndex118(records);
   for (const record of records) {
     if (record.deleted) continue;
     const f = record.fields;
     if (record.entity === 'order') {
+      const mark = orderMarks.get(record.id);
+      if (mark?.binnedAt) {
+        // #648: delivered/cancelled order sent to the single Papelera with its reversible sidecar mark.
+        const outcome = f.cancelOutcome === 'credito' || f.cancelOutcome === 'reembolso' || f.cancelOutcome === 'ninguno' ? f.cancelOutcome : null;
+        entries.push({
+          kind: 'order',
+          id: record.id,
+          name: text(f.description) ?? 'Pedido',
+          folio: text(f.folio),
+          recipient: text(f.recipientName),
+          since: mark.binnedAt,
+          retired: f.anonymizedAt != null,
+          outcome,
+          returnsTo: null,
+          advanceAgain: false,
+          refundCents: 0,
+          refundReceipts: [],
+          revision: record.revision,
+          state: typeof f.state === 'string' ? f.state : null,
+          deliveryDate: text(f.deliveryDate),
+          binnedByMark: true,
+        });
+        continue;
+      }
       if (f.state !== 'cancelado') continue;
+      // New v1.18 cancellations carry a sidecar mark and live only in Mis pedidos › Cancelados. Legacy cancelled
+      // orders without the mark remain readable and recoverable here for v1.17 compatibility.
+      if (mark?.cancelledAt) continue;
       const outcome = f.cancelOutcome === 'credito' || f.cancelOutcome === 'reembolso' || f.cancelOutcome === 'ninguno' ? f.cancelOutcome : null;
       const refundReceipts = outcome === 'reembolso'
         ? refundablePayments555(record.id, payments).map(({ id, amountCents }) => ({ id, amountCents }))
@@ -254,9 +290,60 @@ export function readBin555(records: readonly LocalRecord[]): BinEntry555[] {
       ...(isMergedMaterialFields555(f) ? { mergedInto117: String(f.mergedInto117).trim() } : {}),
     });
   }
+  for (const quote of quoteEntries) {
+    entries.push({
+      kind: 'quote',
+      id: quote.id,
+      name: quote.name,
+      folio: null,
+      recipient: null,
+      since: quote.since,
+      retired: false,
+      outcome: null,
+      returnsTo: null,
+      advanceAgain: false,
+      refundCents: 0,
+      refundReceipts: [],
+      state: null,
+      deliveryDate: null,
+      quoteStatus: quote.status,
+      binnedByMark: true,
+    });
+  }
   return entries.sort((a, b) => b.since.localeCompare(a.since)
     || a.name.localeCompare(b.name, 'es')
     || (a.presentationName ?? '').localeCompare(b.presentationName ?? '', 'es'));
+}
+
+/** Cancelled order ready to reactivate from Mis pedidos or legacy Papelera, whether or not it carries the #648 mark. */
+export function readOrderReactivationEntry555(records: readonly LocalRecord[], orderId: string): BinEntry555 | null {
+  const record = records.find((entry) => entry.entity === 'order' && entry.id === orderId && !entry.deleted);
+  if (!record || record.fields.state !== 'cancelado') return null;
+  const mark = readOrderMarksIndex118(records).get(orderId);
+  if (mark?.binnedAt) return null;
+  const payments = paymentsOf555(records);
+  const f = record.fields;
+  const outcome = f.cancelOutcome === 'credito' || f.cancelOutcome === 'reembolso' || f.cancelOutcome === 'ninguno' ? f.cancelOutcome : null;
+  const refundReceipts = outcome === 'reembolso'
+    ? refundablePayments555(record.id, payments).map(({ id, amountCents }) => ({ id, amountCents }))
+    : [];
+  return {
+    kind: 'order',
+    id: record.id,
+    name: text(f.description) ?? 'Pedido',
+    folio: text(f.folio),
+    recipient: text(f.recipientName),
+    since: text(f.cancelledAt) ?? text(f.createdAt) ?? '',
+    retired: f.anonymizedAt != null,
+    outcome,
+    returnsTo: reactivationState555(f),
+    advanceAgain: chargesAdvanceAgain555(f),
+    refundCents: refundReceipts.reduce((sum, payment) => sum + payment.amountCents, 0),
+    refundReceipts,
+    revision: record.revision,
+    state: typeof f.state === 'string' ? f.state : null,
+    deliveryDate: text(f.deliveryDate),
+  };
 }
 
 export type BinView555 = {
@@ -270,8 +357,9 @@ export function binEmptyText555(empty: NonNullable<BinView555['empty']>, filter:
   if (empty === 'bin') return 'La papelera está vacía.';
   if (empty === 'search') return 'Sin resultados para esa búsqueda.';
   switch (filter) {
-    case 'client': return 'No hay clientes en la papelera.';
-    case 'order': return 'No hay pedidos cancelados.';
+    case 'client': return 'No hay clientas en la papelera.';
+    case 'order': return 'No hay pedidos en la papelera.';
+    case 'quote': return 'No hay cotizaciones en la papelera.';
     case 'model': return 'No hay ramos en la papelera.';
     case 'material': return 'No hay insumos en la papelera.';
     default: return 'La papelera está vacía.';
@@ -319,8 +407,10 @@ export type RestoreResult555 =
 /** A restore queued from this phone, named by the operation that took the record out of the bin. */
 export type RestoreTrack555 = {
   opId: string;
-  kind: BinKind555;
+  kind: BinKind555 | 'order' | 'quote';
   id: string;
+  /** Set for an order/quote whose reversible mark lives in its sidecar (`orderMarks118` / `quoteMarks118`). */
+  sidecar?: 'order' | 'quote';
   /** Set when restoring one presentation inside a material ficha: stable parent material id. */
   materialId?: string;
   /** Stable id of the retired presentation inside the material; absent for a whole-record restore. */
@@ -633,6 +723,19 @@ export function restoreState555(
     return { status: 'rejected', reason: failure.reason };
   }
   if (conflicts.some(({ opId }) => opId === track.opId)) return { status: 'rejected', reason: 'conflict' };
+  if (track.sidecar) {
+    const sidecarEntity = track.sidecar === 'order' ? 'orderMarks118' : 'quoteMarks118';
+    const canonical = records.find((entry) => entry.entity === track.kind && entry.id === track.id) ?? null;
+    const sidecar = records.find((entry) => (entry.entity as string) === sidecarEntity && entry.id === track.id) ?? null;
+    if (pending.some(({ op }) => op.opId === track.opId)) {
+      if (track.local && sidecar && !sidecar.deleted && !isBinned555(sidecar.fields)) return { status: 'restored' };
+      return { status: 'pending', opId: track.opId };
+    }
+    if (!canonical || canonical.deleted) return { status: 'rejected', reason: 'gone' };
+    if (!sidecar || sidecar.deleted) return { status: 'rejected', reason: 'discarded' };
+    if (!isBinned555(sidecar.fields)) return { status: 'restored' };
+    return { status: 'rejected', reason: 'discarded' };
+  }
   const hasPresentation = (material: LocalRecord, presentationId: string): boolean | null => {
     const list = parsePresentations555(material.fields.presentations);
     if (list === null) return null;

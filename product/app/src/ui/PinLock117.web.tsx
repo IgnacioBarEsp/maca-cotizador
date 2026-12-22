@@ -13,6 +13,7 @@ import {
 import { prefsStyle117 } from './prefsStyle117';
 import { pinV118Style } from './pinV118Style';
 import { purchaseStyle117 } from './purchaseStyle117';
+import { useModalDialog } from './modalDialog117';
 import { useKit118Surface } from './kit118Surface';
 
 const PIN_KEYS: Array<string | null> = ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', 'del'];
@@ -55,51 +56,6 @@ export function reopenLockDialog117(dialog: HTMLDialogElement | null, alive: boo
       // Sin diálogo disponible queda el contenido visible en el árbol.
     }
   }
-}
-
-/** Abre un <dialog> modal y lo cierra al desmontar; devuelve el foco a donde estaba si se pide. */
-function useModalDialog(restoreFocus = true) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const previousFocus = useRef<Element | null>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    try {
-      previousFocus.current = typeof document !== 'undefined' ? document.activeElement : null;
-    } catch {
-      previousFocus.current = null;
-    }
-    try {
-      if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
-    } catch {
-      try {
-        dialog.setAttribute('open', '');
-      } catch {
-        // Sin diálogo nativo queda el contenido visible en el árbol.
-      }
-    }
-  }, [restoreFocus]);
-  useLayoutEffect(() => {
-    return () => {
-      const dialog = dialogRef.current;
-      // El ref se anula antes de cerrar para que el onClose de Atrás no reabra un diálogo que se desmonta.
-      dialogRef.current = null;
-      try {
-        if (dialog && dialog.open && typeof dialog.close === 'function') dialog.close();
-      } catch {
-        // Ya estaba cerrado.
-      }
-      if (!restoreFocus) return;
-      try {
-        const previous = previousFocus.current as HTMLElement | null;
-        if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
-      } catch {
-        // El foco anterior pudo desaparecer.
-      }
-    };
-  }, [restoreFocus]);
-  return dialogRef;
 }
 
 export function PinCreate117(props: { onDone(): void; onCancel(): void }) {

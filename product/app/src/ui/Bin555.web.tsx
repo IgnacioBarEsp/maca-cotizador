@@ -104,13 +104,35 @@ const style555 = answerStyle117 + clientStyle117 + binStyle555 + `
 .answer117 .binCopy span,.answer117 .binCopy strong{overflow-wrap:anywhere}
 .answer117 .binKind{font-size:.8rem;color:#516173;text-transform:uppercase;letter-spacing:.04em}
 .answer117 .binAria:empty{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.answer117 .k16-cesto{position:relative;display:grid;gap:.75rem;padding:1.1rem .85rem 1.3rem;border-radius:10px 10px 28px 28px;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(138,106,62,.12) 22px 24px),repeating-linear-gradient(0deg,#efe2cb 0 16px,#e8d8bb 16px 18px);border-top:9px solid #c9a676;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 1px 0 #b89466}
+.answer117 .k16-papel{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem .75rem;align-items:center;padding:.65rem .75rem .6rem;border-radius:4px;color:#2b2722;rotate:var(--g,0deg);box-shadow:0 1px 0 rgba(0,0,0,.06),0 6px 14px -10px rgba(60,40,10,.55);border-top:0;border-left:0;border-right:0}
+.answer117 .k16-papel .binCopy span,.answer117 .k16-papel .binCopy strong{color:#2b2722!important}
+.answer117 .k16-papel .binCopy .binKind{color:#6d6255!important}
+.answer117 .k16-papel .btn{color:#2b2722!important;border-color:rgba(0,0,0,.22);background:transparent}
+html.night .answer117 .k16-papel,html.night .answer117 .k16-papel .binCopy span,html.night .answer117 .k16-papel .binCopy strong{color:#2b2722!important}
+html.night .answer117 .k16-papel .binCopy .binKind{color:#6d6255!important}
+html.night .answer117 .k16-papel .btn{color:#2b2722!important;border-color:rgba(0,0,0,.3)!important;background:transparent!important}
+.answer117 .k16-rosa{background:#f7e2df}
+.answer117 .k16-kraft{background:#e6cfa8}
+.answer117 .k16-blanco{background:#fffdf8}
+.answer117 .k16-verde{background:#e1eedc}
+.answer117 .k16-crema{background:#f6eed6}
+.answer117 .k16-giro-a{rotate:-0.6deg}
+.answer117 .k16-giro-b{rotate:0.7deg}
+html.night .answer117 .k16-cesto{background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(0,0,0,.18) 22px 24px),repeating-linear-gradient(0deg,#4a3c2a 0 16px,#423525 16px 18px);border-top-color:#7a5f3d;box-shadow:none}
 @media(max-width:420px){.answer117 .binRow{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.answer117 .k16-papel{rotate:0deg}}
 `;
 
 /** Dates with the house formatter (m8): «8 de diciembre», with the year only when it is not this one. */
 const day555 = (value: string): string => formatShopDate(value, new Date());
 
 const detail555 = (entry: BinEntry555): string => {
+  if (entry.kind === 'quote') {
+    const since = `En la papelera desde el ${day555(entry.since)}`;
+    const status = entry.quoteStatus?.trim() ? entry.quoteStatus.trim() : 'borrador';
+    return `${status} · ${since}`;
+  }
   if (entry.kind !== 'order') {
     const since = `En la papelera desde el ${day555(entry.since)}`;
     if (isMergedMaterialBinEntry555(entry)) return `Unido · ${since}`;
@@ -520,7 +542,7 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   }, [snapshot, trackKey, reconcileTick]);
 
   const restore = async (entry: BinEntry555) => {
-    if (busyRef.current !== null || entry.kind === 'order' || isWaitingRestore(entry)) return;
+    if (busyRef.current !== null || (entry.kind === 'order' && entry.binnedByMark !== true) || isWaitingRestore(entry)) return;
     const kind = entry.kind;
     const snapshot: BinEntry555 = { ...entry };
     const actionScope = scopeRef.current;
@@ -545,6 +567,8 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         return;
       }
       const presentation = isPresentationBinEntry555(snapshot);
+      const sidecar = snapshot.binnedByMark === true && (snapshot.kind === 'order' || snapshot.kind === 'quote')
+        ? snapshot.kind : undefined;
       const label = presentationBinName555(snapshot);
       if (result.status === 'duplicate') {
         const applied = settleAttempt555(actionScope, attemptId, (previous) => ({
@@ -564,7 +588,10 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
               presentationId: snapshot.presentationId,
               ...(snapshot.fingerprint !== undefined ? { fingerprint: snapshot.fingerprint } : {}),
             }
-          : { opId: result.opId, kind, id: snapshot.id };
+          : {
+              opId: result.opId, kind, id: snapshot.id,
+              ...(sidecar ? { sidecar } : {}),
+            };
         const item: BinTrack555 = { action: 'restore', track, name: label, entry: snapshot };
         const applied = settleAttempt555(actionScope, attemptId, (previous, _reservation, remaining) => {
           const already = previous.tracks.some((existing) => existing.action === 'restore' && (
@@ -755,6 +782,22 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         ? <span data-testid="bin-presentation-permission">Pide a una administradora que la restaure.</span>
         : null;
     }
+    if (entry.kind === 'order' && entry.binnedByMark === true) {
+      const isWaiting = waiting(entry);
+      const label = orderName555(entry.folio, entry.name);
+      return (
+        <button type="button" className="btn light" data-testid="bin-restore" disabled={busy !== null || isWaiting}
+          aria-busy={busy === entry.id || isWaiting} aria-label={isWaiting ? `Recuperando ${label}` : `Recuperar ${label}`}
+          onClick={(event) => {
+            if (busy !== null || isWaiting) return;
+            modalTriggerRef.current = null;
+            rememberActionFocus(event?.currentTarget ?? activeElement555(), null);
+            void restore(entry);
+          }}>
+          {isWaiting ? 'Recuperando…' : 'Recuperar'}
+        </button>
+      );
+    }
     if (entry.kind === 'order') {
       if (entry.returnsTo === null) return null;
       const isWaiting = waitingReactivation(entry);
@@ -822,9 +865,10 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
           {view === null && !loadError ? <p>Cargando papelera…</p> : null}
           {view !== null && view.empty !== null ? <p className="empty" data-testid="bin-empty">{binEmptyText555(view.empty, filter)}</p> : null}
           {view !== null && view.rows.length > 0 ? (
-            <div data-testid="bin-list">
-              {view.rows.map((entry) => (
-                <div key={`${entry.kind}-${entry.id}`} className="binRow" data-testid="bin-row" data-kind={entry.kind}
+            <div className="binBasket k16-cesto" data-testid="bin-list">
+              {view.rows.map((entry, index) => (
+                <div key={`${entry.kind}-${entry.id}`} className={`binRow k16-papel k16-${entry.kind === 'order' ? 'rosa' : entry.kind === 'quote' ? 'kraft' : entry.kind === 'client' ? 'blanco' : entry.kind === 'model' ? 'verde' : 'crema'} ${index % 2 ? 'k16-giro-b' : 'k16-giro-a'}`}
+                  data-testid="bin-row" data-kind={entry.kind}
                   data-presentation={isPresentationBinEntry555(entry) ? 'true' : undefined}>
                   <div className="binCopy">
                     <span className="binKind">{BIN_LABELS555[entry.kind]}</span>

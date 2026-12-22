@@ -7,7 +7,7 @@ import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/
 import { answerFields117, confirmFields117, undoFields117 } from '../../shared/src/domain/sent-fields117';
 import type { Confirmation117 } from '../../shared/src/domain/confirmation117';
 import { agreedOrder117 } from '../../shared/src/domain/booking117';
-import { encodeBooking117 } from '../../shared/src/domain/booking-fields117';
+import { encodeBooking117, readBooking117 } from '../../shared/src/domain/booking-fields117';
 import {
   counterSaleOrderFields117,
   counterSalePaymentFields117,
@@ -1667,5 +1667,101 @@ describe('paired quote 117', () => {
     const stored = await readStored(proposal);
     expect(stored).toEqual({ revision: 2, fields: { ...fields, discard117: marker } });
     expect(readCounterSaleMarker117(stored.fields)).toBeNull();
+  });
+
+  it('Apartar v1.18 links a new real client to the accepted quote and order in the same batch', async () => {
+    const a = await newClient();
+    const device = deviceOf(a);
+    const scoped = { ...env, isolatedWorkshop: { id: 'w' } };
+    const proposal = crypto.randomUUID();
+    const now = Date.now();
+    const createdAt = new Date(now).toISOString();
+    const header = makeHeader(device.uid, createdAt);
+    const oldClientId = crypto.randomUUID();
+    const newClientId = crypto.randomUUID();
+    const clientOp = (id: string, name: string, phone: string): Operation => ({
+      opId: crypto.randomUUID(), deviceId: device.id, entity: 'client', entityId: id, kind: 'create',
+      fields: clientFields(a, { name, phone, channel: 'facebook' }), protocolVersion: PROTOCOL_VERSION,
+    });
+    expect(await send(scoped, device, clientOp(oldClientId, 'Vieja Ficticia', '+525550000001'))).toBe('applied');
+    expect(await send(scoped, device, clientOp(newClientId, 'Nueva Ficticia', '+525550000002'))).toBe('applied');
+
+    const pair = makePair(proposal);
+    const activePair: Pair117 = { ...pair, scope: { ...pair.scope, option: 'a' } };
+    const draft = pairedFields117(activePair, activePair.scope, header, {
+      job: 'Synthetic', channel: 'WhatsApp', names: [{ option: 'a', name: 'A' }, { option: 'b', name: 'B' }],
+    })!;
+    expect(await send(scoped, device, operation(device, proposal, 'create', { ...draft, clientId: oldClientId }, 0))).toBe('applied');
+    const sentAt = new Date(now).toISOString();
+    const validUntil = new Date(now + 7 * 86_400_000).toISOString().slice(0, 10);
+    const folio = `${device.code}-0021`;
+    const confirmation: Confirmation117 = {
+      version: 'v1', percent: 50, terms: 'Synthetic terms', how: 'En el mensaje', folio,
+      options: [{ option: 'a', size: '', source: 'none', key: null }, { option: 'b', size: '', source: 'none', key: null }],
+    };
+    const confirmed = confirmFields117({ ...draft, clientId: oldClientId }, origin(proposal), confirmation, sentAt, validUntil);
+    if (confirmed === null) throw new Error('expected confirmed fields');
+    expect(await send(scoped, device, operation(device, proposal, 'update', confirmed, 1))).toBe('applied');
+    const r1 = await readStored(proposal);
+    const acceptedB = answerFields117(r1.fields, origin(proposal), {
+      kind: 'accepted', option: 'b', at: new Date(now + 1000).toISOString(), version: 'v1',
+    });
+    if (acceptedB === null) throw new Error('expected accepted b');
+    expect(await send(scoped, device, operation(device, proposal, 'update', acceptedB, 2))).toBe('applied');
+    const r2 = await readStored(proposal);
+    const agreed = agreedOrder117(r2.fields, origin(proposal));
+    if (agreed === null) throw new Error('expected agreed order');
+    const total = Number(agreed.snapshot.itemsCents);
+    const orderId = crypto.randomUUID();
+    const paymentId = crypto.randomUUID();
+    const orderAt = new Date(now + 2000).toISOString();
+    const booking117 = encodeBooking117({
+      version: agreed.version, option: agreed.option, answeredAt: agreed.answeredAt,
+      job: 'Synthetic', buyer: 'Nueva Ficticia', channel: 'Mostrador', zone: '', shift: '',
+      driver: '', surprise: false, paidAt: sentAt, reason: 'Synthetic',
+    });
+    if (booking117 === null) throw new Error('expected booking');
+    const orderFields: Fields = {
+      ...agreed.snapshot, clientId: newClientId, itemsCents: total, createdAt: orderAt, createdBy: device.uid,
+      quoteId: proposal, origin: 'propio', folio, booking117, shippingCents: 0, totalCents: total,
+      modality: 'recoleccion', deliveryDate: new Date(now + 86_400_000).toISOString().slice(0, 10),
+      deliveryTime: '00:00', state: 'confirmado', stateHistory: '[]',
+      ruleOverrides: JSON.stringify([{ rule: 'anticipo', reason: 'Synthetic', at: orderAt, by: device.uid }]),
+    };
+    const initialPayment = {
+      id: paymentId,
+      fields: {
+        orderId, amountCents: 1, method: 'efectivo', effectiveDate: localDate(new Date(sentAt)),
+        createdBy: device.uid, createdAt: orderAt, reverses: null, note: null,
+      },
+    };
+    const orderOp = (baseRevision: number): Operation => ({
+      opId: crypto.randomUUID(), deviceId: device.id, entity: 'order', entityId: orderId, kind: 'create',
+      fields: orderFields, baseRevision: 0, prevOpId: null, protocolVersion: PROTOCOL_VERSION,
+      initialPayment, bookingClient117: { clientId: newClientId, baseRevision },
+    });
+    expect(await send(scoped, device, orderOp(r2.revision - 1))).toBe('invalid');
+    expect(await serverRecord('order', orderId)).toBeNull();
+    expect(await serverRecord('payment', paymentId)).toBeNull();
+    expect((await readStored(proposal)).fields.clientId).toBe(oldClientId);
+
+    const valid = orderOp(r2.revision);
+    const applied = await sendResult(scoped, device, valid);
+    expect(applied).toMatchObject({ status: 'applied', record: { fields: { clientId: newClientId, folio } } });
+    const storedQuote = await readStored(proposal);
+    expect(storedQuote.fields.clientId).toBe(newClientId);
+    expect(storedQuote.fields.draft117).toBe(r2.fields.draft117);
+    const storedOrder = await serverRecord('order', orderId);
+    expect(storedOrder).not.toBeNull();
+    const storedFields = JSON.parse(String(storedOrder!.fields)) as Fields;
+    expect(storedFields.clientId).toBe(newClientId);
+    expect(readBooking117(storedFields.booking117)).toMatchObject({ buyer: 'Nueva Ficticia', channel: 'Mostrador', shift: '' });
+    expect(await serverRecord('payment', paymentId)).not.toBeNull();
+    expect((await env.DB.prepare('SELECT order_id FROM order_quote WHERE quote_id = ?').bind(proposal).first<{ order_id: string }>())?.order_id).toBe(orderId);
+
+    const again = await sendResult(scoped, device, valid);
+    expect(again).toMatchObject({ status: 'duplicate', record: { fields: { clientId: newClientId } } });
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity='order' AND id = ?").bind(orderId).first<{ n: number }>())?.n).toBe(1);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity='payment' AND id = ?").bind(paymentId).first<{ n: number }>())?.n).toBe(1);
   });
 });

@@ -5,6 +5,7 @@ import { money117 } from '../quote/publicCard117';
 import { localDate } from '../../../shared/src/domain/quote';
 import { bloom117 } from './agendaBloom117';
 import { OrderPhoto117 } from './orderParts117.web';
+import { archiveOrder118 } from '../order/marks118';
 import type { useOrders117 } from './useOrders117';
 
 type H117 = ReturnType<typeof useOrders117>;
@@ -35,14 +36,24 @@ function shiftMonth(month: string, delta: number): string {
   const d = new Date(Number(month.slice(0, 4)) || 1970, (Number(month.slice(5, 7)) || 1) - 1 + delta, 1, 12);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
-function stageStep(state: string): number {
-  if (state === 'cancelado') return 5;
-  if (state === 'entregado') return 4;
-  if (state === 'en_camino') return 3;
-  if (state === 'listo') return 2;
-  if (state === 'en_produccion') return 1;
-  return 0;
+
+type StateInfo118 = { word: string; step: number; legend: string };
+function stateInfo118(state: string): StateInfo118 {
+  if (state === 'cancelado') return { word: 'Cancelado', step: 5, legend: 'Cancelado' };
+  if (state === 'entregado') return { word: 'Entregado', step: 4, legend: 'Entregado' };
+  if (state === 'en_camino') return { word: 'En camino', step: 3, legend: 'En camino' };
+  if (state === 'listo') return { word: 'Listo', step: 2, legend: 'Listo' };
+  if (state === 'en_produccion') return { word: 'Armando', step: 1, legend: 'Armando' };
+  return { word: 'Apartado', step: 0, legend: 'Apartado' };
 }
+const LEGEND118: readonly { word: string; step: number }[] = [
+  { word: 'Apartado', step: 0 },
+  { word: 'Armando', step: 1 },
+  { word: 'Listo', step: 2 },
+  { word: 'En camino', step: 3 },
+  { word: 'Entregado', step: 4 },
+  { word: 'Cancelado', step: 5 },
+];
 
 const ICON_PATHS = { search: 'm13 13 4 4', x: 'm6 6 8 8m0-8-8 8', left: 'm12 5-5 5 5 5', right: 'm8 5 5 5-5 5', down: 'm5 8 5 5 5-5' } as const;
 function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
@@ -68,9 +79,18 @@ function Glyph({ k }: { k: number }) {
   );
 }
 
-function rowNode(row: AgendaItem117, props: OrdersProps117, h: H117): React.ReactNode {
+function rowNode(
+  row: AgendaItem117,
+  props: OrdersProps117,
+  h: H117,
+  tilt: number,
+  onArchive: (row: AgendaItem117) => void,
+  onCancel: (id: string) => void,
+  actionBusy: boolean,
+): React.ReactNode {
   const cancelled = row.order.state === 'cancelado';
-  const step = stageStep(row.order.state);
+  const delivered = row.order.state === 'entregado';
+  const info = stateInfo118(row.order.state);
   const who = row.meta.buyer || 'Cliente';
   const addr = row.order.modality === 'envio' ? (row.meta.zone || 'A domicilio') : 'Recoge en tienda';
   const job = row.meta.job;
@@ -84,20 +104,47 @@ function rowNode(row: AgendaItem117, props: OrdersProps117, h: H117): React.Reac
     : row.balance < 0 ? <>Pagado de más <b>{money117(-row.balance)}</b></>
     : 'Pagado';
   return (
-    <button type="button" className="order agOrder" data-testid="ag-order" disabled={h.busy} onClick={() => h.open(row.order.id)}>
-      <OrderPhoto117 photos={props.photos} item={row} className="agPhoto" />
-      <span className="agWhen">{row.turn}</span>
-      <span className={`agState agStep${step}`}><Glyph k={step} />{row.stage}</span>
-      <span className="agWho"><strong>{who}</strong>{sub ? <span>{sub}</span> : null}</span>
-      <span className="agAddr">{addr}</span>
-      <span className="agFolio"><b>{folio}</b>{origin ? <> · {origin}</> : null}</span>
-      <span className={`agPay${!cancelled && row.balance <= 0 ? ' agPaid' : ''}`}>{pay}</span>
-      <Icon name="right" />
+    <div className="ag118-rowwrap" key={row.order.id}>
+    <button
+      type="button"
+      className={`ag118-row ag118-st${info.step} ${tilt < 0 ? 'ag118-tilt-a' : 'ag118-tilt-b'}`}
+      data-testid="ag-order"
+      disabled={h.busy}
+      onClick={() => h.open(row.order.id)}
+    >
+      <OrderPhoto117 photos={props.photos} item={row} className="agPhoto ag118-photo" />
+      <span className="ag118-who">{who}</span>
+      <span className="ag118-ramo">{sub || product}</span>
+      <span className="ag118-meta">
+        <span>{addr}</span>
+        {origin ? <span>{origin}</span> : null}
+        {folio ? <span>{folio}</span> : null}
+      </span>
+      <span className="ag118-side">
+        <span className="ag118-time">{!row.turn || row.turn === '00:00' ? 'Sin hora' : row.turn}</span>
+        <span className="ag118-state"><Glyph k={info.step} />{info.word}</span>
+        <span className={`ag118-money${!cancelled && row.balance <= 0 ? ' paid' : ''}`}>{pay}</span>
+      </span>
     </button>
+    {delivered || (!cancelled && !delivered) ? (
+      <div className="ag118-quick">
+        {delivered ? (
+          <button type="button" className="ag118-quickbtn" data-testid="ag-archive"
+            aria-label={`Archivar el pedido de ${who}`} disabled={h.busy || actionBusy}
+            onClick={() => onArchive(row)}>Archivar</button>
+        ) : null}
+        {!cancelled && !delivered ? (
+          <button type="button" className="ag118-quickbtn ag118-quickcancel" data-testid="ag-cancel"
+            aria-label={`Cancelar el pedido de ${who}`} disabled={h.busy || actionBusy}
+            onClick={() => onCancel(row.order.id)}>Cancelar</button>
+        ) : null}
+      </div>
+    ) : null}
+    </div>
   );
 }
 
-export function Agenda117({ props, h }: { props: OrdersProps117; h: H117 }) {
+export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; h: H117; onCancelOrder?: (id: string) => void }) {
   const today = localDate(new Date());
   const [period, setPeriod] = React.useState(0);
   const [exact, setExact] = React.useState('');
@@ -105,6 +152,33 @@ export function Agenda117({ props, h }: { props: OrdersProps117; h: H117 }) {
   const [mode, setMode] = React.useState<string>(DEFAULT_MODE);
   const [searching, setSearching] = React.useState(true);
   const [month, setMonth] = React.useState(() => today.slice(0, 7));
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [calendarOpen, setCalendarOpen] = React.useState(false);
+  const [actionBusy, setActionBusy] = React.useState(false);
+  const [actionMsg, setActionMsg] = React.useState('');
+
+  const archiveRow = async (row: AgendaItem117) => {
+    if (actionBusy) return;
+    if (props.canWrite && !props.canWrite('pedidos')) {
+      setActionMsg('No tienes permiso de pedidos.');
+      return;
+    }
+    setActionBusy(true);
+    setActionMsg('');
+    try {
+      const done = await props.mutate(async (deps, live) => {
+        await archiveOrder118(deps, () => (live ? live() : props.current()), row.order.id, true);
+        return true;
+      });
+      if (done !== true) throw new Error('No se pudo archivar el pedido.');
+      setActionMsg(`${row.meta.buyer || row.order.description || 'Pedido'}: archivado. Ya no sale en la Agenda.`);
+      h.refresh();
+    } catch (cause) {
+      setActionMsg(cause instanceof Error && cause.message ? cause.message : 'No se pudo archivar el pedido.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   const selected = exact || (period === 3 ? '' : shiftDay(today, period === 1 ? 1 : 0));
   const dateLabel = exact ? fmtDay(exact, false, today) : period === 3 ? 'Todas las fechas'
@@ -124,15 +198,26 @@ export function Agenda117({ props, h }: { props: OrdersProps117; h: H117 }) {
     const d = dayOf(row);
     if (d) counts.set(d, (counts.get(d) ?? 0) + 1);
   }
-  const days = Array.from({ length: last }, (_, idx) => {
+  const dayButtons = Array.from({ length: last }, (_, idx) => {
     const n = idx + 1;
     const key = `${monthKey}-${String(n).padStart(2, '0')}`;
     const count = counts.get(key) ?? 0;
     const picked = key === selected || (period === 2 && !exact && key >= today && key <= shiftDay(today, 6));
-    const label = `${fmtDay(key, true, today)}${count ? `, ${count} por entregar` : ''}`;
+    const label = `${fmtDay(key, true, today)}${count ? `, ${count} ${count === 1 ? 'pedido' : 'pedidos'} por entregar` : ''}`;
     return (
-      <button key={key} type="button" className={`agDay ${key}${count ? ' hasOrders' : ''}${key === today ? ' isToday' : ''}`} aria-label={label} aria-pressed={picked} aria-current={key === today ? 'date' : undefined} style={idx === 0 ? { gridColumn: String(startCol) } : undefined} disabled={h.busy} onClick={() => { setExact(key); setMonth(key.slice(0, 7)); }}>
+      <button
+        key={key}
+        type="button"
+        className={`ag118-cal-day agDay ${key}${count ? ' hasOrders' : ''}${key === today ? ' isToday' : ''}`}
+        aria-label={label}
+        aria-pressed={picked}
+        aria-current={key === today ? 'date' : undefined}
+        style={idx === 0 ? { gridColumn: String(startCol) } : undefined}
+        disabled={h.busy}
+        onClick={() => { setExact(key); setMonth(key.slice(0, 7)); setCalendarOpen(false); }}
+      >
         <span>{n}</span>
+        {count > 0 ? <small className="ag118-count" aria-hidden="true">{count}</small> : null}
       </button>
     );
   });
@@ -144,38 +229,57 @@ export function Agenda117({ props, h }: { props: OrdersProps117; h: H117 }) {
   const searchingActive = query.trim().length > 0 || effectiveMode !== DEFAULT_MODE;
   const summary = searchingActive ? `${visible.length} ${visible.length === 1 ? 'resultado' : 'resultados'}` : `${live} por entregar`;
   const many = !exact && (period === 2 || period === 3);
-  const nodes: React.ReactNode[] = [];
-  let prev = '';
-  let done = false;
   const sorted = visible.slice().sort((a, b) => Number(activeRow(b)) - Number(activeRow(a)));
+  const groups: Array<{ day: string; rows: AgendaItem117[] }> = [];
   for (const row of sorted) {
-    const active = activeRow(row);
-    if (!active && !done) {
-      done = true;
-      prev = '';
-      if (live && many) nodes.push(<h2 className="agClosed" key="agClosed">Pedidos cerrados</h2>);
-    }
     const day = dayOf(row);
-    if (many && day !== prev) {
-      prev = day;
-      nodes.push(<h3 className="agGroup" key={`group-${row.order.id}`}>{day ? fmtDay(day, true, today) : 'Sin fecha'}</h3>);
+    const last = groups[groups.length - 1];
+    if (!last || last.day !== day) groups.push({ day, rows: [row] });
+    else last.rows.push(row);
+  }
+  const nodes: React.ReactNode[] = [];
+  let rowIndex = 0;
+  let closedHeading = false;
+  for (const group of groups) {
+    const groupActive = group.rows.some(activeRow);
+    if (!groupActive && live > 0 && !closedHeading) {
+      closedHeading = true;
+      nodes.push(<h2 className="agClosed" key="agClosed">Pedidos cerrados</h2>);
     }
+    const tape = group.day ? (() => {
+      const date = new Date(`${group.day}T12:00:00`);
+      const title = group.day === today ? 'Hoy' : group.day === shiftDay(today, 1) ? 'Mañana'
+        : group.day === shiftDay(today, -1) ? 'Ayer' : cap(date.toLocaleDateString('es-MX', { weekday: 'long' }));
+      return { title, sub: fmtDay(group.day, true, today) };
+    })() : { title: 'Sin fecha', sub: '' };
     nodes.push(
-      <React.Fragment key={row.order.id}>
-        {rowNode(row, props, h)}
-        {row.notice ? (
-          <div className="panel" role="status" aria-live="polite">
-            <p>{row.notice}</p>
-            {row.conflictOpId ? (
-              <div className="row">
-                <button type="button" className="btn light" disabled={h.busy} onClick={() => { void h.dismissNotice(row.conflictOpId); }}>
-                  Entendido
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </React.Fragment>,
+      <section className="ag118-daygroup" key={`day-${group.day || 'none'}`} aria-label={tape.sub || tape.title}>
+        <div className="ag118-tape">
+          <b>{tape.title}</b>
+          {tape.sub ? <small>{tape.sub}</small> : null}
+        </div>
+        {group.rows.map((row) => {
+          const tilt = (rowIndex % 2 === 0 ? -0.6 : 0.7);
+          rowIndex += 1;
+          return (
+            <React.Fragment key={row.order.id}>
+              {rowNode(row, props, h, tilt, archiveRow, id => { if (onCancelOrder) onCancelOrder(id); else h.open(id); }, actionBusy)}
+              {row.notice ? (
+                <div className="panel" role="status" aria-live="polite">
+                  <p>{row.notice}</p>
+                  {row.conflictOpId ? (
+                    <div className="row">
+                      <button type="button" className="btn light" disabled={h.busy} onClick={() => { void h.dismissNotice(row.conflictOpId); }}>
+                        Entendido
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+      </section>,
     );
   }
 
@@ -207,60 +311,109 @@ export function Agenda117({ props, h }: { props: OrdersProps117; h: H117 }) {
   const emptyMessage = effectiveMode !== DEFAULT_MODE ? 'No hay pedidos con ese filtro.' : query.trim() ? 'No encontramos ese pedido.' : 'Sin pedidos para esta fecha.';
 
   return (
-    <div className="agBoard" data-testid="agenda-page" aria-busy={h.busy}>
-      <div className="agAlmanac">
-        <img className="agBloom" src={bloom117} alt="" />
-        <div id="agCalendar" role="group" aria-label="Calendario de entregas">
-          <div className="agMonth">
-            <button type="button" className="agPrev" aria-label="Mes anterior" disabled={h.busy} onClick={() => setMonth((m) => shiftMonth(m, -1))}><Icon name="left" /></button>
-            <h2 aria-live="polite">{monthTitle}</h2>
-            <button type="button" className="agNext" aria-label="Mes siguiente" disabled={h.busy} onClick={() => setMonth((m) => shiftMonth(m, 1))}><Icon name="right" /></button>
-          </div>
-          <div className="agDates">
-            {['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map((d) => <span key={d} aria-hidden="true">{d}</span>)}
-            {days}
-          </div>
-          <div className="agKey"><i></i>Con entregas pendientes</div>
+    <div className={`ag118${calendarOpen ? ' ag118-cal-open' : ''}`} data-testid="agenda-page" aria-busy={h.busy}>
+      <div className="ag118-top">
+        <div>
+          <h1>Agenda</h1>
+          <p className="b118-sub">Pedidos del taller</p>
+        </div>
+        <div className="b118-choices">
+          <button
+            type="button"
+            className="ag118-menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="ag118-menu"
+            onClick={() => setMenuOpen((value) => !value)}
+            data-testid="ag-menu"
+          >
+            Menú
+          </button>
+          <button
+            type="button"
+            className="ag118-menu-btn"
+            aria-expanded={calendarOpen}
+            aria-controls="agCalendar"
+            onClick={() => setCalendarOpen((value) => !value)}
+            data-testid="ag-calendar-toggle"
+          >
+            Calendario
+          </button>
         </div>
       </div>
-      <section className="agContent">
-        <div id="agTools">
-          <div className="agHead"><h1>Agenda</h1></div>
-          <div className="agByDate">
-            <label className="datePick agDate" style={{ position: 'relative' }}>
-              <span>{dateLabel}</span>
-              <Icon name="down" />
-              <input type="date" value={pickerValue} onChange={(e) => onPicker(e.target.value)} disabled={h.busy} aria-label={`Elegir fecha. ${dateLabel}`} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
-            </label>
-            {exact ? <button type="button" className="link" onClick={clearExact} disabled={h.busy}>Quitar fecha</button> : null}
-          </div>
-          <div className="agControls">
-            <div role="group" aria-label="Periodo" className="agTabs">
-              {PERIODS.map((label, i) => <button key={label} type="button" className={`filter ${i} agTab`} data-testid={`ag-period-${i}`} aria-pressed={!exact && i === period} disabled={h.busy} onClick={() => choosePeriod(i)}>{label}</button>)}
+
+      <div className="ag118-legend" aria-label="Leyenda de estados">
+        {LEGEND118.map((entry) => (
+          <span key={entry.word} className={`ag118-legend-item ag118-st${entry.step}`}>
+            <i aria-hidden="true" />
+            {entry.word}
+          </span>
+        ))}
+      </div>
+
+      <div className="ag118-layout">
+        <aside className="ag118-aside">
+          <img className="ag118-bloom" src={bloom117} alt="" aria-hidden="true" />
+          <div id="agCalendar" className="ag118-cal" role="group" aria-label="Calendario de entregas">
+            <div className="agMonth">
+              <button type="button" className="agPrev" aria-label="Mes anterior" disabled={h.busy} onClick={() => setMonth((m) => shiftMonth(m, -1))}><Icon name="left" /></button>
+              <h2 aria-live="polite">{monthTitle}</h2>
+              <button type="button" className="agNext" aria-label="Mes siguiente" disabled={h.busy} onClick={() => setMonth((m) => shiftMonth(m, 1))}><Icon name="right" /></button>
             </div>
-            <button type="button" className="agSearch agLens" aria-expanded={searching} aria-controls="agField" aria-label={searching ? 'Cerrar búsqueda' : 'Buscar pedido'} disabled={h.busy} onClick={() => setSearching((v) => !v)}><Icon name={searching ? 'x' : 'search'} /></button>
-            <div id="agField" className={searching ? 'agOpen' : ''}>
-              <Icon name="search" />
-              <input id="agQuery" type="search" data-testid="ag-search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Folio, cliente o fecha" aria-label="Buscar por folio, encargo, fecha, cliente, teléfono, ramo o domicilio" />
-              <button type="button" className="agClear" aria-label="Borrar búsqueda" hidden={!query} disabled={h.busy} onClick={() => setQuery('')}><Icon name="x" /></button>
+            <div className="agDates">
+              {['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map((d) => <span key={d} aria-hidden="true">{d}</span>)}
+              {dayButtons}
             </div>
+            <div className="agKey"><i></i>Con entregas pendientes</div>
           </div>
-        </div>
-        {h.error ? <div className="msg warn" role="alert">{h.error}</div> : null}
-        <div id="results">
-          {show ? <div className="deliveryFilter"><label>Mostrar <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={h.busy} aria-label="Mostrar pedidos">{MODES.map((m) => <option key={m} value={m}>{m}</option>)}</select></label></div> : null}
-          <div className="agSummary"><span role="status">{summary}</span></div>
-          {nodes.length ? nodes : (
-            <div className="stack">
-              <p>{emptyMessage}</p>
-              <div className="actions">
-                {hasFilters ? <button type="button" className="btn light" disabled={h.busy} onClick={showAll}>Ver todos</button> : null}
-                <button type="button" className="btn light" disabled={h.busy} onClick={() => h.refresh()}>Reintentar</button>
+        </aside>
+
+        <section className="agContent">
+          <div id="agTools">
+            <div id="ag118-menu" className={`ag118-menu${menuOpen ? ' ag118-menu-open' : ''}`}>
+              <div className="agByDate">
+                <label className="datePick agDate" style={{ position: 'relative' }}>
+                  <span>{dateLabel}</span>
+                  <Icon name="down" />
+                  <input type="date" value={pickerValue} onChange={(e) => onPicker(e.target.value)} disabled={h.busy} aria-label={`Elegir fecha. ${dateLabel}`} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
+                </label>
+                {exact ? <button type="button" className="link" onClick={clearExact} disabled={h.busy}>Quitar fecha</button> : null}
               </div>
+              <div className="agControls">
+                <div role="group" aria-label="Periodo" className="agTabs">
+                  {PERIODS.map((label, i) => <button key={label} type="button" className={`filter ${i} agTab`} data-testid={`ag-period-${i}`} aria-pressed={!exact && i === period} disabled={h.busy} onClick={() => choosePeriod(i)}>{label}</button>)}
+                </div>
+                <button type="button" className="agSearch agLens" aria-expanded={searching} aria-controls="agField" aria-label={searching ? 'Cerrar búsqueda' : 'Buscar pedido'} disabled={h.busy} onClick={() => setSearching((v) => !v)}><Icon name={searching ? 'x' : 'search'} /></button>
+                <div id="agField" className={searching ? 'agOpen' : ''}>
+                  <Icon name="search" />
+                  <input id="agQuery" type="search" data-testid="ag-search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Folio, clienta, ramo o fecha" aria-label="Buscar por folio, encargo, fecha, clienta, teléfono, ramo o domicilio" />
+                  <button type="button" className="agClear" aria-label="Borrar búsqueda" hidden={!query} disabled={h.busy} onClick={() => setQuery('')}><Icon name="x" /></button>
+                </div>
+              </div>
+              {show ? (
+                <div className="deliveryFilter">
+                  <label>Mostrar <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={h.busy} aria-label="Mostrar pedidos">{MODES.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
+                </div>
+              ) : null}
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+          {h.error ? <div className="msg warn" role="alert">{h.error}</div> : null}
+          {actionMsg ? <div className="msg" role="status" data-testid="ag-action-notice">{actionMsg}</div> : null}
+          <div id="results">
+            <div className="agSummary"><span role="status">{summary}</span></div>
+            {nodes.length ? (
+              <div className="ag118-cork">{nodes}</div>
+            ) : (
+              <div className="ag118-empty">
+                <p>{emptyMessage}</p>
+                <div className="b118-choices">
+                  {hasFilters ? <button type="button" className="b118-secondary" disabled={h.busy} onClick={showAll}>Ver todos</button> : null}
+                  <button type="button" className="b118-secondary" disabled={h.busy} onClick={() => h.refresh()}>Reintentar</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

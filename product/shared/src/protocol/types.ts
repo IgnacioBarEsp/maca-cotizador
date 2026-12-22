@@ -9,12 +9,12 @@ export const PULL_PAGE_LIMIT = 500;
 export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
 export const CLUB_REDEMPTION_HOLD_REASON = 'club_redemption_en_pausa';
 
-export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'quoteMarks118' | 'order' | 'payment' | 'redemption';
+export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'quoteMarks118' | 'orderMarks118' | 'order' | 'payment' | 'redemption';
 
 /** Editable data merged field by field: the last change the server accepts wins per field. */
 export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client'];
 /** Protected data: an update must match the expected revision or chain on the previous pending op. */
-export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'quoteMarks118', 'order', 'redemption'];
+export const PROTECTED_ENTITIES: readonly EntityName[] = ['quote', 'quoteMarks118', 'orderMarks118', 'order', 'redemption'];
 /** Append-only data: created once, corrected only by a reversal entry. */
 export const APPEND_ONLY_ENTITIES: readonly EntityName[] = ['payment'];
 
@@ -42,6 +42,32 @@ export interface CounterReversal117Operation {
    */
   previousQuoteFields?: Fields;
   previousOrderFields?: Fields;
+}
+
+/**
+ * Apartar v1.18 (#648): links the real client of a new/selected client to an accepted paired quote and its order in
+ * the same batch as the order (and its initial payment). Only `clientId` changes on the quote; the frozen paired
+ * snapshot stays valid for v1.17 readers. The local snapshot is never read by the server.
+ */
+export interface BookingClient117Operation {
+  clientId: string;
+  baseRevision: number;
+  prevOpId?: string | null;
+  previousQuoteFields?: Fields;
+}
+
+/**
+ * Cancelación v1.18 (#648): marca lateral `orderMarks118` escrita en el mismo lote atómico que el cambio de estado del
+ * pedido a `cancelado`. El registro `order` sigue intacto para v1.17. `kind: 'create'` trae la fila completa; `'update'`
+ * trae sólo `{ cancelledAt118 }` para recancelar un pedido que ya tenía marca (p. ej. reabierto y vuelto a cancelar).
+ */
+export interface OrderCancelMark118Operation {
+  kind: 'create' | 'update';
+  fields: Fields;
+  baseRevision: number;
+  prevOpId?: string | null;
+  /** Local snapshot used only to roll back the optimistic projection on refusal; the Worker never trusts it. */
+  previousFields?: Fields | null;
 }
 
 /**
@@ -79,6 +105,10 @@ export interface Operation {
   counterSale117?: CounterSale117Operation;
   /** #624: atomic compensatory reversal (order cancelled, payment reversed, draft/folio restored). */
   counterReversal117?: CounterReversal117Operation;
+  /** #648: real client link for Apartar v1.18 on the booking order create. */
+  bookingClient117?: BookingClient117Operation;
+  /** #648: cancellation sidecar written atomically with the order cancel update. */
+  orderCancel118?: OrderCancelMark118Operation;
   /**
    * #635: key of the discard mark being restored. The exclusive update patch carries only `discard117: null`;
    * discard uses the marker's own id and, when repeated here, must match it.

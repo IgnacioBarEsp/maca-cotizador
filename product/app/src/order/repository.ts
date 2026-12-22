@@ -7,6 +7,7 @@ import { localDate, type QuoteSnapshotLine } from '../../../shared/src/domain/qu
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
+import { readOrderMarksIndex118 } from '../../../shared/src/domain/order-marks118';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
 import { addClientReadGap, clientReadGaps } from '../quote/unreadableClients';
@@ -38,6 +39,11 @@ export interface OrderRecord {
   practice: boolean;
   lines: QuoteSnapshotLine[];
   fields: Fields;
+  /** #648: projected sidecar marks; absent on older callers and on unmarked orders. */
+  archivedAt118?: string | null;
+  binnedAt117?: string | null;
+  cancelledAt118?: string | null;
+  autoArchiveExcludedFor118?: string | null;
 }
 
 export interface DeliveryInput {
@@ -95,6 +101,15 @@ export function readOrders(records: LocalRecord[], outbox: readonly PendingOp[] 
     if (order && queuedOrders.has(order.id)) order.pending = true;
     return order ? [order] : [];
   });
+  const orderMarks = readOrderMarksIndex118(records);
+  for (const order of orders) {
+    const marks = orderMarks.get(order.id);
+    if (!marks) continue;
+    order.archivedAt118 = marks.archivedAt;
+    order.binnedAt117 = marks.binnedAt;
+    order.cancelledAt118 = marks.cancelledAt;
+    order.autoArchiveExcludedFor118 = marks.autoArchiveExcludedFor;
+  }
   const payments = readPayments(records);
   unreadable += records.filter((record) => record.entity === 'payment' && !record.deleted).length - payments.length;
   return {

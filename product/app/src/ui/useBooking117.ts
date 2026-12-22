@@ -14,6 +14,10 @@ import {
 } from '../order/bookingRules117';
 import type { ReviewProps117 } from './reviewProps117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
+import type { ClientRecord } from '../quote/repository';
+import { saveClient } from '../quote/repository';
+import { bookingChannelForClientChannel118, newClientError118 } from '../order/booking118';
+import type { ClientChannel } from '../../../shared/src/domain/quote';
 
 const MESSAGES117 = {
   load: 'No se pudo cargar la propuesta.',
@@ -54,6 +58,9 @@ export function useBooking117(props: ReviewProps117) {
   const [duplicate, setDuplicate] = useState<Booked117 | null>(null);
   const [saved, setSavedState] = useState<Booked117 | null>(null);
   const [preview, setPreview] = useState<Preview117 | null>(null);
+  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [orderDays, setOrderDays] = useState<Record<string, number>>({});
+  const [orderHours, setOrderHours] = useState<Record<string, number>>({});
   const [error, setError] = useState<string>('');
   const [busy, setBusyState] = useState<boolean>(true);
 
@@ -86,6 +93,10 @@ export function useBooking117(props: ReviewProps117) {
         rRef.current = res.r;
         setA(res.a);
         setR(res.r);
+        const loadedClients = res.clients ?? [];
+        setClients(loadedClients);
+        setOrderDays(res.orderDays ?? {});
+        setOrderHours(res.orderHours ?? {});
 
         if (res.existing !== null) {
           savedRef.current = res.existing;
@@ -110,6 +121,18 @@ export function useBooking117(props: ReviewProps117) {
         } else {
           try {
             form = startBook117(res.a, res.r, latest.port.deps.now());
+            const clientId = res.a.snapshot.clientId;
+            const client = typeof clientId === 'string' ? loadedClients.find((entry) => entry.id === clientId) : undefined;
+            if (client) {
+              form = {
+                ...form,
+                buyer: client.name,
+                clientId: client.id,
+                clientChannel: client.channel,
+                channel: bookingChannelForClientChannel118(client.channel),
+                ...(client.phone ? { phone: client.phone } : {}),
+              };
+            }
           } catch {
             form = null;
           }
@@ -283,6 +306,43 @@ export function useBooking117(props: ReviewProps117) {
     setDuplicate(null);
   }, []);
 
+  /** Alta explícita y separada de la clienta nueva en Apartar: no escribe el pedido ni el pago. */
+  const createClientForBooking = useCallback(async (input: {
+    name: string;
+    phone: string;
+    channel: ClientChannel;
+  }): Promise<
+    | { status: 'saved'; id: string }
+    | { status: 'duplicate'; client: ClientRecord }
+    | { status: 'error'; message: string }
+  > => {
+    const p = propsRef.current;
+    if (!p.current()) return { status: 'error', message: 'La sesión cambió. Vuelve a abrir la cotización.' };
+    if (!p.mutate) return { status: 'error', message: 'No se pudo guardar la clienta. Vuelve a intentarlo.' };
+    const validation = newClientError118(input);
+    if (validation) return { status: 'error', message: validation };
+    try {
+      const result = await p.mutate(async (deps, live) => {
+        if (live && !live()) throw new Error('La sesión cambió. Vuelve a abrir la cotización.');
+        return await saveClient(deps, null, {
+          name: input.name.trim(),
+          phone: input.phone.trim(),
+          channel: input.channel,
+          notes: '',
+        }, undefined, live);
+      });
+      if (result === null) return { status: 'error', message: 'No se pudo guardar la clienta. Vuelve a intentarlo.' };
+      if (result.status === 'duplicate') return { status: 'duplicate', client: result.client };
+      if (result.status === 'conflict') return { status: 'error', message: 'La ficha de la clienta cambió. Vuelve a intentarlo.' };
+      return { status: 'saved', id: result.id };
+    } catch (cause) {
+      const message = cause instanceof Error && cause.message
+        ? cause.message
+        : 'No se pudo guardar la clienta. Vuelve a intentarlo.';
+      return { status: 'error', message };
+    }
+  }, []);
+
   const reverse = useCallback((): void => {
     if (busyRef.current) return;
 
@@ -334,9 +394,13 @@ export function useBooking117(props: ReviewProps117) {
     save,
     duplicate,
     clearDuplicate,
+    createClientForBooking,
     saved,
     reverse,
     photo,
+    clients,
+    orderDays,
+    orderHours,
     error,
     busy,
   };

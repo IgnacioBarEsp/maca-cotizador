@@ -47,7 +47,7 @@ export interface RecoveredEntry {
 
 const NAMES: Record<EntityName, string> = {
   quote: 'Cotización', quoteMarks118: 'Marcas de cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Precios', order: 'Pedido', payment: 'Pago', redemption: 'Canje',
+  setting: 'Precios', order: 'Pedido', orderMarks118: 'Marcas del pedido', payment: 'Pago', redemption: 'Canje',
 };
 
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -393,13 +393,13 @@ export interface RecoveredSection {
 /** Her own name for a record without one, as P-07's notices say it: «Borrar este ramo». */
 const NAMELESS: Record<EntityName, string> = {
   quote: 'esta cotización', quoteMarks118: 'estas marcas', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
-  setting: 'este ajuste', order: 'este pedido', payment: 'este pago', redemption: 'este canje',
+  setting: 'este ajuste', order: 'este pedido', orderMarks118: 'estas marcas del pedido', payment: 'este pago', redemption: 'este canje',
 };
 
 /** Where she finds the account's version of a record, to compare it (N2). */
 const PLACES: Record<EntityName, string> = {
   quote: 'Cotizar', quoteMarks118: 'Cotizar', client: 'Clientes', material: 'Catálogo', model: 'Catálogo',
-  setting: 'Precios', order: 'Pedidos', payment: 'Pedidos', redemption: 'Clientes',
+  setting: 'Precios', order: 'Pedidos', orderMarks118: 'Pedidos', payment: 'Pedidos', redemption: 'Clientes',
 };
 
 /**

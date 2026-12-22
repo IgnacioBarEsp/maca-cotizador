@@ -3,6 +3,7 @@ import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import { PAYMENT_NAMES } from '../order/payments';
 import { money117 } from '../quote/publicCard117';
 import { OrderPhoto117 } from './orderParts117.web';
+import { ModalDialog117 } from './modalDialog117';
 import { splitItems545 } from '../order/bundle117';
 import { Payment117 } from './Payment117.web';
 import { PaymentIssue117 } from './PaymentIssue117.web';
@@ -13,6 +14,11 @@ import { deferredPaymentScope117 } from '../order/deferredPayment117';
 import { TrackOrder117 } from './TrackOrder117.web';
 import { orderExtensions117Enabled } from '../order/track117';
 import type { useOrders117 } from './useOrders117';
+import { reopenOrder117 } from '../order/actions117';
+import { reactivateState555 } from '../catalog/bin555';
+import { reactivationState555 } from '../../../shared/src/domain/bin555';
+import { readQuotes, type QuoteRecord } from '../quote/repository';
+import type { OrderState } from '../../../shared/src/domain/order';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
 type Mode117 = 'pay' | 'settle' | 'deliver' | 'cancel' | 'correct';
@@ -35,6 +41,20 @@ const lineViews = (lines: readonly unknown[]) => lines.map((raw, i) => {
   return { key: `${i}-${title}`, title, qty, amount };
 });
 const CHECKLIST = ['Ramo y tarjeta revisados', 'Domicilio y turno confirmados', 'Reparto coordinado'];
+const STATE_WORDS_118: Record<string, string> = {
+  confirmado: 'Apartado', en_produccion: 'Armando', listo: 'Listo', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado',
+};
+function dateLeaf118(iso: string): { weekday: string; day: string; month: string } {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!match) return { weekday: '', day: '', month: '' };
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+  if (!Number.isFinite(date.getTime())) return { weekday: '', day: match[3] ?? '', month: '' };
+  return {
+    weekday: date.toLocaleDateString('es-MX', { weekday: 'short' }).replace('.', ''),
+    day: String(date.getDate()),
+    month: date.toLocaleDateString('es-MX', { month: 'short' }).replace('.', ''),
+  };
+}
 export function OrderDetail117({
   props,
   h,
@@ -44,6 +64,7 @@ export function OrderDetail117({
   focusEditTrigger = false,
   onEditTriggerFocused,
   backLabel,
+  initialMode,
 }: {
   props: OrdersProps117;
   h: H117;
@@ -53,9 +74,11 @@ export function OrderDetail117({
   focusEditTrigger?: boolean;
   onEditTriggerFocused?: () => void;
   backLabel?: string;
+  initialMode?: Mode117;
 }) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
-  const [mode, setMode] = useState<Mode117 | null>(null);
+  const initialModeRef = useRef<Mode117 | null>(initialMode ?? null);
+  const [mode, setMode] = useState<Mode117 | null>(initialMode ?? null);
   const [receipt, setReceipt] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [voidReason, setVoidReason] = useState<PaymentReviewReason117 | ''>('');
@@ -63,11 +86,22 @@ export function OrderDetail117({
   const [issueId, setIssueId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [manualCopy, setManualCopy] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoteView, setQuoteView] = useState<QuoteRecord | null>(null);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopenBusy, setReopenBusy] = useState(false);
+  const [reopenError, setReopenError] = useState('');
+  const [reopenNotice, setReopenNotice] = useState('');
+  const [reopenPending, setReopenPending] = useState<{ opId: string; returnsTo: OrderState } | null>(null);
   const directUndo = usePaymentUndo117();
   const deferredScope = deferredPaymentScope117(props.port.deps.author, (props.ctx as { data?: { workshop?: string } } | undefined)?.data?.workshop);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const quoteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const reopenTriggerRef = useRef<HTMLButtonElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const noticeFocusDoneRef = useRef(false);
   const fromNotice = props.onNoticeBack !== undefined;
@@ -109,7 +143,15 @@ export function OrderDetail117({
     };
   }, [confirmId]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
-  useEffect(() => { setMode(null); setConfirmId(null); setVoidReason(''); }, [order.id, stage, paid, balance, payments.length]);
+  useEffect(() => {
+    if (initialModeRef.current) {
+      initialModeRef.current = null;
+      return;
+    }
+    setMode(null);
+    setConfirmId(null);
+    setVoidReason('');
+  }, [order.id, stage, paid, balance, payments.length]);
   useEffect(() => { setIssueId(null); }, [order.id]);
   const fields = rec(order.fields);
   const state = order.state;
@@ -118,6 +160,14 @@ export function OrderDetail117({
   const live = !cancel && !delivered;
   const step = cancel || delivered ? 4 : state === 'en_camino' ? 3 : state === 'listo' ? 2 : state === 'en_produccion' ? 1 : 0;
   const ship = order.modality === 'envio';
+  const stateWord = STATE_WORDS_118[state] ?? label(state);
+  const steps = ship ? ['Apartado', 'Armando', 'Listo', 'En camino', 'Entregado'] : ['Apartado', 'Armando', 'Listo', 'Entregado'];
+  const tagPos = cancel ? steps.length : state === 'entregado' ? steps.length - 1 : state === 'en_camino' ? (ship ? 3 : 2) : Math.min(step, steps.length - 1);
+  const tagNext = cancel ? 'Cancelado' : tagPos >= steps.length - 1 ? 'Pedido cerrado' : `Sigue: ${steps[tagPos + 1]!.toLowerCase()}`;
+  const paidPct = order.totalCents > 0 ? Math.max(0, Math.min(100, Math.round((paid / order.totalCents) * 100))) : 0;
+  const billCount = Math.round(paidPct / 10);
+  const leaf = dateLeaf118(order.deliveryDate);
+  const timeText = !turn || turn === '00:00' ? 'Sin hora' : turn;
   const gift = fields['gift'] === true || order.id.startsWith('cf-');
   const canOrders = props.canWrite ? props.canWrite('pedidos') : true;
   const trackEditing117 = orderExtensions117Enabled();
@@ -170,6 +220,114 @@ export function OrderDetail117({
     setCopied(ok);
     setManualCopy(!ok);
   };
+  const openQuote = async () => {
+    setQuoteOpen(true);
+    setQuoteLoading(true);
+    setQuoteError('');
+    setQuoteView(null);
+    try {
+      const store = props.port.deps.store as { getRecord?: (entity: string, id: string) => Promise<{ deleted?: boolean; fields: Record<string, unknown> } | null> } | undefined;
+      if (!store || typeof store.getRecord !== 'function' || !order.quoteId) {
+        setQuoteError('La cotización ya no está disponible.');
+        return;
+      }
+      const record = await store.getRecord('quote', order.quoteId);
+      if (!record || record.deleted) {
+        setQuoteError('La cotización ya no está disponible.');
+        return;
+      }
+      const quote = readQuotes([{
+        entity: 'quote', id: order.quoteId, revision: 0, lastOpId: null, updatedBy: null, seq: 0,
+        deleted: false, fields: record.fields as Record<string, string | number | boolean | null>,
+      }]).quotes[0] ?? null;
+      if (!quote) {
+        setQuoteError('La cotización ya no está disponible.');
+        return;
+      }
+      setQuoteView(quote);
+    } catch {
+      setQuoteError('No se pudo abrir la cotización.');
+    } finally {
+      setQuoteLoading(false);
+    }
+  };
+  const openReopen = () => {
+    setReopenError('');
+    setReopenOpen(true);
+  };
+  const confirmReopen = async () => {
+    if (reopenBusy) return;
+    setReopenBusy(true);
+    setReopenError('');
+    try {
+      const result = await reopenOrder117(props, item);
+      setReopenOpen(false);
+      setReopenPending({ opId: result.opId, returnsTo: result.returnsTo });
+      setReopenNotice('Reactivación pendiente. Te avisaremos cuando quede confirmada.');
+      h.refresh();
+    } catch (cause) {
+      setReopenError(cause instanceof Error && cause.message ? cause.message : 'No se pudo reabrir el pedido.');
+    } finally {
+      setReopenBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (reopenPending === null) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const pending = reopenPending;
+    const check = async (): Promise<void> => {
+      if (cancelled) return;
+      const store = props.port.deps.store as {
+        listRecords?: () => Promise<unknown[]>;
+        listPending?: () => Promise<unknown[]>;
+        listFailed?: () => Promise<unknown[]>;
+        listConflicts?: () => Promise<unknown[]>;
+      } | undefined;
+      if (!store || typeof store.listRecords !== 'function' || typeof store.listPending !== 'function') {
+        setReopenPending(null);
+        h.refresh();
+        return;
+      }
+      try {
+        const [records, pendingOps, failed, conflicts] = await Promise.all([
+          store.listRecords(),
+          store.listPending(),
+          typeof store.listFailed === 'function' ? store.listFailed() : Promise.resolve([]),
+          typeof store.listConflicts === 'function' ? store.listConflicts() : Promise.resolve([]),
+        ]);
+        const state = reactivateState555(records as never[], pendingOps as never[], failed as never[], conflicts as never[], {
+          opId: pending.opId, kind: 'order', id: order.id, returnsTo: pending.returnsTo,
+        });
+        if (cancelled) return;
+        if (state.status === 'pending') {
+          timer = setTimeout(() => { void check(); }, 500);
+          return;
+        }
+        setReopenPending(null);
+        if (state.status === 'reactivated') {
+          setReopenNotice('Pedido reabierto.');
+          setReopenError('');
+          h.refresh();
+        } else {
+          setReopenNotice('');
+          setReopenError(state.reason === 'gone'
+            ? 'El pedido ya no está disponible.'
+            : 'No se pudo reabrir el pedido. Vuelve a intentarlo.');
+          h.refresh();
+        }
+      } catch {
+        if (cancelled) return;
+        timer = setTimeout(() => { void check(); }, 500);
+      }
+    };
+    void check();
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reopenPending?.opId, order.id, props.snapshot]);
   const scheduleVoid = (id: string, reason: PaymentReviewReason117) => {
     if (disabled || !reason) return;
     setConfirmId(null);
@@ -205,9 +363,9 @@ export function OrderDetail117({
       if (step === 0) await h.run({ kind: 'prepare' });
       else if (step === 1) await h.run({ kind: 'ready' });
       else if (live) {
+        if (step === 2 && ship) { await h.run({ kind: 'route' }); return; }
         if (balance > 0) { setMode('settle'); return; }
-        if (step === 2 && ship) await h.run({ kind: 'route' });
-        else setMode('deliver');
+        setMode('deliver');
       }
     } catch { return; }
   };
@@ -244,103 +402,130 @@ export function OrderDetail117({
     if (props.onNoticeBack) props.onNoticeBack();
     else h.back();
   };
+  const cancelOutcome = str(fields['cancelOutcome']);
+  const reactivationTarget = cancel ? reactivationState555(order.fields) : null;
+  const canReopen = cancel && canOrders && props.isAdmin === true && reactivationTarget !== null;
+  const reopenBlockedReason = cancel && canOrders && props.isAdmin === true && reactivationTarget === null
+    ? (order.fields.anonymizedAt != null ? 'Se retiraron los datos de entrega por privacidad.' : 'Este pedido ya no se puede reabrir.')
+    : '';
   return (
-    <div className="stack" data-testid="order-detail">
-      <div className="spread" id="order-summary" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
-        <div className="row">
+    <div className="orders118" data-testid="order-detail">
+      <div className="cmd118">
+        <div className="cmd118-wrap">
+          <div className="cmd118-tabla">
+            <span className="cmd118-clip" aria-hidden="true" />
+            <div className={`cmd118-hoja st${cancel ? 5 : step}`}>
+              <p className="cmd118-talon" aria-hidden="true"><small>{order.folio.split('-')[0] ?? ''}</small><b>Nº {order.folio.split('-').slice(1).join('-') || order.folio}</b></p>
+              <div className="cmd118-cuerpo">
+      <div className="cmd118-head" id="order-summary" data-testid="order-summary" tabIndex={-1} ref={summaryRef}>
+        <div className="cmd118-head-main">
           <button type="button" className="link back" onClick={goBack} data-testid="order-agenda" aria-label={contextualBackLabel ? `Volver a ${contextualBackLabel}` : 'Volver a la agenda'}>{contextualBackLabel ?? 'Agenda'}</button>
           <h1>{buyer || order.description || 'Pedido'}</h1>
+          <p className="cmd118-ramo">{order.description || 'Ramo'}</p>
+          <div className="cmd118-folio">
+            <b><small>Folio</small> {order.folio}</b>
+            <button type="button" className="link" onClick={() => { void copy(); }} aria-label={`Copiar número de pedido ${order.folio}`}>Copiar folio {order.folio}</button>
+          </div>
+          {order.pending || order.practice || order.folioReview || blocked ? (
+            <div className="row">
+              {order.pending ? <span className="msg warn">Guardado aquí · Falta enviar al taller.</span> : null}
+              {order.practice ? <span>Práctica</span> : null}
+              {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
+              {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
+            </div>
+          ) : null}
         </div>
-        <div className="row">
-          <button type="button" className="link" onClick={() => { void copy(); }} aria-label={`Copiar número de pedido ${order.folio}`}>Copiar folio {order.folio}</button>
-          <span>{channelLabel}</span>
+        <div className="cmd118-tag" role="group" aria-label={`Estado: ${stateWord}`}>
+          <span className="cmd118-tag-word">{stateWord}</span>
+          <span className="cmd118-tag-dots" aria-hidden="true">{steps.map((_, i) => <i key={i} className={i <= tagPos ? 'on' : ''} />)}</span>
+          <small>{tagNext}</small>
         </div>
       </div>
       {copied ? <span role="status">Folio copiado</span> : null}
       {manualCopy ? <input readOnly value={order.folio} onFocus={(e) => e.currentTarget.select()} aria-label="Número de pedido" /> : null}
-      {str(meta.job) ? <h3>{meta.job}</h3> : null}
-      <div className="row">
-        <span>{label(order.state)}</span>
-        {order.pending ? <span className="msg warn">Guardado aquí · Falta enviar al taller.</span> : null}
-        {order.practice ? <span>Práctica</span> : null}
-        {order.folioReview ? <span className="msg warn">Revisar folio</span> : null}
-        {blocked ? <span className="msg warn">Pedido bloqueado</span> : null}
-      </div>
       {!order.practice && trackEditing117 ? <TrackOrder117 props={props} item={item} refresh={h.refresh} initialOpen={props.followOpen === true && props.initialId === order.id} /> : null}
-      <div className="split">
-        <div className="stack">
-          <div className="panel stack">
-            <h2>{ship ? 'A domicilio' : live ? 'Recoge en tienda' : 'Recolección en tienda'}</h2>
+      <div className="split cmd118-grid">
+        <div className="stack cmd118-col">
+          <div className="panel stack cmd118-sec">
+            <div className="cmd118-sec-head">
+              <h2>Entrega</h2>
+              {canOrders && live && orderExtensions117Enabled() ? (
+                <button
+                  type="button"
+                  ref={editTriggerRef}
+                  className="link"
+                  data-testid="order-edit-delivery"
+                  disabled={disabled}
+                  onClick={() => {
+                    if (disabled) return;
+                    onEditDelivery?.();
+                  }}
+                >
+                  Cambiar
+                </button>
+              ) : null}
+            </div>
             {gift ? (
               <div className="stack" data-testid="gift-delivery-readonly">
                 <p>Modalidad: <b>Recoge en tienda</b></p>
                 <p>Envío: <b>$0</b></p>
               </div>
             ) : null}
-            <h3>Acordado · {fdate(order.deliveryDate)} · {turn}</h3>
+            <div className="cmd118-when">
+              <span className="cmd118-date" aria-hidden="true"><small>{leaf.weekday}</small><b>{leaf.day}</b><span>{leaf.month}</span></span>
+              <div className="cmd118-when-main">
+                <b>{timeText}</b>
+                <span>{ship ? `A domicilio${zone ? ` · ${zone}` : ''}` : live ? 'Recoge en tienda' : 'Recolección en tienda'}</span>
+                <small>{fdate(order.deliveryDate)}</small>
+              </div>
+            </div>
             {ship ? (
               <>
                 <p><b>{address || 'Domicilio'}</b>{addressRefs ? <><br />{addressRefs}</> : null}</p>
                 {driver ? <p>Chofer: <b>{driver}</b></p> : null}
-                {zone ? <p>Zona: <b>{zone}</b></p> : null}
                 {recipientName ? <p>Entregar a: <b>{recipientName}</b></p> : null}
                 {recipientPhone ? <p>Teléfono: <b>{recipientPhone}</b></p> : null}
                 {surprise ? <p className="msg warn">Es sorpresa</p> : null}
               </>
-            ) : live ? <p>Comprueba el nombre y el folio <b>{order.folio}</b> antes de entregar.</p> : null}
+            ) : null}
             {card ? <p>Tarjeta: <b>{card}</b></p> : null}
             {delivered && (deliveredAt || receiverName) ? <p className="msg warn">Entrega real{deliveredAt ? ` · ${fwhen(deliveredAt)}` : ''}{receiverName ? ` · Recibió ${receiverName}` : ''}{receiverRelation ? ` (${receiverRelation})` : ''}</p> : null}
-            {canOrders && live && orderExtensions117Enabled() ? (
-              <button
-                type="button"
-                ref={editTriggerRef}
-                className="link"
-                data-testid="order-edit-delivery"
-                disabled={disabled}
-                onClick={() => {
-                  if (disabled) return;
-                  onEditDelivery?.();
-                }}
-              >
-                Editar entrega
-              </button>
-            ) : null}
-          </div>
-          <div className="panel stack">
-            <h2>{order.description || 'Pedido'}</h2>
-            {photoKey ? <OrderPhoto117 photos={props.photos} item={item} className="agPhoto" /> : null}
-            {allLines.map((l) => <div className="spread" key={l.key}><span>{l.title}{l.qty ? ` · ${l.qty}` : ''}</span><span>{l.amount !== null ? money117(l.amount) : ''}</span></div>)}
-            {extras.map((extra, index) => {
-              if (extra.kind === 'same') {
-                return <div key={`extra-same-${index}`}><h3>{originalLabel}</h3>{allLines.map((l, i) => <div className="spread" key={`same-${index}-${i}`}><span>{l.title}{l.qty ? ` · ${l.qty}` : ''}</span><span /></div>)}</div>;
-              }
-              if (extra.kind === 'model') {
-                return <div key={`extra-model-${index}`}><h3>{[extra.name, extra.size].filter(Boolean).join(' · ')}</h3>{extra.lines.map((ing, i) => { const unit = ing.measure === 'paquete' ? 'paquete' : ing.recipeUnit; return <div className="spread" key={`model-${index}-${i}`}><span>{ing.name}</span><span>{ing.qty}{unit ? ` ${unit}` : ''}</span></div>; })}</div>;
-              }
-              return null;
-            })}
-            {extras.length > 0 ? <>{breakdown.map((line, i) => <div className="spread" key={`break-${line.kind}-${i}`}><span>{line.label}</span><span>{line.free ? 'Regalo' : money117(line.price)}</span></div>)}{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : order.itemsCents > 0 || order.shippingCents > 0 ? <><div className="spread"><span>Producto</span><span>{money117(order.itemsCents)}</span></div>{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : null}
-            {live && ship ? <><hr /><h3>Antes de salir</h3>{CHECKLIST.map((s, i) => { const k = `${order.id}:${i}`; return <label key={s}><input type="checkbox" checked={checks[k] === true} onChange={(e) => { const checked = e.currentTarget.checked; setChecks((c) => ({ ...c, [k]: checked })); }} /> {s}</label>; })}</> : null}
           </div>
         </div>
-        <div className="stack">
-          <div className="panel stack">
+        <div className="stack cmd118-col">
+          <div className="panel stack cmd118-sec cmd118-pay">
             <h2>Pagos</h2>
-            <div className="spread"><span>Total</span><b>{money117(order.totalCents)}</b></div>
-            <div className="spread"><span>Recibido</span><span>{money117(paid)}</span></div>
             {cancel ? (
               <>
-                <div className="spread"><span>Acuerdo</span><span>{(({ credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' }) as Record<string, string>)[str(fields['cancelOutcome'])] || '—'}</span></div>
+                <div className="spread"><span>Acuerdo</span><span>{(({ credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' }) as Record<string, string>)[cancelOutcome] || '—'}</span></div>
+                {cancelOutcome === 'credito' && paid > 0 ? (
+                  <p className="cmd118-payline" data-testid="order-cancel-credit"><strong>Saldo a favor</strong><span>{money117(paid)}</span></p>
+                ) : null}
+                {cancelOutcome === 'reembolso' && paid > 0 ? (
+                  <p data-testid="order-cancel-refund">Se devolvieron {money117(paid)}. Está en los movimientos.</p>
+                ) : null}
                 {str(fields['cancelNote']) ? <p>{str(fields['cancelNote'])}</p> : null}
               </>
             ) : (
               <>
-                <hr />
-                <div className="spread"><span>{balance < 0 ? 'Pagado de más' : 'Resta'}</span><b>{money117(Math.abs(balance))}</b></div>
+                <div className="cmd118-rest"><span className="strong w-gold">{balance < 0 ? 'Pagado de más' : 'Resta'}</span><b>{money117(Math.abs(balance))}</b></div>
+                <div className="cmd118-bills" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < billCount ? 'on' : ''} />)}</div>
+                <p className="cmd118-paidline">Pagado <b>{money117(paid)}</b> de <b>{money117(order.totalCents)}</b> · {paidPct} %</p>
+                {canOrders && live ? (
+                  step >= 2 && (step === 3 || !ship) ? (
+                    <button type="button" className="cmd118-secondary" data-testid="order-deliver-balance" disabled={disabled} onClick={() => setMode('deliver')}>Entregar con saldo pendiente</button>
+                  ) : step < 2 || (step === 2 && ship) ? (
+                    <button type="button" className="cmd118-secondary" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button>
+                  ) : null
+                ) : null}
               </>
             )}
-            {canOrders && balance > 0 && live && step < 2 ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
+            {canOrders && balance > 0 && live && step < 2 ? <button type="button" className="btn" disabled={disabled} onClick={() => setMode('pay')}>Anotar pago</button> : null}
             {paymentNodes.length ? paymentNodes : <p>Sin pagos registrados.</p>}
+            <div className="cmd118-linkrow">
+              {!cancel && !blocked && !order.folioReview ? <button type="button" className="cmd118-linkbtn" data-testid="order-receipt" onClick={() => setReceipt(true)}>Comprobante</button> : null}
+              {canOrders && live && balance > 0 ? <button type="button" className="cmd118-linkbtn" data-testid="order-pay-inline" disabled={disabled} onClick={() => setMode(step >= 2 ? 'settle' : 'pay')}>Anotar pago</button> : null}
+            </div>
             {undoNotice ? (
               <div className="msg warn" role="status" data-testid="order-void-notice" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span>{undoNotice}</span>
@@ -351,7 +536,7 @@ export function OrderDetail117({
             ) : null}
             {confirmPayment ? (
               <dialog ref={dialogRef} className="panel stack" aria-label="Confirmar anulación de pago" onCancel={(e) => { e.preventDefault(); if (!h.busy) setConfirmId(null); }} style={{ width: 'min(32rem, calc(100vw - 2rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto', margin: 'auto', padding: '1rem', background: '#fff', color: '#111', border: '2px solid #111', boxSizing: 'border-box' }}>
-                <p>¿Anular el pago de <b>{money117(confirmPayment.amountCents)}</b> con <b>{methodName(confirmPayment.method)}</b> del <b>{fdate(confirmPayment.effectiveDate) || fwhen(confirmPayment.createdAt)}</b> del pedido <b>Folio {order.folio}</b>?</p>
+                <p>?Anular el pago de <b>{money117(confirmPayment.amountCents)}</b> con <b>{methodName(confirmPayment.method)}</b> del <b>{fdate(confirmPayment.effectiveDate) || fwhen(confirmPayment.createdAt)}</b> del pedido <b>Folio {order.folio}</b>?</p>
                 {cancel ? (
                   <p>Pagado restante: <b>{money117(Math.max(0, paid - confirmPayment.amountCents))}</b></p>
                 ) : balance + confirmPayment.amountCents < 0 ? (
@@ -384,9 +569,29 @@ export function OrderDetail117({
               </dialog>
             ) : null}
           </div>
-          <div className="panel stack">
+        </div>
+        <div className="stack cmd118-col">
+          <div className="panel stack cmd118-sec">
+            <h2>{order.description || 'Pedido'}</h2>
+            {photoKey ? <OrderPhoto117 photos={props.photos} item={item} className="agPhoto" /> : null}
+            {allLines.map((l) => <div className="spread" key={l.key}><span>{l.title}{l.qty ? ` ? ${l.qty}` : ''}</span><span>{l.amount !== null ? money117(l.amount) : ''}</span></div>)}
+            {extras.map((extra, index) => {
+              if (extra.kind === 'same') {
+                return <div key={`extra-same-${index}`}><h3>{originalLabel}</h3>{allLines.map((l, i) => <div className="spread" key={`same-${index}-${i}`}><span>{l.title}{l.qty ? ` ? ${l.qty}` : ''}</span><span /></div>)}</div>;
+              }
+              if (extra.kind === 'model') {
+                return <div key={`extra-model-${index}`}><h3>{[extra.name, extra.size].filter(Boolean).join(' ? ')}</h3>{extra.lines.map((ing, i) => { const unit = ing.measure === 'paquete' ? 'paquete' : ing.recipeUnit; return <div className="spread" key={`model-${index}-${i}`}><span>{ing.name}</span><span>{ing.qty}{unit ? ` ${unit}` : ''}</span></div>; })}</div>;
+              }
+              return null;
+            })}
+            {extras.length > 0 ? <>{breakdown.map((line, i) => <div className="spread" key={`break-${line.kind}-${i}`}><span>{line.label}</span><span>{line.free ? 'Regalo' : money117(line.price)}</span></div>)}{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : order.itemsCents > 0 || order.shippingCents > 0 ? <><div className="spread"><span>Producto</span><span>{money117(order.itemsCents)}</span></div>{order.shippingCents > 0 ? <div className="spread"><span>Envío</span><span>{money117(order.shippingCents)}</span></div> : null}</> : null}
+            {live && ship ? <><hr /><h3>Antes de salir</h3>{CHECKLIST.map((s, i) => { const k = `${order.id}:${i}`; return <label key={s}><input type="checkbox" checked={checks[k] === true} onChange={(e) => { const checked = e.currentTarget.checked; setChecks((c) => ({ ...c, [k]: checked })); }} /> {s}</label>; })}</> : null}
+          </div>
+          <div className="panel stack cmd118-sec">
             <h2>Cliente</h2>
             <div className="spread"><span>Cliente</span><span>{buyer || '—'}</span></div>
+            <button type="button" className="link" data-testid="order-view-quote" onClick={(event) => { quoteTriggerRef.current = event.currentTarget; void openQuote(); }}>Ver cotización</button>
+            {str(meta.job) ? <div className="spread"><span>Encargo</span><span>{str(meta.job)}</span></div> : null}
             {externalId ? <div className="spread"><span>Folio de la plataforma</span><span data-testid="order-platform-folio">{externalId}</span></div> : null}
             {channelLabel !== originLabel ? <div className="spread"><span>Canal</span><span>{channelLabel}</span></div> : null}
             <div className="spread"><span>Origen</span><span>{originLabel}</span></div>
@@ -397,12 +602,34 @@ export function OrderDetail117({
             <details><summary>Historial de movimientos</summary>{historyNodes}</details>
             {canOrders && !cancel && step > 0 ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('correct')}>Corregir estado</button> : null}
             {canOrders && live ? <button type="button" className="link" disabled={disabled} onClick={() => setMode('cancel')}>Cancelar pedido</button> : null}
+            {canOrders && cancel && props.isAdmin !== true ? (
+              <p className="b118-hint">Solo una administradora puede reabrir un pedido cancelado.</p>
+            ) : null}
+            {reopenBlockedReason ? <p className="b118-hint" data-testid="order-reopen-blocked">{reopenBlockedReason}</p> : null}
+            {canReopen ? (
+              <button type="button" className="link" data-testid="order-reopen" disabled={disabled || reopenBusy} onClick={(event) => { reopenTriggerRef.current = event.currentTarget; openReopen(); }}>Reabrir pedido</button>
+            ) : null}
+            {reopenNotice ? <p role="status" data-testid="order-reopen-notice">{reopenNotice}</p> : null}
+            {reopenError ? <p className="b118-err" role="alert" data-testid="order-reopen-error">{reopenError}</p> : null}
           </div>
         </div>
       </div>
-      <div className="actions">
-        {!cancel && !blocked && !order.folioReview ? <button type="button" className={live ? 'btn light' : 'btn'} data-testid="order-receipt" onClick={() => setReceipt(true)}>Comprobante</button> : null}
-        {canOrders ? (collect ? <button type="button" className="btn" data-testid="order-pay" disabled={disabled} onClick={() => setMode('settle')}>Liquidar · {money117(balance)}</button> : live ? <button type="button" className="btn" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button> : null) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="cmd118-actions">
+          <div className="cmd118-actions-inner">
+            {canOrders && live && balance > 0 ? (
+              <button type="button" className="cmd118-primary" data-testid="order-pay" disabled={disabled} onClick={() => setMode(step >= 2 ? 'settle' : 'pay')}>
+                {step >= 2 && (step === 3 || !ship) ? `Cobrar ${money117(balance)} y entregar` : `Cobrar ${money117(balance)}`}
+              </button>
+            ) : null}
+            {canOrders && live && balance <= 0 ? (
+              <button type="button" className="cmd118-primary" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button>
+            ) : null}
+          </div>
+        </div>
       </div>
       {mode ? <Payment117 key={mode} props={props} h={h} item={item} mode={mode} close={() => setMode(null)} /> : null}
       {issuePayment ? (
@@ -430,6 +657,74 @@ export function OrderDetail117({
         />
       ) : null}
       {receipt ? <Receipt117 item={item} close={() => setReceipt(false)} /> : null}
+      {quoteOpen ? (
+        <ModalDialog117
+          className="cmd118-dialog"
+          testId="order-quote-view"
+          labelledBy="order-quote-title"
+          onEscape={() => setQuoteOpen(false)}
+          returnFocusTo={quoteTriggerRef.current}
+        >
+          <div className="cmd118-dialog-body">
+            <div className="b118-dialog-head">
+              <h2 id="order-quote-title">Cotización de origen</h2>
+              <button type="button" className="b118-close" data-autofocus onClick={() => setQuoteOpen(false)}>Cerrar</button>
+            </div>
+            {quoteLoading ? <p role="status">Cargando cotización…</p> : null}
+            {quoteError ? <p className="b118-err" role="alert">{quoteError}</p> : null}
+            {quoteView ? (
+              <>
+                <p className="b118-hint">Solo lectura. No se puede editar, cobrar ni cambiar el pedido desde aquí.</p>
+                <div className="spread"><span>Título</span><b>{quoteView.title}</b></div>
+                <div className="spread"><span>Estado</span><span>{quoteView.status}</span></div>
+                <div className="spread"><span>Total cotizado</span><b>{money117(quoteView.finalPriceCents ?? 0)}</b></div>
+                <ul className="cmd118-quote-lines">
+                  {quoteView.lines.map((line, index) => {
+                    const row = rec(line);
+                    const label = str(row['name']) || str(row['label']) || str(row['description']) || 'Concepto';
+                    const qty = str(row['qty']) || str(row['quantity']);
+                    const amount = num(row['amountCents']) ?? num(row['totalCents']) ?? num(row['priceCents']) ?? num(row['unitCents']) ?? num(row['subtotalCents']);
+                    return (
+                      <li key={`${index}-${label}`}>
+                        <span>{label}{qty ? ` · ${qty}` : ''}</span>
+                        <span>{amount !== null ? money117(amount) : ''}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : null}
+          </div>
+        </ModalDialog117>
+      ) : null}
+      {reopenOpen ? (
+        <ModalDialog117
+          className="cmd118-dialog"
+          testId="order-reopen-dialog"
+          labelledBy="order-reopen-title"
+          onEscape={() => setReopenOpen(false)}
+          canEscape={() => !reopenBusy}
+          returnFocusTo={reopenTriggerRef.current}
+        >
+          <div className="cmd118-dialog-body">
+            <h2 id="order-reopen-title">Reabrir pedido {order.folio}</h2>
+            {cancelOutcome === 'credito' ? (
+              <p>Al cancelar quedó un crédito a favor. Reabrir no cambia los pagos: el saldo se verá en el pedido.</p>
+            ) : cancelOutcome === 'reembolso' ? (
+              <p>Al cancelar se devolvió el dinero. Reabrir anotará {money117(paid)} como devuelto y el pedido volverá a «Falta anticipo».</p>
+            ) : (
+              <p>El pedido volverá a su estado anterior y conservará su historial.</p>
+            )}
+            {reopenError ? <p className="b118-err" role="alert">{reopenError}</p> : null}
+            <div className="b118-choices">
+              <button type="button" className="b118-secondary" data-autofocus disabled={reopenBusy} onClick={() => setReopenOpen(false)}>Conservar cancelado</button>
+              <button type="button" className="b118-primary" data-testid="order-reopen-confirm" disabled={reopenBusy} onClick={() => { void confirmReopen(); }}>
+                {reopenBusy ? 'Reabriendo…' : 'Reabrir pedido'}
+              </button>
+            </div>
+          </div>
+        </ModalDialog117>
+      ) : null}
     </div>
   );
 }
