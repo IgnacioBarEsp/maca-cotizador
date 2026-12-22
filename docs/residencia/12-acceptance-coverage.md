@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**732 de 1587 escenarios con cobertura** y 72 con cobertura parcial en las 23 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**733 de 1578 escenarios con cobertura** y 74 con cobertura parcial en las 23 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -358,8 +358,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | A sheet load stays in sight | Undoing a load | sin cobertura |
 | A sheet load stays in sight | A load that stops half way | sin cobertura |
 | A sheet load stays in sight | Leaving the catalog ends the marks | sin cobertura |
-| Quote from the bouquet sheet beside its price | Quoting a bouquet without changes | sin cobertura |
-| Quote from the bouquet sheet beside its price | Quoting after changing the recipe | sin cobertura |
+| Quote from the bouquet file | Quoting a bouquet without changes | sin cobertura |
+| Quote from the bouquet file | Changing the recipe before quoting | sin cobertura |
 | Import supplies from an Excel workbook | Import a workbook with flexible headers | Vitest `product/app/src/catalog/xlsx.test.ts` “lee la primera hoja con títulos, columnas en otro orden, fila vacía, fecha y decimal flotante” |
 | Import supplies from an Excel workbook | Reject an unsupported workbook format | Vitest `product/app/src/catalog/xlsx.test.ts` “identifica un libro binario .xlsb como formato no compatible” |
 | Import supplies from an Excel workbook | Reject a damaged or protected workbook | Vitest `product/app/src/catalog/xlsx.test.ts` “un archivo de Excel antiguo o con contraseña da un solo mensaje claro”<br>Vitest `product/app/src/catalog/xlsx.test.ts` “un archivo cortado a la mitad dice que puede estar dañado” |
@@ -538,14 +538,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Visual ground truth | A variant is chosen by delegation | sin cobertura |
 | Florist language | A screen uses a system word | sin cobertura |
 | Florist language | A code token looks like a banned word | sin cobertura |
-| Quoting first | The app opens | sin cobertura |
-| Quoting first | More than three quotes are pending | sin cobertura |
-| Quoting first | The catalog has no bouquets yet | sin cobertura |
-| Quoting first | A way that does not exist yet | sin cobertura |
-| Quoting first | Quoting by budget is available | sin cobertura |
-| Quoting first | A special bouquet is available | sin cobertura |
-| Quoting first | Opening the quote history from Cotizar | sin cobertura |
-| Quoting first | No empty tabs | sin cobertura |
+| The app opens on Hoy | The app opens | sin cobertura |
+| The app opens on Hoy | More quotes than fit in Hoy | sin cobertura |
 | Brand identity | The phone has no internet | sin cobertura |
 | Accessible and calm interaction | Reduced motion is on | sin cobertura |
 | Accessible and calm interaction | Pressing while the app is busy | sin cobertura |
@@ -582,20 +576,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | The price editor keeps one principal price and previews edits | Discarding a change | sin cobertura |
 | The price editor keeps one principal price and previews edits | Closing a review without an overwrite | sin cobertura |
 | The price editor keeps one principal price and previews edits | An old label is a percentage | sin cobertura |
-| The florist can calculate and add a percentage of the complete price | Calculating 80 percent | sin cobertura |
-| The florist can calculate and add a percentage of the complete price | The candidate is already represented or the list is full | sin cobertura |
-| The florist can calculate and add a percentage of the complete price | The complete factor is read-only | sin cobertura |
-| The florist can calculate and add a percentage of the complete price | Invalid direct input | sin cobertura |
-| The florist can calculate and add a percentage of the complete price | Adding the calculated reference | sin cobertura |
-| Long lists keep their action in view | A long client history | sin cobertura |
-| Long lists keep their action in view | Many workshop prices | sin cobertura |
-| Long lists keep their action in view | A calculated price lands beyond the visible rows | sin cobertura |
-| Long lists keep their action in view | Four rows or fewer | sin cobertura |
-| Long lists keep their action in view | Adding a client from a long list | sin cobertura |
 | The quote editor follows alternative B | A long recipe | sin cobertura |
 | The quote editor follows alternative B | Selecting size or reason | sin cobertura |
 | Special date reminders | Ajustes displays Fechas especiales switch and upcoming dates inline | sin cobertura |
 | Special date reminders | Turning one date off | sin cobertura |
+| Special date reminders | «Día de la Mujer» is not a Mexican date | sin cobertura |
 | Special date reminders | Turning every reminder off | sin cobertura |
 | Special date reminders | Removing her own date | sin cobertura |
 | Special date reminders | Opening dates saved by an earlier version | sin cobertura |
@@ -615,11 +600,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Enlarged text keeps every word whole | 200 % text on a small phone | sin cobertura |
 | Enlarged text keeps every word whole | Standard text | sin cobertura |
 | Enlarged text keeps every word whole | A screen drifts back to breaking words | sin cobertura |
-| Confirmations, secondary actions and warnings keep the house look | Leaving the bouquet file with changes | sin cobertura |
-| Confirmations, secondary actions and warnings keep the house look | Deleting a bouquet | sin cobertura |
-| Confirmations, secondary actions and warnings keep the house look | Cancelling an order | sin cobertura |
-| Confirmations, secondary actions and warnings keep the house look | A warning on an order | sin cobertura |
-| Confirmations, secondary actions and warnings keep the house look | A white box comes back | sin cobertura |
+| Confirmations and secondary actions keep the house look | Leaving the bouquet file with changes | sin cobertura |
+| Confirmations and secondary actions keep the house look | Deleting a bouquet | sin cobertura |
+| Confirmations and secondary actions keep the house look | Cancelling an order | sin cobertura |
+| Confirmations and secondary actions keep the house look | A white box comes back | sin cobertura |
 | Florist sounds mark the shop's achievements | Registering the payment that settles an order | Vitest `product/app/src/platform/sounds.native.test.ts` “suenan las monedas solo cuando el pago cubre el saldo que quedaba”<br>Vitest `product/app/src/ui/soundMoments.test.ts` “el pago elige moneda o monedas y la anulación no suena” |
 | Florist sounds mark the shop's achievements | Turning sounds off | Vitest `product/app/src/platform/sounds.native.test.ts` “con «Sonidos» apagado no carga el audio ni toca nada, y al encender vuelve a sonar” |
 | Florist sounds mark the shop's achievements | Phone in silent mode | Vitest `product/app/src/platform/sounds.native.test.ts` “fija una vez el modo que calla en silencio y no pausa otras apps, y toca la toma de cada momento” |
@@ -627,16 +611,17 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Florist sounds mark the shop's achievements | Web app | Vitest `product/app/src/platform/sounds.native.test.ts` “no hay sonidos y el ajuste no se ofrece” |
 | Florist sounds mark the shop's achievements | Returning from the share sheet | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | Leaving the supply file with changes | sin cobertura |
-| Notices, sections, states and unsaved exits keep the house look | Touching another tab with changes in a supply | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Leaving the supply file with the system's Back | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | Leaving the load from Excel with a list ready | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | Leaving the load from Excel with nothing to lose | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | Leaving a counter sale without saving | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | A payment cannot be saved | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | The order footer | sin cobertura |
-| Notices, sections, states and unsaved exits keep the house look | A payment is saved | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | Picking a bouquet to quote | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | A practice order | sin cobertura |
 | Notices, sections, states and unsaved exits keep the house look | A card or pill comes back | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Signing in on a phone with work done without an account | sin cobertura |
+| Notices, sections, states and unsaved exits keep the house look | Forgetting the key | sin cobertura |
 | The app keeps the house details on every screen | Twin rows in Precios | sin cobertura |
 | The app keeps the house details on every screen | Dates in an order | sin cobertura |
 | The app keeps the house details on every screen | A screen drifts back | sin cobertura |
@@ -678,8 +663,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Base design system with Day and Night tokens | Busy button | Vitest `product/app/src/ui/system/Button.test.ts` “ocupado: dice «Registrando…», muestra indicador y queda bloqueado”<br>Vitest `product/app/src/ui/system/Button.test.ts` “dos toques antes del repintado escriben una sola vez” |
 | Component showcase only in development and QA | Production build | Vitest `product/app/src/ui/system/vitrinaGate.test.ts` “abre en desarrollo o con EXPO_PUBLIC_VITRINA=1, nunca en producción”<br>Edge `docs/residencia/evidence/E-080-sistema-base-p45.md` “no llega a la exportación de producción” |
 | Component showcase only in development and QA | Large text | Edge `docs/residencia/evidence/E-080-sistema-base-p45.md` “95 tomas, 0 problemas; texto ×2 medido” |
-| Quote editor on the base system with a counter view | Counter view | sin cobertura |
-| Quote editor on the base system with a counter view | Tariff chips with real percentages | sin cobertura |
+| Quote editor on the base system with a counter view | Cost stays out of the screen | sin cobertura |
+| Quote editor on the base system with a counter view | Tariff names | sin cobertura |
 | Quote editor on the base system with a counter view | Remove a flower with undo | Vitest `product/app/src/ui/QuoteFlow.test.ts` “el − de cada flor la puede quitar con «Deshacer»; con una sola línea se detiene en uno”<br>Vitest `product/app/src/ui/QuoteFlow.test.ts` “«Deshacer» del aviso devuelve la línea a su lugar (m3)” |
 | Quote editor on the base system with a counter view | Day until lote 7 | Vitest `product/app/src/ui/system/vitrinaGate.test.ts` “pinta Día en producción aunque el enlace pida Noche” |
 | Quote editor on the base system with a counter view | Large text | Edge `docs/residencia/evidence/E-082-editor-cotizacion-p50.md` “tras la ronda 1 de QA, 28 de 28” |
@@ -688,9 +673,11 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Quote card on the base system | Without a photo | Vitest `product/app/src/ui/QuoteShareScreen.test.ts` “sin foto, el documento no guarda hueco ni pide «Agrega una foto»” |
 | Quote card on the base system | Day paper in Night | Vitest `product/app/src/ui/QuoteShareScreen.test.ts` “en Noche la banda dice que la imagen sale en papel claro; en Día no hace falta” |
 | Quote card on the base system | Large text | Edge `docs/residencia/evidence/E-083-tarjeta-cotizacion-p51.md` “24 de 24 sin hallazgos” |
-| Reserve an order on the base system | With the suggested deposit | Vitest `product/app/src/ui/ReserveSteps.test.ts` “a domicilio pide turno y calle; el envío se suma a lo que falta y no al anticipo” |
+| Reserve an order on the base system | With the promised deposit | Vitest `product/app/src/ui/ReserveSteps.test.ts` “a domicilio pide turno y calle; el envío se suma a lo que falta y no al anticipo” |
 | Reserve an order on the base system | Without a date | Vitest `product/app/src/ui/ReserveSteps.test.ts` “el calendario dice cuántos pedidos hay y apaga los días sin envío; sin día no deja seguir” |
 | Reserve an order on the base system | Without a deposit | Vitest `product/app/src/ui/ReserveSteps.test.ts` “«Todavía no» aparta sin pago ni motivo” |
+| Reserve an order on the base system | Less than 48 hours | Vitest `product/app/src/ui/ReserveSteps.test.ts` “con menos de 48 horas avisa y deja seguir; un día sin envío también” |
+| Reserve an order on the base system | A day without delivery | Vitest `product/app/src/ui/ReserveSteps.test.ts` “un día sin envíos lo dice y ofrece cambiarlo; cambiar el día quita el turno” |
 | Reserve an order on the base system | Large text | Edge `docs/residencia/evidence/E-084-apartar-pedido-p52.md` “Apartar: 20 de 20 sin hallazgos” |
 | Request a stable Android download in the v1.17 interface | Request a verified file | Edge `docs/residencia/evidence/E-457-accion-android.md` “Dos activaciones durante la misma búsqueda solicitan un solo archivo.” |
 | Request a stable Android download in the v1.17 interface | Recover in place or leave | Edge `docs/residencia/evidence/E-457-accion-android.md` “Salir durante la espera impide que la respuesta abra el archivo.” |
@@ -1171,6 +1158,12 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | First-run welcome | The welcome only once | sin cobertura |
 | A reading width on wide screens | A computer at 1280 × 800 | sin cobertura |
 | A reading width on wide screens | A phone and a tablet keep the bar | sin cobertura |
+| Quote in ordered steps | Budget filters the same grid | sin cobertura |
+| Quote in ordered steps | New client from the quote | sin cobertura |
+| Quote in ordered steps | Leave the client for later | sin cobertura |
+| Private client photos in the quote | Add a photo | sin cobertura |
+| Season results stay out of the daily path | Looking for the results of a season | sin cobertura |
+| Reserved confirmation | Reserved for delivery | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1319,9 +1312,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Agenda and confirmed supplies summary | Incompatible recipe units | sin cobertura |
 | Agenda and confirmed supplies summary | Agenda timezone and cancelled history | Vitest `product/app/src/order/agenda.test.ts` “uses Monday–Sunday and separates today, tomorrow and upcoming days strictly while keeping dates on cancelled orders” |
 | Agenda and confirmed supplies summary | Operational details on an agenda card | Parcial: Vitest `product/app/src/ui/ordersMounted.test.ts` “trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada”<br>Vitest `product/app/src/ui/ordersMounted.test.ts` “muestra la modalidad de recolección en su fila” |
-| Agenda and confirmed supplies summary | Filtering the agenda from the title including upcoming days | sin cobertura |
-| Agenda and confirmed supplies summary | Closing the agenda filter with system Back | sin cobertura |
-| Agenda and confirmed supplies summary | Global agenda search across days and cancelled orders | Vitest `product/app/src/order/agenda.test.ts` “matches folio, suffix, customer and bouquet globally across days and cancelled orders” |
+| Agenda and confirmed supplies summary | Overdue orders come first | sin cobertura |
+| Agenda and confirmed supplies summary | Who owes | sin cobertura |
+| Agenda and confirmed supplies summary | One day in the calendar | sin cobertura |
+| Agenda and confirmed supplies summary | Global search across tabs | Parcial: Vitest `product/app/src/order/agenda.test.ts` “matches folio, suffix, customer and bouquet globally across days and cancelled orders” |
 | Configurable operational rules with non-blocking warnings | Shipping an order with remaining balance | sin cobertura |
 | Configurable operational rules with non-blocking warnings | Suggested shipping corrected by florist | sin cobertura |
 | Local reminders, daily summary and web alerts | Recalculating generic reminders after sync | sin cobertura |
@@ -1383,6 +1377,22 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | A full Club Florece card is redeemed only once | An order that already counted is cancelled | sin cobertura |
 | A full Club Florece card is redeemed only once | The redemption is undone | sin cobertura |
 | A full Club Florece card is redeemed only once | Undo with an unknown gift state | sin cobertura |
+| Unfinished deliveries and outstanding balances | Shop midnight with open deliveries | sin cobertura |
+| Unfinished deliveries and outstanding balances | Delivery and collection are independent | sin cobertura |
+| Preserve the quoted advance | Shipping added after sending | sin cobertura |
+| Preserve the quoted advance | Explicit settlement | sin cobertura |
+| Explicit receipt of an advance | Still awaiting payment | sin cobertura |
+| Explicit receipt of an advance | Earlier transfer | sin cobertura |
+| Explicit receipt of an advance | Missing method or invalid receipt date | sin cobertura |
+| Non-blocking lead time warning | Threshold | sin cobertura |
+| Non-blocking lead time warning | Short notice | sin cobertura |
+| Advance through four visible order stages | Advance a shipment without recording departure first | sin cobertura |
+| Advance through four visible order stages | Start making without an advance | sin cobertura |
+| Advance through four visible order stages | Undo a stage advance | sin cobertura |
+| Recover after collecting during handover | Delivery fails after recording collection | sin cobertura |
+| Show collection status after delivery | Deliver without collecting | sin cobertura |
+| Show collection status after delivery | Annul a payment on a delivered order | sin cobertura |
+| Let the florist notify the client | Share the delivery update | sin cobertura |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
@@ -1410,7 +1420,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Draft snapshot, price notice and freeze | Editing a sent quote on the server | sin cobertura |
 | Draft snapshot, price notice and freeze | A draft has an earlier calculation snapshot | sin cobertura |
 | Quote states and history | Sending a draft | sin cobertura |
-| Quote states and history | Sharing the customer card next to it and falling back to text | sin cobertura |
+| Quote states and history | Falling back to text | sin cobertura |
 | Quote states and history | The client answers | sin cobertura |
 | Quote states and history | Dismissing a status confirmation | sin cobertura |
 | Quote states and history | An expired quote | sin cobertura |
@@ -1434,47 +1444,25 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Quote states and history | A transition the data model does not allow | sin cobertura |
 | Quote states and history | Another version | sin cobertura |
 | Quote states and history | Quotes waiting for an answer | sin cobertura |
-| Quote states and history | Searching the history | sin cobertura |
-| Quote states and history | Filtering and viewing the history | sin cobertura |
 | Quote states and history | Editing a sent quote on the server | sin cobertura |
-| Quote states and history | A quote made on the other phone | sin cobertura |
 | Quote states and history | Converting an accepted quote | sin cobertura |
 | Quote states and history | Offline conversion and canonical conflict recovery | sin cobertura |
-| Quote states and history | Counter sale in one step | sin cobertura |
-| Quote states and history | Title as state filter with all seven states | sin cobertura |
-| Quote states and history | Global search across quote states | sin cobertura |
-| Quote states and history | Opening unfiltered quote history via Ver todas | sin cobertura |
-| Quote states and history | Pending quotes summary on Cotizar | sin cobertura |
 | Minimal client file | Searching by phone | sin cobertura |
 | Minimal client file | Sending without a client | sin cobertura |
 | Minimal client file | A repeated phone | sin cobertura |
 | Minimal client file | The list shows only people | sin cobertura |
 | Minimal client file | The relationship datum has one priority | sin cobertura |
-| Minimal client file | Five of eight quotes became orders | sin cobertura |
-| Minimal client file | A sent quote changes state | sin cobertura |
-| Minimal client file | Duplicate conversion references | sin cobertura |
 | Minimal client file | Level boundaries | sin cobertura |
-| Minimal client file | Cancelled, practice and unsynchronized orders | sin cobertura |
-| Minimal client file | Figures from a partial reading | sin cobertura |
-| Minimal client file | No sent quotes | sin cobertura |
-| Minimal client file | Creation month and contact channel | sin cobertura |
-| Minimal client file | Editing in place | sin cobertura |
-| Minimal client file | Choosing the channel in place | sin cobertura |
-| Minimal client file | A duplicate phone typed in place | sin cobertura |
-| Minimal client file | Creating a client in place | sin cobertura |
+| Minimal client file | A file without a phone | sin cobertura |
 | Minimal client file | Contact actions never act by themselves | sin cobertura |
-| Minimal client file | A client's quotes | sin cobertura |
-| Minimal client file | A client's orders | sin cobertura |
-| Minimal client file | A client's history without quoting or order chrome | sin cobertura |
-| Minimal client file | A new quote for this client | sin cobertura |
 | Minimal client file | Leaving a new client without saving | sin cobertura |
 | Minimal client file | An incomplete phone | sin cobertura |
-| Minimal client file | The app locks with a sheet open | sin cobertura |
-| Minimal client file | The account is disconnected with a sheet open | sin cobertura |
 | Minimal client file | A phone with a stray plus sign | sin cobertura |
 | Minimal client file | An equal name | sin cobertura |
-| Minimal client file | The keyboard over the new client sheet | sin cobertura |
-| Minimal client file | The size of a field while writing | sin cobertura |
+| Minimal client file | A client's orders | sin cobertura |
+| Minimal client file | A new quote for this client | sin cobertura |
+| Minimal client file | The account is disconnected with something written | sin cobertura |
+| Minimal client file | The app locks with a sheet open | Parcial: Vitest `product/app/src/ui/sheet.test.ts` “con MACA bloqueada ninguna ventana dibuja nada, y vuelve al desbloquear” |
 | Safe shared quote | Internal values never leave | sin cobertura |
 | Safe shared quote | The preview | sin cobertura |
 | Safe shared quote | A bouquet with a catalogue photo | sin cobertura |
@@ -1602,6 +1590,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Compatibilidad observable con clientes v1.17 y estados previos | Cotización marcada leída por ambas versiones | Manual `docs/residencia/evidence/E-647-cotizar-v118.md` “El lector v1.17 y el candidato mantienen legible la cotización marcada” |
 | Compatibilidad observable con clientes v1.17 y estados previos | Edición v1.17 con marca lateral vigente | Vitest `product/server/test/quote-marks118.test.ts` “creates marks without touching quote and accepts v1.17 edits on active and archived quotes” |
 | Compatibilidad observable con clientes v1.17 y estados previos | Conflicto, reintento y transición rechazada | Vitest `product/server/test/quote-marks118.test.ts` “handles stale revision, idempotent replay, archive + bin, admin recovery and 15-minute own undo” |
+| Save a typed client without inferring a contact channel | Name from the quote | sin cobertura |
+| Save a typed client without inferring a contact channel | Known contact details | sin cobertura |
+| Save a typed client without inferring a contact channel | A phone that is already saved | sin cobertura |
 
 ### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
 
