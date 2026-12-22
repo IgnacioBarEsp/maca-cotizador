@@ -24,7 +24,7 @@ ${S} .rowCopy{flex:1 1 10rem;min-width:0;display:grid;gap:2px}
 ${S} .rowCopy strong{font:400 1.13rem/1.25 var(--k-serif,Georgia,serif);color:var(--k-ink,#183551);overflow-wrap:anywhere}
 ${S} .rowCopy small{font:400 .9rem/1.35 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:var(--k-dim,#516173);overflow-wrap:anywhere}
 ${S} .next{flex:none;color:var(--k-dim,#516173);font:400 1.25rem/1 var(--k-sans,"Segoe UI",system-ui,sans-serif)}
-${S} .k-peopleHelp min-width:0;padding:0 2px;border-top:1px solid var(--k-rule,#e1d9ca)}
+${S} .k-peopleHelp{min-width:0;padding:0 2px;border-top:1px solid var(--k-rule,#e1d9ca)}
 ${S} .k-peopleHelp summary{display:flex;align-items:center;min-height:48px;list-style:none;cursor:pointer;font:600 .95rem/1.3 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:var(--k-link,#204766)}
 ${S} .k-peopleHelp summary::-webkit-details-marker{display:none}
 ${S} .k-peopleHelp p{margin:0 0 10px;font:400 .93rem/1.5 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:var(--k-dim,#516173);overflow-wrap:anywhere}
@@ -53,7 +53,7 @@ ${S} .dialogActions .btn{flex:1 1 10rem}
 ${S} .btn.danger{background:var(--k-red,#972e31);border-color:var(--k-red,#972e31);color:var(--k-dangerInk,#fffef9)}
 ${S} :is(button,summary,input):focus-visible{outline:2px solid var(--k-sel,#95652a)!important;outline-offset:2px}
 @media (max-width:620px){
-  ${S} .wrap{padding:14px 14px 32px}
+  ${S} .wrap{padding:14px 20px 32px}
   ${S} .k-peopleGroups{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){

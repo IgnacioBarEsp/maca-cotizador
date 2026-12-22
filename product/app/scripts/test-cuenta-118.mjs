@@ -119,6 +119,13 @@ test('Personas, Cuenta, Entrada, PIN y Ayuda v1.18 en Edge', { timeout: 300_000 
       const box = await locator.boundingBox();
       assert.ok(box && box.width >= 47.5 && box.height >= 47.5, `${name}: ${JSON.stringify(box)}`);
     };
+    const assertWrapMargin = async (label, selector) => {
+      const pads = await page.locator(`${selector} .wrap`).first().evaluate((node) => {
+        const s = getComputedStyle(node);
+        return [Number.parseFloat(s.paddingLeft), Number.parseFloat(s.paddingRight)];
+      });
+      assert.ok(pads[0] >= 20 && pads[1] >= 20, `${label}: margen horizontal ${pads.join('/')} px`);
+    };
     const goto = async (query) => {
       await page.goto(url + '/' + query);
     };
@@ -139,6 +146,13 @@ test('Personas, Cuenta, Entrada, PIN y Ayuda v1.18 en Edge', { timeout: 300_000 
       assert.match(await page.locator('.k-peopleGroup').filter({ hasText: 'Por aprobar' }).innerText(), /Dora Ficticia/);
       assert.match(await page.locator('.k-peopleGroup').filter({ hasText: 'Con acceso' }).innerText(), /Ana Ficticia[\s\S]*Tú/);
       await target(page.getByTestId('people-row-dora'));
+      await assertWrapMargin('personas 360', '.buy117.people557.k118');
+      const peopleHelp = await page.locator('.k-peopleHelp').evaluate((node) => {
+        const s = getComputedStyle(node);
+        return { minWidth: s.minWidth, borderTopWidth: s.borderTopWidth };
+      });
+      assert.equal(peopleHelp.minWidth, '0px', 'k-peopleHelp conserva min-width');
+      assert.equal(peopleHelp.borderTopWidth, '1px', 'k-peopleHelp conserva el filete superior');
       await shot('personas-360');
 
       // La propia cuenta no ofrece acciones de administración.
@@ -238,6 +252,7 @@ test('Personas, Cuenta, Entrada, PIN y Ayuda v1.18 en Edge', { timeout: 300_000 
       await target(page.getByTestId('account-edit'));
       await target(page.getByTestId('account-password'));
       await target(page.getByTestId('account-signout'));
+      await assertWrapMargin('cuenta 360', '.buy117.account117.k118');
       await shot('cuenta-360');
 
       // Cierre con trabajo pendiente: cancelar no cambia nada; confirmar cierra.
@@ -533,6 +548,7 @@ test('Personas, Cuenta, Entrada, PIN y Ayuda v1.18 en Edge', { timeout: 300_000 
       const topicButtons = page.locator('[data-testid^="help-topic-"]');
       assert.equal(await topicButtons.count(), 10);
       assert.match(await page.getByTestId('help-topics').innerText(), /Del ramo a la entrega[\s\S]*Trabajar sin internet/);
+      await assertWrapMargin('ayuda 360', '.buy117.help562.k118');
       const topicIds = await topicButtons.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')));
 
       for (const id of topicIds) {
@@ -565,8 +581,13 @@ test('Personas, Cuenta, Entrada, PIN y Ayuda v1.18 en Edge', { timeout: 300_000 
           }
           if (id === 'help-topic-mi-pagina') {
             assert.match(shortText, /Se edita desde Más/);
+            assert.match(shortText, /la vista previa es local y no publica nada/);
             assert.match(fullText, /Se edita desde Más, en «Mi página»/);
-            assert.doesNotMatch(fullText, /desde Ajustes/);
+            assert.match(fullText, /La vista previa es local, muestra el borrador dentro de Mi página y no publica cambios/);
+            assert.doesNotMatch(fullText, /página pública|otra pestaña|desde Ajustes/);
+          }
+          if (id === 'help-topic-donde-esta-cada-cosa' || id === 'help-topic-alcance-de-la-demo') {
+            assert.doesNotMatch(fullText, /abre la página pública|otra pestaña/);
           }
           if (id === 'help-topic-lectura-y-controles') {
             assert.match(shortText, /El texto grande está en Ajustes/);

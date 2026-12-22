@@ -470,7 +470,7 @@ export function helpAssumptions117(
   return paragraphs;
 }
 
-type HelpTopic = {
+export type HelpTopic = {
   id: string;
   title: string;
   short: string;
@@ -478,7 +478,7 @@ type HelpTopic = {
 };
 
 /** Diez temas P-134: respuesta breve de hasta 40 palabras y texto completo v1.17. */
-function helpTopics(props: Help117Props): HelpTopic[] {
+export function helpTopics(props: Help117Props): HelpTopic[] {
   return [
     {
       id: 'ramo-entrega',
@@ -498,7 +498,7 @@ function helpTopics(props: Help117Props): HelpTopic[] {
       short: 'Mi página reúne tus ramos, fotos, reseñas y publicaciones. Se edita desde Más; la vista previa es local y no publica nada.',
       paragraphs: [
         'Mi página reúne los ramos visibles, la vitrina, las fotos, las reseñas y las publicaciones del taller.',
-        'Se edita desde Más, en «Mi página». La vista previa abre la página pública en otra pestaña y no publica cambios por sí sola.',
+        'Se edita desde Más, en «Mi página». La vista previa es local, muestra el borrador dentro de Mi página y no publica cambios.',
         'Los cambios de una sección se guardan con su botón y se conservan al volver.',
       ],
     },

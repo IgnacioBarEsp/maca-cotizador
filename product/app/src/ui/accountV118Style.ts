@@ -66,7 +66,7 @@ ${S} button:disabled{opacity:.55;cursor:not-allowed}
 .sheetBackdrop117 .fieldError,.sheetBackdrop117 .warn{color:var(--k-red,#972e31);border-left-color:var(--k-red,#972e31)}
 .sheetBackdrop117 .photoPreview117{background:var(--k-hover,#f3ede2);color:var(--k-ink,#183551);font-family:var(--k-serif,Georgia,serif)}
 @media (max-width:560px){
-  ${S} .wrap{padding:14px 14px 32px}
+  ${S} .wrap{padding:14px 20px 32px}
   ${S} .k14-gafete{padding:30px 14px 18px}
 }
 @media (prefers-reduced-motion:reduce){

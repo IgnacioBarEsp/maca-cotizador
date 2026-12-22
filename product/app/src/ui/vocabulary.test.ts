@@ -97,7 +97,7 @@ const PINLOCK117_PERMITTED_TEXTS: readonly string[] = [
 const HELP118_PERMITTED_TEXTS: readonly string[] = [
   'Más',
   'Mi página reúne tus ramos, fotos, reseñas y publicaciones. Se edita desde Más; la vista previa es local y no publica nada.',
-  'Se edita desde Más, en «Mi página». La vista previa abre la página pública en otra pestaña y no publica cambios por sí sola.',
+  'Se edita desde Más, en «Mi página». La vista previa es local, muestra el borrador dentro de Mi página y no publica cambios.',
   'Cotizar: fotos, presupuesto y receta. Agenda: entregas, pagos, comprobantes y compras. Clientes: historial y notas. En Más: Compras, Flores e insumos, Administrar ramos (recetas), Mi página, Reglas y precios, Avisos, Ajustes y Ayuda.',
   'En Más, el grupo «El taller» reúne Compras, Flores e insumos y Administrar ramos (recetas y tamaños). En Compras puedes marcar insumos y abrir el desglose. Clientes guarda historial y notas. En Tu tienda y tus ventas están Mi página, Fechas y promociones, Ventas por temporada y Reglas y precios; Avisos está en Pedidos y cotizaciones. En Ajustes están la apariencia, la Agenda, el sonido, el PIN y el modo de descontar flores e insumos. Volver conserva la búsqueda.',
 ];

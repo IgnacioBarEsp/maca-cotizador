@@ -61,7 +61,7 @@ ${S} :is(button,a,summary,input):focus-visible{outline:2px solid var(--k-sel,#95
 .k-helpTopicBody .k-helpMore .btn{min-height:48px;padding:10px 16px;border-radius:var(--k-rBtn,14px);border:1px solid var(--k-ink,#183551);background:var(--k-fill,#183551);color:var(--k-fillInk,#fffef9);font:400 1.05rem/1.2 var(--k-serif,Georgia,serif)}
 .k-helpTopicBody .k-helpMore .btn.light{background:transparent;color:var(--k-link,#204766);border-color:var(--k-edge,#778692);font:600 .95rem/1.3 var(--k-sans,"Segoe UI",system-ui,sans-serif)}
 @media (max-width:620px){
-  ${S} .wrap{padding:14px 14px 32px}
+  ${S} .wrap{padding:14px 20px 32px}
   ${S} .btn.helpPrimary{width:100%}
   .k-helpTopicBody{padding:18px 16px}
 }

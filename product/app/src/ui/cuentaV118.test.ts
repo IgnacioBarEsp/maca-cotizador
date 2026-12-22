@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AccountEntry } from '../../../shared/src/domain/accounts';
 import { Account117 } from './Account117.web';
-import { Help117 } from './Help117.web';
+import { Help117, helpTopics } from './Help117.web';
 import { People117 } from './People117.web';
 import { PinLock117 } from './PinLock117.web';
 import { accountV118Style } from './accountV118Style';
@@ -138,5 +138,29 @@ describe('v1.18 Ayuda', () => {
     expect(guest).toContain('Vaciar el espacio sin cuenta');
     expect(helpV118Style).toContain('min-height:92px');
     expect(helpV118Style).toContain('min-height:48px');
+  });
+
+  it('Mi página describe la vista previa local y los temas vecinos no se contradicen', () => {
+    const topics = helpTopics(helpProps as never);
+    const miPagina = topics.find((topic) => topic.id === 'mi-pagina')!;
+    expect(miPagina.short).toContain('la vista previa es local y no publica nada');
+    const full = miPagina.paragraphs.join(' ');
+    expect(full).toContain('La vista previa es local, muestra el borrador dentro de Mi página y no publica cambios');
+    expect(full).not.toMatch(/página pública|otra pestaña/);
+    const vecinoAnterior = topics.find((topic) => topic.id === 'donde-esta-cada-cosa')!;
+    const vecinoSiguiente = topics.find((topic) => topic.id === 'alcance-de-la-demo')!;
+    expect(vecinoAnterior.paragraphs.join(' ')).toContain('Mi página');
+    expect(vecinoAnterior.paragraphs.join(' ')).not.toMatch(/abre la página pública|otra pestaña/);
+    expect(vecinoSiguiente.short).toContain('Mi página es una vista previa local');
+    expect(vecinoSiguiente.paragraphs.join(' ')).not.toMatch(/abre la página pública|otra pestaña/);
+  });
+
+  it('conserva 20 px de margen horizontal a 360 y el selector de Cómo sumar', () => {
+    for (const style of [peopleV118Style, accountV118Style, helpV118Style]) {
+      expect(style).toContain('padding:14px 20px 32px');
+      expect(style).not.toContain('padding:14px 14px 32px');
+    }
+    expect(peopleV118Style).toContain('.k-peopleHelp{min-width:0;padding:0 2px;border-top:1px solid var(--k-rule,#e1d9ca)}');
+    expect(peopleV118Style).not.toContain('.k-peopleHelp min-width');
   });
 });
