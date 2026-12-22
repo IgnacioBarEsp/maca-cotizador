@@ -401,21 +401,27 @@ html.night .orders118 .cmd118-bills i.on{border-color:#a8dcb7!important;backgrou
 .orders118 .cmd118-folio b{font-size:var(--fs-foot)}
 .orders118 .cmd118-folio small{display:inline;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
 /* F9 Mis pedidos v1.18: entregados, archivados y cancelados con foto y sello */
-.orders118 .k16-mp{display:grid;gap:12px;padding:16px;border:1px solid var(--k-rule);border-radius:var(--k-rCard);background:var(--k-raised);min-width:0}
+.orders118.misPedidos118>.wrap{width:100%;max-width:1180px;margin-inline:auto;padding:20px 20px 96px;min-width:0}
+.orders118.misPedidos118 .k16-mp{display:grid;gap:12px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0}
 .orders118 .k16-sub{margin:0;color:var(--k-dim);font-size:var(--fs-foot)}
 .orders118 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-.orders118 .k16-seg{display:flex;flex-wrap:wrap;gap:6px}
-.orders118 .k16-seg>button{display:inline-flex;align-items:baseline;justify-content:center;gap:6px;min-height:48px;padding:8px 14px;border:1px solid var(--k-rule2);border-radius:999px;background:var(--k-raised);color:var(--k-ink);font-weight:600}
-.orders118 .k16-seg>button[aria-pressed="true"],.orders118 .k16-seg>button[aria-checked="true"]{background:var(--k-fill);color:var(--k-fillInk);border-color:var(--k-fill)}
-.orders118 .k16-n{font-variant-numeric:tabular-nums;opacity:.75;font-weight:500;font-size:.9em}
-.orders118 .k16-busca{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1px solid var(--k-rule2);border-radius:12px;background:var(--k-paper)}
-.orders118 .k16-busca input{flex:1;min-width:0;border:0;background:none;padding:10px 0;font-size:16px}
+.orders118 .k16-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 3px}
+.orders118 .k16-seg>button{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;min-height:48px;padding:4px 2px;border:0;border-radius:0;background:none;color:var(--k-dim);font-size:var(--fs-sub);font-weight:400;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.orders118 .k16-seg>button[aria-pressed="true"],.orders118 .k16-seg>button[aria-checked="true"]{background:none;color:var(--k-ink)}
+.orders118 .k16-tab-w{position:relative;display:inline-block}
+.orders118 .k16-seg>button[aria-pressed="true"] .k16-tab-w::after,.orders118 .k16-seg>button[aria-checked="true"] .k16-tab-w::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-4px;height:2px;border-radius:2px;background:var(--k-gold);rotate:-1deg;pointer-events:none}
+.orders118 .k16-n{font-variant-numeric:tabular-nums;color:var(--k-dim);font-weight:500;font-size:.85em}
+.orders118 .k16-busca{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1px solid var(--k-rule);border-radius:12px;background:var(--k-raised)}
+.orders118 .k16-busca svg{width:18px;height:18px;color:var(--k-dim);flex:none}
+.orders118 .k16-busca:focus-within{box-shadow:0 0 0 2px var(--k-sel)}
+.orders118 .k16-busca input{flex:1;min-width:0;border:0;background:none;padding:12px 0;font-size:16px}
 .orders118 .k16-lista{display:grid;gap:12px;min-width:0}
 @media (min-width:851px){.orders118 .k16-lista{grid-template-columns:repeat(auto-fill,minmax(21rem,1fr));gap:14px}}
 .orders118 .k16-p{border:1px solid var(--k-rule);border-radius:16px;background:var(--k-paper);padding:10px 12px 9px;min-width:0}
 .orders118 .k16-pa{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:56px;padding:0;border:0;background:none;color:inherit;text-align:left}
 .orders118 .k16-foto{display:grid;place-items:center;width:58px;height:68px;border-radius:10px;background:#f2ebdd;border:1px solid #e3d8c3;overflow:hidden;margin:0}
 .orders118 .k16-foto img{width:100%;height:100%;object-fit:cover}
+.orders118 .k16-foto .k16-ramo{width:78%;height:78%;color:var(--k-dim)}
 html.night .orders118 .k16-foto{background:#1f2e3a;border-color:var(--k-rule)}
 .orders118 .k16-pt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .orders118 .k16-pt b{font-family:var(--k-serif);font-size:var(--fs-t3);font-weight:400;line-height:1.2;overflow-wrap:anywhere}
@@ -429,7 +435,7 @@ html.night .orders118 .k16-debe{color:var(--k-red)!important}
 .orders118 .k16-arch{color:var(--k-link)}
 .orders118 .k16-cx{color:var(--k-red)}
 .orders118 .k16-acc{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--k-rule)}
-.orders118 .k16-b{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border:1.5px solid var(--k-rule2);border-radius:10px;background:transparent;color:var(--k-ink);font-weight:600}
+.orders118 .k16-b{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:8px 12px;border:1.5px solid var(--k-rule2);border-radius:10px;background:transparent;color:var(--k-ink);font-weight:600}
 .orders118 .k16-b svg{width:18px;height:18px}
 .orders118 .k16-tira{color:var(--k-red)}
 html.night .orders118 .k16-tira{color:var(--k-red)!important}

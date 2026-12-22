@@ -34,6 +34,22 @@ const trashIcon = (
   </svg>
 );
 
+const searchIcon = (
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M20 20l-4.4-4.4" />
+  </svg>
+);
+
+const ramoFallback = (
+  <svg className="k16-ramo" viewBox="0 0 40 48" fill="none" aria-hidden="true">
+    <path d="M20 46V26" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M20 34c-5-1-8-4-9-8 4 0 8 2 9 6M20 38c5-1 8-4 9-8-4 0-8 2-9 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="20" cy="17" r="4" fill="currentColor" opacity=".22" />
+    <path d="M20 7c2.4 2.8 2.4 5.6 0 7.6-2.4-2-2.4-4.8 0-7.6ZM20 19.4c2.4 2.8 2.4 5.6 0 7.6-2.4-2-2.4-4.8 0-7.6ZM11.5 13c3.6.2 5.5 2 5.6 4.8-3.2-.2-5.1-1.8-5.6-4.8ZM28.5 13c-3.6.2-5.5 2-5.6 4.8 3.2-.2 5.1-1.8 5.6-4.8Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+  </svg>
+);
+
 const outcomeCopy = (item: AgendaItem117): string => {
   const outcome = item.order.fields.cancelOutcome;
   if (outcome === 'reembolso') return 'Al cancelar se devolvió el dinero. Reactivar lo anota como devuelto y el pedido vuelve a «Falta anticipo».';
@@ -226,15 +242,16 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
               <button key={entry.id} type="button" role="radio" data-testid={`mis-pedidos-tab-${entry.id}`}
                 aria-checked={tab === entry.id} aria-pressed={tab === entry.id}
                 onClick={() => { setTab(entry.id); setQuery(''); setUndo(null); }}>
-                {entry.label} <span className="k16-n" data-count>{counts[entry.id]}</span>
+                <span className="k16-tab-w">{entry.label}</span> <span className="k16-n" data-count>{counts[entry.id]}</span>
               </button>
             ))}
           </div>
           {rows !== null && rows.length > 3 ? (
             <label className="k16-busca">
-              <span className="sr">Busca por clienta o folio</span>
-              <input type="search" data-testid="mis-pedidos-search" aria-label="Busca por clienta o folio"
-                placeholder="Busca por clienta o folio" value={query}
+              <span className="sr">Busca por clienta, ramo o folio</span>
+              {searchIcon}
+              <input type="search" data-testid="mis-pedidos-search" aria-label="Busca por clienta, ramo o folio"
+                placeholder="Busca por clienta, ramo o folio" value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)} />
             </label>
           ) : null}
@@ -271,7 +288,7 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
                   <article key={item.order.id} className="k16-p" data-testid="mis-pedidos-row" data-order-id={item.order.id}>
                     <button type="button" className="k16-pa" data-testid="mis-pedidos-open"
                       aria-label={`Abrir el pedido de ${buyer}`} onClick={() => openOrder(item.order.id)}>
-                      <OrderPhoto117 photos={props.photos} item={item} className="agPhoto k16-foto" />
+                      <OrderPhoto117 photos={props.photos} item={item} className="agPhoto k16-foto" fallback={ramoFallback} />
                       <span className="k16-pt">
                         <b>{buyer}</b>
                         <small>{ramo}</small>

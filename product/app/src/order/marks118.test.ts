@@ -188,7 +188,7 @@ describe('orderMarks118 app + atomic cancellation (#648)', () => {
     expect(rows.find((order) => order.id === 'legacy')?.cancelledAt118 ?? null).toBeNull();
     expect(rows.find((order) => order.id === 'delivered')?.binnedAt117).toBe(NOW);
 
-    // Recover the order sidecar with Deshacer and the quote through the #647 seam.
+    // Recover the order sidecar with Deshacer and the quote through the real #647 adapter.
     const moved = (await store.listPending()).find((entry) => entry.op.entity === 'orderMarks118')!;
     await restoreOrderFromBin118(deps, () => true, 'delivered', moved.op.opId);
     expect(readOrderMarks118(await store.listRecords(), 'delivered').binnedAt).toBeNull();

@@ -85,6 +85,7 @@ describe('Mis pedidos v1.18 (#648)', () => {
     expect(byTestId(screen.container, 'mis-pedidos-counts')?.textContent).toContain('1 entregados');
     expect(byTestId(screen.container, 'mis-pedidos-row')?.textContent).toContain('Entregado');
     expect(byTestId(screen.container, 'mis-pedidos-row')?.textContent).toContain('Resta');
+    expect(screen.container.querySelector('.k16-ramo')).toBeTruthy();
     await click(byTestId(screen.container, 'mis-pedidos-open')!);
     expect(openOrder).toHaveBeenCalledWith('o1');
 
@@ -111,6 +112,28 @@ describe('Mis pedidos v1.18 (#648)', () => {
     await settle(10);
     expect(readOrderMarks118(await store.listRecords(), 'o1').binnedAt).toBeNull();
     expect(byTestId(screen.container, 'mis-pedidos-notice')?.textContent).toContain('de vuelta en Mis pedidos');
+  });
+
+  it('cumple los mínimos y la alineación P-134 a 360: wrap 20, acciones 48, búsqueda con ramo y sin píldoras', async () => {
+    const { props, load } = await fixture([
+      rec('order', 'o1', deliveredFields()),
+      rec('order', 'o2', deliveredFields({ folio: 'D1-0002' })),
+      rec('order', 'o3', deliveredFields({ folio: 'D1-0003' })),
+      rec('order', 'o4', deliveredFields({ folio: 'D1-0004' })),
+    ]);
+    await screen.mount(() => createElement(MisPedidos118, { props, load, openOrder: vi.fn(), admin: true }));
+    await settle(10);
+    const css = screen.container.querySelector('style')?.textContent ?? '';
+    expect(css).toContain('.orders118.misPedidos118>.wrap{width:100%;max-width:1180px;margin-inline:auto;padding:20px 20px 96px;min-width:0}');
+    expect(css).toContain('.orders118 .k16-b{display:inline-flex;align-items:center;gap:6px;min-height:48px');
+    expect(css).not.toContain('min-height:44px');
+    expect(css).not.toContain('border-radius:999px');
+    expect(css).toContain('.orders118 .k16-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 3px}');
+    expect(css).toContain('.orders118 .k16-seg>button[aria-pressed="true"] .k16-tab-w::after');
+    const search = byTestId(screen.container, 'mis-pedidos-search')!;
+    expect(search.getAttribute('placeholder')).toBe('Busca por clienta, ramo o folio');
+    expect(search.getAttribute('aria-label')).toBe('Busca por clienta, ramo o folio');
+    expect(screen.container.querySelector('.k16-busca')?.querySelector('svg')).toBeTruthy();
   });
 
   it('shows cancelled orders (new and legacy) with admin-only Reactivar and keeps them out of the old Papelera', async () => {
@@ -161,7 +184,7 @@ describe('Mis pedidos v1.18 (#648)', () => {
   });
 });
 
-describe('Papelera única F10 sobre sidecar de pedidos y cotizaciones (#648/#647 seam)', () => {
+describe('Papelera única F10 sobre sidecar de pedidos y cotizaciones (#648/#647)', () => {
   const baseEntry = (patch: Partial<BinEntry555>): BinEntry555 => ({
     kind: 'order', id: 'x', name: 'Ficticio', folio: null, recipient: null, since: NOW, retired: false,
     outcome: null, returnsTo: null, advanceAgain: false, refundCents: 0, refundReceipts: [],

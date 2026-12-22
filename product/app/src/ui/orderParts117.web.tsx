@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AgendaItem117 } from '../order/orderTypes117';
 import type { PrivatePhotos117 } from '../quote/privatePhotos117';
 
@@ -21,10 +21,12 @@ export function OrderPhoto117({
   photos,
   item,
   className,
+  fallback,
 }: {
   photos: PrivatePhotos117;
   item: AgendaItem117;
   className?: string;
+  fallback?: ReactNode;
 }) {
   const key = item.photoKey;
   const [photo, setPhoto] = useState<PhotoState117>(null);
@@ -76,8 +78,10 @@ export function OrderPhoto117({
         className={className}
         role="img"
         aria-label="Foto no disponible"
-        style={{ display: 'inline-block', aspectRatio: '1 / 1' }}
-      />
+        style={{ display: 'grid', placeItems: 'center', aspectRatio: '1 / 1' }}
+      >
+        {fallback}
+      </span>
     );
   }
 
