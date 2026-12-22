@@ -10,6 +10,7 @@ import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
 import { materialStyle117 } from './materialStyle117';
 import { catalogoV118Style } from './catalogoV118Style';
+import { WebNotice117 } from './sheet';
 import { usePresentationView117 } from './usePresentationView117';
 import { BouquetPhotoV118 } from './BouquetPhotoV118';
 import { BouquetSizeDrawing118, EyeGlyph118 } from './BouquetSizeDrawing118';
@@ -271,18 +272,8 @@ function Sheet117({ open, title, onClose, children }: { open: boolean; title: st
 }
 
 function PanelHost118({ portal, children }: { portal: boolean; children: ReactNode }) {
-  if (!portal || typeof document === 'undefined') return <>{children}</>;
-  try {
-    const reactDom = require('react-dom') as {
-      createPortal?: (node: ReactNode, container: Element) => ReactNode;
-    };
-    if (typeof reactDom.createPortal === 'function') {
-      return <>{reactDom.createPortal(<div className="ck118 k18-overlay118">{children}</div>, document.body)}</>;
-    }
-  } catch {
-    // SSR or non-web bundle: keep the panel in place.
-  }
-  return <>{children}</>;
+  if (!portal) return <>{children}</>;
+  return <WebNotice117><div className="ck118 k18-overlay118">{children}</div></WebNotice117>;
 }
 
 export function BouquetEdit117({ port, base, sizeId, close, saved }: {

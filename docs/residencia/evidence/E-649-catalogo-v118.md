@@ -13,3 +13,5 @@ Se verificaron día y noche efectivos. El panel devuelve foco tras cerrar y el t
 El Worker c8eb86f9 lee del mismo D1 el ramo de la versión candidata y retiene sus metadatos. Las pruebas de escritura v1.17 con el Worker candidato comprueban recuperación de la marca, omisión y desocultar explícito. Validación integrada 48/48 app y 14/14 Workerd.
 
 Los dos guiones legados de pestañas y ficha reproducen los mismos fallos de selector en 7d32b0bf y en el candidato. El ensayo del shell vigente aporta evidencia del port.
+
+La primera CI detectó el portal directo en Catálogo. El panel usa ahora la ventana común y compone el PIN local con el bloqueo de Root. Con PIN y panel abierto, el panel desaparece y su borrador vuelve al desbloquear. La prueba independiente de guardado y recarga conserva la talla oculta, el foco vuelve y «Listo» sigue accesible. [Verificación posterior a CI](https://github.com/IgnacioBarEsp/maca-cotizador/issues/649#issuecomment-7934047410).

@@ -7,9 +7,10 @@ import { useKeyboardInset } from './keyboardInset';
 
 const AppLocked = createContext(false);
 
-/** Root says here whether the lock covers the app. */
+/** Root says here whether the lock covers the app. A nested local lock (PIN del taller) compone con el padre. */
 export function AppLock({ locked, children }: { locked: boolean; children: ReactNode }) {
-  return <AppLocked.Provider value={locked}>{children}</AppLocked.Provider>;
+  const parent = useContext(AppLocked);
+  return <AppLocked.Provider value={parent || locked}>{children}</AppLocked.Provider>;
 }
 
 type WebPortal117 = (children: ReactNode, container: Element | DocumentFragment, key?: Key | null) => ReactPortal;

@@ -69,6 +69,7 @@ import { describeUnsent, summarizeUnsent } from './accountLink';
 import { DeviceScreen } from '../ui/DeviceScreen';
 import type { Account117Account, AccountProfileInput } from '../order/accountProfile117';
 import { PinForgot117, PinLock117 } from '../ui/PinLock117.web';
+import { AppLock } from '../ui/sheet';
 import { applyShellInert117, hasPin117, restoreShellFocus117, saveShellFocus117, shouldLock117, signOutThenClearPin117 } from '../ui/pinLock117';
 import { usePrefs117Effect } from '../ui/usePrefs117Effect';
 import { loadPrefs117, savePrefs117 } from '../ui/prefs117';
@@ -2766,6 +2767,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
   } : undefined;
 
   return (
+    <AppLock locked={pinLocked}>
     <View style={{ flex: 1 }}>
       <ShellSurface inert={pinLocked}>
       {toolsOn && tools !== null ? (
@@ -3428,5 +3430,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
       ) : null}
       {pinOverlay}
     </View>
+    </AppLock>
   );
 }
