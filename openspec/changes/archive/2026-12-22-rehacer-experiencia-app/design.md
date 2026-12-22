@@ -4,7 +4,7 @@ La [auditoría, §5](auditoria.md) y [#416](https://github.com/IgnacioBarEsp/mac
 
 ## Goals / Non-Goals
 
-Ignacio eligió rehacer lo visible. El motor conserva cálculo, recetas, precios por insumo, folios, guardado, sincronización, imagen para compartir, deshacer y el aviso de precios afectados. F0 entrega reglas puras y cableado mínimo. F1 se ocupa de navegación y piezas comunes, y cada flujo posterior de su propia pantalla. Los [flujos actuales](../../../docs/residencia/ux/10-flujos.md) dan el punto de comparación.
+Ignacio eligió rehacer lo visible. El motor conserva cálculo, recetas, precios por insumo, folios, guardado, sincronización, imagen para compartir, deshacer y el aviso de precios afectados. F0 entrega reglas puras y cableado mínimo. F1 se ocupa de navegación y piezas comunes, y cada flujo posterior de su propia pantalla. Los [flujos actuales](../../../../docs/residencia/ux/10-flujos.md) dan el punto de comparación.
 
 ## Decisions
 

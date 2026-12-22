@@ -235,17 +235,17 @@ After a sheet load, the catalog SHALL show the Insumos view with the supplies cr
 - **WHEN** the florist leaves the Catálogo tab after a load and comes back
 - **THEN** no supply is marked «Nuevo» and «Deshacer» is no longer offered.
 
-### Requirement: Quote from the bouquet sheet beside its price
+### Requirement: Quote from the bouquet file
 
-The bouquet sheet SHALL offer «Cotizar este ramo ›» beside the bouquet's name and price, with its cost as «te cuesta», whenever the bouquet is offered. When the sheet has unsaved changes, the same action SHALL read «Guardar y cotizar ›», SHALL save the bouquet with the same validation as «Guardar ramo» and SHALL open the quote of what was saved. «Guardar ramo» SHALL stay at the foot only while there are changes.
+On the app without the workshop web flags, the bouquet file SHALL offer «Cotizar este ramo» as the button of its foot while the bouquet is offered and has no unsaved changes. With unsaved changes the foot SHALL offer «Guardar» instead, so only one filled button shows at a time. A bouquet that is no longer offered SHALL show no button at the foot until something changes.
 
 #### Scenario: Quoting a bouquet without changes
-- **WHEN** the florist opens a bouquet from the catalog and taps «Cotizar este ramo ›»
-- **THEN** the quote editor opens with that bouquet, and the sheet showed no «Guardar ramo».
+- **WHEN** the florist opens a bouquet from the catalog and taps «Cotizar este ramo»
+- **THEN** the quote editor opens with that bouquet.
 
-#### Scenario: Quoting after changing the recipe
-- **WHEN** the florist adds a stem in the sheet and taps «Guardar y cotizar ›»
-- **THEN** the bouquet is saved with the new recipe and the quote editor opens with the saved quantities.
+#### Scenario: Changing the recipe before quoting
+- **WHEN** the florist adds a stem in the file
+- **THEN** the foot offers «Guardar», and «Cotizar este ramo» comes back once it is saved.
 
 ### Requirement: Import supplies from an Excel workbook
 
