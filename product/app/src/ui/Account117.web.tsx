@@ -9,6 +9,8 @@ import {
 } from '../order/accountProfile117';
 import { limitsLine, rightsLine } from './accountCopy';
 import { accountStyle117 } from './accountStyle117';
+import { accountV118Style } from './accountV118Style';
+import { useKit118Surface } from './kit118Surface';
 import { createSubmitGuard, passwordField, passwordFormErrors, privacyUrl, runOnce } from './passwordForm';
 import { purchaseStyle117 } from './purchaseStyle117';
 
@@ -63,6 +65,7 @@ export function Account117(props: Account117Props) {
     busy: externalBusy = false, message = '', error = '', notice = '', pending = 0,
     onSignIn, onCreateAccount, onSaveProfile, onChangePassword, onSwitchAccount, onSignOut, onDeleteAccount, onBack, onHelp,
   } = props;
+  useKit118Surface();
   const current = account;
   const role: Role = current?.role === 'admin' ? 'admin' : 'colaboradora';
   const rights = { role, permissions: [...(current?.permissions ?? [])] };
@@ -475,9 +478,15 @@ export function Account117(props: Account117Props) {
   const topAlert = error || message || topError;
   const shownNotice = notice || topNotice;
 
+  const GAFETE_RING = (
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <path d="M22.4 3.1c10.7.2 18.7 8.7 18.4 19.1-.3 10.3-8.8 18.7-19.2 18.5C11.2 40.5 3 32 3.3 21.6 3.6 11.4 12.1 2.9 22.4 3.1Z" />
+    </svg>
+  );
+
   return (
-    <main className="buy117 account117" data-testid="account-page" data-workshop-screen="Account117" aria-busy={locked}>
-      <style>{`${purchaseStyle117}\n${accountStyle117}`}</style>
+    <main className="buy117 account117 k118" data-testid="account-page" data-workshop-screen="Account117" aria-busy={locked}>
+      <style>{`${purchaseStyle117}\n${accountStyle117}\n${accountV118Style}`}</style>
       <div className="wrap" aria-hidden={sheet ? true : undefined}>
         <header className="head">
           {onBack ? (
@@ -501,10 +510,22 @@ export function Account117(props: Account117Props) {
         {shownNotice ? <p className="notice117 good" role="status">{shownNotice}</p> : null}
 
         {viewState === 'guest' ? (
-          <section className="stack accountPanel" data-testid="account-empty" aria-labelledby={`${baseId}-empty`}>
-            <h2 id={`${baseId}-empty`}>Sin cuenta</h2>
-            <p>Lo que hagas aquí se queda en este teléfono. Al iniciar sesión verás el taller compartido. Vuelve a entrar sin cuenta para recuperar lo tuyo.</p>
-            <div className="photoButtons">
+          <section className="stack accountPanel k-accountPanel" data-testid="account-empty" aria-labelledby={`${baseId}-empty`}>
+            <div className="k14-gafete-w" aria-hidden="true"><span className="k14-cinta" /><span className="k14-clip" /></div>
+            <div className="k14-gafete">
+              <p className="k14-g-taller">Taller MACA · gafete</p>
+              <span className="k14-g-foto k14-vacia" aria-hidden="true">
+                <svg className="k14-g-person" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="24" cy="18" r="7.6" />
+                  <path d="M10.6 40.4c1.6-7.6 7-11.6 13.4-11.6s11.8 4 13.4 11.6" />
+                </svg>
+                {GAFETE_RING}
+              </span>
+              <h2 id={`${baseId}-empty`} className="k14-g-n">Sin cuenta</h2>
+              <span className="k14-rol k14-rol-inv">Invitada</span>
+              <p className="k14-g-txt">Lo que hagas aquí se queda en este teléfono. Al iniciar sesión verás el taller compartido; vuelve a entrar sin cuenta para recuperar lo tuyo.</p>
+            </div>
+            <div className="photoButtons k-accountActions">
               <button type="button" className="btn" data-testid="account-signin" disabled={locked}
                 onClick={() => void runTop('signin', onSignIn, 'No pude abrir el inicio de sesión. Inténtalo de nuevo.')}>
                 Iniciar sesión
@@ -517,27 +538,23 @@ export function Account117(props: Account117Props) {
             {working ? <p className="sheetBusy" role="status">Procesando…</p> : null}
           </section>
         ) : current ? (
-          <section className="stack accountPanel" data-testid="account-profile" aria-labelledby={`${baseId}-name`}>
-            <div className="profileIntro">
-              <div className="portrait117" data-testid="account-avatar">
+          <section className="stack accountPanel k-accountPanel" data-testid="account-profile" aria-labelledby={`${baseId}-name`}>
+            <div className="k14-gafete-w" aria-hidden="true"><span className="k14-cinta" /><span className="k14-clip" /></div>
+            <div className="k14-gafete">
+              <p className="k14-g-taller">Taller MACA · gafete</p>
+              <div className="k14-g-foto portrait117" data-testid="account-avatar">
                 {avatar
                   ? <img src={avatar} alt={`Foto de ${displayName}`} />
                   : <span aria-hidden="true">{initials(current.name)}</span>}
+                {GAFETE_RING}
               </div>
-              <div className="profileText">
-                <h2 id={`${baseId}-name`} data-testid="account-name">{displayName}</h2>
-                <small className="role" data-testid="account-role">{ROLE_LABELS[role]}</small>
-                {current.preview
-                  ? <p className="accountEmail">Vista local</p>
-                  : email ? <p className="accountEmail" data-testid="account-email">{email}</p> : null}
-                {bio ? <p className="accountBio" data-testid="account-bio">{bio}</p> : null}
-              </div>
+              <h2 id={`${baseId}-name`} className="k14-g-n" data-testid="account-name">{displayName}</h2>
+              <small className="role k14-rol" data-testid="account-role">{ROLE_LABELS[role]}</small>
+              {current.preview
+                ? <p className="k14-g-txt">Vista local</p>
+                : email ? <p className="k14-g-txt" data-testid="account-email">{email}</p> : null}
+              {bio ? <p className="k14-g-bio" data-testid="account-bio">{bio}</p> : null}
             </div>
-
-            <button type="button" className="link" data-testid="account-edit" disabled={locked}
-              onClick={(event) => openEdit(event.currentTarget)}>
-              Editar perfil
-            </button>
 
             {role === 'admin' ? (
               <p className="accountRights">{rightsText}</p>
@@ -551,24 +568,43 @@ export function Account117(props: Account117Props) {
             )}
 
             <div className="accountActions">
-              <button type="button" className="accountRow" data-testid="account-password" disabled={locked}
+              <button type="button" className="accountRow" data-testid="account-edit" aria-label="Editar perfil" disabled={locked}
+                onClick={(event) => openEdit(event.currentTarget)}>
+                <span className="k-accountRowIcon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8 4 20Z" /><path d="M14 6.6l3.4 3.4" /></svg>
+                </span>
+                <span className="k-accountRowCopy"><span>Editar perfil</span><small>Tu foto, tu nombre y unas líneas sobre ti</small></span>
+                <span className="k-accountRowNext" aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="accountRow" data-testid="account-password" aria-label="Cambiar contraseña" disabled={locked}
                 onClick={(event) => openPassword(event.currentTarget)}>
-                Cambiar contraseña
+                <span className="k-accountRowIcon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="12" r="3.2" /><path d="M11.2 12H21M17.5 12v3M20 12v2.2" /></svg>
+                </span>
+                <span className="k-accountRowCopy"><span>Cambiar contraseña</span><small>Tu correo y contraseña siguen siendo tuyos</small></span>
+                <span className="k-accountRowNext" aria-hidden="true">›</span>
               </button>
-              <button type="button" className="accountRow" data-testid="account-switch" disabled={locked}
+              <button type="button" className="accountRow" data-testid="account-switch" aria-label="Cambiar de cuenta" disabled={locked}
                 onClick={() => void runTop('switch', onSwitchAccount, 'No pude cambiar de cuenta. Inténtalo de nuevo.')}>
-                Cambiar de cuenta
+                <span className="k-accountRowIcon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.2" /><path d="M5.5 20c.8-3.7 3.5-5.6 6.5-5.6s5.7 1.9 6.5 5.6" /></svg>
+                </span>
+                <span className="k-accountRowCopy"><span>Cambiar de cuenta</span><small>Entrar con otra persona del taller</small></span>
+                <span className="k-accountRowNext" aria-hidden="true">›</span>
               </button>
-              <button type="button" className="accountRow" data-testid="account-signout" disabled={locked}
+              <button type="button" className="accountRow" data-testid="account-signout" aria-label="Cerrar sesión" disabled={locked}
                 onClick={(event) => openWithConfirm('logout', event.currentTarget)}>
-                Cerrar sesión
+                <span className="k-accountRowIcon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" /></svg>
+                </span>
+                <span className="k-accountRowCopy"><span>Cerrar sesión</span><small>Tus cambios se quedan guardados</small></span>
               </button>
             </div>
 
             <div className="accountDanger">
-              <button type="button" className="accountRow danger" data-testid="account-delete" disabled={locked}
+              <button type="button" className="accountRow danger" data-testid="account-delete" aria-label="Borrar mi cuenta" disabled={locked}
                 onClick={(event) => openWithConfirm('delete', event.currentTarget)}>
-                Borrar mi cuenta
+                <span className="k-accountRowCopy"><span>Borrar mi cuenta</span><small>Tu correo y contraseña dejan de servir en MACA</small></span>
               </button>
             </div>
           </section>

@@ -73,15 +73,15 @@ export function EntryField117({
   }, [invalid, editable]);
 
   const textColor = night ? '#f2e6d2' : '#183551';
-  const backgroundColor = night ? '#1c2c38' : 'rgba(255,254,250,0.61)';
+  const backgroundColor = 'transparent';
   const borderColor = invalid
     ? night
       ? '#ffb7ab'
       : '#972e31'
     : night
       ? '#90a2aa'
-      : '#75828d';
-  const placeholderColor = night ? '#b8c6c9' : '#526172';
+      : '#7d8a96';
+  const placeholderColor = night ? '#b8c6c9' : '#516173';
 
   const labelFont = fontsReady
     ? 'Jakarta600'
@@ -117,9 +117,9 @@ export function EntryField117({
     Platform.OS === 'web' && focused
       ? {
           outlineStyle: 'solid',
-          outlineWidth: 3,
-          outlineColor: night ? '#efc17b' : '#b47713',
-          outlineOffset: night ? 2 : 3,
+          outlineWidth: 2,
+          outlineColor: night ? '#efc17b' : '#95652a',
+          outlineOffset: 2,
         }
       : undefined;
 
@@ -210,8 +210,10 @@ const styles = StyleSheet.create({
   },
   input: {
     width: '100%',
-    padding: 12,
-    borderWidth: 1,
-    borderRadius: 4,
+    paddingHorizontal: 2,
+    paddingVertical: 10,
+    borderWidth: 0,
+    borderBottomWidth: 1.5,
+    borderRadius: 0,
   },
 });

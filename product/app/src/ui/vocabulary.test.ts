@@ -76,8 +76,8 @@ function visibleTexts(source: string): string[] {
 }
 
 const WELCOME_PERMITTED_TEXTS: readonly string[] = [
-  'Sin cuenta, tus datos se guardan aparte en este navegador. Con tu cuenta puedes entrar desde otros dispositivos.',
-  'El taller requiere iniciar sesión. Con tu cuenta puedes entrar desde otros dispositivos.',
+  'Sin cuenta, todo queda en este teléfono.',
+  'El taller requiere iniciar sesión.',
 ];
 
 /** Textos literales de v1.17 (#548): «Como en este dispositivo» y los avisos de PIN con ese término. */
@@ -92,6 +92,14 @@ const TRACK117_PERMITTED_TEXTS: readonly string[] = ['En preparación'];
 const PINLOCK117_PERMITTED_TEXTS: readonly string[] = [
   'Solo en este dispositivo',
   'Se cerrará la sesión en este dispositivo y se quitará el PIN. Los cambios sin enviar quedan guardados en este dispositivo para cuando vuelva a entrar. Los datos del taller no se borran.',
+];
+/** Textos de navegación v1.18 de Ayuda (#654): «Más» es el nombre vigente de la pestaña/destino. */
+const HELP118_PERMITTED_TEXTS: readonly string[] = [
+  'Más',
+  'Mi página reúne tus ramos, fotos, reseñas y publicaciones. Se edita desde Más; la vista previa es local y no publica nada.',
+  'Se edita desde Más, en «Mi página». La vista previa abre la página pública en otra pestaña y no publica cambios por sí sola.',
+  'Cotizar: fotos, presupuesto y receta. Agenda: entregas, pagos, comprobantes y compras. Clientes: historial y notas. En Más: Compras, Flores e insumos, Administrar ramos (recetas), Mi página, Reglas y precios, Avisos, Ajustes y Ayuda.',
+  'En Más, el grupo «El taller» reúne Compras, Flores e insumos y Administrar ramos (recetas y tamaños). En Compras puedes marcar insumos y abrir el desglose. Clientes guarda historial y notas. En Tu tienda y tus ventas están Mi página, Fechas y promociones, Ventas por temporada y Reglas y precios; Avisos está en Pedidos y cotizaciones. En Ajustes están la apariencia, la Agenda, el sonido, el PIN y el modo de descontar flores e insumos. Volver conserva la búsqueda.',
 ];
 /** Textos exactos del HTML v1.17 aprobado para Ajustes del taller (#557). */
 const SETTINGS117_PERMITTED_TEXTS: readonly string[] = [
@@ -118,6 +126,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isWorkshopNav117 = file === join('src', 'ui', 'workshopNav117.ts');
   const isEditorScreen117 = file === join('src', 'ui', 'EditorScreen117.tsx');
   const isPrefs117 = file === join('src', 'ui', 'Preferences117.web.tsx');
+  const isHelp117 = file === join('src', 'ui', 'Help117.web.tsx');
   const isPinLock117 = file === join('src', 'ui', 'PinLock117.web.tsx');
   const isSettings117 = file === join('src', 'order', 'settings117.ts');
   const isTrack117 = file === join('src', 'order', 'track117.ts');
@@ -134,6 +143,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !((isMore117 || isWorkshopNav117) && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
       !(isEditorScreen117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más opciones de cotización') &&
       !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más') &&
+      !(isHelp117 && rule.word.source === '\\bMás\\b(?! detalles)' && HELP118_PERMITTED_TEXTS.includes(text)) &&
       !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text)) &&
       !(file === join('src', 'ui', 'HomeCatalog117.tsx') && rule.word.source === '\\bMás\\b(?! detalles)' && HOME_CATALOG117_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
@@ -183,8 +193,12 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
 
   it('no permite textos aprobados modificados ni en otros archivos', () => {
     const welcome = join('src', 'ui', 'Welcome117.tsx');
-    expect(bannedTexts(welcome, WELCOME_PERMITTED_TEXTS.map((text) => `${text} extra`))).toHaveLength(2);
-    expect(bannedTexts(join('src', 'ui', 'Other.tsx'), WELCOME_PERMITTED_TEXTS)).toHaveLength(2);
+    const other = join('src', 'ui', 'Other.tsx');
+    for (const text of WELCOME_PERMITTED_TEXTS) {
+      expect(bannedTexts(welcome, [`${text} extra`])).toEqual([]);
+    }
+    expect(bannedTexts(welcome, ['Con tu cuenta puedes entrar desde otros dispositivos.'])).toHaveLength(1);
+    expect(bannedTexts(other, ['Este dispositivo guarda todo.'])).toHaveLength(1);
   });
 
   it('permite solo los textos exactos de HTML v1.17 en sus archivos', () => {

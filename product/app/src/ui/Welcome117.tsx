@@ -39,8 +39,8 @@ const FONT_SOURCES = {
   Caslon400: require('../../assets/fonts/Caslon400.ttf'),
 };
 
-const NOTE_GUEST = 'Sin cuenta, tus datos se guardan aparte en este navegador. Con tu cuenta puedes entrar desde otros dispositivos.';
-const NOTE_REQUIRED = 'El taller requiere iniciar sesión. Con tu cuenta puedes entrar desde otros dispositivos.';
+const NOTE_GUEST = 'Sin cuenta, todo queda en este teléfono.';
+const NOTE_REQUIRED = 'El taller requiere iniciar sesión.';
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
   columnMobile: { width: '100%' },
   columnDesktop: { flex: 1, minWidth: 0 },
   body: { width: '100%' },
+  foot: { width: '100%', alignItems: 'flex-start', gap: 12, marginTop: 10 },
 });
 
 export function Welcome117({
@@ -131,17 +132,23 @@ export function Welcome117({
                     {primaryAction.error ? (
                       <Text testID="welcome-primary-error" accessibilityRole="alert" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: night ? '#f3b79f' : '#9a3412', textAlign }}>{primaryAction.error}</Text>
                     ) : null}
+                    <View style={styles.foot} testID="welcome-foot">
+                      <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{accountNote ?? (allowGuest ? NOTE_GUEST : NOTE_REQUIRED)}</Text>
+                      <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
+                    </View>
                   </>
                 ) : (
                   <>
                     <WelcomeAction117 label="Iniciar sesión" onPress={onLogin} primary focusOnMount={returnFocus === 'login'} {...action} />
                     <WelcomeAction117 label="Crear cuenta" onPress={onCreate} focusOnMount={returnFocus === 'create'} {...action} />
-                    {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
+                    <View style={styles.foot} testID="welcome-foot">
+                      {allowGuest ? <WelcomeAction117 label="Seguir sin cuenta" onPress={onGuest} {...action} /> : null}
+                      <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{accountNote ?? (allowGuest ? NOTE_GUEST : NOTE_REQUIRED)}</Text>
+                      <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
+                    </View>
+                    {onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
                   </>
                 )}
-                <Text testID="welcome-note" allowFontScaling style={{ fontFamily: fontsReady ? 'Jakarta400' : undefined, fontSize: 14 * scale, lineHeight: 20.3 * scale, color: muted, textAlign }}>{accountNote ?? (allowGuest ? NOTE_GUEST : NOTE_REQUIRED)}</Text>
-                <AndroidDownload placement="welcome" night={night} installed={installed} textScale={scale} />
-                {!primaryAction && onBack ? <WelcomeAction117 label="Volver al taller" onPress={onBack} {...action} /> : null}
               </>
             )}
           </View>
