@@ -46,9 +46,21 @@ test('Adaptadores de filas reales: Clientes, Insumos y Ramos admin', { timeout: 
       await row.click({ button: 'right' });
       const menu = page.locator('.maca-g118-menu[role=menu]');
       await menu.waitFor({ state: 'visible', timeout: 10_000 });
-      for (const label of ['Editar insumo', 'Ver compras', 'Mover a la papelera']) {
+      for (const label of ['Editar insumo', 'Ramos que lo usan', 'Ver compras', 'Mover a la papelera']) {
         await menu.getByRole('menuitem', { name: label, exact: true }).waitFor();
       }
+      await menu.getByRole('menuitem', { name: 'Ramos que lo usan', exact: true }).click();
+      const usedIn = page.getByTestId('used-in-sheet');
+      await usedIn.waitFor({ state: 'visible', timeout: 10_000 });
+      assert.ok((await usedIn.innerText()).includes('Ramo de arranque ficticio 118'));
+      assert.ok((await usedIn.innerText()).includes(BOOT_MATERIAL_NAME));
+      assert.doesNotMatch(await usedIn.innerText(), /\$|costo|precio/i);
+      await page.getByTestId('used-in-close').click();
+      await usedIn.waitFor({ state: 'detached', timeout: 10_000 });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'stock-row');
+
+      await row.click({ button: 'right' });
+      await menu.waitFor({ state: 'visible', timeout: 10_000 });
       await page.keyboard.press('Escape');
       await menu.waitFor({ state: 'detached', timeout: 10_000 });
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'stock-row');
@@ -68,10 +80,36 @@ test('Adaptadores de filas reales: Clientes, Insumos y Ramos admin', { timeout: 
       await tray.getByRole('button', { name: 'Editar insumo', exact: true }).click();
       await page.getByTestId('stock-name').waitFor({ state: 'visible', timeout: 10_000 });
       assert.ok((await page.getByTestId('stock-name').innerText()).includes(BOOT_MATERIAL_NAME));
+      await page.getByTestId('stock-used-in').click();
+      await usedIn.waitFor({ state: 'visible', timeout: 10_000 });
+      assert.ok((await usedIn.innerText()).includes('Ramo de arranque ficticio 118'));
+      await page.getByTestId('used-in-close').click();
+      await usedIn.waitFor({ state: 'detached', timeout: 10_000 });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'stock-used-in');
       await page.getByTestId('stock-dismiss').click();
       await page.getByTestId('stock-name').waitFor({ state: 'detached', timeout: 10_000 });
 
+      await page.setViewportSize({ width: 1280, height: 800 });
       await row.waitFor({ state: 'visible', timeout: 10_000 });
+      const wideBox = await row.boundingBox();
+      assert.ok(wideBox);
+      const wideY = wideBox.y + wideBox.height / 2;
+      await page.mouse.move(wideBox.x + wideBox.width - 16, wideY);
+      await page.mouse.down();
+      await page.mouse.move(wideBox.x + 30, wideY, { steps: 8 });
+      await page.mouse.up();
+      const wideTray = page.locator('.maca-g118-bandeja');
+      await wideTray.waitFor({ state: 'visible', timeout: 10_000 });
+      await wideTray.getByRole('button', { name: 'Usado en', exact: true }).waitFor();
+      await wideTray.getByRole('button', { name: 'Usado en', exact: true }).click();
+      await usedIn.waitFor({ state: 'visible', timeout: 10_000 });
+      assert.ok((await usedIn.innerText()).includes('Ramo de arranque ficticio 118'));
+      await page.getByTestId('used-in-close').click();
+      await usedIn.waitFor({ state: 'detached', timeout: 10_000 });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'stock-row');
+      await page.setViewportSize({ width: 390, height: 800 });
+      await row.waitFor({ state: 'visible', timeout: 10_000 });
+
       await row.click({ button: 'right' });
       await menu.waitFor({ state: 'visible', timeout: 10_000 });
       await menu.getByRole('menuitem', { name: 'Mover a la papelera', exact: true }).click();
@@ -129,6 +167,17 @@ test('Adaptadores de filas reales: Clientes, Insumos y Ramos admin', { timeout: 
       await profile.waitFor({ state: 'visible', timeout: 15_000 });
       await page.waitForFunction(() => Boolean(document.querySelector('[data-testid="client-profile"] dialog[open]')), undefined, { timeout: 10_000 });
       await page.keyboard.press('Escape');
+      await profile.locator('dialog[open]').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined);
+      await page.getByTestId('client-back').click();
+      await row.waitFor({ state: 'visible', timeout: 15_000 });
+
+      await row.click({ button: 'right' });
+      await menu.waitFor({ state: 'visible', timeout: 10_000 });
+      await menu.getByRole('menuitem', { name: 'Contactar', exact: true }).click();
+      await profile.waitFor({ state: 'visible', timeout: 15_000 });
+      await page.waitForFunction(() => Boolean(document.querySelector('[data-testid="client-profile"] dialog[open]')), undefined, { timeout: 10_000 });
+      await page.keyboard.press('Escape');
+      await profile.locator('dialog[open]').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined);
       await page.getByTestId('client-back').click();
       await row.waitFor({ state: 'visible', timeout: 15_000 });
     });

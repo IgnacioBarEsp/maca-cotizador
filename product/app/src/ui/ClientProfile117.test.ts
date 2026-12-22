@@ -1,9 +1,10 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientInput117, ClientsProps117, PortraitUndo117 } from '../quote/clientTypes117';
+import type { ClientInput117, ClientProfileIntent118, ClientsProps117, PortraitUndo117 } from '../quote/clientTypes117';
 import type { ClientRecord } from '../quote/repository';
 import { allByTag, allButtons, byTestId, byText, click, propsOf, settle, webScreen } from '../test/webDom';
 import { ClientProfile117 } from './ClientProfile117.web';
+import { AppLocked117 } from './appLock117';
 
 const contact = vi.hoisted(() => ({ openClientContact: vi.fn() }));
 vi.mock('../platform/clientContact', () => ({ openClientContact: contact.openClientContact }));
@@ -24,26 +25,30 @@ function client(overrides: Partial<ExtraRecord> = {}): ClientRecord {
   };
 }
 
-async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save']; focusHeading?: boolean; onHeadingFocused?: () => void } = {}) {
+async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save']; focusHeading?: boolean; onHeadingFocused?: () => void; profileIntent?: ClientProfileIntent118 | null; onProfileIntentHandled?: (token: number) => void; currentLive?: () => boolean; start?: ClientsProps117['start']; locked?: boolean } = {}) {
   const props: ClientsProps117 = {
     people: {
       clients: [current],
       orders: [],
       quotes: [],
       models: [],
-      current: () => true,
+      current: extra.currentLive ?? (() => true),
       paired: async () => [],
       save: extra.save ?? (vi.fn() as unknown as ClientsProps117['people']['save']),
     },
     cancel() {},
+    ...(extra.start ? { start: extra.start } : {}),
   };
-  await screen.mount(() => createElement(ClientProfile117, {
-    client: current, props, back() {}, edit() {},
-    ...(extra.photoUndo ? { photoUndo: extra.photoUndo } : {}),
-    ...(extra.onPhotoUndone ? { onPhotoUndone: extra.onPhotoUndone } : {}),
-    ...(extra.focusHeading ? { focusHeading: true } : {}),
-    ...(extra.onHeadingFocused ? { onHeadingFocused: extra.onHeadingFocused } : {}),
-  }));
+  await screen.mount(() => createElement(AppLocked117.Provider, { value: extra.locked ?? false },
+    createElement(ClientProfile117, {
+      client: current, props, back() {}, edit() {},
+      ...(extra.photoUndo ? { photoUndo: extra.photoUndo } : {}),
+      ...(extra.onPhotoUndone ? { onPhotoUndone: extra.onPhotoUndone } : {}),
+      ...(extra.focusHeading ? { focusHeading: true } : {}),
+      ...(extra.onHeadingFocused ? { onHeadingFocused: extra.onHeadingFocused } : {}),
+      ...(extra.profileIntent !== undefined ? { profileIntent: extra.profileIntent } : {}),
+      ...(extra.onProfileIntentHandled ? { onProfileIntentHandled: extra.onProfileIntentHandled } : {}),
+    })));
   await settle();
 }
 
@@ -242,5 +247,67 @@ describe('ClientProfile117 · P-131 retrato e Instagram', () => {
     expect(error?.textContent).toContain('cambió');
     expect(propsOf(error!)?.tabIndex).toBe(-1);
     expect(screen.document.activeElement).toBe(error);
+  });
+});
+
+describe('ClientProfile117 · intents declarativos de la lista (#657)', () => {
+  const openDialogs = () => allByTag(screen.container, 'dialog').filter((node) => node.open === true);
+
+  it('abre Contactar por intent exacto y avisa consumido; otro cliente no recibe el intent', async () => {
+    const handled = vi.fn();
+    await show(client(), {
+      profileIntent: { token: 3, clientId: 'c1', kind: 'contact' },
+      onProfileIntentHandled: handled,
+    });
+    expect(handled).toHaveBeenCalledWith(3);
+    expect(openDialogs()).toHaveLength(1);
+    expect(byTestId(screen.container, 'client-contact')).toBeTruthy();
+
+    handled.mockReset();
+    await show(client(), {
+      profileIntent: { token: 4, clientId: 'otro', kind: 'contact' },
+      onProfileIntentHandled: handled,
+    });
+    expect(handled).not.toHaveBeenCalled();
+    expect(openDialogs()).toHaveLength(0);
+  });
+
+  it('abre Cotizar por intent, cierra con foco de vuelta en el botón de origen', async () => {
+    const handled = vi.fn();
+    const start = vi.fn();
+    await show(client(), {
+      start,
+      profileIntent: { token: 5, clientId: 'c1', kind: 'start' },
+      onProfileIntentHandled: handled,
+    });
+    expect(handled).toHaveBeenCalledWith(5);
+    const dialogs = openDialogs();
+    expect(dialogs).toHaveLength(1);
+    const close = byText(dialogs[0]!, 'Cerrar', 'button')!;
+    await click(close);
+    expect(openDialogs()).toHaveLength(0);
+    expect(screen.document.activeElement).toBe(byTestId(screen.container, 'client-start'));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('cancela el intent con AppLock o sesión no vigente sin abrir ninguna hoja', async () => {
+    const handled = vi.fn();
+    await show(client(), {
+      locked: true,
+      profileIntent: { token: 6, clientId: 'c1', kind: 'contact' },
+      onProfileIntentHandled: handled,
+    });
+    expect(handled).toHaveBeenCalledWith(6);
+    expect(openDialogs()).toHaveLength(0);
+
+    handled.mockReset();
+    await show(client(), {
+      currentLive: () => false,
+      profileIntent: { token: 7, clientId: 'c1', kind: 'start' },
+      start: vi.fn(),
+      onProfileIntentHandled: handled,
+    });
+    expect(handled).toHaveBeenCalledWith(7);
+    expect(openDialogs()).toHaveLength(0);
   });
 });

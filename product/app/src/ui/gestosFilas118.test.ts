@@ -137,8 +137,9 @@ describe('gestosFilas118 · Flores e insumos', () => {
     expect(moverPapelera).toHaveBeenCalledWith(insumo);
   });
 
-  it('admite Usado en cuando exista control y respeta las guardas del insumo', () => {
+  it('ofrece Ramos que lo usan en el menú y Usado en en la bandeja ancha, con guardas', () => {
     let papelera = false;
+    let ancho = 390;
     const usadoEn = vi.fn();
     const spec = crearSpecMateriales118({
       materialDe: (node) => node.getAttribute('data-material-id') === 'm1' ? insumo : null,
@@ -148,14 +149,18 @@ describe('gestosFilas118 · Flores e insumos', () => {
       verCompras: vi.fn(),
       moverPapelera: vi.fn(),
       puedePapelera: () => papelera,
+      ancho: () => ancho,
     });
     const menu = spec.menu?.(row);
-    expect(labels(menu?.items)).toEqual(['Editar insumo', 'Usado en', 'Ver compras']);
-    const usadoItem = menu!.items.find((item) => item.t === 'Usado en')!;
+    expect(labels(menu?.items)).toEqual(['Editar insumo', 'Ramos que lo usan', 'Ver compras']);
+    expect(labels(spec.izq?.(row))).toEqual(['Editar insumo']);
+    ancho = 1280;
+    expect(labels(spec.izq?.(row))).toEqual(['Usado en', 'Editar insumo']);
+    const usadoItem = menu!.items.find((item) => item.t === 'Ramos que lo usan')!;
     usadoItem.run(row);
-    expect(usadoEn).toHaveBeenCalledWith(insumo);
+    expect(usadoEn).toHaveBeenCalledWith(insumo, row);
     papelera = true;
-    expect(labels(spec.menu?.(row)?.items)).toEqual(['Editar insumo', 'Usado en', 'Ver compras', 'Mover a la papelera']);
+    expect(labels(spec.menu?.(row)?.items)).toEqual(['Editar insumo', 'Ramos que lo usan', 'Ver compras', 'Mover a la papelera']);
     expect(spec.puede?.(el({ 'data-material-id': 'm1' }, true))).toBe(false);
     expect(spec.menu?.(el({ 'data-material-id': 'otro' }))).toBeNull();
   });

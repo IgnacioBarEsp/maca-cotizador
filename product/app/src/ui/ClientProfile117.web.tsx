@@ -3,7 +3,7 @@ import type { OrderRecord } from '../order/repository';
 import type { Payment } from '../order/payments';
 import { openClientContact } from '../platform/clientContact';
 import { completePhone } from '../quote/phone';
-import { channels117, clientInstagram117, clientPortrait117, type ClientsProps117, type PortraitUndo117 } from '../quote/clientTypes117';
+import { channels117, clientInstagram117, clientPortrait117, type ClientProfileIntent118, type ClientsProps117, type PortraitUndo117 } from '../quote/clientTypes117';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mxn117 } from './budgetPanel117';
 import { formatMoney } from '../catalog/format';
@@ -12,6 +12,7 @@ import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
 import { registrarFilaGestos118 } from './gestosWeb118';
 import { hayDomGestos118 } from './gestosAdaptadores118';
 import { crearSpecPedidoFicha118 } from './gestosFilas118';
+import { useAppLocked117 } from './appLock117';
 import {
   clientCreditCents,
   clientFacts,
@@ -34,8 +35,9 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification, inSplit = false }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode; inSplit?: boolean }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification, inSplit = false, profileIntent, onProfileIntentHandled }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode; inSplit?: boolean; profileIntent?: ClientProfileIntent118 | null; onProfileIntentHandled?: (token: number) => void }) {
   const writers = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
+  const appLocked = useAppLocked117();
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [undoBusy, setUndoBusy] = useState(false);
@@ -46,13 +48,38 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const startDialogRef = useRef<HTMLDialogElement>(null);
   const actionsDialogRef = useRef<HTMLDialogElement>(null);
   const contactRef = useRef<HTMLButtonElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const restoredRef = useRef<HTMLParagraphElement>(null);
   const undoErrorRef = useRef<HTMLParagraphElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
+  const handledIntentRef = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => {
+    if (!profileIntent) return;
+    if (profileIntent.clientId !== client.id) return;
+    if (handledIntentRef.current === profileIntent.token) return;
+    const sessionLive = typeof props.people.current === 'function' ? props.people.current() : false;
+    if (appLocked || !sessionLive) {
+      onProfileIntentHandled?.(profileIntent.token);
+      return;
+    }
+    handledIntentRef.current = profileIntent.token;
+    const dialog = profileIntent.kind === 'start' ? startDialogRef.current : dialogRef.current;
+    if (dialog && !dialog.open) {
+      try { dialog.showModal?.(); } catch { /* Sin showModal en pruebas mínimas. */ }
+    }
+    onProfileIntentHandled?.(profileIntent.token);
+  }, [profileIntent, client.id, appLocked, props.people, onProfileIntentHandled]);
+  useEffect(() => {
+    if (!appLocked) return;
+    for (const ref of [dialogRef, startDialogRef, actionsDialogRef]) {
+      const dialog = ref.current;
+      if (dialog?.open) dialog.close?.();
+    }
+  }, [appLocked]);
   useEffect(() => { if (photoUndo) { setUndoResolved(false); undoRef.current?.focus?.(); } }, [photoUndo]);
   useEffect(() => {
     if (!writers || !undoResolved) return;
@@ -144,6 +171,12 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const canInstagram = writers && current.channel === 'instagram' && instagramHandle !== null;
   const returnToContact = () => {
     const opener = contactRef.current;
+    if (opener?.isConnected) opener.focus();
+  };
+  const closeStart = () => {
+    const dialog = startDialogRef.current;
+    if (dialog?.open) dialog.close();
+    const opener = startRef.current;
     if (opener?.isConnected) opener.focus();
   };
   const closeContact = () => {
@@ -299,7 +332,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       {liveSession && current.notes && current.notes.trim() ? <p className="k2-note"><span className="k2-lbl">Nota interna</span>{current.notes}</p> : null}
       <div className="k2-acts">
         {start !== undefined ? (
-          <button type="button" className="btn k2-primary" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para {shortName(current.name) || 'ella'}</button>
+          <button ref={startRef} type="button" className="btn k2-primary" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para {shortName(current.name) || 'ella'}</button>
         ) : null}
         <button ref={contactRef} type="button" className="btn light k2-contact" data-testid="client-contact" onClick={() => dialogRef.current?.showModal()}>Contactar</button>
       </div>
@@ -324,14 +357,14 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       </dialog>
 
       {start !== undefined ? (
-        <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }}>
+        <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }} onCancel={(event) => { event.preventDefault(); closeStart(); }}>
           <h2>Cotizar para {current.name}</h2>
           <div className="actions">
             {(props.people.models as readonly { id: string; sizeId: string | null; name: string; price: number }[]).map((m) => (
-              <button key={`${m.id}-${m.sizeId ?? ''}`} type="button" className="btn light" data-testid="client-model" onClick={() => { startDialogRef.current?.close(); start(current.id, { id: m.id, sizeId: m.sizeId }); }}>{m.name} · {mxn117(m.price)}</button>
+              <button key={`${m.id}-${m.sizeId ?? ''}`} type="button" className="btn light" data-testid="client-model" onClick={() => { closeStart(); start(current.id, { id: m.id, sizeId: m.sizeId }); }}>{m.name} · {mxn117(m.price)}</button>
             ))}
-            <button type="button" className="btn light" data-testid="client-blank" onClick={() => { startDialogRef.current?.close(); start(current.id); }}>Desde cero</button>
-            <button type="button" className="btn light" onClick={() => startDialogRef.current?.close()}>Cerrar</button>
+            <button type="button" className="btn light" data-testid="client-blank" onClick={() => { closeStart(); start(current.id); }}>Desde cero</button>
+            <button type="button" className="btn light" onClick={closeStart}>Cerrar</button>
           </div>
         </dialog>
       ) : null}

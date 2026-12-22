@@ -168,11 +168,12 @@ export type MaterialesOpciones118 = {
   puede: () => boolean;
   editar: (insumo: InsumoFila118) => void;
   verCompras?: () => void;
-  usadoEn?: (insumo: InsumoFila118) => void;
+  usadoEn?: (insumo: InsumoFila118, origen: HTMLElement) => void;
   puedeUsadoEn?: () => boolean;
   moverPapelera?: (insumo: InsumoFila118) => void;
   puedePapelera?: () => boolean;
   resumen?: (insumo: InsumoFila118) => string;
+  ancho?: () => number;
 };
 
 function accionesMaterial118(
@@ -197,10 +198,10 @@ function accionesMaterial118(
     salida.push({
       clave: 'usadoEn',
       accion: {
-        t: 'Usado en',
+        t: 'Ramos que lo usan',
         ico: 'receta',
         puede: () => basePuede() && (opciones.puedeUsadoEn?.() ?? true),
-        run: () => { opciones.usadoEn!(actual()); },
+        run: (origen) => { opciones.usadoEn!(actual(), origen); },
       },
     });
   }
@@ -246,8 +247,15 @@ export function crearSpecMateriales118(opciones: MaterialesOpciones118): FilaGes
       && accionesDe(el).length > 0,
     izq: (el) => {
       const acciones = accionesDe(el);
+      const salida: AccionGestos118[] = [];
+      const ancho = (opciones.ancho ?? anchoVentana)();
+      if (ancho > 560) {
+        const usadoEn = acciones.find(({ clave }) => clave === 'usadoEn')?.accion;
+        if (usadoEn) salida.push({ ...usadoEn, t: 'Usado en' });
+      }
       const editar = acciones.find(({ clave }) => clave === 'editar')?.accion;
-      return editar ? [editar] : [];
+      if (editar) salida.push(editar);
+      return salida;
     },
     menu: (el) => {
       const insumo = opciones.materialDe(el);
