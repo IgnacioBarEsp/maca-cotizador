@@ -682,9 +682,11 @@ export function Clients117(props: ClientsProps117) {
   const profileIntentSeqRef = useRef(0);
   const appLockedRef = useRef(appLocked);
   appLockedRef.current = appLocked;
-  const [mode, setMode] = useState<'list' | 'profile' | 'form' | 'reward' | 'compare'>(props.selectedId && !picker ? 'profile' : 'list');
+  const [mode, setMode] = useState<'list' | 'profile' | 'form' | 'reward' | 'compare'>(
+    (props.initialClientId || props.selectedId) && !picker ? 'profile' : 'list',
+  );
   const [q, setQ] = useState('');
-  const [sel, setSel] = useState<string | null>(props.selectedId ?? null);
+  const [sel, setSel] = useState<string | null>(props.initialClientId ?? props.selectedId ?? null);
   const [listStuck, setListStuck] = useState(false);
   const [listClubState, setListClubState] = useState<{ key: string; counts: Record<string, number> }>({ key: '', counts: {} });
   const listSealReqRef = useRef(0);

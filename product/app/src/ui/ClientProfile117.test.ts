@@ -25,12 +25,12 @@ function client(overrides: Partial<ExtraRecord> = {}): ClientRecord {
   };
 }
 
-async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save']; focusHeading?: boolean; onHeadingFocused?: () => void; profileIntent?: ClientProfileIntent118 | null; onProfileIntentHandled?: (token: number) => void; currentLive?: () => boolean; start?: ClientsProps117['start']; locked?: boolean } = {}) {
+async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; save?: ClientsProps117['people']['save']; focusHeading?: boolean; onHeadingFocused?: () => void; profileIntent?: ClientProfileIntent118 | null; onProfileIntentHandled?: (token: number) => void; currentLive?: () => boolean; start?: ClientsProps117['start']; locked?: boolean; orders?: ClientsProps117['people']['orders']; quotes?: ClientsProps117['people']['quotes']; openRecord?: ClientsProps117['openRecord'] } = {}) {
   const props: ClientsProps117 = {
     people: {
       clients: [current],
-      orders: [],
-      quotes: [],
+      orders: extra.orders ?? [],
+      quotes: extra.quotes ?? [],
       models: [],
       current: extra.currentLive ?? (() => true),
       paired: async () => [],
@@ -38,6 +38,7 @@ async function show(current: ClientRecord, extra: { photoUndo?: PortraitUndo117;
     },
     cancel() {},
     ...(extra.start ? { start: extra.start } : {}),
+    ...(extra.openRecord ? { openRecord: extra.openRecord } : {}),
   };
   await screen.mount(() => createElement(AppLocked117.Provider, { value: extra.locked ?? false },
     createElement(ClientProfile117, {
@@ -309,5 +310,60 @@ describe('ClientProfile117 · intents declarativos de la lista (#657)', () => {
     });
     expect(handled).toHaveBeenCalledWith(7);
     expect(openDialogs()).toHaveLength(0);
+  });
+});
+
+describe('ClientProfile117 · filas de pedido y cotización (#657)', () => {
+  const order = {
+    id: 'o1', quoteId: 'q1', clientId: 'c1', modelId: null, origin: 'propio',
+    description: 'Ramo pedido ficticio', folio: 'D1-0001', folioReview: false,
+    itemsCents: 120000, shippingCents: 0, totalCents: 120000, state: 'confirmado', stateHistory: [],
+    modality: 'recoleccion', deliveryDate: '2026-12-20', shiftId: null, deliveryTime: null,
+    createdAt: '2026-12-19T10:00:00Z', createdBy: 'f', pending: false, practice: false,
+    lines: [], fields: { booking117: '{}' },
+  } as unknown as ClientsProps117['people']['orders'][number];
+  const quote = {
+    id: 'q1', clientId: 'c1', title: 'Ramo cotizado ficticio', status: 'enviada',
+    createdAt: '2026-12-19T09:00:00Z', finalPriceCents: 120000, validUntil: null,
+  } as unknown as ClientsProps117['people']['quotes'][number];
+
+  it('usa el puerto único para abrir pedido y cotización desde botones visibles', async () => {
+    const openRecord = vi.fn();
+    await show(client(), { orders: [order], quotes: [quote], openRecord });
+    const orderRow = byTestId(screen.container, 'client-order-row')!;
+    const quoteRow = byTestId(screen.container, 'client-quote-row')!;
+    expect(orderRow.tagName).toBe('BUTTON');
+    expect(quoteRow.tagName).toBe('BUTTON');
+    expect(quoteRow.getAttribute('data-quote-id')).toBe('q1');
+    await click(orderRow);
+    expect(openRecord).toHaveBeenLastCalledWith({ kind: 'order', id: 'o1' });
+    await click(quoteRow);
+    expect(openRecord).toHaveBeenLastCalledWith({ kind: 'quote', id: 'q1', clientId: 'c1' });
+  });
+
+  it('sin puerto deja la fila de cotización estática y conserva el respaldo de pedido', async () => {
+    const orderSpy = vi.fn();
+    const props: ClientsProps117 = {
+      people: {
+        clients: [client()],
+        orders: [order],
+        quotes: [quote],
+        models: [],
+        current: () => true,
+        paired: async () => [],
+        save: vi.fn() as unknown as ClientsProps117['people']['save'],
+      },
+      cancel() {},
+      order: orderSpy,
+    };
+    await screen.mount(() => createElement(ClientProfile117, {
+      client: client(), props, back() {}, edit() {},
+    }));
+    await settle();
+    const orderRow = byTestId(screen.container, 'client-order-row')!;
+    expect(orderRow.tagName).toBe('BUTTON');
+    await click(orderRow);
+    expect(orderSpy).toHaveBeenCalledWith('o1');
+    expect(byTestId(screen.container, 'client-quote-row')?.tagName).toBe('DIV');
   });
 });

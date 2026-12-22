@@ -27,7 +27,7 @@ import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sy
 import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
 import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
-import type { ClientPort117, ClientProfilesPort117 } from '../quote/clientTypes117';
+import type { ClientPort117, ClientProfilesPort117, ClientRecordIntent118 } from '../quote/clientTypes117';
 import { CLUB_META, CLUB_WINDOW, combineRedemptions, readClubRedemptions, readEntityRedemptions } from '../../../shared/src/domain/club-florece-card';
 import { clubCard } from '../../../shared/src/domain/club-florece';
 import { saveClient } from '../quote/repository';
@@ -151,6 +151,12 @@ type QuoteNoticeState117 = {
   quoteId: string;
   action: 'draft' | 'book';
   token: number;
+  /** Abierta desde la ficha de una clienta: «Volver» restaura su ficha (#657). */
+  fromClients?: {
+    session: NonNullable<SessionApi['session']>;
+    workshop: string;
+    clientId: string;
+  };
 };
 type NoticesReturn117 =
   | { kind: 'frame'; agenda: AgendaState117 | null; clients: ClientsState117 | null; tools: ToolsState117 | null; listOnOpen: boolean; editing: boolean; preset: PresetState117 | null }
@@ -691,6 +697,7 @@ type AgendaState117 = {
 type ClientsState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
+  initialClientId?: string;
 };
 
 type PresetState117 = {
@@ -1741,6 +1748,42 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setQuoteNotice(null);
     setListOnOpen(false);
     setClients({ session, workshop });
+  };
+
+  /** Puerto único de la ficha de clienta: pedido -> Agenda existente; cotización -> Cotizar con retorno (#657). */
+  const openClientQuote117 = (clientId: string, quoteId: string): void => {
+    if (!isCurrent() || !directoryClients.some((client) => client.id === clientId)) {
+      setNotice(UNAVAILABLE117);
+      return;
+    }
+    quoteNoticeToken.current += 1;
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setTools(null);
+    setListOnOpen(false);
+    setClients(null);
+    setQuoteNotice({
+      quoteId,
+      action: 'draft',
+      token: quoteNoticeToken.current,
+      fromClients: { session, workshop, clientId },
+    });
+  };
+  const returnFromClientQuote117 = (): void => {
+    const back = quoteNotice?.fromClients;
+    setQuoteNotice(null);
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setTools(null);
+    setListOnOpen(false);
+    if (back && back.session === session && back.workshop === workshop && isCurrent()
+      && directoryClients.some((client) => client.id === back.clientId)) {
+      setClients({ session, workshop, initialClientId: back.clientId });
+      return;
+    }
+    openClients();
   };
 
   const openTools = (
@@ -3295,6 +3338,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             key={screenScopeKey}
             people={people}
             cancel={home}
+            {...(clients.initialClientId ? { initialClientId: clients.initialClientId } : {})}
             start={(id, model) => {
               if (!isCurrent() || !directoryClients.some(c => c.id === id)) {
                 setNotice(UNAVAILABLE117);
@@ -3304,6 +3348,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               home();
             }}
             order={openAgenda}
+            openRecord={(target: ClientRecordIntent118) => {
+              if (target.kind === 'order') {
+                openAgenda(target.id);
+                return;
+              }
+              openClientQuote117(target.clientId, target.id);
+            }}
           />
         </WorkshopFrame117>
       ) : ordersProps !== null && agenda !== null ? (
@@ -3340,7 +3391,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           {...(quoteNotice !== null ? {
             initialQuoteId: quoteNotice.quoteId,
             initialQuoteAction: quoteNotice.action,
-            onNoticeBack: returnToNotices,
+            onNoticeBack: quoteNotice.fromClients ? returnFromClientQuote117 : returnToNotices,
           } : {})}
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}

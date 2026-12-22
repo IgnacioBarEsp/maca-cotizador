@@ -282,6 +282,12 @@ export type PedidoFichaOpciones118 = {
   abrirPedido: (pedido: PedidoFicha118) => void;
 };
 
+export type CotizacionFichaOpciones118 = {
+  cotizacionDe: (el: HTMLElement) => PedidoFicha118 | null;
+  puede: () => boolean;
+  abrirCotizacion: (cotizacion: PedidoFicha118) => void;
+};
+
 export function crearSpecPedidoFicha118(opciones: PedidoFichaOpciones118): FilaGestos118 {
   const accion = (el: HTMLElement, pedido: PedidoFicha118): AccionGestos118 => ({
     t: 'Ver pedido',
@@ -312,6 +318,40 @@ export function crearSpecPedidoFicha118(opciones: PedidoFichaOpciones118): FilaG
       const items = accionesDe(el);
       if (!pedido || items.length === 0) return null;
       return { t: pedido.titulo, s: pedido.resumen ?? '', items };
+    },
+  };
+}
+
+export function crearSpecCotizacionFicha118(opciones: CotizacionFichaOpciones118): FilaGestos118 {
+  const accion = (el: HTMLElement, cotizacion: PedidoFicha118): AccionGestos118 => ({
+    t: 'Ver cotización',
+    ico: 'receta',
+    tono: 'verde',
+    puede: () => opciones.puede()
+      && !estaDeshabilitado(el)
+      && !!opciones.cotizacionDe(el),
+    run: () => {
+      const actual = opciones.cotizacionDe(el) ?? cotizacion;
+      opciones.abrirCotizacion(actual);
+    },
+  });
+  const accionesDe = (el: HTMLElement): AccionGestos118[] => {
+    if (!opciones.puede() || estaDeshabilitado(el)) return [];
+    const cotizacion = opciones.cotizacionDe(el);
+    return cotizacion ? [accion(el, cotizacion)] : [];
+  };
+  return {
+    id: 'ficha-cotizaciones-taller-118',
+    sel: 'button[data-testid="client-quote-row"]',
+    puede: (el) => opciones.puede()
+      && !estaDeshabilitado(el)
+      && !!opciones.cotizacionDe(el),
+    izq: (el) => accionesDe(el),
+    menu: (el) => {
+      const cotizacion = opciones.cotizacionDe(el);
+      const items = accionesDe(el);
+      if (!cotizacion || items.length === 0) return null;
+      return { t: cotizacion.titulo, s: cotizacion.resumen ?? '', items };
     },
   };
 }

@@ -11,7 +11,7 @@ import type { DraftRow117 } from '../quote/listDrafts117';
 import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
 import { registrarFilaGestos118 } from './gestosWeb118';
 import { hayDomGestos118 } from './gestosAdaptadores118';
-import { crearSpecPedidoFicha118 } from './gestosFilas118';
+import { crearSpecCotizacionFicha118, crearSpecPedidoFicha118 } from './gestosFilas118';
 import { useAppLocked117 } from './appLock117';
 import {
   clientCreditCents,
@@ -117,8 +117,13 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   }, [props.people, client.id]);
   const pedidosFichaRef = useRef(props.people.orders);
   pedidosFichaRef.current = props.people.orders;
+  const cotizacionesFichaRef = useRef(props.people.quotes);
+  cotizacionesFichaRef.current = props.people.quotes;
   const abrirPedidoRef = useRef(props.order);
   abrirPedidoRef.current = props.order;
+  const abrirRegistroRef = useRef(props.openRecord);
+  abrirRegistroRef.current = props.openRecord;
+  const clienteActualIdRef = useRef(client.id);
   useEffect(() => {
     if (!hayDomGestos118()) return;
     const spec = crearSpecPedidoFicha118({
@@ -133,16 +138,40 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
           resumen: `${pedido.folio} · ${orderState(pedido, clientToday()).word}`,
         };
       },
-      puede: () => typeof abrirPedidoRef.current === 'function',
-      abrirPedido: (pedido) => { abrirPedidoRef.current?.(pedido.id); },
+      puede: () => typeof abrirRegistroRef.current === 'function' || typeof abrirPedidoRef.current === 'function',
+      abrirPedido: (pedido) => {
+        const port = abrirRegistroRef.current;
+        if (port) port({ kind: 'order', id: pedido.id });
+        else abrirPedidoRef.current?.(pedido.id);
+      },
+    });
+    const specCotizacion = crearSpecCotizacionFicha118({
+      cotizacionDe: (el) => {
+        const id = el.getAttribute('data-quote-id') ?? '';
+        if (!id) return null;
+        const cotizacion = cotizacionesFichaRef.current.find((item) => item.id === id);
+        if (!cotizacion) return null;
+        const pedido = pedidosFichaRef.current.find((item) => item.quoteId === cotizacion.id);
+        return {
+          id: cotizacion.id,
+          titulo: cotizacion.title || 'Ramo a medida',
+          resumen: `${deliveryShort(cotizacion.createdAt, clientToday())} · ${quoteStateText(cotizacion, pedido, clientToday())}`,
+        };
+      },
+      puede: () => typeof abrirRegistroRef.current === 'function',
+      abrirCotizacion: (cotizacion) => {
+        abrirRegistroRef.current?.({ kind: 'quote', id: cotizacion.id, clientId: clienteActualIdRef.current });
+      },
     });
     const desregistrar = registrarFilaGestos118(spec);
-    return () => { desregistrar(); };
+    const desregistrarCotizacion = registrarFilaGestos118(specCotizacion);
+    return () => { desregistrar(); desregistrarCotizacion(); };
   }, []);
 
   const current = props.people.clients.find((item) => item.id === client.id);
   if (current === undefined) return null;
   const currentId = current.id;
+  clienteActualIdRef.current = currentId;
   const initialsText = clientInitials(current.name);
   const aggregateIds = aggregateClientIds && aggregateClientIds.length > 0
     ? new Set([current.id, ...aggregateClientIds])
@@ -162,7 +191,11 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const credit = canShowBalance ? clientCreditCents(orders, payments) : 0;
   const facts = clientFacts(orders, quotes, payments);
   const start = props.start;
-  const openOrder = props.order;
+  const openOrder = (id: string) => {
+    if (props.openRecord) { props.openRecord({ kind: 'order', id }); return; }
+    props.order?.(id);
+  };
+  const openOrderAvailable = Boolean(props.openRecord || props.order);
   const portrait = writers ? clientPortrait117(current) : null;
   const instagramHandle = clientInstagram117(current);
   const contactPhone = current.phone === null ? null : completePhone(current.phone);
@@ -250,7 +283,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const renderOrder = (order: OrderRecord) => {
     const state = orderState(order, today);
     const due = canShowBalance ? orderDueCents(order, payments) : 0;
-    const open = openOrder !== undefined && canOrder(order);
+    const open = openOrderAvailable && canOrder(order);
     const date = deliveryShort(order.deliveryDate || order.createdAt, today);
     const label = `${order.description}, ${date}, ${state.word}${due > 0 ? `, resta ${formatMoney(due)}` : ''}`;
     const body = (
@@ -268,7 +301,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       </>
     );
     return open ? (
-      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" data-order-id={order.id} aria-label={label} onClick={() => openOrder?.(order.id)}>
+      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" data-order-id={order.id} aria-label={label} onClick={() => openOrder(order.id)}>
         {body}
       </button>
     ) : (
@@ -282,8 +315,9 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     const order = orders.find((item) => item.quoteId === quote.id);
     const status = quoteStateText(quote, order, today);
     const price = quote.finalPriceCents;
-    return (
-      <div key={quote.id} className="k2-row k2-o k2-static" data-testid="client-quote-row" aria-label={`${quote.title}, ${deliveryShort(quote.createdAt, today)}, ${status}${price != null ? `, ${formatMoney(price)}` : ''}`}>
+    const label = `${quote.title}, ${deliveryShort(quote.createdAt, today)}, ${status}${price != null ? `, ${formatMoney(price)}` : ''}`;
+    const body = (
+      <>
         <span className="k2-mid">
           <span className="k2-name">{quote.title}</span>
           <small>{status}</small>
@@ -292,6 +326,23 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
           {price != null ? <span className="k2-price">{formatMoney(price)}</span> : null}
           <small>{deliveryShort(quote.createdAt, today)}</small>
         </span>
+      </>
+    );
+    return props.openRecord ? (
+      <button
+        key={quote.id}
+        type="button"
+        className="k2-row k2-o"
+        data-testid="client-quote-row"
+        data-quote-id={quote.id}
+        aria-label={label}
+        onClick={() => props.openRecord?.({ kind: 'quote', id: quote.id, clientId: currentId })}
+      >
+        {body}
+      </button>
+    ) : (
+      <div key={quote.id} className="k2-row k2-o k2-static" data-testid="client-quote-row" data-quote-id={quote.id} aria-label={label}>
+        {body}
       </div>
     );
   };
