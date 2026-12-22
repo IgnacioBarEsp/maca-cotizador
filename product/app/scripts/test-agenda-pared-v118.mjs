@@ -445,6 +445,41 @@ try {
   const liveShot = 'pared-live-acciones-1280-dia.png';
   await page.screenshot({ path: join(out, liveShot), animations: 'disabled' });
   report.push(liveShot);
+
+  // Volver al lector de Agenda lista a 1179 sin recargar ni recrear la sesión: mismo almacén, sin escrituras.
+  await page.evaluate(() => { globalThis.__pared118Sesion = 'misma'; });
+  const beforeReader = await snapshot(page);
+  await page.setViewportSize({ width: 1179, height: 900 });
+  await page.locator('[data-testid="wall-board"]').waitFor({ state: 'detached' });
+  const reader = page.locator('[data-testid="agenda-page"]');
+  await reader.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => globalThis.__pared118Sesion), 'misma', 'el lector reutiliza la misma sesión');
+  assert.equal(await reader.evaluate((el) => el.classList.contains('agPared118')), false, 'a 1179 debe volver la Agenda lista');
+  assert.equal(await page.locator('#results').count(), 1, 'el lector de Agenda lista está visible');
+  const afterReader = await snapshot(page);
+  assert.deepEqual(afterReader, beforeReader, 'volver al lector no escribe en el mismo almacén');
+  const readerPared1 = orderOf(afterReader, 'pared-1');
+  assert.equal(readerPared1.deliveryDate, '2026-12-25');
+  assert.equal(String(readerPared1.ruleOverrides ?? '[]'), traceAfterRemoteWrite);
+  assert.equal(orderOf(afterReader, 'pared-late').deliveryDate, '2026-12-20');
+  assert.deepEqual(afterReader.marks, beforeReader.marks);
+  assert.ok(!afterReader.marks.some((entry) => entry.id === 'pared-done' && entry.fields.archivedAt118));
+  assert.equal(paymentsOf(afterReader), sentinel);
+  const readerDate = reader.locator('input[type="date"]');
+  await readerDate.fill('2026-12-25');
+  await page.waitForFunction(() => document.querySelector('[data-testid="agenda-page"]')?.textContent?.includes('Rosa Ficticia'));
+  const readerText = (await reader.innerText()) ?? '';
+  assert.ok(readerText.includes('D1-0011'), 'la lista muestra el folio del pedido con fecha 25');
+  assert.ok((await overflow(page)) <= 1, 'lector Agenda lista a 1179 sin desborde');
+  await setTextSize(page, 200);
+  await page.waitForTimeout(150);
+  const readerOver200 = await overflow(page);
+  assert.ok(readerOver200 <= 1, `lector Agenda lista a 1179 al 200 %: desborde ${readerOver200}`);
+  await setTextSize(page, 100);
+  assert.deepEqual(await snapshot(page), beforeReader, 'leer la lista a 1179 no escribe en el almacén');
+  const readerShot = 'pared-lista-lector-1179-dia.png';
+  await page.screenshot({ path: join(out, readerShot), animations: 'disabled' });
+  report.push(readerShot);
   await context.close();
 
   // 4. Clientes y marco en los mismos anchos de canon: barra única desde 851 y lista+ficha lado a lado desde 1100.

@@ -39,14 +39,14 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "Datos ficticios en fixtures y E-656; 45 capturas locales en carpeta temporal no versionada; sin fuentes privadas enlazadas ni secretos.",
+      "evidence": "Datos ficticios en fixtures y E-656; 46 capturas locales en carpeta temporal no versionada; sin fuentes privadas enlazadas ni secretos.",
       "justification": null,
       "profileCondition": "documentation"
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Vitest dirigido 131/131 en 15 archivos (pared, acciones, interacción, flujos, ModalDialog117, AppLock, pedidos, Clientes, estilos y ConnectedQuote117) y Edge 45 capturas con errors:[] (21 dic 2026).",
+      "evidence": "Vitest dirigido 131/131 en 15 archivos (pared, acciones, interacción, flujos, ModalDialog117, AppLock, pedidos, Clientes, estilos y ConnectedQuote117) y Edge 46 capturas con errors:[] (21 dic 2026).",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -60,14 +60,14 @@
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "45 capturas locales ficticias en carpeta temporal no versionada: 360/390/850/851/1024/1099/1100/1179/1180/1280, Día/Noche, 200 %, seis estilos y tres cambios de post-it, Clientes 850–1280; P-134 conservada en galería.",
+      "evidence": "46 capturas locales ficticias en carpeta temporal no versionada: 360/390/850/851/1024/1099/1100/1179/1180/1280, Día/Noche, 200 %, seis estilos y tres cambios de post-it, Clientes 850–1280 y lector Agenda lista a 1179; P-134 conservada en galería.",
       "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "responsive-check-when-configured",
       "status": "passed",
-      "evidence": "Edge con desborde horizontal <=1 px en todos los anchos: barra única desde 851, Clientes lado a lado desde 1100, pared desde 1180 y lista #648 debajo; cambios de ancho/tema y 200 % verificados.",
+      "evidence": "Edge con desborde horizontal <=1 px en todos los anchos: barra única desde 851, Clientes lado a lado desde 1100, pared desde 1180, lista #648 debajo y lector a 1179 sin desborde a 100/200 %; cambios de ancho/tema y 200 % verificados.",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -95,7 +95,7 @@
     {
       "id": "observability-smoke",
       "status": "passed",
-      "evidence": "Humo local ficticio en memoria con Edge (45 capturas, errors:[]), centinelas de pagos intactos y dos sesiones; sin despliegue ni operación de producción.",
+      "evidence": "Humo local ficticio en memoria con Edge (46 capturas, errors:[]), centinelas de pagos intactos y dos sesiones; sin despliegue ni operación de producción.",
       "justification": null,
       "profileCondition": "backend-api"
     }
@@ -186,7 +186,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
-      "justification": "Humo local ficticio en memoria Edge con 45 capturas y errors:[]; sin operación de producción ni Worker real (contratos sin cambios).",
+      "justification": "Humo local ficticio en memoria Edge con 46 capturas y errors:[]; sin operación de producción ni Worker real (contratos sin cambios).",
       "profileCondition": null
     },
     {
@@ -210,7 +210,7 @@
       "kind": "automatic",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
-      "justification": "Vitest dirigido 131/131; suite completa 277 archivos y 3573/3573 PASS; wall118 18/18; flowContract 11/11; Edge 45 capturas errors:[] (21 dic 2026).",
+      "justification": "Vitest dirigido 131/131; suite completa 277 archivos y 3573/3573 PASS; wall118 18/18; flowContract 11/11; Edge 46 capturas errors:[] (21 dic 2026).",
       "profileCondition": null
     },
     {
@@ -224,9 +224,9 @@
   ],
   "rollback": {
     "strategy": "Revertir la capa de pared/gestos y la integración de marco al estado integrado de #648/#651; la Agenda vuelve a la lista ancha y el marco a la barra/preferencias vigentes, conservando pedidos, pagos, folios, historial, entregas y preferencias compatibles.",
-    "status": "pending",
+    "status": "verified",
     "evidence": "docs/residencia/evidence/E-656-agenda-pared-v118.md",
-    "justification": "Sin migración, DDL ni almacén nuevo: rollback por revert del commit local de pared/gestos y del ajuste de hooks en ConnectedQuote; no se ensayó revert en esta fase local."
+    "justification": "Rollback ensayado en worktree temporal: revertir 23fdca6e y 021fbbf5 sobre 021fbbf5 iguala el árbol de 4fc43025 (git diff --quiet 0; tree-id a4fb7e9e); en la base revertida pasan 5 archivos dirigidos (26/26), incluida compatibilidad de lectura/escritura con el mismo almacén. En Edge, volver de pared a lista a 1179 sin recargar conserva sesión y snapshot sin escrituras, fecha/historial/marcas/pagos y 0 px de desborde a 100/200 %. Sin migración ni Worker real."
   },
   "adversarialReview": {
     "status": "pending",

@@ -1636,26 +1636,6 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     };
   }, [api.retention, session]);
 
-  // #651: links the cleaning UI to the live linked session; mutations stay admin-only and never run local/offline.
-  // Se declara antes de los returns de carga para conservar el orden de hooks entre renders.
-  const retentionPort = useMemo<RetentionUiPort118 | undefined>(() => {
-    const base = api.retention;
-    if (!session || session.linkedCode === null || !base) return undefined;
-    const epoch = async (): Promise<string> => (await session.store.getMeta('epoch')) ?? '';
-    return {
-      load: () => base.projection(),
-      setPolicy: async (action, baseRevision) => base.setPolicy({
-        action, confirmed: true, baseRevision, epoch: await epoch(),
-      }),
-      act: async (input) => base.action({
-        opId: input.opId, actionKind: input.actionKind, confirmed: true, epoch: await epoch(),
-        ...(input.items === undefined ? {} : { items: input.items }),
-        ...(input.confirmText === undefined ? {} : { confirmText: input.confirmText }),
-      }),
-      undo: async (actionId, expectedRevision) => base.undo(actionId, { expectedRevision, epoch: await epoch() }),
-    };
-  }, [api.retention, session]);
-
   if (ctx === undefined) return (
     <View style={{ flex: 1 }}>
       <ShellSurface inert={pinLocked}>
