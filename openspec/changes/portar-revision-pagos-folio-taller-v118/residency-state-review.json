@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "portar-revision-pagos-folio-taller-v118",
+  "issue": 655,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/portar-revision-pagos-folio-taller-v118/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no cambia: #655 ejecuta el canon v1.18 ya elegido (D-064, P-134) y reutiliza los contratos existentes de pagos y seguimiento sin introducir una decisión nueva de entrada.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El change no reasigna horas ni cambia el plan oficial; es una porción de ejecución de F25–F26 dentro de #655 y se coordina con #648 y #651.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: el canon visual, las reglas de privacidad del folio, los permisos de pagos y la caducidad ya están acotados por P-134, D-064 y las specs vigentes.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/00-context-and-sources.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden de acción se conserva; portar «Pagos por revisar» y la consulta pública de folio con los contratos actuales es trabajo de ejecución de #655 y no altera el plan.",
+      "canonicalSources": [
+        "docs/residencia/ux/08-protocolo-de-diseno.md",
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del canon v1.18 ya quedó registrado en D-064, P-134, README y galería; este change no publica una actualización nueva.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance oficial y la titulación no cambian; se porta la presentación de superficies ya existentes y se conservan las reglas de privacidad, retención y condición vigentes para la consulta pública.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

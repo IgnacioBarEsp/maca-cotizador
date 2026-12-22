@@ -643,7 +643,7 @@ async function runStage({ browser, target, origin, stage, captureDir, fixture })
         await review.waitFor({ state: 'visible' });
         await page.getByRole('heading', { name: 'Pagos por revisar', exact: true }).waitFor({ state: 'visible' });
         assert.equal(normalize(await page.getByTestId('review-count').innerText()), '0 pendientes');
-        await page.getByText('Todos los pagos están revisados.', { exact: true }).waitFor({ state: 'visible' });
+        await page.getByText('Todo cuadra', { exact: true }).waitFor({ state: 'visible' });
         assert.equal(await page.getByTestId('review-row').count(), 0, 'empty inbox must not render payment rows');
         await assertNoHorizontalOverflow(page, `${target.key} empty inbox`);
         await shot(page, captureDir, target.key, shotName('01-empty-inbox'));
