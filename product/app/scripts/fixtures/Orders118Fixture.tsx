@@ -70,9 +70,8 @@ function makeQuoteFields(workshop: string, proposal: string): Fields {
   return { ...answered, clientId: 'clienta-ficticia-1' };
 }
 
-function bookingFixture(): { props: ReviewProps117 & { back: () => void }; ready: boolean } {
-  const [ready, setReady] = React.useState(false);
-  const holder = React.useRef<ReviewProps117 | null>(null);
+function BookingFixture(): React.ReactElement {
+  const [props, setProps] = React.useState<(ReviewProps117 & { back: () => void }) | null>(null);
   const store = React.useMemo(() => new MemoryRecordStore(), []);
   const photos = React.useMemo(() => privatePhotos117(store, null), [store]);
   const deps = React.useMemo(() => {
@@ -103,12 +102,12 @@ function bookingFixture(): { props: ReviewProps117 & { back: () => void }; ready
         mutate: async (work) => await work(deps, () => true),
         close() {},
       };
-      holder.current = props;
-      setReady(true);
+      setProps({ ...props, back() {} });
     })();
     return () => { alive = false; };
   }, [deps, photos, store]);
-  return { props: holder.current ? { ...holder.current, back() {} } : ({} as ReviewProps117 & { back: () => void }), ready };
+  if (!props) return <div data-testid="booking-loading">Cargando apartar…</div>;
+  return <Booking117 {...props} />;
 }
 
 function agendaRows(): AgendaItem117[] {
@@ -165,7 +164,6 @@ export function Orders118Fixture({ Gate: _Gate }: { Gate: unknown }): React.Reac
   const screen = params.get('screen') ?? 'agenda';
   const night = params.get('night') === '1';
   const still = params.get('still') === '1';
-  const booking = bookingFixture();
   React.useEffect(() => {
     document.documentElement.classList.toggle('night', night);
     document.documentElement.classList.toggle('still', still);
@@ -177,8 +175,7 @@ export function Orders118Fixture({ Gate: _Gate }: { Gate: unknown }): React.Reac
   }, [night, still, params]);
 
   if (screen === 'booking') {
-    if (!booking.ready) return <div data-testid="booking-loading">Cargando apartar…</div>;
-    return <div className="orders118"><style>{themeStyle117}</style><Booking117 {...booking.props} /></div>;
+    return <div className="orders118"><style>{themeStyle117}</style><BookingFixture /></div>;
   }
   const photoStore = privatePhotos117(new MemoryRecordStore(), null);
   const base = {

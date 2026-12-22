@@ -83,6 +83,7 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
   const alive = useRef(true);
   const seq = useRef(0);
   const tabRefs = useRef<Partial<Record<MisPedidosTab118, HTMLButtonElement | null>>>({});
+  const reopenTriggerRef = useRef<HTMLButtonElement | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
   const propsRef = useRef(props);
@@ -333,7 +334,7 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
                       ) : null}
                       {tab === 'cancelados' && canReopen ? (
                         <button type="button" className="k16-b" data-testid="mis-pedidos-reopen" disabled={!canOrders || busy !== null}
-                          onClick={() => { setReopenError(''); setReopenItem(item); }}>Reactivar</button>
+                          onClick={(event) => { reopenTriggerRef.current = event.currentTarget; setReopenError(''); setReopenItem(item); }}>Reactivar</button>
                       ) : null}
                       <button type="button" className="k16-b k16-tira" data-testid="mis-pedidos-trash"
                         aria-label={`Mandar a la Papelera el pedido de ${buyer}`}
@@ -354,6 +355,7 @@ export function MisPedidos118({ props, openOrder, onBack, initialTab = 'entregad
             labelledBy="mis-reopen-title"
             onEscape={() => setReopenItem(null)}
             canEscape={() => busy === null}
+            returnFocusTo={reopenTriggerRef.current}
           >
             <div className="cmd118-dialog-body">
               <h2 id="mis-reopen-title">Reactivar pedido {reopenItem.order.folio}</h2>

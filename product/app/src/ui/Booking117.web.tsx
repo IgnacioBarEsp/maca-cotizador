@@ -344,6 +344,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
   const [clientMatch, setClientMatch] = useState<ClientRecord | null>(null);
   const [clientSaving, setClientSaving] = useState(false);
   const [sheet, setSheet] = useState<'when' | 'delivery' | 'card' | 'pay' | null>(null);
+  const sheetTriggerRef = useRef<HTMLElement | null>(null);
   const [month, setMonth] = useState('');
   const errorVersionRef = useRef(0);
   const {
@@ -595,7 +596,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
     edit({ zone: name, ...(zone ? { fee: centsToInput(zone.suggestedCents) } : {}) });
   };
   const setPay = (amount: string) => edit({ amt: amount });
-  const useClient = (client: ClientRecord) => {
+  const chooseClient = (client: ClientRecord) => {
     edit({
       buyer: client.name,
       clientId: client.id,
@@ -679,7 +680,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
             </select>
             <button
               type="button"
-              onClick={() => { if (!busy) { setSheet(null); setClientOpen(true); } }}
+              onClick={(event) => { if (!busy) { sheetTriggerRef.current = event.currentTarget; setSheet(null); setClientOpen(true); } }}
               disabled={busy}
               aria-haspopup="dialog"
               data-testid="book-client-open"
@@ -692,7 +693,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
         <section className="b118-tabla" aria-label="Entrega y pago">
           <span className="b118-clip" aria-hidden="true" />
           <div className="b118-rows">
-            <button type="button" className="b118-frow b118-row-when" data-testid="book-row-when" aria-haspopup="dialog" onClick={() => { if (!busy) setSheet('when'); }} disabled={busy}>
+            <button type="button" className="b118-frow b118-row-when" data-testid="book-row-when" aria-haspopup="dialog" onClick={(event) => { if (!busy) { sheetTriggerRef.current = event.currentTarget; setSheet('when'); } }} disabled={busy}>
               <span className="b118-fi" aria-hidden="true"><RowIcon118 name="when" /></span>
               <span className="b118-fgrow">
                 <span className="b118-flbl">Cuándo</span>
@@ -701,7 +702,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               </span>
               <span className="b118-chev" aria-hidden="true">›</span>
             </button>
-            <button type="button" className="b118-frow b118-row-delivery" data-testid="book-row-delivery" aria-haspopup="dialog" onClick={() => { if (!busy) setSheet('delivery'); }} disabled={busy}>
+            <button type="button" className="b118-frow b118-row-delivery" data-testid="book-row-delivery" aria-haspopup="dialog" onClick={(event) => { if (!busy) { sheetTriggerRef.current = event.currentTarget; setSheet('delivery'); } }} disabled={busy}>
               <span className="b118-fi" aria-hidden="true"><RowIcon118 name="delivery" /></span>
               <span className="b118-fgrow">
                 <span className="b118-flbl">Entrega</span>
@@ -712,15 +713,15 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
               </span>
               <span className="b118-chev" aria-hidden="true">›</span>
             </button>
-            <button type="button" className="b118-frow b118-row-card" data-testid="book-row-card" aria-haspopup="dialog" onClick={() => { if (!busy) setSheet('card'); }} disabled={busy}>
+            <button type="button" className="b118-frow b118-row-card" data-testid="book-row-card" aria-haspopup="dialog" onClick={(event) => { if (!busy) { sheetTriggerRef.current = event.currentTarget; setSheet('card'); } }} disabled={busy}>
               <span className="b118-fi" aria-hidden="true"><RowIcon118 name="card" /></span>
               <span className="b118-fgrow">
                 <span className="b118-flbl">Dedicatoria</span>
-                <span className="b118-fval">{b.card.trim() ? `“${b.card.trim()}”` : 'Sin dedicatoria'}</span>
+                <span className="b118-fval">{b.card.trim() ? `«${b.card.trim()}»` : 'Sin dedicatoria'}</span>
               </span>
               <span className="b118-chev" aria-hidden="true">›</span>
             </button>
-            <button type="button" className="b118-frow b118-row-pay" data-testid="book-row-pay" aria-haspopup="dialog" onClick={() => { if (!busy) setSheet('pay'); }} disabled={busy}>
+            <button type="button" className="b118-frow b118-row-pay" data-testid="book-row-pay" aria-haspopup="dialog" onClick={(event) => { if (!busy) { sheetTriggerRef.current = event.currentTarget; setSheet('pay'); } }} disabled={busy}>
               <span className="b118-fi" aria-hidden="true"><RowIcon118 name="pay" /></span>
               <span className="b118-fgrow">
                 <span className="b118-flbl">Pago inicial</span>
@@ -767,6 +768,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
           testId="book-sheet-when"
           onEscape={() => setSheet(null)}
           canEscape={() => !busy}
+          returnFocusTo={sheetTriggerRef.current}
           initialFocus={(dialog) => {
             const days = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
               .filter((button) => button.hasAttribute('data-day') && !button.disabled);
@@ -880,6 +882,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
           testId="book-sheet-delivery"
           onEscape={() => setSheet(null)}
           canEscape={() => !busy}
+          returnFocusTo={sheetTriggerRef.current}
           initialFocus={(dialog) => {
             const choices = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
               .filter((button) => !button.disabled && button.hasAttribute('aria-pressed'));
@@ -1053,6 +1056,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
           testId="book-sheet-card"
           onEscape={() => setSheet(null)}
           canEscape={() => !busy}
+          returnFocusTo={sheetTriggerRef.current}
           initialFocus={(dialog) => fieldById118(dialog, 'b.card')}
         >
           <div className="b118-sheet-body">
@@ -1085,6 +1089,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
           testId="book-sheet-pay"
           onEscape={() => setSheet(null)}
           canEscape={() => !busy}
+          returnFocusTo={sheetTriggerRef.current}
           initialFocus={(dialog) => fieldById118(dialog, 'b.amt') ?? Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
             .find((button) => !button.disabled && button.getAttribute('aria-pressed') === 'true') ?? null}
         >
@@ -1201,6 +1206,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
           testId="book-client-dialog"
           onEscape={() => setClientOpen(false)}
           canEscape={() => !busy}
+          returnFocusTo={sheetTriggerRef.current}
           initialFocus={(dialog) => fieldById118(dialog, clientMode === 'existente' ? 'b118-client-search' : 'b118-new-name')}
         >
           <div className="b118-dialog-body">
@@ -1238,7 +1244,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
                       type="button"
                       className="b118-client-row"
                       aria-pressed={b.buyer === client.name}
-                      onClick={() => useClient(client)}
+                      onClick={() => chooseClient(client)}
                       data-testid={`book-client-${client.id}`}
                     >
                       <b>{client.name}</b>
@@ -1291,7 +1297,7 @@ export function Booking117(props: ReviewProps117 & { back: () => void }) {
                 </small>
                 {clientError ? <p className="b118-err" id="b118-client-error" role="alert">{clientError}</p> : null}
                 {clientMatch ? (
-                  <button type="button" className="b118-secondary" onClick={() => useClient(clientMatch)}>
+                  <button type="button" className="b118-secondary" onClick={() => chooseClient(clientMatch)}>
                     Usar la ficha de {clientMatch.name}
                   </button>
                 ) : null}

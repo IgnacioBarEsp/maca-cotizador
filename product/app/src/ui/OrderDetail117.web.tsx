@@ -100,6 +100,8 @@ export function OrderDetail117({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const quoteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const reopenTriggerRef = useRef<HTMLButtonElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const noticeFocusDoneRef = useRef(false);
   const fromNotice = props.onNoticeBack !== undefined;
@@ -588,7 +590,7 @@ export function OrderDetail117({
           <div className="panel stack cmd118-sec">
             <h2>Cliente</h2>
             <div className="spread"><span>Cliente</span><span>{buyer || '—'}</span></div>
-            <button type="button" className="link" data-testid="order-view-quote" onClick={() => { void openQuote(); }}>Ver cotización</button>
+            <button type="button" className="link" data-testid="order-view-quote" onClick={(event) => { quoteTriggerRef.current = event.currentTarget; void openQuote(); }}>Ver cotización</button>
             {str(meta.job) ? <div className="spread"><span>Encargo</span><span>{str(meta.job)}</span></div> : null}
             {externalId ? <div className="spread"><span>Folio de la plataforma</span><span data-testid="order-platform-folio">{externalId}</span></div> : null}
             {channelLabel !== originLabel ? <div className="spread"><span>Canal</span><span>{channelLabel}</span></div> : null}
@@ -605,7 +607,7 @@ export function OrderDetail117({
             ) : null}
             {reopenBlockedReason ? <p className="b118-hint" data-testid="order-reopen-blocked">{reopenBlockedReason}</p> : null}
             {canReopen ? (
-              <button type="button" className="link" data-testid="order-reopen" disabled={disabled || reopenBusy} onClick={openReopen}>Reabrir pedido</button>
+              <button type="button" className="link" data-testid="order-reopen" disabled={disabled || reopenBusy} onClick={(event) => { reopenTriggerRef.current = event.currentTarget; openReopen(); }}>Reabrir pedido</button>
             ) : null}
             {reopenNotice ? <p role="status" data-testid="order-reopen-notice">{reopenNotice}</p> : null}
             {reopenError ? <p className="b118-err" role="alert" data-testid="order-reopen-error">{reopenError}</p> : null}
@@ -661,6 +663,7 @@ export function OrderDetail117({
           testId="order-quote-view"
           labelledBy="order-quote-title"
           onEscape={() => setQuoteOpen(false)}
+          returnFocusTo={quoteTriggerRef.current}
         >
           <div className="cmd118-dialog-body">
             <div className="b118-dialog-head">
@@ -701,6 +704,7 @@ export function OrderDetail117({
           labelledBy="order-reopen-title"
           onEscape={() => setReopenOpen(false)}
           canEscape={() => !reopenBusy}
+          returnFocusTo={reopenTriggerRef.current}
         >
           <div className="cmd118-dialog-body">
             <h2 id="order-reopen-title">Reabrir pedido {order.folio}</h2>

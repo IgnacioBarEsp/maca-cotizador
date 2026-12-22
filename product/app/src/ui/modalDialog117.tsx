@@ -8,6 +8,8 @@ export type ModalFocusTarget = (dialog: HTMLDialogElement) => HTMLElement | null
 export type UseModalDialogOptions = {
   restoreFocus?: boolean;
   initialFocus?: ModalFocusTarget;
+  /** Trigger captured explicitly before opening; falls back to document.activeElement. */
+  returnFocusTo?: HTMLElement | null;
   /** New port dialogs close while either app lock is active; the PIN dialogs themselves opt out. */
   respectAppLock?: boolean;
 };
@@ -46,7 +48,8 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
     if (!dialog) return;
     if (!previousCaptured.current) {
       try {
-        previousFocus.current = typeof document !== 'undefined' ? document.activeElement : null;
+        const explicit = optionsRef.current.returnFocusTo;
+        previousFocus.current = explicit ?? (typeof document !== 'undefined' ? document.activeElement : null);
       } catch {
         previousFocus.current = null;
       }
@@ -106,11 +109,42 @@ export function useModalDialog(arg: boolean | UseModalDialogOptions = true) {
       }
       if (!restoreFocus) return;
       if (suspendedRef.current) return;
-      try {
+      const focusBack = (): boolean => {
         const previous = previousFocus.current as HTMLElement | null;
-        if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) previous.focus();
-      } catch {
-        // El foco anterior pudo desaparecer.
+        if (!previous || typeof previous.focus !== 'function' || previous.isConnected === false) return false;
+        if ((previous as HTMLButtonElement).disabled === true) return false;
+        if (previous.getAttribute?.('aria-hidden') === 'true') return false;
+        try {
+          const closest = (previous as unknown as { closest?: (selector: string) => Element | null }).closest;
+          if (typeof closest === 'function' && closest.call(previous, '[inert], [aria-hidden="true"], dialog:not([open])')) return false;
+        } catch {
+          // Sin closest: se intenta el foco del disparador vivo.
+        }
+        try {
+          previous.focus({ preventScroll: true });
+          return true;
+        } catch {
+          try {
+            previous.focus();
+            return true;
+          } catch {
+            return false;
+          }
+        }
+      };
+      focusBack();
+      // WebKit may restore native dialog focus on a later task; reassert only while the trigger is still live
+      // and no other modal is open, so a closed surface or a new modal never receives a stale focus.
+      if (typeof setTimeout === 'function') {
+        setTimeout(() => {
+          if (suspendedRef.current) return;
+          try {
+            if (typeof document !== 'undefined' && document.querySelector?.('dialog[open]')) return;
+          } catch {
+            // Sin DOM consultable: se intenta el retorno al disparador vivo.
+          }
+          focusBack();
+        }, 0);
       }
     };
   }, [restoreFocus]);
@@ -127,6 +161,7 @@ export function ModalDialog117({
   onEscape,
   canEscape,
   initialFocus,
+  returnFocusTo,
 }: {
   children: ReactNode;
   className?: string;
@@ -136,8 +171,9 @@ export function ModalDialog117({
   onEscape?: () => void;
   canEscape?: () => boolean;
   initialFocus?: ModalFocusTarget;
+  returnFocusTo?: HTMLElement | null;
 }) {
-  const dialogRef = useModalDialog({ initialFocus, respectAppLock: true });
+  const dialogRef = useModalDialog({ initialFocus, respectAppLock: true, returnFocusTo });
   const closing = useRef(false);
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>): void => {

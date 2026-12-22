@@ -12,10 +12,12 @@ import { scaleEveryText, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
-const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
+const browserName = process.env.MACA_BROWSER === 'webkit' ? 'webkit' : 'edge';
+const { chromium, webkit } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const out = resolve(process.env.MACA_V118_CAPTURE_DIR ?? join(tmpdir(), 'v118-pedidos-captures'));
 await mkdir(out, { recursive: true });
+const knownWebkitWarning = (text) => browserName === 'webkit' && text === 'Viewport argument key "interactive-widget" not recognized and ignored.';
 
 const SCREENS = ['booking', 'agenda', 'comanda', 'cancel', 'mis-pedidos', 'mis-archivados', 'mis-cancelados', 'papelera'];
 const WIDTHS = [360, 390, 1280];
@@ -120,8 +122,10 @@ async function runKeyboardChecks(page) {
   // Comanda: Ver cotización y Reabrir pedido abren modal con foco dentro y Escape devuelve el foco.
   await page.goto(`${url}/?screen=comanda&night=0&still=1`, { waitUntil: 'load' });
   await page.locator(WAIT.comanda).first().waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'order-summary');
   const viewQuote = page.locator('[data-testid="order-view-quote"]');
   await viewQuote.focus();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'order-view-quote');
   await page.keyboard.press('Enter');
   await page.locator('[data-testid="order-quote-view"]').waitFor({ state: 'visible' });
   await page.waitForTimeout(60);
@@ -133,9 +137,11 @@ async function runKeyboardChecks(page) {
 
   await page.goto(`${url}/?screen=cancel&night=0&still=1`, { waitUntil: 'load' });
   await page.locator(WAIT.cancel).first().waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'order-summary');
   const reopenOrder = page.locator('[data-testid="order-reopen"]');
   if (await reopenOrder.count()) {
     await reopenOrder.focus();
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'order-reopen');
     await page.keyboard.press('Enter');
     await page.locator('[data-testid="order-reopen-dialog"]').waitFor({ state: 'visible' });
     await page.waitForTimeout(60);
@@ -151,7 +157,9 @@ const server = await serveRouteFixture(await buildRouteFixture(await mkdtemp(joi
   fixture: 'Orders118Fixture', wrapper: 'Orders118Fixture',
 }));
 const url = 'http://127.0.0.1:' + server.address().port;
-const browser = await chromium.launch({ executablePath: edge, headless: true });
+const browser = browserName === 'webkit'
+  ? await webkit.launch({ headless: true })
+  : await chromium.launch({ executablePath: edge, headless: true });
 const errors = [];
 const report = [];
 try {
@@ -166,7 +174,7 @@ try {
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', (error) => errors.push(`${theme} ${width}: ${error.message}`));
-      page.on('console', (message) => { if (message.type() === 'error') errors.push(`${theme} ${width}: ${message.text()}`); });
+      page.on('console', (message) => { if (message.type() === 'error' && !knownWebkitWarning(message.text())) errors.push(`${theme} ${width}: ${message.text()}`); });
       await page.route('**/*', (route) => {
         const target = new URL(route.request().url());
         if (target.origin === url) return route.continue();
@@ -225,7 +233,7 @@ try {
   const keyboardPage = await keyboardContext.newPage();
   keyboardPage.setDefaultTimeout(15000);
   keyboardPage.on('pageerror', (error) => errors.push(`keyboard: ${error.message}`));
-  keyboardPage.on('console', (message) => { if (message.type() === 'error') errors.push(`keyboard: ${message.text()}`); });
+  keyboardPage.on('console', (message) => { if (message.type() === 'error' && !knownWebkitWarning(message.text())) errors.push(`keyboard: ${message.text()}`); });
   await keyboardPage.route('**/*', (route) => {
     const target = new URL(route.request().url());
     if (target.origin === url) return route.continue();

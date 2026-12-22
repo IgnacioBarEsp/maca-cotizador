@@ -1,4 +1,4 @@
-import { act, createElement, useState } from 'react';
+import { act, createElement, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { AppLocked117 } from './appLock117';
 import { ModalDialog117 } from './modalDialog117';
@@ -9,14 +9,17 @@ const screen = webScreen();
 function Harness({ locked, startOpen = false, onEscape }: { locked: boolean; startOpen?: boolean; onEscape?: () => void }) {
   const [open, setOpen] = useState(startOpen);
   const [draft, setDraft] = useState('Borrador ficticio');
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   return createElement(
     AppLocked117.Provider,
     { value: locked },
-    createElement('button', { 'data-testid': 'trigger', onClick: () => setOpen(true) }, 'Abrir'),
+    createElement('button', { ref: triggerRef, 'data-testid': 'trigger', onClick: () => setOpen(true) }, 'Abrir'),
+    createElement('button', { 'data-testid': 'other', onClick: () => undefined }, 'Otro'),
     open ? createElement(
       ModalDialog117,
       {
         testId: 'sheet',
+        returnFocusTo: triggerRef.current,
         initialFocus: (dialog: HTMLDialogElement) => dialog.querySelector<HTMLElement>('[data-autofocus]'),
         onEscape: () => { onEscape?.(); setOpen(false); },
         children: [
@@ -46,6 +49,7 @@ describe('useModalDialog común (#648, #660)', () => {
     expect(screen.document.activeElement).toBe(input);
     const preventDefault = vi.fn();
     const event = { preventDefault, stopPropagation() {} };
+    byTestId(screen.container, 'other')!.focus();
     await act(async () => {
       propsOf(dialog)!.onCancel(event);
       propsOf(dialog)!.onCancel(event);
