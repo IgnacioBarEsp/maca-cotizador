@@ -4,6 +4,7 @@ import type { Workspace117 } from './workspace117';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { transition117, type Details117 } from '../../../shared/src/domain/quote-details117';
 import { readPaired117 } from '../../../shared/src/domain/paired-quote117';
+import type { StepOptions117 } from './season117';
 
 export type SavedWorkspace117 = { state: Workspace117; base: Fields; status: 'local' };
 
@@ -111,10 +112,12 @@ export async function reopenWorkspace117(
   port: Port117,
   ctx: Catalog117,
   proposal: string,
+  options?: StepOptions117,
 ): Promise<SavedWorkspace117 | null> {
   try {
+    const optIn = options?.seasonOptIn117 === true;
     if (!port.current(ctx)) return null;
-    const stored = await reopenEditor117(port, ctx, proposal);
+    const stored = await reopenEditor117(port, ctx, proposal, options);
     if (stored === null || !port.current(ctx)) return null;
     const entry = stored.base.entry;
     if (!isEntry(entry)) return null;
@@ -128,6 +131,7 @@ export async function reopenWorkspace117(
       ctx, page: 'editor', binding: stored.state, entry, dialog: null, undo: null,
       job: details?.job ?? '', channel: details?.channel ?? 'Instagram', names, withdrawn: null,
       clientId: typeof stored.base.clientId === 'string' ? stored.base.clientId : null,
+      ...(optIn ? { seasonOptIn117: true as const } : {}),
       [lineage117]: issueLineage117(stored.base),
     };
     return { state, base: stored.base, status: 'local' };

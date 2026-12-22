@@ -155,6 +155,8 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isTrack117 = file === join('src', 'order', 'track117.ts');
   const isRules117 = file === join('src', 'ui', 'Rules117.web.tsx');
   const isGestos118 = file === join('src', 'ui', 'gestosWeb118.ts');
+  const isWorkshopNavWeb118 = file === join('src', 'ui', 'WorkshopHeader117.web.tsx') || file === join('src', 'ui', 'WorkshopDock117.web.tsx');
+  const isQuoteWebActions118 = file === join('src', 'ui', 'QuoteWorkspace117.web.tsx') || file === join('src', 'ui', 'EditorScreen117.web.tsx') || file === join('src', 'ui', 'SentQuoteScene118.web.tsx');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
@@ -170,6 +172,8 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !(isHelp117 && rule.word.source === '\\bMás\\b(?! detalles)' && HELP118_PERMITTED_TEXTS.includes(text)) &&
       !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text)) &&
       !(isGestos118 && rule.word.source === '\\bMás\\b(?! detalles)' && GESTOS118_PERMITTED_TEXTS.includes(text)) &&
+      !(isWorkshopNavWeb118 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más') &&
+      !(isQuoteWebActions118 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Más acciones') &&
       !(file === join('src', 'ui', 'HomeCatalog117.tsx') && rule.word.source === '\\bMás\\b(?! detalles)' && HOME_CATALOG117_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }

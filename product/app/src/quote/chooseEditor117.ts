@@ -2,7 +2,7 @@ import type { Scope117 } from "../../../shared/src/domain/recipe-edit117";
 import type { BudgetAction117 } from "../ui/budgetPanel117";
 import type { HomeAction117 } from "../ui/quoteHome117";
 import { open117 } from "./openEditor117";
-import type { Binding117, Catalog117, Pick117, Source117 } from "./openEditor117";
+import type { Binding117, Catalog117, Pick117, SeasonMode117, Source117 } from "./openEditor117";
 
 const isObjectRecord = (value: unknown): value is object =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -52,6 +52,7 @@ const finish = (
   pick: Pick117,
   amountCents: number | null,
   priceCents: number | null,
+  seasonMode?: SeasonMode117,
 ): Binding117 | null => {
   if (!scopeMatches(current, scope)) return null;
 
@@ -65,7 +66,7 @@ const finish = (
   };
 
   try {
-    return open117(current, scope, source) ?? null;
+    return open117(current, scope, source, seasonMode) ?? null;
   } catch {
     return null;
   }
@@ -76,13 +77,14 @@ export function chooseHome117(
   shown: Catalog117,
   scope: Scope117,
   action: HomeAction117,
+  seasonMode?: SeasonMode117,
 ): Binding117 | null {
   if (!catalogMatches(current, shown)) return null;
   if (!isObjectRecord(action)) return null;
   if (hasExtraBudgetKeys(action)) return null;
 
   if (action.kind === "start") {
-    return finish(current, scope, { kind: "start" }, null, null);
+    return finish(current, scope, { kind: "start" }, null, null, seasonMode);
   }
 
   if (action.kind === "bouquet") {
@@ -93,6 +95,7 @@ export function chooseHome117(
       { kind: "bouquet", id: action.id, sizeId: action.sizeId },
       null,
       null,
+      seasonMode,
     );
   }
 
@@ -104,6 +107,7 @@ export function chooseBudget117(
   shown: Catalog117,
   scope: Scope117,
   action: BudgetAction117,
+  seasonMode?: SeasonMode117,
 ): Binding117 | null {
   if (!catalogMatches(current, shown)) return null;
   if (!isObjectRecord(action)) return null;
@@ -114,7 +118,7 @@ export function chooseBudget117(
     if (action.amountCents !== null && !isPositiveSafeCents(action.amountCents)) {
       return null;
     }
-    return finish(current, scope, { kind: "start" }, action.amountCents, null);
+    return finish(current, scope, { kind: "start" }, action.amountCents, null, seasonMode);
   }
 
   if (action.kind === "bouquet") {
@@ -128,6 +132,7 @@ export function chooseBudget117(
       { kind: "bouquet", id: action.id, sizeId: action.sizeId },
       action.amountCents,
       action.priceCents,
+      seasonMode,
     );
   }
 

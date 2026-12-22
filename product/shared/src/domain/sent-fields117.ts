@@ -30,6 +30,7 @@ function dayNumber(s: string): number | null {
 export function readSentFields117(fields: Fields, owner: Origin117) {
   try {
     const { status, shareImage, imageNotes, sent117, sentAt, validUntil, draft117, imageKeys } = fields;
+    if (fields.finalPriceCents === null || fields.finalPriceCents === undefined) return null;
     if (status !== 'enviada' || shareImage !== false || imageNotes !== '{}') return null;
     if (typeof sent117 !== 'string' || typeof draft117 !== 'string' || typeof sentAt !== 'string' || typeof validUntil !== 'string' || typeof imageKeys !== 'string') return null;
     if (utf8Bytes(sent117) > 16384) return null;

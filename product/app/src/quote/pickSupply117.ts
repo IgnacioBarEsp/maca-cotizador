@@ -3,6 +3,7 @@ import type { Pair117, Part117 } from '../../../shared/src/domain/quote-options1
 import { changePair117 } from '../../../shared/src/domain/quote-options117';
 import type { Supply117 } from '../../../shared/src/domain/bouquet-size117';
 import { sameCatalog117, type Binding117, type Catalog117 } from './openEditor117';
+import { resolveSeasonToday117, seasonCatalog117 } from './season117';
 import { lineFromMaterial } from '../../../shared/src/domain/quote';
 import { editorPrice117 } from '../../../shared/src/domain/editor-price117';
 import {
@@ -432,8 +433,11 @@ export function findSupplies117(
   if (expected.session !== ctx.data.sessionKey) return null;
 
   const choices: Choice117[] = [];
+  const pricingCtx = typeof state.useSeasonPrices === 'boolean'
+    ? seasonCatalog117(ctx, state.useSeasonPrices, resolveSeasonToday117())
+    : ctx;
 
-  for (const [key, supply] of ctx.data.supplies.entries()) {
+  for (const [key, supply] of pricingCtx.data.supplies.entries()) {
     if (key !== supply.id) continue;
     if (!supply.active || supply.pending === true) continue;
 
@@ -515,7 +519,10 @@ export function insertSupply117(
     return null;
   }
 
-  const supply = ctx.data.supplies.get(choice.id);
+  const pricingCtx = typeof state.useSeasonPrices === 'boolean'
+    ? seasonCatalog117(ctx, state.useSeasonPrices, resolveSeasonToday117())
+    : ctx;
+  const supply = pricingCtx.data.supplies.get(choice.id);
   if (supply === undefined) return null;
   if (supply.id !== choice.id) return null;
   if (!supply.active || supply.pending === true) return null;
@@ -627,6 +634,7 @@ export function insertSupply117(
   }
 
   return {
+    ...state,
     pair: nextPair,
     catalogKey: state.catalogKey,
     typed: state.typed,

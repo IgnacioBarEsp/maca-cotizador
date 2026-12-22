@@ -74,6 +74,7 @@ import { resolveRedemptionRace, type ClubRedemption } from '../domain/club-flore
 import { markDiscardDraft117, withdrawDiscard117 } from '../domain/paired-quote117';
 import { readTrack117, trackSwitch117 } from '../domain/tracking117';
 import { ORDER_CANCELLED_FIELD118, createOrderMarks118, parseOrderMarks118 } from '../domain/order-marks118';
+import { QUOTE_DISCOUNT_ENTITY118 } from '../domain/discount-sidecar118';
 import {
   counterSaleQuoteAfter117,
   readCounterSaleMarker117,
@@ -625,7 +626,7 @@ export class SyncEngine {
     });
   }
 
-  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>, checkCommit?: () => void, photos?: ReadonlyMap<string, string>): Promise<Operation> {
+  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>, checkCommit?: () => void, photos?: ReadonlyMap<string, string>, quoteDiscount?: { fields: Fields }): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
@@ -633,13 +634,26 @@ export class SyncEngine {
       if (entity === 'quote' && Object.hasOwn(fields, DISCARD_117_FIELD)) throw new Error('Un borrador no se crea ya descartado.');
       if (checkBeforeWrite) await checkBeforeWrite();
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
+      let discountCompanion: LocalRecord | null = null;
+      if (quoteDiscount !== undefined) {
+        if (entity !== 'quote') throw new Error('El descuento solo se guarda con una cotización.');
+        const discountFields = quoteDiscount.fields;
+        if (discountFields.quoteId !== id || validateRecord(QUOTE_DISCOUNT_ENTITY118, discountFields) !== null) {
+          throw new Error('No se pudo guardar el descuento.');
+        }
+        op.quoteDiscount118 = {
+          kind: 'create', baseRevision: 0, prevOpId: null,
+          fields: { ...discountFields }, previousFields: null,
+        };
+        discountCompanion = this.localRecord(QUOTE_DISCOUNT_ENTITY118, id, discountFields);
+      }
       const meta = entity === 'quote' && fields.draft117 && photos && photos.size > 0
         ? await this.photoMeta(fields, photos)
         : entity === 'model' && photos && photos.size > 0
           ? await this.photoMeta({ imageKeys: JSON.stringify([fields.photoKey]) }, photos)
           : undefined;
       checkCommit?.();
-      await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta);
+      await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op, meta, discountCompanion ? [discountCompanion] : undefined);
       return op;
     });
   }
@@ -1025,8 +1039,8 @@ export class SyncEngine {
     });
   }
 
-  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>): Promise<Operation> {
-    return this.updateWith(entity, id, patch, checkCurrent, photos, beforeCommit);
+  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord, pending?: string | null) => void, photos?: ReadonlyMap<string, string>, beforeCommit?: () => Promise<void>, quoteDiscount?: { fields: Fields }): Promise<Operation> {
+    return this.updateWith(entity, id, patch, checkCurrent, photos, beforeCommit, undefined, true, undefined, undefined, undefined, quoteDiscount);
   }
 
   /**
@@ -1142,6 +1156,7 @@ export class SyncEngine {
     reactivateRefund117?: Operation['reactivateRefund117'],
     discardExpectedRevision117?: number,
     cancelMark?: { createdBy: string; createdAt: string },
+    quoteDiscountWrite?: { fields: Fields },
   ): Promise<Operation> {
     return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
@@ -1225,6 +1240,32 @@ export class SyncEngine {
             : {};
       const op = this.op(entity, id, 'update', patch, chain);
       if (discardPatch117 && quoteDiscardId117 !== null) op.discardId = quoteDiscardId117;
+      let discountCompanionRecord: LocalRecord | null = null;
+      if (quoteDiscountWrite !== undefined) {
+        if (entity !== 'quote') throw new Error('El descuento solo se guarda con una cotización.');
+        const discountFields = quoteDiscountWrite.fields;
+        if (discountFields.quoteId !== id || validateRecord(QUOTE_DISCOUNT_ENTITY118, discountFields) !== null) {
+          throw new Error('No se pudo guardar el descuento.');
+        }
+        const existingDiscount = await this.store.getRecord(QUOTE_DISCOUNT_ENTITY118, id);
+        if (existingDiscount && !existingDiscount.deleted) {
+          const pendingDiscount = await this.lastPendingMutationOpId(recordKey(QUOTE_DISCOUNT_ENTITY118, id));
+          op.quoteDiscount118 = {
+            kind: 'update',
+            baseRevision: existingDiscount.revision > 0 ? existingDiscount.revision : 1,
+            prevOpId: pendingDiscount,
+            fields: { ...discountFields },
+            previousFields: { ...existingDiscount.fields },
+          };
+          discountCompanionRecord = { ...existingDiscount, fields: { ...discountFields } };
+        } else {
+          op.quoteDiscount118 = {
+            kind: 'create', baseRevision: 0, prevOpId: null,
+            fields: { ...discountFields }, previousFields: null,
+          };
+          discountCompanionRecord = this.localRecord(QUOTE_DISCOUNT_ENTITY118, id, discountFields);
+        }
+      }
       if (reactivateRefund117 !== undefined) {
         op.reactivateRefund117 = {
           confirmedCents: reactivateRefund117.confirmedCents,
@@ -1301,7 +1342,8 @@ export class SyncEngine {
         return op;
       }
       checkCurrent?.(existing, op.prevOpId ?? null);
-      await this.store.saveLocalMutation(next, op, meta, cancelCompanionRecord ? [cancelCompanionRecord] : undefined);
+      const mutationCompanions = [cancelCompanionRecord, discountCompanionRecord].filter((entry): entry is LocalRecord => entry !== null);
+      await this.store.saveLocalMutation(next, op, meta, mutationCompanions.length > 0 ? mutationCompanions : undefined);
       return op;
     });
   }
@@ -1811,6 +1853,7 @@ export class SyncEngine {
     const failedPageVisibility: Operation[] = [];
     const failedBookingClients: Operation[] = [];
     const failedCancelMarks: Operation[] = [];
+    const failedQuoteDiscounts: Operation[] = [];
     const restorePageSetting: Operation[] = [];
     const restorePageModel: Operation[] = [];
     const heldOpIds = new Set<string>();
@@ -1997,6 +2040,9 @@ export class SyncEngine {
       if (entry.op.orderCancel118 && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         failedCancelMarks.push(entry.op);
       }
+      if (entry.op.quoteDiscount118 && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        failedQuoteDiscounts.push(entry.op);
+      }
       if (counterReversal && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         if (!result.related?.some((item) => item.entity === 'payment' && item.id === counterReversal.payment.id)
           && !latest.has(recordKey('payment', counterReversal.payment.id))) {
@@ -2052,6 +2098,18 @@ export class SyncEngine {
         if (local && !local.deleted) latest.set(markKey, { ...local, fields: { ...companion.previousFields } });
       } else {
         latest.set(markKey, tombstone('orderMarks118', op.entityId));
+      }
+    }
+    for (const op of failedQuoteDiscounts) {
+      const companion = op.quoteDiscount118;
+      if (!companion) continue;
+      const key = recordKey(QUOTE_DISCOUNT_ENTITY118, op.entityId);
+      if (latest.has(key)) continue;
+      if (companion.previousFields) {
+        const local = await this.store.getRecord(QUOTE_DISCOUNT_ENTITY118, op.entityId);
+        if (local && !local.deleted) latest.set(key, { ...local, fields: { ...companion.previousFields } });
+      } else {
+        latest.set(key, tombstone(QUOTE_DISCOUNT_ENTITY118, op.entityId));
       }
     }
     for (const op of failedPageVisibility) {
@@ -2692,6 +2750,7 @@ function mutationKeys(op: Operation): string[] {
     ...(op.counterSale117 ? [recordKey('quote', String(op.fields.quoteId))] : []),
     ...(op.bookingClient117 ? [recordKey('quote', String(op.fields.quoteId))] : []),
     ...(op.orderCancel118 ? [recordKey('orderMarks118', op.entityId)] : []),
+    ...(op.quoteDiscount118 ? [recordKey(QUOTE_DISCOUNT_ENTITY118, op.entityId)] : []),
     ...(op.initialPayment ? [recordKey('payment', op.initialPayment.id)] : []),
     ...(counterReversal ? [
       recordKey('payment', counterReversal.payment.id),
@@ -2758,6 +2817,7 @@ export async function sendCarriedWork117(
     if (op.counterSale117) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
     if (op.bookingClient117) seedKeys.add(recordKey('quote', String(op.fields.quoteId)));
     if (op.orderCancel118) seedKeys.add(recordKey('orderMarks118', op.entityId));
+    if (op.quoteDiscount118) seedKeys.add(recordKey(QUOTE_DISCOUNT_ENTITY118, op.entityId));
   }
   const scratch = new MemoryRecordStore();
   await scratch.setMeta({

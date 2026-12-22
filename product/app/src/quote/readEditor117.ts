@@ -9,6 +9,7 @@ import { checkFinalPrice, lineCost, totals } from '../../../shared/src/domain/pr
 import { parseMoney } from '../../../shared/src/domain/money';
 import { mxn117 } from '../ui/budgetPanel117';
 import type { Sent } from '../../../shared/src/domain/sent-quote';
+import { discountReviewPrice117 } from './discountV2_117';
 
 export type Head117 = {
   job: string;
@@ -336,6 +337,11 @@ function build117(state: Binding117, ctx: Catalog117, expected: Scope117): Built
     }
 
     let price = '';
+
+    // Descuento v2 en «Revisar precio»: la metadata conserva monto/motivo y la UI muestra
+    // final null; nunca se presenta ni emite un cobro negativo/cero. La proyección legacy
+    // sigue siendo un fijo positivo válido para Android.
+    if (discountReviewPrice117(state, ctx, part.id)) final = null;
 
     if (!empty || hasTyped) {
       if (hasTyped) {

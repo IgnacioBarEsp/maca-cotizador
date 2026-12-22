@@ -7,6 +7,10 @@ import { editorPrice117 } from "../../../shared/src/domain/editor-price117";
 import { byBudget117 } from "../../../shared/src/domain/budget117";
 import { isMultiplier } from "../../../shared/src/domain/workshop-pricing";
 import type { BudgetData117 } from "../ui/budgetPanel117";
+import { resolveSeasonToday117, seasonCatalog117, type SeasonOpts117 } from "./season117";
+import type { DiscountBook117 } from "./discountV2_117";
+
+export type SeasonMode117 = { on: boolean } & SeasonOpts117;
 
 export type Catalog117 = { data: BudgetData117; key: string };
 export type Pick117 =
@@ -24,6 +28,10 @@ export type Binding117 = {
   pair: Pair117;
   catalogKey: string;
   typed: ReadonlyMap<string, string>;
+  /** Web opt-in season mode; absence preserves the legacy/Android global behavior. */
+  useSeasonPrices?: boolean;
+  /** Metadata v2 aparte (nunca viaja dentro de quote/draft117/intent). */
+  discountV2?: DiscountBook117;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -165,6 +173,7 @@ export function part117(
   ctx: Catalog117,
   scope: Scope117,
   pick: Pick117,
+  seasonMode?: SeasonMode117,
 ): Part117 | null {
   try {
     if (!validCatalog(ctx)) return null;
@@ -172,6 +181,9 @@ export function part117(
     if (!validPick(pick)) return null;
     if (scope.workshop !== ctx.data.workshop) return null;
     if (scope.session !== ctx.data.sessionKey) return null;
+    const pricingCtx = seasonMode
+      ? seasonCatalog117(ctx, seasonMode.on, resolveSeasonToday117(seasonMode))
+      : ctx;
 
     const intent: Intent117 = { kind: "auto" };
 
@@ -217,9 +229,9 @@ export function part117(
     const priced = pricedSize117(
       bouquet,
       pick.sizeId,
-      ctx.data.supplies,
-      ctx.data.factors,
-      ctx.data.season,
+      pricingCtx.data.supplies,
+      pricingCtx.data.factors,
+      pricingCtx.data.season,
     );
     if (priced === null || !isRecord(priced)) return null;
     if (!Array.isArray(priced.lines)) return null;
@@ -264,6 +276,7 @@ export function open117(
   ctx: Catalog117,
   scope: Scope117,
   source: Source117,
+  seasonMode?: SeasonMode117,
 ): Binding117 | null {
   try {
     if (!validCatalog(ctx)) return null;
@@ -300,6 +313,9 @@ export function open117(
 
     const pick = source.pick;
     const budget = source.amountCents;
+    const pricingCtx = seasonMode
+      ? seasonCatalog117(ctx, seasonMode.on, resolveSeasonToday117(seasonMode))
+      : ctx;
 
     if (pick.kind === "start" || budget === null) {
       if (source.priceCents !== null) return null;
@@ -307,20 +323,20 @@ export function open117(
       if (source.priceCents === null) return null;
     }
 
-    const part = part117(ctx, scope, pick);
+    const part = part117(pricingCtx, scope, pick);
     if (part === null) return null;
 
-    const factors = ctx.data.factors.map((factor) => ({ ...factor }));
+    const factors = pricingCtx.data.factors.map((factor) => ({ ...factor }));
 
     if (pick.kind !== "start" && budget !== null) {
       const offers = byBudget117(
-        ctx.data.workshop,
+        pricingCtx.data.workshop,
         budget,
-        ctx.data.bouquets,
-        ctx.data.supplies,
-        ctx.data.factors,
-        ctx.data.season,
-        ctx.data.sales,
+        pricingCtx.data.bouquets,
+        pricingCtx.data.supplies,
+        pricingCtx.data.factors,
+        pricingCtx.data.season,
+        pricingCtx.data.sales,
       );
       if (!isRecord(offers)) return null;
       if (!Array.isArray(offers.fits)) return null;
@@ -346,7 +362,7 @@ export function open117(
 
       const priceCheck = editorPrice117(
         part.recipe.rows.map((row) => row.line),
-        ctx.data.factors,
+        pricingCtx.data.factors,
         budget,
         part.intent,
         part.status,
@@ -366,6 +382,7 @@ export function open117(
       pair,
       catalogKey: ctx.key,
       typed: new Map<string, string>(),
+      ...(seasonMode ? { useSeasonPrices: seasonMode.on } : {}),
     };
   } catch {
     return null;

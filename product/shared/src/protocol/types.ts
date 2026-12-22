@@ -16,6 +16,7 @@ export type EntityName =
   | 'client'
   | 'quote'
   | 'quoteMarks118'
+  | 'quoteDiscount118'
   | 'orderMarks118'
   | 'retentionPolicy118'
   | 'retentionAction118'
@@ -32,6 +33,7 @@ export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material
 export const PROTECTED_ENTITIES: readonly EntityName[] = [
   'quote',
   'quoteMarks118',
+  'quoteDiscount118',
   'orderMarks118',
   'order',
   'redemption',
@@ -121,6 +123,15 @@ export interface PageVisibility117Operation {
   previousPageMetaFields?: Fields | null;
 }
 
+/** P-134: lateral atómico de descuento v2 escrito en el mismo lote que la cotización. */
+export interface QuoteDiscountCompanion118 {
+  kind: 'create' | 'update';
+  baseRevision: number;
+  prevOpId?: string | null;
+  fields: Fields;
+  previousFields?: Fields | null;
+}
+
 export interface Operation {
   opId: string;
   deviceId: string;
@@ -129,6 +140,8 @@ export interface Operation {
   kind: OperationKind;
   /** Only the fields this operation changes. */
   fields: Fields;
+  /** P-134: metadata v2 atómica; nunca se escribe quoteDiscount118 con una op propia. */
+  quoteDiscount118?: QuoteDiscountCompanion118;
   /** Protected entities: the server revision the device last saw. */
   baseRevision?: number;
   /** Protected entities: the previous still-pending op of this device on the same record. */

@@ -26,6 +26,7 @@ import {
 } from './sidecars118';
 import { PAYMENT_CLOSE_RESULTS, PAYMENT_ISSUES, paymentChecks117Check } from './payment-review';
 import { readTrack117, TRACK_CODE_ALPHABET117, TRACK_CODE_LENGTH117 } from './tracking117';
+import { checkQuoteDiscountEntries118, checkQuoteDiscountVersion118 } from './discount-sidecar118';
 import { instagramHandle117, parseClientPortrait117 } from './client-portrait117';
 import { NOTE_MAX, SHORT_TEXT_MAX } from './text-limits';
 
@@ -45,6 +46,7 @@ export const DICTIONARY_ENTITIES: readonly EntityName[] = [
   'client',
   'quote',
   'quoteMarks118',
+  'quoteDiscount118',
   'orderMarks118',
   'retentionPolicy118',
   'retentionAction118',
@@ -60,6 +62,7 @@ export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
 const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
   quote: ['entry'],
   quoteMarks118: ['quoteId'],
+  quoteDiscount118: ['quoteId'],
   orderMarks118: ['orderId'],
   order: ['quoteId', 'folio', 'origin', 'counterReversal117'],
   // #609: mergedInto117 sólo lo escribe el Worker de unión; sync normal no lo crea ni lo cambia.
@@ -754,6 +757,12 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     archivedAt118: opt(instant),
     binnedAt117: opt(instant),
   },
+  quoteDiscount118: {
+    ...common,
+    quoteId: req(id),
+    version: req(checkQuoteDiscountVersion118),
+    entries: req(checkQuoteDiscountEntries118),
+  },
   orderMarks118: {
     ...common,
     orderId: req(id),
@@ -1104,6 +1113,7 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   client: ['create', 'update', 'delete', 'accept_merge'],
   quote: ['create', 'update', 'delete'],
   quoteMarks118: ['create', 'update'],
+  quoteDiscount118: ['create', 'update'],
   orderMarks118: ['create', 'update'],
   retentionPolicy118: [],
   retentionAction118: [],

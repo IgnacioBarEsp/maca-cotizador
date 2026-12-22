@@ -5,6 +5,7 @@ import { pricedSize117 } from '../../../shared/src/domain/bouquet-size117';
 import { safeHomePhoto117 } from '../ui/quoteHome117';
 import { compare117 } from './updateEditor117';
 import { changePair117 } from '../../../shared/src/domain/quote-options117';
+import { resolveSeasonToday117, seasonCatalog117 } from './season117';
 
 export type BouquetChoice117 = {scope:Scope117;catalogKey:string;modelId:string|null;sizeId:string|null;name:string;priceCents:number|null;photo:string|undefined};
 
@@ -54,7 +55,10 @@ const seals117 = new WeakMap<BouquetChoice117, { catalog: Catalog117; signature:
 export function secondChoices117(state: Binding117, ctx: Catalog117, expected: Scope117): readonly BouquetChoice117[] | null {
   try {
     if (!sameCatalog117(state, ctx, expected) || state.pair.parts.length !== 1 || state.pair.parts[0]?.id !== expected.option) return null;
-    const data = ctx.data;
+    const pricingCtx = typeof state.useSeasonPrices === 'boolean'
+      ? seasonCatalog117(ctx, state.useSeasonPrices, resolveSeasonToday117())
+      : ctx;
+    const data = pricingCtx.data;
     if (!data || !Array.isArray(data.bouquets) || typeof ctx.key !== 'string') return null;
     if (!sameFactors117(state.pair.factors, data.factors)) return null;
     const scope = state.pair.scope;
@@ -80,7 +84,7 @@ export function secondChoices117(state: Binding117, ctx: Catalog117, expected: S
           const sid = size.id;
           if (seenSizes.has(sid)) { ok = false; break; }
           seenSizes.add(sid);
-          if (part117(ctx, scope, { kind: 'bouquet', id: modelId, sizeId: sid }) === null) { ok = false; break; }
+          if (part117(pricingCtx, scope, { kind: 'bouquet', id: modelId, sizeId: sid }) === null) { ok = false; break; }
           const quoted = pricedSize117(bouquet, sid, data.supplies, data.factors, data.season);
           if (!quoted || !Array.isArray(quoted.lines) || !complete117(quoted.lines) || !Number.isSafeInteger(quoted.priceCents) || quoted.priceCents <= 0) { ok = false; break; }
           if (!firstSet) { firstSet = true; firstSizeId = sid; firstPrice = quoted.priceCents; firstLines = quoted.lines; }
