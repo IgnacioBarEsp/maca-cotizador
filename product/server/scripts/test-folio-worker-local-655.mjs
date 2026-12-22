@@ -226,10 +226,9 @@ try {
     const beforeMissing = api.length;
     await page.getByTestId('track-submit').click();
     await page.getByTestId('track-message').waitFor();
-    assert.match(await page.getByTestId('track-message').textContent(), /No pudimos consultar este folio/);
-    const missingBody = JSON.parse(String(api.slice(beforeMissing).find((call) => call.path.endsWith('/public/track'))?.body));
-    assert.equal(missingBody.code, '');
-    assert.notEqual(missingBody.code, CODE_PENDING);
+    assert.match(await page.getByTestId('track-message').textContent(), /abre el enlace de acceso que te envió el taller/);
+    await page.waitForTimeout(200);
+    assert.equal(api.length, beforeMissing);
     assert.equal(consoleLines.some((line) => line.includes(CODE_ACTIVE) || line.includes(CODE_PENDING)), false);
     assert.deepEqual(errors, []);
     await context.close();

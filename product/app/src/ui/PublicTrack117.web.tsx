@@ -3,6 +3,7 @@
 // textos son los literales de v1.17 del design; la respuesta trae solo lo de `PublicTrack117`, sin datos de nadie.
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { normalizeFolio117, type PublicTrack117 as PublicTrackData117 } from '../../../shared/src/domain/tracking117';
+import { landingUrl117 } from '../page/landingUrl117';
 import { trackStyle117 } from './trackStyle117';
 import { trackV118Style } from './trackV118Style';
 
@@ -13,6 +14,7 @@ export const TRACK_ACCESS_KEY118 = 'maca-track-access-v118';
 /** Clave heredada de v1.17 (código crudo sin vínculo a folio): solo se documenta, no se lee ni se escribe aquí. */
 export const TRACK_ACCESS_KEY117 = 'maca-track-access-v117';
 export const TRACK_NOT_FOUND117 = 'No pudimos consultar este folio. Revisa el número o pide al taller que active este pedido.';
+export const TRACK_NEED_ACCESS117 = 'Para consultar este folio abre el enlace de acceso que te envió el taller; si no lo tienes, pídelo al taller.';
 export const TRACK_NETWORK117 = 'No pudimos conectar con el taller. Intenta de nuevo.';
 export const TRACK_TOO_MANY117 = 'Demasiados intentos. Espera un momento e intenta de nuevo.';
 /** Refresco ligero mientras la pestaña está activa; se cancela al ocultarla, salir o cambiar de consulta. */
@@ -197,6 +199,11 @@ export function readStoredTrackCode117(folio?: string): string {
   const key = normalizeFolio117(folio);
   if (!key) return '';
   return readTrackAccessMap117()[key] ?? '';
+}
+
+/** Whether this tab has any v1.18 folio binding; never reads the raw v1.17 key. */
+function hasStoredTrackCode117(): boolean {
+  return Object.keys(readTrackAccessMap117()).length > 0;
 }
 
 export function clearStoredTrackCode117(folio?: string): void {
@@ -439,6 +446,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
   const boot = bootRef.current;
   const bindings = useRef<TrackAccessMap117>(boot.access);
   const pendingCode = useRef(boot.pendingCode);
+  const [hasAccess, setHasAccess] = useState<boolean>(Boolean(boot.code || boot.pendingCode || hasStoredTrackCode117()));
   const [folio, setFolio] = useState(boot.folio);
   const [phase, setPhase] = useState<Phase117>({ kind: 'form' });
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -529,21 +537,30 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
     setOffline(false);
     setPhoto(null);
     setFolio(typed);
-    setPhase({ kind: 'loading' });
-    if (!call) {
-      setPhase({ kind: 'error', message: TRACK_NETWORK117 });
-      return;
-    }
     const normalized = normalizeFolio117(typed);
     const key = normalized ?? typed.trim().toUpperCase();
     if (pendingCode.current && normalized) {
       bindings.current[normalized] = pendingCode.current;
       bindTrackAccess117(normalized, pendingCode.current);
       pendingCode.current = '';
+      setHasAccess(true);
     }
-    if (normalized) writeTrackFolioHash117(normalized);
     const code = bindings.current[key] ?? (normalized ? readStoredTrackCode117(normalized) : '');
-    if (normalized && code) bindings.current[normalized] = code;
+    if (!code) {
+      // Sin código ligado a este folio no se consulta al Worker ni se gasta un intento del límite público.
+      setPhase({ kind: 'error', message: TRACK_NEED_ACCESS117 });
+      return;
+    }
+    if (normalized) {
+      bindings.current[normalized] = code;
+      setHasAccess(true);
+      writeTrackFolioHash117(normalized);
+    }
+    setPhase({ kind: 'loading' });
+    if (!call) {
+      setPhase({ kind: 'error', message: TRACK_NETWORK117 });
+      return;
+    }
     const body = JSON.stringify({ folio: typed.trim(), code });
     const controller = newController();
     lookupCtrl.current = controller;
@@ -791,6 +808,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
           bindTrackAccess117(key, next.code);
         }
         pendingCode.current = '';
+        setHasAccess(true);
         clearTrackAccessFromUrl117();
         setFolio(next.folio);
         void lookup(next.folio);
@@ -804,6 +822,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
         active.current = null;
         signature.current = '';
         pendingCode.current = next.code.slice(0, 40);
+        setHasAccess(true);
         clearTrackAccessFromUrl117();
         setPhoto(null);
         setOffline(false);
@@ -814,7 +833,10 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
       }
       const key = normalizeFolio117(next.folio);
       const saved = (key ? bindings.current[key] : undefined) ?? readStoredTrackCode117(next.folio);
-      if (key && saved) bindings.current[key] = saved;
+      if (key && saved) {
+        bindings.current[key] = saved;
+        setHasAccess(true);
+      }
       if (saved) {
         void lookup(next.folio);
         return;
@@ -908,6 +930,16 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
               />
             </label>
             <small id="track560-help">Escribe el folio que aparece en tu tarjeta.</small>
+            {!hasAccess ? (
+              <div className="track118-access" data-testid="track-access-note">
+                <p>Para consultar tu pedido necesitas el folio y el enlace de acceso que te envió el taller.</p>
+                <p>
+                  <a href={landingUrl117().replace(/\/+$/, '') + '/#como-pedir'}>Volver a Cómo pedir</a>
+                  {' · '}
+                  <a href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
+                </p>
+              </div>
+            ) : null}
             {phase.kind === 'error' ? <p className="msg" role="alert" data-testid="track-message">{phase.message}</p> : null}
             {phase.kind === 'loading' ? <p role="status" data-testid="track-loading">Buscando tu pedido…</p> : null}
             <button type="submit" className="btn" data-testid="track-submit" disabled={phase.kind === 'loading' || !folio.trim()}>

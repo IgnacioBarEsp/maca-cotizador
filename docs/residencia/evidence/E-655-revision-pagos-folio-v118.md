@@ -1,0 +1,30 @@
+# E-655 - Pagos por revisar y consulta pública de folio v1.18
+
+Issue [#655](https://github.com/IgnacioBarEsp/maca-cotizador/issues/655), F25 y F26. Canon v1.18 (P-134, D-064) con datos ficticios. Sin push, despliegue, cambios remotos, D1/KV de producción ni clientes reales.
+
+## Pagos por revisar (F25)
+
+- La bandeja usa la libreta verde rayada con clip superior, el recibo dibujado «Todo cuadra» y el texto exacto de qué aparecerá ahí; conserva la lista con motivo, importe, clienta, folio y fecha, y la hoja existente para confirmar, anular con confirmación, corregir fecha y abrir el pedido.
+- Comparación saneada con la referencia privada final v1.18, sin versionarla ni enlazarla: se corrigió el clip y el fondo al canon de libreta verde rayada; el texto explicativo se oscureció un punto a `#414d44` para superar 4.5:1 también sobre la raya roja (4.96:1) sin alterar el resto del tema.
+- Contrato reutilizado sin endpoints, tablas, campos ni migraciones: pagos append-only, `paymentChecks117`, permiso `pedidos`, revisión vieja, reversa/reemplazo atómicos, idempotencia, dos sesiones, `Deshacer` de 8 s y avisos accionables.
+- Estados de carga, error, sin permiso, sin red, reintento y vacío cubiertos; nunca se presenta un fallo de red o permiso como lista vacía.
+
+## Consulta pública de folio (F26) y entrada desde la landing
+
+- `PublicTrack117` usa el canon de folio y el tema de la landing (Día/Noche) y conserva la ruta `/seguimiento`, el código solo en el fragmento y el cuerpo `{ folio, code }`, el mapa `maca-track-access-v118` por folio normalizado sin leer ni pisar la clave cruda v1.17, la foto solo con pedido activo, opt-in activo y fuente permitida, los estados cancelado/cerrado y la caducidad.
+- Sin acceso guardado ni código en el fragmento, la pantalla muestra que hacen falta el folio y el enlace enviado por el taller, con «Volver a Cómo pedir» y «Escribir por WhatsApp»; el texto de ayuda bajo el campo ya no repite esa explicación. Un enlace compartido válido no muestra el aviso ni suma pasos.
+- Al consultar un folio sin código ligado, la página corta localmente antes del `fetch`, anuncia la acción concreta de abrir el enlace del taller y no consume un intento del límite público. El servidor conserva el mismo 404 uniforme para las consultas que sí llegan con código ausente, incorrecto o de otro folio.
+- La landing enlaza dos veces a `/seguimiento` (Cómo pedir y pie) sin `.html` ni query. `landing/functions/seguimiento.js` responde `302` en la misma pestaña a `<PAGINA_API>/seguimiento`, sin query ni token y con `Location` sin fragmento para que el navegador conserve `#acceso=`; si `PAGINA_API` falta o es inválido, pasa al respaldo estático accesible `landing/seguimiento.html`, sin `meta` refresh ni scripts en línea, con folio + enlace del taller, retorno y WhatsApp. El paquete conserva la CSP sin `'unsafe-inline'` ni jsDelivr.
+
+## Verificación local
+
+- **App dirigida:** 9 archivos / 89 pruebas PASS; tras el ajuste visual de pagos, 3 archivos / 17 PASS (`paymentReviewV118` 3/3, `PublicTrack117` 13/13 con aviso sin acceso, enlace directo y corte local sin POST, `TrackOrder117.preview` 1/1). `npm run lint` y `tsc --noEmit` PASS.
+- **Servidor dirigido:** 4 archivos / 77 pruebas PASS (`tracking`, `payment-review`, `tracking-sync`, `health`). El ensayo `product/server/scripts/test-folio-worker-local-655.mjs` con Edge real y Worker local Miniflare D1/KV ficticio PASS: código por folio, POST real, foto ficticia, reintento, dos folios, recarga saneada, sin POST sin código, 404 uniforme y sin exposición. Suites completas previas del mismo change: shared 66/1081 y server 58/798 PASS (aviso conocido de cierre de workerd clasificado, no convertido en PASS).
+- **Edge F25/F26:** matriz 360/390/1280 px × Día/Noche, 100 % y 200 %, con datos ficticios: 0 fallos de contraste WCAG, 0 px de desborde, 0 palabras partidas, objetivos ≥48 px y 12 recorridos de teclado/foco/aria/Escape PASS. Capturas locales en Temp, no versionadas.
+- **Aviso sin acceso:** 12 combinaciones 360/390/1280 × Día/Noche × 100/200 %: 0 desborde, 0 palabras partidas, enlaces ≥48 px, contraste 8.24 Día / 6.46 Noche y ningún request de API.
+- **Landing:** `landing/qa-seguimiento.mjs` PASS en tres bloques: estático/función, navegación de los dos enlaces en Edge al Worker local sin sesión/query/request antes del código, y enlace compartido directo con un solo POST y sin pasos extra. `landing/qa-paquete.mjs` PASS en copia temporal: 87 referencias locales, 1 archivo de función y respaldo idénticos a la fuente, sin archivos internos, 3 scripts en línea con hash en CSP y sin `'unsafe-inline'`/jsDelivr. La copia usó marcadores locales para recursos ignorados por Git ausentes en este equipo; no se versionan ni equivalen a publicación.
+- **Vista previa local:** «Ver como cliente» abre con la proyección local y sin llamar a las rutas públicas.
+
+## Pendientes y reversa
+
+Quedan pendientes la revisión adversarial independiente (6.4), la integración conjunta con #651 en `3c448d17` (6.1; no se mezcla ni se declara probada), el archivo OpenSpec (6.6) y la publicación. La reversa de este change es revertir la UI/pruebas y retirar `landing/functions/seguimiento.js` y los enlaces nuevos (volviendo a `/seguimiento.html` si hace falta); no hay migración ni datos que limpiar.

@@ -133,6 +133,29 @@ describe('consulta pública de folio v1.18 (#655)', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('explains on a landing entry without access that folio and the workshop link are required and does not call the backend', async () => {
+    globals.sessionStorage = memoryStorage();
+    installBrowser('');
+    const fetcher = vi.fn(async () => jsonResponse(payload({ photo: false })));
+    await screen.mount(() => createElement(Track, { hash: '', fetcher: fetcher as unknown as typeof fetch }));
+    await settle(12);
+    const note = byTestId(screen.container, 'track-access-note');
+    expect(note).toBeTruthy();
+    expect(note?.textContent).toContain('necesitas el folio y el enlace de acceso que te envió el taller');
+    expect(note?.textContent).toContain('Volver a Cómo pedir');
+    expect(note?.textContent).toContain('Escribir por WhatsApp');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('does not show the landing access notice when the shared link carries the access code', async () => {
+    const fetcher = vi.fn(async () => jsonResponse(payload({ photo: false })));
+    await screen.mount(() => createElement(Track, { hash: `#acceso=${CODE}`, fetcher: fetcher as unknown as typeof fetch }));
+    await settle(12);
+    expect(byTestId(screen.container, 'track-folio')).toBeTruthy();
+    expect(byTestId(screen.container, 'track-access-note')).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('follows the Día/Noche theme and exposes the v1.18 public styles', async () => {
     globals.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     const fetcher = vi.fn(async () => jsonResponse(payload({ photo: false })));
@@ -166,10 +189,22 @@ describe('consulta pública de folio v1.18 (#655)', () => {
 
     await click(byTestId(screen.container, 'track-again')!);
     await submitFolio('D3-0200');
-    expect(calls).toHaveLength(2);
-    expect(JSON.parse(calls[1]!.body)).toEqual({ folio: 'D3-0200', code: '' });
-    expect(JSON.parse(calls[1]!.body).code).not.toBe(CODE);
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0]!.body).code).toBe(CODE);
+    expect(byTestId(screen.container, 'track-message')?.textContent).toContain('abre el enlace de acceso que te envió el taller');
     expect(readStoredTrackCode117('D3-0200')).toBe('');
+  });
+
+  it('corta localmente sin POST cuando el folio no tiene código ligado y pide abrir el enlace del taller', async () => {
+    globals.sessionStorage = memoryStorage();
+    const browser = installBrowser('');
+    const fetcher = vi.fn(async () => jsonResponse(payload({ photo: false })));
+    await screen.mount(() => createElement(Track, { hash: '', fetcher: fetcher as unknown as typeof fetch }));
+    await settle(12);
+    await submitFolio('D3-0999');
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(browser.location.hash).toBe('');
+    expect(byTestId(screen.container, 'track-message')?.textContent).toBe('Para consultar este folio abre el enlace de acceso que te envió el taller; si no lo tienes, pídelo al taller.');
   });
 
   it('binds legacy #acceso without folio once to the first submitted folio and recovers only that folio after reload', async () => {
@@ -190,16 +225,16 @@ describe('consulta pública de folio v1.18 (#655)', () => {
 
     await click(byTestId(screen.container, 'track-again')!);
     await submitFolio('D3-0200');
-    expect(JSON.parse(calls[1]!.body)).toEqual({ folio: 'D3-0200', code: '' });
-    expect(JSON.parse(calls[1]!.body).code).not.toBe(CODE);
+    expect(calls).toHaveLength(1);
+    expect(byTestId(screen.container, 'track-message')?.textContent).toContain('abre el enlace de acceso que te envió el taller');
     expect(readStoredTrackCode117('D3-0200')).toBe('');
 
     // Reload/back with the sanitized `#folio` fragment recovers only the code bound to that folio.
     await screen.unmount();
     await screen.mount(() => createElement(Track, { hash: '#folio=D3-0142', fetcher: fetcher as unknown as typeof fetch }));
     await settle(20);
-    expect(calls).toHaveLength(3);
-    expect(JSON.parse(calls[2]!.body)).toEqual({ folio: 'D3-0142', code: CODE });
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(calls[1]!.body)).toEqual({ folio: 'D3-0142', code: CODE });
   });
 
   it('keeps the v1.18 map under its own key without overwriting or reading the raw v1.17 session', async () => {
@@ -256,13 +291,14 @@ describe('consulta pública de folio v1.18 (#655)', () => {
     expect(JSON.parse(calls[0]!.body).code).toBe(CODE);
     await click(byTestId(screen.container, 'track-again')!);
     await submitFolio('D3-0200');
-    expect(JSON.parse(calls[1]!.body)).toEqual({ folio: 'D3-0200', code: '' });
+    expect(calls).toHaveLength(1);
+    expect(byTestId(screen.container, 'track-message')?.textContent).toContain('abre el enlace de acceso que te envió el taller');
     // A reload with storage blocked and a sanitized fragment cannot recover the code and does not guess another one.
     await screen.unmount();
     await screen.mount(() => createElement(Track, { hash: '#folio=D3-0142', fetcher: fetcher as unknown as typeof fetch }));
     await settle(12);
     expect(byTestId(screen.container, 'track-folio')).toBeTruthy();
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
   });
 
   it('updates on hash/history changes with the new folio code and removes access from the visible URL', async () => {

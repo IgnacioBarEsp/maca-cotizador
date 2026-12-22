@@ -8,21 +8,22 @@ export const reviewV118Style: string = `
 .review118 .reviewHead{align-items:baseline;justify-content:flex-start;gap:8px 14px}
 .review118 .reviewHead h1{font-family:var(--k-serif,Serif,Georgia,serif);font-weight:400;font-size:clamp(2rem,5vw,2.75rem);line-height:1.06;color:var(--k-ink,#183551);hyphens:none}
 .review118 .reviewCount{display:inline;padding:0;border:0;border-radius:0;background:none;color:var(--k-green,#286048);font:600 .9rem/1.3 var(--k-sans,"Segoe UI",system-ui,sans-serif);white-space:normal}
-.review118 .k23-caja{position:relative;isolation:isolate;box-sizing:border-box;margin-top:10px;padding:26px 20px 22px;border:1px solid #adc8b4;border-radius:18px;background:linear-gradient(180deg,#e8f2e9 0%,#d6e7da 58%,#c8dfce 100%);box-shadow:inset 0 1px 0 rgb(255 255 255/.55),0 14px 30px -22px rgb(24 53 37/.55);color:#173a2b;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal}
-.review118 .k23-clip{position:absolute;z-index:2;top:-13px;right:28px;width:22px;height:42px;border:2.5px solid #66766c;border-bottom:0;border-radius:11px 11px 0 0;box-shadow:0 2px 3px rgb(22 45 31/.25),inset 0 0 0 1px rgb(255 255 255/.22);pointer-events:none}
-.review118 .k23-clip::after{content:"";position:absolute;left:4px;right:4px;bottom:0;height:10px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#dbe5dd,#b6c8bc)}
+.review118 .k23-caja{position:relative;isolation:isolate;box-sizing:border-box;margin-top:10px;padding:26px 20px 22px;border:0;border-radius:6px;background:linear-gradient(90deg,transparent 2.4rem,rgb(196 64 64/.35) 2.4rem calc(2.4rem + 1px),transparent 0,transparent 2.65rem,rgb(196 64 64/.35) 2.65rem calc(2.65rem + 1px),transparent 0),repeating-linear-gradient(180deg,transparent 0 1.85rem,rgb(47 116 69/.16) 1.85rem calc(1.85rem + 1px)),#f4f8ef;box-shadow:0 1px 1px rgb(0 0 0/.08),0 14px 24px -18px rgb(30 60 40/.5);color:#173a2b;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal}
+.review118 .k23-clip{position:absolute;z-index:2;left:50%;top:-.75rem;width:4.6rem;height:1.6rem;margin-left:-2.3rem;border-radius:5px 5px 9px 9px;background:linear-gradient(180deg,#c9ccd0,#9aa0a6);box-shadow:inset 0 1px 0 rgb(255 255 255/.6),0 2px 3px rgb(0 0 0/.25);pointer-events:none}
+.review118 .k23-clip::after{content:"";position:absolute;left:1.1rem;right:1.1rem;top:.35rem;height:.45rem;border-radius:4px;background:#6f767d}
 .review118 .k23-caja p{margin:0}
-.review118 .k23-todo{display:grid;justify-items:center;gap:8px;text-align:center;padding:6px 0 2px;min-width:0}
-.review118 .k23-rec-art{display:block;width:min(180px,70%);height:auto;max-width:100%;filter:drop-shadow(0 10px 14px rgb(24 53 37/.16))}
-.review118 .k23-todo-t{margin:4px 0 0;font:400 clamp(1.65rem,5vw,2rem)/1.15 var(--k-serif,Serif,Georgia,serif);color:#173a2b;overflow-wrap:anywhere}
-.review118 .k23-todo-s{max-width:34rem;margin:0;font:400 .98rem/1.5 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:#315544;overflow-wrap:anywhere}
+.review118 .k23-todo{display:grid;justify-items:center;gap:.3rem;text-align:center;padding:.4rem .5rem 1rem;min-width:0}
+.review118 .k23-rec-art{display:block;width:min(12rem,60%);height:auto;max-width:100%}
+.review118 .k23-todo-t{margin:.2rem 0 0;font:italic 500 1.5rem/1.2 var(--k-serif,Serif,Georgia,serif);color:#2f7445;overflow-wrap:anywhere}
+.review118 .k23-todo-s{max-width:28rem;margin:0;font:400 .96rem/1.45 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:#414d44;overflow-wrap:anywhere}
 .review118 .k23-todo .btn{margin-top:8px;min-height:48px;min-width:min(100%,12rem);padding:12px 22px;border:1.5px solid #3d6652;border-radius:14px;background:transparent;color:#173a2b;font:600 1rem/1.2 var(--k-sans,"Segoe UI",system-ui,sans-serif);box-shadow:none;cursor:pointer}
 .review118 button{min-width:48px}
 .review118 .link{min-width:48px}
 .review118 .k23-todo .btn:focus-visible,.review118 .reviewRow:focus-visible,.review118 button:focus-visible{outline:3px solid var(--k-focus,#155eef);outline-offset:2px}
 .review118 .reviewList>p{margin:0 0 4px;font:400 .96rem/1.5 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:#315544;overflow-wrap:anywhere}
-.review118 .reviewRow{color:#173a2b;border-color:rgb(35 76 54/.3);min-height:64px;padding:12px 0;gap:10px}
-.review118 .reviewRow:hover{background:rgb(255 255 255/.22)}
+.review118 .k23-caja .reviewRow{background:rgb(255 255 255/.72);color:#173a2b;border:0;border-radius:6px;min-height:64px;padding:12px 10px;gap:10px}
+.review118 .k23-caja .reviewRow+.reviewRow{margin-top:4px}
+.review118 .k23-caja .reviewRow:hover{background:rgb(255 255 255/.9)}
 .review118 .reviewRowText strong{font:600 .98rem/1.35 var(--k-sans,"Segoe UI",system-ui,sans-serif);color:#173a2b;overflow-wrap:anywhere}
 .review118 .reviewRowText small{color:#315544;font:400 .86rem/1.4 var(--k-sans,"Segoe UI",system-ui,sans-serif);overflow-wrap:anywhere}
 .review118 .reviewRowText .reviewFolio{white-space:nowrap}
@@ -45,14 +46,13 @@ html.night .review118.review550{--review-ink:#f2e6d2;--review-line:#3b4f5c;backg
 html.night .review118 .reviewHead h1{color:#f2e6d2}
 html.night .review118 .back{color:#c8dfee}
 html.night .review118 .reviewCount{color:#a9d8b7}
-html.night .review118 .k23-caja{border-color:#5b7a69;background:linear-gradient(180deg,#263d34 0%,#20342c 58%,#1b2e27 100%);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),0 14px 30px -22px #000000a6;color:#e8f1e6}
-html.night .review118 .k23-clip{border-color:#9fb3a7;box-shadow:0 2px 3px #00000066,inset 0 0 0 1px rgb(255 255 255/.12)}
-html.night .review118 .k23-clip::after{background:linear-gradient(180deg,#355247,#263e35)}
-html.night .review118 .k23-todo-t{color:#e8f1e6}
-html.night .review118 .k23-todo-s,html.night .review118 .reviewList>p,html.night .review118 .reviewRowText small{color:#cdc6b8}
+html.night .review118 .k23-caja{border-color:transparent;background:repeating-linear-gradient(180deg,transparent 0 1.85rem,rgb(140 200 160/.1) 1.85rem calc(1.85rem + 1px)),#1f2a23;box-shadow:inset 0 1px 0 rgb(255 255 255/.08),0 14px 30px -22px #000000a6;color:#e8f1e6}
+html.night .review118 .k23-caja .reviewRow{background:rgb(255 255 255/.05);border-color:transparent}
+html.night .review118 .k23-caja .reviewRow:hover{background:rgb(255 255 255/.1)}
+html.night .review118 .k23-todo-t{color:#8fd1a2}
+html.night .review118 .k23-todo-s,html.night .review118 .reviewList>p,html.night .review118 .reviewRowText small{color:#c3cec6}
 html.night .review118 .reviewRow,html.night .review118 .reviewRowText strong{color:#f2e6d2}
-html.night .review118 .reviewRow{border-color:#3b5b4c}
-html.night .review118 .reviewRow:hover{background:rgb(255 255 255/.05)}
+html.night .review118 .reviewRow{min-height:64px;padding:12px 10px;gap:10px}
 html.night .review118 .reviewWallet{color:#a9d8b7}
 html.night .review118 .k23-todo .btn{color:#e8f1e6;border-color:#9fb3a7}
 html.night .review118.issue550 .issuePanel{background:#20323f;border-color:#3b4f5c;color:#f2e6d2}
@@ -62,10 +62,13 @@ html.night .review118.issue550 .issuePanel select,html.night .review118.issue550
 html.night .review118.issue550 .issuePanel .btn.light{color:#c8dfee;border-color:#90a2aa}
 html.night .review118.issue550 .issuePanel .link{color:#c8dfee}
 html.night .review118 .k23-todo .btn:focus-visible,html.night .review118 .reviewRow:focus-visible,html.night .review118 button:focus-visible{outline-color:#c8dfee}
+@media (forced-colors:active){
+  .review118 .k23-caja{background:Canvas!important;border:1px solid CanvasText!important}
+  .review118 .k23-clip{display:none}
+}
 @media (max-width:520px){
   .review118 .wrap{padding:20px 16px 28px}
-  .review118 .k23-caja{padding:24px 14px 18px;border-radius:16px}
-  .review118 .k23-clip{right:18px}
+  .review118 .k23-caja{padding:24px 14px 18px;border-radius:6px}
   .review118 .reviewRow{align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){

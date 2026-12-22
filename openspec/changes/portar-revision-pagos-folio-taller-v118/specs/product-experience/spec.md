@@ -53,6 +53,12 @@ The v1.18 public folio consultation SHALL follow the landing folio canon and the
 - **AND WHEN** the order is expired, turned off, deleted, anonymized, or past the retention period
 - **THEN** the server and page answer with the same not-found result used for an unknown folio or wrong code
 
+#### Scenario: Folio without a bound access code
+
+- **WHEN** someone submits a folio that has no access code bound to it in the tab or fragment
+- **THEN** the page stops locally before any tracking request, announces the concrete action of opening the workshop link, keeps the code lookup out of the public attempt limit, and does not guess another folio's code
+- **AND** the server keeps the same uniform not-found response for attempted lookups that do arrive with a missing, wrong, or unknown code
+
 ### Requirement: Consulta pública v1.18 shows photos only for active opted-in orders and uses a local preview
 
 The public folio page and the local «Ver como cliente» preview SHALL show a photo only when the order is active (`confirmado`, `en_produccion`, `listo`, or `en_camino` for delivery), the order's tracking opt-in is active, a photo key is explicitly chosen, and its source is still allowed (a shared quote photo with sharing active or the bouquet photo) and is not a reference or private photo. They SHALL NEVER show a photo for a pending order, including `pendiente_anticipo` («Aceptada · Falta apartar»), a cancelled order, a delivered/closed order, an expired or retention-closed order, an anonymized or deleted order, tracking off, no chosen key, a withdrawn or private source, or a reference photo. The same shared guard SHALL govern the photo boolean and photo response of both existing public endpoints and the local preview. The local preview SHALL be built locally with the same public projection and SHALL NOT call the public tracking or photo endpoints. Neither the public page nor the preview SHALL receive or render money, balance, address, contacts, client or recipient names, card message, notes, internal ids, capture instants, or reference photos.
@@ -77,6 +83,26 @@ The public folio page and the local «Ver como cliente» preview SHALL show a ph
 
 - **WHEN** the order contains fictional total, payments, address, recipient, phone, card message, notes, internal ids, or reference photos
 - **THEN** none of those values appears in the public response, the public page, or the local preview
+
+### Requirement: Landing entry reaches the public folio page without duplicating the app or weakening the code contract
+
+The landing SHALL expose at least two entry links to `/seguimiento` (Cómo pedir and footer) without `.html`, token, or query. A Pages Function SHALL redirect `/seguimiento` in the same tab to the `/seguimiento` route already served by the Workshop Worker using the existing `PAGINA_API` configuration, keeping the URL fragment untouched so a shared `#acceso=` link keeps working and a generic entry performs no tracking API request until a code exists. If `PAGINA_API` is missing or invalid, SHALL serve an accessible static fallback (`landing/seguimiento.html`) that explains the need for both the folio and the workshop access link, with the existing return to «Cómo pedir» and WhatsApp contact, without a `meta` refresh or inline script that breaks CSP. The public screen SHALL show that same folio-plus-workshop-link requirement when opened without saved access or fragment code, with return/contact links, and SHALL never promise lookup by folio alone. A direct shared link carrying a valid fragment code SHALL open directly without extra steps or landing detour. #653 SHALL NOT modify `seguimiento.html`.
+
+#### Scenario: Generic landing entry opens the public page
+
+- **WHEN** someone uses the «Cómo pedir» or footer link on the landing without an access fragment
+- **THEN** the browser follows the same-tab redirect to the Worker `/seguimiento` page with no token or query
+- **AND** the page shows the folio-plus-workshop-link notice and sends no tracking API request, with no session required
+
+#### Scenario: Shared link keeps the code contract
+
+- **WHEN** the workshop link with `#acceso=` is opened directly
+- **THEN** the public page uses the existing fragment/body contract without detour or extra steps, and the landing redirect preserves that fragment when it is used on `/seguimiento`
+
+#### Scenario: Fallback without landing API configuration
+
+- **WHEN** `PAGINA_API` is absent or invalid
+- **THEN** the landing serves the accessible `seguimiento.html` fallback with folio-plus-link wording, «Volver a Cómo pedir» and WhatsApp, without inline scripts or meta refresh
 
 ### Requirement: Pagos por revisar and consulta pública v1.18 meet accessibility, themes, and reflow minimums
 
