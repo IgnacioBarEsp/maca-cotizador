@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "node ./.project-constructor/openspec.mjs validate portar-fechas-ventas-pagina-taller-v118 --strict --no-interactive: PASS tras corregir la spec; pendiente repetir tras cualquier ajuste final.",
+      "evidence": "node ./.project-constructor/openspec.mjs validate portar-fechas-ventas-pagina-taller-v118 --strict --no-interactive: PASS tras el rebase sobre 074e3655 y actualizacion documental (E-653).",
       "justification": null,
       "profileCondition": null
     },
@@ -46,8 +46,8 @@
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": "Pendiente de implementación: pruebas dirigidas de Fechas, Ventas y Mi página con datos ficticios, después de la base compartida.",
+      "status": "passed",
+      "evidence": "Vitest dirigido app 12 archivos/199 PASS (MyPage117, Dates117, pageStore117, dateStore117, sales117, salesRead117, recovered, deviceNotices, accountLink, cuentaV118, orders118.mounted, flowContract) y Edge v1.18: orders 62 capturas/0 errores y cuenta 6/6 PASS (E-653).",
       "justification": null,
       "profileCondition": "ui"
     },
@@ -74,22 +74,22 @@
     },
     {
       "id": "contract-tests",
-      "status": "pending",
-      "evidence": "Pendiente: entidades laterales versionadas calendarMeta118/pageMeta118, validación, permisos, proyección pública aditiva y compatibilidad v1.17 congelada.",
+      "status": "passed",
+      "evidence": "Vitest shared/server post-rebase: public-page117, landing-pagina-datos, sidecars118, v117-frozen-compat, public-page Workerd/D1, page117-sync y sidecars118 PASS (E-653).",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "error-path-tests",
-      "status": "pending",
-      "evidence": "Pendiente: versión/ID inválidos, lateral huérfano, entradas inválidas, revisión obsoleta, sesión revocada, foto de referencia y fallo de escritura.",
+      "status": "passed",
+      "evidence": "Pruebas negativas shared/server/app: bad_id, version invalida, duplicados, campos extra, tombstone stale_revision, foto de referencia, revision obsoleta, sesion revocada y retencion ante Worker anterior PASS (E-653).",
       "justification": null,
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": "Pendiente: lector y escritor v1.17 congelados frente a registros nuevos (canónicos + laterales), old writer posterior, IDs/versiones estables, respuesta pública antigua y rollback de código sin instantánea.",
+      "status": "passed",
+      "evidence": "Fixtures v1.17 congelados por SHA-256 y blob Git (dates117/page117, identicos al Worker prod 4c8b214d); lector/escritor congelados, op v1.17 exacta, old writer, fallback landing y rollback sin snapshot PASS (E-653).",
       "justification": null,
       "profileCondition": "backend-api"
     },
@@ -102,15 +102,15 @@
     },
     {
       "id": "migration-forward-test",
-      "status": "pending",
-      "evidence": "Pendiente: sin migración de esquema; comprobar lectura/escritura de canónicos y laterales con D1 local sintética y despliegue Worker→web.",
+      "status": "passed",
+      "evidence": "Sin migracion de esquema; Workerd/D1 local post-rebase crea y lee canonicos y laterales con el Worker nuevo y el publico responde capacidad/vacio explicito; E-653.",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": "Pendiente: rollback sólo de código sin instantánea: web y luego Worker, canónicos y laterales intactos, re-despliegue reaplica válidos y descarta huérfanos.",
+      "status": "passed",
+      "evidence": "Rollback local sintetico sin snapshot documentado: Worker v1.17 ignora laterales y el lector nuevo cae al paquete con legado; tras edicion v1.18 se exige roll-forward o Worker compatible con capacidad/sidecar F21 (design.md, runbook y E-653).",
       "justification": null,
       "profileCondition": "data-migration-sync"
     },
@@ -123,8 +123,8 @@
     },
     {
       "id": "concurrency-or-retry-tests",
-      "status": "pending",
-      "evidence": "Pendiente: CAS/reintentos de laterales, concurrencia de dos teléfonos en fechas/página, rebase de listas y poda segura de huérfanos.",
+      "status": "passed",
+      "evidence": "CAS y conflicto entre dos telefonos en sidecars/pageStore; fusion por campo de metadatos, retencion y reintento tras Worker anterior PASS (E-653).",
       "justification": null,
       "profileCondition": "data-migration-sync"
     }
@@ -173,9 +173,9 @@
     {
       "id": "v117-frozen-compatibility",
       "kind": "automatic",
-      "status": "pending",
-      "ref": "openspec/changes/portar-fechas-ventas-pagina-taller-v118/tasks.md",
-      "justification": "Pendiente: lector y escritor v1.17 congelados frente a registros nuevos, old writer posterior, IDs/versiones estables y rollback sin instantánea, todo local y sintético.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+      "justification": "Fixtures congelados v1.17 (9dad1011) fijados por SHA-256 y blob Git, identicos al Worker prod 4c8b214d; suite shared y app PASS post-rebase. Prueba independiente de lector congelado citada en E-653.",
       "profileCondition": "data-migration-sync"
     },
     {
@@ -261,9 +261,9 @@
   ],
   "rollback": {
     "strategy": "Revertir sólo código: primero la Web nueva y después, si aplica, el Worker. Conservar canónicos y laterales calendarMeta118/pageMeta118 en records; no restaurar ninguna instantánea ni sobrescribir escrituras posteriores de v1.17. La web v1.17 lee/escribe JSON canónicos sin tocar laterales; al re-desplegar la versión nueva se reaplican laterales válidos por ID+versión y se ignoran/podan huérfanos. Probar con lector/escritor v1.17 congelados y datos ficticios locales.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Se verificará con prueba local sintética de rollback y re-despliegue tras la implementación; no se ejecutó todavía."
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md",
+    "justification": "Rollback de codigo sin snapshot probado con lector/escritor v1.17 congelados, old writer, laterales intactos y redespliegue; Workerd/D1 mismo D1 con fallback legado. Limite F21: tras ocultar o decidir vacio v1.18, no hacer rollback puro a Worker v1.17 con Pages nuevo; mantener Worker compatible (roll-forward), documentado en design.md y runbook."
   },
   "adversarialReview": {
     "status": "pending",

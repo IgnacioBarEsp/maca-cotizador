@@ -27,17 +27,24 @@
 - `git hash-object` de ambos fixtures coincide con los blobs de `9dad1011`; una prueba independiente confirmó que esos blobs son idénticos a los del Worker de producción `4c8b214d`. La prueba local verifica los SHA-256 y ejecuta los lectores/escritores congelados `readDates547`, `encodeDates547`, `checkSettingPage117`, `readSettingPage117`, `readModelPage117`, `checkPagePosts117` y `readPagePosts117` frente a canónicos nuevos y laterales.
 - Vitest local compartido 4.1.12: 59/59 en la corrida dirigida reportada por la revisión; suite completa local 69 archivos, 1098/1098 PASS.
 
-## QA local ejecutada
+## Rebase sobre main `074e3655` (#648/#662/#664/#665)
+
+- Commits rebasados: `cb302e45` (F19–F21) y `0c575f49` (freeze Pages/legado). Sin push ni despliegue.
+- Conflictos resueltos en `types.ts`, `dictionary.ts`, `server/src/sync.ts`, `recovered.ts`, `deviceNotices.ts` y `10-flujos.md`: se conservan las reglas de main `orderMarks118`/`validateOrderCancel118` y las entidades laterales `calendarMeta118`/`pageMeta118`, validaciones `pageMeta`, fotos de referencia y reglas de creación v1.18. Ambos bloques de `pageMetaKeys118` y `validateOrderCancel118` coexisten.
+- `10-flujos.md` toma los conteos reales de `FLOWS.guarded`: 131 acciones (confirmar 59, deshacer 44, sin-guardar 12, inverso 16). `flowContract` pasa 11/11.
+- `landing/seguimiento.html` no se tocó; #655 mantiene su followup.
+
+## QA dirigida post-rebase
 
 - `product/shared`: `npm test` → 69 archivos, 1098 pruebas PASS.
-- `product/server`: dirigidas `test/public-page.test.ts`, `test/page117-sync.test.ts`, `test/sidecars118.test.ts` → 3 archivos, 52 pruebas PASS (incluye el caso Worker nuevo + D1 y el tombstone).
-- `product/app`: `src/page/pageStore117.test.ts` → 29 pruebas PASS (incluye destacada que conserva `publishedBouquets`, fusión por campo de metadatos y conflicto entre teléfonos, tombstone local y retención ante Worker anterior).
-- Typecheck de `product/app` y `product/server`: PASS.
-- Lint de `product/app`: PASS.
-- OpenSpec estricto local del change: PASS. `residency:state:check --change portar-fechas-ventas-pagina-taller-v118`: PASS. `acceptance:map:check`: PASS (725 de 1438 escenarios con cobertura, 31 parciales).
-- La corrida completa de `product/app` bajo carga paralela dio 3423 PASS y 3 timeouts en pruebas ajenas y pesadas (contrato visual y sesión); las tres pasan dirigidas y aisladas con hasta 120 s. La corrida completa de `product/server` quedó bloqueada por el fallo común de `workerd` al cancelar peticiones colgadas; las pruebas dirigidas de las superficies tocadas pasan.
+- `product/app` dirigido → 12 archivos, 199 pruebas PASS: `flowContract`, `MyPage117`, `Dates117`, `pageStore117`, `dateStore117`, `sales117`, `salesRead117`, `recovered`, `deviceNotices`, `accountLink`, `cuentaV118` y `orders118.mounted`.
+- `product/app` Edge v1.18: `test-orders-v118.mjs` → 62 capturas, 0 errores; `test-cuenta-118.mjs` → 6/6 PASS.
+- Typecheck de `product/app`, `product/server` y `product/shared`: PASS. Lint de `product/app`: PASS.
+- `product/server` Workerd/D1 local dirigido → 4 archivos, 73 pruebas PASS (`public-page`, `page117-sync`, `sidecars118`, `paired-quote117`). Incluye el compañero v1.18 escribiendo `pageMeta118` en D1, vacío autoritativo con capacidad, el mismo D1 sin lateral cayendo al paquete legado, la op v1.17 exacta sin lateral, tombstones y retención.
+- OpenSpec estricto local del change, `residency:state:check --change portar-fechas-ventas-pagina-taller-v118` y `acceptance:map:check`: PASS.
+- Evidencia previa de la preview `2e49df94`: 22 ramos con Worker legado, 0 ramos y 1 lectura con respuesta marcada interceptada, 0 errores JS; 107 referencias/CSP/4 primeras pinturas sin diferencias; 59/59 compartido. Referencia independiente de los blobs congelados contra el Worker prod `4c8b214d`.
 
-## Pendiente
+## Freeze y pendiente
 
-- Comparación Edge del taller (F19/F20/F21) y Worker local sobre el mismo D1; sin datos reales.
-- Cierre de la revisión adversarial y archivo final; sin commit, push ni publicación de Pages `main`.
+- El freeze v1.17 permanece intacto tras el rebase: `dates117.ts` y `page117.ts` conservan sus blobs y SHA-256 fijados; el lector congelado se validó contra producción.
+- Pendiente: cierre de la revisión adversarial y archivo final del change. Sin push, deploy ni publicación de Pages `main`.
