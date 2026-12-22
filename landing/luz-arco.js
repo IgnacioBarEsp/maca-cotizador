@@ -758,7 +758,7 @@
     return true;
   }
   const intentar = () => { if (!montar()) window.setTimeout(intentar, 150); };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", intentar); else intentar();
+  window.MacaListo.then(intentar);
 })();
 
 // Ignacio (9 dic): en el celular, sostener la luna abría el menú de la foto de atrás (Chrome en Android busca una

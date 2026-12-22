@@ -2833,7 +2833,7 @@ body[data-active-view="nosotras"] :is(.header-bg, .petals-layer) { display: none
 body[data-active-view="nosotras"] .brand-link picture {
   display: block;
   background: #2E4A63;
-  mask: url("assets/maca-wordmark-440.webp") center / contain no-repeat;
+  mask: url("assets/maca-wordmark-372.webp") center / contain no-repeat;
 }
 
 body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
@@ -3259,6 +3259,13 @@ html[data-fase="madrugada"] body[data-atmosphere="noche"] #view-nosotras { --fou
 @media (max-width: 679px) and (prefers-reduced-motion: no-preference) {
   .has-founder-motion .founder-frame { padding-top: max(101px, min(13dvh, 114px)); }
   .has-founder-motion [data-founder-panel] { padding-top: 8px; }
+  /* #663: título y fotos caben juntos bajo las pestañas. Antes medían más que el panel y, centrados, el título se subía a
+     la línea. Las fotos toman el alto que sobra, hasta el mismo tope. */
+  .has-founder-motion .founder-workshop {
+    padding-top: 20px;
+    grid-template-rows: auto minmax(0, min(53dvh, 455px));
+  }
+  .has-founder-motion .founder-workshop .workshop-photos { height: 100%; }
   #view-nosotras[data-founder-gestures] :is(.r3-nosotras-entrada, .founder-sticky) {
     touch-action: pan-x pinch-zoom;
   }
@@ -4103,3 +4110,7 @@ body[data-atmosphere] .ig-stage-error { color: var(--cielo-card-ink, #DCE6EE); }
     display: none;
   }
 }
+
+/* Aviso visible cuando un apartado tarda o no llega y no hay cortina (menos movimiento, «atrás») (#663). */
+#view-announce.is-a-la-vista { position: fixed; z-index: 60; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: max-content; max-width: min(calc(100vw - 32px), 420px);
+  height: auto; margin: 0; padding: 12px 18px; overflow: visible; clip: auto; clip-path: none; white-space: normal; border-radius: 16px; background: #2E4A63; color: #FFFDF7; font-size: 1rem; line-height: 1.4; box-shadow: 0 12px 32px rgba(10, 18, 28, .28); }

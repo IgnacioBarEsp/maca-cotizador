@@ -10,6 +10,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 21 de diciembre de 2026: la landing carga y responde más rápido
 
+- **Landing (#663).** El ramo abierto pone su texto sobre el escenario y entra al 3D al jalar el botón hacia abajo; ahí se gira con un dedo y se acerca con dos. En Nosotras, «Manos que crean» ya no se encima en la línea de las pestañas, y PageSpeed deja de señalar lo que dependía de la página. La evidencia está en [E-663](../evidence/E-663-landing-3d-y-avisos.md).
 - **Landing (#650).** Se ve igual y trabaja menos: en un Galaxy S21 ya no se traba al cargar, Atardecer se desliza a 46 cuadros por segundo en lugar de 26 y una segunda visita no vuelve a pedir lo que ya tiene. La evidencia está en [E-650](../evidence/E-650-landing-rapida.md).
 
 ## 16 de diciembre de 2026 — Escaparate público actualizado

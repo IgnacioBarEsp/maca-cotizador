@@ -17,6 +17,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-629 · Reunir y separar fichas](E-629-reunir-separar-fichas-v117.md)
 - [E-635 · Descartar y recuperar un borrador](E-635-descartar-borrador-v117.md)
 - [E-636 · Retrato privado y Contactar](E-636-retrato-contacto-v117.md)
+- [E-663 · Landing: 3D amplio y avisos de PageSpeed](E-663-landing-3d-y-avisos.md) — [#663](https://github.com/IgnacioBarEsp/maca-cotizador/issues/663): espacio y gestos del 3D, título de Nosotras, PageSpeed antes y después, seguridad y teclado.
 - [E-650 · Landing más rápida](E-650-landing-rapida.md) — [#650](https://github.com/IgnacioBarEsp/maca-cotizador/issues/650): mediciones en Galaxy S21 y Lighthouse antes y después, comparación visual y aviso sobre Mi página.
 - [E-640 · Preparación del despliegue p7](E-640-activacion-taller-p7-v117.md)
 

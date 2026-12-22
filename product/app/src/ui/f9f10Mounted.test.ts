@@ -73,8 +73,9 @@ async function fixture(records: LocalRecord[], admin = true) {
   return { store, deps, props, load };
 }
 
-beforeEach(() => { vi.restoreAllMocks(); });
-afterEach(() => { delete process.env.EXPO_PUBLIC_QUOTE_MARKS118_ENABLED; });
+// La agenda usa el día de hoy: sin fijarlo, los pedidos del 21 dejan de verse al día siguiente.
+beforeEach(() => { vi.restoreAllMocks(); vi.setSystemTime(NOW); });
+afterEach(() => { vi.useRealTimers(); delete process.env.EXPO_PUBLIC_QUOTE_MARKS118_ENABLED; });
 
 describe('Mis pedidos v1.18 (#648)', () => {
   it('lists delivered rows with stamp, total and rest, archives and unarchives with effective exclusion, and trashes with Deshacer', async () => {

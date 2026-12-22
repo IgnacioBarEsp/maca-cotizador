@@ -15,10 +15,10 @@ const requestFor = (url, method = 'GET') => new Request(url, { method });
 const nextFallback = () => new Response('fallback', { status: 200 });
 
 const index = await readFile(path.join(root, 'index.html'), 'utf8');
-const landings = await readFile(path.join(root, 'landings.js'), 'utf8');
+const landings = await readFile(path.join(root, 'landings-vistas.js'), 'utf8');
 const fallback = await readFile(path.join(root, 'seguimiento.html'), 'utf8');
 assert.equal((index.match(/href="\/seguimiento"/g) || []).length, 2, 'index.html debe tener dos enlaces /seguimiento');
-assert.equal((landings.match(/href="\/seguimiento"/g) || []).length, 2, 'landings.js debe tener dos enlaces /seguimiento');
+assert.equal((landings.match(/href="\/seguimiento"/g) || []).length, 2, 'landings-vistas.js debe tener dos enlaces /seguimiento');
 assert.equal(index.includes('/seguimiento.html'), false);
 assert.equal(landings.includes('/seguimiento.html'), false);
 assert.equal(fallback.includes('necesitas el folio y el enlace de acceso que te envió el taller'), true);

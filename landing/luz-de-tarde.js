@@ -709,10 +709,16 @@
       dialogCloseBtn.addEventListener("click", requestSmoothDialogClose, true);
     }
     if (dialogEl) {
+      // Las mismas reglas de app.js: el velo cierra si ahí empezó y terminó el toque, y desde el 3D se vuelve primero a la foto.
+      let enVelo = false;
+      dialogEl.addEventListener("pointerdown", (event) => { enVelo = event.target === dialogEl; }, { passive: true });
+      dialogEl.addEventListener("pointerup", (event) => { enVelo &&= event.target === dialogEl; }, { passive: true });
       dialogEl.addEventListener("click", (event) => {
-        if (event.target === dialogEl) requestSmoothDialogClose(event);
+        if (event.target === dialogEl && enVelo) requestSmoothDialogClose(event);
       }, true);
-      dialogEl.addEventListener("cancel", requestSmoothDialogClose, true);
+      dialogEl.addEventListener("cancel", (event) => {
+        if (!dialogEl.classList.contains("is-3d-amplio")) requestSmoothDialogClose(event);
+      }, true);
     }
 
     /* ---------- Animación suave al hacer scroll para ramas y cielo estrellado ---------- */
@@ -1659,9 +1665,11 @@
       });
       el.querySelectorAll(".motivo-egg-kicker > span, .motivo-egg-line").forEach(recorrer);
     };
-    const showMotivoEgg = () => {
+    const showMotivoEgg = async () => {
       // Una vez en cada carga de la página (Ignacio, 10 dic: «que se active cada vez que reinicies la página»).
       if (motivoEggVisto) return;
+      // Sus estilos llegan con la hoja completa (#663); la página en reposo no los trae.
+      if (!await window.MacaCarga.completos() || motivoEggVisto || document.documentElement.dataset.fase !== "madrugada") return;
       macaRuntime.loadMadrugadaFont();
       window.clearTimeout(motivoEggHideTimer);
       window.clearTimeout(motivoEggRemoveTimer);
@@ -2244,7 +2252,7 @@
       }
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    window.MacaListo.then(() => {
       const root = document.documentElement;
       if (!root.hasAttribute("data-intro")) {
         offerMusicAfterIntro();
@@ -2256,10 +2264,11 @@
         offerMusicAfterIntro();
       });
       observer.observe(root, { attributeFilter: ["data-intro"] });
-    }, { once: true });
+    });
     settings.setAttribute("aria-description", "Al abrir por primera vez empieza la música.");
     settings.addEventListener("click", (event) => {
-      if (event.isTrusted && !hasOpenedSettingsThisVisit) {
+      // Un toque guardado mientras llegaban los estilos se repite por código: cuenta si la persona ya tocó la página.
+      if ((event.isTrusted || navigator.userActivation?.hasBeenActive) && !hasOpenedSettingsThisVisit) {
         hasOpenedSettingsThisVisit = true;
         settings.removeAttribute("aria-description");
         if (!requested) toggleMusic(event);

@@ -9,10 +9,14 @@
 
 # Instagram está permitido en script-src para cargar embed.js en la vista Redes.
 # script-src (X-02, #247): model-viewer y el decodificador Draco viven en vendor/
-# con la versión en la ruta, así que no se permite ningún CDN. Los tres <script>
-# en línea de index.html van por hash sha256 en lugar de 'unsafe-inline';
-# node landing/qa-paquete.mjs falla si un script en línea cambia y su hash no.
-# Para recalcularlos: el mismo script imprime los hashes esperados.
+# con la versión en la ruta, así que no se permite ningún CDN. Cada <script> en
+# línea va por su hash sha256; node landing/qa-paquete.mjs falla si uno cambia y su
+# hash no, e imprime los esperados. 'strict-dynamic' (#663) deja cargar lo que esos
+# scripts piden y hace que 'self', Instagram y 'unsafe-inline' solo cuenten en
+# navegadores viejos que no entienden huellas.
+# require-trusted-types-for (#663): el primer script de index.html define la política
+# «default», que rechaza HTML con scripts y direcciones de script ajenas.
+# Cross-Origin-Opener-Policy (#663): otra ventana no puede manejar esta página.
 #
 # script-src incluye 'wasm-unsafe-eval' (no 'unsafe-eval'): el visor 3D usa
 # <model-viewer>, que carga el decodificador Draco de vendor/ y compila su
@@ -26,11 +30,12 @@
 #
 # Las fuentes son locales (fuentes.css, #230): no se permiten hosts de Google Fonts.
 /*
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'sha256-OlIo66QRj5Q6iV0e52OcQRdr+QRACfUM0pgEksanXfc=' 'sha256-zEqEEHLKm+b00BcGEI1Bi+Pzj504dHSmi/yk4QEC9xE=' 'sha256-4ohBWeu97/Dhx0Md9p7qvUNbFWTHmjKn8/HV1pVvFYY=' 'wasm-unsafe-eval' https://www.instagram.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' blob:; worker-src 'self' blob:; frame-src https://www.instagram.com https://www.facebook.com; manifest-src 'self'; upgrade-insecure-requests
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'strict-dynamic' 'sha256-Ma5JCyLLpz+1yHO7w7gR1hopkkUM8Z86Ak33v6scjuc=' 'sha256-OlIo66QRj5Q6iV0e52OcQRdr+QRACfUM0pgEksanXfc=' 'sha256-zEqEEHLKm+b00BcGEI1Bi+Pzj504dHSmi/yk4QEC9xE=' 'sha256-EhdOPdgo1LrLV5hH6pJ1S9SmDkqnpxC9TPU6nefwD0E=' 'sha256-+qNAU3RKKrn04qCp1LwH01FOm9jHRCQwl6qbTx28Y8k=' 'wasm-unsafe-eval' 'self' https://www.instagram.com 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' blob:; worker-src 'self' blob:; frame-src https://www.instagram.com https://www.facebook.com; manifest-src 'self'; require-trusted-types-for 'script'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Cross-Origin-Opener-Policy: same-origin
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), xr-spatial-tracking=(), browsing-topics=()
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), xr-spatial-tracking=()
   X-Frame-Options: DENY
 
 # Cache largo solo para assets con nombre estable versionado por carpeta.

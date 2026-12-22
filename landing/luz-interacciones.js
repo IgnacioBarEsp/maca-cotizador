@@ -2564,9 +2564,5 @@
       whenReady(boot);
     }
   };
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start, { once: true });
-  } else {
-    start();
-  }
+  window.MacaListo.then(start);
 })();

@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**733 de 1682 escenarios con cobertura** y 99 con cobertura parcial en las 23 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**733 de 1695 escenarios con cobertura** y 99 con cobertura parcial en las 24 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -166,6 +166,20 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Platform evidence is precise and reproducible | The web smoke passes | sin cobertura |
 | Platform evidence is precise and reproducible | A physical device is unavailable | sin cobertura |
 
+### [landing-3d-interaction](../../openspec/specs/landing-3d-interaction/spec.md)
+
+| Requisito | Escenario | Evidencia |
+| --- | --- | --- |
+| Jalar para ver en 3D | Jalar hacia abajo | sin cobertura |
+| Jalar para ver en 3D | Arrepentirse a medio camino | sin cobertura |
+| Jalar para ver en 3D | Sin jalar | sin cobertura |
+| Jalar para ver en 3D | Letra muy grande | sin cobertura |
+| Escenario amplio para girar un ramo | Girar con un dedo en el celular | sin cobertura |
+| Escenario amplio para girar un ramo | Acercar con dos dedos | sin cobertura |
+| Escenario amplio para girar un ramo | Ningún ramo se corta al girar | sin cobertura |
+| Salir del 3D sin perder el ramo | Atrás en el celular | sin cobertura |
+| Salir del 3D sin perder el ramo | Menos movimiento | sin cobertura |
+
 ### [landing-loading-states](../../openspec/specs/landing-loading-states/spec.md)
 
 | Requisito | Escenario | Evidencia |
@@ -182,6 +196,9 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Primera pintura sin esperar hojas de estilo | Regla crítica ausente | sin cobertura |
 | Una segunda visita reutiliza lo descargado | Volver a la página | sin cobertura |
 | Una segunda visita reutiliza lo descargado | Versión nueva | sin cobertura |
+| Lo que la portada no usa llega después | Llega la hoja completa | sin cobertura |
+| Lo que la portada no usa llega después | Toque antes de tiempo | sin cobertura |
+| Lo que la portada no usa llega después | Apartado sin conexión | sin cobertura |
 
 ### [landing-public-discovery](../../openspec/specs/landing-public-discovery/spec.md)
 
@@ -196,6 +213,7 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Movimiento que se puede pausar | Pausar la franja | sin cobertura |
 | Movimiento que se puede pausar | Movimiento reducido | Parcial: Edge `docs/residencia/evidence/E-648-pedidos-v118.md` “Comparación en 360, 390 y 1280 px” |
 | Publicaciones con origen claro | Recorrer las tarjetas con lector de pantalla | sin cobertura |
+| Precio en los datos del negocio | MACA no ha confirmado un rango | sin cobertura |
 
 ### [landing-sound-cues](../../openspec/specs/landing-sound-cues/spec.md)
 
