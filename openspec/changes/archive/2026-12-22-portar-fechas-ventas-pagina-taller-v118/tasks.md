@@ -1,6 +1,6 @@
 # Tareas
 
-Evidencia local post-rebase, integración main `5b089e72` (#651) y freeze: [E-653](../../../docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md).
+Evidencia local post-rebase, integración main `5b089e72` (#651) y freeze: [E-653](../../../../docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md).
 
 ## 1. Revisión previa, dependencias y línea base
 

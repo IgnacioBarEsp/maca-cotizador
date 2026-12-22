@@ -246,7 +246,7 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 
 ### 4.8 Laterales v1.18 y revisión de costos de 72 h
 
-El change v1.18 agrega dos entidades laterales versionadas con ID estable `global`, validadas por el diccionario y sincronizadas como registros normales. No cambian la forma de `dates117`, `page117` ni `pagePosts117`; un lector o escritor v1.17 las ignora o conserva sin alterarlas. Contrato completo en las [specs de experiencia de producto](../../openspec/changes/portar-fechas-ventas-pagina-taller-v118/specs/product-experience/spec.md) y de [pedidos y ventas](../../openspec/changes/portar-fechas-ventas-pagina-taller-v118/specs/product-orders/spec.md).
+El change v1.18 agrega dos entidades laterales versionadas con ID estable `global`, validadas por el diccionario y sincronizadas como registros normales. No cambian la forma de `dates117`, `page117` ni `pagePosts117`; un lector o escritor v1.17 las ignora o conserva sin alterarlas. Contrato completo en las [specs de experiencia de producto](../../openspec/specs/product-experience/spec.md) y de [pedidos y ventas](../../openspec/specs/product-orders/spec.md).
 
 | Entidad | Campos | Regla |
 |---|---|---|
