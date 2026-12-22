@@ -70,6 +70,9 @@ export type QuoteRow118 = {
   sent?: true;
   answer?: 'accepted' | 'declined';
   booked?: boolean;
+  /** #657: pedido vinculado (solo lectura/navegación) y si ya tiene pagos para su comprobante. */
+  orderId?: string;
+  hasPayments?: boolean;
   status?: string;
   expired?: boolean;
   createdAt?: string;

@@ -1,0 +1,315 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 657,
+  "change": "integrar-gestos-journeys-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate integrar-gestos-journeys-taller-v118 --strict --no-interactive: Change 'integrar-gestos-journeys-taller-v118' is valid (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Propuesta, diseño, tareas, deltas, TLDR, línea base, readiness y residencia creados; verificación final de archivo en apply.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Se verifica en apply/CI sobre documentos y artefactos; sin enlaces privados.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "P-134, 08 y 03-journeys son alcanzables en dos saltos; los flujos y la evidencia local se actualizan en apply.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Solo datos y fotos ficticios/sintéticos; fuentes privadas leídas en solo lectura, no enlazadas ni versionadas.",
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "Evidencia local provisional 21 dic 2026: gestosWeb118.test.ts 8/8; gestos-web118.browser.mjs 10/10 E0 en Edge real; gestos-adaptadores.browser.mjs 7/7; app unitarias 74/74 y 96/96; shared 8/8; replay offline/auth 16 archivos 228/228; typecheck app PASS; runner J1–J3 PASS (39 579 / 49 732 / 40 670 ms).",
+      "justification": "Cierre provisional local de E-657; no declara producto final integrado ni sustituye la base con ports/rebase.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Parcial local PASS: E0 navegador 10/10 (teclado, Escape/foco, reduceMotion, AppLock/PIN, supresión de clic) y adaptador Cotizaciones con teclado real; faltan 200 %, lector y revisión en base integrada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Capturas locales ficticias 360/390/1280, Día/Noche y 200 % contra P-134 en apply, sin versionar fuentes ni capturas privadas.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Parcial local: recorridos en 390 px móvil y E0; faltan 360/1280, 200 % sin cortes y revisión visual en base integrada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Contratos ejercitados por J1–J3 (Worker/D1/IDB) y pruebas app/shared locales; contrato único con #656 y adaptadores dependientes de ports quedan pendientes hasta rebase/integración.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Replay local offline/auth PASS 16 archivos 228/228 (sesión, cuenta, PIN/lock, guardas de escritura, pagos/fechas offline, identidad); faltan suite E4 de timeout/503/ACK perdido/conflicto/enlace vencido en base integrada.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Compatibilidad con registros/marcas de #647/#648/#651/#656 integrados y lectura/escritura v1.17; sin campos nuevos ni migración destructiva.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Humo local J1–J3 PASS con Worker/D1 real aislado, IDB y enlace público; sin despliegue ni operación de producción. Repetir en base integrada.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "No hay migración nueva; las migraciones existentes se aplicaron en cada D1 local aislado de J1–J3. Confirmación final en base integrada pendiente.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Sin migración nueva; rollback de gestos/adaptadores definido sin tocar datos. #656 local 021fbbf5 y su rollback/bridge quedan pendientes tras confirmar rebase.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Runner local 21 dic 2026: J1 PASS 39 579 ms, J2 PASS 49 732 ms, J3 PASS 40 670 ms; verifican D1/IDB, recarga, folio, historial, pagos append-only, outbox/ACK y J3 deliveryJob117 interno no público.",
+      "justification": "Cierre provisional local; repetir sobre base integrada tras ports/rebase.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Parcial local: E0 10/10 cubre dos contextos aislados y cancelación por lock/PIN; replay offline/auth 228/228 PASS. Faltan ACK perdido, timeout/503, conflicto y enlace vencido/apagado en E4.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/657",
+      "justification": "DoR #657 PASS 13/13 verificado el 21 de diciembre de 2026; issue OPEN en Residencia MACA 2026 y proposal.md enlaza la URL exacta.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-state",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/integrar-gestos-journeys-taller-v118/proposal.md",
+      "justification": "Estado verificado: #643/#645/#647 CLOSED/Completado; #648/#651/#653–#656/#657 OPEN/En progreso; contratos locales leídos en solo lectura sin contar como integrados. #656 local 021fbbf5 (más rollback pendiente) se leyó solo como bridge; adaptar después de que el coordinador confirme el rebase y snapshot.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión adversarial independiente de código y diseño en apply, con las dos mitades y las cuatro preguntas/mínimos de 08.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión de superficies documentation/ui/backend-api/data-migration-sync y convivencia con #648/#651/#656 en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión cualitativa local preparada para freeze/snapshot; revisión final de propiedad vigente en base integrada pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Decisiones locales registradas en design/tasks/contrato (motor único, adaptadores existentes, fixture público, platformRecipes base, deliveryJob117); bridge #656 se adapta después de rebase confirmado.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Comparación local ficticia contra P-134/HTML final v1.18 en 360/390/1280, Día/Noche, 200 %, teclado y reducido; sin capturas privadas versionadas.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Parcial local PASS: E0 en Edge real 10/10 (Shift+F10, flechas, Escape/foco, movimiento reducido, dos contextos, AppLock/PIN) y adaptador Cotizaciones con teclado; faltan lector, 200 % y revisión en base integrada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Replay local offline/auth PASS 16 archivos 228/228 (sesión, cambio de cuenta, PIN/lock, pagos/fechas offline, recuperación, web locks); faltan estados de red/tiempo real y enlace apagado/vencido en E4 sobre base integrada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión de que gestos y adaptadores solo consumen escritores/guardas existentes de #648/#647/#651/#645 y no crean backend, rutas, entidades ni motor paralelo.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/gestos-journeys-runner.mjs",
+      "justification": "Humo local provisional PASS: J1–J3 con Worker/D1 aislado, enlace público anónimo, pagos y folios; sin operación de producción. Repetir sobre base integrada.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Decisión registrada en apply: sin campos nuevos, sin migración ni segundo almacén; lectura/escritura compatible con ports integrados y v1.17.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Sin cambio de datos ni migración; el responsable de datos revisa en apply que las pruebas solo usan D1 local aislado y datos ficticios.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "No hay migración nueva; en apply se confirma que el rollback de gestos conserva registros y que el respaldo/restauración existente no cambia.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "PASS local J2/J3: enlace público sin datos privados, dinero, costos ni foto privada; J3 verifica deliveryJob117 interno no público y sin fotos/firmas de recepción. Revisión final de retención en base integrada pendiente.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "spec-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión independiente de la especificación y del contrato único con #656 en apply.",
+      "profileCondition": null
+    },
+    {
+      "id": "real-e2e-flow",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/gestos-journeys-runner.mjs",
+      "justification": "Cierre provisional local 21 dic 2026: --journey 1,2,3 PASS en Edge real + Worker/D1 aislado + IDB (J1 39 579 ms, J2 49 732 ms, J3 40 670 ms), scripts de autores congelados sin editar, J3 deliveryJob117 interno no público. No es PASS de cierre integrado; ports/rebase pendientes.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "legacy-edge-fixtures",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Clasificar en apply los recorridos Edge legados afectados y conservar los que sigan siendo válidos sin debilitar asserts.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/integrar-gestos-journeys-taller-v118/tasks.md",
+      "justification": "node ./.project-constructor/openspec.mjs validate integrar-gestos-journeys-taller-v118 --strict --no-interactive: Change is valid (21 dic 2026); OpenSpec local 1.6.0.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/integrar-gestos-journeys-taller-v118/tasks.md",
+      "justification": "Evidencia local provisional 21 dic 2026: E0 navegador 10/10, adaptadores reales 7/7, J1–J3 PASS (39 579 / 49 732 / 40 670 ms), unitarias app 74/74 y 96/96, shared 8/8, replay offline/auth 16 archivos 228/228, typecheck app PASS, OpenSpec estricto y residencia PASS. No es PASS de producto integrado; ports/rebase/adversarial/E4 pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change integrar-gestos-journeys-taller-v118: PASS residency-state-review: integrar-gestos-journeys-taller-v118; PASS private-sources: 16 carpetas privadas ignoradas y sin archivos rastreados (21 dic 2026); git diff --check sin salida.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el motor de gestos, sus adaptadores y la documentación de #657; las pantallas vuelven a sus botones y menús visibles y las acciones siguen alcanzables sin gestos. Conservar pedidos, pagos, folios, historial, cotizaciones, marcas y preferencias compatibles; no hay migración ni limpieza que deshacer.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Sin migración, DDL ni almacén nuevo; rollback de gestos/adaptadores conserva datos. #656 local 021fbbf5 y su rollback/bridge quedan pendientes hasta rebase confirmado; no se tocó #656."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

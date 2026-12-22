@@ -128,8 +128,8 @@ export function platformRecipes117(ctx: Catalog117): PlatformRecipe117[] {
       for (const rawSize of bouquet.sizes) {
         const size = asRecord117(rawSize);
         const sizeId = typeof size.id === 'string' && size.id !== '' ? size.id : null;
-        if (sizeId === null || seen.has(sizeId)) continue;
-        const id = `${modelId}:${sizeId}`;
+        const id = `${modelId}:${sizeId ?? ''}`;
+        if (seen.has(id)) continue;
         seen.add(id);
         let priced: ReturnType<typeof pricedSize117> = null;
         try {
@@ -476,6 +476,7 @@ function platformCapture117(
     dest: form.dest,
     phone: form.phone ?? '',
     card: form.card,
+    job: form.job,
     reason: form.reason,
   };
 }
@@ -605,7 +606,6 @@ export function platformOrderDraftFromFields117(
   const delivery: PlatformDeliveryForm117 = {
     externalId: text117(fields.originRef) || reference,
     buyer: platformOrderBuyerFields117(fields),
-    job: text117(fields.job),
     driver: text117(fields.driver),
     surprise: fields.surprise === true,
     day: text117(fields.deliveryDate),
@@ -619,6 +619,7 @@ export function platformOrderDraftFromFields117(
     dest: text117(fields.recipientName),
     phone: text117(fields.recipientPhone),
     card: text117(fields.cardMessage),
+    job: text117(fields.deliveryJob117),
     reason: platformExceptionReason117(fields) || text117(fields.reason),
   };
 

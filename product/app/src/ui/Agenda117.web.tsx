@@ -6,7 +6,17 @@ import { localDate } from '../../../shared/src/domain/quote';
 import { bloom117 } from './agendaBloom117';
 import { OrderPhoto117 } from './orderParts117.web';
 import { archiveOrder118 } from '../order/marks118';
+import { orderExtensions117Enabled } from '../order/track117';
 import type { useOrders117 } from './useOrders117';
+import { registrarFilaGestos118, type AccionGestos118, type FilaGestos118 } from './gestosWeb118';
+import {
+  activarControlHermano118,
+  activarSelector118,
+  abrirDetallePedido118,
+  copiarFolioPedido118,
+  cuandoAparezca118,
+  hayDomGestos118,
+} from './gestosAdaptadores118';
 
 type H117 = ReturnType<typeof useOrders117>;
 const PERIODS = ['Hoy', 'Mañana', 'Semana', 'Todos'] as const;
@@ -109,6 +119,7 @@ function rowNode(
       type="button"
       className={`ag118-row ag118-st${info.step} ${tilt < 0 ? 'ag118-tilt-a' : 'ag118-tilt-b'}`}
       data-testid="ag-order"
+      data-order-id={row.order.id}
       disabled={h.busy}
       onClick={() => h.open(row.order.id)}
     >
@@ -156,8 +167,15 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
   const [calendarOpen, setCalendarOpen] = React.useState(false);
   const [actionBusy, setActionBusy] = React.useState(false);
   const [actionMsg, setActionMsg] = React.useState('');
+  const [actionUndo, setActionUndo] = React.useState<{ orderId: string } | null>(null);
+  const propsRef = React.useRef(props);
+  propsRef.current = props;
+  const hRef = React.useRef(h);
+  hRef.current = h;
+  const filasRef = React.useRef<Map<string, AgendaItem117>>(new Map());
+  filasRef.current = new Map(h.rows.map((row) => [row.order.id, row] as const));
 
-  const archiveRow = async (row: AgendaItem117) => {
+  const archivarRow = async (row: AgendaItem117) => {
     if (actionBusy) return;
     if (props.canWrite && !props.canWrite('pedidos')) {
       setActionMsg('No tienes permiso de pedidos.');
@@ -165,6 +183,7 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
     }
     setActionBusy(true);
     setActionMsg('');
+    setActionUndo(null);
     try {
       const done = await props.mutate(async (deps, live) => {
         await archiveOrder118(deps, () => (live ? live() : props.current()), row.order.id, true);
@@ -179,6 +198,298 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
       setActionBusy(false);
     }
   };
+  const archiveRowRef = React.useRef(archivarRow);
+  archiveRowRef.current = archivarRow;
+
+  const puedeEscribirPedidos = (): boolean => {
+    const current = propsRef.current;
+    return !current.canWrite || current.canWrite('pedidos');
+  };
+  const filaActual = (id: string): AgendaItem117 | null => filasRef.current.get(id) ?? null;
+  const nombrePedido = (row: AgendaItem117): string => row.meta.buyer || row.order.description || row.order.folio || 'Pedido';
+  const etiquetaAvance = (row: AgendaItem117): string => {
+    const state = row.order.state;
+    if (state === 'confirmado') return 'Empezar a preparar';
+    if (state === 'en_produccion') return 'Marcar listo';
+    if (state === 'listo') return row.order.modality === 'envio' ? 'Salir a ruta' : 'Confirmar recolección';
+    if (state === 'en_camino') return 'Confirmar entrega';
+    return 'Avanzar';
+  };
+  const ejecutarAvanceDirecto = async (row: AgendaItem117, accion: { kind: 'prepare' | 'ready' | 'route' }, etiqueta: string): Promise<void> => {
+    if (!puedeEscribirPedidos()) return;
+    setActionUndo(null);
+    setActionMsg('');
+    const id = row.order.id;
+    const ok = await hRef.current.runOn(id, accion);
+    if (!ok) return;
+    const actual = filaActual(id);
+    const nombre = actual ? nombrePedido(actual) : nombrePedido(row);
+    setActionMsg(`${nombre}: ${etiqueta}.`);
+    setActionUndo({ orderId: id });
+  };
+  const deshacerAvance = async (): Promise<void> => {
+    const undo = actionUndo;
+    if (!undo) return;
+    setActionUndo(null);
+    const ok = await hRef.current.runOn(undo.orderId, { kind: 'correct', reason: 'Se deshizo el avance por gesto' });
+    setActionMsg(ok ? 'Avance deshecho.' : 'No se pudo deshacer el avance.');
+  };
+  const abrirDetalle = (id: string): void => { hRef.current.open(id); };
+  const cobrarFila = (row: AgendaItem117): void => {
+    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-pay"]');
+  };
+  const anotarPagoFila = (row: AgendaItem117): void => {
+    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-pay-inline"],[data-testid="order-pay"]');
+  };
+  const cambiarEntregaFila = (row: AgendaItem117): void => {
+    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-edit-delivery"]');
+  };
+  const verComprobanteFila = (row: AgendaItem117): void => {
+    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-receipt"]');
+  };
+  const reabrirFila = (row: AgendaItem117): void => {
+    abrirDetallePedido118(abrirDetalle, row.order.id, '[data-testid="order-reopen"]');
+  };
+  const avanzarFila = (row: AgendaItem117): void => {
+    if (!puedeEscribirPedidos()) return;
+    const id = row.order.id;
+    const state = row.order.state;
+    if (state === 'confirmado') {
+      void ejecutarAvanceDirecto(row, { kind: 'prepare' }, 'Empezar a preparar');
+      return;
+    }
+    if (state === 'en_produccion') {
+      void ejecutarAvanceDirecto(row, { kind: 'ready' }, 'Marcar listo');
+      return;
+    }
+    if (state === 'listo' && row.order.modality === 'envio') {
+      void ejecutarAvanceDirecto(row, { kind: 'route' }, 'Salir a ruta');
+      return;
+    }
+    // Recolección, entrega o anticipo: abrir la hoja existente; nunca cobrar ni entregar en silencio.
+    hRef.current.open(id);
+    cuandoAparezca118(
+      () => {
+        const detail = document.querySelector<HTMLElement>('[data-testid="order-detail"]');
+        if (!detail) return null;
+        return detail.querySelector<HTMLElement>(
+          '[data-testid="order-next"],[data-testid="order-deliver-balance"],[data-testid="order-pay"]',
+        );
+      },
+      (el) => el.click(),
+      { timeout: 15_000 },
+    );
+  };
+  const cancelarFila = (el: HTMLElement, row: AgendaItem117): void => {
+    if (activarControlHermano118(el, '[data-testid="ag-cancel"]')) return;
+    abrirDetalle(row.order.id);
+    activarSelector118('button', {
+      raiz: () => document.querySelector('[data-testid="order-detail"]'),
+      filtro: (button) => (button.textContent ?? '').includes('Cancelar pedido'),
+      timeout: 15_000,
+    });
+  };
+
+  React.useEffect(() => {
+    if (!hayDomGestos118()) return;
+    const idFila = (el: HTMLElement): string | null => el.getAttribute('data-order-id');
+    const filaDe = (el: HTMLElement): AgendaItem117 | null => {
+      const id = idFila(el);
+      return id ? filaActual(id) : null;
+    };
+    const esActivo = (row: AgendaItem117): boolean => row.order.state !== 'cancelado' && row.order.state !== 'entregado';
+    const spec: FilaGestos118 = {
+      id: 'agenda-pedidos-taller-118',
+      sel: '[data-testid="ag-order"]',
+      puede: (el) => {
+        const row = filaDe(el);
+        return !!row && propsRef.current.current() === true;
+      },
+      izq: (el) => {
+        const row = filaDe(el);
+        if (!row) return [];
+        const state = row.order.state;
+        const live = esActivo(row);
+        const can = puedeEscribirPedidos();
+        const acts: AccionGestos118[] = [];
+        if (can && live && row.balance > 0) {
+          acts.push({
+            t: 'Cobrar', ico: 'cobrar', tono: 'oro',
+            puede: () => {
+              const current = filaActual(row.order.id);
+              return !!current && puedeEscribirPedidos() && esActivo(current) && current.balance > 0;
+            },
+            run: () => {
+              const current = filaActual(row.order.id);
+              if (current) cobrarFila(current);
+            },
+          });
+        }
+        if (can && live && orderExtensions117Enabled()) {
+          acts.push({
+            t: 'Entrega', ico: 'entrega', tono: 'azul',
+            puede: () => {
+              const current = filaActual(row.order.id);
+              return !!current && puedeEscribirPedidos() && esActivo(current) && orderExtensions117Enabled();
+            },
+            run: () => {
+              const current = filaActual(row.order.id);
+              if (current) cambiarEntregaFila(current);
+            },
+          });
+        }
+        if (can && state === 'entregado') {
+          acts.push({
+            t: 'Archivar', ico: 'archivar', tono: 'tinta',
+            puede: () => {
+              const current = filaActual(row.order.id);
+              return !!current && puedeEscribirPedidos() && current.order.state === 'entregado';
+            },
+            run: () => {
+              const current = filaActual(row.order.id);
+              if (current) void archiveRowRef.current(current);
+            },
+          });
+        }
+        return acts;
+      },
+      der: (el) => {
+        const row = filaDe(el);
+        if (!row || !esActivo(row) || !puedeEscribirPedidos()) return null;
+        const etiqueta = etiquetaAvance(row);
+        const id = row.order.id;
+        return {
+          t: etiqueta, ico: 'check', tono: 'verde', boton: false,
+          puede: () => {
+            const current = filaActual(id);
+            return !!current && puedeEscribirPedidos() && esActivo(current) && !hRef.current.busy;
+          },
+          run: () => {
+            const current = filaActual(id);
+            if (current) avanzarFila(current);
+          },
+        };
+      },
+      menu: (el) => {
+        const row = filaDe(el);
+        if (!row) return null;
+        const id = row.order.id;
+        const state = row.order.state;
+        const live = esActivo(row);
+        const can = puedeEscribirPedidos();
+        const admin = propsRef.current.isAdmin === true;
+        const items: AccionGestos118[] = [];
+        if (can && live) {
+          items.push({
+            t: etiquetaAvance(row), ico: 'check', tono: 'verde',
+            puede: () => {
+              const current = filaActual(id);
+              return !!current && puedeEscribirPedidos() && esActivo(current) && !hRef.current.busy;
+            },
+            run: () => {
+              const current = filaActual(id);
+              if (current) avanzarFila(current);
+            },
+          });
+        }
+        if (can && live && row.balance > 0) {
+          items.push({
+            t: 'Anotar pago', ico: 'cobrar', tono: 'oro',
+            puede: () => {
+              const current = filaActual(id);
+              return !!current && puedeEscribirPedidos() && esActivo(current) && current.balance > 0;
+            },
+            run: () => {
+              const current = filaActual(id);
+              if (current) anotarPagoFila(current);
+            },
+          });
+        }
+        if (can && live && orderExtensions117Enabled()) {
+          items.push({
+            t: 'Cambiar la entrega', ico: 'entrega',
+            puede: () => {
+              const current = filaActual(id);
+              return !!current && puedeEscribirPedidos() && esActivo(current) && orderExtensions117Enabled();
+            },
+            run: () => {
+              const current = filaActual(id);
+              if (current) cambiarEntregaFila(current);
+            },
+          });
+        }
+        items.push({
+          t: 'Ver la receta', ico: 'receta',
+          run: () => {
+            const current = filaActual(id);
+            if (current) abrirDetalle(current.order.id);
+          },
+        });
+        if (row.payments.length > 0) {
+          items.push({
+            t: 'Ver el comprobante', ico: 'comprobante',
+            run: () => {
+              const current = filaActual(id);
+              if (current) verComprobanteFila(current);
+            },
+          });
+        }
+        items.push({
+          t: 'Copiar folio', ico: 'copiar',
+          run: () => {
+            const current = filaActual(id);
+            if (current) void copiarFolioPedido118(current.order.folio);
+          },
+        });
+        if (can && state === 'entregado') {
+          items.push({
+            t: 'Archivar', ico: 'archivar', tono: 'tinta',
+            puede: () => {
+              const current = filaActual(id);
+              return !!current && puedeEscribirPedidos() && current.order.state === 'entregado';
+            },
+            run: () => {
+              const current = filaActual(id);
+              if (current) void archiveRowRef.current(current);
+            },
+          });
+        }
+        if (can && state === 'cancelado' && admin) {
+          items.push({
+            t: 'Reabrir pedido', ico: 'reactivar',
+            puede: () => {
+              const current = filaActual(id);
+              return !!current && puedeEscribirPedidos() && current.order.state === 'cancelado' && propsRef.current.isAdmin === true;
+            },
+            run: () => {
+              const current = filaActual(id);
+              if (current) reabrirFila(current);
+            },
+          });
+        }
+        if (can && live) {
+          items.push({
+            t: 'Cancelar pedido', ico: 'cancelar', tono: 'rojo',
+            puede: () => {
+              const current = filaActual(id);
+              return !!current && puedeEscribirPedidos() && esActivo(current);
+            },
+            run: (target) => {
+              const current = filaActual(id);
+              if (current) cancelarFila(target, current);
+            },
+          });
+        }
+        return {
+          t: `Pedido ${row.order.folio}`,
+          s: row.meta.buyer || row.order.description || 'Agenda',
+          items,
+        };
+      },
+    };
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, []);
 
   const selected = exact || (period === 3 ? '' : shiftDay(today, period === 1 ? 1 : 0));
   const dateLabel = exact ? fmtDay(exact, false, today) : period === 3 ? 'Todas las fechas'
@@ -263,7 +574,7 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
           rowIndex += 1;
           return (
             <React.Fragment key={row.order.id}>
-              {rowNode(row, props, h, tilt, archiveRow, id => { if (onCancelOrder) onCancelOrder(id); else h.open(id); }, actionBusy)}
+              {rowNode(row, props, h, tilt, archivarRow, id => { if (onCancelOrder) onCancelOrder(id); else h.open(id); }, actionBusy)}
               {row.notice ? (
                 <div className="panel" role="status" aria-live="polite">
                   <p>{row.notice}</p>
@@ -397,7 +708,17 @@ export function Agenda117({ props, h, onCancelOrder }: { props: OrdersProps117; 
             </div>
           </div>
           {h.error ? <div className="msg warn" role="alert">{h.error}</div> : null}
-          {actionMsg ? <div className="msg" role="status" data-testid="ag-action-notice">{actionMsg}</div> : null}
+          {actionMsg ? (
+            <div className="msg" role="status" data-testid="ag-action-notice">
+              {actionMsg}
+              {actionUndo ? (
+                <button type="button" className="link" data-testid="ag-action-undo" disabled={h.busy}
+                  onClick={() => { void deshacerAvance(); }}>
+                  Deshacer
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div id="results">
             <div className="agSummary"><span role="status">{summary}</span></div>
             {nodes.length ? (

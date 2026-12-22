@@ -141,6 +141,24 @@ describe('pedido de plataforma 117 · dominio', () => {
     });
   });
 
+  it('conserva Solo para el taller en deliveryJob117 sin contaminar la proyección ni aceptar texto excesivo', () => {
+    const input = capture({ job: '  Nota interna ficticia  ' });
+    const assessment = assessPlatformCapture117(input, rules, '2026-12-17T18:00:00Z');
+    expect(assessment.error).toBe('');
+    const fields = platformOrderFields117(input, assessment, 'uid-ficticio', '2026-12-17T18:00:00Z');
+    expect(fields.deliveryJob117).toBe('Nota interna ficticia');
+    expect(fields).not.toHaveProperty('job');
+    expect(validateRecord('order', { ...fields, folio: 'D1-0001' }, { create: true })).toBeNull();
+    const meta = platformAgendaMeta117(
+      { ...fields, createdAt: '2026-12-17T18:00:00Z' },
+      rules.delivery.shifts,
+      rules.delivery.zones,
+    );
+    expect(meta?.job).toBe('');
+    const tooLong = assessPlatformCapture117(capture({ job: 'x'.repeat(61) }), rules, '2026-12-17T18:00:00Z');
+    expect(tooLong.error).toBe('El motivo del pedido es demasiado largo.');
+  });
+
   it('prioriza la coincidencia exacta activa sobre el duplicado genérico', () => {
     const generic: { id: string; fields: Fields } = {
       id: 'ord-generic',

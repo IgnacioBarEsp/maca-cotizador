@@ -1129,6 +1129,8 @@ type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
   discardPort?: QuoteDeskDiscard117Port;
   /** #647 · «Guardar como ramo nuevo» en ⋮ solo con permiso de catálogo. */
   canSaveModel117?: boolean;
+  /** #657 · Abre el pedido existente de una cotización convertida (y su comprobante si se pide). */
+  onOpenOrder118?: (orderId: string, receipt?: boolean) => void;
 };
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
@@ -3180,6 +3182,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
               onArchive={archiveRow118}
               onMoveToBin={moveRowToBin118}
               onUndoMoveToBin={undoMoveRow118}
+              canSaveModel117={props.canSaveModel117 === true}
+              {...(props.onOpenOrder118 !== undefined ? { onOpenOrder118: props.onOpenOrder118 } : {})}
             />
           ) : null}
         </WorkshopFrame117>

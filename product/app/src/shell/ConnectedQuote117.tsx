@@ -108,6 +108,7 @@ import { Bin555 } from '../ui/Bin555';
 import { MisPedidos118 } from '../ui/MisPedidos118.web';
 import { readQuoteBinEntries118, restoreQuoteFromBin118 } from '../quote/marks118';
 import { restoreOrderFromBin118 } from '../order/marks118';
+import { abrirDetallePedido118 } from '../ui/gestosAdaptadores118';
 import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, isPresentationBinEntry555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
@@ -650,7 +651,15 @@ function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode
       applyShellInert117(node, false);
     };
   }, [inert]);
-  return <View ref={ref} style={{ flex: 1 }}>{children}</View>;
+  return (
+    <View ref={ref} style={{ flex: 1 }}>
+      {children}
+      <View
+        {...(Platform.OS === 'web' ? { dataSet: { gestosHost: '1' } } : {})}
+        style={{ position: 'absolute', width: 0, height: 0 }}
+      />
+    </View>
+  );
 }
 
 function registrosLista117(
@@ -3297,6 +3306,10 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           canCounterSale117={canCounterSale117}
           canSaveModel117={canWritePermission('catalogo')}
+          onOpenOrder118={(orderId, receipt) => {
+            if (receipt === true) abrirDetallePedido118(openAgenda, orderId, '[data-testid="order-receipt"]');
+            else openAgenda(orderId);
+          }}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
           {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}

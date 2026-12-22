@@ -49,6 +49,7 @@ export type PlatformCapture117 = {
   dest: string;
   phone?: string;
   card: string;
+  job?: string;
   reason: string;
 };
 
@@ -294,6 +295,7 @@ function cleanText117(value: string | undefined | null): string | null {
 function platformLengthError117(capture: PlatformCapture117, shipping: boolean): string | null {
   if (capture.description.trim().length > 120) return 'El nombre de la receta es demasiado largo.';
   if (capture.buyer.trim().length > 120) return 'El nombre de quien encarga es demasiado largo.';
+  if (typeof capture.job === 'string' && capture.job.trim().length > 60) return 'El motivo del pedido es demasiado largo.';
   if (shipping) {
     if (capture.dest.trim().length > 120) return 'El destinatario es demasiado largo.';
     if (capture.shift.trim().length > 120) return 'El turno es demasiado largo.';
@@ -458,6 +460,8 @@ export function platformOrderFields117(
     recipientName: shipping ? cleanText117(capture.dest) : null,
     recipientPhone: shipping ? cleanText117(capture.phone) : null,
     cardMessage: cleanText117(capture.card),
+    // «Solo para el taller» viaja en el campo interno canónico, nunca en la proyección pública ni en Agenda.
+    ...(typeof capture.job === 'string' && capture.job.trim() !== '' ? { deliveryJob117: capture.job.trim() } : {}),
     pickupByOther: false,
     state: 'confirmado',
     stateHistory: '[]',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -23,6 +23,16 @@ import {
   type QuoteFilter118,
   type QuoteRow118,
 } from '../quote/marks118';
+import { registrarFilaGestos118, type AccionGestos118, type FilaGestos118 } from './gestosWeb118';
+import {
+  abrirCompartirCotizacion118,
+  activarControlHermano118,
+  controlHermano118,
+  copiarMensajeCotizacion118,
+  estaDeshabilitado118,
+  guardarRamoNuevoCotizacion118,
+  hayDomGestos118,
+} from './gestosAdaptadores118';
 
 type LegacyFilter117 = 'Borradores' | 'Por responder' | 'Aceptadas' | 'Sin interés' | 'Falta apartar';
 export type DraftFilter117 = QuoteFilter118 | LegacyFilter117;
@@ -45,6 +55,8 @@ type DraftList117Props = {
   onArchive?: (id: string, archived: boolean) => Promise<boolean | void> | boolean | void;
   onMoveToBin?: (id: string) => Promise<string | null | void> | string | null | void;
   onUndoMoveToBin?: (id: string, opId: string) => Promise<boolean | void> | boolean | void;
+  canSaveModel117?: boolean;
+  onOpenOrder118?: (orderId: string, receipt?: boolean) => void;
 };
 
 function initialFilter(filter: DraftFilter117 | undefined, waiting: boolean): QuoteFilter118 {
@@ -77,6 +89,8 @@ export function DraftList117({
   onArchive,
   onMoveToBin,
   onUndoMoveToBin,
+  canSaveModel117,
+  onOpenOrder118,
 }: DraftList117Props) {
   const [fontsLoaded] = useFonts({
     Jakarta400: require('../../assets/fonts/Jakarta400.ttf'),
@@ -101,6 +115,126 @@ export function DraftList117({
   const [confirmBin, setConfirmBin] = useState<QuoteRow118 | null>(null);
   const [moved, setMoved] = useState<{ id: string; title: string; opId: string | null; busy: boolean } | null>(null);
   const [actionError, setActionError] = useState<{ id: string; action: 'archive' | 'move' | 'undo'; message: string } | null>(null);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
+  const onArchiveRef = useRef(onArchive);
+  onArchiveRef.current = onArchive;
+  const onMoveToBinRef = useRef(onMoveToBin);
+  onMoveToBinRef.current = onMoveToBin;
+  const canSaveModelRef = useRef(canSaveModel117);
+  canSaveModelRef.current = canSaveModel117;
+  const onOpenOrderRef = useRef(onOpenOrder118);
+  onOpenOrderRef.current = onOpenOrder118;
+
+  useEffect(() => {
+    if (!hayDomGestos118()) return;
+    const idDeFila = (el: HTMLElement): string => {
+      const raw = el.getAttribute('data-testid') ?? '';
+      return raw.startsWith('draft-row-') ? raw.slice('draft-row-'.length) : '';
+    };
+    const filaDe = (el: HTMLElement): (DraftRow117 & { orderId?: string; hasPayments?: boolean }) | null => {
+      const id = idDeFila(el);
+      if (!id) return null;
+      return rowsRef.current.find((row) => row.id === id) as (DraftRow117 & { orderId?: string; hasPayments?: boolean }) | undefined ?? null;
+    };
+    const botonDe = (el: HTMLElement, tipo: 'archive' | 'bin'): HTMLButtonElement | null => {
+      const control = controlHermano118(el, `[data-testid^="draft-${tipo}-"]`);
+      return control && !estaDeshabilitado118(control) ? control : null;
+    };
+    const spec: FilaGestos118 = {
+      id: 'cotizaciones-taller-118',
+      sel: '[data-testid^="draft-row-"]',
+      puede: (el) => !!filaDe(el),
+      izq: (el) => {
+        const row = filaDe(el);
+        if (!row) return [];
+        const acts: AccionGestos118[] = [];
+        if (!row.booked) {
+          acts.push({
+            t: 'Compartir', ico: 'compartir', tono: 'verde',
+            puede: () => {
+              const current = filaDe(el);
+              return !!current && !current.booked;
+            },
+            run: () => abrirCompartirCotizacion118(row.id, (id) => onPickRef.current(id)),
+          });
+        }
+        if (onArchiveRef.current && botonDe(el, 'archive')) {
+          acts.push({
+            t: row.archived === true ? 'Sacar del archivo' : 'Archivar',
+            ico: row.archived === true ? 'sacar' : 'archivar',
+            tono: 'tinta',
+            puede: () => !!onArchiveRef.current && !!botonDe(el, 'archive'),
+            run: (target) => { activarControlHermano118(target, '[data-testid^="draft-archive-"]'); },
+          });
+        }
+        return acts;
+      },
+      menu: (el) => {
+        const row = filaDe(el);
+        if (!row) return null;
+        const items: AccionGestos118[] = [
+          {
+            t: 'Abrir la cotización', ico: 'abrir',
+            run: () => onPickRef.current(row.id),
+          },
+        ];
+        if (!row.booked) {
+          items.push({
+            t: 'Compartir por WhatsApp', ico: 'compartir', tono: 'verde',
+            run: () => abrirCompartirCotizacion118(row.id, (id) => onPickRef.current(id)),
+          });
+          items.push({
+            t: 'Copiar el mensaje', ico: 'copiar',
+            run: () => copiarMensajeCotizacion118(row.id, (id) => onPickRef.current(id)),
+          });
+          if (canSaveModelRef.current === true && row.status === 'borrador') {
+            items.push({
+              t: 'Guardar como ramo nuevo', ico: 'receta',
+              run: () => guardarRamoNuevoCotizacion118(row.id, (id) => onPickRef.current(id)),
+            });
+          }
+        } else {
+          const orderId = row.orderId;
+          if (orderId !== undefined && onOpenOrderRef.current) {
+            items.push({
+              t: 'Ver el pedido', ico: 'abrir',
+              run: () => onOpenOrderRef.current?.(orderId),
+            });
+            if (row.hasPayments === true) {
+              items.push({
+                t: 'Ver el comprobante', ico: 'comprobante',
+                run: () => onOpenOrderRef.current?.(orderId, true),
+              });
+            }
+          }
+        }
+        if (onArchiveRef.current && botonDe(el, 'archive')) {
+          items.push({
+            t: row.archived === true ? 'Sacar del archivo' : 'Archivar',
+            ico: row.archived === true ? 'sacar' : 'archivar',
+            tono: 'tinta',
+            run: (target) => { activarControlHermano118(target, '[data-testid^="draft-archive-"]'); },
+          });
+        }
+        if (onMoveToBinRef.current && row.archived !== true && botonDe(el, 'bin')) {
+          items.push({
+            t: 'Eliminar', ico: 'cancelar', tono: 'rojo',
+            run: (target) => { activarControlHermano118(target, '[data-testid^="draft-bin-"]'); },
+          });
+        }
+        return {
+          t: row.title,
+          s: row.detail || 'Mis cotizaciones',
+          items,
+        };
+      },
+    };
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, []);
 
   const palette = {
     ink: night ? '#f2e6d2' : '#183551',

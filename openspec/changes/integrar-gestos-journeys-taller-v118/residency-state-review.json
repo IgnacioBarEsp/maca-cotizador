@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "integrar-gestos-journeys-taller-v118",
+  "issue": 657,
+  "reviewedOn": "2026-12-21",
+  "evidenceRef": "openspec/changes/integrar-gestos-journeys-taller-v118/brownfield-baseline.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no cambia: este change ejecuta el canon v1.18 ya elegido (D-064, P-134) y no publica una decisión nueva de entrada.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan y las horas no cambian; gestos y recorridos quedan acotados a #657 y a sus dependencias abiertas #648, #651 y #656, sin modificar otros frentes.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: el canon v1.18, los umbrales, las acciones listadas, la prioridad al scroll/sistema, Deshacer y los recorridos J1–J3 ya están decididos.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/00-context-and-sources.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El orden de acción se conserva; esta propuesta solo prepara el motor único, los adaptadores y las suites J1–J3 con coordinación con #648/#651/#656, sin tocar producto ni producción.",
+      "canonicalSources": [
+        "docs/residencia/ux/08-protocolo-de-diseno.md",
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del canon ya quedó registrado en D-064, P-134, README y galería; esta propuesta no publica una actualización nueva y se revisará al abrir el PR en apply.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/11-galeria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance oficial y la titulación no cambian; gestos y recorridos J1–J3 permanecen dentro del canon Web v1.18 y de sus dependencias.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}
