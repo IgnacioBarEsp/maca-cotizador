@@ -1448,18 +1448,21 @@
     attachCardTilt(card);
     // Opening the bouquet plays only the page-turn sound (roce-amplio in openRamo), like the review polaroids.
     let hoverPrefetchTimer = 0;
-    card.addEventListener("pointerdown", () => {
+    // Rendimiento (21 dic): con el dedo, tocar una tarjeta casi siempre es deslizar la página; ahí se descargaban el visor y
+    // un modelo de ~800 KB que nadie pidió. En pantallas táctiles el 3D se adelanta al abrir la ficha (openRamoDetail).
+    card.addEventListener("pointerdown", (event) => {
       window.clearTimeout(hoverPrefetchTimer);
-      prefetchRamoModel(ramo);
+      if (event.pointerType !== "touch") prefetchRamoModel(ramo);
     });
-    card.addEventListener("pointerenter", () => {
+    card.addEventListener("pointerenter", (event) => {
       window.clearTimeout(hoverPrefetchTimer);
+      if (event.pointerType === "touch") return;
       hoverPrefetchTimer = window.setTimeout(() => prefetchRamoModel(ramo), 140);
     }, { passive: true });
     card.addEventListener("pointerleave", () => {
       window.clearTimeout(hoverPrefetchTimer);
     }, { passive: true });
-    card.addEventListener("focus", () => prefetchRamoModel(ramo), { passive: true });
+    card.addEventListener("focus", () => { if (card.matches(":focus-visible")) prefetchRamoModel(ramo); }, { passive: true });
     card.addEventListener("click", () => openRamoDetail(ramo, card));
     return card;
   }
@@ -2455,7 +2458,21 @@
     return true;
   }
 
+  // Rendimiento (21 dic): lo pesado espera a que la página deje de moverse; si solo iba de paso, no se descarga nada.
+  function cuandoPareElScroll(fn, quietoMs = 160) {
+    let timer = 0;
+    const listo = () => {
+      window.removeEventListener("scroll", otra);
+      (window.requestIdleCallback || ((cb) => window.setTimeout(cb, 0)))(fn, { timeout: 500 });
+    };
+    const otra = () => { window.clearTimeout(timer); timer = window.setTimeout(listo, quietoMs); };
+    window.addEventListener("scroll", otra, { passive: true });
+    otra();
+  }
+
   function prefetchCatalogNeighbor(ramoId) {
+    // El ramo vecino solo se adelanta donde hay mouse: en el celular son ~800 KB más por cada ficha abierta.
+    if (window.matchMedia("(hover: none)").matches) return;
     if (!catalog || catalog.length < 2) return;
     const target = catalogById.get(ramoId);
     const idx = target ? catalog.indexOf(target) : -1;
@@ -2782,7 +2799,7 @@
       label.textContent = ramo.nombre;
 
       btn.append(thumbImg, label);
-      btn.addEventListener("pointerenter", () => prefetchRamoModel(ramo), { passive: true });
+      btn.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") prefetchRamoModel(ramo); }, { passive: true });
       btn.addEventListener("click", () => {
         if (activeShowcaseId === ramo.id) return;
         playSound("roce");
@@ -2829,6 +2846,16 @@
     }
 
     // Carga perezosa y pausa de render cuando sale de pantalla
+    let vitrinaEnEspera = false;
+    const montarVitrinaEnCalma = () => {
+      if (vitrinaEnEspera) return;
+      vitrinaEnEspera = true;
+      cuandoPareElScroll(() => {
+        vitrinaEnEspera = false;
+        if (!showcaseInView || dialogEl.open || showcaseModelSlot.querySelector("model-viewer")) return;
+        mountShowcase3D(showcaseById.get(activeShowcaseId) || showcaseList[0]);
+      });
+    };
     if ("IntersectionObserver" in window) {
       const showcaseObserver = new IntersectionObserver(
         (entries) => {
@@ -2840,18 +2867,14 @@
               showcaseLoadedOnce = true;
               showcaseThumbs.querySelectorAll("img[data-src]").forEach(hydrateCardImage);
               mostrarRamoActivoEnRepisa();
-              if (!dialogEl.open) {
-                const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
-                mountShowcase3D(current);
-              }
+              montarVitrinaEnCalma();
             } else if (!entry.isIntersecting) {
               if (showcaseController) {
                 showcaseController.pause();
               }
             } else if (entry.isIntersecting && showcaseLoadedOnce && !dialogEl.open) {
               if (!existingViewer) {
-                const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
-                mountShowcase3D(current);
+                montarVitrinaEnCalma();
               } else if (showcaseController && showcaseRotateState.autoRotate && !prefersReducedMotion() && !pendingShowcaseReveal && !showcaseScanCancel) {
                 showcasePhase = "rotating";
                 showcaseController.resume();
