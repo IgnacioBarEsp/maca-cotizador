@@ -177,25 +177,25 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
-      "justification": "Pendiente de revisión independiente de código y diseño al implementar.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "Revisión independiente de código y diseño. Cerrados los fallos de entrada desde la landing y POST sin código. Cero Blockers/Majors propios del cambio.",
       "profileCondition": null
     },
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/tasks.md",
-      "justification": "Pendiente de evidencia integrada de documentación, UI, contrato y datos.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "La consulta pública de taller es la única dueña del formulario y autorización. Pages solo redirige o presenta ayuda estática. Pagos conserva el escritor y auditoría.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
-      "justification": "Pendiente de revisión de claridad, fuentes vigentes y coordinación con #648/#651.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "Los cuatro puntos del protocolo se revisaron contra P-134. Formulario y retorno quedan en contexto, la libreta conserva nombres y significados y el destino de seguimiento está claro.",
       "profileCondition": null
     },
     {
@@ -243,7 +243,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/tasks.md",
-      "justification": "product/server/scripts/test-folio-worker-local-655.mjs PASS con Edge real y Worker local D1/KV ficticio; sin red externa, sin códigos impresos.",
+      "justification": "product/server/scripts/test-folio-worker-local-655.mjs PASS con Edge real y Worker local D1/KV ficticio; sin red externa, sin códigos impresos. Redirección y catálogo probados en Pages preview 14e3c3ba. https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938350538",
       "profileCondition": "backend-api"
     },
     {
@@ -257,9 +257,9 @@
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
-      "justification": "Pendiente de confirmar el visto bueno de datos para la reutilización sin cambios de propiedad ni retención.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Ignacio autorizó el port web final, incluidas las decisiones de integración y la publicación. Sin pagos, folios o imágenes reales usados en pruebas.",
       "profileCondition": "data-migration-sync"
     },
     {
@@ -281,9 +281,9 @@
     {
       "id": "spec-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655",
-      "justification": "Pendiente de la revisión previa de la spec con silla independiente.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
+      "justification": "Revisión de los deltas P-134, F25/F26, continuidad v1.17, acceso por enlace y foto privada. La entrada de la landing quedó incorporada a la spec.",
       "profileCondition": null
     },
     {
@@ -318,8 +318,8 @@
     "justification": null
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/portar-revision-pagos-folio-taller-v118/design.md",
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008",
     "blockers": 0,
     "majors": 0
   },

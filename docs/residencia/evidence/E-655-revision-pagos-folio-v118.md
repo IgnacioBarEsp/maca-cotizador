@@ -27,4 +27,6 @@ Issue [#655](https://github.com/IgnacioBarEsp/maca-cotizador/issues/655), F25 y 
 
 ## Pendientes y reversa
 
-Quedan pendientes la revisión adversarial independiente (6.4), la integración conjunta con #651 en `3c448d17` (6.1; no se mezcla ni se declara probada), el archivo OpenSpec (6.6) y la publicación. La reversa de este change es revertir la UI/pruebas y retirar `landing/functions/seguimiento.js` y los enlaces nuevos (volviendo a `/seguimiento.html` si hace falta); no hay migración ni datos que limpiar.
+Revisión independiente cerrada sin Blockers/Majors del alcance propio. Pendientes de integración conjunta con #651, archivo y publicación. [Revisión de código y diseño](https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938244008). La reversa de este change es revertir la UI/pruebas y retirar `landing/functions/seguimiento.js` y los enlaces nuevos (volviendo a `/seguimiento.html` si hace falta); no hay migración ni datos que limpiar.
+
+Vista previa Pages 14e3c3ba: Edge vio 22 ramos y dos enlaces. GET y HEAD a Seguimiento devuelven 302 al Worker con no-store y no-referrer. La entrada sin código no envía POST de seguimiento. Cero errores JavaScript. [Evidencia de Pages en vista previa](https://github.com/IgnacioBarEsp/maca-cotizador/issues/655#issuecomment-7938350538).
