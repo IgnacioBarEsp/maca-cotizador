@@ -18,58 +18,58 @@
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Propuesta, diseño, tareas, deltas, TLDR, línea base, readiness y residencia creados; falta la verificación de archivo.",
+      "status": "passed",
+      "evidence": "TLDR, proposal, design, tasks, baseline, residency-state-review, readiness y tres delta specs presentes. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Se ejecuta en apply/CI sobre los documentos y artefactos del change.",
+      "status": "passed",
+      "evidence": "Enlaces locales verificados por revisión. Fuentes de producto, galería P-134 y referencias de issue resuelven. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "P-134 ya enlaza el canon; las referencias de flujos y evidencia se verifican en apply.",
+      "status": "passed",
+      "evidence": "Entrada de residencia a galería P-134 y registro de flujos vigentes, sin nuevos runbooks huérfanos. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Sin enlaces ni rutas privadas versionadas; la evidencia usará referencias sintéticas locales y las 30 referencias ficticias de la propuesta no se versionan.",
+      "status": "passed",
+      "evidence": "private-sources PASS. Evidencia ficticia y trazabilidad pública sin adjuntos privados. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Pruebas dirigidas de app/shared/server y recorridos Web con datos ficticios en apply; 118 Vitest de c8eb86f9 son sólo línea base histórica.",
+      "status": "passed",
+      "evidence": "Edge final editor/desk/workspace/home/supply/second PASS. App dirigida previa 473/473, rebase 59/59. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Teclado, foco, lector, 200 %, movimiento reducido, objetivos de 48 y alternativa accesible a archivar/mover en apply.",
+      "status": "passed",
+      "evidence": "Edge editor y escritorio: títulos y acciones únicos, teclado, retorno y foco del menú, precio editable visible, movimiento reducido. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Capturas sintéticas 360/390/1280 en Día y Noche y 200 % contra P-134 en apply; las 30 referencias ficticias de la propuesta son antecedente de diseño, no PASS.",
+      "status": "passed",
+      "evidence": "Comparación independiente de Cotizar en seis combinaciones 360/390/1280 día y noche. Inicio en tarjetas, editor en tablitas, talón único y color de estado. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Comprobación de reflujo, sin desborde y hojas a 360/390/1280 y 200 % en apply.",
+      "status": "passed",
+      "evidence": "Seis combinaciones al 200 %, 0 px desborde, 0 palabras cortadas y 0 excepciones JS en el editor. Edge volvió a probar panel y títulos. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": "ui"
     },
     {
@@ -95,9 +95,9 @@
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Humo del camino de sincronización existente con quoteMarks118 y convivencia de versiones en entorno local/QA; no se despliega.",
+      "status": "passed",
+      "evidence": "Edge sintético montado, y Worker compilado por Wrangler fijado con D1 y pull autenticado. Integración Workerd 19/19. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": "backend-api"
     },
     {
@@ -109,9 +109,9 @@
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "No hay migración ni purga que revertir; se ensaya en apply el rollback de UI y de Worker conservando filas laterales inertes y registros de ambas versiones.",
+      "status": "passed",
+      "evidence": "Reversa a Worker c8eb86f9 con mismo D1 persistente: pull de la cotización con enlace previo, marca inerte conservada. Respaldo/restore 9/9. https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -142,126 +142,116 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-cotizar-taller-v118/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-cotizar-taller-v118/proposal.md",
       "justification": "documentation y ui completos; backend-api cubre el contrato de sincronización existente para quoteMarks118 sin rutas nuevas; data-migration-sync es aditivo con entidad lateral sin reescritura, purga ni retención nueva; auth-security/infra-deploy no aplican porque no hay identidad, permiso adicional ni despliegue nuevos.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
-      "justification": "Revisión editorial y adversarial de otro asiento antes de archivar.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Revisión contra P-134, coherencia entre flujos y contrato lateral. Dependencias #648, #649 y #651 registradas.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/portar-cotizar-taller-v118/brownfield-baseline.md",
+      "ref": "openspec/changes/archive/2026-12-22-portar-cotizar-taller-v118/brownfield-baseline.md",
       "justification": "Deriva registrada: P-134/D-064 mandan en Web sobre v1.17; nomenclatura final F1 Desde cero/F2 Desde un ramo/F3 Por monto/F5 historial; #645 aislado; #648 dueño de la Papelera única de Más.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "Revisión independiente de código y diseño antes de cerrar; aún no ejecutada.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Revisión de código y diseño desde una silla independiente. Corregidos reflujo, talón único, único menú y ruptura de lector estricto. Sin bloqueantes ni mayores abiertos.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/brownfield-baseline.md",
-      "justification": "Comparación y capturas sintéticas locales contra P-134 en apply; las 30 referencias ficticias capturadas a 360/390/1280 en Día y Noche son antecedente de diseño de la propuesta, no PASS de implementación.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Capturas de referencia y candidato ficticias no publicadas. Comparación del editor y home con cuatro preguntas y dimensiones probadas.",
       "profileCondition": "ui"
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
-      "justification": "Teclado, foco, lector y 200 % en apply.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Edge: nombres semánticos y títulos, navegación por teclado del menú y retorno de foco, objetivos y estados. Se verificó árbol accesible en pruebas montadas.",
       "profileCondition": "ui"
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "Carga, vacío, error, reintento, red limitada y conservación de borrador en apply.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Edge y pruebas de workspace/desk cubren local sin red, vacíos, error, archivo, conflicto y reintento.",
       "profileCondition": "ui"
     },
     {
       "id": "contract-review",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "Revisión del contrato quoteMarks118/sync, proyección compatible y coordinación de Papelera con #648; backend-api sin rutas nuevas.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Marca lateral y no cambios al contrato v1.17. Archivado sigue legible; binned impide edición/reserva incompatibles; permisos y revisiones en Worker.",
       "profileCondition": "backend-api"
     },
     {
       "id": "operational-smoke",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
-      "justification": "Humo local/QA del camino de sync existente con quoteMarks118 y ambos clientes en apply; sin despliegue.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Worker local de candidato y precedente sobre D1 persistente con mismo enlace. Alta sintética, escritura lateral, pull, reversa y salud.",
       "profileCondition": "backend-api"
     },
     {
       "id": "compatibility-decision",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "Decisión de entidad lateral compatible: Worker primero con escritor apagado, pruebas de ambas versiones y rollback ejecutable; se verifica en apply.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Sin campos en la cotización v1.17 ni reescritura. El lector previo tolera la entidad desconocida. La UI vuelve a mostrar la base al revertir.",
       "profileCondition": "backend-api"
     },
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "Sin retención ni purga nuevas; la aprobación de datos se limita a preservar cotizaciones y filas laterales reversibles sin datos personales.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Autorización expresa para este port en #596 y D-051. Sin mutaciones de producción en el ensayo.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "El respaldo copia la tabla records completa y debe conservar las filas quoteMarks118; se ensaya respaldo/restauración en apply.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "workshop-backup.test.ts 9/9 incluido restore diario de quote y quoteMarks118 originales. Backup mensual lee records y conserva la marca sin datos personales.",
       "profileCondition": "data-migration-sync"
     },
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
-      "evidence": null,
-      "ref": "openspec/changes/portar-cotizar-taller-v118/design.md",
-      "justification": "Revisión de payload público sin costos, márgenes, notas ni foto privada; quoteMarks118 sin datos personales y sin cambio de retención.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+      "justification": "Tarjeta pública sin costos, márgenes, notas ni referencia privada. Marca sin datos de clienta. private-sources PASS.",
       "profileCondition": "data-migration-sync"
     }
   ],
   "rollback": {
     "strategy": "Apagar el escritor de quoteMarks118 y revertir la UI v1.18; quote no cambió y v1.17 sigue leyendo/editando. Las filas laterales quedan inertes y recuperables; el rollback de Worker las conserva en records sin migración ni purga.",
-    "status": "pending",
-    "evidence": "openspec/changes/portar-cotizar-taller-v118/design.md",
-    "justification": "Ensayar en apply con registros de ambas versiones y filas laterales."
+    "status": "verified",
+    "evidence": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
+    "justification": "Rama UI con escritor exacto apagable, bundle v1.17 congelado y ensayo sobre mismo D1 migrado. El Worker anterior lee la cotización y conserva el sidecar inerte."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/portar-cotizar-taller-v118/tasks.md",
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/647#issuecomment-7933352737",
     "blockers": 0,
     "majors": 0
   },
