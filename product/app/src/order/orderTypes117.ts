@@ -25,6 +25,8 @@ export type AgendaItem117 = {
   size?: string;
   /** The write is queued but this is an optimistic row; actions wait for a fresh read. */
   reloading?: boolean;
+  /** #657: exact opId of the advance write that produced this row, before the ACK changes its revision. */
+  advanceOpId?: string;
   notice?: string;
   conflictOpId?: string;
   conflictOpIds?: string[];
