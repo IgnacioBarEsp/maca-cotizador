@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgendaItem117, OrderAction117, OrdersProps117 } from "../order/orderTypes117";
 import { readAgenda117 } from "../order/agenda117";
+import { readPaymentBookRows118 } from "../order/tombstones118";
 import { applyOrder117, preservedRedemptionNotice } from "../order/actions117";
 import { money117 } from "../quote/publicCard117";
 import { NO_PEDIDOS_PERMISSION117 } from "../shell/writeLive117";
@@ -23,9 +24,11 @@ export type PendingPayment117 = DeferredPaymentIntent117 & {
   item: AgendaItem117 | null;
 };
 
-type Snap117 = { rows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
+type Snap117 = { rows: AgendaItem117[]; reviewRows: AgendaItem117[]; selected: AgendaItem117 | null; scope: string; ready: boolean };
 type Hook117 = {
   rows: AgendaItem117[];
+  /** Rows for Pagos por revisar: live agenda rows plus sanitized tombstones, deduped by order id. */
+  reviewRows: AgendaItem117[];
   selected: AgendaItem117 | null;
   open: (id: string) => void;
   back: () => void;
@@ -110,7 +113,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   const pendingActionRef = useRef<OrderAction117 | null>(null);
   const pendingNoticeRef = useRef("");
   const syncRef = useRef(false);
-  const snapRef = useRef<Snap117>({ rows: EMPTY117, selected: null, scope: scopeKey, ready: false });
+  const snapRef = useRef<Snap117>({ rows: EMPTY117, reviewRows: EMPTY117, selected: null, scope: scopeKey, ready: false });
   const [snap, setSnap] = useState<Snap117>(snapRef.current);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -160,7 +163,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
     showNotice("");
     setError("");
     setBusy(false);
-    put({ rows: EMPTY117, selected: null, scope, ready: false });
+    put({ rows: EMPTY117, reviewRows: EMPTY117, selected: null, scope, ready: false });
   };
 
   const load = async (token: number, scope: string, keepId: string | null, keepOnError = false): Promise<void> => {
@@ -173,6 +176,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         return;
       }
       const rows = await readAgenda117(p);
+      const reviewRows = await readPaymentBookRows118(p, rows);
       let selected = keepId ? rows.find((r) => r.order.id === keepId) ?? null : null;
       // #648: Mis pedidos may open an archived order that is intentionally hidden from the Agenda list; keep the
       // visible list intact and open only its detail.
@@ -186,7 +190,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         return;
       }
       selectedIdRef.current = selected?.order.id ?? null;
-      put({ rows, selected, scope, ready: true });
+      put({ rows, reviewRows, selected, scope, ready: true });
       setError("");
       const pending = pendingActionRef.current;
       pendingActionRef.current = null;
@@ -218,7 +222,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
           return;
         }
         showNotice("");
-        put({ rows: EMPTY117, selected: null, scope, ready: false });
+        put({ rows: EMPTY117, reviewRows: EMPTY117, selected: null, scope, ready: false });
         setError("No se pudo cargar la agenda. Intenta de nuevo.");
         busyRef.current = 0;
         if (softRef.current === token) softRef.current = 0;
@@ -243,7 +247,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         setBusy(true);
         setError("");
         if (clearNotice) showNotice("");
-        put({ rows: EMPTY117, selected: null, scope, ready: false });
+        put({ rows: EMPTY117, reviewRows: EMPTY117, selected: null, scope, ready: false });
       }
     }
     void load(token, scope, keepId, soft);
@@ -420,14 +424,18 @@ export function useOrders117(props: OrdersProps117): Hook117 {
         const rows = currentSnap.rows.some((r) => r.order.id === updated.order.id)
           ? currentSnap.rows.map((r) => (r.order.id === updated.order.id ? updated : r))
           : [...currentSnap.rows, updated];
+        const reviewRows = currentSnap.reviewRows.some((r) => r.order.id === updated.order.id)
+          ? currentSnap.reviewRows.map((r) => (r.order.id === updated.order.id ? updated : r))
+          : [...currentSnap.reviewRows, updated];
         put({
           rows,
+          reviewRows,
           selected: currentSnap.selected?.order.id === orderId ? updated : currentSnap.selected,
           scope,
           ready: true,
         });
       } else {
-        put({ rows: EMPTY117, selected: null, scope, ready: false });
+        put({ rows: EMPTY117, reviewRows: EMPTY117, selected: null, scope, ready: false });
       }
       if (updated.reloading) showNotice("Cambio guardado, recargando…");
       if (!now.current()) {
@@ -709,6 +717,7 @@ export function useOrders117(props: OrdersProps117): Hook117 {
   }, [staleKey, deferredScope]);
   return {
     rows: ready ? snap.rows : EMPTY117,
+    reviewRows: ready ? snap.reviewRows : EMPTY117,
     selected: ready ? snap.selected : null,
     open,
     back,

@@ -6,12 +6,13 @@ const source = (dir: string, file: string) => readFileSync(join(__dirname, dir, 
 const sourceFiles = (dir: string) => readdirSync(join(__dirname, dir)).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'));
 
 describe('momentos con sonido (#116)', () => {
-  it('suenan solo los cinco logros elegidos, y la cajita de la clienta de casa todavía no', () => {
+  it('suenan los logros elegidos y la campana de Avisos una vez al entrar con avisos (#651, P-134)', () => {
     const calls = ['.', '../shell'].flatMap((dir) => sourceFiles(dir).flatMap((file) =>
       [...source(dir, file).matchAll(/playSound\(([^)]*)\)/g)].map((match) => `${file}: ${match[1]}`)));
     expect(calls.sort()).toEqual([
       "CatalogScreen.tsx: 'petalo'",
       "DeliverScreen.tsx: 'agua'",
+      "Notices117.web.tsx: 'petalo'",
       "OrderPayments.tsx: cue",
       "Preferences117.web.tsx: 'agua'",
       "QuoteShareScreen.tsx: 'firma'",
@@ -19,6 +20,7 @@ describe('momentos con sonido (#116)', () => {
       "SalePickScreen.tsx: 'petalo'",
       "StoreSale.tsx: 'liston'",
     ]);
+    expect(source('.', 'Notices117.web.tsx').match(/playSound\(/g)).toHaveLength(1);
   });
 
   it('cada logro suena junto a la vibración de éxito que ya tenía', () => {

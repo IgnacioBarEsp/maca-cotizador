@@ -4,11 +4,14 @@ import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePro
 import { MoreGlyph117 } from './MoreGlyph117';
 import { WorkshopBrand117, WorkshopPaint117 } from './WorkshopPaint117';
 import { alertSummary117, type WorkshopTarget117 } from './workshopNav117';
+import { useTextScale } from './textScale';
 
 type WorkshopHeader117Props = {
   width: number; scale: number; night: boolean; accountName: string | null;
   avatar?: ImageSourcePropType; alerts: number; late: number;
   onOpen: (target: WorkshopTarget117) => void; children?: ReactNode;
+  /** v1.18 móvil: campana y cuenta en la esquina, sin barra superior de marca (#651). */
+  cornerOnly118?: boolean;
 };
 type LocalAvatar = { source: ImageSourcePropType; key: string };
 const LOCAL_URI = /^(?:file:\/\/\/\S+|content:\/\/[^\s/]\S*)$/i, DATA_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i;
@@ -34,7 +37,7 @@ function localAvatar(avatar: ImageSourcePropType | undefined): LocalAvatar | nul
   return (DATA_IMAGE.test(uri) || (Platform.OS !== 'web' && LOCAL_URI.test(uri))) ? { source: { uri }, key: `uri:${uri}` } : null;
 }
 
-export function WorkshopHeader117({ width, scale, night, accountName, avatar, alerts, late, onOpen, children }: WorkshopHeader117Props) {
+export function WorkshopHeader117({ width, scale, night, accountName, avatar, alerts, late, onOpen, children, cornerOnly118 = false }: WorkshopHeader117Props) {
   const [fontsLoaded] = useFonts({
     Caslon400: require('../../assets/fonts/Caslon400.ttf'),
     Jakarta600: require('../../assets/fonts/Jakarta600.ttf'),
@@ -47,9 +50,13 @@ export function WorkshopHeader117({ width, scale, night, accountName, avatar, al
   const avatarToken = info ? opaqueKey(`${name.length}:${name}|${info.key}`) : '';
   useEffect(() => setFailedAvatar(null), [avatarToken]);
   const summary = alertSummary117(alerts, late);
+  const rootTextScale = useTextScale();
   const mobile = width < 851;
   const safeScale = Math.max(1, scale);
-  const wrapped = !mobile && width / safeScale < 912;
+  const layoutScale = Platform.OS === 'web' && Number.isFinite(rootTextScale) && rootTextScale > 0
+    ? safeScale * Math.min(2.5, rootTextScale)
+    : safeScale;
+  const wrapped = !mobile && width / layoutScale < 912;
   const webScale = Platform.OS === 'web' ? safeScale : 1;
   const brandWidth = mobile ? Math.min(132, Math.max(106, width * 0.31)) : width <= 1050 ? 128 : 154;
   const brandHeight = Math.max(48, brandWidth * 0.333);
@@ -113,6 +120,14 @@ export function WorkshopHeader117({ width, scale, night, accountName, avatar, al
     </View>
   );
 
+  if (cornerOnly118) {
+    return (
+      <View testID="workshop-mobile-corner" style={styles.cornerOnly118}>
+        {actions}
+      </View>
+    );
+  }
+
   return (
     <View testID="workshop-header" style={[styles.header, { borderBottomColor: night ? '#556976' : '#dfd5c3' }, Platform.OS === 'web' ? WEB_SHADOW : undefined]}>
       <View style={[StyleSheet.absoluteFill, styles.passThrough]}><WorkshopPaint117 kind="header" night={night} /></View>
@@ -143,6 +158,7 @@ const styles = StyleSheet.create({
   inlineChildren: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   brand: { minHeight: 48, justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cornerOnly118: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
   action: { width: 48, height: 48, position: 'relative', alignItems: 'center', justifyContent: 'center' },
   actionAlertWide: { width: 72, paddingLeft: 4, alignItems: 'flex-start' },
   dot: { position: 'absolute', top: 7, right: 9, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },

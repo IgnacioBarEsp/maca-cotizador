@@ -11,6 +11,9 @@ import {
 } from '../order/notices117';
 import { purchaseStyle117 } from './purchaseStyle117';
 import { noticesStyle117 } from './noticesStyle117';
+import { noticesStyle118 } from './noticesStyle118';
+import { kitReducedMotion } from '../platform/kitWeb';
+import { playSound } from '../platform/sounds';
 
 type DismissState117 = {
   scope: string;
@@ -90,6 +93,12 @@ export type Notices117Props = {
   /** Foco al regresar de un destino: el aviso abierto, o el encabezado si no hay ID. */
   focusNoticeId?: string | null;
   focusToken?: number;
+  /** Presentación v1.18 con campana, pizarrón, grupos reales y filtros reales (#651). */
+  variant118?: boolean;
+};
+
+const SHORT_GROUP_LABELS118: Record<string, string> = {
+  pedidos: 'Pedidos', cobros: 'Cobros', cotizaciones: 'Cotizaciones', fechas: 'Fechas', personas: 'Personas',
 };
 
 function BackArrow117() {
@@ -107,9 +116,12 @@ function focusable117(node: HTMLElement | null | undefined): node is HTMLElement
 export function Notices117(props: Notices117Props) {
   const {
     notices, hiddenCount, lastDismissed, onDismiss, onUndo, onRecover, onOpen, onAgenda, onBack,
-    focusNoticeId = null, focusToken = 0,
+    focusNoticeId = null, focusToken = 0, variant118 = false,
   } = props;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const [filter118, setFilter118] = useState<string | null>(null);
+  const [ringing118, setRinging118] = useState(false);
+  const bellSeen118 = useRef(false);
   const undoRef = useRef<HTMLButtonElement | null>(null);
   const openRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [live, setLive] = useState('');
@@ -206,11 +218,22 @@ export function Notices117(props: Notices117Props) {
     setRecoverSignal((value) => value + 1);
   };
 
+  useEffect(() => {
+    if (!variant118 || bellSeen118.current || notices.length === 0 || kitReducedMotion()) return;
+    bellSeen118.current = true;
+    setRinging118(true);
+    playSound('petalo');
+    const timer = setTimeout(() => setRinging118(false), 1300);
+    return () => clearTimeout(timer);
+  }, [variant118, notices.length]);
+
   const countLabel = notices.length === 1 ? '1 aviso' : `${notices.length} avisos`;
+  const groupCounts118 = NOTICE_GROUPS117.map((group) => ({ ...group, count: notices.filter((notice) => notice.group === group.id).length }));
+  const visibleNotices = variant118 && filter118 ? notices.filter((notice) => notice.group === filter118) : notices;
 
   return (
-    <div className="buy117 notices117" data-workshop-screen="Notices117" data-testid="notices-page">
-      <style>{purchaseStyle117 + noticesStyle117}</style>
+    <div className={`buy117 notices117${variant118 ? ' notices118' : ''}`} data-workshop-screen="Notices117" data-testid="notices-page">
+      <style>{purchaseStyle117 + noticesStyle117 + (variant118 ? noticesStyle118 : '')}</style>
       <div className="wrap">
         <header className="noticesHead">
           <button type="button" className="link back" data-testid="notices-back" onClick={onBack}>
@@ -218,6 +241,16 @@ export function Notices117(props: Notices117Props) {
             Volver
           </button>
           <h1 ref={headingRef} tabIndex={-1} data-testid="notices-title">Avisos</h1>
+          {variant118 ? (
+            <span className={`noticesBell118${ringing118 ? ' ringing' : ''}${notices.length ? ' has' : ''}`} aria-hidden="true" data-testid="notices-bell">
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 5.5c-6.4 0-10 4.7-10 11v6l-3.4 5.2h26.8L30 22.5v-6c0-6.3-3.6-11-10-11Z" fill={notices.length ? '#e9c27a' : 'none'} />
+                <path d="M16.8 31.2a3.4 3.4 0 0 0 6.4 0M20 3.2v2.3" />
+                <path d="M7.5 14c-2 3-2 7 0 10M32.5 14c2 3 2 7 0 10" className="noticesBellWave118" />
+              </svg>
+              {notices.length ? <b>{notices.length}</b> : null}
+            </span>
+          ) : null}
           <span className="tag gold reviewCount" data-testid="notices-count">{countLabel}</span>
         </header>
 
@@ -232,6 +265,28 @@ export function Notices117(props: Notices117Props) {
 
         <p className="noticesStatus" role="status" aria-live="polite" aria-atomic="true" data-testid="notices-status">{live}</p>
 
+        {variant118 && notices.length > 0 ? (
+          <>
+            <div className="noticesBoard118" role="list" aria-label="Avisos por tipo" data-testid="notices-board">
+              {groupCounts118.filter((group) => group.count > 0).map((group) => (
+                <span className="noticesBoardItem118" role="listitem" key={group.id}>
+                  <i className={`noticesBoardIcon118 group-${group.id}`} aria-hidden="true" />
+                  <b>{group.count}</b>
+                  <small>{SHORT_GROUP_LABELS118[group.id] ?? group.title}</small>
+                </span>
+              ))}
+            </div>
+            <div className="noticesFilters118" role="group" aria-label="Filtrar avisos">
+              <button type="button" data-testid="notices-filter-all" aria-pressed={filter118 === null} onClick={() => setFilter118(null)}>Todo</button>
+              {groupCounts118.map((group) => (
+                <button key={group.id} type="button" data-testid={`notices-filter-${group.id}`} aria-pressed={filter118 === group.id} disabled={group.count === 0} onClick={() => setFilter118(group.id)}>
+                  {SHORT_GROUP_LABELS118[group.id] ?? group.title}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+
         {notices.length === 0 ? (
           <section className="panel noticesPanel noticesEmpty" data-testid="notices-empty">
             <p>Estás al día. La agenda sigue disponible.</p>
@@ -239,16 +294,26 @@ export function Notices117(props: Notices117Props) {
               Ir a Agenda
             </button>
           </section>
+        ) : visibleNotices.length === 0 ? (
+          <section className="panel noticesPanel noticesEmpty" data-testid="notices-filter-empty">
+            <p>No hay avisos en este grupo.</p>
+            <button type="button" className="btn" data-testid="notices-filter-clear" onClick={() => setFilter118(null)}>Ver todos</button>
+          </section>
         ) : (
           NOTICE_GROUPS117.map((group) => {
-            const rows = notices.filter((notice) => notice.group === group.id);
+            const rows = visibleNotices.filter((notice) => notice.group === group.id);
             if (rows.length === 0) return null;
             return (
               <section className="panel noticesPanel" key={group.id} data-notice-group={group.id}>
-                <h2>{group.title}</h2>
+                <h2>
+                  {variant118 ? <i className={`noticesGroupIcon118 group-${group.id}`} aria-hidden="true" /> : null}
+                  {group.title}
+                  {variant118 ? <span className="noticesGroupCount118">{rows.length}</span> : null}
+                </h2>
                 <ul className="noticesList" aria-label={group.title}>
                   {rows.map((notice) => (
                     <li className="noticesRow" key={`${notice.id}\u0002${notice.version}`} data-notice-id={notice.id} data-notice-kind={notice.kind}>
+                      {variant118 ? <span className={`noticesRowArt118 group-${notice.group}`} aria-hidden="true" /> : null}
                       <button
                         ref={(node) => {
                           if (node) openRefs.current.set(notice.id, node);

@@ -9,7 +9,7 @@ export const PULL_PAGE_LIMIT = 500;
 export const PRESENTATIONS_HOLD_REASON = 'presentaciones_en_hold';
 export const CLUB_REDEMPTION_HOLD_REASON = 'club_redemption_en_pausa';
 
-export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'quoteMarks118' | 'orderMarks118' | 'order' | 'payment' | 'redemption';
+export type EntityName = 'setting' | 'material' | 'model' | 'client' | 'quote' | 'quoteMarks118' | 'orderMarks118' | 'retentionPolicy118' | 'retentionAction118' | 'retentionAudit118' | 'order' | 'payment' | 'redemption';
 
 /** Editable data merged field by field: the last change the server accepts wins per field. */
 export const FIELD_MERGE_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client'];

@@ -15,6 +15,16 @@ import { UNDO_WINDOW_555_MS } from '../../../shared/src/domain/bin555';
 import { answerStyle117 } from './answerStyle117';
 import { clientStyle117 } from './clientStyle117';
 import { BIN_ASK_ADMIN555, BIN_UNDO_LATE555, binStyle555 } from './MoveToBin555.web';
+import type { RetentionProjectionResponse118 } from '../../../shared/src/domain/retention-api118';
+import type { RetentionItemRef118 } from '../../../shared/src/domain/retention118';
+import {
+  nextRetentionOpId118,
+  retentionItemKey118,
+  retentionPendingActions118,
+  retentionPendingKeys118,
+  retentionSelectionRef118,
+  type RetentionUiPort118,
+} from './retentionUi118';
 
 /**
  * Más › Papelera (#555, P-121). Lists the clients, bouquets and supplies in the bin and the cancelled orders of the active
@@ -38,6 +48,8 @@ export type BinProps555 = {
   back: () => void;
   /** Follow-up living in the shell, tied to the workshop/session scope, so Volver › Papelera keeps it. */
   tracker?: BinTrackerProps555;
+  /** #651: administrator-only manual actions on the same single Papelera contract. */
+  manual?: RetentionUiPort118 | null;
 };
 
 const RETIRED555 = 'Se retiraron los datos de entrega por privacidad.';
@@ -120,6 +132,12 @@ html.night .answer117 .k16-papel .btn{color:#2b2722!important;border-color:rgba(
 .answer117 .k16-giro-a{rotate:-0.6deg}
 .answer117 .k16-giro-b{rotate:0.7deg}
 html.night .answer117 .k16-cesto{background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(0,0,0,.18) 22px 24px),repeating-linear-gradient(0deg,#4a3c2a 0 16px,#423525 16px 18px);border-top-color:#7a5f3d;box-shadow:none}
+.answer117 .binActions118{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.answer117 .binSelect118{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px}
+.answer117 .binSelect118 input{width:22px;height:22px}
+.answer117 .binManual118{display:grid;gap:8px;padding:10px 0;border-top:1px solid #dcd6c9;border-bottom:1px solid #dcd6c9}
+.answer117 .binManualActions118{display:flex;gap:8px;flex-wrap:wrap}
+.answer117 .binManualPending118{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 @media(max-width:420px){.answer117 .binRow{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.answer117 .k16-papel{rotate:0deg}}
 `;
@@ -178,7 +196,7 @@ function containsNode555(parent: Element | null, node: Element | null): boolean 
   return false;
 }
 
-export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
+export function Bin555({ port, snapshot, back, tracker, manual = null }: BinProps555) {
   const [entries, setEntries] = useState<BinEntry555[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<BinFilter555>('all');
@@ -187,6 +205,15 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   const [sending, setSending] = useState<BinPendingEntry555 | null>(null);
   const [localTracker, setLocalTracker] = useState<BinTrackerState555>(() => initialBinTracker555('local'));
   const [confirm, setConfirm] = useState<BinEntry555 | null>(null);
+  const [manualProjection, setManualProjection] = useState<RetentionProjectionResponse118 | null>(null);
+  const [manualError, setManualError] = useState('');
+  const [manualNotice, setManualNotice] = useState('');
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualSelected, setManualSelected] = useState<Set<string>>(() => new Set());
+  const [manualConfirm, setManualConfirm] = useState<
+    { kind: 'delete'; items: RetentionItemRef118[]; opId: string } | { kind: 'empty'; opId: string } | null
+  >(null);
+  const [vaciarText, setVaciarText] = useState('');
   const confirmRef = useRef<HTMLDialogElement | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
   const [focusMessage, setFocusMessage] = useState(0);
@@ -330,6 +357,27 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
   useEffect(() => { reload(); }, [reload, snapshot]);
 
   useEffect(() => {
+    if (!port.admin || !manual) {
+      setManualProjection(null);
+      setManualError('');
+      setManualNotice('');
+      setManualConfirm(null);
+      setManualSelected(new Set());
+      return;
+    }
+    let alive = true;
+    setManualError('');
+    void manual.load().then((next) => {
+      if (!alive) return;
+      setManualProjection(next);
+    }, (cause: unknown) => {
+      if (!alive) return;
+      setManualError(cause instanceof Error && cause.message ? cause.message : 'No se pudo leer la limpieza del taller.');
+    });
+    return () => { alive = false; };
+  }, [manual, port.admin, snapshot]);
+
+  useEffect(() => {
     if (previousScopeRef.current === scopeNow) return;
     previousScopeRef.current = scopeNow;
     busyRef.current = null;
@@ -338,6 +386,11 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     setBusy(null);
     setSending(null);
     setConfirm(null);
+    setManualProjection(null);
+    setManualSelected(new Set());
+    setManualConfirm(null);
+    setManualError('');
+    setManualNotice('');
   }, [scopeNow]);
 
   const rememberActionFocus = (node: Element | null, dialog: Element | null = null): void => {
@@ -764,7 +817,12 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     ...pendingFromAttempts555(activeAttempts),
   ];
   const shownEntries = entries === null ? null : withPendingEntries555(entries, tracks, pendingSending);
-  const view = shownEntries === null ? null : viewBin555(shownEntries, filter, query);
+  const manualPending = manualProjection && port.admin ? retentionPendingActions118(manualProjection) : [];
+  const manualHiddenKeys = manualProjection && port.admin ? retentionPendingKeys118(manualProjection) : new Set<string>();
+  const visibleEntries = shownEntries === null
+    ? null
+    : shownEntries.filter((entry) => !manualHiddenKeys.has(retentionItemKey118(entry.kind, entry.id)));
+  const view = visibleEntries === null ? null : viewBin555(visibleEntries, filter, query);
 
   const waiting = (entry: BinEntry555): boolean =>
     (sending?.action === 'restore' && sameRestoreTarget555(sending.entry, entry))
@@ -839,6 +897,76 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
     );
   };
 
+  const manualSelectable = (entry: BinEntry555): boolean => Boolean(
+    manual && port.admin && !isPresentationBinEntry555(entry)
+    && retentionSelectionRef118({ kind: entry.kind, id: entry.id, revision: entry.revision }) !== null,
+  );
+
+  const toggleManual = (entry: BinEntry555): void => {
+    const key = retentionItemKey118(entry.kind, entry.id);
+    setManualSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const selectedRefs = (): RetentionItemRef118[] => {
+    const refs: RetentionItemRef118[] = [];
+    for (const entry of visibleEntries ?? []) {
+      const key = retentionItemKey118(entry.kind, entry.id);
+      if (!manualSelected.has(key)) continue;
+      const ref = retentionSelectionRef118({ kind: entry.kind, id: entry.id, revision: entry.revision });
+      if (ref) refs.push(ref);
+    }
+    return refs;
+  };
+
+  const submitManual = async (choice: NonNullable<typeof manualConfirm>): Promise<void> => {
+    if (!manual || manualBusy) return;
+    setManualBusy(true);
+    setManualError('');
+    setManualNotice('');
+    try {
+      const result = choice.kind === 'delete'
+        ? await manual.act({ opId: choice.opId, actionKind: 'delete', items: choice.items })
+        : await manual.act({ opId: choice.opId, actionKind: 'empty', confirmText: vaciarText });
+      if (!alive.current) return;
+      setManualProjection(result);
+      setManualSelected(new Set());
+      setManualConfirm(null);
+      setVaciarText('');
+      setManualNotice(choice.kind === 'empty'
+        ? 'Papelera vaciada como operación reversible.'
+        : 'Borrado definitivo pendiente; puedes deshacerlo antes de que termine la ventana.');
+    } catch (cause) {
+      if (!alive.current) return;
+      setManualError(cause instanceof Error && cause.message ? cause.message : 'No se pudo iniciar la acción manual.');
+    } finally {
+      if (alive.current) setManualBusy(false);
+    }
+  };
+
+  const undoManual = async (action: (typeof manualPending)[number]): Promise<void> => {
+    if (!manual || manualBusy) return;
+    setManualBusy(true);
+    setManualError('');
+    setManualNotice('');
+    try {
+      const result = await manual.undo(action.actionId, action.revision);
+      if (!alive.current) return;
+      setManualProjection(result);
+      setManualNotice('Elementos devueltos a la Papelera.');
+      reload();
+    } catch (cause) {
+      if (!alive.current) return;
+      setManualError(cause instanceof Error && cause.message ? cause.message : 'No se pudo deshacer la acción.');
+    } finally {
+      if (alive.current) setManualBusy(false);
+    }
+  };
+
   return (
     <div className="answer117 people117" data-testid="bin-screen" data-workshop-screen="Bin555">
       <style>{style555}</style>
@@ -849,6 +977,66 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
         </div>
         <div className="panel stack">
           {!port.admin ? <p className="msg warn" data-testid="bin-ask-admin">{BIN_ASK_ADMIN555}</p> : null}
+          {port.admin && manual ? (
+            <div className="binManual118">
+              {manualPending.map((pending) => (
+                <div key={pending.actionId} className="binManualPending118" data-testid="bin-manual-pending" role="status">
+                  <span>{pending.items.length} elemento(s) ocultos por una acción manual pendiente.</span>
+                  <button type="button" className="btn light" data-testid="bin-manual-undo" disabled={manualBusy} onClick={() => { void undoManual(pending); }}>Deshacer</button>
+                </div>
+              ))}
+              <div className="binManualActions118">
+                <button type="button" className="btn light" data-testid="bin-manual-delete-selected" disabled={manualBusy || manualSelected.size === 0}
+                  onClick={() => {
+                    const items = selectedRefs();
+                    if (items.length === 0) return;
+                    setManualError('');
+                    setManualNotice('');
+                    setManualConfirm({ kind: 'delete', items, opId: nextRetentionOpId118() });
+                  }}>
+                  Borrar definitivo{manualSelected.size > 0 ? ` (${manualSelected.size})` : ''}
+                </button>
+                <button type="button" className="btn light" data-testid="bin-manual-empty" disabled={manualBusy}
+                  onClick={() => {
+                    setManualError('');
+                    setManualNotice('');
+                    setVaciarText('');
+                    setManualConfirm({ kind: 'empty', opId: nextRetentionOpId118() });
+                  }}>
+                  Vaciar…
+                </button>
+              </div>
+              {manualError ? <p className="msg warn" role="alert" data-testid="bin-manual-error">{manualError}</p> : null}
+              {manualNotice ? <p className="msg" role="status" data-testid="bin-manual-notice">{manualNotice}</p> : null}
+              {manualConfirm ? (
+                <div className="prefs548-confirm" role="group" aria-label="Confirmar acción manual">
+                  {manualConfirm.kind === 'delete' ? (
+                    <>
+                      <small>¿Borrar definitivo {manualConfirm.items.length} elemento(s)? Se ocultarán de la Papelera y podrás deshacer durante unos minutos antes de la baja irreversible.</small>
+                      <div className="prefs548-confirmActions">
+                        <button type="button" className="btn" data-testid="bin-manual-confirm-yes" disabled={manualBusy} aria-busy={manualBusy}
+                          onClick={() => { void submitManual(manualConfirm); }}>Borrar definitivo</button>
+                        <button type="button" className="btn light" data-testid="bin-manual-cancel" disabled={manualBusy}
+                          onClick={() => setManualConfirm(null)}>Cancelar</button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <small>Se ocultarán los elementos seguros de la Papelera. Para confirmar escribe VACIAR.</small>
+                      <input type="text" className="clientSearch" data-testid="bin-manual-vaciar-input" aria-label="Escribe VACIAR para confirmar"
+                        value={vaciarText} onChange={(event) => setVaciarText(event.currentTarget.value)} />
+                      <div className="prefs548-confirmActions">
+                        <button type="button" className="btn" data-testid="bin-manual-confirm-yes" disabled={manualBusy || vaciarText !== 'VACIAR'}
+                          aria-busy={manualBusy} onClick={() => { void submitManual(manualConfirm); }}>Vaciar la Papelera</button>
+                        <button type="button" className="btn light" data-testid="bin-manual-cancel" disabled={manualBusy}
+                          onClick={() => { setManualConfirm(null); setVaciarText(''); }}>Cancelar</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="binFilters" role="group" aria-label="Filtrar la papelera">
             {BIN_FILTERS555.map((item) => (
               <button key={item.id} type="button" className="chip" data-testid={`bin-filter-${item.id}`} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
@@ -878,7 +1066,20 @@ export function Bin555({ port, snapshot, back, tracker }: BinProps555) {
                       <span data-testid="bin-merged-notice">{MERGED_MATERIAL_NOTICE555}</span>
                     ) : null}
                   </div>
-                  <div>{action(entry)}</div>
+                  <div className="binActions118">
+                    {manualSelectable(entry) ? (
+                      <label className="binSelect118">
+                        <input
+                          type="checkbox"
+                          data-testid={`bin-manual-select-${entry.kind}-${entry.id}`}
+                          aria-label={`Seleccionar ${presentationBinName555(entry)}`}
+                          checked={manualSelected.has(retentionItemKey118(entry.kind, entry.id))}
+                          onChange={() => toggleManual(entry)}
+                        />
+                      </label>
+                    ) : null}
+                    {action(entry)}
+                  </div>
                 </div>
               ))}
             </div>

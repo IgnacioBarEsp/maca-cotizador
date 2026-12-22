@@ -1,0 +1,291 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 651,
+  "change": "portar-mas-ajustes-avisos-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node node_modules/@fission-ai/openspec/bin/openspec.js --version: 1.6.0; validate portar-mas-ajustes-avisos-taller-v118 --strict --no-interactive: Change 'portar-mas-ajustes-avisos-taller-v118' is valid (21 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/README.md -> docs/residencia/evidence/README.md -> E-651-limpieza-taller-v118.md: 3 archivos, enlaces relativos, 2 saltos, sin rutas privadas (revisión https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937144574; autorización #596).",
+      "justification": "Propuesta, diseño, tareas, deltas, TLDR, línea base, readiness, residencia y E-651 presentes; documentación de producto actualizada al estado final.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Revisión independiente de documentos: README residencia -> evidence/README -> E-651, 3 archivos con enlaces relativos válidos y sin rutas privadas (#651 comment 7937144574); git diff --check sin salida.",
+      "justification": "Los enlaces relativos de la evidencia y de los artefactos del change fueron comprobados; los 3 enlaces históricos ausentes de la galería son previos y ajenos a este delta.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README residencia -> evidence/README -> E-651 en 2 saltos; P-134 y flujos enlazan el canon y la evidencia local.",
+      "justification": "Evidencia local localizable en dos saltos desde la residencia, sin rutas privadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión independiente sin rutas privadas ni capturas versionadas (#651 comment 7937144574); residency:state:check PASS private-sources; autorización de alcance #596.",
+      "justification": "Solo datos ficticios; 81 capturas locales fuera del repositorio y referencias privadas solo en lectura.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "App dirigida 16 archivos/170 pruebas PASS y typecheck PASS; shared independiente: npm ci + tsc PASS + Vitest 4.1.12 67/1084 PASS; Workerd independiente 4.1.12: retention118 y retention118-sync 2/10 PASS salida 0; Edge enfocado test-651-ajustes-faltantes 6/6 PASS (PIN, contraste seis estilos Día/Noche, estados de Reglas/Avisos/Limpieza y sesión/taller); test-pages, test-cuenta 6/6, test-orders y test-dock PASS; detalle en docs/residencia/evidence/E-651-limpieza-taller-v118.md.",
+      "justification": "Pruebas de componentes, hooks, sync, limpieza, PIN, contraste y recorridos Web cubiertas; lector físico fuera de cobertura (SKIP, no PASS) y revisión adversarial formal pendiente de evaluación.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Nombres/roles en ariaSnapshot, teclado, retorno del foco, contraste medido y reflujo al 200 % en Edge. Lector físico y dispositivo real SKIP. https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge test-651-ajustes-faltantes: contraste observable de tokens y textos renderizados ≥ 4.5 en 12 combinaciones (seis estilos x Día/Noche); test-pages 36 combinaciones 360/390/1280 Día/Noche 100/200 %; 81 capturas locales ficticias no versionadas (62 pedidos + 19 cuenta).",
+      "justification": "Contraste y presentación local ficticia verificados contra P-134 sin variantes nuevas; fallo real de contraste en Noche/Pizarra corregido en workshopStyle118.ts y cubierto por la prueba enfocada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge test-pages 360/390/1280 Día/Noche 100/200 % sin desborde ni palabras partidas; test-cuenta 360/390/1280 y 200 %; test-orders 360/390/1280 Día/Noche y 200 %; test-dock 2x2 al 200 % y safe-area PASS.",
+      "justification": "Reflujo y dock comprobados en local ficticio; lector real/dispositivo físico no ejecutados.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "Workerd independiente 4.1.12: retention118 y retention118-sync 2 archivos/10 pruebas PASS salida 0; tombstones118.test.ts y orders117.payment.test.ts PASS en app dirigida.",
+      "justification": "Contratos de política lateral, marcas #647/#648 integradas, permisos, revisión, tombstones saneados, dedupe por id, saldo con reversas y omisión de entidades internas en pull ordinario verificados con datos ficticios.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "retention118.test.ts (sin admin, revisión obsoleta, selección obsoleta, política inválida, sin confirmación, pausa, push reservado), produccion-publicacion.test.mjs caso #651 PASS y test-651-ajustes-faltantes: Reglas error/conflicto, Avisos descarte/deshacer/recuperar fallidos, Limpieza error/reintento y pausa/inválida en lectura.",
+      "justification": "Los rechazos y el fallo cerrado de limpieza quedan cubiertos en Workerd, UI y configuración de pausa sin tocar variables remotas.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "retention118-sync.test.ts PASS: HTTP pull real con tombstone saneado, fromRemote v1.17 congelado, MemoryRecordStore sin cortar pull y escritor v1.17 que recibe gone sin resucitar.",
+      "justification": "El lector/escritor v1.17 congela la proyección mínima sin PII, conserva folio/totales y no revive el pedido purgado.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "retention118.test.ts (ledger de auditoría, acción aplicada/fallida, última corrida) y Settings118.test.ts/retention118Guards.test.ts PASS.",
+      "justification": "El ledger sin datos personales y la proyección de UI se verifican en local; no se desplegó ni se tocaron datos reales.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "retention118.test.ts, workshop-backup.test.ts y backup.test.ts PASS; sin DDL nuevo.",
+      "justification": "Las entidades laterales viven en records, el backup/restauración las conserva y la época de restauración apaga la purga hasta nueva confirmación.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "retention118.test.ts rollback: pausa excluye archivo/purga/cierre pendiente, permite Deshacer, desactivar política y runBackup ok; produccion-publicacion.test.mjs caso #651 PASS.",
+      "justification": "Rollback reversible por RETENTION118_PAUSED: ausente/false activo, solo true pausa; sin variables remotas nuevas. Una baja ya aplicada no revive.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "retention118.test.ts y retention118-sync.test.ts PASS; retención de privacidad y backup.test.ts sin cambios.",
+      "justification": "Pureza de política, no retroactividad, instante de servidor, restauración, archivo reversible, tombstones mínimos y reservas de folio conservadas.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "retention118.test.ts cubre idempotencia, CAS de acción/política, restauración concurrente, cierre atómico y reintentos; Workerd PASS.",
+      "justification": "Reintentos y carreras se revalidan en la misma transacción D1 y no duplican bajas, marcas ni auditoría.",
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651",
+      "justification": "Issue #651 abierto, DoR 13/13 aprobado y proposal.md enlaza la URL exacta del issue.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-651-limpieza-taller-v118.md",
+      "justification": "Revisión post-rebase de superficies ui, backend-api y data-migration-sync: automerges #648/#664 revisados, tombstones y sync comprobados, deploy-qa y rollback verificados con datos ficticios; drift de specs product-experience/product-orders y nota de historial en brownfield/TLDR cerrados; lector físico SKIP y evaluación final por el orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "E-651 es localizable desde el índice de residencia en dos saltos; #648 conserva Papelera/Pedidos y #651 define limpieza, controles y retención separada de privacidad. Evidencia sin datos privados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-mas-ajustes-avisos-taller-v118/brownfield-baseline.md",
+      "justification": "Deriva registrada y actualizada al estado final: P-134/D-064 mandan en Web sobre v1.17; una fuente por dominio; #647 dueño de quoteMarks118; #648 integrado en 4b019472 como dueño de la vista de Papelera y contrato orderMarks118; #651 implementado en 3c448d17 aporta al mismo contrato de limpieza Vaciar/Borrar definitivo, con Deshacer real con CAS antes del tombstone, purga 30d apagada por omisión y pausa/incompatibilidad en lectura con fallo cerrado; product-experience y product-orders actualizados, con nota de historial breve en brownfield/TLDR/proposal/design; autorización P-134/#596.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-mas-ajustes-avisos-taller-v118/design.md",
+      "justification": "main 4b019472 integra #648/#662; este delta consume orderMarks118/quoteMarks118 ya integrados sin segundo almacén, con prueba v1.17 congelada en retention118-sync.test.ts y Workerd independiente 2/10 PASS. Rebase local realizado en 3c448d17, automerges #648/#664 revisados y specs product-experience/product-orders actualizadas al estado final.",
+      "profileCondition": null
+    },
+    {
+      "id": "retention-safety-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-mas-ajustes-avisos-taller-v118/specs/product-data-model/spec.md",
+      "justification": "Workerd PASS: archivo 7d reversible, purga 30d opt-in no retroactiva con instante de servidor, acciones manuales con Deshacer/CAS/cierre atómico, dependencias, tombstones mínimos sin PII, auditoría y pausa. UI de Ajustes/Papelera y Ventas/Pagos montan la lectura; solo datos ficticios.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "La revisión independiente de código y diseño cerró CAS, auditoría, medios, contraste, estado y confirmación y Deshacer. Cero Blockers o Majors abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-651-limpieza-taller-v118.md",
+      "justification": "Barrido local ficticio en Edge a 360/390/1280 Día/Noche 100/200 %, 81 capturas locales no versionadas y contraste observable de tokens y textos renderizados ≥4.5 en seis estilos Día/Noche (12 combinaciones); P-134 sin variantes nuevas; independencia documental y revisión en #651 comment 7937144574.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "Edge con ariaSnapshot, Tab, Shift+Tab, Enter y Escape. PIN, Reglas, Avisos y Limpieza comprueban foco, nombres, estados y regreso. Lector físico y dispositivo real SKIP.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-651-limpieza-taller-v118.md",
+      "justification": "Estados con datos ficticios: carga (Limpieza loading→ready), vacío (Avisos vacío, Cuenta/Personas, filtros), error/conflicto (Reglas error/conflicto/rebase, Avisos descarte/deshacer/recuperar fallidos, Limpieza error→reintento, Personas), sin red/offline (Entrada/Cuenta offline, Limpieza sin conexión), sin permiso (Reglas solo lectura, Limpieza en lectura, Papelera sin administración) y sesión/taller cambiados (borradores, descartes y respuestas lentas aislados); revisión #651 comment 7937144574.",
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-portar-mas-ajustes-avisos-taller-v118/tasks.md",
+      "justification": "OpenSpec local exacto 1.6.0: Change 'portar-mas-ajustes-avisos-taller-v118' is valid (21 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.mjs",
+      "justification": "npm run residency:state:check -- --change portar-mas-ajustes-avisos-taller-v118: PASS residency-state-review y PASS private-sources (21 dic 2026); git diff --check sin salida.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-651-limpieza-taller-v118.md",
+      "justification": "Post-rebase 3c448d17: app dirigida 16 archivos/170 pruebas PASS y typecheck PASS; shared independiente npm ci + tsc PASS + Vitest 4.1.12 67 archivos/1084 pruebas PASS; Workerd independiente 4.1.12 retention118 y retention118-sync 2 archivos/10 pruebas PASS salida 0; producción-publicación 93/93 PASS con Git Bash incluido #651; Edge enfocado test-651-ajustes-faltantes 6/6 PASS (PIN, contraste seis estilos Día/Noche, estados Reglas/Avisos/Limpieza, sesión/taller, ariaSnapshot y teclado); test-pages, test-cuenta 6/6, test-orders y test-dock PASS con 81 capturas locales ficticias. Lector físico fuera de cobertura: SKIP, no PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "Workerd workshop-backup y backup conservan pedido, marca lateral, cotización y pago. Restaurar rota época y deja la purga apagada.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "GET de proyección sin efectos, escrituras de política y acciones manuales autorizadas y validadas, CAS atómico, rechazo bien definido y compatibilidad del pull anterior.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Ignacio autorizó el port web completo, sus decisiones y la publicación del resultado. La purga de 30 días sigue opt-in en cada taller. QA sobre datos ficticios.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "Edge sobre la app con los estados de Limpieza y el caso manual con Deshacer. Workerd/D1 local verificó salud de limpieza, respaldo, pausa, reintentos y continuidad.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+      "justification": "Solo resumen no personal para Ventas/Pagos, medios protegidos y retenidos por referencias vivas, ledger de servidor fuera de pull, sin cambios a retentionRecipientDays.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Desactivar primero la purga y el archivo automático, revertir UI/política/ejecución y conservar preferencias compatibles, reglas, avisos, marcas de #647/#648, recibos y registros; verificar lectura v1.17 y repetir pruebas de convivencia.",
+    "status": "verified",
+    "evidence": "retention118.test.ts (rollback pausa), retention118-sync.test.ts y produccion-publicacion.test.mjs caso #651",
+    "justification": "Sin migración destructiva. deploy-qa.yml lee vars.QA_RETENTION118_PAUSED (ausente/false activo, solo true pausa; sin variables remotas nuevas). En pausa se excluyen archivo/purga/cierre y se conservan Deshacer, política, tombstones y respaldo; la limpieza corre en BackupWorkflow por cron 0 9 * * * (09:00 UTC). Una baja ya ejecutada no revive."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/651#issuecomment-7937777637",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

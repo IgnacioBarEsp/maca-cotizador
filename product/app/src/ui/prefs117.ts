@@ -92,7 +92,7 @@ export function loadPrefs117(): Prefs117 {
   }
 }
 
-function notifyPrefs117(): void {
+export function notifyPrefs117(): void {
   for (const listener of Array.from(subscribers)) {
     try {
       listener();

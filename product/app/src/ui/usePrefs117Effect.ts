@@ -10,9 +10,16 @@ import {
   type Prefs117,
 } from './prefs117';
 import { ensureThemeStyle117 } from './themeStyle117';
+import {
+  applyWorkshopStyle118,
+  clearWorkshopStyle118,
+  readWorkshopStyle118,
+  type WorkshopStylePrefs118,
+} from './workshopStyle118';
 
 export type AppliedPrefs117 = {
   prefs: Prefs117;
+  style: WorkshopStylePrefs118;
   night: boolean;
   still: boolean;
   amplio: boolean;
@@ -38,6 +45,7 @@ function prefersReducedMotion(): boolean {
 
 export function usePrefs117Effect(): AppliedPrefs117 {
   const [prefs, setPrefs] = useState<Prefs117>(() => loadPrefs117());
+  const [style, setStyle] = useState<WorkshopStylePrefs118>(() => readWorkshopStyle118());
   const [systemDark, setSystemDark] = useState<boolean>(() => prefersDark());
   const [systemStill, setSystemStill] = useState<boolean>(() => prefersReducedMotion());
 
@@ -71,7 +79,10 @@ export function usePrefs117Effect(): AppliedPrefs117 {
     } catch {
       // Sin matchMedia manda solo la preferencia guardada.
     }
-    const unsubscribe = subscribePrefs117(() => setPrefs(loadPrefs117()));
+    const unsubscribe = subscribePrefs117(() => {
+      setPrefs(loadPrefs117());
+      setStyle(readWorkshopStyle118());
+    });
     return () => {
       unsubscribe();
       if (media) {
@@ -90,10 +101,12 @@ export function usePrefs117Effect(): AppliedPrefs117 {
   useEffect(() => {
     const root = typeof document !== 'undefined' ? document.documentElement : null;
     applyPrefs117Classes(root, prefs, systemDark, systemStill);
+    applyWorkshopStyle118(root, style);
     return () => {
       clearPrefs117Classes(root);
+      clearWorkshopStyle118(root);
     };
-  }, [prefs, systemDark, systemStill]);
+  }, [prefs, style, systemDark, systemStill]);
 
-  return { prefs, night, still, amplio: prefs.large };
+  return { prefs, style, night, still, amplio: prefs.large };
 }

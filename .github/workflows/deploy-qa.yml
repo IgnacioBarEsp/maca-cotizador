@@ -125,6 +125,10 @@ jobs:
       # #629 D-063: variable protegida del entorno «qa» (no secreta). Ausente o false publica el lector de fichas
       # en pausa; solo el literal exacto true enciende las escrituras nuevas de reunir y separar.
       QA_CLIENT_PROFILES_WRITES117: ${{ vars.QA_CLIENT_PROFILES_WRITES117 }}
+      # #651: pausa de contingencia de la limpieza del taller en producción (D-063). Variable protegida no secreta;
+      # ausente o false deja la limpieza activa (la purga individual sigue apagada por defecto vía policy); solo el
+      # literal exacto true pausa archivo/purga/cierre. El flujo no crea ni modifica variables remotas.
+      RETENTION118_PAUSED: ${{ vars.QA_RETENTION118_PAUSED }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -362,6 +366,9 @@ jobs:
           config.version_metadata = { binding: 'CF_VERSION_METADATA' };
           if (env.HOLD_ACCOUNT_REMOVAL117 === 'true') config.vars.HOLD_ACCOUNT_REMOVAL117 = 'true';
           else delete config.vars.HOLD_ACCOUNT_REMOVAL117;
+          // #651: pausa reversible de limpieza en QA; solo el literal exacto true; ausente/false retira la variable.
+          if (env.RETENTION118_PAUSED === 'true') config.vars.RETENTION118_PAUSED = 'true';
+          else delete config.vars.RETENTION118_PAUSED;
           // #640: las entradas históricas ya se rechazaron; p7 conserva siempre Pedidos y Presentaciones
           // activos. La preparación pausa solo las cuatro escrituras nuevas y retira PUBLIC_PAGE_WORKSHOP;
           // activar y publicar las fijan al literal exacto "true" para el taller real.
