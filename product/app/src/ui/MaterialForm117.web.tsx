@@ -996,6 +996,17 @@ export function MaterialForm117(props: MaterialForm117Props) {
                   )}
                 </div>
               )}
+              {original && props.openUsedIn ? (
+                <button
+                  type="button"
+                  className="btn light"
+                  data-testid="stock-used-in"
+                  disabled={busy}
+                  onClick={props.openUsedIn}
+                >
+                  Ramos que lo usan
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn light"

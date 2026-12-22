@@ -448,7 +448,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
   const pendingCode = useRef(boot.pendingCode);
   const [hasAccess, setHasAccess] = useState<boolean>(Boolean(boot.code || boot.pendingCode || hasStoredTrackCode117()));
   const [folio, setFolio] = useState(boot.folio);
-  const [phase, setPhase] = useState<Phase117>({ kind: 'form' });
+  const [phase, setPhase] = useState<Phase117>(() => (boot.folio && boot.code ? { kind: 'loading' } : { kind: 'form' }));
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [announce, setAnnounce] = useState('');
@@ -905,6 +905,10 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
               Consultar otro folio
             </button>
           </>
+        ) : phase.kind === 'loading' ? (
+          <section className="panel trackCard" id="result" aria-busy="true" data-testid="track-card">
+            <p role="status" data-testid="track-loading">Buscando tu pedido…</p>
+          </section>
         ) : (
           <form
             className="panel"
@@ -941,8 +945,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
               </div>
             ) : null}
             {phase.kind === 'error' ? <p className="msg" role="alert" data-testid="track-message">{phase.message}</p> : null}
-            {phase.kind === 'loading' ? <p role="status" data-testid="track-loading">Buscando tu pedido…</p> : null}
-            <button type="submit" className="btn" data-testid="track-submit" disabled={phase.kind === 'loading' || !folio.trim()}>
+            <button type="submit" className="btn" data-testid="track-submit" disabled={!folio.trim()}>
               Ver mi pedido
             </button>
           </form>

@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
 
 const ROOT = join(__dirname, '..', '..');
 const SOURCES = [
@@ -60,18 +61,38 @@ const BANNED: { word: RegExp; instead: string }[] = [
   { word: /[“”]/, instead: 'las comillas «»' },
 ];
 
-/** Text the user can read: string literals with a space or a capital letter, and JSX text between tags. */
-function visibleTexts(source: string): string[] {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/^import .*$/gm, '');
+/** Text the user can read: string literals, template literals and JSX text; code tokens and TypeScript generics do not count. */
+function visibleTexts(source: string, path = 'source.tsx'): string[] {
+  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const parsed = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
   const texts: string[] = [];
-  for (const match of code.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) {
+  const push = (raw: string): void => {
     // Interpolations are code: ${factor.label} is not a word the user reads.
-    const text = (match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, ' ');
+    const text = raw.replace(/\$\{[^}]*\}/g, ' ');
     // Code tokens such as 'material' (an entity name) or 'bad_fields' are not shown to anybody.
-    if (/^[a-z0-9_:./-]*$/.test(text) && !BANNED.some(({ word }) => word.test(text) && /outbox|expo_public/i.test(text))) continue;
+    if (/^[a-z0-9_:./-]*$/.test(text) && !BANNED.some(({ word }) => word.test(text) && /outbox|expo_public/i.test(text))) return;
     texts.push(text);
-  }
-  for (const match of code.matchAll(/>\s*([^<>{}]*[A-Za-zÁÉÍÓÚáéíóúñÑ][^<>{}]*)\s*</g)) texts.push(match[1] ?? '');
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node)) return;
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      push(node.text);
+      return;
+    }
+    if (ts.isTemplateExpression(node)) {
+      let raw = node.head.text;
+      for (const span of node.templateSpans) raw += ` ${span.literal.text}`;
+      push(raw);
+      return;
+    }
+    if (ts.isJsxText(node)) {
+      const text = node.text.replace(/\s+/g, ' ').trim();
+      if (text) texts.push(text);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
   return texts;
 }
 
@@ -117,6 +138,8 @@ const BIN555_PERMITTED_TEXTS: readonly string[] = [
 ];
 /** Canon v1.18 (P-134) approved label for the catalog filter. */
 const HOME_CATALOG117_PERMITTED_TEXTS: readonly string[] = ['Más vendidos'];
+/** Canon v1.18 (P-134) approved label of the row menu action in the single gesture engine. */
+const GESTOS118_PERMITTED_TEXTS: readonly string[] = ['Más'];
 
 function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isBin555 = file === join('src', 'ui', 'MoveToBin555.web.tsx');
@@ -131,6 +154,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
   const isSettings117 = file === join('src', 'order', 'settings117.ts');
   const isTrack117 = file === join('src', 'order', 'track117.ts');
   const isRules117 = file === join('src', 'ui', 'Rules117.web.tsx');
+  const isGestos118 = file === join('src', 'ui', 'gestosWeb118.ts');
   return texts.flatMap((text) =>
     BANNED.filter((rule) =>
       rule.word.test(text) &&
@@ -145,6 +169,7 @@ function bannedTexts(file: string, texts: readonly string[]): string[] {
       !(isRules117 && rule.word.source === '\\bMás\\b(?! detalles)' && text === 'Volver a Más') &&
       !(isHelp117 && rule.word.source === '\\bMás\\b(?! detalles)' && HELP118_PERMITTED_TEXTS.includes(text)) &&
       !(isBin555 && rule.word.source === '\\bMás\\b(?! detalles)' && BIN555_PERMITTED_TEXTS.includes(text)) &&
+      !(isGestos118 && rule.word.source === '\\bMás\\b(?! detalles)' && GESTOS118_PERMITTED_TEXTS.includes(text)) &&
       !(file === join('src', 'ui', 'HomeCatalog117.tsx') && rule.word.source === '\\bMás\\b(?! detalles)' && HOME_CATALOG117_PERMITTED_TEXTS.includes(text))
     ).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
 }
@@ -155,7 +180,7 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
       const source = readFileSync(join(ROOT, file), 'utf8');
       const copy = file.endsWith('sqlite-store.ts') || file.endsWith('indexeddb-store.ts')
         ? source.split('\n').filter((line) => line.includes('throw new Error')).join('\n') : source;
-      const texts = visibleTexts(copy);
+      const texts = visibleTexts(copy, file);
       if (file === join('src', 'ui', 'Welcome117.tsx')) {
         for (const allowed of WELCOME_PERMITTED_TEXTS) {
           expect(texts.filter((text) => text === allowed)).toHaveLength(1);
@@ -182,6 +207,25 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(bannedTexts(join('src', 'ui', 'More117.tsx'), ['Más opciones de cotización'])).toHaveLength(1);
     expect(bannedTexts(editor, ['Más opciones de cotización extra'])).toHaveLength(1);
     expect(bannedTexts(editor, ['Vincula', 'dispositivo'])).toHaveLength(2);
+  });
+
+  it('solo permite «Más» canónico exacto en el menú de gestosWeb118.ts', () => {
+    const gestos = join('src', 'ui', 'gestosWeb118.ts');
+    const other = join('src', 'ui', 'Other.tsx');
+    expect(bannedTexts(gestos, ['Más'])).toEqual([]);
+    expect(bannedTexts(gestos, ['Más extra'])).toHaveLength(1);
+    expect(bannedTexts(other, ['Más'])).toHaveLength(1);
+  });
+
+  it('no confunde genéricos de TypeScript con texto JSX', () => {
+    const texts = visibleTexts([
+      "const [a, setA] = useState<{ intent: string } | null>(null);",
+      "const platformOrdersEnabled = process.env.EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED === 'true';",
+      "const [b, setB] = useState<{ item: string }>({ item: 'x' });",
+      "return <Text>Reintentar</Text>;",
+    ].join('\n'));
+    expect(texts).toContain('Reintentar');
+    expect(texts.some((text) => text.includes('platformOrdersEnabled'))).toBe(false);
   });
 
   it('solo permite «Volver a Más» exacto en Rules117.web.tsx', () => {

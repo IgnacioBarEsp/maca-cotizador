@@ -1,6 +1,6 @@
 # Cobertura de los criterios de aceptación
 
-**733 de 1749 escenarios con cobertura** y 116 con cobertura parcial en las 24 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
+**733 de 1768 escenarios con cobertura** y 124 con cobertura parcial en las 24 specs activas (21 de diciembre de 2026). El inventario inicial de `d5608366` se actualiza con las altas de escenarios de las specs activas. Cada fila de los [escenarios activos](#escenarios-de-las-specs-activas) identifica el requisito y el escenario WHEN/THEN, más una prueba de Vitest, un resultado registrado en Edge o una comprobación manual. «sin cobertura» indica que este corte carece de evidencia vinculada para el escenario. Las referencias registran evidencia previa o código de prueba existente y su inclusión no implica una ejecución nueva.
 
 Para actualizar el mapa, cambia la fila del escenario y su evidencia al mismo tiempo que la spec o la prueba. Cita Vitest con la ruta y el título (antepón `Parcial: ` cuando la prueba cubre solo una parte del escenario; no cuenta como cobertura), o Edge y Manual con la ruta del expediente y un fragmento que permita ubicar el resultado. Ejecuta `npm run acceptance:map:check` desde la raíz. El [CI](../../.github/workflows/product.yml) comprueba el inventario, las referencias y los conteos.
 
@@ -1304,6 +1304,19 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Mi página saves photos and visibility safely and accessibly | Hidden content stays stored but unpublished | sin cobertura |
 | Mi página saves photos and visibility safely and accessibly | Reference photo is refused on the real write path | sin cobertura |
 | Mi página saves photos and visibility safely and accessibly | Accessibility, motion and constrained states | Parcial: Edge `docs/residencia/evidence/E-653-fechas-ventas-mi-pagina-v118.md` “objetivos/teclado/foco/movimiento reducido” |
+| Motor único de gestos web con umbrales, scroll, sistema y zoom primero | Umbrales exactos y prioridad al scroll y zoom | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “E0 navegador real” |
+| Motor único de gestos web con umbrales, scroll, sistema y zoom primero | Deslizar izquierdo revela y nunca ejecuta | sin cobertura |
+| Motor único de gestos web con umbrales, scroll, sistema y zoom primero | Deslizar derecho avanza solo en la Agenda | sin cobertura |
+| Motor único de gestos web con umbrales, scroll, sistema y zoom primero | Pérdida de puntero o Escape cancela sin escribir | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “E0 navegador real” |
+| Motor único de gestos web con umbrales, scroll, sistema y zoom primero | El clic síntoma se ignora y el toque normal sigue funcionando | sin cobertura |
+| Acciones listadas, equivalentes visibles y menú accesible | Menú por pulsación, clic derecho y teclado | sin cobertura |
+| Acciones listadas, equivalentes visibles y menú accesible | Acción sin equivalente visible no se registra | sin cobertura |
+| Foco alternativo, teclado, lector y movimiento reducido | Foco alternativo al desaparecer la fila | sin cobertura |
+| Foco alternativo, teclado, lector y movimiento reducido | Movimiento reducido y texto al 200 % | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “46 capturas ficticias privadas” |
+| Recorridos J1–J3 montados en Edge con Worker local y D1 real aislado según `03-journeys` | J1 montado con gestos y escrituras verificadas | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “J1 15 713 ms” |
+| Recorridos J1–J3 montados en Edge con Worker local y D1 real aislado según `03-journeys` | J2 montado con transferencia, recibo y enlace público | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “J2 12 645 ms” |
+| Recorridos J1–J3 montados en Edge con Worker local y D1 real aislado según `03-journeys` | J3 montado con origen plataforma, domicilio y confirmación pública | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “J3 21 972 ms” |
+| Recorridos J1–J3 montados en Edge con Worker local y D1 real aislado según `03-journeys` | Cierre condicionado a todos los ports | sin cobertura |
 
 ### [product-foundation](../../openspec/specs/product-foundation/spec.md)
 
@@ -1565,6 +1578,10 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Season sales keep settlement and refund accounting unchanged | Cancelled or refunded order is excluded and reactivated order returns | sin cobertura |
 | Season sales keep settlement and refund accounting unchanged | Practice, shipping, extras and split bouquets keep existing ranking rules | sin cobertura |
 | Season sales keep settlement and refund accounting unchanged | Read-only and session-scoped behavior | sin cobertura |
+| Gestos de Agenda y avance mediante escritores autorizados con Deshacer | Avanzar con gesto y deshacer autorizado | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “Agenda de hoy 10/10” |
+| Gestos de Agenda y avance mediante escritores autorizados con Deshacer | Avanzar con saldo o domicilio abre la hoja existente | sin cobertura |
+| Gestos de Agenda y avance mediante escritores autorizados con Deshacer | Archivar y cancelar desde gesto son reversibles y no tocan dinero | sin cobertura |
+| Gestos de Agenda y avance mediante escritores autorizados con Deshacer | Conflicto, permiso o fallo no escriben de forma parcial | Parcial: Edge `docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md` “Se rechazan otras sesiones, estados y pagos.” |
 
 ### [product-quoting](../../openspec/specs/product-quoting/spec.md)
 
@@ -1765,6 +1782,8 @@ Un criterio Parcial, Manual o Pendiente no cuenta como cumplido (11-acceptance-c
 | Save a typed client without inferring a contact channel | Name from the quote | sin cobertura |
 | Save a typed client without inferring a contact channel | Known contact details | sin cobertura |
 | Save a typed client without inferring a contact channel | A phone that is already saved | sin cobertura |
+| Acciones de fila de Cotizaciones por escritores existentes con Deshacer | Compartir, archivar y eliminar desde gesto o menú | sin cobertura |
+| Acciones de fila de Cotizaciones por escritores existentes con Deshacer | Cotización convertida muestra solo acciones válidas | sin cobertura |
 
 ### [production-architecture-decision](../../openspec/specs/production-architecture-decision/spec.md)
 

@@ -281,6 +281,34 @@ describe('Agenda de pared F7 montada (#656)', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('sin permiso de pedidos el arrastre y el menú de pared no escriben ni abren el flujo', async () => {
+    const h = makeH([row('confirmado', { id: 'a' })]);
+    const props = makeProps();
+    (props as { canWrite?: (section: string) => boolean }).canWrite = () => false;
+    const onCancel = vi.fn();
+    const onOpen = vi.fn();
+    await screen.mount(() => createElement(Agenda117, {
+      props, h, today: TODAY, onCancelOrder: onCancel, onOpenOrder: onOpen,
+    }));
+    const root = byTestId(screen.container, 'agenda-page')!;
+    const card = screen.container.querySelector('[data-testid="wall-card"]')!;
+    const openButton = byTestId(card, 'wall-card-open')!;
+    const pointer = { pointerId: 5, isPrimary: true, button: 0, pointerType: 'mouse', clientX: 100, clientY: 100, cancelable: true, preventDefault() {}, stopPropagation() {} };
+    await act(async () => {
+      propsOf(card)!.onPointerDown({ ...pointer, currentTarget: card, target: openButton });
+      propsOf(root)!.onPointerMove({ ...pointer, clientX: 140, clientY: 102 });
+    });
+    await settle(3);
+    expect(screen.container.querySelector('.pw118-ghost')).toBeNull();
+    expect(byTestId(screen.container, 'wall-notice')?.textContent).toContain('permiso');
+    await click(byTestId(screen.container, 'wall-card-menu')!);
+    const cancel = screen.container.querySelector('[data-testid="wall-action-cancel"]');
+    expect(cancel).toBeTruthy();
+    await click(cancel!);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it('el gesto de tarjeta cancelado con Escape no escribe ni abre y el fantasma es aria-hidden', async () => {
     const h = makeH([row('confirmado', { id: 'a' })]);
     const onOpen = vi.fn();

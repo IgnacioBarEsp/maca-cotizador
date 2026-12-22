@@ -112,7 +112,7 @@ export function WorkshopFrame117({
       <View
         testID="workshop-content"
         {...(Platform.OS === 'web' ? { dataSet: { workshopScreen: 'Workshop' } } : {})}
-        style={styles.content}
+        style={[styles.content, variant118 && !desktop ? styles.contentBelowCorner118 : undefined]}
       >
         {children}
       </View>
@@ -133,6 +133,7 @@ export function WorkshopFrame117({
 const styles = StyleSheet.create({
   frame: { flex: 1, position: 'relative' },
   content: { flex: 1, minHeight: 0 },
+  contentBelowCorner118: { paddingTop: 56 },
   mobileCornerHost118: {
     position: 'absolute', top: 8, right: 14, zIndex: 5,
     ...(Platform.OS === 'web' ? ({ pointerEvents: 'box-none' } as object) : {}),

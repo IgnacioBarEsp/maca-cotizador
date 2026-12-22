@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { TextStyle, ViewStyle } from 'react-native';
@@ -7,6 +7,14 @@ import { Modal } from './sheet';
 import { DraftList117, type DraftFilter117 } from './DraftList117';
 import { LeaveSheet117 } from './LeaveSheet117';
 import { QuoteWorkspace117 } from './QuoteWorkspace117';
+import type { GestosInicioPort118, AvisoPedidoInicio118, AccionesPedidoInicio118 } from './gestosInicio118';
+import { usePedidosInicio118, accionesPedidoInicioReal118 } from './pedidosInicio118';
+import { useAppLocked117 } from './appLock117';
+import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
+import type { OrderDetailIntentKind118 } from '../order/orderIntent118';
+import { crearReciboAvance118, type AdvanceUndoReceipt118 } from '../order/advanceReceipt118';
+import { agendaAdvancePlan118 } from '../order/agendaAdvance118';
+import { archiveOrder118, unarchiveOrder118 } from '../order/marks118';
 import { WorkshopFrame117 } from './WorkshopFrame117';
 import { listDrafts117 } from '../quote/listDrafts117';
 import type { DraftRow117 } from '../quote/listDrafts117';
@@ -30,6 +38,8 @@ import { sameReviewScope117, type ReviewFactory117 } from '../shell/reviewFactor
 import { acceptFromEditor117, undoFromEditor117 } from '../quote/bookFromEditor117';
 import type { WorkshopTarget117 } from './workshopNav117';
 import type { CatalogDeps } from '../catalog/repository';
+import type { QuoteGestureIntent118, QuoteGestureIntentKind118 } from './quoteIntent118';
+import { alcanceCotizacion118 } from './quoteIntent118';
 import type { Catalog117 } from '../quote/openEditor117';
 import type { Fields, Operation } from '../../../shared/src/protocol/types';
 import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
@@ -1129,6 +1139,12 @@ type QuoteDeskProps117 = React.ComponentProps<typeof QuoteWorkspace117> & {
   discardPort?: QuoteDeskDiscard117Port;
   /** #647 · «Guardar como ramo nuevo» en ⋮ solo con permiso de catálogo. */
   canSaveModel117?: boolean;
+  /** #657 · Abre el pedido existente de una cotización convertida (y su comprobante si se pide). */
+  onOpenOrder118?: (orderId: string, receipt?: boolean) => void;
+  /** #657 · Abre el detalle exacto con un intent declarativo, sin clics globales ni polling. */
+  onOpenOrderIntent118?: (orderId: string, kind: OrderDetailIntentKind118) => void;
+  /** #657 · Pedidos reales de la Agenda de hoy (mismo useOrders117/readAgenda117 de Agenda). */
+  homeOrders?: OrdersProps117;
 };
 type ListMode117 = { back: boolean; waiting: boolean; filter?: DraftFilter117 };
 /** #597 · De dónde se abrió el borrador: su «Volver» regresa ahí (regla 9: retorno al origen). */
@@ -1233,12 +1249,18 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const [counterSale, setCounterSale] = useState<{ key: number; quoteId: string } | null>(null);
   const [counterSaleRefreshKey, setCounterSaleRefreshKey] = useState(0);
   const [quoteMenu, setQuoteMenu] = useState<QuoteMenu117 | null>(null);
-  const [workspaceCommand, setWorkspaceCommand] = useState<{ id: number; kind: 'newModel' } | null>(null);
+  const [workspaceCommand, setWorkspaceCommand] = useState<{ id: number; kind: 'newModel' | 'preview' } | null>(null);
+  const [quoteIntent, setQuoteIntent] = useState<QuoteGestureIntent118 | null>(null);
+  const [answerShareIntent, setAnswerShareIntent] = useState<{ token: number; quoteId: string; scope: string; kind: 'share' | 'copyMessage' } | null>(null);
+  const [reviewCopyIntent, setReviewCopyIntent] = useState<{ token: number; quoteId: string; scope: string } | null>(null);
   const [menuSaving, setMenuSaving] = useState(false);
   const [menuCheck, setMenuCheck] = useState<{ quoteId: string; saved: boolean } | null>(null);
   const [discardCheck, setDiscardCheck] = useState<{ quoteId: string; info: QuoteDeskDiscard117Info | null; loading: boolean } | null>(null);
   const [discardConfirm, setDiscardConfirm] = useState<DiscardConfirm117 | null>(null);
   const [discardUndo, setDiscardUndo] = useState<DiscardUndo117 | null>(null);
+  const appLocked = useAppLocked117();
+  const pedidosInicio = usePedidosInicio118(props.homeOrders);
+  const [avisoPedido, setAvisoPedido] = useState<AvisoPedidoInicio118 | null>(null);
   const rootRef = useRef<View>(null);
   const mainRef = useRef<View>(null);
   const menuPanelRef = useRef<View>(null);
@@ -1279,8 +1301,28 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const canSaveModelRef = useRef(props.canSaveModel117);
   canSaveModelRef.current = props.canSaveModel117;
   const workspaceCommandSeqRef = useRef(0);
+  const quoteIntentSeqRef = useRef(0);
+  const quoteIntentRef = useRef<QuoteGestureIntent118 | null>(null);
   const clearWorkspaceCommand = useCallback((id: number): void => {
     setWorkspaceCommand((previous) => (previous !== null && previous.id === id ? null : previous));
+  }, []);
+  const cancelQuoteIntent = useCallback((): void => {
+    quoteIntentSeqRef.current += 1;
+    quoteIntentRef.current = null;
+    // El gesto pendiente también cancela su lectura en curso: nunca debe abrir otra fila después.
+    ticketRef.current += 1;
+    busyRef.current = false;
+    setBusy(false);
+    setQuoteIntent(null);
+    setAnswerShareIntent(null);
+    setReviewCopyIntent(null);
+    setWorkspaceCommand(null);
+  }, []);
+  const finishShareIntent = useCallback((token: number): void => {
+    setAnswerShareIntent((current) => (current !== null && current.token === token ? null : current));
+  }, []);
+  const finishCopyIntent = useCallback((token: number): void => {
+    setReviewCopyIntent((current) => (current !== null && current.token === token ? null : current));
   }, []);
   const counterSaleOriginRef = useRef<HTMLElement | null>(null);
   const counterSaleSeqRef = useRef(0);
@@ -1288,6 +1330,15 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
 
   const propsRef = useRef(props);
   propsRef.current = props;
+  const appLockedRef = useRef(appLocked);
+  appLockedRef.current = appLocked;
+  const pedidosInicioRef = useRef(pedidosInicio);
+  pedidosInicioRef.current = pedidosInicio;
+  const homeOrdersRef = useRef(props.homeOrders);
+  homeOrdersRef.current = props.homeOrders;
+  const openOrderIntentRef = useRef(props.onOpenOrderIntent118);
+  openOrderIntentRef.current = props.onOpenOrderIntent118;
+  const avisoPedidoSeqRef = useRef(0);
   const ctxRef = useRef(props.ctx);
   const portRef = useRef(props.port);
   const lockedRef = useRef(props.locked);
@@ -1646,6 +1697,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
 
   const openList = useCallback((back: boolean, waiting: boolean, filter?: DraftFilter117): void => {
     if (!mountedRef.current || lockedRef.current) return;
+    cancelQuoteIntent();
     const ctx = ctxRef.current;
     const port = portRef.current;
     if (!port.current(ctx)) return;
@@ -1655,7 +1707,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     setOpenedSafe(null);
     setList(filter !== undefined ? { back, waiting, filter } : { back, waiting });
     void loadDrafts();
-  }, [loadDrafts, setOpenedSafe]);
+  }, [cancelQuoteIntent, loadDrafts, setOpenedSafe]);
 
   const nextDiscardId117 = useCallback((): string => {
     let raw = '';
@@ -2093,8 +2145,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     return true;
   }, [openList]);
 
+  type OpenDraftOutcome117 = 'draft' | 'sent' | 'failed';
   /** `then` corre una vez cuando termina, antes de mostrar el borrador: Apartar se cierra sin dejar ver Cotizar. */
-  const openDraft = useCallback((id: string, keepOrigin = false, then?: () => void): boolean => {
+  const openDraft = useCallback((id: string, keepOrigin = false, then?: (outcome: OpenDraftOutcome117) => void): boolean => {
     if (id.length === 0) return false;
     if (!mountedRef.current || lockedRef.current || busyRef.current) return false;
     setDiscardUndo(null);
@@ -2102,10 +2155,10 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     const port = portRef.current;
     if (!port.current(ctx)) return false;
     let settled = false;
-    const settle = (): void => {
+    const settle = (outcome: OpenDraftOutcome117): void => {
       if (settled) return;
       settled = true;
-      then?.();
+      then?.(outcome);
     };
     const ticket = ++ticketRef.current;
     busyRef.current = true;
@@ -2147,8 +2200,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           busyRef.current = false;
           setBusy(false);
           if (!afterPort.current(afterCtx)) return;
-          settle();
           if (sentBase !== null && openReview(factory, id, sentBase, afterCtx, afterPort, generation, key)) {
+            settle('sent');
             setLastId(id);
             return;
           }
@@ -2162,7 +2215,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         showToast('No se pudo abrir el borrador. Revisa los precios.');
         return;
       }
-      settle();
+      settle('draft');
       setOpenedSafe({ state: saved.state, base: saved.base, key, baseVersion });
       setLastId(id);
       setEditorSeq((seq) => seq + 1);
@@ -2173,12 +2226,93 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       }
       setList(null);
     };
-    void run().finally(settle);
+    void run().finally(() => { settle('failed'); });
     return true;
   }, [openReview, setOpenedSafe, showToast]);
 
+  /** #657 Major 2: intención ligada a la cotización exacta, sesión y generación; se cancela al salir/bloquear. */
+  const beginQuoteIntent = useCallback((quoteId: string, kind: QuoteGestureIntentKind118): void => {
+    if (!mountedRef.current || lockedRef.current || busyRef.current) {
+      cancelQuoteIntent();
+      return;
+    }
+    const ctxNow = ctxRef.current;
+    const portNow = portRef.current;
+    if (!portNow.current(ctxNow)) {
+      cancelQuoteIntent();
+      return;
+    }
+    if (kind === 'saveModel' && canSaveModelRef.current !== true) {
+      showToast('Tu cuenta no puede guardar ramos en el catálogo.');
+      return;
+    }
+    const token = ++quoteIntentSeqRef.current;
+    const scope = alcanceCotizacion118(portNow.deps.author, ctxNow);
+    const generation = generationRef.current;
+    const key = ctxNow.key;
+    const intent: QuoteGestureIntent118 = { token, quoteId, kind, scope };
+    quoteIntentRef.current = intent;
+    setQuoteIntent(intent);
+    setAnswerShareIntent(null);
+    setReviewCopyIntent(null);
+    setWorkspaceCommand(null);
+    setQuoteMenu(null);
+    quoteMenuRef.current = null;
+    menuOriginRef.current = null;
+    setMenuCheck(null);
+    setDiscardCheck(null);
+    reviewTokenRef.current += 1;
+    setReview(null);
+    const started = openDraft(quoteId, false, (outcome) => {
+      const current = quoteIntentRef.current;
+      if (!current || current.token !== token || current.quoteId !== quoteId || current.kind !== kind) return;
+      const liveNow = (): boolean => mountedRef.current
+        && !lockedRef.current
+        && generationRef.current === generation
+        && ctxRef.current.key === key
+        && portRef.current === portNow
+        && portNow.current(ctxNow)
+        && alcanceCotizacion118(portNow.deps.author, ctxNow) === scope;
+      if (outcome === 'failed' || !liveNow()) {
+        cancelQuoteIntent();
+        return;
+      }
+      if (outcome === 'draft') {
+        if (kind === 'saveModel') {
+          if (canSaveModelRef.current !== true) {
+            showToast('Tu cuenta no puede guardar ramos en el catálogo.');
+            cancelQuoteIntent();
+            return;
+          }
+          quoteIntentRef.current = null;
+          setQuoteIntent(null);
+          workspaceCommandSeqRef.current += 1;
+          setWorkspaceCommand({ id: workspaceCommandSeqRef.current, kind: 'newModel' });
+          return;
+        }
+        if (kind === 'copyMessage') setReviewCopyIntent({ token, quoteId, scope });
+        quoteIntentRef.current = null;
+        setQuoteIntent(null);
+        workspaceCommandSeqRef.current += 1;
+        setWorkspaceCommand({ id: workspaceCommandSeqRef.current, kind: 'preview' });
+        return;
+      }
+      // outcome === 'sent'
+      if (kind === 'saveModel') {
+        cancelQuoteIntent();
+        return;
+      }
+      if (kind === 'copyMessage') setReviewCopyIntent({ token, quoteId, scope });
+      quoteIntentRef.current = null;
+      setQuoteIntent(null);
+      setAnswerShareIntent({ token, quoteId, scope, kind: kind === 'copyMessage' ? 'copyMessage' : 'share' });
+    });
+    if (!started) cancelQuoteIntent();
+  }, [cancelQuoteIntent, openDraft, showToast]);
+
   const goHome = useCallback((): void => {
     if (!mountedRef.current || lockedRef.current) return;
+    cancelQuoteIntent();
     setDiscardUndo(null);
     setDiscardConfirm(null);
     ticketRef.current += 1;
@@ -2188,7 +2322,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     setList(null);
     setEditorSeq((seq) => seq + 1);
     originRef.current = { kind: 'home' };
-  }, [setOpenedSafe]);
+  }, [cancelQuoteIntent, setOpenedSafe]);
 
   // Avisos (F-24): abrir la cotización concreta (borrador) o su Apartar (aceptada) sin pasar por Mis cotizaciones.
   useEffect(() => {
@@ -2241,6 +2375,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
    */
   const goLeave = useCallback((leave: Leave117, notice: string | null, filter?: DraftFilter117): void => {
     if (!mountedRef.current || lockedRef.current) return;
+    cancelQuoteIntent();
     setDiscardUndo(null);
     setDiscardConfirm(null);
     const origin = originRef.current;
@@ -2268,7 +2403,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       state: begin117(ctxRef.current),
       ...(notice !== null ? { notice117: notice } : {}),
     });
-  }, [goHome, openList, showToast]);
+  }, [cancelQuoteIntent, goHome, openList, showToast]);
 
   /** #597 · «Apartar pedido» del borrador ya guardado: lo anota enviado y aceptado y abre Apartar (P-122 A-R2). */
   const startBook = useCallback(async (
@@ -2439,6 +2574,9 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
   const receive = useCallback((handoff: Handoff117, current: () => Workspace117 | null): void => {
     if (!mountedRef.current || lockedRef.current) return;
     const input = handoff.input;
+    if (input.kind === 'navigation' || input.kind === 'home' || (input.kind === 'editor' && input.event.kind === 'back')) {
+      cancelQuoteIntent();
+    }
     if (input.kind === 'editor' && input.event.kind === 'menu') {
       if (busyRef.current) return;
       const currentState = current();
@@ -2561,6 +2699,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         busyRef.current = false;
         setBusy(false);
         if (saved === null) {
+          cancelQuoteIntent();
           if (leaveTo !== null) {
             // Salir sin poder guardar: un borrador nuevo sin tocar sale; cualquier otro pregunta (lo perdido no vuelve).
             const fresh = openedNow === null;
@@ -2590,7 +2729,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
             void startBook(factory, proposal, option, label, saved.base, ctxNow, portNow, generation, key, ticket);
             return;
           }
-          openReview(factory, proposal, saved.base, ctxNow, portNow, generation, key);
+          if (!openReview(factory, proposal, saved.base, ctxNow, portNow, generation, key)) cancelQuoteIntent();
           return;
         }
         if (leaveTo !== null) {
@@ -2606,7 +2745,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       return;
     }
     onHandoffRef.current(handoff);
-  }, [goLeave, loadDrafts, openCounterSale, openDraft, openList, openQuoteMenu, openReview, rowsState, setOpenedSafe, showToast, startBook]);
+  }, [cancelQuoteIntent, goLeave, loadDrafts, openCounterSale, openDraft, openList, openQuoteMenu, openReview, rowsState, setOpenedSafe, showToast, startBook]);
 
   useLayoutEffect(() => {
     mountedRef.current = true;
@@ -2615,9 +2754,18 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       generationRef.current += 1;
       ticketRef.current += 1;
       readSeqRef.current += 1;
+      quoteIntentRef.current = null;
+      quoteIntentSeqRef.current += 1;
       busyRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (quoteIntent === null) return;
+    if (!mountedRef.current || lockedRef.current || !portRef.current.current(ctxRef.current)) {
+      cancelQuoteIntent();
+    }
+  }, [quoteIntent, cancelQuoteIntent, props.locked, props.ctx, props.port]);
 
   useLayoutEffect(() => {
     const previousCtx = prevCtxRef.current;
@@ -2648,6 +2796,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     if (keyChanged || storeChanged) baseVersionRef.current += 1;
 
     if (ctxChanged || portChanged) {
+      cancelQuoteIntent();
       generationRef.current += 1;
       ticketRef.current += 1;
       readSeqRef.current += 1;
@@ -2689,6 +2838,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     }
 
     if (lockEngaged) {
+      cancelQuoteIntent();
       ticketRef.current += 1;
       readSeqRef.current += 1;
       reviewTokenRef.current += 1;
@@ -2716,7 +2866,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
       setFailed(false);
       setRowsState(null);
     }
-  }, [props.ctx, props.ctx.key, props.port, props.locked, props.onHandoff, props.commit, props.reviewFactory]);
+  }, [cancelQuoteIntent, props.ctx, props.ctx.key, props.port, props.locked, props.onHandoff, props.commit, props.reviewFactory]);
 
   useEffect(() => {
     if (props.locked) return;
@@ -3107,6 +3257,224 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
     && discardMenuInfo.marker === null
     && discardMenuInfo.pending === null;
   const saveModelMenuReady = quoteMenu !== null && props.canSaveModel117 === true;
+
+  useEffect(() => {
+    if (!props.locked && !appLocked) return;
+    avisoPedidoSeqRef.current += 1;
+    setAvisoPedido(null);
+  }, [props.locked, appLocked]);
+
+  useEffect(() => {
+    if (list === null && answering === null && review === null && opened === null) return;
+    avisoPedidoSeqRef.current += 1;
+    setAvisoPedido(null);
+  }, [list, answering, review, opened]);
+
+  const publicarAvisoPedido118 = useCallback((texto: string, extra: Omit<AvisoPedidoInicio118, 'token' | 'texto'> = {}): void => {
+    if (!mountedRef.current) return;
+    const token = ++avisoPedidoSeqRef.current;
+    setAvisoPedido({ token, texto, ...extra });
+  }, []);
+
+  /** El hook de pedidos relee la Agenda tras cada escritura; espera a que termine antes de encadenar otra. */
+  const esperarOciosoPedido118 = useCallback(async (): Promise<void> => {
+    const deadline = Date.now() + 4000;
+    while (pedidosInicioRef.current.h.busy && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+  }, []);
+
+  const pedidoBase118 = useCallback((): OrdersProps117 | null => {
+    const orders = homeOrdersRef.current;
+    if (!orders || lockedRef.current || appLockedRef.current) return null;
+    try {
+      if (!orders.current() || !orders.port.current(orders.ctx)) return null;
+    } catch {
+      return null;
+    }
+    return orders;
+  }, []);
+
+  const pedidosVigentes118 = useCallback((): boolean => mountedRef.current && pedidoBase118() !== null, [pedidoBase118]);
+
+  const filaPedidoActual118 = useCallback((id: string): AgendaItem117 | null => {
+    if (!pedidosVigentes118()) return null;
+    return pedidosInicioRef.current.h.rows.find((row) => row.order.id === id) ?? null;
+  }, [pedidosVigentes118]);
+
+  const puedeEscribirPedidos118 = useCallback((): boolean => {
+    const orders = pedidoBase118();
+    if (!orders) return false;
+    try {
+      return orders.canWrite ? orders.canWrite('pedidos') : true;
+    } catch {
+      return false;
+    }
+  }, [pedidoBase118]);
+
+  const abrirIntencionPedido118 = useCallback((orderId: string, kind: OrderDetailIntentKind118): void => {
+    if (!pedidosVigentes118()) return;
+    const row = filaPedidoActual118(orderId);
+    if (!row) return;
+    const openIntent = openOrderIntentRef.current;
+    if (openIntent) {
+      openIntent(orderId, kind);
+      return;
+    }
+    if (kind === 'open') propsRef.current.onOpenOrder118?.(orderId);
+    else if (kind === 'receipt') propsRef.current.onOpenOrder118?.(orderId, true);
+  }, [filaPedidoActual118, pedidosVigentes118]);
+
+  const deshacerPedidoInicio118 = useCallback(async (
+    orderId: string,
+    receipt: AdvanceUndoReceipt118,
+    token: number,
+  ): Promise<boolean> => {
+    if (!puedeEscribirPedidos118()) {
+      publicarAvisoPedido118('No se pudo deshacer el avance: la sesión cambió.', { error: true });
+      return false;
+    }
+    setAvisoPedido((previous) => (previous !== null && previous.token === token ? { ...previous, busy: true } : previous));
+    await esperarOciosoPedido118();
+    if (!puedeEscribirPedidos118()) {
+      publicarAvisoPedido118('No se pudo deshacer el avance: la sesión cambió.', { error: true });
+      return false;
+    }
+    const h = pedidosInicioRef.current.h;
+    try {
+      const outcome = await h.runOnResult(orderId, {
+        kind: 'correct',
+        reason: 'Se deshizo el avance por gesto',
+        receipt,
+      });
+      if (!mountedRef.current) return false;
+      if (outcome.ok) {
+        publicarAvisoPedido118('Avance deshecho.');
+        return true;
+      }
+      const reason = h.lastError();
+      publicarAvisoPedido118(reason ? `No se deshizo el avance: ${reason}` : 'No se pudo deshacer el avance.', { error: true });
+      return false;
+    } catch (error) {
+      publicarAvisoPedido118(
+        `No se deshizo el avance: ${error instanceof Error && error.message ? error.message : 'intenta de nuevo.'}`,
+        { error: true },
+      );
+      return false;
+    }
+  }, [esperarOciosoPedido118, publicarAvisoPedido118, puedeEscribirPedidos118]);
+
+  const avanzarPedidoInicio118 = useCallback((
+    row: AgendaItem117,
+    plan: Extract<ReturnType<typeof agendaAdvancePlan118>, { kind: 'apply' }>,
+  ): void => {
+    if (!puedeEscribirPedidos118()) return;
+    const orderId = row.order.id;
+    void (async () => {
+      if (!pedidosVigentes118()) return;
+      await esperarOciosoPedido118();
+      if (!pedidosVigentes118()) return;
+      const h = pedidosInicioRef.current.h;
+      const outcome = await h.runOnResult(orderId, { kind: plan.action });
+      if (!mountedRef.current) return;
+      if (!outcome.ok) {
+        const reason = h.lastError();
+        publicarAvisoPedido118(reason ? `No se pudo avanzar el pedido: ${reason}` : 'No se pudo avanzar el pedido.', { error: true });
+        return;
+      }
+      const actual = outcome.row ?? null;
+      const receipt = actual ? crearReciboAvance118(row, plan.action, actual) : null;
+      const token = ++avisoPedidoSeqRef.current;
+      setAvisoPedido({
+        token,
+        texto: `${row.meta.buyer || row.order.description || row.order.folio || 'Pedido'}: ${plan.label}.`,
+        ...(receipt ? { deshacer: () => deshacerPedidoInicio118(orderId, receipt, token) } : {}),
+      });
+    })();
+  }, [deshacerPedidoInicio118, esperarOciosoPedido118, pedidosVigentes118, publicarAvisoPedido118, puedeEscribirPedidos118]);
+
+  const deshacerArchivoPedidoInicio118 = useCallback(async (orderId: string, token: number): Promise<boolean> => {
+    const orders = pedidoBase118();
+    if (!orders || !puedeEscribirPedidos118()) {
+      publicarAvisoPedido118('No se pudo deshacer el archivo: la sesión cambió.', { error: true });
+      return false;
+    }
+    setAvisoPedido((previous) => (previous !== null && previous.token === token ? { ...previous, busy: true } : previous));
+    try {
+      const ok = await orders.mutate(async (deps, live) => {
+        const op = await unarchiveOrder118(deps, () => (live ? live() : pedidosVigentes118()), orderId);
+        if (op === null) throw new Error('Este pedido ya no está disponible.');
+        return true;
+      });
+      if (!mountedRef.current) return false;
+      if (ok !== true) throw new Error('No se pudo devolver el pedido a la Agenda de hoy.');
+      pedidosInicioRef.current.h.refresh();
+      publicarAvisoPedido118('Pedido devuelto a la Agenda de hoy.');
+      return true;
+    } catch (error) {
+      publicarAvisoPedido118(
+        `No se pudo deshacer el archivo: ${error instanceof Error && error.message ? error.message : 'intenta de nuevo.'}`,
+        { error: true },
+      );
+      return false;
+    }
+  }, [pedidoBase118, pedidosVigentes118, publicarAvisoPedido118, puedeEscribirPedidos118]);
+
+  const archivarPedidoInicio118 = useCallback((row: AgendaItem117): void => {
+    const orders = pedidoBase118();
+    if (!orders || !puedeEscribirPedidos118()) return;
+    const orderId = row.order.id;
+    void (async () => {
+      if (!pedidosVigentes118()) return;
+      try {
+        const ok = await orders.mutate(async (deps, live) => {
+          const op = await archiveOrder118(deps, () => (live ? live() : pedidosVigentes118()), orderId, true);
+          if (op === null) throw new Error('Este pedido ya no está disponible.');
+          return true;
+        });
+        if (!mountedRef.current) return;
+        if (ok !== true) throw new Error('No se pudo archivar el pedido.');
+        pedidosInicioRef.current.h.refresh();
+        const token = ++avisoPedidoSeqRef.current;
+        setAvisoPedido({
+          token,
+          texto: `${row.meta.buyer || row.order.description || row.order.folio || 'Pedido'}: archivado.`,
+          deshacer: () => deshacerArchivoPedidoInicio118(orderId, token),
+        });
+      } catch (error) {
+        publicarAvisoPedido118(
+          error instanceof Error && error.message ? error.message : 'No se pudo archivar el pedido.',
+          { error: true },
+        );
+      }
+    })();
+  }, [deshacerArchivoPedidoInicio118, pedidoBase118, pedidosVigentes118, publicarAvisoPedido118, puedeEscribirPedidos118]);
+
+  const accionesPedidoInicioPort118 = useCallback((id: string): AccionesPedidoInicio118 | null => {
+    if (!pedidosVigentes118()) return { izq: [], menu: null };
+    const row = filaPedidoActual118(id);
+    if (!row) return { izq: [], menu: null };
+    return accionesPedidoInicioReal118({
+      fila: row,
+      vivo: () => filaPedidoActual118(id)?.order.id === id,
+      puedeEscribir: puedeEscribirPedidos118,
+      abrir: abrirIntencionPedido118,
+      avanzar: avanzarPedidoInicio118,
+      archivar: archivarPedidoInicio118,
+    });
+  }, [abrirIntencionPedido118, archivarPedidoInicio118, avanzarPedidoInicio118, filaPedidoActual118, pedidosVigentes118, puedeEscribirPedidos118]);
+
+  const homeGestos118 = useMemo<GestosInicioPort118>(() => ({
+    abrirCotizacion: openDraft,
+    intencionCotizacion: beginQuoteIntent,
+    archivarCotizacion: archiveRow118,
+    moverCotizacionAPapelera: moveRowToBin118,
+    deshacerMoverCotizacion: undoMoveRow118,
+    puedeGuardarRamo: props.canSaveModel117 === true,
+    ...(props.onOpenOrder118 !== undefined ? { abrirPedido: props.onOpenOrder118 } : {}),
+    accionesPedido: accionesPedidoInicioPort118,
+    ...(avisoPedido !== null ? { avisoPedido } : {}),
+  }), [accionesPedidoInicioPort118, archiveRow118, avisoPedido, beginQuoteIntent, moveRowToBin118, openDraft, props.canSaveModel117, props.onOpenOrder118, undoMoveRow118]);
   const menuBg = props.night ? '#101C2C' : '#FFF9EF';
   const menuInk = props.night ? '#FFF9EF' : '#153253';
   const menuBorder = props.night ? '#94A3B8' : '#5B6B7E';
@@ -3126,6 +3494,7 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           current="home"
           onOpen={(target) => {
             if (lockedRef.current) return;
+            cancelQuoteIntent();
             if (answering !== null && answering.fromEditor117 !== undefined && bookLeaveRef.current !== null) {
               // Solo una salida real deshace; lo que la entrada aún no abre (la cuenta) se queda en Apartar.
               if (LEAVE_TARGETS117.has(target)) bookLeaveRef.current(target);
@@ -3157,7 +3526,21 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           late={props.late}
         >
           {answering !== null ? (
-            <Answer117 {...answering} />
+            <Answer117
+              {...answering}
+              shareIntent118={answerShareIntent !== null && answerShareIntent.quoteId === answering.proposal && answerShareIntent.scope === alcanceCotizacion118(props.port.deps.author, props.ctx)
+                ? { token: answerShareIntent.token, kind: answerShareIntent.kind }
+                : null}
+              onShareIntentDone118={finishShareIntent}
+              copyIntent118={reviewCopyIntent !== null && reviewCopyIntent.quoteId === answering.proposal && reviewCopyIntent.scope === alcanceCotizacion118(props.port.deps.author, props.ctx)
+                ? { token: reviewCopyIntent.token }
+                : null}
+              onCopyIntentDone118={finishCopyIntent}
+              close={(result) => {
+                cancelQuoteIntent();
+                answering.close(result);
+              }}
+            />
           ) : list !== null ? (
             <DraftList117
               rows={rows}
@@ -3176,10 +3559,13 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
                 if (filter !== undefined) setList((prev) => (prev !== null ? { ...prev, filter } : prev));
               }}
               onHome={goHome}
-              onPick={openDraft}
+              onPick={(id) => { cancelQuoteIntent(); openDraft(id); }}
               onArchive={archiveRow118}
               onMoveToBin={moveRowToBin118}
               onUndoMoveToBin={undoMoveRow118}
+              canSaveModel117={props.canSaveModel117 === true}
+              onGestureIntent118={beginQuoteIntent}
+              {...(props.onOpenOrder118 !== undefined ? { onOpenOrder118: props.onOpenOrder118 } : {})}
             />
           ) : null}
         </WorkshopFrame117>
@@ -3193,6 +3579,8 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
           command={workspaceCommand}
           onCommandDone={clearWorkspaceCommand}
           onDesk={receive}
+          homeGestos={homeGestos118}
+          {...(props.homeOrders !== undefined ? { homeOrdersToday: pedidosInicio.feed } : {})}
         />
       )}
       </View>
@@ -3342,7 +3730,17 @@ function QuoteDeskBody117({ desk, fontsLoaded }: { desk: QuoteDeskProps117; font
         </View>
       ) : null}
       {answering === null && review !== null && !props.locked && sameReviewScope117(props.ctx, props.port, review.ctx, review.port) && review.current() ? (
-        <ReviewQuote117 {...review} />
+        <ReviewQuote117
+          {...review}
+          copyIntent118={reviewCopyIntent !== null && reviewCopyIntent.quoteId === review.proposal && reviewCopyIntent.scope === alcanceCotizacion118(props.port.deps.author, props.ctx)
+            ? { token: reviewCopyIntent.token }
+            : null}
+          onCopyIntentDone118={finishCopyIntent}
+          close={(result) => {
+            cancelQuoteIntent();
+            review.close(result);
+          }}
+        />
       ) : null}
       {discardConfirm !== null && !props.locked ? (
         <DiscardDraftSheet117

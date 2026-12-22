@@ -20,6 +20,8 @@ export type DraftRow117 = {
   sent?: true;
   answer?: 'accepted' | 'declined';
   booked?: boolean;
+  orderId?: string;
+  hasPayments?: boolean;
   status?: string;
   expired?: boolean;
   archived?: boolean;
@@ -359,10 +361,18 @@ export async function listDrafts117(
     const today = localDate117(new Date()).day;
     const entries: DraftEntry117[] = [];
     const linkedQuoteIds = new Set<string>();
+    const orderIdByQuoteId = new Map<string, string>();
+    const orderIdsWithPayments = new Set<string>();
     const marks = readQuoteMarksIndex118(records);
     const clientNames = new Map<string, string>(
       readQuotes(records.filter(r => r && r.entity === 'client')).clients.map(c => [c.id, c.name] as const),
     );
+
+    for (const record of records) {
+      if (!record || record.deleted || record.entity !== 'payment') continue;
+      const orderId = record.fields.orderId;
+      if (typeof orderId === 'string' && orderId.trim() !== '') orderIdsWithPayments.add(orderId);
+    }
 
     for (const record of records) {
       if (!record || record.deleted) continue;
@@ -371,7 +381,10 @@ export async function listDrafts117(
       if (!isRecord117(fields)) continue;
       if (field117(fields, 'state') === 'cancelado') continue;
       const quoteId = fields.quoteId;
-      if (typeof quoteId === 'string' && quoteId.trim() !== '') linkedQuoteIds.add(quoteId);
+      if (typeof quoteId === 'string' && quoteId.trim() !== '') {
+        linkedQuoteIds.add(quoteId);
+        if (!orderIdByQuoteId.has(quoteId)) orderIdByQuoteId.set(quoteId, record.id);
+      }
     }
 
     for (const record of records) {
@@ -431,6 +444,7 @@ export async function listDrafts117(
         const detail = job ? `${clientLabel} · ${name}` : clientLabel;
         const search = `${buildSearch117(name, clientId && clientNames.has(clientId) ? [...optionNames, clientLabel] : optionNames, job, channel, date, today)} ${id} ${status}`;
         const expired = status === 'enviada' && typeof validUntil === 'string' && validUntil < today;
+        const linkedOrderId = linkedQuoteIds.has(id) ? orderIdByQuoteId.get(id) : undefined;
         entries.push({
           row: {
             id,
@@ -446,6 +460,8 @@ export async function listDrafts117(
             ...(sent ? { sent: true as const } : {}),
             ...(sentData?.answer ? { answer: sentData.answer.kind } : {}),
             ...(linkedQuoteIds.has(id) ? { booked: true as const } : {}),
+            ...(linkedOrderId !== undefined ? { orderId: linkedOrderId } : {}),
+            ...(linkedOrderId !== undefined && orderIdsWithPayments.has(linkedOrderId) ? { hasPayments: true as const } : {}),
             ...(expired ? { expired: true } : {}),
             ...archivedFields,
           },
@@ -462,6 +478,7 @@ export async function listDrafts117(
       const sent = status !== 'borrador';
       const expired = status === 'enviada' && typeof validUntil === 'string' && validUntil < today;
       const search = `${foldQuoteText118(`${baseTitle} ${clientLabel} ${id} ${status}`)} ${buildSearch117(baseTitle, [baseTitle, clientLabel], '', '', date, today)}`;
+      const linkedOrderId = linkedQuoteIds.has(id) ? orderIdByQuoteId.get(id) : undefined;
       entries.push({
         row: {
           id,
@@ -477,6 +494,8 @@ export async function listDrafts117(
           ...(sent ? { sent: true as const } : {}),
           ...(answerKind ? { answer: answerKind } : {}),
           ...(linkedQuoteIds.has(id) ? { booked: true as const } : {}),
+          ...(linkedOrderId !== undefined ? { orderId: linkedOrderId } : {}),
+          ...(linkedOrderId !== undefined && orderIdsWithPayments.has(linkedOrderId) ? { hasPayments: true as const } : {}),
           ...(expired ? { expired: true } : {}),
           ...archivedFields,
         },

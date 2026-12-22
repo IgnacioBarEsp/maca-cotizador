@@ -19,6 +19,8 @@ import { reactivateState555 } from '../catalog/bin555';
 import { reactivationState555 } from '../../../shared/src/domain/bin555';
 import { readQuotes, type QuoteRecord } from '../quote/repository';
 import type { OrderState } from '../../../shared/src/domain/order';
+import { useAppLocked117 } from './appLock117';
+import { alcancePedido118, type OrderDetailIntent118 } from '../order/orderIntent118';
 type H117 = ReturnType<typeof useOrders117>;
 type Rec = Record<string, unknown>;
 type Mode117 = 'pay' | 'settle' | 'deliver' | 'cancel' | 'correct';
@@ -65,6 +67,8 @@ export function OrderDetail117({
   onEditTriggerFocused,
   backLabel,
   initialMode,
+  detailIntent,
+  onDetailIntentConsumed,
 }: {
   props: OrdersProps117;
   h: H117;
@@ -75,6 +79,9 @@ export function OrderDetail117({
   onEditTriggerFocused?: () => void;
   backLabel?: string;
   initialMode?: Mode117;
+  /** #657 Major 2: intención declarativa para esta fila exacta; nunca se aplica a otro pedido. */
+  detailIntent?: OrderDetailIntent118 | null;
+  onDetailIntentConsumed?: (token: number) => void;
 }) {
   const { order, meta, payments, paid, balance, turn, stage, photoKey, blocked } = item;
   const initialModeRef = useRef<Mode117 | null>(initialMode ?? null);
@@ -363,7 +370,12 @@ export function OrderDetail117({
       if (step === 0) await h.run({ kind: 'prepare' });
       else if (step === 1) await h.run({ kind: 'ready' });
       else if (live) {
-        if (step === 2 && ship) { await h.run({ kind: 'route' }); return; }
+        if (step === 2 && ship) {
+          // #657 Major 3: con saldo pendiente, listo+envío abre el cobro existente; nunca sale a ruta directo.
+          if (balance > 0) { setMode('settle'); return; }
+          await h.run({ kind: 'route' });
+          return;
+        }
         if (balance > 0) { setMode('settle'); return; }
         setMode('deliver');
       }
@@ -408,6 +420,48 @@ export function OrderDetail117({
   const reopenBlockedReason = cancel && canOrders && props.isAdmin === true && reactivationTarget === null
     ? (order.fields.anonymizedAt != null ? 'Se retiraron los datos de entrega por privacidad.' : 'Este pedido ya no se puede reabrir.')
     : '';
+  const appLocked = useAppLocked117();
+  const intentHandledRef = useRef<number | null>(null);
+  useEffect(() => {
+    const intent = detailIntent;
+    if (!intent || intent.orderId !== order.id || intentHandledRef.current === intent.token) return;
+    intentHandledRef.current = intent.token;
+    const consume = (): void => { onDetailIntentConsumed?.(intent.token); };
+    if (appLocked || blocked || !props.current() || intent.scope !== alcancePedido118(props)) {
+      consume();
+      return;
+    }
+    const can = !props.canWrite || props.canWrite('pedidos');
+    switch (intent.kind) {
+      case 'pay':
+        if (can && live && balance > 0) setMode(step >= 2 ? 'settle' : 'pay');
+        break;
+      case 'settle':
+        if (can && live && balance > 0) setMode('settle');
+        break;
+      case 'deliver':
+        if (can && live) setMode('deliver');
+        break;
+      case 'cancel':
+        if (can && live) setMode('cancel');
+        break;
+      case 'correct':
+        if (can && live && step > 0) setMode('correct');
+        break;
+      case 'editDelivery':
+        if (can && live && orderExtensions117Enabled() && onEditDelivery) onEditDelivery();
+        break;
+      case 'receipt':
+        if (!cancel && !blocked && !order.folioReview) setReceipt(true);
+        break;
+      case 'reopen':
+        if (canReopen) setReopenOpen(true);
+        break;
+      case 'open':
+        break;
+    }
+    consume();
+  }, [detailIntent, order.id, appLocked, blocked, props, canReopen, live, cancel, balance, step, onEditDelivery, order.folioReview, onDetailIntentConsumed]);
   return (
     <div className="orders118" data-testid="order-detail">
       <div className="cmd118">
@@ -514,7 +568,7 @@ export function OrderDetail117({
                 {canOrders && live ? (
                   step >= 2 && (step === 3 || !ship) ? (
                     <button type="button" className="cmd118-secondary" data-testid="order-deliver-balance" disabled={disabled} onClick={() => setMode('deliver')}>Entregar con saldo pendiente</button>
-                  ) : step < 2 || (step === 2 && ship) ? (
+                  ) : step < 2 || (step === 2 && ship && balance <= 0) ? (
                     <button type="button" className="cmd118-secondary" data-testid="order-next" disabled={disabled} onClick={() => { void runNext(); }}>{ctaLabel}</button>
                   ) : null
                 ) : null}

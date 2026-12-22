@@ -1178,6 +1178,10 @@ export function AgendaPared118({
   const startCardDrag = (event: React.PointerEvent<HTMLElement>, row: AgendaItem117): void => {
     if (appLockedRef.current) return;
     if (!isWallPrimaryPointer118(event, gestureBridge)) return;
+    if (!permissionOk118(props)) {
+      setErrorNotice(NO_PEDIDOS_PERMISSION117);
+      return;
+    }
     if (closest118(event.target, '.pw118-card-menu-btn,.pw118-cardmenu')) return;
     if (!canMoveDelivery118(row) && !canArchiveWall118(row)) return;
     if (pendingRef.current[row.order.id]) return;
@@ -1313,6 +1317,7 @@ export function AgendaPared118({
 
   const suppressNextClick = (): void => {
     suppressClickRef.current = true;
+    gestureBridge?.suppressNextClick?.();
     if (suppressTimerRef.current !== null) clearTimeout(suppressTimerRef.current);
     suppressTimerRef.current = setTimeout(() => {
       suppressClickRef.current = false;

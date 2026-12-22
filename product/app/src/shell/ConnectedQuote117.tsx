@@ -27,7 +27,7 @@ import { answerDeliveryQuestion } from '../../../shared/src/protocol/delivery-sy
 import { readDates547 } from '../../../shared/src/domain/dates117';
 import { Clients117 } from '../ui/Clients117';
 import { catalog117 } from '../../../shared/src/domain/bouquet-filter117';
-import type { ClientPort117, ClientProfilesPort117 } from '../quote/clientTypes117';
+import type { ClientPort117, ClientProfilesPort117, ClientRecordIntent118 } from '../quote/clientTypes117';
 import { CLUB_META, CLUB_WINDOW, combineRedemptions, readClubRedemptions, readEntityRedemptions } from '../../../shared/src/domain/club-florece-card';
 import { clubCard } from '../../../shared/src/domain/club-florece';
 import { saveClient } from '../quote/repository';
@@ -110,11 +110,12 @@ import type { RetentionUiPort118 } from '../ui/retentionUi118';
 import { MisPedidos118 } from '../ui/MisPedidos118.web';
 import { readQuoteBinEntries118, restoreQuoteFromBin118 } from '../quote/marks118';
 import { restoreOrderFromBin118 } from '../order/marks118';
+import type { OrderDetailIntentKind118 } from '../order/orderIntent118';
 import { binTrackerForScope555, bouquetsLosingPrice555, initialBinTracker555, isPresentationBinEntry555, moveToBin555, reactivateOrder555, reactivateState555, readBin555, restoreFromBin555, restorePresentationEntry555, restoreState555, type BinPort555, type BinScreenPort555, type BinTrackerState555, type RestoreState555, type RestoreTrack555 } from '../catalog/bin555';
 import { questionText } from '../ui/deliveryRules';
 import { readRulesFromRecords117, saveRules117, type RulesSaveResult117 } from '../order/rulesStore117';
 import { formFromRules117, type Rules117Form, type Rules117Values } from '../order/rules117';
-import { modelCost, type Catalog } from '../catalog/repository';
+import { modelCost, readCatalog, type Catalog } from '../catalog/repository';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { counterSale117EntryEnabled } from '../ui/counterSale117Contract';
 
@@ -150,6 +151,12 @@ type QuoteNoticeState117 = {
   quoteId: string;
   action: 'draft' | 'book';
   token: number;
+  /** Abierta desde la ficha de una clienta: «Volver» restaura su ficha (#657). */
+  fromClients?: {
+    session: NonNullable<SessionApi['session']>;
+    workshop: string;
+    clientId: string;
+  };
 };
 type NoticesReturn117 =
   | { kind: 'frame'; agenda: AgendaState117 | null; clients: ClientsState117 | null; tools: ToolsState117 | null; listOnOpen: boolean; editing: boolean; preset: PresetState117 | null }
@@ -652,7 +659,15 @@ function ShellSurface({ inert, children }: { inert: boolean; children: ReactNode
       applyShellInert117(node, false);
     };
   }, [inert]);
-  return <View ref={ref} style={{ flex: 1 }}>{children}</View>;
+  return (
+    <View ref={ref} style={{ flex: 1 }}>
+      {children}
+      <View
+        {...(Platform.OS === 'web' ? { dataSet: { gestosHost: '1' } } : {})}
+        style={{ position: 'absolute', width: 0, height: 0 }}
+      />
+    </View>
+  );
 }
 
 function registrosLista117(
@@ -674,6 +689,8 @@ type AgendaState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
   initialId?: string;
+  /** #657 · Intención inicial declarativa al abrir el detalle (p. ej. cobro, entrega o comprobante). */
+  initialDetailIntent?: OrderDetailIntentKind118;
   /** Abierto desde Avisos: al volver, regresa a la bandeja con el foco en ese aviso. */
   fromNotice?: boolean;
   followOpen?: boolean;
@@ -682,6 +699,7 @@ type AgendaState117 = {
 type ClientsState117 = {
   session: NonNullable<SessionApi['session']>;
   workshop: string;
+  initialClientId?: string;
 };
 
 type PresetState117 = {
@@ -1700,7 +1718,12 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setListOnOpen(false);
   };
 
-  const openAgenda = (id?: string, followOpen?: boolean, fromNotice = false): void => {
+  const openAgenda = (
+    id?: string,
+    followOpen?: boolean,
+    fromNotice = false,
+    initialDetailIntent?: OrderDetailIntentKind118,
+  ): void => {
     if (!fromNotice) {
       pendingNoticeIdRef.current = null;
       noticesReturnRef.current = null;
@@ -1717,6 +1740,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           session,
           workshop,
           initialId: id,
+          ...(initialDetailIntent !== undefined ? { initialDetailIntent } : {}),
           ...(fromNotice ? { fromNotice: true } : {}),
           ...(followOpen ? { followOpen: true } : {}),
         });
@@ -1732,6 +1756,42 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     setQuoteNotice(null);
     setListOnOpen(false);
     setClients({ session, workshop });
+  };
+
+  /** Puerto único de la ficha de clienta: pedido -> Agenda existente; cotización -> Cotizar con retorno (#657). */
+  const openClientQuote117 = (clientId: string, quoteId: string): void => {
+    if (!isCurrent() || !directoryClients.some((client) => client.id === clientId)) {
+      setNotice(UNAVAILABLE117);
+      return;
+    }
+    quoteNoticeToken.current += 1;
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setTools(null);
+    setListOnOpen(false);
+    setClients(null);
+    setQuoteNotice({
+      quoteId,
+      action: 'draft',
+      token: quoteNoticeToken.current,
+      fromClients: { session, workshop, clientId },
+    });
+  };
+  const returnFromClientQuote117 = (): void => {
+    const back = quoteNotice?.fromClients;
+    setQuoteNotice(null);
+    setEditing(false);
+    setPreset(null);
+    setAgenda(null);
+    setTools(null);
+    setListOnOpen(false);
+    if (back && back.session === session && back.workshop === workshop && isCurrent()
+      && directoryClients.some((client) => client.id === back.clientId)) {
+      setClients({ session, workshop, initialClientId: back.clientId });
+      return;
+    }
+    openClients();
   };
 
   const openTools = (
@@ -2752,11 +2812,22 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
     receivers,
     dismissConflict: (opId) => api.dismissConflict(opId, session.dataScope),
   };
+  // Inicio reutiliza exactamente el mismo useOrders117/readAgenda117 de Agenda, con refresco por snapshot
+  // (incluye marcas laterales, cotizaciones, conflictos y estado de sincronización).
+  const homeOrdersProps: OrdersProps117 = {
+    ...orderBaseProps,
+    snapshot: JSON.stringify([
+      api.orderData?.orders.map((o) => [o.id, o.fields, o.pending, o.archivedAt118 ?? null, o.binnedAt117 ?? null, o.cancelledAt118 ?? null]),
+      api.orderData?.payments, api.orderData?.shifts, api.orderData?.zones,
+      api.quoteData?.quotes, api.pending, api.conflicts, api.failed, api.report?.state,
+    ]),
+  };
 
   const ordersProps: OrdersProps117 | null = agendaOn && agenda ? {
     ...orderBaseProps,
     ...(agenda.fromNotice ? { home: returnToNotices, onNoticeBack: returnToNotices } : {}),
     ...(agenda.initialId !== undefined ? { initialId: agenda.initialId } : {}),
+    ...(agenda.initialDetailIntent !== undefined ? { initialDetailIntent: agenda.initialDetailIntent } : {}),
     ...(agenda.followOpen === true ? { followOpen: true } : {}),
   } : null;
   const counterSaleDetailOn = counterSaleDetail !== null
@@ -3198,6 +3269,15 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
                 const guard = writeGuard();
                 return loadPurchases117(port.deps, () => writeLive117(guard, null));
               }}
+              loadModels={() => {
+                const guard = writeGuard();
+                return (async () => {
+                  if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+                  const records = await session.store.listRecords();
+                  if (!writeLive117(guard, null)) throw new Error('La sesión cambió.');
+                  return readCatalog(records).models;
+                })();
+              }}
               sheet={canEdit ? {
                 load: () => {
                   const guard = writeGuard();
@@ -3278,6 +3358,7 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
             key={screenScopeKey}
             people={people}
             cancel={home}
+            {...(clients.initialClientId ? { initialClientId: clients.initialClientId } : {})}
             start={(id, model) => {
               if (!isCurrent() || !directoryClients.some(c => c.id === id)) {
                 setNotice(UNAVAILABLE117);
@@ -3287,6 +3368,13 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
               home();
             }}
             order={openAgenda}
+            openRecord={(target: ClientRecordIntent118) => {
+              if (target.kind === 'order') {
+                openAgenda(target.id);
+                return;
+              }
+              openClientQuote117(target.clientId, target.id);
+            }}
           />
         </WorkshopFrame117>
       ) : ordersProps !== null && agenda !== null ? (
@@ -3323,12 +3411,19 @@ export function ConnectedQuote117({ api, workshop }: { api: SessionApi; workshop
           {...(quoteNotice !== null ? {
             initialQuoteId: quoteNotice.quoteId,
             initialQuoteAction: quoteNotice.action,
-            onNoticeBack: returnToNotices,
+            onNoticeBack: quoteNotice.fromClients ? returnFromClientQuote117 : returnToNotices,
           } : {})}
           offers={offers}
           startRecipe={startRecipe} homePhotos={bouquetPhotos}
           canCounterSale117={canCounterSale117}
           canSaveModel117={canWritePermission('catalogo')}
+          onOpenOrder118={(orderId, receipt) => {
+            openAgenda(orderId, false, false, receipt === true ? 'receipt' : undefined);
+          }}
+          onOpenOrderIntent118={(orderId, kind) => {
+            openAgenda(orderId, false, false, kind === 'open' ? undefined : kind);
+          }}
+          {...(Platform.OS === 'web' ? { homeOrders: homeOrdersProps } : {})}
           {...(runCounterSale117 !== undefined ? { runCounterSale117 } : {})}
           {...(quoteDeskDiscardPort !== undefined ? { discardPort: quoteDeskDiscardPort } : {})}
           counterSaleCloseToken={counterSaleCloseToken}

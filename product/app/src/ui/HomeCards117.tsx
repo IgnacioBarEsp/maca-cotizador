@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { HomeGlyph117 } from './HomeGlyph117';
+import { useGestosCatalogoCotizar118, type MetaCatalogoInicio118 } from './gestosInicio118';
 import { homeLayout117, safeHomePhoto117, type HomeData117, type HomeLook117, type HomeOpen117 } from './quoteHome117';
 
 type CardMeta117 = { id: string; sizeId: string | null; label?: string; minimumCents: number | null; review: boolean };
@@ -48,8 +49,8 @@ function Link117({ look, label, onPress, testID }: { look: HomeLook117; label: s
   );
 }
 
-function CardView117({ look, bouquet, card, index, width, phone, photo, options, onOpen }: {
-  look: HomeLook117; bouquet: BouquetItem117; card: CardMeta117; index: number; width: number; phone: boolean; photo: string | undefined; options: boolean; onOpen: HomeOpen117;
+function CardView117({ look, bouquet, card, index, width, phone, photo, options, onOpen, gestureKey }: {
+  look: HomeLook117; bouquet: BouquetItem117; card: CardMeta117; index: number; width: number; phone: boolean; photo: string | undefined; options: boolean; onOpen: HomeOpen117; gestureKey: string;
 }): React.ReactElement {
   const [focused, focusProps] = useFocus117(); const [favFocused, favFocusProps] = useFocus117(); const [optFocused, optFocusProps] = useFocus117();
   const [failedUri, setFailedUri] = React.useState<string | null>(null); const c = palette117(look);
@@ -62,9 +63,13 @@ function CardView117({ look, bouquet, card, index, width, phone, photo, options,
   const handleOptions = (): void => onOpen({ kind: 'options', id: bouquet.id });
   const keyDown = (event: unknown): void => { if (!options || !isShiftF10(event)) return; preventDefault117(event); handleOptions(); };
   const keyProps: { onKeyDown?: (event: unknown) => void } = Platform.OS === 'web' && options ? { onKeyDown: keyDown } : {};
+  // En web el motor único abre el menú canónico de la tarjeta (mantener, clic derecho, tecla de menú/Mayús+F10).
+  const webGestureProps = Platform.OS === 'web'
+    ? ({ dataSet: { gestosCotizarRamo: gestureKey } } as unknown as Partial<React.ComponentProps<typeof Pressable>>)
+    : {};
   return (
     <View style={[styles.cardShell, { width }]}>
-      <Pressable testID={`home-card-${index}`} accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? `${title}, ${hint}` : title} accessibilityHint={hint} onPress={() => onOpen({ kind: 'bouquet', id: bouquet.id, sizeId: card.sizeId })} onLongPress={options ? handleOptions : undefined} {...focusProps} {...keyProps}
+      <Pressable testID={`home-card-${index}`} accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? `${title}, ${hint}` : title} accessibilityHint={hint} onPress={() => onOpen({ kind: 'bouquet', id: bouquet.id, sizeId: card.sizeId })} {...(Platform.OS !== 'web' && options ? { onLongPress: handleOptions } : {})} {...webGestureProps} {...focusProps}
         style={({ pressed }) => [styles.cardButton, { width, borderColor: focused ? c.gold : 'transparent', opacity: pressed ? 0.86 : 1 }]}>
         <View style={[styles.imageBox, ARCH117, { aspectRatio: phone ? 0.98 : 1.12, backgroundColor: c.placeholder }, Platform.OS === 'web' ? ({ boxShadow: `0 0 0 2px ${look.night ? '#1c2c38' : '#fffcf6'}, 0 2px 6px rgba(24, 53, 81, 0.10)` } as unknown as ViewStyle) : undefined]}>
           {shownPhoto !== undefined ? <Image source={{ uri: shownPhoto }} resizeMode="cover" style={StyleSheet.absoluteFill} onError={() => setFailedUri(shownPhoto ?? null)} />
@@ -103,6 +108,26 @@ export function HomeCards117({ look, data, cards, onOpen, onClear }: { look: Hom
   for (const card of cards) { const list = cardsByBouquet.get(card.id); if (list) list.push(card); else cardsByBouquet.set(card.id, [card]); }
   const items: { bouquet: BouquetItem117; card: CardMeta117 }[] = [];
   for (const bouquet of data.bouquets) { if (!bouquet.active || bouquet.sizes.length === 0) continue; for (const card of cardsByBouquet.get(bouquet.id) ?? []) items.push({ bouquet, card }); }
+  const gestureMeta = new Map<string, MetaCatalogoInicio118>();
+  for (const { bouquet, card } of items) {
+    const key = cardKey117(bouquet.id, card.sizeId);
+    const sizeLabel = card.label?.trim();
+    const title = sizeLabel ? `${bouquet.name} · ${sizeLabel}` : bouquet.name;
+    const cents = card.minimumCents;
+    const multiple = !sizeLabel && bouquet.sizes.length > 1;
+    const amount = !card.review && cents !== null ? money117(cents) : null;
+    const hint = amount === null ? 'Revisar insumos' : `${multiple ? 'Desde ' : ''}${amount}`;
+    gestureMeta.set(key, {
+      titulo: title,
+      subtitulo: hint,
+      esFavorito: bouquet.favorite === true,
+      cotizar: () => onOpen({ kind: 'bouquet', id: bouquet.id, sizeId: card.sizeId }),
+      favorito: () => onOpen({ kind: 'favorite', id: bouquet.id }),
+    });
+  }
+  const gestureMetaRef = React.useRef<ReadonlyMap<string, MetaCatalogoInicio118>>(gestureMeta);
+  gestureMetaRef.current = gestureMeta;
+  useGestosCatalogoCotizar118(gestureMetaRef);
   if (items.length === 0) {
     const noBouquets = !data.bouquets.some(entry => entry.active && entry.sizes.length > 0); const supplyEmpty = !Array.from(data.supplies.values()).some(entry => entry.active && !entry.pending); const c = palette117(look);
     return (
@@ -116,7 +141,7 @@ export function HomeCards117({ look, data, cards, onOpen, onClear }: { look: Hom
   }
   return (
     <View testID="home-gallery" style={[styles.gallery, { width: available, columnGap: gap, rowGap }]}>
-      {items.map(({ bouquet, card }, index) => <CardView117 key={cardKey117(bouquet.id, card.sizeId)} look={look} bouquet={bouquet} card={card} index={index} width={cardWidth} phone={phone} photo={safeHomePhoto117(data.photos?.get(bouquet.id))} options={data.optionIds?.has(bouquet.id) === true} onOpen={onOpen} />)}
+      {items.map(({ bouquet, card }, index) => <CardView117 key={cardKey117(bouquet.id, card.sizeId)} look={look} bouquet={bouquet} card={card} index={index} width={cardWidth} phone={phone} photo={safeHomePhoto117(data.photos?.get(bouquet.id))} options={data.optionIds?.has(bouquet.id) === true} onOpen={onOpen} gestureKey={cardKey117(bouquet.id, card.sizeId)} />)}
     </View>
   );
 }

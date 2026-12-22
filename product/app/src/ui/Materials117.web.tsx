@@ -23,6 +23,10 @@ import {
 } from '../quote/catalog117';
 import { catalogoV118Style } from './catalogoV118Style';
 import { MaterialIcon118, StockBucket118, KIND_ORDER_118, kindKey118, kindLabel118 } from './MaterialGlyph118';
+import { registrarFilaGestos118 } from './gestosWeb118';
+import { hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecMateriales118 } from './gestosFilas118';
+import { UsadoEn118 } from './UsadoEn118.web';
 
 type Notice117 = { text: string; warn: boolean };
 type KindFilter118 = 'todos' | 'flor' | 'follaje' | 'insumo' | 'adicional' | 'surtido' | 'revisar';
@@ -140,6 +144,7 @@ export function Materials117(props: MaterialsProps117) {
   const [undo, setUndo] = useState<((live: SheetPort117) => Promise<void>) | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [stockSource, setStockSource] = useState<Source541 | null>(null);
+  const [usadoEn, setUsadoEn] = useState<{ id: string; name: string; opener: HTMLElement | null } | null>(null);
   const bin = useBinMove555(props.bin);
 
   const loadStock = props.loadStock;
@@ -256,6 +261,61 @@ export function Materials117(props: MaterialsProps117) {
     setFocusPresentationId(next ? presentationId : null);
     setEditing(next);
   };
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const binRef = useRef(bin);
+  binRef.current = bin;
+  const binSheetRef = useRef(bin.sheet !== null);
+  binSheetRef.current = bin.sheet !== null;
+  const undoingRef = useRef(undoing);
+  undoingRef.current = undoing;
+  const todayRef = useRef(today);
+  todayRef.current = today;
+  const startEditRef = useRef(startEdit);
+  startEditRef.current = startEdit;
+  const purchaseRef = useRef(purchase);
+  purchaseRef.current = purchase;
+  const loadModelsRef = useRef(props.loadModels);
+  loadModelsRef.current = props.loadModels;
+  const abrirUsadoEn = (material: { id: string; name: string }, opener: HTMLElement | null) => {
+    if (typeof loadModelsRef.current !== 'function') return;
+    const actual = itemsRef.current.find((item) => item.id === material.id);
+    setUsadoEn({ id: material.id, name: actual?.name ?? material.name, opener });
+  };
+  useEffect(() => {
+    if (!hayDomGestos118() || editing !== undefined || sheetOpen || usadoEn !== null) return;
+    const spec = crearSpecMateriales118({
+      materialDe: (el) => {
+        const id = el.getAttribute('data-material-id') ?? '';
+        if (!id) return null;
+        const material = itemsRef.current.find((item) => item.id === id);
+        if (!material) return null;
+        return {
+          id: material.id,
+          name: material.name,
+          presentationId: el.getAttribute('data-presentation-id') || null,
+        };
+      },
+      puede: () => !undoingRef.current && !binSheetRef.current,
+      editar: (insumo) => {
+        const actual = itemsRef.current.find((item) => item.id === insumo.id);
+        if (actual) startEditRef.current(actual, insumo.presentationId ?? null);
+      },
+      verCompras: () => { purchaseRef.current(); },
+      usadoEn: (insumo, origen) => { abrirUsadoEn({ id: insumo.id, name: insumo.name }, origen); },
+      puedeUsadoEn: () => typeof loadModelsRef.current === 'function',
+      moverPapelera: (insumo) => {
+        if (binRef.current.available) binRef.current.open('material', insumo.id, insumo.name);
+      },
+      puedePapelera: () => binRef.current.available,
+      resumen: (insumo) => {
+        const actual = itemsRef.current.find((item) => item.id === insumo.id);
+        return actual ? summary117(actual, todayRef.current) : '';
+      },
+    });
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, [editing, sheetOpen, usadoEn]);
   if (sheetOpen && props.sheet) return (
     <div className="answer117 people117 stock117 ck118">
       <style>{answerStyle117 + clientStyle117 + materialStyle117 + catalogoV118Style}</style>
@@ -442,6 +502,9 @@ export function Materials117(props: MaterialsProps117) {
             focusPresentationId={focusPresentationId}
             close={closeForm}
             done={finishForm}
+            {...(editing !== null && typeof props.loadModels === 'function'
+              ? { openUsedIn: () => abrirUsadoEn({ id: editing.id, name: editing.name }, null) }
+              : {})}
             {...(bin.available && editing !== null ? {
               toBin: () => {
                 const target = editing;
@@ -451,6 +514,15 @@ export function Materials117(props: MaterialsProps117) {
             } : {})}
           />
         )}
+        {usadoEn !== null && typeof props.loadModels === 'function' ? (
+          <UsadoEn118
+            key={usadoEn.id}
+            material={{ id: usadoEn.id, name: usadoEn.name }}
+            loadModels={props.loadModels}
+            returnFocusTo={usadoEn.opener}
+            onClose={() => setUsadoEn(null)}
+          />
+        ) : null}
         {bin.sheet}
       </div>
     </div>

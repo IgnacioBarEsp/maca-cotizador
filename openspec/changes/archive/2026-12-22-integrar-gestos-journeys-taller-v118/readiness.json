@@ -1,0 +1,315 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 657,
+  "change": "integrar-gestos-journeys-taller-v118",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "OpenSpec local estricto, residencia y mapa PASS. Se comprobaron los enlaces del cambio y la entrada a E-657 en dos saltos. La única ruta previa ausente es el directorio ignorado de capturas de la landing.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "OpenSpec local estricto, residencia y mapa PASS. Se comprobaron los enlaces del cambio y la entrada a E-657 en dos saltos. La única ruta previa ausente es el directorio ignorado de capturas de la landing.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "OpenSpec local estricto, residencia y mapa PASS. Se comprobaron los enlaces del cambio y la entrada a E-657 en dos saltos. La única ruta previa ausente es el directorio ignorado de capturas de la landing.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "OpenSpec local estricto, residencia y mapa PASS. Se comprobaron los enlaces del cambio y la entrada a E-657 en dos saltos. La única ruta previa ausente es el directorio ignorado de capturas de la landing.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Datos y capturas ficticios, sin fuentes privadas ni credenciales versionadas. La nota interna, fotos privadas y pagos quedan fuera de la proyección pública.",
+      "justification": null,
+      "profileCondition": "documentation"
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "App 3698/3698, shared 1102/1102, Workerd dirigido 91/91, Edge 31/31 y Agenda de hoy 10/10. Typecheck, lint y export web completos.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "46 capturas ficticias privadas de Día/Noche, 360/390/1280 y 200 %. Roles, nombres, foco, teclado, movimiento reducido y bloqueo PIN examinados. El lector físico queda fuera de la matriz ejecutada.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "46 capturas ficticias privadas de Día/Noche, 360/390/1280 y 200 %. Roles, nombres, foco, teclado, movimiento reducido y bloqueo PIN examinados. El lector físico queda fuera de la matriz ejecutada.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "46 capturas ficticias privadas de Día/Noche, 360/390/1280 y 200 %. Roles, nombres, foco, teclado, movimiento reducido y bloqueo PIN examinados. El lector físico queda fuera de la matriz ejecutada.",
+      "justification": null,
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos. App 3698/3698, shared 1102/1102, Workerd dirigido 91/91, Edge 31/31 y Agenda de hoy 10/10. Typecheck, lint y export web completos.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "El recibo verifica opId y la continuidad de la revisión, el historial y el pago. Se rechazan otras sesiones, estados y pagos. 46 pruebas app de red, sesión y recibo más 91 Worker.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "App 0e1debfc y Workers 0e1debfc y c8eb86f9 volvieron a leer el historial, pago y saldo del mismo pedido sintético sin exponer la nota interna.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos. Sonda Pages 406abee4 con Folio y catálogo real por GET, HEAD y Edge.",
+      "justification": null,
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos. La app usa el esquema y los registros vigentes; no se añade DDL.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "App 0e1debfc y Workers 0e1debfc y c8eb86f9 volvieron a leer el historial, pago y saldo del mismo pedido sintético sin exponer la nota interna.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "El recibo verifica opId y la continuidad de la revisión, el historial y el pago. Se rechazan otras sesiones, estados y pagos. 46 pruebas app de red, sesión y recibo más 91 Worker.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "El recibo verifica opId y la continuidad de la revisión, el historial y el pago. Se rechazan otras sesiones, estados y pagos. 46 pruebas app de red, sesión y recibo más 91 Worker.",
+      "justification": null,
+      "profileCondition": "data-migration-sync"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/657",
+      "justification": "DoR #657 PASS 13/13 verificado el 21 de diciembre de 2026; issue OPEN en Residencia MACA 2026 y proposal.md enlaza la URL exacta.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-state",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-integrar-gestos-journeys-taller-v118/proposal.md",
+      "justification": "Estado 22 dic 2026: base 901a79ec ya mergea main 0e1debfc (#653 exacto, CI 12/12 reportada) sobre la corrección principal 84b4f9af, más el cierre local de bloqueos CI de vocabulario y contrato de flujos. Merges diferidos al coordinador: Inicio dc760498 (QuoteDesk/QuoteWorkspace y segunda ronda feed real Agenda de hoy vacío, proceso separado) y filas 398c..., que corrigen callbacks legados bajo su responsabilidad; conservar intents acotados sin duplicar escritores/hooks. Otros workers cubren kit/flujo 13 y actionsFor. No es cierre final integrado.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/657#issuecomment-7942545358",
+      "justification": "Revisión independiente de código y diseño, 0 Blockers y 0 Majors.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/657#issuecomment-7942545358",
+      "justification": "App 3698/3698, shared 1102/1102, Workerd dirigido 91/91, Edge 31/31 y Agenda de hoy 10/10. Typecheck, lint y export web completos. J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "Acciones junto a la fila, bandeja izquierda sin ejecución, avance derecho solo en Agenda y símbolos con el significado de P-134. Menús de la misma familia que Clientes e Insumos.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "Canónicas y escritores existentes, lector v1.17 conservado y atajos ligados a la identidad exacta. La Agenda de hoy de Inicio conserva su lugar de escritorio según P-134.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "46 capturas ficticias privadas de Día/Noche, 360/390/1280 y 200 %. Roles, nombres, foco, teclado, movimiento reducido y bloqueo PIN examinados. El lector físico queda fuera de la matriz ejecutada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "46 capturas ficticias privadas de Día/Noche, 360/390/1280 y 200 %. Roles, nombres, foco, teclado, movimiento reducido y bloqueo PIN examinados. El lector físico queda fuera de la matriz ejecutada.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "Inicio sin pedidos, Usado en con carga/vacío/error, permiso revocado, PIN, cancelación, restauración y red intermitente probados.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "El recibo verifica opId y la continuidad de la revisión, el historial y el pago. Se rechazan otras sesiones, estados y pagos. 46 pruebas app de red, sesión y recibo más 91 Worker. J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos. Preview pública y Folio comprobaron la entrada sin código.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "App 0e1debfc y Workers 0e1debfc y c8eb86f9 volvieron a leer el historial, pago y saldo del mismo pedido sintético sin exponer la nota interna.",
+      "profileCondition": "backend-api"
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/596",
+      "justification": "Ignacio autorizó el port de v1.18 y su publicación en #596. Los ensayos fueron locales y ficticios.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "App 0e1debfc y Workers 0e1debfc y c8eb86f9 volvieron a leer el historial, pago y saldo del mismo pedido sintético sin exponer la nota interna.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "Datos y capturas ficticios, sin fuentes privadas ni credenciales versionadas. La nota interna, fotos privadas y pagos quedan fuera de la proyección pública.",
+      "profileCondition": "data-migration-sync"
+    },
+    {
+      "id": "spec-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/657#issuecomment-7942545358",
+      "justification": "Requisitos, recorridos y mínimos accesibles contrastados con P-134 y protocolo 08. Revisión de código y diseño completada en #657.",
+      "profileCondition": null
+    },
+    {
+      "id": "real-e2e-flow",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "J1, J2 y J3 en Edge sobre Worker real, D1 sintética e IDB, 3/3 sin fallos.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "legacy-edge-fixtures",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "test-quote-home-117 y test-quote-desk-117 PASS en Edge exacto. Agenda pared 46 capturas sin errores.",
+      "profileCondition": "ui"
+    },
+    {
+      "id": "openspec-validation",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-22-integrar-gestos-journeys-taller-v118/tasks.md",
+      "justification": "node ./.project-constructor/openspec.mjs validate integrar-gestos-journeys-taller-v118 --strict --no-interactive: Change is valid (21 dic 2026); OpenSpec local 1.6.0.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-tests",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "App 3698/3698, shared 1102/1102, Workerd dirigido 91/91, Edge 31/31 y Agenda de hoy 10/10. Typecheck, lint y export web completos.",
+      "profileCondition": null
+    },
+    {
+      "id": "residency-and-docs",
+      "kind": "automatic",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+      "justification": "OpenSpec local estricto, residencia y mapa PASS. Se comprobaron los enlaces del cambio y la entrada a E-657 en dos saltos. La única ruta previa ausente es el directorio ignorado de capturas de la landing.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir solo el código de #657 al lector 0e1debfc, conservando D1, registros, pagos, marcas y preferencias. Mantener Pages y Worker compatibles con F21 desde la primera decisión explícita de visibilidad.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-657-gestos-journeys-taller-v118.md",
+    "justification": "App 0e1debfc y Workers 0e1debfc y c8eb86f9 volvieron a leer el historial, pago y saldo del mismo pedido sintético sin exponer la nota interna."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/657#issuecomment-7942545358",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -201,7 +201,22 @@ export type ClientsProps117 = {
   people: ClientPort117;
   pick?: (id: string | null, channel?: ClientPort117['clients'][number]['channel']) => void;
   selectedId?: string | null;
+  /** Ficha abierta al entrar sin envolverla en el diálogo de historial (volver desde una cotización). */
+  initialClientId?: string | null;
   cancel: () => void;
   start?: (id: string, model?: { id: string; sizeId: string | null }) => void;
   order?: (id: string) => void;
+  /** Puerto único de pedidos/cotizaciones de la ficha (#657): el shell enruta sin duplicar escritores. */
+  openRecord?: (target: ClientRecordIntent118) => void;
+};
+
+export type ClientRecordIntent118 =
+  | { kind: 'order'; id: string }
+  | { kind: 'quote'; id: string; clientId: string };
+
+/** Intención declarativa de la lista de Clientes hacia la ficha (#657): id, tipo y token, sin consultar el DOM. */
+export type ClientProfileIntent118 = {
+  token: number;
+  clientId: string;
+  kind: 'start' | 'contact';
 };

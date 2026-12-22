@@ -1,0 +1,11 @@
+{
+  "exceptions": [],
+  "schemaVersion": 1,
+  "flow": "integrar-gestos-journeys-taller-v118",
+  "candidates": [],
+  "result": "clean",
+  "resolves": [],
+  "kind": "feature",
+  "date": "2026-12-22",
+  "notes": "Código y diseño revisados en https://github.com/IgnacioBarEsp/maca-cotizador/issues/657#issuecomment-7942545358. Los gestos comparten escritores autorizados, el recibo de Deshacer conserva la identidad de operación y los tres recorridos de Edge con D1 y Worker pasaron."
+}

@@ -1,4 +1,4 @@
-import type { MaterialInput, MaterialRecord } from './repository';
+import type { MaterialInput, MaterialRecord, ModelRecord } from './repository';
 import type { MergeMaterialsPort117 } from '../ui/mergeMaterialsTypes117';
 import type { PresentationBinChangeResult117 } from './materials117';
 
@@ -84,6 +84,8 @@ export type MaterialsProps117 = {
   loadStock?: () => Promise<import('../order/purchaseTypes117').Source541>;
   /** Fotos privadas del taller para la ficha (F13 v1.18). */
   photos?: import('../quote/privatePhotos117').PrivatePhotos117;
+  /** Lectura real del catálogo para la hoja «Ramos que lo usan» (#657); sin escritura ni costos. */
+  loadModels?: () => Promise<readonly ModelRecord[]>;
 };
 
 export type MoreProps117 = {
@@ -98,5 +100,7 @@ export type MaterialFormProps117 = MaterialsProps117 & {
   close: () => void;
   /** Opens the sheet «Mover a la papelera» for this supply (#555). */
   toBin?: () => void;
+  /** Abre la hoja de lectura «Ramos que lo usan» del insumo guardado (#657). */
+  openUsedIn?: () => void;
   done: () => void;
 };

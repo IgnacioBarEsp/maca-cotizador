@@ -41,6 +41,23 @@ import type { OrderRecord } from '../../src/order/repository';
 import { paymentFields } from '../../src/order/payments';
 
 const NOW = '2026-12-21T18:00:00.000Z';
+const FIXED_CLOCK_118 = Date.parse(NOW);
+
+// El fixture usa fechas sintéticas fijas (21 dic 2026). Fijar el reloj del navegador evita que el
+// recorrido cambie de día si se ejecuta después de medianoche, sin tocar el reloj de la app real.
+function freezeFixtureClock118(): void {
+  if ((globalThis as { __macaFixtureClock118?: boolean }).__macaFixtureClock118) return;
+  (globalThis as { __macaFixtureClock118?: boolean }).__macaFixtureClock118 = true;
+  const RealDate = Date;
+  function FixtureDate118(this: unknown, ...args: unknown[]): string | Date {
+    if (!new.target) return new RealDate(FIXED_CLOCK_118).toString();
+    return Reflect.construct(RealDate, args.length === 0 ? [FIXED_CLOCK_118] : args) as Date;
+  }
+  Object.assign(FixtureDate118, { now: () => FIXED_CLOCK_118, parse: RealDate.parse, UTC: RealDate.UTC });
+  FixtureDate118.prototype = RealDate.prototype;
+  globalThis.Date = FixtureDate118 as unknown as DateConstructor;
+}
+freezeFixtureClock118();
 
 function makeQuoteFields(workshop: string, proposal: string): Fields {
   const owner: Origin117 = { workshop, proposal, session: 's' };
@@ -316,7 +333,7 @@ function ParedLive118({ night, still }: { night: boolean; still: boolean }): Rea
   return (
     <AppLock locked={locked}>
       <style>{themeStyle117 + answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118 + wallStyle118}</style>
-      <div ref={surfaceRef} className="answer117 orders118" data-testid="pared-live-shell">
+      <div ref={surfaceRef} className="answer117 orders118" data-testid="pared-live-shell" style={{ display: 'flex', flexDirection: 'column' }}>
         <WorkshopFrame117
           variant118
           current="agenda"

@@ -35,6 +35,8 @@ export interface OrderRecord {
   createdBy: string;
   /** Server/local revision the screen opened; optional for older callers. */
   revision?: number;
+  /** Exact last confirmed operation of the record; used to recognize our own ACK after revision moves. */
+  lastOpId?: string | null;
   pending: boolean;
   practice: boolean;
   lines: QuoteSnapshotLine[];
@@ -144,6 +146,7 @@ export function readOrder(record: LocalRecord | null): OrderRecord | null {
     description: String(f.description), totalCents: Number(f.totalCents), itemsCents: Number(f.itemsCents), shippingCents: Number(f.shippingCents),
     modality: f.modality as DeliveryMode, deliveryDate: String(f.deliveryDate), shiftId: optional('shiftId'), deliveryTime: optional('deliveryTime'),
     createdAt: String(f.createdAt), createdBy: String(f.createdBy), revision: record.revision,
+    lastOpId: typeof record.lastOpId === 'string' ? record.lastOpId : null,
     pending: record.seq === 0, practice: folio.startsWith('L0-'),
     lines: JSON.parse(String(f.lines)), stateHistory: JSON.parse(String(f.stateHistory)), fields: f,
   };

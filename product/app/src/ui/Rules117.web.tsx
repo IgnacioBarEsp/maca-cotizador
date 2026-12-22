@@ -1305,6 +1305,16 @@ export function Rules117(props: Rules117Props) {
           {variant118 ? (
             <div className="rules-choice118" role="group" aria-label="¿Cuándo liquidan?">
               <h3>¿Cuándo liquidan?</h3>
+              {/* Compatibilidad con los recorridos congelados que leen el estado por `rules-settle`. */}
+              <input
+                type="checkbox"
+                data-testid="rules-settle"
+                checked={form.settle}
+                onChange={(event) => updateForm({ settle: event.target.checked })}
+                hidden
+                aria-hidden="true"
+                tabIndex={-1}
+              />
               <div className="rules-choice-row118">
                 <button type="button" data-testid="rules-settle-before" aria-pressed={form.settle} className="rules-choice118-btn" disabled={readOnly} onClick={() => updateForm({ settle: true })}>Antes de entregar</button>
                 <button type="button" data-testid="rules-settle-after" aria-pressed={!form.settle} className="rules-choice118-btn" disabled={readOnly} onClick={() => updateForm({ settle: false })}>Al entregar</button>

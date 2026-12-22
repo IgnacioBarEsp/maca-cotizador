@@ -3,12 +3,16 @@ import type { OrderRecord } from '../order/repository';
 import type { Payment } from '../order/payments';
 import { openClientContact } from '../platform/clientContact';
 import { completePhone } from '../quote/phone';
-import { channels117, clientInstagram117, clientPortrait117, type ClientsProps117, type PortraitUndo117 } from '../quote/clientTypes117';
+import { channels117, clientInstagram117, clientPortrait117, type ClientProfileIntent118, type ClientsProps117, type PortraitUndo117 } from '../quote/clientTypes117';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mxn117 } from './budgetPanel117';
 import { formatMoney } from '../catalog/format';
 import type { DraftRow117 } from '../quote/listDrafts117';
 import { ClubPanel117, type ClubPanelProps117 } from './ClubPanel117.web';
+import { registrarFilaGestos118 } from './gestosWeb118';
+import { hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecCotizacionFicha118, crearSpecPedidoFicha118 } from './gestosFilas118';
+import { useAppLocked117 } from './appLock117';
 import {
   clientCreditCents,
   clientFacts,
@@ -31,8 +35,9 @@ const canOrder = (order: OrderRecord): boolean => {
 const newest = <T extends { createdAt: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification, inSplit = false }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode; inSplit?: boolean }) {
+export function ClientProfile117({ client, props, back, edit, club, toBin, photoUndo, onPhotoUndone, focusHeading, onHeadingFocused, aggregateClientIds, reunification, inSplit = false, profileIntent, onProfileIntentHandled }: { client: ClientRecord; props: ClientsProps117; back: () => void; edit: () => void; club?: Omit<ClubPanelProps117, 'openOrder' | 'canOpen'> | undefined; toBin?: () => void; photoUndo?: PortraitUndo117; onPhotoUndone?: () => void; focusHeading?: boolean; onHeadingFocused?: () => void; aggregateClientIds?: readonly string[]; reunification?: ReactNode; inSplit?: boolean; profileIntent?: ClientProfileIntent118 | null; onProfileIntentHandled?: (token: number) => void }) {
   const writers = process.env.EXPO_PUBLIC_WORKSHOP_P7_WRITERS_ENABLED === 'true';
+  const appLocked = useAppLocked117();
   const [paired, setPaired] = useState<DraftRow117[] | null>(null);
   const [pairedState, setPairedState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [undoBusy, setUndoBusy] = useState(false);
@@ -43,13 +48,38 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const startDialogRef = useRef<HTMLDialogElement>(null);
   const actionsDialogRef = useRef<HTMLDialogElement>(null);
   const contactRef = useRef<HTMLButtonElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const restoredRef = useRef<HTMLParagraphElement>(null);
   const undoErrorRef = useRef<HTMLParagraphElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
+  const handledIntentRef = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => {
+    if (!profileIntent) return;
+    if (profileIntent.clientId !== client.id) return;
+    if (handledIntentRef.current === profileIntent.token) return;
+    const sessionLive = typeof props.people.current === 'function' ? props.people.current() : false;
+    if (appLocked || !sessionLive) {
+      onProfileIntentHandled?.(profileIntent.token);
+      return;
+    }
+    handledIntentRef.current = profileIntent.token;
+    const dialog = profileIntent.kind === 'start' ? startDialogRef.current : dialogRef.current;
+    if (dialog && !dialog.open) {
+      try { dialog.showModal?.(); } catch { /* Sin showModal en pruebas mínimas. */ }
+    }
+    onProfileIntentHandled?.(profileIntent.token);
+  }, [profileIntent, client.id, appLocked, props.people, onProfileIntentHandled]);
+  useEffect(() => {
+    if (!appLocked) return;
+    for (const ref of [dialogRef, startDialogRef, actionsDialogRef]) {
+      const dialog = ref.current;
+      if (dialog?.open) dialog.close?.();
+    }
+  }, [appLocked]);
   useEffect(() => { if (photoUndo) { setUndoResolved(false); undoRef.current?.focus?.(); } }, [photoUndo]);
   useEffect(() => {
     if (!writers || !undoResolved) return;
@@ -85,10 +115,63 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     });
     return () => { live = false; };
   }, [props.people, client.id]);
+  const pedidosFichaRef = useRef(props.people.orders);
+  pedidosFichaRef.current = props.people.orders;
+  const cotizacionesFichaRef = useRef(props.people.quotes);
+  cotizacionesFichaRef.current = props.people.quotes;
+  const abrirPedidoRef = useRef(props.order);
+  abrirPedidoRef.current = props.order;
+  const abrirRegistroRef = useRef(props.openRecord);
+  abrirRegistroRef.current = props.openRecord;
+  const clienteActualIdRef = useRef(client.id);
+  useEffect(() => {
+    if (!hayDomGestos118()) return;
+    const spec = crearSpecPedidoFicha118({
+      pedidoDe: (el) => {
+        const id = el.getAttribute('data-order-id') ?? '';
+        if (!id) return null;
+        const pedido = pedidosFichaRef.current.find((item) => item.id === id);
+        if (!pedido || !canOrder(pedido)) return null;
+        return {
+          id: pedido.id,
+          titulo: pedido.description || pedido.folio,
+          resumen: `${pedido.folio} · ${orderState(pedido, clientToday()).word}`,
+        };
+      },
+      puede: () => typeof abrirRegistroRef.current === 'function' || typeof abrirPedidoRef.current === 'function',
+      abrirPedido: (pedido) => {
+        const port = abrirRegistroRef.current;
+        if (port) port({ kind: 'order', id: pedido.id });
+        else abrirPedidoRef.current?.(pedido.id);
+      },
+    });
+    const specCotizacion = crearSpecCotizacionFicha118({
+      cotizacionDe: (el) => {
+        const id = el.getAttribute('data-quote-id') ?? '';
+        if (!id) return null;
+        const cotizacion = cotizacionesFichaRef.current.find((item) => item.id === id);
+        if (!cotizacion) return null;
+        const pedido = pedidosFichaRef.current.find((item) => item.quoteId === cotizacion.id);
+        return {
+          id: cotizacion.id,
+          titulo: cotizacion.title || 'Ramo a medida',
+          resumen: `${deliveryShort(cotizacion.createdAt, clientToday())} · ${quoteStateText(cotizacion, pedido, clientToday())}`,
+        };
+      },
+      puede: () => typeof abrirRegistroRef.current === 'function',
+      abrirCotizacion: (cotizacion) => {
+        abrirRegistroRef.current?.({ kind: 'quote', id: cotizacion.id, clientId: clienteActualIdRef.current });
+      },
+    });
+    const desregistrar = registrarFilaGestos118(spec);
+    const desregistrarCotizacion = registrarFilaGestos118(specCotizacion);
+    return () => { desregistrar(); desregistrarCotizacion(); };
+  }, []);
 
   const current = props.people.clients.find((item) => item.id === client.id);
   if (current === undefined) return null;
   const currentId = current.id;
+  clienteActualIdRef.current = currentId;
   const initialsText = clientInitials(current.name);
   const aggregateIds = aggregateClientIds && aggregateClientIds.length > 0
     ? new Set([current.id, ...aggregateClientIds])
@@ -108,7 +191,11 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const credit = canShowBalance ? clientCreditCents(orders, payments) : 0;
   const facts = clientFacts(orders, quotes, payments);
   const start = props.start;
-  const openOrder = props.order;
+  const openOrder = (id: string) => {
+    if (props.openRecord) { props.openRecord({ kind: 'order', id }); return; }
+    props.order?.(id);
+  };
+  const openOrderAvailable = Boolean(props.openRecord || props.order);
   const portrait = writers ? clientPortrait117(current) : null;
   const instagramHandle = clientInstagram117(current);
   const contactPhone = current.phone === null ? null : completePhone(current.phone);
@@ -117,6 +204,12 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const canInstagram = writers && current.channel === 'instagram' && instagramHandle !== null;
   const returnToContact = () => {
     const opener = contactRef.current;
+    if (opener?.isConnected) opener.focus();
+  };
+  const closeStart = () => {
+    const dialog = startDialogRef.current;
+    if (dialog?.open) dialog.close();
+    const opener = startRef.current;
     if (opener?.isConnected) opener.focus();
   };
   const closeContact = () => {
@@ -190,7 +283,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const renderOrder = (order: OrderRecord) => {
     const state = orderState(order, today);
     const due = canShowBalance ? orderDueCents(order, payments) : 0;
-    const open = openOrder !== undefined && canOrder(order);
+    const open = openOrderAvailable && canOrder(order);
     const date = deliveryShort(order.deliveryDate || order.createdAt, today);
     const label = `${order.description}, ${date}, ${state.word}${due > 0 ? `, resta ${formatMoney(due)}` : ''}`;
     const body = (
@@ -208,11 +301,11 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       </>
     );
     return open ? (
-      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" aria-label={label} onClick={() => openOrder?.(order.id)}>
+      <button key={order.id} type="button" className="k2-row k2-o" data-testid="client-order-row" data-order-id={order.id} aria-label={label} onClick={() => openOrder(order.id)}>
         {body}
       </button>
     ) : (
-      <div key={order.id} className="k2-row k2-o k2-static" data-testid="client-order-row" aria-label={label}>
+      <div key={order.id} className="k2-row k2-o k2-static" data-testid="client-order-row" data-order-id={order.id} aria-label={label}>
         {body}
       </div>
     );
@@ -222,8 +315,9 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
     const order = orders.find((item) => item.quoteId === quote.id);
     const status = quoteStateText(quote, order, today);
     const price = quote.finalPriceCents;
-    return (
-      <div key={quote.id} className="k2-row k2-o k2-static" data-testid="client-quote-row" aria-label={`${quote.title}, ${deliveryShort(quote.createdAt, today)}, ${status}${price != null ? `, ${formatMoney(price)}` : ''}`}>
+    const label = `${quote.title}, ${deliveryShort(quote.createdAt, today)}, ${status}${price != null ? `, ${formatMoney(price)}` : ''}`;
+    const body = (
+      <>
         <span className="k2-mid">
           <span className="k2-name">{quote.title}</span>
           <small>{status}</small>
@@ -232,6 +326,23 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
           {price != null ? <span className="k2-price">{formatMoney(price)}</span> : null}
           <small>{deliveryShort(quote.createdAt, today)}</small>
         </span>
+      </>
+    );
+    return props.openRecord ? (
+      <button
+        key={quote.id}
+        type="button"
+        className="k2-row k2-o"
+        data-testid="client-quote-row"
+        data-quote-id={quote.id}
+        aria-label={label}
+        onClick={() => props.openRecord?.({ kind: 'quote', id: quote.id, clientId: currentId })}
+      >
+        {body}
+      </button>
+    ) : (
+      <div key={quote.id} className="k2-row k2-o k2-static" data-testid="client-quote-row" data-quote-id={quote.id} aria-label={label}>
+        {body}
       </div>
     );
   };
@@ -240,7 +351,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
   const quoteCount = quotes.length + pendingPaired.length;
 
   return (
-    <div className={`stack k2-profile${inSplit ? ' in-split' : ''}`} data-testid="client-profile" data-workshop-screen="ClientProfile117">
+    <div className={`stack k2-profile${inSplit ? ' in-split' : ''}`} data-testid="client-profile" data-client-id={currentId} data-workshop-screen="ClientProfile117">
       <div className="k2-head">
         <div className="k2-headTop">
           {!inSplit ? <button type="button" className="k2-back" data-testid="client-back" onClick={back}>Volver</button> : <button type="button" className="k2-back k2-hidden" tabIndex={-1} aria-hidden="true" data-testid="client-back" onClick={back}>Volver</button>}
@@ -272,7 +383,7 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       {liveSession && current.notes && current.notes.trim() ? <p className="k2-note"><span className="k2-lbl">Nota interna</span>{current.notes}</p> : null}
       <div className="k2-acts">
         {start !== undefined ? (
-          <button type="button" className="btn k2-primary" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para {shortName(current.name) || 'ella'}</button>
+          <button ref={startRef} type="button" className="btn k2-primary" data-testid="client-start" onClick={() => startDialogRef.current?.showModal()}>Cotizar para {shortName(current.name) || 'ella'}</button>
         ) : null}
         <button ref={contactRef} type="button" className="btn light k2-contact" data-testid="client-contact" onClick={() => dialogRef.current?.showModal()}>Contactar</button>
       </div>
@@ -297,14 +408,14 @@ export function ClientProfile117({ client, props, back, edit, club, toBin, photo
       </dialog>
 
       {start !== undefined ? (
-        <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }}>
+        <dialog ref={startDialogRef} className="clientDialog" aria-label={`Cotizar para ${current.name}`} style={{ maxHeight: '80vh', overflowY: 'auto', padding: '1rem' }} onCancel={(event) => { event.preventDefault(); closeStart(); }}>
           <h2>Cotizar para {current.name}</h2>
           <div className="actions">
             {(props.people.models as readonly { id: string; sizeId: string | null; name: string; price: number }[]).map((m) => (
-              <button key={`${m.id}-${m.sizeId ?? ''}`} type="button" className="btn light" data-testid="client-model" onClick={() => { startDialogRef.current?.close(); start(current.id, { id: m.id, sizeId: m.sizeId }); }}>{m.name} · {mxn117(m.price)}</button>
+              <button key={`${m.id}-${m.sizeId ?? ''}`} type="button" className="btn light" data-testid="client-model" onClick={() => { closeStart(); start(current.id, { id: m.id, sizeId: m.sizeId }); }}>{m.name} · {mxn117(m.price)}</button>
             ))}
-            <button type="button" className="btn light" data-testid="client-blank" onClick={() => { startDialogRef.current?.close(); start(current.id); }}>Desde cero</button>
-            <button type="button" className="btn light" onClick={() => startDialogRef.current?.close()}>Cerrar</button>
+            <button type="button" className="btn light" data-testid="client-blank" onClick={() => { closeStart(); start(current.id); }}>Desde cero</button>
+            <button type="button" className="btn light" onClick={closeStart}>Cerrar</button>
           </div>
         </dialog>
       ) : null}

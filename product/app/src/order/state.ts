@@ -4,6 +4,7 @@ import { localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import type { OrderRecord } from './repository';
+import { ADVANCE_CHANGED_118, coincideReciboAvanceRegistro118, type AdvanceUndoReceipt118 } from './advanceReceipt118';
 
 export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
   pendiente_anticipo: 'Confirmar pedido',
@@ -16,6 +17,9 @@ export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
 type MoveOptions = {
   reason?: string; advanceReason?: string; hasAdvance?: boolean; details?: Fields;
   beforeCommit?: () => Promise<void>;
+  /** #657 Major 1: deshacer un avance confirmado exige el recibo exacto también en el CAS. */
+  undoReceipt?: AdvanceUndoReceipt118;
+  onOpId?: (opId: string) => void;
 };
 
 function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, options: MoveOptions = {}) {
@@ -41,19 +45,48 @@ function prepareMove(deps: CatalogDeps, order: OrderRecord, to: OrderState, opti
   return { patch, history };
 }
 
-async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields, beforeCommit?: () => Promise<void>): Promise<true> {
-  await deps.engine.update('order', order.id, patch, (current) => {
+async function writeMove(deps: CatalogDeps, order: OrderRecord, patch: Fields, beforeCommit?: () => Promise<void>, undoReceipt?: AdvanceUndoReceipt118) {
+  return deps.engine.update('order', order.id, patch, (current, pending) => {
     if (current.fields.state !== order.state || current.fields.stateHistory !== order.fields.stateHistory
       || current.fields.ruleOverrides !== order.fields.ruleOverrides) {
       throw new Error('El pedido cambió. Revisa el último estado y vuelve a intentar.');
     }
+    if (undoReceipt && !coincideReciboAvanceRegistro118(current, undoReceipt, {
+      pendingOpIds: typeof pending === 'string' && pending.length > 0 ? [pending] : [],
+    })) {
+      throw new Error(ADVANCE_CHANGED_118);
+    }
   }, undefined, beforeCommit);
-  return true;
 }
 
-export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: OrderState, options?: MoveOptions) {
+export async function moveOrder(deps: CatalogDeps, order: OrderRecord, to: OrderState, options?: MoveOptions): Promise<true> {
+  const receipt = options?.undoReceipt;
+  if (receipt) {
+    if (order.id !== receipt.orderId || order.state !== receipt.to || to !== receipt.from) {
+      throw new Error(ADVANCE_CHANGED_118);
+    }
+    const pending = typeof deps.store.listPending === 'function' ? await deps.store.listPending() : [];
+    const pendingOpIds = pending
+      .filter(({ op }) => op.entity === 'order' && op.entityId === order.id)
+      .map(({ op }) => op.opId);
+    const localMatches = coincideReciboAvanceRegistro118(
+      { fields: order.fields, revision: order.revision, lastOpId: order.lastOpId },
+      receipt,
+      { pendingOpIds },
+    );
+    let currentMatches = false;
+    if (!localMatches && typeof deps.store.getRecord === 'function') {
+      const current = await deps.store.getRecord('order', order.id);
+      if (current && !current.deleted) {
+        currentMatches = coincideReciboAvanceRegistro118(current, receipt, { pendingOpIds });
+      }
+    }
+    if (!localMatches && !currentMatches) throw new Error(ADVANCE_CHANGED_118);
+  }
   const { patch } = prepareMove(deps, order, to, options);
-  return writeMove(deps, order, patch, options?.beforeCommit);
+  const op = await writeMove(deps, order, patch, options?.beforeCommit, receipt);
+  options?.onOpId?.(op.opId);
+  return true;
 }
 
 export function shopTime(instant: Date): string {
@@ -93,19 +126,21 @@ function prepareDelivery(deps: CatalogDeps, order: OrderRecord, input: DeliveryC
   }).patch;
 }
 
-export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture, beforeCommit?: () => Promise<void>) {
-  return writeMove(deps, order, prepareDelivery(deps, order, input), beforeCommit);
+export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture, beforeCommit?: () => Promise<void>): Promise<true> {
+  await writeMove(deps, order, prepareDelivery(deps, order, input), beforeCommit);
+  return true;
 }
 
 /** Validate the exact departure and delivery patches before handover records a payment. */
-export function prepareHandover(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture) {
+export function prepareHandover(deps: CatalogDeps, order: OrderRecord, input: DeliveryCapture): () => Promise<true> {
   const departure = order.modality === 'envio' && order.state === 'listo' ? prepareMove(deps, order, 'en_camino') : null;
   const onRoad: OrderRecord = departure ? { ...order, state: 'en_camino', stateHistory: departure.history,
     fields: { ...order.fields, ...departure.patch } } : order;
   const delivery = prepareDelivery(deps, onRoad, input);
   return async () => {
     if (departure) await writeMove(deps, order, departure.patch);
-    return writeMove(deps, onRoad, delivery);
+    await writeMove(deps, onRoad, delivery);
+    return true;
   };
 }
 

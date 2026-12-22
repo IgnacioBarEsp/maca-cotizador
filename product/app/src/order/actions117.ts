@@ -9,6 +9,7 @@ import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { correctionStates, type OrderState } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { reactivateOrder555, readOrderReactivationEntry555, ReactivationChanged555, REACTIVATION_CHANGED_555 } from '../catalog/bin555';
+import { ADVANCE_CHANGED_118, coincideReciboAvance118, coincideReciboAvanceContenido118, coincideReciboAvanceRegistro118, type AdvanceUndoReceipt118 } from './advanceReceipt118';
 
 type Row = AgendaItem117;
 type Deps = Parameters<typeof savePayment>[0];
@@ -82,6 +83,22 @@ async function reloadCommitted(props: OrdersProps117, id: string): Promise<Row> 
   const row = rows.find((item) => item.order.id === id);
   if (!row) throw new Error('Este pedido ya no está disponible.');
   return row;
+}
+
+async function pendingOrderOpIds(deps: Deps, orderId: string): Promise<string[]> {
+  if (typeof deps.store.listPending !== 'function') return [];
+  const pending = await deps.store.listPending();
+  return pending.filter(({ op }) => op.entity === 'order' && op.entityId === orderId).map(({ op }) => op.opId);
+}
+
+/** The exact advance op: pending in this device before ACK, or the canonical lastOpId after ACK. */
+async function reciboCoincideConFila(deps: Deps, row: Row, receipt: AdvanceUndoReceipt118): Promise<boolean> {
+  const pendingOpIds = await pendingOrderOpIds(deps, row.order.id);
+  if (coincideReciboAvance118(row, receipt, { pendingOpIds })) return true;
+  if (!coincideReciboAvanceContenido118(row, receipt) || typeof deps.store.getRecord !== 'function') return false;
+  const current = await deps.store.getRecord('order', row.order.id);
+  return current !== null && !current.deleted
+    && coincideReciboAvanceRegistro118(current, receipt, { pendingOpIds });
 }
 
 export type EditDeliveryQueued117 = {
@@ -214,12 +231,17 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
       const base = props.port.deps;
       let paymentId: string | undefined;
       let reversalId: string | undefined;
+      let advanceOpId: string | undefined;
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
       if (!props.current() || (props.port.current && !props.port.current(props.ctx))) throw new Error(CHANGED);
       const fresh = await reload(props, shown.order.id);
       if (!sameDeps(deps, base)) throw new Error(CHANGED);
       if (fresh.blocked || shown.blocked) throw new Error('Este pedido está bloqueado.');
-      if (!sameRow(shown, fresh)) throw new Error(CHANGED);
+      const receipt = action.kind === 'correct' ? action.receipt : undefined;
+      const freshReceiptOk = receipt ? await reciboCoincideConFila(deps, fresh, receipt) : false;
+      // Con recibo explícito, la identidad exacta de la operación confirmada contra fresh es el origen; no se compara
+      // la revisión vieja de la fila de UI. Las acciones ordinarias conservan sameRow.
+      if (!receipt && !sameRow(shown, fresh)) throw new Error(CHANGED);
       const order = fresh.order;
       const beforeCommit = async () => {
         if (live && !live()) throw new Error(CHANGED);
@@ -228,7 +250,13 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
         if (!sameDeps(deps, base)) throw new Error(CHANGED);
         if (!props.current()) throw new Error(CHANGED);
         if (current.blocked || fresh.blocked || shown.blocked) throw new Error('Este pedido está bloqueado.');
-        if (!sameRow(fresh, current)) throw new Error(CHANGED);
+        if (!sameRow(fresh, current)) {
+          const sameOwnAck = receipt !== undefined && freshReceiptOk
+            && coincideReciboAvanceContenido118(fresh, receipt)
+            && coincideReciboAvanceContenido118(current, receipt)
+            && await reciboCoincideConFila(deps, current, receipt);
+          if (!sameOwnAck) throw new Error(CHANGED);
+        }
       };
       switch (action.kind) {
         case 'pay': {
@@ -278,13 +306,13 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
           break;
         }
         case 'prepare':
-          await moveOrder(deps, order, 'en_produccion', { beforeCommit });
+          await moveOrder(deps, order, 'en_produccion', { beforeCommit, onOpId: (opId) => { advanceOpId = opId; } });
           break;
         case 'ready':
-          await moveOrder(deps, order, 'listo', { beforeCommit });
+          await moveOrder(deps, order, 'listo', { beforeCommit, onOpId: (opId) => { advanceOpId = opId; } });
           break;
         case 'route':
-          await moveOrder(deps, order, 'en_camino', { beforeCommit });
+          await moveOrder(deps, order, 'en_camino', { beforeCommit, onOpId: (opId) => { advanceOpId = opId; } });
           break;
         case 'deliver':
           if (fresh.balance > 0) throw new Error('Falta cobrar el saldo antes de entregar.');
@@ -308,10 +336,17 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
         case 'correct': {
           const reason = action.reason.trim();
           if (!reason) throw new Error('Escribe el motivo de la corrección.');
+          const receiptUndo = action.receipt;
+          if (receiptUndo) {
+            if (order.id !== receiptUndo.orderId || !(await reciboCoincideConFila(deps, fresh, receiptUndo)) || order.state !== receiptUndo.to) {
+              throw new Error(ADVANCE_CHANGED_118);
+            }
+          }
           const allowed = correctionStates(order.state, order.modality);
           const previous = allowed[allowed.length - 1];
           if (!previous || previous === 'pendiente_anticipo') throw new Error('Este pedido no se puede corregir.');
-          await moveOrder(deps, order, previous, { reason, beforeCommit });
+          if (receiptUndo && previous !== receiptUndo.from) throw new Error(ADVANCE_CHANGED_118);
+          await moveOrder(deps, order, previous, { reason, beforeCommit, ...(receiptUndo ? { undoReceipt: receiptUndo } : {}) });
           break;
         }
         case 'editDelivery': {
@@ -338,9 +373,11 @@ export async function applyOrder117(props: OrdersProps117, shown: AgendaItem117,
       // The write is already queued: if the fresh read fails, return the optimistic row marked as reloading so the
       // screen can never offer the same action again with the previous balance or state.
       try {
-        return await reloadCommitted(props, order.id);
+        const committed = await reloadCommitted(props, order.id);
+        return advanceOpId ? { ...committed, advanceOpId } : committed;
       } catch {
-        return optimisticRow(shown, action, deps, { paymentId, reversalId });
+        const optimistic = optimisticRow(shown, action, deps, { paymentId, reversalId });
+        return advanceOpId ? { ...optimistic, advanceOpId } : optimistic;
       }
     });
     if (!result) throw new Error(CHANGED);

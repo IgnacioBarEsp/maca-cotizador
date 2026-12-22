@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clicSuprimidoGestos118,
+  esMovimientoReducido118,
+  esPunteroPrimario118,
+  esTeclaCancelacion118,
+  gestosBloqueados118,
+  suprimirClicGestos118,
+} from './gestosWeb118';
+import { crearPuentePared118 } from './gestosAdaptadores118';
+import {
   cardDragStart118,
   edgeScrollStep118,
   isWallCancelKey118,
@@ -18,6 +27,51 @@ describe('gestos locales de pared v1.18 (#656) y contrato con #657', () => {
     expect(isWallCancelKey118({ key: 'Escape' })).toBe(true);
     expect(isWallCancelKey118({ key: 'Enter' })).toBe(false);
     expect(isWallCancelKey118({ key: 'x' }, { isCancelKey: (event) => event.key === 'x' })).toBe(true);
+  });
+
+  it('el puente de pared consume helpers E0 y bloquea PIN/AppLock sin impedir Escape', () => {
+    const doc = {
+      querySelector: () => null,
+      documentElement: { classList: { contains: () => false }, getAttribute: () => null },
+    } as unknown as Document;
+    const win = {
+      matchMedia: (query: string) => ({ matches: query.includes('prefers-reduced-motion') }),
+    } as unknown as Window;
+    let blocked = true;
+    const bridge = crearPuentePared118({ doc, win, bloqueado: () => blocked });
+    expect(bridge.isPrimaryPointer?.({ isPrimary: true, button: 0, clientX: 0, clientY: 0 })).toBe(false);
+    expect(bridge.isCancelKey?.({ key: 'Escape' })).toBe(true);
+    expect(bridge.prefersReducedMotion?.()).toBe(true);
+    expect(gestosBloqueados118(doc)).toBe(false);
+    blocked = false;
+    expect(bridge.isPrimaryPointer?.({ isPrimary: true, button: 0, clientX: 0, clientY: 0 })).toBe(true);
+    expect(bridge.isPrimaryPointer?.({ isPrimary: false, button: 0, clientX: 0, clientY: 0 })).toBe(false);
+    expect(bridge.isPrimaryPointer?.({ isPrimary: true, button: 2, clientX: 0, clientY: 0 })).toBe(false);
+    expect(bridge.isCancelKey?.({ key: 'Enter' })).toBe(false);
+    bridge.suppressNextClick?.();
+    expect(clicSuprimidoGestos118(doc)).toBe(true);
+    expect(clicSuprimidoGestos118(doc, Date.now() + 1000)).toBe(false);
+
+    const lockedDoc = {
+      querySelector: (selector: string) => (selector.includes('data-app-lock') ? {} : null),
+      documentElement: doc.documentElement,
+    } as unknown as Document;
+    const lockedBridge = crearPuentePared118({ doc: lockedDoc, win });
+    expect(lockedBridge.isPrimaryPointer?.({ isPrimary: true, button: 0, clientX: 0, clientY: 0 })).toBe(false);
+    expect(lockedBridge.prefersReducedMotion?.()).toBe(true);
+
+    const stillDoc = {
+      querySelector: () => null,
+      documentElement: { classList: { contains: (name: string) => name === 'still' }, getAttribute: () => null },
+    } as unknown as Document;
+    expect(esMovimientoReducido118(stillDoc, { matchMedia: () => ({ matches: false }) } as unknown as Window)).toBe(true);
+    expect(esPunteroPrimario118({ isPrimary: true, button: 0 })).toBe(true);
+    expect(esPunteroPrimario118({ isPrimary: true, button: 1 })).toBe(false);
+    expect(esTeclaCancelacion118({ key: 'Escape' })).toBe(true);
+    expect(esTeclaCancelacion118({ key: 'Enter' })).toBe(false);
+    suprimirClicGestos118(doc, 1000);
+    expect(clicSuprimidoGestos118(doc, 1449)).toBe(true);
+    expect(clicSuprimidoGestos118(doc, 1450)).toBe(false);
   });
 
   it('levanta la tarjeta a los 6 px y con dedo un gesto vertical cancela para dejar hacer scroll', () => {

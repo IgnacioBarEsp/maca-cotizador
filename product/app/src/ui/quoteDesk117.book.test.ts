@@ -1337,3 +1337,107 @@ describe('QuoteDesk117 · Guardar como ramo nuevo desde ⋮ (#647)', () => {
     expect(ui.buttons['quote-menu-save-model-117']).toBeUndefined();
   });
 });
+
+describe('QuoteDesk117 · intents declarativos de gestos (#657 Major 2)', () => {
+  it('Compartir en borrador pide preview del destino exacto y abre la revisión de esa cotización', async () => {
+    await mount({ initialList: true });
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'share'); });
+    await settle();
+    expect(ui.workspace).not.toBeNull();
+    expect(ui.workspace!.command).toEqual({ id: expect.any(Number), kind: 'preview' });
+    await send(editor('preview'));
+    expect(ui.review!.proposal).toBe('propuesta-1');
+    expect(ui.review!.copyIntent118 ?? null).toBeNull();
+  });
+
+  it('Copiar mensaje conserva el token scoped y lo limpia al terminar; no lo entrega a otra cotización', async () => {
+    await mount({ initialList: true });
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'copyMessage'); });
+    await settle();
+    expect(ui.workspace!.command).toMatchObject({ kind: 'preview' });
+    await send(editor('preview'));
+    expect(ui.review!.proposal).toBe('propuesta-1');
+    const token = ui.review!.copyIntent118?.token as number;
+    expect(typeof token).toBe('number');
+    // Una revisión de otra cotización no recibe ese intent.
+    await act(async () => {
+      ui.review!.onCopyIntentDone118?.(token);
+    });
+    await settle();
+    expect(ui.review!.copyIntent118 ?? null).toBeNull();
+  });
+
+  it('Guardar como ramo nuevo pide newModel solo con permiso de catálogo', async () => {
+    const allowed = await mount({ initialList: true, canSaveModel117: true });
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'saveModel'); });
+    await settle();
+    expect(allowed.commit).not.toHaveBeenCalled();
+    expect(ui.workspace!.command).toMatchObject({ kind: 'newModel' });
+
+    await screen.unmount();
+    ui.clear();
+    book.reopen = vi.fn(async () => reopened);
+    const denied = await mount({ initialList: true, canSaveModel117: false });
+    const reopenCalls = (book.reopen as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'saveModel'); });
+    await settle();
+    expect((book.reopen as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(reopenCalls);
+    expect(denied.commit).not.toHaveBeenCalled();
+    expect(ui.workspace).toBeNull();
+  });
+
+  it('bloqueo de app cancela el intent pendiente antes de que responda la lectura', async () => {
+    let release: ((value: Props) => void) | null = null;
+    book.reopen = vi.fn(() => new Promise<Props>((resolve) => { release = resolve; }));
+    const made = world({ initialList: true });
+    await screen.mount(() => createElement(QuoteDesk117, made.props as never));
+    await settle();
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'share'); });
+    made.props.locked = true;
+    await screen.redraw();
+    await act(async () => { release?.(reopened); });
+    await settle();
+    expect(ui.workspace).toBeNull();
+    expect(ui.review).toBeNull();
+  });
+
+  it('cambio de cuenta/taller cancela el intent pendiente y no lo aplica a la fila anterior', async () => {
+    let release: ((value: Props) => void) | null = null;
+    book.reopen = vi.fn(() => new Promise<Props>((resolve) => { release = resolve; }));
+    const made = world({ initialList: true });
+    await screen.mount(() => createElement(QuoteDesk117, made.props as never));
+    await settle();
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'copyMessage'); });
+    made.props.ctx = { key: 'ctx-2', data: { workshop: 'otro-taller', sessionKey: 'scope-2' } };
+    await screen.redraw();
+    await act(async () => { release?.(reopened); });
+    await settle();
+    expect(ui.workspace).toBeNull();
+    expect(ui.review).toBeNull();
+  });
+
+  it('al pedir otra fila mientras la primera no responde se cancela la primera y nunca abre su preview', async () => {
+    let release: ((value: Props) => void) | null = null;
+    book.reopen = vi.fn(() => new Promise<Props>((resolve) => { release = resolve; }));
+    await mount({ initialList: true });
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'share'); });
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-2', 'share'); });
+    await act(async () => { release?.(reopened); });
+    await settle();
+    expect(ui.workspace).toBeNull();
+    expect(ui.review).toBeNull();
+    expect(ui.list).not.toBeNull();
+  });
+
+  it('al desmontar con la lectura pendiente no abre ni ejecuta nada después', async () => {
+    let release: ((value: Props) => void) | null = null;
+    book.reopen = vi.fn(() => new Promise<Props>((resolve) => { release = resolve; }));
+    await mount({ initialList: true });
+    await act(async () => { ui.list!.onGestureIntent118('propuesta-1', 'copyMessage'); });
+    await screen.unmount();
+    await act(async () => { release?.(reopened); });
+    await settle();
+    expect(ui.workspace).toBeNull();
+    expect(ui.review).toBeNull();
+  });
+});

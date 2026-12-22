@@ -21,6 +21,9 @@ import { catalogoV118Style } from './catalogoV118Style';
 import { BouquetPhotoV118 } from './BouquetPhotoV118';
 import { BouquetSizeDrawing118, EyeGlyph118 } from './BouquetSizeDrawing118';
 import { MaterialIcon118 } from './MaterialGlyph118';
+import { registrarFilaGestos118 } from './gestosWeb118';
+import { activarControlHermano118, controlHermano118, hayDomGestos118 } from './gestosAdaptadores118';
+import { crearSpecRamoAdmin118 } from './gestosFilas118';
 
 const pageClass = 'answer117 people117 stock117 ck118';
 const styles117 = answerStyle117 + clientStyle117 + materialStyle117 + binStyle555 + catalogoV118Style + `
@@ -239,9 +242,21 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
   const flowerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const modelsRef = useRef(port.models);
   modelsRef.current = port.models;
+  const quoteRef = useRef(quote);
+  quoteRef.current = quote;
   const busyRef = useRef(false);
   const favSeq = useRef(0);
   const bin = useBinMove555(port.bin);
+  const portRef = useRef(port);
+  portRef.current = port;
+  const pageEditRef = useRef(pageEdit);
+  pageEditRef.current = pageEdit;
+  const binOpenRef = useRef(bin.open);
+  binOpenRef.current = bin.open;
+  const binDisponibleRef = useRef(bin.available);
+  binDisponibleRef.current = bin.available;
+  const binSheetRef = useRef(bin.sheet !== null);
+  binSheetRef.current = bin.sheet !== null;
   useEffect(() => {
     if (bin.moved && detail?.id === bin.moved.id) setDetail(null);
   }, [bin.moved, detail]);
@@ -335,6 +350,66 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
     }
     chip.focus({ preventScroll: true });
   }, [detail, presentationView]);
+
+  useEffect(() => {
+    if (!hayDomGestos118()) return;
+    const modeloDe = (el: HTMLElement) => {
+      const id = el.getAttribute('data-gestos-catalogo') ?? '';
+      if (!id) return null;
+      return modelsRef.current.find((model) => model.id === id && model.active) ?? null;
+    };
+    const datosCotizar = (model: ModelRecord): { sizeId: string | null } | null => {
+      let bouquet: Bouquet117;
+      try {
+        bouquet = fromModel117(model);
+      } catch {
+        return null;
+      }
+      const sizeId = bouquet.sizes.find((size) => size.id === null)?.id ?? bouquet.sizes[0]?.id ?? null;
+      const chosen = bouquet.sizes.find((size) => size.id === sizeId);
+      if (chosen?.hidden === true) return null;
+      const data = portRef.current.data;
+      const priced = pricedSize117(bouquet, sizeId, data.supplies, data.factors, data.season);
+      return priced ? { sizeId } : null;
+    };
+    const spec = crearSpecRamoAdmin118({
+      ramoDe: (el) => {
+        const model = modeloDe(el);
+        return model ? { id: model.id, name: model.name, favorite: model.favorite === true } : null;
+      },
+      puede: () => !binSheetRef.current,
+      cotizar: (ramo) => {
+        const model = modelsRef.current.find((item) => item.id === ramo.id);
+        const datos = model ? datosCotizar(model) : null;
+        if (datos) quoteRef.current({ id: ramo.id, sizeId: datos.sizeId });
+      },
+      puedeCotizar: (ramo) => {
+        const model = modelsRef.current.find((item) => item.id === ramo.id);
+        return !!model && !!datosCotizar(model);
+      },
+      editar: (ramo) => {
+        if (!portRef.current.canEdit) return;
+        const model = modelsRef.current.find((item) => item.id === ramo.id);
+        if (model) setEdit({ base: model, sizeId: null });
+      },
+      puedeEditar: () => portRef.current.canEdit,
+      verReceta: (ramo) => {
+        setEdit(null);
+        setDetail({ id: ramo.id, sizeId: null });
+      },
+      favorito: (el) => { activarControlHermano118(el, '.k18-fav'); },
+      puedeFavorito: (el) => {
+        const favorito = controlHermano118(el, '.k18-fav');
+        return !!favorito && !favorito.hasAttribute('disabled') && favorito.getAttribute('aria-disabled') !== 'true';
+      },
+      verEnPagina: (ramo) => { pageEditRef.current?.(ramo.id); },
+      puedePagina: () => portRef.current.canEdit && typeof pageEditRef.current === 'function',
+      moverPapelera: (ramo) => { binOpenRef.current('model', ramo.id, ramo.name); },
+      puedePapelera: () => portRef.current.canEdit && binDisponibleRef.current,
+    });
+    const desregistrar = registrarFilaGestos118(spec);
+    return () => { desregistrar(); };
+  }, []);
 
   const undoEdit = async () => {
     if (!undo || undoBusy || !port.canEdit) return;
@@ -824,6 +899,7 @@ export function Bouquets117({ port, back, quote, pending, stock, initialId, page
                         type="button"
                         className="k18-card-main"
                         data-testid={`home-card-${index}`}
+                        data-gestos-catalogo={model.id}
                         aria-label={`${model.name}, ${hint}`}
                         onClick={() => { setEdit(null); setDetail({ id: model.id, sizeId: null }); }}
                       >
