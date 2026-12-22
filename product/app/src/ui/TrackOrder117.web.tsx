@@ -3,7 +3,7 @@
 // porque el enlace compartido deja de abrir y volver a encender cambia el código (descartadas.md).
 import { useEffect, useRef, useState } from 'react';
 import { SETTING_ID } from '../../../shared/src/domain/seed';
-import { buildPublicTrack117, shiftNames117, type PublicTrack117 as PublicTrackData117, type Track117 } from '../../../shared/src/domain/tracking117';
+import { buildPublicTrack117, shiftNames117, trackPublicPhotoKey117, type PublicTrack117 as PublicTrackData117, type Track117 } from '../../../shared/src/domain/tracking117';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import {
@@ -18,11 +18,17 @@ import {
 } from '../order/track117';
 import { NO_PEDIDOS_PERMISSION117 } from '../shell/writeLive117';
 import { PUBLIC_TRACK_CSS117, TrackCard117 } from './PublicTrack117.web';
+import { trackV118Style } from './trackV118Style';
 
 const ARROW = 'M4 12h16m-7-7 7 7-7 7';
 const COPY = 'M8 8h13v13H8zM15 5V3H3v12h2';
 const BOUQUET = 'Foto del ramo';
 const NONE = 'Sin foto';
+
+/** Shared with the public Worker routes: preview shows a photo only for an active opted-in order and allowed source. */
+export function trackPreviewPhotoKey117(fields: Fields, allowed: ReadonlySet<string>): string | null {
+  return trackPublicPhotoKey117(fields, new Set(), allowed);
+}
 
 function Icon({ d }: { d: string }) {
   return (
@@ -120,7 +126,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
   const track = orderTrack117(order.fields, recipientDays, new Date());
   const bouquet = photos.bouquet;
   const allowedKeys = new Set(photos.allowed ? photos.allowed.split(',') : []);
-  const shown = track.photoKey !== null && allowedKeys.has(track.photoKey) ? track.photoKey : null;
+  const shown = trackPreviewPhotoKey117(order.fields, allowedKeys);
 
   useEffect(() => {
     let active = true;
@@ -350,7 +356,7 @@ export function TrackOrder117({ props, item, refresh, initialOpen = false }: {
           }}
           style={{ width: 'min(34rem, calc(100vw - 2rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto', margin: 'auto', padding: 0, border: 0, borderRadius: 24, minHeight: 0 }}
         >
-          <style>{PUBLIC_TRACK_CSS117}</style>
+          <style>{PUBLIC_TRACK_CSS117 + trackV118Style}</style>
           <div className="wrap">
             <p className="eyebrow">Tu ramo · MACA</p>
             <h1>¿Cómo va tu ramo?</h1>

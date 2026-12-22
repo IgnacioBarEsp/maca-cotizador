@@ -308,6 +308,7 @@ export function readBin555(records: readonly LocalRecord[], quoteEntries: readon
       deliveryDate: null,
       quoteStatus: quote.status,
       binnedByMark: true,
+      ...(quote.revision === undefined ? {} : { revision: quote.revision }),
     });
   }
   return entries.sort((a, b) => b.since.localeCompare(a.since)

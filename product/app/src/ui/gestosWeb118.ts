@@ -172,14 +172,66 @@ export function ignorarClic118(callarHasta: number, ahora: number): boolean {
   return ahora - callarHasta < GESTOS_118.CLIC_SUPRESION_MS;
 }
 
-export function esMovimientoReducido118(doc: Document = document, win: Window = window): boolean {
+/** Un único criterio de puntero primario compartido por el motor y el puente de pared (#656). */
+export function esPunteroPrimario118(event: { isPrimary?: boolean; button?: number }): boolean {
+  return event.isPrimary !== false && (event.button === undefined || event.button === 0);
+}
+
+/** Escape es la única tecla de cancelación del contrato común. */
+export function esTeclaCancelacion118(event: { key?: string }): boolean {
+  return event.key === 'Escape';
+}
+
+/** Bloqueo de app/PIN (Root o PIN local) o diálogo modal de PIN abierto. */
+export function gestosBloqueados118(doc?: Document | null): boolean {
+  const actual = doc ?? (typeof document !== 'undefined' ? document : null);
+  if (!actual || typeof actual.querySelector !== 'function') return true;
   try {
-    if (win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
+    if (actual.querySelector('[data-app-lock="locked"]') || actual.querySelector('[data-maca-lock="locked"]')) return true;
+    const pin = actual.querySelector<HTMLElement>('[data-testid="pin-lock"],[data-testid="pin-lock"][open]');
+    if (pin && (pin.hasAttribute?.('open') || (pin as HTMLElement & { open?: boolean }).open === true)) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+const clicsSuprimidos118 = new WeakMap<Document, number>();
+
+/** Supresión del clic síntoma compartida con la pared: el motor ignora ese clic durante 450 ms. */
+export function suprimirClicGestos118(doc: Document, ahora = Date.now()): void {
+  clicsSuprimidos118.set(doc, ahora);
+}
+
+export function clicSuprimidoGestos118(doc: Document, ahora = Date.now()): boolean {
+  const hasta = clicsSuprimidos118.get(doc) ?? 0;
+  return ignorarClic118(hasta, ahora);
+}
+
+export function esMovimientoReducido118(doc?: Document, win?: Window): boolean {
+  const actualDoc = doc ?? (typeof document !== 'undefined' ? document : null);
+  const actualWin = win ?? (typeof window !== 'undefined' ? window : null);
+  try {
+    if (actualWin?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
   } catch { /* sin matchMedia */ }
-  const root = doc.documentElement;
-  return root.classList.contains('still')
-    || root.getAttribute('data-motion') === 'reducido'
-    || root.getAttribute('data-reduce-motion') === '1';
+  const root = actualDoc?.documentElement;
+  try {
+    return !!root && (
+      root.classList?.contains('still') === true
+      || root.getAttribute?.('data-motion') === 'reducido'
+      || root.getAttribute?.('data-reduce-motion') === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Enfoque común con `preventScroll`; nunca lanza si el nodo ya no es enfocable. */
+export function enfocarNodoGestos118(node: { focus?: (opciones?: { preventScroll?: boolean }) => void } | null | undefined): void {
+  if (!node || typeof node.focus !== 'function') return;
+  try {
+    try { node.focus({ preventScroll: true }); } catch { node.focus(); }
+  } catch { /* sin foco */ }
 }
 
 /** Foco alternativo cuando la fila desaparece o cambia: vecino enfocable o respaldo/título. */
@@ -206,7 +258,10 @@ export function enfocarAlternativa118(el: HTMLElement, fallback?: HTMLElement | 
 
 /** Anuncio vivo para acciones que eliminan o cambian la fila de origen. */
 export function anunciarGestos118(doc: Document, texto: string): HTMLElement {
-  let region = doc.querySelector<HTMLElement>('[data-gestos-anuncio]');
+  const existente = typeof doc.querySelector === 'function'
+    ? doc.querySelector<HTMLElement>('[data-gestos-anuncio]')
+    : null;
+  let region = existente;
   if (!region) {
     region = doc.createElement('div');
     region.setAttribute('data-gestos-anuncio', '1');
@@ -218,7 +273,8 @@ export function anunciarGestos118(doc: Document, texto: string): HTMLElement {
     region.style.height = '1px';
     region.style.overflow = 'hidden';
     region.style.clipPath = 'inset(50%)';
-    (doc.body ?? doc.documentElement).appendChild(region);
+    const host = doc.body ?? doc.documentElement;
+    if (host && typeof host.appendChild === 'function') host.appendChild(region);
   }
   region.textContent = texto;
   return region;
@@ -354,7 +410,8 @@ export class MotorGestos118 {
     this.onPointerCancel = (e) => this.soltar(e);
     this.onClick = (e) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (target && ignorarClic118(this.callar, Date.now()) && this.filaDe(target)) {
+      const suprimido = ignorarClic118(this.callar, Date.now()) || clicSuprimidoGestos118(this.doc);
+      if (target && suprimido && this.filaDe(target)) {
         e.preventDefault();
         e.stopImmediatePropagation();
       }
@@ -502,7 +559,7 @@ export class MotorGestos118 {
   /** Host común protegido: [data-gestos-host] o inyección; nunca body (podría escapar de AppLock/PIN). */
   private hostActual(): HTMLElement | null {
     if (this.suspendido || this.destruido) return null;
-    if (this.doc.querySelector('[data-app-lock="locked"],[data-maca-lock="locked"]')) return null;
+    if (gestosBloqueados118(this.doc)) return null;
     let node: HTMLElement | null = null;
     if (typeof this.hostOpcion === 'function') node = this.hostOpcion();
     else if (this.hostOpcion) node = this.hostOpcion;
@@ -804,7 +861,7 @@ export class MotorGestos118 {
     }
     this.cancelarPendiente();
     if (this.abierta && e.target instanceof Node && !this.abierta.b.contains(e.target) && !this.abierta.el.contains(e.target)) this.cierra();
-    if (e.button !== 0 || !e.isPrimary || this.g) return;
+    if (!esPunteroPrimario118(e) || this.g) return;
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
     const hit = this.filaDe(target);
@@ -1165,7 +1222,7 @@ export class MotorGestos118 {
       if (this.g || this.abierta || this.menuAbierto || this.pendiente) this.cancelarTodo();
       return;
     }
-    if (e.key === 'Escape') {
+    if (esTeclaCancelacion118(e)) {
       if (this.menuAbierto) {
         e.preventDefault();
         this.menuAbierto.fin(null);

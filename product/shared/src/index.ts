@@ -17,3 +17,5 @@ export * from './domain/reference-photos';
 export * from './domain/payment-review';
 export * from './domain/order-marks118';
 export * from './domain/quote-marks118';
+export * from './domain/retention118';
+export * from './domain/retention-api118';

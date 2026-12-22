@@ -41,6 +41,7 @@ export function WorkshopFrame117Fixture({ Gate: _Gate }: { Gate: unknown }): Rea
   const alerts = readNumber117(params, 'alerts');
   const late = readNumber117(params, 'late');
   const hasMedia = params.get('media') === '1';
+  const variant118 = params.get('variant') === '118';
 
   const avatar: ImageSourcePropType | undefined =
     params.get('avatar') === '1'
@@ -76,6 +77,7 @@ export function WorkshopFrame117Fixture({ Gate: _Gate }: { Gate: unknown }): Rea
       avatar={avatar}
       alerts={alerts}
       late={late}
+      variant118={variant118}
     >
       {current === 'more' ? (
         <More117

@@ -2,6 +2,8 @@
 
 Actualizado el **1 de diciembre de 2026**. La sesión del prototipo (#35) está prevista para el 2 o 3 de diciembre. El ejercicio usa el cotizador desde un ramo y un catálogo ficticio. [Guion de la sesión](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
 
+> La residencia se entregó en diciembre de 2026. Esta guía queda como historia; el estado al día está en [«Empieza aquí»](../README.md#empieza-aquí).
+
 Ignacio acordó confirmar a distancia los supuestos reversibles de Pedidos con un Google Form de unos 15 minutos, un mensaje de WhatsApp y una videollamada de 40 minutos. Solo se le pregunta a MACA lo que ella puede decidir. Se conserva el acuerdo de trabajar sin pedir acceso al Sheet. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
 
 ## Lo único que se le pide a MACA

@@ -725,6 +725,27 @@ describe('ConnectedQuote117: cableado de guardados y lecturas', () => {
     expect(ui.more).toBeNull();
   });
 
+  it('#651/#655: Ajustes del taller conserva Seguimiento de pedidos y abre el bloque del pedido', async () => {
+    vi.stubEnv('EXPO_PUBLIC_ORDER_EXTENSIONS117_ENABLED', 'true');
+    await makeWorld(['catalogo', 'pedidos']);
+    await openMore();
+    await act(async () => { ui.more!.onOpen('workshopSettings'); });
+    await redraw();
+    const track = ui.workshopSettings?.track;
+    expect(track).toBeDefined();
+    expect(track!.canEditSetting).toBe(true);
+    expect(track!.canEditOrders).toBe(true);
+    expect(track!.orders).toEqual([]);
+    const loaded = await track!.load();
+    expect(loaded).toMatchObject({ on: false, recipientDays: 30, revision: 1 });
+    await act(async () => { track!.openOrder('pedido-ficticio'); });
+    await redraw();
+    await redraw();
+    expect(ui.orders).not.toBeNull();
+    expect(ui.orders!.initialId).toBe('pedido-ficticio');
+    expect(ui.orders!.followOpen).toBe(true);
+  });
+
   it('Preferencias y Existencias abiertas desde Ajustes del taller vuelven a Ajustes del taller (m3)', async () => {
     await makeWorld(['catalogo']);
     await openMore();

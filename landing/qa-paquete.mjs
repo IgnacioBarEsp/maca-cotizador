@@ -19,7 +19,17 @@ async function check(ref, from) {
   const target = path.resolve(name.startsWith('/') ? root : path.dirname(from), name.replace(/^\//, ''));
   if (target !== root && !target.startsWith(root + path.sep)) throw new Error(`Fuera del paquete: ${ref}`);
   checked++;
-  try { await access(target); } catch { missing.push(`${path.relative(root, from)} → ${ref}`); return; }
+  try {
+    await access(target);
+  } catch {
+    // Las rutas sin extensión pueden resolverse por una Pages Function (p. ej. functions/seguimiento.js).
+    const rutaFuncion = name.startsWith('/') ? path.join(root, 'functions', name.slice(1) + '.js') : null;
+    if (rutaFuncion) {
+      try { await access(rutaFuncion); return; } catch (_err) { /* se reporta como ausente abajo */ }
+    }
+    missing.push(`${path.relative(root, from)} → ${ref}`);
+    return;
+  }
   if (/\.css$/i.test(target)) await css(target);
 }
 async function css(file) {

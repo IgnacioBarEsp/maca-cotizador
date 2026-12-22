@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Agenda117 } from './Agenda117.web';
+import type { WallDetailMode118 } from './AgendaPared118.web';
 import { OrderDetail117 } from './OrderDetail117.web';
 import { PaymentReview117, type ReviewFocusReturn117 } from './PaymentReview117.web';
 import { PendingPayment117 } from './PendingPayment117.web';
@@ -7,6 +8,7 @@ import { agendaStyle117 } from './agendaStyle117';
 import { answerStyle117 } from './answerStyle117';
 import { bookingStyle117 } from './bookingStyle117';
 import { ordersStyle118 } from './ordersStyle118';
+import { wallStyle118 } from './wallStyle118';
 import { trackStyle117 } from './trackStyle117';
 import type { AgendaItem117, OrdersProps117 } from '../order/orderTypes117';
 import type { Payment } from '../order/payments';
@@ -75,7 +77,7 @@ const orderExtensions117Enabled = (): boolean =>
 function OrdersPermission117({ back }: { back: () => void }) {
   return (
     <div className="answer117 book117 orders117 orders118" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118}</style>
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + ordersStyle118 + wallStyle118}</style>
       <div className="wrap">
         <div className="panel stack" data-testid="review-permission">
           <div className="row">
@@ -111,6 +113,7 @@ function OrdersBody117(props: Orders117Props) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [review, setReview] = useState(false);
   const [cancelRequestId, setCancelRequestId] = useState<string | null>(null);
+  const [detailModeRequest, setDetailModeRequest] = useState<{ id: string; mode: WallDetailMode118 } | null>(null);
   const [platformOpen, setPlatformOpen] = useState(false);
   const [platformDetailFocus, setPlatformDetailFocus] = useState<PlatformDetailFocus117 | null>(null);
   const platformDetailFocusToken = useRef(0);
@@ -155,6 +158,11 @@ function OrdersBody117(props: Orders117Props) {
   const [online, setOnline] = useState<boolean>(() => (
     typeof navigator === 'undefined' ? true : navigator.onLine !== false
   ));
+  const openAgendaOrder = (id: string): void => {
+    setCancelRequestId(null);
+    setDetailModeRequest(null);
+    h.open(id);
+  };
   const data = props.ctx as { data?: { workshop?: string; sessionKey?: string } } | undefined;
   const workshop = data?.data?.workshop ?? '';
   const session = data?.data?.sessionKey ?? '';
@@ -520,7 +528,11 @@ function OrdersBody117(props: Orders117Props) {
     else setReview(false);
   };
   useEffect(() => {
-    if (selected === null) setReview(false);
+    if (selected === null) {
+      setReview(false);
+      setCancelRequestId(null);
+      setDetailModeRequest(null);
+    }
   }, [selected]);
   useEffect(() => {
     if (!inbox || !props.reviewTarget) return;
@@ -657,7 +669,7 @@ function OrdersBody117(props: Orders117Props) {
 
   return (
     <div ref={shellRef} className="answer117 book117 orders117 orders118" data-testid="orders-shell">
-      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117 + ordersStyle118}</style>
+      <style>{answerStyle117 + bookingStyle117 + agendaStyle117 + trackStyle117 + ordersStyle118 + wallStyle118}</style>
       <div className="wrap">
         {h.error !== '' ? (
           <div className="panel">
@@ -920,7 +932,7 @@ function OrdersBody117(props: Orders117Props) {
           />
         ) : showReview ? (
           <PaymentReview117
-            items={h.rows}
+            items={h.reviewRows}
             workshop={props.ctx.data.workshop}
             scope={deferredScope}
             now={new Date(props.port.deps.now())}
@@ -951,7 +963,11 @@ function OrdersBody117(props: Orders117Props) {
                 props={props}
                 h={h}
                 item={selected}
-                initialMode={cancelRequestId === selected.order.id ? 'cancel' : undefined}
+                initialMode={cancelRequestId === selected.order.id
+                  ? 'cancel'
+                  : detailModeRequest?.id === selected.order.id
+                    ? (detailModeRequest.mode ?? undefined)
+                    : undefined}
                 onReview={() => setReview(true)}
                 onEditDelivery={orderExtensions117Enabled() ? () => startEditDelivery(selected) : undefined}
                 focusEditTrigger={editFocus}
@@ -961,7 +977,14 @@ function OrdersBody117(props: Orders117Props) {
             ) : null}
 
             <div hidden={hideAgenda} style={hideAgenda ? { display: 'none' } : undefined} aria-hidden={hideAgenda || undefined}>
-              <Agenda117 props={props} h={h} onCancelOrder={id => { setCancelRequestId(id); h.open(id); }} />
+              <Agenda117
+                props={props}
+                h={h}
+                onOpenOrder={openAgendaOrder}
+                onCancelOrder={id => { setDetailModeRequest(null); setCancelRequestId(id); h.open(id); }}
+                onDetailMode={(id, mode) => { setCancelRequestId(null); setDetailModeRequest({ id, mode }); h.open(id); }}
+                onEditDelivery={orderExtensions117Enabled() ? item => startEditDelivery(item) : undefined}
+              />
             </div>
           </>
         )}

@@ -78,6 +78,8 @@ export interface Env {
   CLIENT_PROFILES_WRITES117?: string;
   /** "true" enables the v1.17 page editor writes (#565 p7); only the exact literal "true" enables them. */
   PAGE_EDITOR117_ENABLED?: string;
+  /** #651 rollback switch: only the exact literal "true" pauses automatic and manual workshop cleaning. */
+  RETENTION118_PAUSED?: string;
   /** Workers Rate Limiting del seguimiento público: 10 consultas por minuto por dirección (#560). */
   TRACK_RATE_LIMITER?: RateLimit;
   /** Set only by the isolated server entry; legacy requests leave it undefined. */
@@ -108,6 +110,11 @@ export function orderExtensions117Enabled(env: Pick<Env, 'ORDER_EXTENSIONS117_EN
 /** #565 p7: only the exact literal "true" enables the page editor writes; absent, false or aliases keep it off. */
 export function pageEditor117Enabled(env: Pick<Env, 'PAGE_EDITOR117_ENABLED'>): boolean {
   return env.PAGE_EDITOR117_ENABLED === 'true';
+}
+
+/** #651 rollback: cleaning stays inert while this exact flag is set; absent or any other value keeps it available. */
+export function retention118Paused(env: Pick<Env, 'RETENTION118_PAUSED'>): boolean {
+  return env.RETENTION118_PAUSED === 'true';
 }
 
 /** Alias kept for callers of the branch name. */

@@ -268,6 +268,8 @@ export type QuoteBinEntry118 = {
   recipient: null;
   since: string;
   status: string;
+  /** Canonical quote revision used by the #651 manual-action selection. */
+  revision?: number;
 };
 
 /**
@@ -292,6 +294,7 @@ export function readQuoteBinEntries118(records: readonly LocalRecord[]): QuoteBi
         recipient: null,
         since: marks.get(record.id)!.binnedAt as string,
         status,
+        revision: record.revision,
       });
     }
   }

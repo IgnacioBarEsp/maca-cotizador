@@ -2,13 +2,19 @@
 // con su folio y el código del enlace, que llega en el fragmento (`#acceso=`) y viaja en el cuerpo de la consulta. Los
 // textos son los literales de v1.17 del design; la respuesta trae solo lo de `PublicTrack117`, sin datos de nadie.
 import { useEffect, useRef, useState, type Ref } from 'react';
-import type { PublicTrack117 as PublicTrackData117 } from '../../../shared/src/domain/tracking117';
+import { normalizeFolio117, type PublicTrack117 as PublicTrackData117 } from '../../../shared/src/domain/tracking117';
+import { landingUrl117 } from '../page/landingUrl117';
 import { trackStyle117 } from './trackStyle117';
+import { trackV118Style } from './trackV118Style';
 
 export const TRACK_API117 = '/api/v1/public/track';
 export const TRACK_PHOTO_API117 = '/api/v1/public/track/photo';
+/** Clave v1.18: mapa JSON por folio normalizado. Nunca reutiliza ni pisa la clave cruda heredada de v1.17. */
+export const TRACK_ACCESS_KEY118 = 'maca-track-access-v118';
+/** Clave heredada de v1.17 (código crudo sin vínculo a folio): solo se documenta, no se lee ni se escribe aquí. */
 export const TRACK_ACCESS_KEY117 = 'maca-track-access-v117';
 export const TRACK_NOT_FOUND117 = 'No pudimos consultar este folio. Revisa el número o pide al taller que active este pedido.';
+export const TRACK_NEED_ACCESS117 = 'Para consultar este folio abre el enlace de acceso que te envió el taller; si no lo tienes, pídelo al taller.';
 export const TRACK_NETWORK117 = 'No pudimos conectar con el taller. Intenta de nuevo.';
 export const TRACK_TOO_MANY117 = 'Demasiados intentos. Espera un momento e intenta de nuevo.';
 /** Refresco ligero mientras la pestaña está activa; se cancela al ocultarla, salir o cambiar de consulta. */
@@ -138,7 +144,9 @@ export function readTrackHash117(hash: string): { code: string; folio: string } 
   return { code: (params.get('acceso') ?? '').slice(0, 40), folio: (params.get('folio') ?? '').slice(0, 40) };
 }
 
-/** El código de esta pestaña sobrevive a la recarga y a Atrás sin salir de ella. */
+/** El código de esta pestaña se guarda por folio normalizado; nunca se reutiliza para otro folio. */
+type TrackAccessMap117 = Record<string, string>;
+
 function trackSession117(): Storage | null {
   try {
     return typeof sessionStorage === 'undefined' ? null : sessionStorage;
@@ -147,42 +155,93 @@ function trackSession117(): Storage | null {
   }
 }
 
-function storeTrackCode117(code: string): void {
-  if (!code) return;
+function readTrackAccessMap117(): TrackAccessMap117 {
   try {
-    trackSession117()?.setItem(TRACK_ACCESS_KEY117, code.slice(0, 40));
+    const raw = trackSession117()?.getItem(TRACK_ACCESS_KEY118);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    const map: TrackAccessMap117 = {};
+    for (const [folio, code] of Object.entries(parsed as Record<string, unknown>)) {
+      const key = normalizeFolio117(folio);
+      if (key && typeof code === 'string' && code.length > 0 && code.length <= 40) map[key] = code;
+    }
+    return map;
   } catch {
-    // Sin almacén de la pestaña, la consulta sigue con el código de la URL.
+    return {};
   }
 }
 
-export function readStoredTrackCode117(): string {
+function writeTrackAccessMap117(map: TrackAccessMap117): void {
   try {
-    return (trackSession117()?.getItem(TRACK_ACCESS_KEY117) ?? '').slice(0, 40);
+    const session = trackSession117();
+    if (!session) return;
+    if (Object.keys(map).length === 0) session.removeItem(TRACK_ACCESS_KEY118);
+    else session.setItem(TRACK_ACCESS_KEY118, JSON.stringify(map));
   } catch {
-    return '';
+    // Sin almacén de la pestaña, el mapa en memoria de la montura sigue funcionando.
   }
 }
 
-export function clearStoredTrackCode117(): void {
+/** Binds one code to one normalized folio in this tab; a raw legacy code without folio is never stored. */
+export function bindTrackAccess117(folio: string, code: string): void {
+  const key = normalizeFolio117(folio);
+  const value = typeof code === 'string' ? code.slice(0, 40) : '';
+  if (!key || value === '') return;
+  const map = readTrackAccessMap117();
+  map[key] = value;
+  writeTrackAccessMap117(map);
+}
+
+/** Reads only the code bound to this normalized folio; no folio or no match returns empty. */
+export function readStoredTrackCode117(folio?: string): string {
+  if (!folio) return '';
+  const key = normalizeFolio117(folio);
+  if (!key) return '';
+  return readTrackAccessMap117()[key] ?? '';
+}
+
+/** Whether this tab has any v1.18 folio binding; never reads the raw v1.17 key. */
+function hasStoredTrackCode117(): boolean {
+  return Object.keys(readTrackAccessMap117()).length > 0;
+}
+
+export function clearStoredTrackCode117(folio?: string): void {
   try {
-    trackSession117()?.removeItem(TRACK_ACCESS_KEY117);
+    if (!folio) {
+      trackSession117()?.removeItem(TRACK_ACCESS_KEY118);
+      return;
+    }
+    const key = normalizeFolio117(folio);
+    if (!key) return;
+    const map = readTrackAccessMap117();
+    delete map[key];
+    writeTrackAccessMap117(map);
   } catch {
     // Sin almacén de la pestaña no hay nada que limpiar.
   }
 }
 
-/** Saves `acceso` for this tab and removes it from the URL fragment after reading it (#560 review M6, m4). */
+function trackLocation117(): { loc?: { hash?: string; pathname?: string; search?: string }; hist?: { replaceState?: (data: unknown, unused: string, url?: string) => void } } {
+  const win = typeof window !== 'undefined' ? window as unknown as { location?: { hash?: string; pathname?: string; search?: string }; history?: { replaceState?: (data: unknown, unused: string, url?: string) => void } } : undefined;
+  return {
+    loc: win?.location ?? (typeof location !== 'undefined' ? location : undefined),
+    hist: win?.history ?? (typeof history !== 'undefined' ? history : undefined),
+  };
+}
+
+/** Saves `acceso` paired with its folio for this tab and removes it from the URL fragment after reading it. */
 export function clearTrackAccessFromUrl117(): void {
   try {
-    const win = typeof window !== 'undefined' ? window : undefined;
-    const loc = win?.location ?? (typeof location !== 'undefined' ? location : undefined);
-    const hist = win?.history ?? (typeof history !== 'undefined' ? history : undefined);
+    const { loc, hist } = trackLocation117();
     if (!loc || !hist || typeof hist.replaceState !== 'function') return;
     const hash = typeof loc.hash === 'string' ? loc.hash : '';
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     if (!params.has('acceso')) return;
-    storeTrackCode117((params.get('acceso') ?? '').slice(0, 40));
+    const code = (params.get('acceso') ?? '').slice(0, 40);
+    const folio = (params.get('folio') ?? '').slice(0, 40);
+    // Only a complete legacy `#acceso` + `#folio` pair can be bound before the first form submit.
+    if (code && folio) bindTrackAccess117(folio, code);
     params.delete('acceso');
     const tail = params.toString();
     const pathname = typeof loc.pathname === 'string' ? loc.pathname : '';
@@ -190,6 +249,24 @@ export function clearTrackAccessFromUrl117(): void {
     hist.replaceState(null, '', `${pathname}${search}${tail ? `#${tail}` : ''}`);
   } catch {
     // Sin historial disponible, la página sigue funcionando.
+  }
+}
+
+/** Writes only the sanitized folio fragment after a legacy `#acceso` is bound to its first submitted folio. */
+export function writeTrackFolioHash117(folio: string): void {
+  try {
+    const { loc, hist } = trackLocation117();
+    if (!loc || !hist || typeof hist.replaceState !== 'function') return;
+    const params = new URLSearchParams(typeof loc.hash === 'string' ? loc.hash.replace(/^#/, '') : '');
+    params.delete('acceso');
+    if (folio) params.set('folio', folio);
+    else params.delete('folio');
+    const tail = params.toString();
+    const pathname = typeof loc.pathname === 'string' ? loc.pathname : '';
+    const search = typeof loc.search === 'string' ? loc.search : '';
+    hist.replaceState(null, '', `${pathname}${search}${tail ? `#${tail}` : ''}`);
+  } catch {
+    // Sin historial, la consulta sigue en memoria.
   }
 }
 
@@ -223,8 +300,9 @@ export function TrackCard117({ data, photoUrl, live = true, offline = false, hea
     setPhotoFailed(false);
   }, [photoUrl]);
   const showPhoto = Boolean(photoUrl) && !photoFailed;
+  const cancelled = data.stage === 'Pedido cancelado';
   return (
-    <section className="panel trackCard" id="result" aria-labelledby="orderNo" data-testid="track-card">
+    <section className="panel trackCard" id="result" data-cancelled={cancelled || undefined} aria-labelledby="orderNo" data-testid="track-card">
       <figure id="portrait">
         {showPhoto ? (
           <>
@@ -323,14 +401,54 @@ export type PublicTrackProps117 = {
   apiBase?: string;
 };
 
-export function PublicTrack117(props: PublicTrackProps117 = {}) {
-  const initial = useRef(readTrackHash117(props.hash ?? (typeof location !== 'undefined' ? location.hash : '')));
-  if (!initial.current.code) {
-    const stored = readStoredTrackCode117();
-    if (stored) initial.current = { ...initial.current, code: stored };
+type TrackTheme118 = 'day' | 'night';
+
+function trackTheme118(): TrackTheme118 {
+  try {
+    const root = typeof document !== 'undefined' ? document.documentElement as { classList?: { contains?: (name: string) => boolean } } | undefined : undefined;
+    if (root?.classList?.contains?.('night')) return 'night';
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches) return 'night';
+  } catch {
+    // Sin DOM/medios disponibles se conserva el tema Día.
   }
-  const [folio, setFolio] = useState(initial.current.folio);
-  const [phase, setPhase] = useState<Phase117>({ kind: 'form' });
+  return 'day';
+}
+
+export function PublicTrack117(props: PublicTrackProps117 = {}) {
+  const [theme, setTheme] = useState<TrackTheme118>(trackTheme118);
+  const bootRef = useRef<{ folio: string; code: string; pendingCode: string; access: TrackAccessMap117 } | null>(null);
+  if (bootRef.current === null) {
+    const parsed = readTrackHash117(props.hash ?? (typeof location !== 'undefined' ? location.hash : ''));
+    const access: TrackAccessMap117 = {};
+    let code = '';
+    let pendingCode = '';
+    let folio = '';
+    if (parsed.code && parsed.folio) {
+      const key = normalizeFolio117(parsed.folio);
+      if (key) {
+        access[key] = parsed.code.slice(0, 40);
+        bindTrackAccess117(key, parsed.code);
+      }
+      code = parsed.code;
+      folio = parsed.folio;
+    } else if (parsed.code) {
+      // Legacy `#acceso` without folio: kept only until the first submitted folio binds it once.
+      pendingCode = parsed.code.slice(0, 40);
+    } else if (parsed.folio) {
+      folio = parsed.folio;
+      const key = normalizeFolio117(parsed.folio);
+      const stored = key ? readStoredTrackCode117(key) : '';
+      if (key && stored) access[key] = stored;
+      code = stored;
+    }
+    bootRef.current = { folio, code, pendingCode, access };
+  }
+  const boot = bootRef.current;
+  const bindings = useRef<TrackAccessMap117>(boot.access);
+  const pendingCode = useRef(boot.pendingCode);
+  const [hasAccess, setHasAccess] = useState<boolean>(Boolean(boot.code || boot.pendingCode || hasStoredTrackCode117()));
+  const [folio, setFolio] = useState(boot.folio);
+  const [phase, setPhase] = useState<Phase117>(() => (boot.folio && boot.code ? { kind: 'loading' } : { kind: 'form' }));
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [announce, setAnnounce] = useState('');
@@ -419,12 +537,31 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
     setOffline(false);
     setPhoto(null);
     setFolio(typed);
+    const normalized = normalizeFolio117(typed);
+    const key = normalized ?? typed.trim().toUpperCase();
+    if (pendingCode.current && normalized) {
+      bindings.current[normalized] = pendingCode.current;
+      bindTrackAccess117(normalized, pendingCode.current);
+      pendingCode.current = '';
+      setHasAccess(true);
+    }
+    const code = bindings.current[key] ?? (normalized ? readStoredTrackCode117(normalized) : '');
+    if (!code) {
+      // Sin código ligado a este folio no se consulta al Worker ni se gasta un intento del límite público.
+      setPhase({ kind: 'error', message: TRACK_NEED_ACCESS117 });
+      return;
+    }
+    if (normalized) {
+      bindings.current[normalized] = code;
+      setHasAccess(true);
+      writeTrackFolioHash117(normalized);
+    }
     setPhase({ kind: 'loading' });
     if (!call) {
       setPhase({ kind: 'error', message: TRACK_NETWORK117 });
       return;
     }
-    const body = JSON.stringify({ folio: typed.trim(), code: initial.current.code });
+    const body = JSON.stringify({ folio: typed.trim(), code });
     const controller = newController();
     lookupCtrl.current = controller;
     let response: Response;
@@ -565,6 +702,21 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
   }, []);
 
   useEffect(() => {
+    const updateTheme = () => setTheme(trackTheme118());
+    let media: MediaQueryList | null = null;
+    try {
+      media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+      media?.addEventListener?.('change', updateTheme);
+    } catch {
+      media = null;
+    }
+    updateTheme();
+    return () => {
+      try { media?.removeEventListener?.('change', updateTheme); } catch { /* sin medios */ }
+    };
+  }, []);
+
+  useEffect(() => {
     clearTrackAccessFromUrl117();
     if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') return;
     const added: HTMLMetaElement[] = [];
@@ -637,8 +789,74 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
   }, [phase.kind]);
 
   useEffect(() => {
-    if (initial.current.folio && initial.current.code) void lookup(initial.current.folio);
+    if (boot.folio && boot.code) void lookup(boot.folio);
     // Solo al abrir con enlace; después la consulta se pide desde el formulario.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const win = typeof window !== 'undefined' ? window : undefined;
+    if (!win || typeof win.addEventListener !== 'function') return;
+    const onHashChange = (): void => {
+      const { loc } = trackLocation117();
+      const next = readTrackHash117(typeof loc?.hash === 'string' ? loc.hash : '');
+      if (!next.code && !next.folio) return;
+      if (next.code && next.folio) {
+        const key = normalizeFolio117(next.folio);
+        if (key) {
+          bindings.current[key] = next.code.slice(0, 40);
+          bindTrackAccess117(key, next.code);
+        }
+        pendingCode.current = '';
+        setHasAccess(true);
+        clearTrackAccessFromUrl117();
+        setFolio(next.folio);
+        void lookup(next.folio);
+        return;
+      }
+      if (next.code) {
+        request.current += 1;
+        abortLookup();
+        abortRefresh();
+        abortPhoto();
+        active.current = null;
+        signature.current = '';
+        pendingCode.current = next.code.slice(0, 40);
+        setHasAccess(true);
+        clearTrackAccessFromUrl117();
+        setPhoto(null);
+        setOffline(false);
+        setAnnounce('');
+        setFolio('');
+        setPhase({ kind: 'form' });
+        return;
+      }
+      const key = normalizeFolio117(next.folio);
+      const saved = (key ? bindings.current[key] : undefined) ?? readStoredTrackCode117(next.folio);
+      if (key && saved) {
+        bindings.current[key] = saved;
+        setHasAccess(true);
+      }
+      if (saved) {
+        void lookup(next.folio);
+        return;
+      }
+      request.current += 1;
+      abortLookup();
+      abortRefresh();
+      abortPhoto();
+      active.current = null;
+      signature.current = '';
+      pendingCode.current = '';
+      setPhoto(null);
+      setOffline(false);
+      setAnnounce('');
+      setFolio(next.folio);
+      setPhase({ kind: 'form' });
+    };
+    win.addEventListener('hashchange', onHashChange);
+    return () => win.removeEventListener('hashchange', onHashChange);
+    // El listener lee el fragmento actual en cada evento; lookup usa refs estables.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -651,8 +869,7 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
     signature.current = '';
     announcement.current = '';
     focusOnResult.current = false;
-    initial.current = { ...initial.current, code: '' };
-    clearStoredTrackCode117();
+    pendingCode.current = '';
     setPhoto(null);
     setOffline(false);
     setAnnounce('');
@@ -662,8 +879,13 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
   };
 
   return (
-    <div className="track560pub" data-workshop-screen="PublicTrack117" data-testid="public-track">
-      <style>{trackStyle117 + PUBLIC_TRACK_CSS117}</style>
+    <div
+      className={`track560pub track118${theme === 'night' ? ' night' : ''}`}
+      data-theme={theme}
+      data-workshop-screen="PublicTrack117"
+      data-testid="public-track"
+    >
+      <style>{trackStyle117 + PUBLIC_TRACK_CSS117 + trackV118Style}</style>
       <header>
         <span className="brand" role="img" aria-label="MACA">MACA</span>
       </header>
@@ -683,6 +905,10 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
               Consultar otro folio
             </button>
           </>
+        ) : phase.kind === 'loading' ? (
+          <section className="panel trackCard" id="result" aria-busy="true" data-testid="track-card">
+            <p role="status" data-testid="track-loading">Buscando tu pedido…</p>
+          </section>
         ) : (
           <form
             className="panel"
@@ -708,9 +934,18 @@ export function PublicTrack117(props: PublicTrackProps117 = {}) {
               />
             </label>
             <small id="track560-help">Escribe el folio que aparece en tu tarjeta.</small>
+            {!hasAccess ? (
+              <div className="track118-access" data-testid="track-access-note">
+                <p>Para consultar tu pedido necesitas el folio y el enlace de acceso que te envió el taller.</p>
+                <p>
+                  <a href={landingUrl117().replace(/\/+$/, '') + '/#como-pedir'}>Volver a Cómo pedir</a>
+                  {' · '}
+                  <a href="https://wa.me/523512035945?text=Hola%2C%20quisiera%20consultar%20el%20estado%20de%20mi%20pedido.%20Mi%20folio%20es%20" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
+                </p>
+              </div>
+            ) : null}
             {phase.kind === 'error' ? <p className="msg" role="alert" data-testid="track-message">{phase.message}</p> : null}
-            {phase.kind === 'loading' ? <p role="status" data-testid="track-loading">Buscando tu pedido…</p> : null}
-            <button type="submit" className="btn" data-testid="track-submit" disabled={phase.kind === 'loading' || !folio.trim()}>
+            <button type="submit" className="btn" data-testid="track-submit" disabled={!folio.trim()}>
               Ver mi pedido
             </button>
           </form>

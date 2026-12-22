@@ -7,7 +7,10 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 ## Evidencias disponibles
 
 - [E-648 · Apartar, Agenda, Mis pedidos y Papelera v1.18](E-648-pedidos-v118.md)
+- [E-651 · Ajustes, limpieza del taller y reversión v1.18](E-651-limpieza-taller-v118.md)
 - [E-654 · Personas, Cuenta, Entrada, PIN y Ayuda v1.18](E-654-personas-cuenta-v118.md)
+- [E-655 - Pagos por revisar y consulta pública de folio v1.18](E-655-revision-pagos-folio-v118.md)
+- [E-656 · Agenda de pared F7 y barra de escritorio v1.18](E-656-agenda-pared-v118.md)
 
 - [E-565 · Mi página y registros legados](E-565-mi-pagina-web.md)
 - [E-566 · Club Florece y confirmación del canje](E-566-club-web.md)

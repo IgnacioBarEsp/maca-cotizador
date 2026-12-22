@@ -70,9 +70,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * `received` column, the instant at which it received each of them; the period runs from the later of the two.
  */
 export const RETENTION_DATE_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
-  client: ['createdAt'],
+  // #651: `binnedAt117` server receipt is the only reliable entry instant for the 30-day purge; client ISO marks are ignored.
+  client: ['createdAt', 'binnedAt117'],
+  model: ['binnedAt117'],
+  material: ['binnedAt117'],
   quote: ['createdAt', 'sentAt', 'acceptedAt', 'closedAt'],
+  quoteMarks118: ['binnedAt117'],
   order: ['createdAt', 'deliveredAt', 'cancelledAt'],
+  orderMarks118: ['binnedAt117'],
 };
 
 /**
@@ -332,7 +337,7 @@ function imageKeysOf(fields: Fields): string[] {
  * quote, or the images of another quote or order, such as a new draft that reuses a photo. They are never purged.
  * `except` names records about to be anonymized, whose own image lists do not protect their keys.
  */
-async function protectedKeys(env: Env, keys: string[], except: readonly number[] = []): Promise<Set<string>> {
+export async function protectedKeys(env: Env, keys: string[], except: readonly number[] = []): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
   // D1 admite como mucho cinco términos en un compound SELECT; los dos campos `single` van en uno solo con json_each.
   const single = [`SELECT item.value AS key FROM records, json_each(json_array(${IMAGE_KEY_FIELDS.single
@@ -373,7 +378,7 @@ export function pendingImageStatements(env: Env, entries: readonly string[]): D1
   ).bind(PENDING_IMAGES_KEY, JSON.stringify(entries))];
 }
 
-async function pendingImages(env: Env): Promise<string[]> {
+export async function pendingImages(env: Env): Promise<string[]> {
   const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>();
   if (!row) return [];
   try {
@@ -435,7 +440,7 @@ async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candi
  * read for each image deleted or that a live record holds again. A deletion that fails stays on the list for the next
  * run, and so does any annotation another run added meanwhile.
  */
-async function drainImages(env: Env, entries: readonly string[], budget: number): Promise<{ deleted: number; left: number }> {
+export async function drainImages(env: Env, entries: readonly string[], budget: number): Promise<{ deleted: number; left: number }> {
   if (entries.length === 0) return { deleted: 0, left: 0 };
   const byKey = new Map<string, string[]>();
   for (const entry of entries) byKey.set(keyOfEntry(entry), [...(byKey.get(keyOfEntry(entry)) ?? []), entry]);
